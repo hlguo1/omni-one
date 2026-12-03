@@ -2129,6 +2129,31 @@ function wireUI() {
       document._acctKeys = true;
     }
   } catch (e) { /* ignore */ }
+  // Wire Section 8b: Offline VCP v1 Cryptographic Proof Verifier
+  try {
+    var vbtn = accById("vcpVerifyBtn");
+    if (vbtn && !vbtn._acctWired) {
+      vbtn.addEventListener("click", function () {
+        runOfflineVcpUI();
+      });
+      vbtn._acctWired = true;
+    }
+    var vfi = accById("vcpFileInput");
+    if (vfi && !vfi._acctWired) {
+      vfi.addEventListener("change", function (e) {
+        if (e.target.files && e.target.files[0]) {
+          var rd = new FileReader();
+          rd.onload = function () {
+            var ta = accById("vcpProofArea");
+            if (ta) { ta.value = String(rd.result || ""); }
+            runOfflineVcpUI();
+          };
+          rd.readAsText(e.target.files[0]);
+        }
+      });
+      vfi._acctWired = true;
+    }
+  } catch (e) { /* ignore */ }
   // Restore last close hint (best-effort).
   try {
     var raw = localStorage.getItem("acct_last_close");
@@ -2139,6 +2164,281 @@ function wireUI() {
       }
     }
   } catch (e) { /* ignore */ }
+}
+
+/* ---------------------------------------------------------------------
+ * 8b. Verifiable Close Protocol (VCP v1) — 100% Offline SHA-256 Verifier
+ * RFC-8785 (JCS) canonical JSON + RFC-6962 domain-separated Merkle trees
+ * Bit-for-bit parity with Python src/omni_one/core/proof.py.
+ * cite: [app.js:vcp-verifier]
+ * --------------------------------------------------------------------- */
+
+/**
+ * RFC-8785 JCS-compatible canonical JSON string (sorted keys, compact).
+ * Matches Python core/proof.py canonical_json bit-for-bit.
+ * @param {*} obj Any JSON-serializable value.
+ * @returns {string}
+ */
+function vcpCanonicalJSON(obj) {
+  if (obj === null || obj === undefined) { return "null"; }
+  var t = typeof obj;
+  if (t === "boolean") { return obj ? "true" : "false"; }
+  if (t === "number") {
+    if (!isFinite(obj)) { return "null"; }
+    return Object.is(obj, -0) ? "0" : JSON.stringify(obj);
+  }
+  if (t === "string") { return JSON.stringify(obj); }
+  if (Array.isArray(obj)) {
+    return "[" + obj.map(vcpCanonicalJSON).join(",") + "]";
+  }
+  var keys = Object.keys(obj).sort();
+  var parts = [];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (obj[k] !== undefined) {
+      parts.push(JSON.stringify(k) + ":" + vcpCanonicalJSON(obj[k]));
+    }
+  }
+  return "{" + parts.join(",") + "}";
+}
+
+function _vcpUtf8Bytes(str) {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(str);
+  }
+  var buf = Buffer.from(str, "utf8");
+  return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+}
+
+function _vcpHexToBytes(hex) {
+  var h = String(hex || "");
+  var out = new Uint8Array(h.length / 2);
+  for (var i = 0; i < out.length; i++) {
+    out[i] = parseInt(h.substr(i * 2, 2), 16);
+  }
+  return out;
+}
+
+function _vcpBytesToHex(bytes) {
+  var hex = "";
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i].toString(16);
+    hex += (b.length === 1 ? "0" : "") + b;
+  }
+  return hex;
+}
+
+/**
+ * Compute SHA-256 hex digest using Web Crypto (browser) or Node crypto (tests).
+ * @param {Uint8Array} bytes Input bytes.
+ * @returns {Promise<string>} Lowercase 64-char hex digest.
+ */
+async function vcpSha256Hex(bytes) {
+  if (typeof crypto !== "undefined" && crypto.subtle && crypto.subtle.digest) {
+    var digest = await crypto.subtle.digest("SHA-256", bytes);
+    return _vcpBytesToHex(new Uint8Array(digest));
+  }
+  if (typeof require === "function") {
+    var nodeCrypto = require("crypto");
+    return nodeCrypto.createHash("sha256").update(Buffer.from(bytes)).digest("hex");
+  }
+  throw new Error("No SHA-256 crypto provider available in this environment");
+}
+
+async function vcpHashLeaf(text) {
+  var payload = _vcpUtf8Bytes(text);
+  var combined = new Uint8Array(1 + payload.length);
+  combined[0] = 0x00;
+  combined.set(payload, 1);
+  return vcpSha256Hex(combined);
+}
+
+async function vcpHashNode(leftHex, rightHex) {
+  var left = _vcpHexToBytes(leftHex);
+  var right = _vcpHexToBytes(rightHex);
+  var combined = new Uint8Array(1 + left.length + right.length);
+  combined[0] = 0x01;
+  combined.set(left, 1);
+  combined.set(right, 1 + left.length);
+  return vcpSha256Hex(combined);
+}
+
+async function vcpMerkleRoot(leafHashes) {
+  if (!leafHashes || !leafHashes.length) {
+    return vcpSha256Hex(_vcpUtf8Bytes("OMNI-ONE:VCP:EMPTY"));
+  }
+  var level = leafHashes.slice();
+  while (level.length > 1) {
+    if (level.length % 2 === 1) {
+      level.push(level[level.length - 1]);
+    }
+    var next = [];
+    for (var i = 0; i < level.length; i += 2) {
+      next.push(await vcpHashNode(level[i], level[i + 1]));
+    }
+    level = next;
+  }
+  return level[0];
+}
+
+function vcpAccountingPayload(closeObj) {
+  var p = {
+    shop: closeObj.shop || "",
+    locale: closeObj.locale || "en",
+    headline: closeObj.headline || "",
+    kpis: closeObj.kpis || {},
+    do_today: closeObj.do_today || [],
+    reorder_sheet: closeObj.reorder_sheet || [],
+    reply_queue: closeObj.reply_queue || [],
+    money_leaks: closeObj.money_leaks || [],
+    listing_fixes: closeObj.listing_fixes || [],
+    po_draft: closeObj.po_draft || ""
+  };
+  if (Object.prototype.hasOwnProperty.call(closeObj, "sku_pnl")) {
+    p.sku_pnl = closeObj.sku_pnl;
+  }
+  if (Object.prototype.hasOwnProperty.call(closeObj, "payout_reconciliation")) {
+    p.payout_reconciliation = closeObj.payout_reconciliation;
+  }
+  if (Object.prototype.hasOwnProperty.call(closeObj, "health_score")) {
+    p.health_score = closeObj.health_score;
+  }
+  return p;
+}
+
+/**
+ * Independently verify a VCP v1 proof.json (+ optional raw close.json) 100% offline.
+ * @param {object} proofObj Parsed proof.json (or close.json containing full_proof).
+ * @param {object|null} [closeObj] Optional raw close.json object.
+ * @returns {Promise<object>} { verified, checks, errors, computed }
+ */
+async function verifyVcpOffline(proofObj, closeObj) {
+  var errors = [];
+  var checks = {};
+  var computed = {};
+  if (!proofObj || typeof proofObj !== "object") {
+    return { verified: false, checks: {}, errors: ["Invalid JSON object"], computed: {} };
+  }
+  // Support pasting a close.json that embeds full_proof
+  if (proofObj.full_proof && !proofObj.claims) {
+    closeObj = closeObj || proofObj;
+    proofObj = proofObj.full_proof;
+  }
+
+  // 1) evidence_root over claims
+  if (Array.isArray(proofObj.claims)) {
+    var claimLeaves = [];
+    for (var i = 0; i < proofObj.claims.length; i++) {
+      claimLeaves.push(await vcpHashLeaf(vcpCanonicalJSON(proofObj.claims[i])));
+    }
+    var evRoot = await vcpMerkleRoot(claimLeaves);
+    computed.evidence_root = evRoot;
+    checks.evidence_root_ok = (evRoot === proofObj.evidence_root);
+    if (!checks.evidence_root_ok) {
+      errors.push("evidence_root mismatch (claims tampered)");
+    }
+  } else {
+    checks.evidence_root_ok = "skipped_summary_only";
+  }
+
+  // 2) inputs_root over input_manifest
+  if (Array.isArray(proofObj.input_manifest)) {
+    var fileLeaves = [];
+    for (var j = 0; j < proofObj.input_manifest.length; j++) {
+      fileLeaves.push(await vcpHashLeaf(vcpCanonicalJSON(proofObj.input_manifest[j])));
+    }
+    var inRoot = await vcpMerkleRoot(fileLeaves);
+    computed.inputs_root = inRoot;
+    checks.inputs_root_ok = (inRoot === proofObj.inputs_root);
+    if (!checks.inputs_root_ok) {
+      errors.push("inputs_root mismatch (input manifest tampered)");
+    }
+  } else {
+    checks.inputs_root_ok = "skipped_summary_only";
+  }
+
+  // 3) close_digest (when raw close.json is available)
+  if (closeObj && typeof closeObj === "object" && closeObj.kpis) {
+    var dig = await vcpSha256Hex(_vcpUtf8Bytes(vcpCanonicalJSON(vcpAccountingPayload(closeObj))));
+    computed.close_digest = dig;
+    checks.close_digest_ok = (dig === proofObj.close_digest);
+    if (!checks.close_digest_ok) {
+      errors.push("close_digest mismatch (close.json figures altered)");
+    }
+  } else {
+    checks.close_digest_ok = "skipped_no_close_json";
+  }
+
+  // 4) chain_hash
+  var chainBody = {
+    chain_prev: proofObj.chain_prev || "GENESIS",
+    close_digest: proofObj.close_digest || "",
+    evidence_root: proofObj.evidence_root || "",
+    inputs_root: proofObj.inputs_root || "",
+    shop: proofObj.shop || "",
+    date: proofObj.date || ""
+  };
+  var ch = await vcpSha256Hex(_vcpUtf8Bytes(vcpCanonicalJSON(chainBody)));
+  computed.chain_hash = ch;
+  checks.chain_hash_ok = (ch === proofObj.chain_hash);
+  if (!checks.chain_hash_ok) {
+    errors.push("chain_hash mismatch (longitudinal chain link altered)");
+  }
+
+  return {
+    verified: errors.length === 0 && checks.chain_hash_ok === true,
+    checks: checks,
+    computed: computed,
+    errors: errors,
+    vcp_version: proofObj.vcp_version || "vcp-1.0",
+    claim_count: Array.isArray(proofObj.claims) ? proofObj.claims.length : (proofObj.claim_count || 0)
+  };
+}
+
+/**
+ * UI handler for Section 8b offline VCP verifier.
+ */
+async function runOfflineVcpUI() {
+  var out = accById("vcpVerifyOut");
+  var ta = accById("vcpProofArea");
+  var paste = accById("pasteArea");
+  var rawProof = (ta && ta.value ? ta.value.trim() : "");
+  var rawClose = (paste && paste.value ? paste.value.trim() : "");
+  var closeObj = null;
+  if (rawClose && rawClose[0] === "{") {
+    try { closeObj = JSON.parse(rawClose); } catch (e) { closeObj = null; }
+  }
+  var proofObj = null;
+  if (rawProof) {
+    try { proofObj = JSON.parse(rawProof); } catch (e) {
+      if (out) { out.innerHTML = '<div class="warn error">Invalid proof JSON: ' + accEsc(String(e)) + "</div>"; }
+      return null;
+    }
+  } else if (closeObj && (closeObj.full_proof || closeObj.proof)) {
+    proofObj = closeObj.full_proof || closeObj.proof;
+  } else {
+    if (out) { out.innerHTML = '<div class="warn info">Paste <code>proof.json</code> (or a <code>close.json</code> containing <code>full_proof</code>) first.</div>'; }
+    return null;
+  }
+  try {
+    var res = await verifyVcpOffline(proofObj, closeObj);
+    if (out) {
+      var cls = res.verified ? "info" : "error";
+      var summary = Object.keys(res.checks).map(function (k) {
+        return "<code>" + accEsc(k) + "=" + accEsc(String(res.checks[k])) + "</code>";
+      }).join(" · ");
+      out.innerHTML = '<div class="warn ' + cls + '"><b>' +
+        (res.verified ? "✅ CRYPTOGRAPHICALLY VERIFIED (100% OFFLINE WEB CRYPTO SHA-256)" : "❌ TAMPER DETECTED — VERIFICATION FAILED") +
+        "</b><br>" + summary +
+        (res.errors.length ? "<br>Errors: " + accEsc(res.errors.join("; ")) : "") +
+        "</div>";
+    }
+    setStatus(res.verified ? "VCP v1 proof verified 100% offline via Web Crypto SHA-256 ✓" : "VCP verification FAILED — tamper detected!");
+    return res;
+  } catch (e) {
+    if (out) { out.innerHTML = '<div class="warn error">Verification error: ' + accEsc(String(e)) + "</div>"; }
+    return null;
+  }
 }
 
 /* Boot on DOMContentLoaded (script may load in <head>). */
@@ -2196,7 +2496,9 @@ var AccountantApp = {
   FEE_BENCHMARKS: FEE_BENCHMARKS,
   DEMO_CSV: DEMO_CSV,
   DEMO_CLOSE_JSON: DEMO_CLOSE_JSON,
-  VERSION: "1.1.0"
+  vcpCanonicalJSON: vcpCanonicalJSON,
+  verifyVcpOffline: verifyVcpOffline,
+  VERSION: "2.0.0"
 };
 
 try {

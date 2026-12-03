@@ -1,11 +1,17 @@
 """
-Ops endpoints — Prometheus metrics + CSV export. $0, no extra deps.
-Counters are in-process (reset on restart); Prometheus scrapes /metrics.
+Ops & Daily Close v2 endpoints — Prometheus metrics, CSV export, real multi-file
+upload close, Verifiable Close Protocol (VCP) verification, counterfactual What-If
+profit simulator, and longitudinal close memory history. $0, offline-first.
 """
 from __future__ import annotations
-from collections import Counter
 
-from fastapi import FastAPI
+import re
+import tempfile
+from collections import Counter
+from pathlib import Path
+from typing import List, Optional
+
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import PlainTextResponse, Response
 
 COUNTERS: Counter = Counter({
@@ -15,6 +21,9 @@ COUNTERS: Counter = Counter({
     "vision_total": 0,
     "analyzes_total": 0,
     "closes_total": 0,
+    "close_uploads_total": 0,
+    "close_verifies_total": 0,
+    "simulations_total": 0,
     "pipeline_closes_total": 0,
     "vision_closes_total": 0,
     "micro_closes_total": 0,
@@ -28,6 +37,20 @@ COUNTERS: Counter = Counter({
     "auto_runs_total": 0,
 })
 
+_UPLOAD_ALLOWED_EXT = {
+    ".csv", ".tsv", ".txt", ".json", ".eml", ".md", ".log",
+    ".jpg", ".jpeg", ".png", ".webp", ".pdf",
+}
+_UPLOAD_MAX_FILES = 25
+_UPLOAD_MAX_TOTAL_BYTES = 10 * 1024 * 1024  # 10 MB total
+_UPLOAD_MAX_FILE_BYTES = 5 * 1024 * 1024    # 5 MB per file
+
+
+def _safe_upload_name(raw: str, idx: int) -> str:
+    base = Path(str(raw or f"file_{idx}.csv")).name
+    clean = re.sub(r"[^A-Za-z0-9._\-]", "_", base).lstrip(".")
+    return clean[:120] or f"file_{idx}.csv"
+
 
 def bump(key: str, n: int = 1) -> None:
     try:
@@ -40,7 +63,6 @@ def prometheus_text() -> str:
     lines = ["# HELP omni_one_requests Total Omni-One ops requests", "# TYPE omni_one_requests counter"]
     for k, v in COUNTERS.items():
         lines.append(f'omni_one_requests{{op="{k}"}} {int(v)}')
-    # pipeline health hint (cheap, cached 60s would be better; keep simple + guarded)
     lines.append("# HELP omni_one_up 1 if process alive")
     lines.append("# TYPE omni_one_up gauge")
     lines.append("omni_one_up 1")
@@ -54,47 +76,75 @@ def setup_ops_routes(app: FastAPI) -> None:
 
     @app.get("/api/v1/seller/export.csv", tags=["Seller OS"], summary="Briefing KPIs + actions as CSV")
     async def seller_export_csv(demo: bool = True, seed: int = 42):
-        import tempfile
-        from pathlib import Path
-        from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
         from ..packs.seller_export import briefing_to_csv
+        from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
         with tempfile.TemporaryDirectory() as tmp:
             d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
             events, _ = ingest_seller_folder(d)
             b = build_seller_briefing(events)
             bump("briefings_total")
             csv_text = briefing_to_csv(b)
-        return Response(content=csv_text, media_type="text/csv",
-                        headers={"Content-Disposition": "attachment; filename=briefing.csv"})
+        return Response(
+            content=csv_text,
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=briefing.csv"},
+        )
 
     @app.get("/api/v1/openapi-tags", tags=["Ops"], summary="Tag catalog for integrators")
     async def tags() -> dict:
-        return {"tags": ["Health", "AI", "Data", "Analytics", "Seller OS", "Vision", "Verticals", "Admin", "Ops"],
-                "closes": ["seller", "pipeline", "vision", "micro", "revenue", "ops",
-                           "returns", "cashflow", "reputation", "forecast", "rollup", "auto"],
-                "mcp": {"server": "src/omni_one/mcp_server.py", "tools": 17}, "free": True}
+        return {
+            "tags": ["Health", "AI", "Data", "Analytics", "Seller OS", "Vision", "Verticals", "Admin", "Ops"],
+            "closes": [
+                "seller", "pipeline", "vision", "micro", "revenue", "ops",
+                "returns", "cashflow", "reputation", "forecast", "rollup", "auto",
+            ],
+            "v2_capabilities": [
+                "verifiable_close_protocol_v1",
+                "omnichannel_10_connectors",
+                "payout_reconciliation",
+                "sku_unit_economics",
+                "working_capital_reorder_optimizer",
+                "counterfactual_what_if_simulator",
+                "longitudinal_close_memory",
+                "multipart_browser_upload_close",
+                "mcp_jsonrpc_2_0",
+            ],
+            "mcp": {"server": "src/omni_one/mcp_server.py", "tools": 20, "protocol": "2024-11-05"},
+            "free": True,
+        }
 
-    @app.post("/api/v1/seller/close", tags=["Seller OS"], summary="DAILY CLOSE: profit + reorder/PO + reply drafts + leaks ($0)")
+    @app.post("/api/v1/seller/close", tags=["Seller OS"], summary="DAILY CLOSE: profit + SKU P&L + reorder/PO + replies + leaks + VCP proof ($0)")
     async def seller_close(payload: dict) -> dict:
-        """5-min morning ritual. demo=true or folder=path. Returns close bundle (JSON)."""
-        import tempfile
-        from pathlib import Path as _P
+        """5-min morning ritual. demo=true or folder=path. Returns close bundle + VCP proof."""
         folder = payload.get("folder")
         use_demo = payload.get("demo", False) or not folder
         seed = int(payload.get("seed", 42))
         shop = str(payload.get("shop", "our shop"))
         locale = str(payload.get("locale", "en"))
-        from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
-        from ..packs.seller_scenarios import run_all_scenarios
+        cash_budget = payload.get("cash_budget_usd")
+        budget_f = float(cash_budget) if cash_budget not in (None, "") else None
+        remember = bool(payload.get("remember", False))
+        include_full_proof = bool(payload.get("include_full_proof", False))
+
+        from ..core.proof import GENESIS_CHAIN, build_close_proof
         from ..packs.seller_close import build_daily_close
+        from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+        from ..packs.seller_scenarios import run_all_scenarios
+
         if use_demo:
             with tempfile.TemporaryDirectory() as tmp:
-                d = make_seller_demo_folder(_P(tmp) / "d", seed=seed)
+                d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
                 events, report = ingest_seller_folder(d)
                 b = build_seller_briefing(events)
                 scen = run_all_scenarios(events)
-                c = build_daily_close(events, b, scen, shop=shop, locale=locale)
+                c = build_daily_close(
+                    events, b, scen, shop=shop, locale=locale,
+                    source_folder=d, cash_budget_usd=budget_f, remember=remember,
+                )
                 c["ingest_report"] = report
+                if include_full_proof:
+                    prev = ((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+                    c["full_proof"] = build_close_proof(c, events=events, source_folder=d, chain_prev=str(prev))
                 bump("closes_total")
                 return c
         try:
@@ -104,34 +154,234 @@ def setup_ops_routes(app: FastAPI) -> None:
         try:
             p = _resolve(str(folder))
         except ValueError as e:
-            from fastapi import HTTPException as _H
-            raise _H(status_code=400, detail=str(e))
-        from ..packs.seller_os import ingest_seller_folder as _ing, build_seller_briefing as _bb
-        events, report = _ing(p)
-        b = _bb(events)
+            raise HTTPException(status_code=400, detail=str(e))
+        events, report = ingest_seller_folder(p)
+        b = build_seller_briefing(events)
         scen = run_all_scenarios(events)
-        c = build_daily_close(events, b, scen, shop=shop, locale=locale)
+        c = build_daily_close(
+            events, b, scen, shop=shop, locale=locale,
+            source_folder=p, cash_budget_usd=budget_f, remember=remember,
+        )
         c["ingest_report"] = report
+        if include_full_proof:
+            prev = ((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+            c["full_proof"] = build_close_proof(c, events=events, source_folder=p, chain_prev=str(prev))
         bump("closes_total")
         return c
 
+    @app.post(
+        "/api/v1/seller/close/upload",
+        tags=["Seller OS"],
+        summary="UPLOAD CLOSE: drop CSVs, DMs, reviews & invoice photos -> instant verified Daily Close (ephemeral, zero retention)",
+    )
+    async def seller_close_upload(
+        files: List[UploadFile] = File(..., description="Messy shop files (CSVs, DMs, reviews, invoice photos)"),
+        shop: str = Form(default="our shop"),
+        locale: str = Form(default="en"),
+        cash_budget_usd: Optional[float] = Form(default=None),
+        remember: bool = Form(default=False),
+        include_full_proof: bool = Form(default=True),
+    ) -> dict:
+        """Zero-friction browser upload close. Files live only in an ephemeral temp dir wiped before return."""
+        try:
+            from ..infra.security import check_upload, get_rate_limiter
+        except ImportError:
+            from omni_one.infra.security import check_upload, get_rate_limiter  # type: ignore
+
+        if not get_rate_limiter().allow("seller_close_upload"):
+            raise HTTPException(status_code=429, detail="Rate limited. Try again shortly.")
+        if not files:
+            raise HTTPException(status_code=400, detail="At least one file is required")
+        if len(files) > _UPLOAD_MAX_FILES:
+            raise HTTPException(status_code=400, detail=f"Too many files ({len(files)} > {_UPLOAD_MAX_FILES})")
+
+        from ..core.proof import GENESIS_CHAIN, build_close_proof
+        from ..packs.seller_close import build_daily_close
+        from ..packs.seller_os import build_seller_briefing, ingest_seller_folder
+        from ..packs.seller_scenarios import run_all_scenarios
+
+        total_bytes = 0
+        uploaded_names: list[str] = []
+        with tempfile.TemporaryDirectory(prefix="omni-upload-") as tmp:
+            root = Path(tmp)
+            for idx, uf in enumerate(files):
+                safe_name = _safe_upload_name(uf.filename or f"upload_{idx}.csv", idx)
+                ext = Path(safe_name).suffix.lower()
+                if ext not in _UPLOAD_ALLOWED_EXT:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Unsupported file type {ext or '(none)'} for {safe_name}",
+                    )
+                raw = await uf.read()
+                if len(raw) > _UPLOAD_MAX_FILE_BYTES:
+                    raise HTTPException(status_code=413, detail=f"File {safe_name} exceeds 5MB limit")
+                total_bytes += len(raw)
+                if total_bytes > _UPLOAD_MAX_TOTAL_BYTES:
+                    raise HTTPException(status_code=413, detail="Total upload exceeds 10MB limit")
+                if ext in {".jpg", ".jpeg", ".png", ".webp", ".pdf"} and len(raw) >= 10:
+                    try:
+                        check_upload(safe_name, raw, uf.content_type, max_mb=5)
+                    except ValueError as ve:
+                        raise HTTPException(status_code=400, detail=str(ve))
+                dest = root / safe_name
+                if dest.exists():
+                    dest = root / f"{idx}_{safe_name}"
+                dest.write_bytes(raw)
+                uploaded_names.append(dest.name)
+
+            events, report = ingest_seller_folder(root)
+            b = build_seller_briefing(events)
+            scen = run_all_scenarios(events)
+            c = build_daily_close(
+                events, b, scen, shop=shop, locale=locale,
+                source_folder=root, cash_budget_usd=cash_budget_usd, remember=remember,
+            )
+            c["ingest_report"] = {
+                **report,
+                "uploaded_files": uploaded_names,
+                "uploaded_bytes": total_bytes,
+                "ephemeral_wiped": True,
+            }
+            if include_full_proof:
+                prev = ((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+                c["full_proof"] = build_close_proof(c, events=events, source_folder=root, chain_prev=str(prev))
+
+        bump("closes_total")
+        bump("close_uploads_total")
+        return c
+
+    @app.post(
+        "/api/v1/seller/verify",
+        tags=["Seller OS"],
+        summary="VCP VERIFY: cryptographically verify close.json + proof.json Merkle roots, digest & chain ($0)",
+    )
+    async def seller_verify(payload: dict = Body(default_factory=dict)) -> dict:
+        """Verify a Verifiable Close Protocol (VCP v1) proof receipt against a close bundle."""
+        from ..core.proof import verify_close_bundle, verify_close_proof
+
+        close_dir = payload.get("close_dir")
+        source_folder = payload.get("folder")
+        expected_prev = payload.get("expected_prev_chain")
+        recompute = bool(payload.get("recompute", False))
+
+        if close_dir:
+            try:
+                from ..infra.security import resolve_seller_folder as _resolve
+            except ImportError:
+                from omni_one.infra.security import resolve_seller_folder as _resolve  # type: ignore
+            try:
+                cdir = _resolve(str(close_dir))
+                sdir = _resolve(str(source_folder)) if source_folder else None
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            res = verify_close_bundle(cdir, source_folder=sdir, expected_prev_chain=expected_prev, recompute=recompute)
+            bump("close_verifies_total")
+            return res
+
+        close_obj = payload.get("close")
+        proof_obj = payload.get("proof")
+        if isinstance(close_obj, dict) and isinstance(proof_obj, dict):
+            res = verify_close_proof(close_obj, proof_obj, expected_prev_chain=expected_prev)
+            bump("close_verifies_total")
+            return res
+
+        raise HTTPException(status_code=400, detail="Provide either {close, proof} or {close_dir}")
+
+    @app.post(
+        "/api/v1/seller/simulate",
+        tags=["Seller OS"],
+        summary="WHAT-IF SIMULATOR: counterfactual profit recovery & cash-constrained reorder optimizer ($0)",
+    )
+    async def seller_simulate(payload: dict = Body(default_factory=dict)) -> dict:
+        """Deterministic counterfactual simulation over demo, folder, or supplied close bundle."""
+        from ..packs.seller_close import build_daily_close
+        from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+        from ..packs.seller_scenarios import run_all_scenarios
+        from ..packs.unit_economics import simulate_what_if
+
+        folder = payload.get("folder")
+        seed = int(payload.get("seed", 42))
+        shop = str(payload.get("shop", "our shop"))
+        provided_close = payload.get("close")
+
+        if isinstance(provided_close, dict) and provided_close.get("kpis"):
+            # Allow simulating directly against a client-held uploaded close (zero retention!)
+            events: list[dict] = []
+            for sku in provided_close.get("sku_pnl") or []:
+                for ch, ch_stats in (sku.get("channels") or {}).items():
+                    events.append({
+                        "source": "orders",
+                        "metadata": {
+                            "product": sku.get("product", ""),
+                            "channel": ch,
+                            "qty": ch_stats.get("units", 1),
+                            "gmv": ch_stats.get("gmv", 0),
+                            "fees": ch_stats.get("fees", 0),
+                            "shipping": 0.0,
+                        },
+                    })
+            close_obj = provided_close
+        elif folder:
+            try:
+                from ..infra.security import resolve_seller_folder as _resolve
+            except ImportError:
+                from omni_one.infra.security import resolve_seller_folder as _resolve  # type: ignore
+            try:
+                p = _resolve(str(folder))
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            events, _ = ingest_seller_folder(p)
+            close_obj = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+                events, _ = ingest_seller_folder(d)
+                close_obj = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
+
+        cash_budget = payload.get("cash_budget_usd")
+        sim = simulate_what_if(
+            events,
+            close_obj,
+            price_change_pct=float(payload.get("price_change_pct", 0.0) or 0.0),
+            cogs_reduction_pct=float(payload.get("cogs_reduction_pct", 0.0) or 0.0),
+            channel_shift_to_direct_pct=float(payload.get("channel_shift_to_direct_pct", 0.0) or 0.0),
+            shipping_recovery_pct=float(payload.get("shipping_recovery_pct", 0.0) or 0.0),
+            reply_rescue_rate=float(payload.get("reply_rescue_rate", 0.70) if payload.get("reply_rescue_rate") is not None else 0.70),
+            elasticity=float(payload.get("elasticity", -0.5) if payload.get("elasticity") is not None else -0.5),
+            cash_budget_usd=float(cash_budget) if cash_budget not in (None, "") else None,
+        )
+        bump("simulations_total")
+        return sim
+
+    @app.get(
+        "/api/v1/seller/history",
+        tags=["Seller OS"],
+        summary="LONGITUDINAL MEMORY: close history, margin trend, zero-risk streak & supplier cost catalog ($0)",
+    )
+    async def seller_history(
+        shop: str = Query(default="our shop"),
+        limit: int = Query(default=30, ge=1, le=365),
+    ) -> dict:
+        from ..packs.close_memory import CloseMemory
+        return CloseMemory().get_history(shop=shop, limit=limit)
+
     @app.get("/api/v1/seller/close.csv", tags=["Seller OS"], summary="DAILY CLOSE as CSV (accountant-ready)")
     async def seller_close_csv(demo: bool = True, seed: int = 42, shop: str = "our shop", locale: str = "en"):
-        import tempfile
-        from pathlib import Path as _P
-        from fastapi.responses import Response as _R
-        from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
-        from ..packs.seller_scenarios import run_all_scenarios
         from ..packs.seller_close import build_daily_close, close_to_csv
+        from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+        from ..packs.seller_scenarios import run_all_scenarios
         with tempfile.TemporaryDirectory() as tmp:
-            d = make_seller_demo_folder(_P(tmp) / "d", seed=seed)
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
             events, _ = ingest_seller_folder(d)
             b = build_seller_briefing(events)
             scen = run_all_scenarios(events)
             c = build_daily_close(events, b, scen, shop=shop, locale=locale)
             bump("closes_total")
-            return _R(content=close_to_csv(c), media_type="text/csv",
-                      headers={"Content-Disposition": "attachment; filename=close.csv"})
+            return Response(
+                content=close_to_csv(c),
+                media_type="text/csv",
+                headers={"Content-Disposition": "attachment; filename=close.csv"},
+            )
 
     @app.post("/api/v1/pipeline/close", tags=["Ops"], summary="PIPELINE CLOSE: evidence + cost + verdict ($0)")
     async def pipeline_close(payload: dict) -> dict:
@@ -143,24 +393,24 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/vision/close", tags=["Vision"], summary="VISION CLOSE: photo -> OCR + COGS + evidence ($0)")
     async def vision_close(payload: dict) -> dict:
         """Demo bundle (no upload). For uploads use POST /api/v1/vision/analyze."""
-        from ..packs.vision_close import make_demo_image, build_vision_close
+        from ..packs.vision_close import build_vision_close, make_demo_image
         c = build_vision_close(make_demo_image("receipt"), filename="demo_receipt.png")
         bump("vision_closes_total")
         return c
 
     @app.post("/api/v1/micro/close", tags=["Verticals"], summary="MICRO CLOSE: taco-shop ritual ($0)")
     async def micro_close(payload: dict) -> dict:
-        import tempfile
-        from pathlib import Path as _P
-        from ..packs._labs.micro_biz import make_demo_folder, ingest_folder, build_briefing
+        from ..packs._labs.micro_biz import build_briefing, ingest_folder, make_demo_folder
         from ..packs.micro_close import build_micro_close
         seed = int(payload.get("seed", 42))
         with tempfile.TemporaryDirectory() as tmp:
-            d = make_demo_folder(_P(tmp) / "m", seed=seed)
+            d = make_demo_folder(Path(tmp) / "m", seed=seed)
             events, _ = ingest_folder(d)
-            c = build_micro_close(events, build_briefing(events),
-                                  shop=str(payload.get("shop", "Maya's Tacos")),
-                                  locale=str(payload.get("locale", "en")))
+            c = build_micro_close(
+                events, build_briefing(events),
+                shop=str(payload.get("shop", "Maya's Tacos")),
+                locale=str(payload.get("locale", "en")),
+            )
             bump("micro_closes_total")
             return c
 
@@ -173,17 +423,17 @@ def setup_ops_routes(app: FastAPI) -> None:
 
     @app.post("/api/v1/ops/close", tags=["Ops"], summary="OPS CLOSE: methodology loop bundle ($0)")
     async def ops_close(payload: dict) -> dict:
-        import tempfile
-        from pathlib import Path as _P
-        from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
-        from ..packs.seller_scenarios import run_all_scenarios
         from ..packs.ops_close import build_ops_close
+        from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+        from ..packs.seller_scenarios import run_all_scenarios
         seed = int(payload.get("seed", 42))
         with tempfile.TemporaryDirectory() as tmp:
-            d = make_seller_demo_folder(_P(tmp) / "d", seed=seed)
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
             events, _ = ingest_seller_folder(d)
-            c = build_ops_close(events, build_seller_briefing(events), run_all_scenarios(events),
-                                namespace=str(payload.get("namespace", "ops-daily")))
+            c = build_ops_close(
+                events, build_seller_briefing(events), run_all_scenarios(events),
+                namespace=str(payload.get("namespace", "ops-daily")),
+            )
             bump("ops_closes_total")
             return c
 
@@ -204,9 +454,11 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/reputation/close", tags=["Verticals"], summary="REPUTATION CLOSE: reply queue ($0)")
     async def reputation_close(payload: dict) -> dict:
         from ..packs.reputation_close import DEMO_REVIEWS, build_reputation_close
-        c = build_reputation_close(DEMO_REVIEWS(int(payload.get("seed", 42))),
-                                   seed=int(payload.get("seed", 42)),
-                                   shop=str(payload.get("shop", "our shop")))
+        c = build_reputation_close(
+            DEMO_REVIEWS(int(payload.get("seed", 42))),
+            seed=int(payload.get("seed", 42)),
+            shop=str(payload.get("shop", "our shop")),
+        )
         bump("reputation_closes_total")
         return c
 
@@ -226,12 +478,13 @@ def setup_ops_routes(app: FastAPI) -> None:
 
     @app.post("/api/v1/auto/close", tags=["Ops"], summary="AUTO: sniff folder -> run the right closes ($0)")
     async def auto_close(payload: dict) -> dict:
-        import tempfile as _t
         from ..packs.auto_close import run_auto
         folder = payload.get("folder")
-        s = run_auto(folder, out=_t.mkdtemp(prefix="omni-auto-"),
-                     seed=int(payload.get("seed", 42)),
-                     shop=str(payload.get("shop", "our shop")),
-                     deep=bool(payload.get("deep", False)))
+        s = run_auto(
+            folder, out=tempfile.mkdtemp(prefix="omni-auto-"),
+            seed=int(payload.get("seed", 42)),
+            shop=str(payload.get("shop", "our shop")),
+            deep=bool(payload.get("deep", False)),
+        )
         bump("auto_runs_total")
         return s

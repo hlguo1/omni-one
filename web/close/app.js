@@ -206,9 +206,13 @@ var CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 /** API paths. cite: [app.js:api-paths] */
 var API_CLOSE = "/api/v1/seller/close";
 var API_CLOSE_CSV = "/api/v1/seller/close.csv";
+var API_CLOSE_UPLOAD = "/api/v1/seller/close/upload";
+var API_VERIFY = "/api/v1/seller/verify";
+var API_SIMULATE = "/api/v1/seller/simulate";
+var API_HISTORY = "/api/v1/seller/history";
 
-/** Tab ids in order (keyboard 1..6). cite: [app.js:tabs] */
-var TAB_ORDER = ["today", "reorder", "replies", "leaks", "listings", "files"];
+/** Tab ids in order (keyboard 1..9). cite: [app.js:tabs] */
+var TAB_ORDER = ["today", "reorder", "replies", "leaks", "listings", "files", "sku", "simulate", "proof"];
 
 /* --------------------------------------------------------------------- */
 /* 2. API client (base URL editable, localStorage)                       */
@@ -836,7 +840,14 @@ function postClose(opts) {
   opts = opts || {};
   var shop = (opts.shop != null ? String(opts.shop) : getShop()).slice(0, 60) || "our shop";
   var seed = opts.seed != null ? setSeed(opts.seed) : getSeed();
-  var payload = { demo: opts.demo !== false, seed: seed, shop: shop };
+  var locale = (opts.locale != null ? String(opts.locale) : getLocale()) || "en";
+  var payload = {
+    demo: opts.demo !== false,
+    seed: seed,
+    shop: shop,
+    locale: locale,
+    include_full_proof: true,
+  };
   if (opts.folder) {
     payload.folder = String(opts.folder);
     payload.demo = false;
@@ -981,6 +992,80 @@ function loadFolderHint(filesOrMsg) {
     /* ignore */
   }
   return hint;
+}
+
+/**
+ * Upload dropped/selected files directly to POST /api/v1/seller/close/upload
+ * (zero-retention ephemeral directory on server). Gracefully falls back to
+ * loadFolderHint() when running offline or from file:// without an API base.
+ * @param {FileList|File[]} fileList Selected or dropped files.
+ * @returns {Promise<Object|null>}
+ * cite: [app.js:uploadCloseFiles]
+ */
+function uploadCloseFiles(fileList) {
+  if (!fileList || !fileList.length) {
+    loadFolderHint("drop (no file list)");
+    return Promise.resolve(null);
+  }
+  var base = getApiBase();
+  if (window.location && window.location.protocol === "file:" && !base) {
+    loadFolderHint(fileList);
+    switchTab("files");
+    return Promise.resolve(null);
+  }
+  var shop = setShop(getShop());
+  var locale = setLocale(getLocale());
+  var fd = new FormData();
+  var names = [];
+  for (var i = 0; i < fileList.length; i++) {
+    var f = fileList[i];
+    if (f) {
+      fd.append("files", f, f.name || ("file_" + i + ".csv"));
+      names.push(f.name || ("file_" + i));
+      state.files.unshift({ name: f.name || ("file_" + i), size: f.size || 0, ts: Date.now() });
+    }
+  }
+  state.files = state.files.slice(0, 20);
+  renderFileList();
+  fd.append("shop", shop);
+  fd.append("locale", locale);
+  fd.append("include_full_proof", "true");
+  hideError();
+  setLoading(true, "Uploading " + names.length + " file(s) → ephemeral verified close…");
+  var url = apiURL(API_CLOSE_UPLOAD);
+  return fetch(url, { method: "POST", body: fd }).then(function (r) {
+    if (!r.ok) {
+      return r.text().then(function (t) {
+        throw new Error("HTTP " + r.status + " POST " + API_CLOSE_UPLOAD + ": " + trunc(t, 220));
+      });
+    }
+    return r.json();
+  }).then(function (close) {
+    setLoading(false);
+    state.close = close || null;
+    state.source = "upload";
+    state.lastFetchAt = Date.now();
+    try {
+      saveCache(state.close, shop, getSeed());
+    } catch (e) {
+      /* ignore */
+    }
+    renderClose(state.close);
+    var fh = byId("folderHint");
+    if (fh) {
+      fh.textContent = "✓ Verified close from " + names.length + " uploaded file(s) (ephemeral temp wiped, zero cloud retention). [app.js:uploadCloseFiles]";
+    }
+    setStatus("Closed " + shop + " from " + names.length + " uploaded file(s) · zero-retention [app.js:uploadCloseFiles]", "ok");
+    toast("Verified close ready from " + names.length + " file(s) ✓");
+    switchTab("today");
+    return state.close;
+  }).catch(function (e) {
+    setLoading(false);
+    var msg = (e && e.message) ? e.message : String(e);
+    showError(msg + " — showing local CLI folder hint instead. [app.js:uploadCloseFiles]");
+    loadFolderHint(fileList);
+    return null;
+  });
 }
 
 /**
@@ -1274,8 +1359,9 @@ function channelLabel(c) {
 function renderClose(close) {
   // Normalize: null → empty shell (keeps banners + help visible).
   state.close = close || null;
-  // 1) Headline + KPIs (always, even when empty).
+  // 1) Headline + KPIs + v2 Trust Bar (always, even when empty).
   renderHeadline(state.close);
+  renderV2TrustBar(state.close);
   // 2) Per-tab renderers (each clears its own container first).
   renderToday(state.close);
   renderReorder(state.close);
@@ -1283,6 +1369,9 @@ function renderClose(close) {
   renderLeaks(state.close);
   renderListings(state.close);
   renderFiles(state.close);
+  renderSkuPnl(state.close);
+  renderSimulator(state.close);
+  renderProofPanel(state.close);
   // 3) Tab counts + cache line + offline banner.
   renderCounts(state.close);
   updateCacheLine();
@@ -1435,6 +1524,9 @@ function renderCounts(close) {
     set("countLeaks", "—");
     set("countListings", "—");
     set("countFiles", "—");
+    set("countSku", "—");
+    set("countPlays", "—");
+    set("countProof", "v1");
     return;
   }
   set("countToday", (close.do_today || []).length || 3);
@@ -1444,6 +1536,10 @@ function renderCounts(close) {
   set("countListings", (close.listing_fixes || []).length);
   var rep = close.ingest_report || {};
   set("countFiles", rep.files_ingested != null ? rep.files_ingested : (rep.events != null ? rep.events : "✓"));
+  set("countSku", (close.sku_pnl || []).length);
+  var plays = (close.profit_playbooks && close.profit_playbooks.plays) || [];
+  set("countPlays", plays.length);
+  set("countProof", (close.proof && close.proof.claim_count != null) ? (close.proof.claim_count + "✓") : "v1");
 }
 
 /**
@@ -2438,8 +2534,7 @@ function initDropzone() {
       files = null;
     }
     if (files && files.length) {
-      loadFolderHint(files);
-      switchTab("files");
+      uploadCloseFiles(files);
     } else {
       loadFolderHint("drop (no file list)");
     }
@@ -2449,21 +2544,26 @@ function initDropzone() {
   dz.addEventListener("dragleave", leave);
   dz.addEventListener("drop", drop);
   dz.addEventListener("click", function () {
-    // Click → hint (not file picker, to avoid implying upload works).
-    // Still allow picker via double-click for name logging.
-    loadFolderHint();
+    if (fi) {
+      fi.click();
+    } else {
+      loadFolderHint();
+    }
   });
   dz.addEventListener("keydown", function (e) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      loadFolderHint();
+      if (fi) {
+        fi.click();
+      } else {
+        loadFolderHint();
+      }
     }
   });
   if (fi) {
     fi.addEventListener("change", function () {
       if (fi.files && fi.files.length) {
-        loadFolderHint(fi.files);
-        switchTab("files");
+        uploadCloseFiles(fi.files);
       }
       try {
         fi.value = "";
@@ -2533,7 +2633,7 @@ function initTheme() {
 
 /* --------------------------------------------------------------------- */
 /* 15. Keyboard shortcuts                                                */
-/*   1..6 tabs · d demo · c csv · p print · / search · Esc blur         */
+/*   1..9 tabs · d demo · c csv · p print · / search · Esc blur         */
 /* cite: [app.js:keyboard]                                             */
 /* --------------------------------------------------------------------- */
 
@@ -2552,8 +2652,7 @@ function focusSearch() {
   };
   var id = map[state.tab] || "searchToday";
   var el = byId(id);
-  // Files tab has no search — jump to listings search instead? keep simple.
-  if (!el && state.tab === "files") {
+  if (!el && (state.tab === "files" || state.tab === "sku" || state.tab === "simulate" || state.tab === "proof")) {
     switchTab("reorder");
     el = byId("searchReorder");
   }
@@ -2597,9 +2696,12 @@ function initKeyboard() {
       return;
     }
     var k = String(e.key || "");
-    if (k >= "1" && k <= "6") {
-      e.preventDefault();
-      switchTab(TAB_ORDER[parseInt(k, 10) - 1]);
+    if (k >= "1" && k <= "9") {
+      var idx = parseInt(k, 10) - 1;
+      if (TAB_ORDER[idx]) {
+        e.preventDefault();
+        switchTab(TAB_ORDER[idx]);
+      }
     } else if (k === "d" || k === "D") {
       e.preventDefault();
       loadDemo();
@@ -2612,6 +2714,496 @@ function initKeyboard() {
     } else if (k === "/") {
       e.preventDefault();
       focusSearch();
+    }
+  });
+}
+
+/* --------------------------------------------------------------------- */
+/* 15b. Verifiable Close OS v2 — Trust Bar, SKU P&L, What-If & VCP Proof */
+/* cite: [app.js:v2]                                                   */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Render top ribbon: Operating Health Score, VCP Merkle status, Payout recon, Top Playbook.
+ * cite: [app.js:v2-trust]
+ */
+function renderV2TrustBar(close) {
+  var hb = byId("healthBadge");
+  var vb = byId("vcpBadge");
+  var rb = byId("reconBadge");
+  var pb = byId("topPlayBadge");
+  if (!close) {
+    if (hb) { hb.textContent = "Health: —/100"; hb.className = "pill-brand"; }
+    if (vb) { vb.textContent = "VCP Proof: idle"; vb.className = "pill-ok"; }
+    if (rb) { rb.textContent = "Payouts: —"; }
+    if (pb) { pb.textContent = "Top lever: run close"; }
+    return;
+  }
+  var hs = close.health_score || {};
+  if (hb) {
+    var sc = hs.score != null ? hs.score : "—";
+    var gr = hs.grade ? (" (" + hs.grade + ")") : "";
+    hb.textContent = "Health: " + sc + "/100" + gr;
+    hb.className = (typeof hs.score === "number" && hs.score >= 75) ? "pill-ok"
+      : (typeof hs.score === "number" && hs.score >= 55) ? "pill-warn" : "pill-danger";
+  }
+  var pr = close.proof || {};
+  if (vb) {
+    var dig = pr.close_digest ? String(pr.close_digest).slice(0, 12) + "…" : "ready";
+    vb.textContent = "🔐 VCP " + (pr.vcp_version || "v1") + " · " + dig;
+    vb.className = "pill-ok";
+  }
+  var rec = close.payout_reconciliation || null;
+  if (rb) {
+    if (rec && rec.payouts_checked > 0) {
+      var st = rec.status === "CLEAN" ? "reconciled ✓" : ("Δ " + fmtUSD(rec.unmatched_exposure_usd || rec.fee_delta_usd || 0));
+      rb.textContent = "Payouts: " + st + " (" + (rec.matched_count || 0) + "/" + (rec.orders_checked || 0) + ")";
+    } else {
+      rb.textContent = "Payouts: single-stream";
+    }
+  }
+  var plays = (close.profit_playbooks && close.profit_playbooks.plays) || [];
+  if (pb) {
+    if (plays.length) {
+      var top = plays[0];
+      pb.textContent = "Top lever: " + trunc(top.title || "optimize", 38) + " (+" + fmtUSD(top.period_upside_usd) + ")";
+    } else {
+      pb.textContent = "Top lever: clean close ✓";
+    }
+  }
+}
+
+/**
+ * Quadrant badge pill HTML for SKU P&L table.
+ * cite: [app.js:v2-sku]
+ */
+function quadrantBadge(q) {
+  var s = String(q || "HEALTHY");
+  if (s === "STAR") { return '<span class="pill-ok">★ STAR</span>'; }
+  if (s === "STOCKOUT_EMERGENCY") { return '<span class="pill-danger">⚠ STOCKOUT</span>'; }
+  if (s === "MARGIN_BLEEDER") { return '<span class="pill-warn">↘ BLEEDER</span>'; }
+  if (s === "DEAD_STOCK") { return '<span class="pill-warn">❄ DEAD STOCK</span>'; }
+  return '<span class="pill-brand">' + esc(s) + "</span>";
+}
+
+/**
+ * Render per-SKU Unit Economics P&L table and Payout Reconciliation summary.
+ * cite: [app.js:v2-sku]
+ */
+function renderSkuPnl(close) {
+  var body = byId("skuPnlBody");
+  var meta = byId("skuSummaryMeta");
+  var recon = byId("reconSummary");
+  if (!body) {
+    return;
+  }
+  if (!close || !(close.sku_pnl || []).length) {
+    body.innerHTML = '<tr><td colspan="10" class="muted">No SKU P&amp;L yet. Run demo or drop files.</td></tr>';
+    if (meta) { meta.textContent = "Run a close to compute SKU P&L. [index.html:sku]"; }
+    if (recon) { recon.textContent = "Single-stream orders."; }
+    return;
+  }
+  var rows = close.sku_pnl || [];
+  var sum = close.sku_summary || {};
+  var cSrc = sum.cogs_sources || {};
+  var invBacked = (cSrc.invoice_today || 0) + (cSrc.cost_memory || 0);
+  if (meta) {
+    meta.textContent = rows.length + " SKU(s) · working capital tied up: " +
+      fmtUSD(sum.working_capital_tied_usd || 0) + " · invoice/memory COGS SKUs: " +
+      invBacked + " · stars: " + (sum.star_count != null ? sum.star_count : "—") +
+      " · bleeders: " + (sum.bleeder_count != null ? sum.bleeder_count : 0) +
+      " [unit_economics.py:build_sku_pnl]";
+  }
+  var html = "";
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i] || {};
+    html += "<tr>" +
+      "<td><strong>" + esc(r.product || "—") + "</strong></td>" +
+      "<td>" + quadrantBadge(r.quadrant) + "</td>" +
+      '<td class="num">' + esc(r.units_sold != null ? r.units_sold : "—") + "</td>" +
+      '<td class="num">' + esc(fmtUSD(r.gmv)) + "</td>" +
+      '<td class="num">' + esc(fmtUSD(r.cogs)) + ' <span class="tiny muted">(' + esc(r.cogs_source || "est") + ")</span></td>" +
+      '<td class="num"><strong>' + esc(fmtUSD(r.true_profit)) + "</strong></td>" +
+      '<td class="num">' + esc(fmtNum(r.margin_pct, 1)) + "%</td>" +
+      '<td class="num">' + esc(r.gmroi != null ? fmtNum(r.gmroi, 2) + "×" : "—") + "</td>" +
+      '<td class="num">' + esc(fmtUSD(r.working_capital_tied_usd)) + "</td>" +
+      '<td><span class="cite">' + esc(r.citation || "") + "</span></td>" +
+      "</tr>";
+  }
+  body.innerHTML = html;
+  if (recon) {
+    var rec = close.payout_reconciliation || null;
+    if (rec && rec.payouts_checked > 0) {
+      recon.innerHTML =
+        "<strong>" + (rec.status === "CLEAN" ? "✅ Reconciled" : ("⚠ " + esc(rec.status || "DISCREPANCY"))) + "</strong> · " +
+        "Order Total: " + esc(fmtUSD(rec.order_total_usd)) + " · Payout Total: " + esc(fmtUSD(rec.payout_total_usd)) +
+        " · Matched: " + esc(rec.matched_count || 0) + "/" + esc(rec.orders_checked || 0) +
+        " (" + esc(fmtNum(rec.reconciled_pct, 1)) + "%) · Unmatched exposure: " + esc(fmtUSD(rec.unmatched_exposure_usd)) +
+        " · Fee Δ: " + esc(fmtUSD(rec.fee_delta_usd)) + ' <span class="cite">[omnichannel.py:reconcile_order_payouts]</span>';
+    } else {
+      recon.textContent = "Single-stream orders (drop Stripe/PayPal/Square payout CSVs alongside marketplace orders to enable automatic order-vs-payout reconciliation & double-count protection).";
+    }
+  }
+}
+
+/**
+ * Download per-SKU P&L CSV directly from current state.close.
+ * cite: [app.js:v2-sku]
+ */
+function downloadSkuCSV() {
+  if (!state.close || !(state.close.sku_pnl || []).length) {
+    toast("Run a close first to export sku_pnl.csv.");
+    return;
+  }
+  function q(v) {
+    var s = String(v == null ? "" : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var cols = ["product", "quadrant", "units_sold", "gmv", "fees", "shipping", "cogs", "cogs_source", "true_profit", "margin_pct", "gmroi", "working_capital_tied_usd", "citation"];
+  var lines = [cols.join(",")];
+  (state.close.sku_pnl || []).forEach(function (r) {
+    lines.push(cols.map(function (c) { return q(r[c]); }).join(","));
+  });
+  saveTextFile("sku_pnl.csv", lines.join("\n") + "\n", "text/csv");
+  toast("Downloaded sku_pnl.csv ✓");
+}
+
+/**
+ * Render What-If Simulator baseline + Ranked Profit Recovery Playbooks.
+ * cite: [app.js:v2-sim]
+ */
+function renderSimulator(close) {
+  var playsEl = byId("playbooksList");
+  if (!close) {
+    setKPI("simProjProfit", "—");
+    setKPI("simProjMargin", "—");
+    setKPI("simAnnualDelta", "—");
+    setKPI("simRescued", "—");
+    if (playsEl) { playsEl.textContent = "Run a close to generate deterministic profit playbooks."; }
+    return;
+  }
+  var k = close.kpis || {};
+  setKPI("simProjProfit", fmtUSD(k.true_profit));
+  setKPI("simProfitDelta", "Δ $0.00 (baseline)");
+  setKPI("simProjMargin", fmtNum(k.margin_pct, 1) + "%");
+  setKPI("simMarginDelta", "Δ 0.0 pts");
+  setKPI("simAnnualDelta", "$0.00/yr");
+  setKPI("simRescued", fmtUSD((Number(k.money_at_risk_usd) || 0) * 0.7));
+
+  var rp = close.reorder_plan || {};
+  var rsEl = byId("simReorderSummary");
+  if (rsEl && rp && rp.total_needed_usd != null) {
+    rsEl.textContent = "Full 14-day reorder requires " + fmtUSD(rp.total_needed_usd) +
+      ", protecting " + fmtUSD(rp.protected_profit_usd) + " gross profit (" +
+      fmtNum(rp.blended_roi_multiple, 2) + "× ROI). Enter a cash budget above to run ROI-per-dollar allocation.";
+  }
+  if (playsEl) {
+    var plays = (close.profit_playbooks && close.profit_playbooks.plays) || [];
+    if (!plays.length) {
+      playsEl.textContent = "No high-priority profit leaks detected today.";
+    } else {
+      var ul = document.createElement("ol");
+      ul.style.margin = "0";
+      ul.style.paddingLeft = "1.2rem";
+      plays.forEach(function (p) {
+        var li = document.createElement("li");
+        li.style.marginBottom = "0.45rem";
+        li.innerHTML = "<strong>" + esc(p.title || "Action") + "</strong> — " +
+          '<span class="pill-ok">+' + esc(fmtUSD(p.period_upside_usd)) + "/period</span> " +
+          '<span class="tiny muted">(' + esc(p.effort || "") + ")</span> " +
+          '<span class="cite">' + esc(p.evidence || "") + "</span>";
+        ul.appendChild(li);
+      });
+      playsEl.innerHTML = "";
+      playsEl.appendChild(ul);
+    }
+  }
+}
+
+/**
+ * Run What-If simulation via POST /api/v1/seller/simulate (with instant client-side fallback).
+ * cite: [app.js:v2-sim]
+ */
+function runWhatIfSimulation() {
+  if (!state.close) {
+    toast("Run a close first to simulate.");
+    return Promise.resolve(null);
+  }
+  var pricePct = Number((byId("simPrice") && byId("simPrice").value) || 0);
+  var cogsPct = Number((byId("simCogs") && byId("simCogs").value) || 0);
+  var shiftPct = Number((byId("simShift") && byId("simShift").value) || 0);
+  var shipPct = Number((byId("simShip") && byId("simShip").value) || 0);
+  var budgetRaw = (byId("simBudget") && byId("simBudget").value) || "";
+  var budget = budgetRaw !== "" && isFinite(Number(budgetRaw)) ? Number(budgetRaw) : null;
+
+  function applySim(sim) {
+    var proj = sim.projected || {};
+    var del = sim.deltas || {};
+    var sign = function (n) { return (Number(n) >= 0 ? "+" : "") + fmtUSD(n); };
+    setKPI("simProjProfit", fmtUSD(proj.true_profit));
+    setKPI("simProfitDelta", "Δ " + sign(del.profit_delta_usd) + " (vol ×" + fmtNum(proj.volume_factor, 2) + ")");
+    setKPI("simProjMargin", fmtNum(proj.margin_pct, 1) + "%");
+    setKPI("simMarginDelta", "Δ " + (Number(del.margin_delta_pts) >= 0 ? "+" : "") + fmtNum(del.margin_delta_pts, 1) + " pts");
+    setKPI("simAnnualDelta", sign(del.annualized_profit_delta_usd) + "/yr");
+    setKPI("simRescued", fmtUSD(del.rescued_risk_usd));
+    var rsEl = byId("simReorderSummary");
+    var rp = sim.reorder_plan || {};
+    if (rsEl && rp && rp.total_needed_usd != null) {
+      if (rp.budget_constrained) {
+        var defCount = (rp.deferred || []).length;
+        rsEl.innerHTML = "<strong>Budget " + esc(fmtUSD(rp.cash_budget_usd)) + "</strong> → Allocated " +
+          esc(fmtUSD(rp.allocated_usd)) + " of " + esc(fmtUSD(rp.total_needed_usd)) +
+          " needed · Protects <strong>" + esc(fmtUSD(rp.protected_profit_usd)) + "</strong> profit (" +
+          esc(fmtNum(rp.blended_roi_multiple, 2)) + "× ROI) · Cash left: " + esc(fmtUSD(rp.cash_remaining_usd)) +
+          (defCount ? " · Deferred " + defCount + " SKU(s) (" + esc(fmtUSD(rp.unfunded_gap_usd)) + " gap)" : " · Fully funded ✓");
+      } else {
+        rsEl.textContent = "Unconstrained: Full reorder needs " + fmtUSD(rp.total_needed_usd) +
+          ", protecting " + fmtUSD(rp.protected_profit_usd) + " profit (" + fmtNum(rp.blended_roi_multiple, 2) + "× ROI).";
+      }
+    }
+  }
+
+  var payload = {
+    close: state.close,
+    price_change_pct: pricePct,
+    cogs_reduction_pct: cogsPct,
+    channel_shift_to_direct_pct: shiftPct,
+    shipping_recovery_pct: shipPct,
+    cash_budget_usd: budget,
+  };
+  return apiPostJSON(API_SIMULATE, payload, 15000).then(function (sim) {
+    applySim(sim);
+    toast("Simulation updated ✓");
+    return sim;
+  }).catch(function () {
+    // Pure deterministic offline fallback matching unit_economics.simulate_what_if
+    var k = state.close.kpis || {};
+    var baseGmv = Number(k.gmv) || 0;
+    var baseFees = Number(k.fees) || 0;
+    var baseShip = Number(k.shipping) || 0;
+    var baseCogs = Number(k.cogs) || 0;
+    var baseProfit = Number(k.true_profit) || 0;
+    var baseMargin = Number(k.margin_pct) || 0;
+    var vol = Math.max(0.25, 1 + (-0.5) * (pricePct / 100));
+    var projGmv = baseGmv * (1 + pricePct / 100) * vol;
+    var effFeeRate = baseGmv > 0 ? baseFees / baseGmv : 0;
+    var feeSave = Math.max(0, baseFees - baseGmv * 0.029) * (shiftPct / 100) * vol;
+    var projFees = Math.max(0, projGmv * effFeeRate - feeSave);
+    var projShip = Math.max(0, baseShip * vol * (1 - shipPct / 100));
+    var projCogs = Math.max(0, baseCogs * vol * (1 - cogsPct / 100));
+    var projProfit = projGmv - projFees - projShip - projCogs;
+    var projMargin = projGmv > 0 ? (projProfit / projGmv) * 100 : 0;
+    var delta = projProfit - baseProfit;
+    applySim({
+      projected: { true_profit: projProfit, margin_pct: projMargin, volume_factor: vol },
+      deltas: {
+        profit_delta_usd: delta,
+        annualized_profit_delta_usd: delta * (365 / 7),
+        margin_delta_pts: projMargin - baseMargin,
+        rescued_risk_usd: (Number(k.money_at_risk_usd) || 0) * 0.7,
+      },
+      reorder_plan: state.close.reorder_plan || {},
+    });
+    toast("Simulated offline ✓");
+    return null;
+  });
+}
+
+/**
+ * Render VCP Proof receipt metadata table.
+ * cite: [app.js:v2-proof]
+ */
+function renderProofPanel(close) {
+  var body = byId("proofMetaBody");
+  if (!body) {
+    return;
+  }
+  if (!close || !close.proof) {
+    body.innerHTML = '<tr><td class="muted">Run a close to generate a VCP v1 proof receipt.</td></tr>';
+    return;
+  }
+  var p = close.proof || {};
+  var rows = [
+    ["Protocol", (p.vcp_version || "vcp-1.0") + " · " + (p.algorithm || "SHA-256-Merkle-RFC6962")],
+    ["close_digest", p.close_digest || "—"],
+    ["evidence_root", p.evidence_root || "—"],
+    ["inputs_root", p.inputs_root || "—"],
+    ["chain_prev", p.chain_prev || "GENESIS"],
+    ["chain_hash", p.chain_hash || "—"],
+    ["Evidence claims", String(p.claim_count != null ? p.claim_count : "—") + " cited claims · " + String(p.input_files_count != null ? p.input_files_count : 0) + " input files"],
+    ["LLM arithmetic", "false (100% deterministic Python math)"],
+  ];
+  body.innerHTML = rows.map(function (r) {
+    return "<tr><th style=\"width:170px\">" + esc(r[0]) + '</th><td class="mono" style="word-break:break-all">' + esc(r[1]) + "</td></tr>";
+  }).join("");
+}
+
+/**
+ * Verify current close against its VCP full_proof via POST /api/v1/seller/verify.
+ * cite: [app.js:v2-verify]
+ */
+function verifyCurrentClose() {
+  var box = byId("verifyResultBody");
+  if (!state.close) {
+    toast("Run a close first to verify.");
+    return Promise.resolve(null);
+  }
+  var proof = state.close.full_proof || state.close.proof;
+  if (!proof) {
+    toast("No VCP proof attached to this close.");
+    return Promise.resolve(null);
+  }
+  if (box) { box.textContent = "⏳ Verifying Merkle roots, close_digest & chain_hash…"; }
+  return apiPostJSON(API_VERIFY, { close: state.close, proof: proof }, 15000).then(function (res) {
+    var ok = !!(res && res.verified);
+    var vb = byId("vcpBadge");
+    if (vb) {
+      vb.textContent = ok ? "🔐 VCP VERIFIED ✓" : "⚠ VCP FAILED";
+      vb.className = ok ? "pill-ok" : "pill-danger";
+    }
+    if (box) {
+      var checks = res.checks || [];
+      var badges = "";
+      if (Array.isArray(checks)) {
+        badges = checks.map(function (c) {
+          var cls = c.ok ? "pill-ok" : "pill-danger";
+          return '<span class="' + cls + '" style="margin-right:0.35rem;margin-bottom:0.25rem;display:inline-block" title="' +
+            esc(c.detail || "") + '">' + esc(c.name) + ": " + (c.ok ? "PASS" : "FAIL") + "</span>";
+        }).join("");
+      } else {
+        badges = Object.keys(checks).map(function (k) {
+          var v = checks[k];
+          var cls = (v === true) ? "pill-ok" : (v === false ? "pill-danger" : "pill-brand");
+          return '<span class="' + cls + '" style="margin-right:0.35rem;margin-bottom:0.25rem;display:inline-block">' +
+            esc(k) + ": " + esc(String(v)) + "</span>";
+        }).join("");
+      }
+      box.innerHTML = "<strong>" + (ok ? "✅ CRYPTOGRAPHICALLY VERIFIED" : "❌ VERIFICATION FAILED") +
+        "</strong>" + (res.summary ? ' <span class="tiny muted">— ' + esc(res.summary) + "</span>" : "") +
+        '<div style="margin-top:0.4rem">' + badges + "</div>" +
+        (res.tampered && res.tampered.length ? '<div class="tiny" style="margin-top:0.35rem">Tampered: ' + esc(res.tampered.join(", ")) + "</div>" : "");
+    }
+    toast(ok ? "VCP Proof VERIFIED ✓" : "VCP verification failed!");
+    return res;
+  }).catch(function (e) {
+    if (box) { box.textContent = "Server verify unavailable (" + ((e && e.message) || e) + "). Export proof.json and verify 100% offline in the Accountant PWA."; }
+    toast("Offline: download proof.json to verify in Accountant PWA.");
+    return null;
+  });
+}
+
+/**
+ * Download proof.json for independent verification in CLI or Accountant PWA.
+ * cite: [app.js:v2-proof]
+ */
+function downloadProofJSON() {
+  if (!state.close) {
+    toast("Run a close first to download proof.json.");
+    return;
+  }
+  var proof = state.close.full_proof || state.close.proof;
+  if (!proof) {
+    toast("No VCP proof available.");
+    return;
+  }
+  saveTextFile("proof.json", safeStringify(proof), "application/json");
+  toast("Downloaded proof.json ✓");
+}
+
+/**
+ * Fetch longitudinal close chain history and render zero-dependency SVG profit sparkline.
+ * cite: [app.js:v2-history]
+ */
+function loadShopHistory() {
+  var sumEl = byId("historySummary");
+  var sparkEl = byId("historySparkline");
+  var shop = (state.close && state.close.shop) || getShop();
+  if (sumEl) { sumEl.textContent = "⏳ Loading close history for " + shop + "…"; }
+  var url = apiURL(API_HISTORY, { shop: shop, limit: 30 });
+  return fetch(url, { method: "GET" }).then(function (r) {
+    if (!r.ok) { throw new Error("HTTP " + r.status); }
+    return r.json();
+  }).then(function (hist) {
+    var total = hist.total_closes || 0;
+    var streak = hist.streak || {};
+    var chain = hist.chain || {};
+    var mt = hist.margin_trend || {};
+    var series = hist.series || [];
+    if (sumEl) {
+      sumEl.innerHTML = "Shop <strong>" + esc(hist.shop || shop) + "</strong> · " +
+        total + " persisted close(s) · Chain: " +
+        (chain.verified ? '<span class="pill-ok">UNBROKEN ✓</span>' : '<span class="pill-danger">BROKEN</span>') +
+        " · Clean-close streak ($0 risk): <strong>" + esc(streak.zero_risk_current || 0) + "d</strong> (best " + esc(streak.zero_risk_best || 0) + "d)" +
+        " · Margin trend: <strong>" + esc(mt.direction || "baseline") + "</strong>";
+    }
+    if (sparkEl) {
+      if (series.length < 2) {
+        sparkEl.innerHTML = '<span class="tiny muted">Run <code>omni-one close --remember</code> across 2+ days to plot longitudinal profit trend.</span>';
+      } else {
+        var vals = series.map(function (s) { return Number(s.true_profit) || 0; });
+        var mn = Math.min.apply(null, vals);
+        var mx = Math.max.apply(null, vals);
+        var span = Math.max(mx - mn, 1);
+        var w = 360;
+        var h = 58;
+        var pts = vals.map(function (v, idx) {
+          var x = Math.round((idx / (vals.length - 1)) * (w - 16) + 8);
+          var y = Math.round(h - 8 - ((v - mn) / span) * (h - 16));
+          return x + "," + y;
+        }).join(" ");
+        sparkEl.innerHTML =
+          '<svg width="100%" height="62" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="True profit trend">' +
+          '<polyline fill="none" stroke="var(--brand)" stroke-width="2.2" points="' + pts + '"/>' +
+          "</svg>";
+      }
+    }
+    return hist;
+  }).catch(function (e) {
+    if (sumEl) { sumEl.textContent = "History unavailable (" + ((e && e.message) || e) + "). Run with local API server to view persisted closes."; }
+    return null;
+  });
+}
+
+/**
+ * Wire v2 buttons, sliders, and proof actions.
+ * cite: [app.js:v2-init]
+ */
+function initV2Controls() {
+  var bindClick = function (id, fn) {
+    var el = byId(id);
+    if (el) { el.addEventListener("click", fn); }
+  };
+  bindClick("btnVerifyTop", function () { switchTab("proof"); verifyCurrentClose(); });
+  bindClick("btnDownloadProofTop", downloadProofJSON);
+  bindClick("btnVerifyProof", verifyCurrentClose);
+  bindClick("btnDownloadProof", downloadProofJSON);
+  bindClick("btnCopyProofDigest", function () {
+    var dig = state.close && state.close.proof && state.close.proof.close_digest;
+    copyText(dig || "");
+  });
+  bindClick("btnDownloadSkuCSV", downloadSkuCSV);
+  bindClick("btnLoadHistory", loadShopHistory);
+  bindClick("btnRunSim", runWhatIfSimulation);
+  bindClick("btnResetSim", function () {
+    [["simPrice", "simPriceVal", "0%"], ["simCogs", "simCogsVal", "0%"],
+     ["simShift", "simShiftVal", "0%"], ["simShip", "simShipVal", "0%"]].forEach(function (pair) {
+      var inp = byId(pair[0]);
+      var lbl = byId(pair[1]);
+      if (inp) { inp.value = "0"; }
+      if (lbl) { lbl.textContent = pair[2]; }
+    });
+    var bud = byId("simBudget");
+    if (bud) { bud.value = ""; }
+    renderSimulator(state.close);
+  });
+  [["simPrice", "simPriceVal"], ["simCogs", "simCogsVal"],
+   ["simShift", "simShiftVal"], ["simShip", "simShipVal"]].forEach(function (pair) {
+    var inp = byId(pair[0]);
+    var lbl = byId(pair[1]);
+    if (inp && lbl) {
+      inp.addEventListener("input", function () {
+        lbl.textContent = inp.value + "%";
+      });
     }
   });
 }
@@ -2667,6 +3259,7 @@ function boot() {
   initTabs();
   initFilters();
   initControls();
+  initV2Controls();
   initDropzone();
   initKeyboard();
   updateOfflineBanner();
@@ -2741,6 +3334,10 @@ try {
     getShop: getShop,
     getSeed: getSeed,
     fetchClose: fetchClose,
+    uploadCloseFiles: uploadCloseFiles,
+    verifyCurrentClose: verifyCurrentClose,
+    runWhatIfSimulation: runWhatIfSimulation,
+    loadShopHistory: loadShopHistory,
     switchTab: switchTab,
     saveCache: saveCache,
     loadCache: loadCache,

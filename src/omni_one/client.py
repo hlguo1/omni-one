@@ -243,3 +243,100 @@ class OmniOneClient:
                 return run_auto(folder, out=_t.mkdtemp(prefix="omni-auto-"), seed=seed, shop=shop, deep=deep)
             return run_auto(None, out=_t.mkdtemp(prefix="omni-auto-"), seed=seed, shop=shop, deep=deep)
         return self._post("/api/v1/auto/close", {"folder": folder, "seed": seed, "shop": shop, "deep": deep})
+
+    def verify_close(
+        self,
+        close: dict | None = None,
+        proof: dict | None = None,
+        close_dir: str | Path | None = None,
+        folder: str | Path | None = None,
+        expected_prev_chain: str | None = None,
+        recompute: bool = False,
+    ) -> dict:
+        """Cryptographically verify a VCP close+proof bundle. Local or HTTP."""
+        if self.is_local:
+            from omni_one.core.proof import verify_close_bundle, verify_close_proof
+            if close_dir is not None:
+                return verify_close_bundle(
+                    close_dir, source_folder=folder,
+                    expected_prev_chain=expected_prev_chain, recompute=recompute,
+                )
+            if close is not None and proof is not None:
+                return verify_close_proof(
+                    close, proof, source_folder=folder,
+                    expected_prev_chain=expected_prev_chain, recompute=recompute,
+                )
+            raise ValueError("Provide either close_dir or (close, proof)")
+        payload: dict[str, Any] = {
+            "expected_prev_chain": expected_prev_chain,
+            "recompute": recompute,
+        }
+        if close_dir is not None:
+            payload["close_dir"] = str(close_dir)
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if close is not None:
+            payload["close"] = close
+        if proof is not None:
+            payload["proof"] = proof
+        return self._post("/api/v1/seller/verify", payload)
+
+    def simulate_profit(
+        self,
+        demo: bool = True,
+        folder: str | Path | None = None,
+        seed: int = 42,
+        shop: str = "our shop",
+        price_change_pct: float = 5.0,
+        cogs_reduction_pct: float = 10.0,
+        channel_shift_to_direct_pct: float = 30.0,
+        shipping_recovery_pct: float = 50.0,
+        reply_rescue_rate: float = 0.70,
+        elasticity: float = -0.5,
+        cash_budget_usd: float | None = None,
+    ) -> dict:
+        """Counterfactual What-If profit & working-capital reorder simulator. Local or HTTP."""
+        if self.is_local:
+            import tempfile
+            from omni_one.packs.seller_close import build_daily_close
+            from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+            from omni_one.packs.seller_scenarios import run_all_scenarios
+            from omni_one.packs.unit_economics import simulate_what_if
+            if demo or not folder:
+                with tempfile.TemporaryDirectory() as tmp:
+                    d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+                    events, _ = ingest_seller_folder(d)
+                    c = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
+            else:
+                events, _ = ingest_seller_folder(Path(str(folder)))
+                c = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
+            return simulate_what_if(
+                events, c,
+                price_change_pct=price_change_pct,
+                cogs_reduction_pct=cogs_reduction_pct,
+                channel_shift_to_direct_pct=channel_shift_to_direct_pct,
+                shipping_recovery_pct=shipping_recovery_pct,
+                reply_rescue_rate=reply_rescue_rate,
+                elasticity=elasticity,
+                cash_budget_usd=cash_budget_usd,
+            )
+        return self._post("/api/v1/seller/simulate", {
+            "folder": str(folder) if folder else None,
+            "seed": seed, "shop": shop,
+            "price_change_pct": price_change_pct,
+            "cogs_reduction_pct": cogs_reduction_pct,
+            "channel_shift_to_direct_pct": channel_shift_to_direct_pct,
+            "shipping_recovery_pct": shipping_recovery_pct,
+            "reply_rescue_rate": reply_rescue_rate,
+            "elasticity": elasticity,
+            "cash_budget_usd": cash_budget_usd,
+        })
+
+    def close_history(self, shop: str = "our shop", limit: int = 30) -> dict:
+        """Longitudinal close history, margin trend, zero-risk streak & supplier cost catalog."""
+        if self.is_local:
+            from omni_one.packs.close_memory import CloseMemory
+            return CloseMemory().get_history(shop=shop, limit=limit)
+        from urllib.parse import urlencode
+        q = urlencode({"shop": shop, "limit": limit})
+        return self._get(f"/api/v1/seller/history?{q}")

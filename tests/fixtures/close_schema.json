@@ -6,15 +6,22 @@
     "do_today",
     "free",
     "headline",
+    "health_score",
     "kpis",
     "listing_fixes",
     "locale",
     "money_leaks",
     "offline",
+    "payout_reconciliation",
     "po_draft",
+    "profit_playbooks",
+    "proof",
+    "reorder_plan",
     "reorder_sheet",
     "reply_queue",
-    "shop"
+    "shop",
+    "sku_pnl",
+    "sku_summary"
   ],
   "required_top": [
     "headline",

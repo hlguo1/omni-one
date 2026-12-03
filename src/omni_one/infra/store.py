@@ -216,6 +216,17 @@ class LocalStore:
             self._con.execute("CREATE TABLE IF NOT EXISTS briefing_cache(folder_hash TEXT PRIMARY KEY, at TEXT, briefing TEXT)")
             self._con.execute("CREATE TABLE IF NOT EXISTS workshop_decisions(id TEXT PRIMARY KEY, data TEXT, updated_at TEXT)")
             self._con.execute("CREATE TABLE IF NOT EXISTS ontology_objects(otype TEXT, pk TEXT, data TEXT, updated_at TEXT, PRIMARY KEY(otype, pk))")
+            self._con.execute(
+                "CREATE TABLE IF NOT EXISTS close_history("
+                "shop TEXT, seq INTEGER, date TEXT, chain_hash TEXT, chain_prev TEXT, "
+                "close_digest TEXT, data TEXT, recorded_at TEXT, PRIMARY KEY(shop, seq))"
+            )
+            self._con.execute(
+                "CREATE TABLE IF NOT EXISTS supplier_cost_catalog("
+                "shop TEXT, sku_norm TEXT, product TEXT, unit_cost DOUBLE, "
+                "supplier TEXT, citation TEXT, seen_date TEXT, updated_at TEXT, "
+                "PRIMARY KEY(shop, sku_norm))"
+            )
 
     # -- kv --
     def kv_get(self, key: str) -> Optional[str]:
@@ -410,6 +421,166 @@ class LocalStore:
             if p.exists():
                 try:
                     return json.loads(p.read_text(encoding="utf-8")).get("objects", {})
+                except Exception:
+                    return {}
+            return {}
+
+    # -- close history (longitudinal close journal) --
+    def close_history_append(
+        self,
+        shop: str,
+        date_str: str,
+        chain_hash: str,
+        chain_prev: str,
+        close_digest: str,
+        record: Dict[str, Any],
+    ) -> int:
+        now = datetime.now().isoformat()
+        shop_key = (shop or "our shop").strip()
+        with self._lock:
+            if self._duck_ok and self._con is not None:
+                try:
+                    row = self._con.execute(
+                        "SELECT COALESCE(MAX(seq), 0) FROM close_history WHERE shop=?",
+                        [shop_key],
+                    ).fetchone()
+                    seq = int(row[0] or 0) + 1
+                    self._con.execute(
+                        "INSERT INTO close_history(shop, seq, date, chain_hash, chain_prev, close_digest, data, recorded_at) "
+                        "VALUES(?,?,?,?,?,?,?,?)",
+                        [shop_key, seq, date_str, chain_hash, chain_prev, close_digest, json.dumps(record, default=str), now],
+                    )
+                    return seq
+                except Exception:
+                    pass
+            p = self.data_root / "close_history.json"
+            all_hist: Dict[str, List[Dict[str, Any]]] = {}
+            if p.exists():
+                try:
+                    all_hist = json.loads(p.read_text(encoding="utf-8"))
+                except Exception:
+                    all_hist = {}
+            entries = list(all_hist.get(shop_key, []))
+            seq = len(entries) + 1
+            entries.append({
+                "seq": seq,
+                "date": date_str,
+                "chain_hash": chain_hash,
+                "chain_prev": chain_prev,
+                "close_digest": close_digest,
+                "data": record,
+                "recorded_at": now,
+            })
+            all_hist[shop_key] = entries[-365:]
+            atomic_write_json(p, all_hist)
+            return seq
+
+    def close_history_list(self, shop: str, limit: int = 30) -> List[Dict[str, Any]]:
+        shop_key = (shop or "our shop").strip()
+        with self._lock:
+            if self._duck_ok and self._con is not None:
+                try:
+                    rows = self._con.execute(
+                        "SELECT seq, date, chain_hash, chain_prev, close_digest, data, recorded_at "
+                        "FROM close_history WHERE shop=? ORDER BY seq ASC",
+                        [shop_key],
+                    ).fetchall()
+                    out = [
+                        {
+                            "seq": int(r[0]),
+                            "date": str(r[1]),
+                            "chain_hash": str(r[2]),
+                            "chain_prev": str(r[3]),
+                            "close_digest": str(r[4]),
+                            "data": json.loads(r[5]),
+                            "recorded_at": str(r[6]),
+                        }
+                        for r in rows
+                    ]
+                    return out[-limit:] if limit > 0 else out
+                except Exception:
+                    pass
+            p = self.data_root / "close_history.json"
+            if p.exists():
+                try:
+                    all_hist = json.loads(p.read_text(encoding="utf-8"))
+                    entries = list(all_hist.get(shop_key, []))
+                    return entries[-limit:] if limit > 0 else entries
+                except Exception:
+                    return []
+            return []
+
+    # -- persistent supplier cost catalog --
+    def cost_catalog_upsert(
+        self,
+        shop: str,
+        sku_norm: str,
+        product: str,
+        unit_cost: float,
+        supplier: str = "",
+        citation: str = "",
+        seen_date: str = "",
+    ) -> None:
+        now = datetime.now().isoformat()
+        shop_key = (shop or "our shop").strip()
+        with self._lock:
+            if self._duck_ok and self._con is not None:
+                try:
+                    self._con.execute(
+                        "INSERT INTO supplier_cost_catalog(shop, sku_norm, product, unit_cost, supplier, citation, seen_date, updated_at) "
+                        "VALUES(?,?,?,?,?,?,?,?) "
+                        "ON CONFLICT(shop, sku_norm) DO UPDATE SET "
+                        "product=excluded.product, unit_cost=excluded.unit_cost, supplier=excluded.supplier, "
+                        "citation=excluded.citation, seen_date=excluded.seen_date, updated_at=excluded.updated_at",
+                        [shop_key, sku_norm, product, float(unit_cost), supplier, citation, seen_date, now],
+                    )
+                    return
+                except Exception:
+                    pass
+            p = self.data_root / "supplier_cost_catalog.json"
+            data: Dict[str, Dict[str, Dict[str, Any]]] = {}
+            if p.exists():
+                try:
+                    data = json.loads(p.read_text(encoding="utf-8"))
+                except Exception:
+                    data = {}
+            data.setdefault(shop_key, {})[sku_norm] = {
+                "product": product,
+                "unit_cost": round(float(unit_cost), 4),
+                "supplier": supplier,
+                "citation": citation,
+                "seen_date": seen_date,
+                "updated_at": now,
+            }
+            atomic_write_json(p, data)
+
+    def cost_catalog_get(self, shop: str) -> Dict[str, Dict[str, Any]]:
+        shop_key = (shop or "our shop").strip()
+        with self._lock:
+            if self._duck_ok and self._con is not None:
+                try:
+                    rows = self._con.execute(
+                        "SELECT sku_norm, product, unit_cost, supplier, citation, seen_date, updated_at "
+                        "FROM supplier_cost_catalog WHERE shop=?",
+                        [shop_key],
+                    ).fetchall()
+                    return {
+                        str(r[0]): {
+                            "product": str(r[1]),
+                            "unit_cost": float(r[2]),
+                            "supplier": str(r[3]),
+                            "citation": str(r[4]),
+                            "seen_date": str(r[5]),
+                            "updated_at": str(r[6]),
+                        }
+                        for r in rows
+                    }
+                except Exception:
+                    pass
+            p = self.data_root / "supplier_cost_catalog.json"
+            if p.exists():
+                try:
+                    return dict(json.loads(p.read_text(encoding="utf-8")).get(shop_key, {}))
                 except Exception:
                     return {}
             return {}

@@ -312,7 +312,7 @@ def ingest_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         raise FileNotFoundError(f"Folder not found: {folder}")
     events: List[Dict[str, Any]] = []
     report: Dict[str, Any] = {"folder": str(folder), "files_seen": 0, "files_ingested": 0, "by_source": Counter(), "errors": []}
-    for path in folder.rglob("*"):
+    for path in sorted(folder.rglob("*"), key=lambda p: p.as_posix()):
         if path.is_dir():
             continue
         report["files_seen"] += 1

@@ -83,11 +83,29 @@ def draft_po_email(supplier: str, lines: list[dict[str, Any]], shop: str = "our 
 def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | None = None,
                       scen: dict[str, Any] | None = None,
                       date_str: str | None = None, shop: str = "our shop",
-                      locale: str = "en") -> dict[str, Any]:
+                      locale: str = "en",
+                      source_folder: str | Path | None = None,
+                      cash_budget_usd: float | None = None,
+                      persisted_catalog: dict[str, dict[str, Any]] | None = None,
+                      velocity_stats: dict[str, dict[str, Any]] | None = None,
+                      chain_prev: str | None = None,
+                      remember: bool = False,
+                      memory_store: Any = None) -> dict[str, Any]:
     from omni_one.packs.seller_os import build_seller_briefing
     from omni_one.packs.seller_scenarios import run_all_scenarios
 
-    briefing = briefing or build_seller_briefing(events)
+    mem = None
+    if remember or memory_store is not None:
+        from omni_one.packs.close_memory import CloseMemory
+        mem = CloseMemory(store=memory_store)
+        if persisted_catalog is None:
+            persisted_catalog = mem.get_cost_catalog(shop)
+        if velocity_stats is None:
+            velocity_stats = mem.get_velocity_stats(shop)
+        if chain_prev is None:
+            chain_prev = mem.get_chain_head(shop)
+
+    briefing = briefing or build_seller_briefing(events, persisted_catalog=persisted_catalog)
     scen = scen or run_all_scenarios(events)
     k = briefing.get("kpis", {})
     aov = float(k.get("aov", 0) or 0)
@@ -207,6 +225,55 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
                       "note": f"True margin {k.get('margin_pct')}% — profit ${k.get('true_profit')} on ${gmv} GMV (COGS ${cogs:.2f} fees ${fees:.2f})",
                       "evidence": "[orders] gmv/fees + supplier COGS"})
 
+    # ---- 3b. Unit economics SKU P&L + Payout Reconciliation + Cost Drifts ----
+    from omni_one.packs.omnichannel import reconcile_order_payouts
+    from omni_one.packs.unit_economics import (
+        build_profit_playbooks,
+        build_sku_pnl,
+        compute_health_score,
+        optimize_reorders,
+    )
+
+    sku_pack = build_sku_pnl(
+        events,
+        persisted_catalog=persisted_catalog,
+        velocity_stats=velocity_stats,
+    )
+    reconciliation = reconcile_order_payouts(events)
+    if reconciliation:
+        if reconciliation.get("unmatched_count", 0) > 0:
+            leaks.append({
+                "leak": "payout_unmatched",
+                "amount_usd": reconciliation["unmatched_exposure_usd"],
+                "note": (
+                    f"{reconciliation['unmatched_count']} order(s) totaling "
+                    f"${reconciliation['unmatched_exposure_usd']:.2f} missing from payment settlements"
+                ),
+                "evidence": (reconciliation.get("citations") or ["[payouts:reconcile]"])[0],
+            })
+        if float(reconciliation.get("fee_delta_usd", 0) or 0) <= -1.0:
+            overcharge = round(abs(float(reconciliation["fee_delta_usd"])), 2)
+            leaks.append({
+                "leak": "payout_fee_overcharge",
+                "amount_usd": overcharge,
+                "note": (
+                    f"Processor payout fees (${reconciliation['payout_fees_usd']:.2f}) exceeded "
+                    f"expected order fees (${reconciliation['order_fees_usd']:.2f}) by ${overcharge:.2f}"
+                ),
+                "evidence": "[payouts:fee_delta]",
+            })
+    for drift in sku_pack.get("cost_drifts") or []:
+        if drift.get("direction") == "up":
+            leaks.append({
+                "leak": "supplier_cost_drift",
+                "amount_usd": round(drift["new_unit_cost"] - drift["old_unit_cost"], 2),
+                "note": (
+                    f"Supplier unit cost for {drift['product']} rose +{drift['delta_pct']}% "
+                    f"(${drift['old_unit_cost']:.2f} -> ${drift['new_unit_cost']:.2f})"
+                ),
+                "evidence": drift.get("citation", "[invoice]"),
+            })
+
     # ---- 4. listing fixes (tomorrow's sales) ----
     listing_fixes: list[dict[str, Any]] = []
     for d in scen.get("decisions", []):
@@ -229,26 +296,66 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
     po_text = _po(top_supplier, reorder) if reorder else "Stock healthy — no PO needed today."
 
     day = date_str or datetime.now().strftime("%Y-%m-%d")
-    return {
+    kpis_dict = {
+        "gmv": k.get("gmv"), "fees": k.get("fees"), "shipping": k.get("shipping"),
+        "net": k.get("net"), "cogs": k.get("cogs"), "true_profit": k.get("true_profit"),
+        "margin_pct": k.get("margin_pct"), "orders": k.get("orders"), "aov": aov,
+        "best_seller": k.get("best_seller"), "money_at_risk_usd": money_at_risk,
+    }
+    reorder_plan = optimize_reorders(reorder, sku_pack["skus"], cash_budget_usd=cash_budget_usd)
+    health_score = compute_health_score(kpis_dict, reorder, reply_queue, leaks, sku_pack, reconciliation)
+
+    result: dict[str, Any] = {
         "date": day, "shop": shop, "locale": loc, "headline": headline,
-        "kpis": {"gmv": k.get("gmv"), "fees": k.get("fees"), "shipping": k.get("shipping"),
-                 "net": k.get("net"), "cogs": k.get("cogs"), "true_profit": k.get("true_profit"),
-                 "margin_pct": k.get("margin_pct"), "orders": k.get("orders"), "aov": aov,
-                 "best_seller": k.get("best_seller"), "money_at_risk_usd": money_at_risk},
+        "kpis": kpis_dict,
         "do_today": [
             f"Reply to {len(reply_queue)} message(s) — ${money_at_risk:.2f} at risk (drafts below, cite file:line)",
             f"Reorder {reorder[0]['product']} x{reorder[0]['reorder_qty']} from {reorder[0]['supplier']} ({reorder[0]['days_left']}d left)" if reorder else "Stock healthy — no reorder",
             (f"Plug leak: {leaks[0]['leak']} — {leaks[0]['note'][:90]}" if leaks else "No money leaks — push best seller"),
         ],
         "reorder_sheet": reorder,
+        "reorder_plan": reorder_plan,
         "dead_stock_note": [{"title": d.get("title", ""), "evidence": (d.get("evidence") or [""])[0]} for d in dead],
         "reply_queue": reply_queue,
         "money_leaks": leaks,
         "listing_fixes": listing_fixes,
         "po_draft": po_text,
-        "citations": "every number cites [file:line]; audit via /seller/operations",
+        "sku_pnl": sku_pack["skus"],
+        "sku_summary": sku_pack["summary"],
+        "payout_reconciliation": reconciliation,
+        "health_score": health_score,
+        "citations": "every number cites [file:line]; cryptographically verifiable via VCP proof.json",
         "free": True, "offline": True,
     }
+
+    # Counterfactual Profit Recovery Playbooks (deterministic order-level simulation)
+    result["profit_playbooks"] = build_profit_playbooks(events, result, sku_pack, reconciliation)
+
+    # Verifiable Close Protocol (VCP v1) cryptographic receipt summary
+    from omni_one.core.proof import GENESIS_CHAIN, build_close_proof, proof_summary
+    full_proof = build_close_proof(
+        result,
+        events=events,
+        source_folder=source_folder,
+        chain_prev=chain_prev or GENESIS_CHAIN,
+    )
+    result["proof"] = proof_summary(full_proof)
+
+    # Optional longitudinal memory persistence (chain continuity + cost catalog + streak)
+    if remember and mem is not None:
+        result["memory"] = mem.record_close(
+            shop=shop,
+            close=result,
+            proof=full_proof,
+            catalog_updates=sku_pack.get("catalog"),
+        )
+    elif mem is not None:
+        result["memory"] = {
+            "what_changed": mem.compute_deltas(shop, result),
+            "persisted": False,
+        }
+
+    return result
 
 
 def close_to_csv(close: dict[str, Any]) -> str:
@@ -300,9 +407,18 @@ def replies_to_txt(close: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
-def write_close_bundle(close: dict[str, Any], out_dir: str | Path) -> dict[str, str]:
-    """Write close.json + close.csv + reorder.csv + replies.txt + po.txt. Returns paths."""
+def write_close_bundle(
+    close: dict[str, Any],
+    out_dir: str | Path,
+    events: list[dict[str, Any]] | None = None,
+    source_folder: str | Path | None = None,
+    full_proof: dict[str, Any] | None = None,
+) -> dict[str, str]:
+    """Write close.json + close.csv + reorder.csv + replies.txt + po.txt + proof.json + sku_pnl.csv."""
     import json as _json
+    from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+    from omni_one.packs.unit_economics import sku_pnl_to_csv
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     paths: dict[str, str] = {}
@@ -316,4 +432,20 @@ def write_close_bundle(close: dict[str, Any], out_dir: str | Path) -> dict[str, 
     (out / "replies.txt").write_text(replies_to_txt(close))
     paths["po.txt"] = str(out / "po.txt")
     (out / "po.txt").write_text(close.get("po_draft", ""))
+
+    # Verifiable Close Protocol receipt (proof.json)
+    if full_proof is None:
+        prev = ((close.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+        full_proof = build_close_proof(
+            close,
+            events=events,
+            source_folder=source_folder,
+            chain_prev=str(prev),
+        )
+    paths["proof.json"] = str(out / "proof.json")
+    (out / "proof.json").write_text(_json.dumps(full_proof, indent=2, default=str))
+
+    # Per-SKU True Contribution Margin CSV
+    paths["sku_pnl.csv"] = str(out / "sku_pnl.csv")
+    (out / "sku_pnl.csv").write_text(sku_pnl_to_csv(close.get("sku_pnl") or []))
     return paths
