@@ -78,7 +78,11 @@ PYTHONPATH=src python3 examples/daily_close_demo.py
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/v1/seller/close {"demo":true}` | Daily Close bundle (hero) |
+| `POST /api/v1/seller/close {"demo":true}` | Daily Close bundle (hero — now with SKU P&L, Health Score, Playbooks & VCP Proof) |
+| `POST /api/v1/seller/close/upload` (multipart) | **Zero-retention browser upload close** (drop CSVs/DMs/invoice photos; temp dir wiped before return) |
+| `POST /api/v1/seller/verify` | **VCP v1 cryptographic verifier** (SHA-256 Merkle roots, digest, citations, recompute parity) |
+| `POST /api/v1/seller/simulate` | **Counterfactual What-If profit simulator** + working-capital knapsack reorder optimizer |
+| `GET /api/v1/seller/history?shop=...` | **Longitudinal Close Memory** (hash chain, clean-close streak, margin trend, supplier cost catalog) |
 | `GET /api/v1/seller/close.csv?demo=true` | accountant CSV download |
 | `POST /api/v1/pipeline/close` | pipeline evidence + cost + verdict |
 | `POST /api/v1/vision/close` | photo → OCR + COGS + numbers bundle |
@@ -94,58 +98,68 @@ PYTHONPATH=src python3 examples/daily_close_demo.py
 | `POST /api/v1/seller/briefing` / `operations` / `scenarios/run` | briefing / full loop / 12 decisions |
 | `POST /api/v1/seller/photo` (multipart) | invoice photo → OCR+COGS |
 | `POST /api/v1/analyze {"records":[...]}` | raw 4-layer pipeline |
-| `GET /metrics` | Prometheus counters (12 closes/briefings/scenarios/vision) |
-| MCP `python3 -m omni_one.mcp_server` | 17 tools for Claude/Cursor: `seller_close`, `pipeline_close`, `vision_close`, `micro_close`, `revops_close`, `ops_close`, `returns_close`, `cashflow_close`, `reputation_close`, `forecast_close`, `rollup_close`, `auto`, `seller_briefing`, `seller_scenarios`, `seller_operations`, `pipeline_analyze`, `vision_analyze` |
+| `GET /metrics` | Prometheus counters (20 counters including uploads, VCP verifies & simulations) |
+| MCP `python3 -m omni_one.mcp_server` | **Full MCP JSON-RPC 2.0 (`2024-11-05`)** + legacy compat · **20 tools** for Claude/Cursor/Windsurf (`seller_close`, `verify_close`, `simulate_profit`, `close_history`, + all 12 closes & pipeline/vision tools) |
+
+### What's new in v2.0 — Verifiable Autonomous Close OS
+
+- **Verifiable Close Protocol (VCP v1)** (`src/omni_one/core/proof.py`, `docs/VERIFIABLE_CLOSE_PROTOCOL.md`): RFC-8785 JCS canonical JSON + RFC-6962 SHA-256 Merkle trees (`inputs_root`, `evidence_root`, `close_digest`, `chain_hash`), $O(\log N)$ selective-disclosure claim proofs, CLI `omni-one verify --recompute`, and **100% offline Web Crypto SHA-256 verification** right inside `web/accountant/index.html`.
+- **Unit Economics SKU P&L, Working-Capital Reorder Optimizer & What-If Simulator** (`src/omni_one/packs/unit_economics.py`): universal supplier invoice COGS catalog (any product, no hardcoded SKUs), per-SKU true contribution margin / GMROI / BCG quadrants (`STAR`, `STOCKOUT_EMERGENCY`, `MARGIN_BLEEDER`, `DEAD_STOCK`), budget-constrained knapsack reorder allocation (`--budget`), deterministic counterfactual What-If simulator (`omni-one simulate`), ranked profit recovery playbooks, and a 0–100 Operating Health Score.
+- **Unified 10-Channel Omnichannel Ingest & Automatic Payout Reconciliation** (`src/omni_one/packs/omnichannel.py`): connects Shopify, Etsy, Amazon, TikTok, eBay, WooCommerce, Faire, Stripe, PayPal, Square + WhatsApp/Email DMs, prevents GMV double-counting when processor exports accompany marketplace orders, and automatically flags unpaid orders and silent fee discrepancies.
+- **Longitudinal Close Memory & Persistent Cost Catalog** (`src/omni_one/packs/close_memory.py`): DuckDB + atomic JSON fallback remembers supplier unit costs across days (`--remember`), alerts on `>=5%` supplier cost drift, tracks EWMA SKU velocity, computes Day-over-Day deltas, and tracks `money_at_risk -> $0` streaks (`omni-one history`).
+- **Upgraded Zero-CDN PWAs**: `web/close/` now supports real drag-and-drop zero-retention multi-file uploads + `SKU P&L`, `What-If`, and `VCP Proof` power tabs; `web/accountant/` verifies VCP proofs 100% offline in the browser.
 
 **Don't know which close to run?** Dump everything into one folder and run one command —
 it sniffs your files/pics/docs and runs the right closes, telling you why:
 
 ```bash
 omni-one auto --folder ./my_shop --out ./auto_today
-# [✓] vision: 2 photo(s) found — OCR + COGS [receipt_001.png, ...]
-# [✓] returns: return/refund files found — plug the leak [refunds.csv]
+omni-one verify ./close_today --folder ./my_shop --recompute
+omni-one simulate --demo --price-lift 5 --cogs-cut 10 --shift-direct 40 --budget 60
+omni-one history --shop "Maya's Handmade"
 ```
 
 Python SDK: `from omni_one.client import OmniOneClient; OmniOneClient.local().close(demo=True)`.
-Also `client.pipeline_close()`, `.vision_close()`, `.micro_close()`, `.revops_close()`, `.ops_close()`, `.returns_close()`, `.cashflow_close()`, `.reputation_close()`, `.forecast_close()`, `.rollup_close()`, `.auto(folder)` — local or HTTP.
-CLI: `omni-one close | pipeline-close | vision-close | micro-close | revops-close | ops-close | returns-close | cashflow-close | reputation-close | forecast-close | rollup-close | auto`.
+Also `client.verify_close()`, `.simulate_profit()`, `.close_history()`, `.pipeline_close()`, `.vision_close()`, `.micro_close()`, `.revops_close()`, `.ops_close()`, `.returns_close()`, `.cashflow_close()`, `.reputation_close()`, `.forecast_close()`, `.rollup_close()`, `.auto(folder)` — local or HTTP.
+CLI: `omni-one close | verify | simulate | history | pipeline-close | vision-close | micro-close | revops-close | ops-close | returns-close | cashflow-close | reputation-close | forecast-close | rollup-close | auto`.
 
 ## vs. the world
 
-| | Omni-One Daily Close | Shopify reports | LangChain/RAG demo | Enterprise suite |
+| | Omni-One v2.0 | Shopify reports | LangChain/RAG demo | Enterprise suite |
 |---|---|---|---|---|
-| True profit (fees+ship+COGS, cited) | yes, `file:line` | GMV-centric | no | yes, enterprise cost |
-| Stockout→PO draft | yes, offline | alerts only | no | custom build |
+| True profit + per-SKU P&L (cited) | yes, `file:line` | GMV-centric | no | yes, enterprise cost |
+| Cryptographic Merkle proof (VCP v1) | yes, offline SHA-256 | no | no | no |
+| Cash-constrained reorder + What-If | yes, deterministic | alerts only | hallucinates math | custom build |
+| 10-channel + payout reconciliation | yes, no double-count | 1 channel | no | $$$ connectors |
 | Angry-customer drafts now | yes, copy-paste | no | generic chat | no |
 | Cost / privacy | $0, laptop-private | subscription + cloud | API $$$ | enterprise $$$ |
-| Audit (hash-chained, verify) | yes | no | no | yes |
 
 ## Verify (robust, offline)
 
 ```bash
-make test    # 1350+ tests (core + methodology + seller + daily close + connectors + i18n + API matrix + e2e)
+make test    # 1420+ tests (core + methodology + VCP proofs + unit economics + omnichannel + memory + MCP + API matrix + e2e)
 make test-all# + generated-client contracts (py/ts/go), regen check
-make close   # Daily Close bundle -> ./close_today (ORDER TODAY + replies + PO)
+make close   # Daily Close bundle -> ./close_today (ORDER TODAY + replies + PO + proof.json + sku_pnl.csv)
 make e2e     # methodology loop PASSED + golden KPIs (GMV $274 / profit $169.09)
 make eval    # 500-record bypass/cost/latency -> docs/EVAL_REPORT.md
 ```
 
-Scale of this repo: **100k+ LOC, 870+ files** — 10 channel connectors (58 fixtures),
-5-locale i18n (EN/ES/ZH/FR/DE), 80-shop eval corpus + 9 notebooks, TS + Go + generated
-Python/TS/Go clients (18 routes), Close + Accountant PWAs, K8s/Helm/Terraform/Grafana,
+Scale of this repo: **100k+ LOC, 900+ files** — 10 channel connectors (58 fixtures),
+Verifiable Close Protocol (VCP v1), 5-locale i18n (EN/ES/ZH/FR/DE), 80-shop eval corpus + 9 notebooks, TS + Go + generated
+Python/TS/Go clients (18 routes), Close + Accountant PWAs, full MCP JSON-RPC 2.0 (20 tools), K8s/Helm/Terraform/Grafana,
 ES/ZH docs. See `docs/handbook/00-quick-reference.md`.
 
 ## Docs
 
-- Ritual: `docs/DAILY_CLOSE.md` · 60s: `docs/QUICKSTART.md` · API: `docs/API.md` · CLI: `docs/CLI.md`
+- Ritual: `docs/DAILY_CLOSE.md` · VCP Spec: `docs/VERIFIABLE_CLOSE_PROTOCOL.md` · 60s: `docs/QUICKSTART.md` · API: `docs/API.md` · CLI: `docs/CLI.md`
 - Deploy/cron/7am: `docs/DEPLOYMENT.md` · Roadmap: `docs/ROADMAP.md` · Scenarios: `docs/SCENARIOS.md`
 - Core: `docs/MULTI_LAYER_ARCHITECTURE.md` `docs/EVAL_REPORT.md` · Seller: `docs/SELLER_OS.md`
 - Contribute: `CONTRIBUTING.md` (+ `CODE_OF_CONDUCT.md` `SECURITY.md` `CHANGELOG.md`)
 
 ## Roadmap
 
-**v1.1 now**: Daily Close ritual (this README). **v1.2**: 7am cron+email, risk→$0 streak, margin trend,
-multi-shop, ES/ZH drafts, TikTok parser. **v1.3**: DuckDB cost memory, shelf-photo counts, review webhook.
+**v2.0 shipped**: Verifiable Close Protocol (VCP v1 + offline browser verifier), SKU Unit Economics + What-If Simulator + cash-constrained reorder knapsack, 10-channel omnichannel ingest + payout reconciliation, Longitudinal Close Memory + persistent supplier cost catalog + clean-close streaks, zero-retention browser upload, and full MCP JSON-RPC 2.0 (20 tools).
+**Next (v2.1)**: Hosted close-by-email (forward inbox -> verified close reply), shelf-photo stock counts, review webhooks, supplier PO dispatch network.
 Propose a scenario: `.github/ISSUE_TEMPLATE/seller_scenario.yml`.
 
-*Apache-2.0. Built for the shop that can't afford a data team — one close at a time.*
+*Apache-2.0. Built for the shop that can't afford a data team — one verifiable close at a time.*

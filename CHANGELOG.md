@@ -2,9 +2,19 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
-## [Unreleased]
+## [2.0.0] — Verifiable Autonomous Close OS
+
+### Added
+- **Verifiable Close Protocol (VCP v1)** `src/omni_one/core/proof.py` + `docs/VERIFIABLE_CLOSE_PROTOCOL.md`: RFC-8785 JCS canonical JSON + RFC-6962 SHA-256 Merkle trees (`inputs_root`, `evidence_root`, `close_digest`, `chain_hash`), $O(\log N)$ selective-disclosure claim proofs (`prove_claim`/`verify_claim_disclosure`), full `verify_close_bundle(..., recompute=True)` audit, and bit-for-bit cross-language parity with pure-JS Web Crypto SHA-256 verification.
+- **Unit Economics SKU P&L, Working-Capital Reorder Optimizer & Counterfactual Profit Simulator** `src/omni_one/packs/unit_economics.py`: universal supplier invoice COGS extraction (any SKU, `N x $P` and `N units @ $P`), per-SKU true contribution margin / GMROI / BCG quadrants (`STAR`, `STOCKOUT_EMERGENCY`, `MARGIN_BLEEDER`, `DEAD_STOCK`, `HEALTHY`), budget-constrained knapsack reorder optimizer (`optimize_reorders`), deterministic What-If simulator (`simulate_what_if`), ranked Profit Recovery Playbooks, 0–100 Operating Health Score, and `sku_pnl.csv` bundle export.
+- **Unified 10-Channel Omnichannel Ingest & Automatic Payout Reconciliation** `src/omni_one/packs/omnichannel.py`: wires all 10 hardened channel connectors + WhatsApp/Email DM normalizers into `seller_os.py` & `seller_close.py`, prevents GMV double-counting when Stripe/PayPal/Square exports accompany marketplace orders, promotes processor-only shops cleanly, and surfaces unpaid orders + fee discrepancies as cited `money_leaks`.
+- **Longitudinal Close Memory & Persistent Supplier Cost Catalog** `src/omni_one/packs/close_memory.py` + `src/omni_one/infra/store.py`: DuckDB + atomic JSON fallback tables (`close_history`, `supplier_cost_catalog`), unbroken longitudinal hash chain, cross-day COGS memory recall, `>=5%` supplier cost drift alerts, EWMA SKU velocity stats, Day-over-Day `what_changed` deltas, and `money_at_risk -> $0` clean-close streaks.
+- **Full MCP JSON-RPC 2.0 (`2024-11-05`) Server** `src/omni_one/mcp_server.py`: standard `initialize`, `notifications/initialized`, `ping`, `tools/list` (20 tools with JSON Schema), `tools/call` + 100% backward-compatible legacy line protocol.
+- **Zero-Retention Multipart Upload & v2 API/CLI/SDK**: `POST /api/v1/seller/close/upload` (ephemeral temp dir wiped before return), `POST /api/v1/seller/verify`, `POST /api/v1/seller/simulate`, `GET /api/v1/seller/history`, 20 Prometheus counters, CLI commands (`verify`, `simulate`, `history`, enhanced `close --budget --remember`), Python SDK methods (`verify_close`, `simulate_profit`, `close_history`).
+- **Upgraded Zero-CDN PWAs**: `web/close/` adds real drag-and-drop multi-file upload, VCP Trust + Operating Health ribbon, and `SKU P&L`, `What-If`, and `VCP Proof` power tabs; `web/accountant/` adds a 100% offline Web Crypto SHA-256 VCP verifier (`verifyVcpOffline`).
 
 ### Fixed
+- Deterministic sorted `rglob("*")` traversal in `src/omni_one/packs/_labs/micro_biz.py` (fixes Linux inode-order flake in `test_micro_close.py`).
 - `GET /status` 500 (`HealthStatus.components.checks` was a list, model demands dicts): endpoint wraps checks as `{items, total, healthy}`; tolerant test hardened into strict 200 + dict-components regression test
 
 ### Fixed/CI

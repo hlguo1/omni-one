@@ -384,7 +384,7 @@ def test_metrics_help_header(prom):
 def test_metrics_counters_nonneg(prom):
     """All counters must be non-negative ints."""
     d = _counters(prom["text"])
-    assert len(d) == 17, d
+    assert len(d) == 20, d
     assert all(isinstance(v, int) and v >= 0 for v in d.values())
 
 def test_models_list(client):

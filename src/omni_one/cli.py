@@ -183,21 +183,126 @@ def export(folder: Optional[str] = typer.Option(None), demo: bool = typer.Option
 def close(folder: Optional[str] = typer.Option(None), demo: bool = typer.Option(False),
           seed: int = 42, out: str = typer.Option("./close_today"),
           shop: str = typer.Option("our shop"),
-          locale: str = typer.Option("en", help="Reply/PO draft language: en|es|zh|fr|de (numbers never change)")):
-    """DAILY CLOSE: 5-min ritual — profit, reorders+PO, reply drafts, leaks -> CSV/TXT bundle."""
+          locale: str = typer.Option("en", help="Reply/PO draft language: en|es|zh|fr|de (numbers never change)"),
+          budget: Optional[float] = typer.Option(None, "--budget", help="Optional cash budget (USD) for optimal reorder allocation"),
+          remember: bool = typer.Option(False, "--remember", help="Record close into longitudinal DuckDB/JSON chain & supplier cost catalog")):
+    """DAILY CLOSE: 5-min ritual — profit, SKU P&L, reorders+PO, replies, leaks, VCP proof -> bundle."""
     ingest, build, _ = _seller_mods()
     p = _resolve_folder(folder, demo, seed)
     events, _ = ingest(p)
     b = build(events)
-    from omni_one.packs.seller_scenarios import run_all_scenarios
     from omni_one.packs.seller_close import build_daily_close, write_close_bundle
+    from omni_one.packs.seller_scenarios import run_all_scenarios
     scen = run_all_scenarios(events)
-    c = build_daily_close(events, b, scen, shop=shop, locale=locale)
-    paths = write_close_bundle(c, out)
+    c = build_daily_close(
+        events, b, scen, shop=shop, locale=locale,
+        source_folder=p, cash_budget_usd=budget, remember=remember,
+    )
+    paths = write_close_bundle(c, out, events=events, source_folder=p)
+    hs = c.get("health_score") or {}
+    pf = c.get("proof") or {}
+    pb = (c.get("profit_playbooks") or {}).get("top_play")
     console.print(f"[bold]DAILY CLOSE {c['date']}[/bold] — {c['headline']}")
+    console.print(
+        f"  Health: [bold]{hs.get('score', '—')}/100 ({hs.get('grade', '?')})[/bold] · "
+        f"VCP Proof: digest=[cyan]{str(pf.get('close_digest',''))[:12]}[/cyan] "
+        f"root=[cyan]{str(pf.get('evidence_root',''))[:12]}[/cyan] "
+        f"claims={pf.get('claim_count', 0)}"
+    )
+    if pb:
+        console.print(f"  Top profit lever: [green]+${pb['period_upside_usd']:.2f}/period[/green] — {pb['title']}")
+    if c.get("memory") and (c["memory"].get("what_changed") or {}).get("summary"):
+        console.print(f"  Memory: {c['memory']['what_changed']['summary']} (streak={c['memory'].get('streak',{}).get('zero_risk_current',0)}d)")
     for t in c["do_today"]:
         console.print(f"  • {t}")
     console.print(f"[green]wrote {len(paths)} files -> {out}/[/green] {sorted(paths.values())}")
+
+
+@app.command()
+def verify(close_dir: str = typer.Argument(..., help="Close bundle directory containing close.json + proof.json"),
+           folder: Optional[str] = typer.Option(None, "--folder", help="Optional raw source folder to verify file hashes + [file:line] citations"),
+           recompute: bool = typer.Option(False, "--recompute", help="Re-run deterministic close on --folder and assert bit-for-bit parity"),
+           prev_chain: Optional[str] = typer.Option(None, "--prev-chain", help="Expected previous close chain_hash")):
+    """VCP VERIFY: cryptographically verify a close bundle against its SHA-256 Merkle proof."""
+    from omni_one.core.proof import verify_close_bundle
+    res = verify_close_bundle(close_dir, source_folder=folder, expected_prev_chain=prev_chain, recompute=recompute)
+    t = Table("check", "status", "detail")
+    for ch in res.get("checks", []):
+        mark = "[green]PASS[/green]" if ch["ok"] else "[red]FAIL[/red]"
+        t.add_row(ch["name"], mark, str(ch["detail"])[:90])
+    console.print(t)
+    if res["verified"]:
+        console.print(f"[bold green]{res['summary']}[/bold green]")
+    else:
+        console.print(f"[bold red]{res['summary']}[/bold red]")
+        raise typer.Exit(1)
+
+
+@app.command()
+def simulate(folder: Optional[str] = typer.Option(None), demo: bool = typer.Option(False),
+             seed: int = 42, shop: str = typer.Option("our shop"),
+             price_lift: float = typer.Option(5.0, "--price-lift", help="Price adjustment %"),
+             cogs_cut: float = typer.Option(10.0, "--cogs-cut", help="Supplier COGS reduction %"),
+             shift_direct: float = typer.Option(30.0, "--shift-direct", help="% marketplace volume shifted to direct checkout"),
+             ship_recover: float = typer.Option(50.0, "--ship-recover", help="% shipping subsidy recovered"),
+             elasticity: float = typer.Option(-0.5, "--elasticity", help="Price demand elasticity (<= 0)"),
+             budget: Optional[float] = typer.Option(None, "--budget", help="Working-capital cash cap (USD) for reorder optimizer")):
+    """WHAT-IF SIMULATOR: deterministic counterfactual profit recovery & cash-constrained reorder plan."""
+    ingest, build, _ = _seller_mods()
+    p = _resolve_folder(folder, demo, seed)
+    events, _ = ingest(p)
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+    from omni_one.packs.unit_economics import simulate_what_if
+    c = build_daily_close(events, build(events), run_all_scenarios(events), shop=shop, source_folder=p)
+    sim = simulate_what_if(
+        events, c,
+        price_change_pct=price_lift, cogs_reduction_pct=cogs_cut,
+        channel_shift_to_direct_pct=shift_direct, shipping_recovery_pct=ship_recover,
+        elasticity=elasticity, cash_budget_usd=budget,
+    )
+    b_, pr_, dl_ = sim["baseline"], sim["projected"], sim["deltas"]
+    console.print(f"[bold]WHAT-IF PROFIT SIMULATOR[/bold] ({shop})")
+    console.print(
+        f"  Baseline Profit: ${b_['true_profit']:.2f} ({b_['margin_pct']}%)  →  "
+        f"Projected: [bold green]${pr_['true_profit']:.2f} ({pr_['margin_pct']}%)[/bold green]  "
+        f"(Δ {'+' if dl_['profit_delta_usd']>=0 else ''}${dl_['profit_delta_usd']:.2f}/period · "
+        f"${dl_['annualized_profit_delta_usd']:,.2f}/yr)"
+    )
+    console.print(
+        f"  Savings: fees=${dl_['fee_savings_usd']:.2f} · COGS=${dl_['cogs_savings_usd']:.2f} · "
+        f"shipping=${dl_['shipping_savings_usd']:.2f} · complaint rescue=${dl_['rescued_risk_usd']:.2f}"
+    )
+    rp = sim["reorder_plan"]
+    if rp["lines"]:
+        console.print(
+            f"  Reorder Plan: needed=${rp['total_needed_usd']:.2f} · allocated=${rp['allocated_usd']:.2f} · "
+            f"protected profit=${rp['protected_profit_usd']:.2f} ({rp['blended_roi_multiple']}x ROI)"
+        )
+
+
+@app.command()
+def history(shop: str = typer.Option("our shop"), limit: int = typer.Option(14)):
+    """HISTORY: longitudinal close journal, margin trend, zero-risk streak & supplier cost catalog."""
+    from omni_one.packs.close_memory import CloseMemory
+    h = CloseMemory().get_history(shop=shop, limit=limit)
+    console.print(
+        f"[bold]CLOSE HISTORY[/bold] {h['shop']} · closes={h['total_closes']} · "
+        f"chain_verified={h['chain']['verified']} · "
+        f"zero_risk_streak={h['streak']['zero_risk_current']}d (best {h['streak']['zero_risk_best']}d) · "
+        f"margin_trend={h['margin_trend']['direction']} ({h['margin_trend']['change_pts']:+.1f} pts)"
+    )
+    if h["series"]:
+        t = Table("seq", "date", "GMV", "profit", "margin%", "at_risk", "health", "chain")
+        for s in h["series"]:
+            t.add_row(
+                str(s["seq"]), s["date"], f"${s['gmv']:.2f}", f"${s['true_profit']:.2f}",
+                f"{s['margin_pct']}%", f"${s['money_at_risk_usd']:.2f}",
+                str(s["health_score"]), s["chain_hash"][:10],
+            )
+        console.print(t)
+    if h["cost_catalog"]:
+        console.print(f"  Persisted Supplier Cost Catalog: {len(h['cost_catalog'])} SKU(s) remembered")
 
 
 @app.command(name="pipeline-close")

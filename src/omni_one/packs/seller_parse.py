@@ -69,8 +69,12 @@ def detect_currency(s: str) -> str:
 
 
 def extract_unit_qty(line: str) -> Optional[tuple[float, float, float]]:
-    """Parse '50 x 4.00 200.00' -> (qty=50, unit=4.00, total=200.00). Returns None if no qty pattern."""
-    m = re.search(r"(\d+(?:\.\d+)?)\s*[x×]\s*\$?\s*(\d+(?:[.,]\d+)?)", str(line), re.I)
+    """Parse '50 x 4.00 200.00' or '50 units @ $4.00 = $200.00' -> (qty, unit, total)."""
+    m = re.search(
+        r"(\d+(?:\.\d+)?)\s*(?:[x×]|(?:units?|pcs?|ea|packs?|items?)?\s*@)\s*\$?\s*(\d+(?:[.,]\d+)?)",
+        str(line),
+        re.I,
+    )
     if not m:
         return None
     try:

@@ -1,0 +1,136 @@
+"""Unit tests for MCP JSON-RPC 2.0 server and legacy line-protocol compatibility."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from omni_one.mcp_server import MCP_PROTOCOL_VERSION, TOOLS, handle_message, list_mcp_tools
+from omni_one.packs.seller_close import build_daily_close, write_close_bundle
+from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+from omni_one.packs.seller_scenarios import run_all_scenarios
+
+
+def test_mcp_jsonrpc_handshake_and_tools_list():
+    """Standard MCP JSON-RPC 2.0 initialize, notifications/initialized, ping, tools/list."""
+    init = handle_message({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "pytest", "version": "1.0"}},
+    })
+    assert init is not None
+    assert init["jsonrpc"] == "2.0"
+    assert init["id"] == 1
+    assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
+    assert init["result"]["serverInfo"]["name"] == "omni-one"
+
+    # Notifications return None (no response on wire per JSON-RPC 2.0)
+    assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+
+    ping = handle_message({"jsonrpc": "2.0", "id": 2, "method": "ping"})
+    assert ping == {"jsonrpc": "2.0", "id": 2, "result": {}}
+
+    tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+    assert tl is not None
+    tools = tl["result"]["tools"]
+    assert len(tools) == 20
+    assert len(TOOLS) == 20
+    names = {t["name"] for t in tools}
+    assert {"seller_close", "verify_close", "simulate_profit", "close_history"} <= names
+    for t in tools:
+        assert "description" in t and t["description"]
+        assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
+    assert len(list_mcp_tools()) == 20
+
+
+def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
+    """tools/call executes seller_close, verify_close, simulate_profit, and close_history."""
+    # 1) seller_close
+    c_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {"name": "seller_close", "arguments": {"demo": True, "seed": 42, "cash_budget_usd": 50.0}},
+    })
+    assert c_resp is not None and c_resp["result"]["isError"] is False
+    c_data = c_resp["result"]["structuredContent"]
+    assert c_data["kpis"]["true_profit"] == 169.09
+    assert c_data["proof"]["vcp_version"] == "vcp-1.0"
+    assert c_data["reorder_plan"]["budget_constrained"] is True
+
+    # 2) simulate_profit
+    s_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+            "name": "simulate_profit",
+            "arguments": {"seed": 42, "price_change_pct": 5.0, "cogs_reduction_pct": 10.0, "cash_budget_usd": 60.0},
+        },
+    })
+    assert s_resp is not None and s_resp["result"]["isError"] is False
+    s_data = s_resp["result"]["structuredContent"]
+    assert s_data["deltas"]["profit_delta_usd"] > 0
+    assert s_data["reorder_plan"]["allocated_usd"] <= 60.0
+
+    # 3) verify_close on a real written bundle
+    demo = make_seller_demo_folder(tmp_path / "shop", seed=42)
+    out = tmp_path / "bundle"
+    evs, _ = ingest_seller_folder(demo)
+    close = build_daily_close(evs, build_seller_briefing(evs), run_all_scenarios(evs), source_folder=demo)
+    write_close_bundle(close, out, events=evs, source_folder=demo)
+    v_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {"name": "verify_close", "arguments": {"close_dir": str(out), "folder": str(demo), "recompute": True}},
+    })
+    assert v_resp is not None and v_resp["result"]["isError"] is False
+    assert v_resp["result"]["structuredContent"]["verified"] is True
+
+    # 4) close_history
+    h_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 13,
+        "method": "tools/call",
+        "params": {"name": "close_history", "arguments": {"shop": "mcp-test-shop-nonexistent"}},
+    })
+    assert h_resp is not None and h_resp["result"]["isError"] is False
+    assert h_resp["result"]["structuredContent"]["total_closes"] == 0
+
+    # 5) Unknown method & unknown tool error codes
+    unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
+    assert unk_m is not None and unk_m["error"]["code"] == -32601
+    unk_t = handle_message({"jsonrpc": "2.0", "id": 15, "method": "tools/call", "params": {"name": "does_not_exist"}})
+    assert unk_t is not None and unk_t["error"]["code"] == -32602
+
+
+def test_mcp_legacy_line_protocol_and_stdio_subprocess():
+    """Legacy {"id", "tool", "args"} protocol remains 100% backward compatible over stdio."""
+    leg = handle_message({"id": 7, "tool": "seller_close", "args": {"demo": True, "seed": 42}})
+    assert leg is not None and leg["ok"] is True and leg["id"] == 7
+    assert leg["result"]["kpis"]["true_profit"] == 169.09
+
+    # Real stdio subprocess test mixing JSON-RPC initialize + tools/list + legacy call
+    stdin_lines = "\n".join([
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+        json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        json.dumps({"id": 3, "tool": "simulate_profit", "args": {"seed": 42, "cogs_reduction_pct": 10.0}}),
+    ]) + "\n"
+    proc = subprocess.run(
+        [sys.executable, "-m", "omni_one.mcp_server"],
+        input=stdin_lines,
+        capture_output=True,
+        text=True,
+        env={"PYTHONPATH": "src", "SELLER_LLM": "mock", "SELLER_MAX_LLM_USD": "0.0"},
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
+    assert len(lines) == 3  # notification produced no line
+    assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
+    assert len(lines[1]["result"]["tools"]) == 20
+    assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

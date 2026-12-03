@@ -779,6 +779,32 @@
       padding: 0.05rem 0.35rem;
       white-space: nowrap;
     }
+    .v2-trust-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-top: 0.85rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      font-size: 0.8rem;
+    }
+    .pill-ok { background: var(--green-soft); color: var(--green); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
+    .pill-warn { background: var(--amber-soft); color: var(--amber); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
+    .pill-bad { background: var(--red-soft); color: var(--red); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
+    .pill-brand { background: var(--brand-soft); color: var(--brand); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
+    .sim-grid { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }
+    @media (min-width: 860px) { .sim-grid { grid-template-columns: 1.1fr 1fr; } }
+    .sim-card { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; background: var(--bg); }
+    .sim-row { margin-bottom: 0.75rem; }
+    .sim-row label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .sim-row input[type="range"] { width: 100%; accent-color: var(--brand); }
+    .vcp-kv { display: grid; grid-template-columns: 10rem 1fr; gap: 0.35rem 0.75rem; font-size: 0.78rem; margin: 0.5rem 0; }
+    .vcp-kv dt { color: var(--muted); font-weight: 700; }
+    .vcp-kv dd { margin: 0; font-family: var(--mono); word-break: break-all; }
+    .spark-wrap { margin-top: 0.75rem; padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
     /* ======================================================= */
     /* 9. Cards (replies, leaks, listings)                     */
     /* ======================================================= */
@@ -1628,13 +1654,25 @@
           </li>
         </ol>
       </div>
+      <div
+        id="v2TrustBar"
+        class="v2-trust-bar"
+        aria-label="Operating Health Score and Verifiable Close Protocol status"
+      >
+        <span id="healthBadge" class="pill-brand">Health: —/100</span>
+        <span id="vcpBadge" class="pill-ok">VCP Proof: ready</span>
+        <span id="reconBadge" class="tiny muted">Payouts: single-stream</span>
+        <span id="topPlayBadge" class="tiny muted">Top lever: run close</span>
+        <button id="btnVerifyTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem;margin-left:auto">🔐 Verify Proof</button>
+        <button id="btnDownloadProofTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem">⬇ proof.json</button>
+      </div>
       <p
         id="loadStatus"
         class="status"
         role="status"
         aria-live="polite"
       >
-        Idle. Press “Demo close” or drop a seller folder. [index.html:status]
+        Idle. Press “Demo close” or drop your shop files (CSV/JSON/TXT/photos) to run a real close. [index.html:status]
       </p>
     </section>
     <!-- ============ CONTROLS ============ -->
@@ -1795,34 +1833,34 @@
           ✕ Clear cache
         </button>
       </div>
-      <!-- Folder dropzone -->
+      <!-- Folder / multi-file dropzone (real zero-retention upload + offline CLI hint) -->
       <div
         id="dropzone"
         class="dropzone"
         tabindex="0"
         role="button"
-        aria-label="Drop seller folder files here (hint only — browser cannot upload a server path)"
+        aria-label="Drop or click to upload shop files for instant verified Daily Close (ephemeral zero-retention)"
         style="margin-top:0.8rem"
       >
         <p
           class="dropzone-title"
         >
-          📥 Drop seller files here (or click for hint)
+          📥 Drop your shop files here — or click to choose files (instant verified close)
         </p>
         <p
           class="dropzone-sub"
         >
-          shopify_orders.csv · inventory.csv · reviews.csv · instagram_dm.txt · supplier_invoice.jpg —
-          browsers can't send a server <code>folder</code> path, so drop shows a hint with the exact
-          <code>POST /api/v1/seller/close {"folder": "/path"}</code> + CLI to run.
-          File names + <code>file:line</code> citations stay visible. <span class="mono">[index.html:dropzone]</span>
+          Shopify / Etsy / Amazon / TikTok / eBay / WooCommerce / Faire / Stripe / PayPal / Square CSVs ·
+          inventory.csv · reviews.csv · DMs (.txt) · supplier_invoice.jpg/.png —
+          POSTs directly to <code>/api/v1/seller/close/upload</code> in an ephemeral temp directory wiped before return
+          (zero cloud retention, $0, offline CLI fallback). <span class="mono">[index.html:dropzone]</span>
         </p>
         <input
           id="fileInput"
           class="hidden"
           type="file"
           multiple
-          accept=".csv,.txt,.json,.jpg,.jpeg,.png,.pdf,.tsv"
+          accept=".csv,.txt,.json,.jpg,.jpeg,.png,.webp,.pdf,.tsv,.eml"
           aria-hidden="true"
           tabindex="-1"
         >
@@ -1833,13 +1871,13 @@
         role="status"
         aria-live="polite"
       >
-        Tip: quickest daily flow is Demo → CSV → Print. Folder mode is for the API/CLI on your laptop.
+        Tip: drop any messy shop exports above for a real verified close, or click Demo close. CLI folder mode also available via Folder hint.
         <span class="mono">[app.js:loadFolderHint]</span>
       </div>
     </section>
     <!-- ============ TABS ============ -->
-    <!-- Tabs: Today / Reorder+PO / Replies / Leaks / Listings / Files -->
-    <!-- Keyboard: 1..6 switch tabs, d demo, c csv, p print, / search -->
+    <!-- Tabs: Today / Reorder+PO / Replies / Leaks / Listings / Files / SKU P&L / What-If / VCP Proof -->
+    <!-- Keyboard: 1..9 switch tabs, d demo, c csv, p print, / search -->
     <nav
       class="tabs no-print"
       role="tablist"
@@ -1951,6 +1989,60 @@
           id="countFiles"
         >
           —
+        </span>
+      </button>
+      <button
+        class="tab"
+        role="tab"
+        id="tab-sku"
+        aria-selected="false"
+        aria-controls="panel-sku"
+        data-tab="sku"
+        type="button"
+        tabindex="-1"
+      >
+        📊 SKU P&amp;L
+        <span
+          class="tab-count"
+          id="countSku"
+        >
+          —
+        </span>
+      </button>
+      <button
+        class="tab"
+        role="tab"
+        id="tab-simulate"
+        aria-selected="false"
+        aria-controls="panel-simulate"
+        data-tab="simulate"
+        type="button"
+        tabindex="-1"
+      >
+        🧪 What-If
+        <span
+          class="tab-count"
+          id="countPlays"
+        >
+          —
+        </span>
+      </button>
+      <button
+        class="tab"
+        role="tab"
+        id="tab-proof"
+        aria-selected="false"
+        aria-controls="panel-proof"
+        data-tab="proof"
+        type="button"
+        tabindex="-1"
+      >
+        🔐 VCP Proof
+        <span
+          class="tab-count"
+          id="countProof"
+        >
+          v1
         </span>
       </button>
     </nav>
@@ -2681,6 +2773,155 @@ curl 'http://localhost:5003/api/v1/seller/close.csv?demo=true&seed=42' -o close.
         >{ "hint": "run demo — full close.json appears here", "cite": "[index.html:raw-empty]" }</pre>
       </div>
     </section>
+    <!-- ============ PANEL: SKU P&L & RECONCILIATION ============ -->
+    <section
+      class="panel hidden"
+      id="panel-sku"
+      role="tabpanel"
+      aria-labelledby="tab-sku"
+      data-panel="sku"
+    >
+      <h2>
+        📊 SKU Unit Economics &amp; Payout Reconciliation
+      </h2>
+      <p class="panel-desc">
+        Per-SKU true contribution margin, GMROI, working capital locked in inventory, and BCG quadrant
+        (<code>STAR</code> · <code>STOCKOUT_EMERGENCY</code> · <code>MARGIN_BLEEDER</code> · <code>DEAD_STOCK</code>).
+        Every cost cites its supplier invoice or fallback basis. <span class="cite">[unit_economics.py:build_sku_pnl]</span>
+      </p>
+      <div class="toolbar no-print">
+        <button id="btnDownloadSkuCSV" class="btn" type="button">⬇ sku_pnl.csv</button>
+      </div>
+      <div id="skuSummaryMeta" class="result-meta">Run a close to compute SKU P&amp;L. [index.html:sku]</div>
+      <div class="table-wrap">
+        <table aria-label="Per-SKU P&amp;L table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Quadrant</th>
+              <th class="num">Units</th>
+              <th class="num">GMV</th>
+              <th class="num">COGS (src)</th>
+              <th class="num">True Profit</th>
+              <th class="num">Margin</th>
+              <th class="num">GMROI</th>
+              <th class="num">Working Cap</th>
+              <th>Citation</th>
+            </tr>
+          </thead>
+          <tbody id="skuPnlBody">
+            <tr><td colspan="10" class="muted">No SKU P&amp;L yet. Run demo or drop files.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="reconBox" class="ingest-box" style="margin-top:0.85rem">
+        <h3>🏦 Order vs. Processor Payout Reconciliation</h3>
+        <div id="reconSummary" class="tiny muted">Single-stream orders (no separate Stripe/PayPal/Square payout export detected).</div>
+      </div>
+    </section>
+    <!-- ============ PANEL: WHAT-IF SIMULATOR & PLAYBOOKS ============ -->
+    <section
+      class="panel hidden"
+      id="panel-simulate"
+      role="tabpanel"
+      aria-labelledby="tab-simulate"
+      data-panel="simulate"
+    >
+      <h2>
+        🧪 Deterministic What-If Profit Simulator &amp; Recovery Playbooks
+      </h2>
+      <p class="panel-desc">
+        Simulate pricing (with demand elasticity), supplier COGS cuts, shifting marketplace orders to Shopify direct,
+        shipping subsidy recovery, and cash-constrained reorder budgets — 100% deterministic, $0, zero LLM arithmetic.
+        <span class="cite">[unit_economics.py:simulate_what_if]</span>
+      </p>
+      <div class="sim-grid">
+        <div class="sim-controls no-print">
+          <div class="sim-slider">
+            <label for="simPrice"><span>Price change</span><strong id="simPriceVal">0%</strong></label>
+            <input id="simPrice" type="range" min="-20" max="30" step="1" value="0">
+          </div>
+          <div class="sim-slider">
+            <label for="simCogs"><span>Supplier COGS reduction</span><strong id="simCogsVal">0%</strong></label>
+            <input id="simCogs" type="range" min="0" max="35" step="1" value="0">
+          </div>
+          <div class="sim-slider">
+            <label for="simShift"><span>Shift marketplace → direct</span><strong id="simShiftVal">0%</strong></label>
+            <input id="simShift" type="range" min="0" max="100" step="5" value="0">
+          </div>
+          <div class="sim-slider">
+            <label for="simShip"><span>Shipping subsidy recovery</span><strong id="simShipVal">0%</strong></label>
+            <input id="simShip" type="range" min="0" max="100" step="5" value="0">
+          </div>
+          <div class="field" style="margin-top:0.5rem">
+            <label for="simBudget">Working-capital reorder budget (USD, optional)</label>
+            <input id="simBudget" type="number" min="0" step="10" placeholder="Unlimited (blank) or e.g. 80">
+          </div>
+          <div class="btn-row" style="margin-top:0.6rem">
+            <button id="btnRunSim" class="btn btn-primary" type="button">▶ Simulate</button>
+            <button id="btnResetSim" class="btn" type="button">↺ Reset</button>
+          </div>
+        </div>
+        <div>
+          <div class="kpi-grid" id="simOutputCards" style="margin-top:0">
+            <div class="kpi"><p class="kpi-label">Projected Profit</p><p id="simProjProfit" class="kpi-value">—</p><p class="kpi-cite" id="simProfitDelta">Δ —</p></div>
+            <div class="kpi"><p class="kpi-label">Projected Margin</p><p id="simProjMargin" class="kpi-value">—</p><p class="kpi-cite" id="simMarginDelta">Δ — pts</p></div>
+            <div class="kpi"><p class="kpi-label">Annualized Upside</p><p id="simAnnualDelta" class="kpi-value">—</p><p class="kpi-cite">52.14 wk run-rate</p></div>
+            <div class="kpi"><p class="kpi-label">2h Rescue Value</p><p id="simRescued" class="kpi-value">—</p><p class="kpi-cite">money_at_risk protected</p></div>
+          </div>
+          <div id="simBudgetResult" class="ingest-box" style="margin-top:0.65rem">
+            <h3>💰 Working-Capital Reorder Allocation</h3>
+            <div id="simReorderSummary" class="tiny muted">Adjust budget above and click Simulate to optimize reorder capital allocation by ROI/$.</div>
+          </div>
+        </div>
+      </div>
+      <div class="ingest-box" style="margin-top:0.9rem">
+        <h3>🎯 Ranked Profit Recovery Playbooks</h3>
+        <div id="playbooksList" class="tiny muted">Run a close to generate deterministic profit playbooks.</div>
+      </div>
+    </section>
+    <!-- ============ PANEL: VCP PROOF & LONGITUDINAL CHAIN ============ -->
+    <section
+      class="panel hidden"
+      id="panel-proof"
+      role="tabpanel"
+      aria-labelledby="tab-proof"
+      data-panel="proof"
+    >
+      <h2>
+        🔐 Verifiable Close Protocol (VCP v1) &amp; Longitudinal Chain
+      </h2>
+      <p class="panel-desc">
+        RFC-6962 SHA-256 Merkle proofs over raw source files (<code>inputs_root</code>) and every line-level claim
+        (<code>evidence_root</code>), canonical <code>close_digest</code>, and tamper-evident <code>chain_hash</code>.
+        Verify server-side or 100% offline in the Accountant PWA. <span class="cite">[core/proof.py:VCP_VERSION]</span>
+      </p>
+      <div class="toolbar no-print">
+        <button id="btnVerifyProof" class="btn btn-primary" type="button">🔐 Verify Integrity</button>
+        <button id="btnDownloadProof" class="btn" type="button">⬇ proof.json</button>
+        <button id="btnCopyProofDigest" class="btn" type="button">⧉ Copy Digest</button>
+        <button id="btnLoadHistory" class="btn" type="button">↻ Refresh Chain History</button>
+      </div>
+      <div id="proofMetaGrid" class="ingest-box">
+        <h3>Cryptographic Receipt</h3>
+        <div class="table-wrap">
+          <table aria-label="VCP Proof Metadata">
+            <tbody id="proofMetaBody">
+              <tr><td class="muted">Run a close to generate a VCP v1 proof receipt.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="verifyResultBox" class="ingest-box" style="margin-top:0.75rem">
+        <h3>Verification Result</h3>
+        <div id="verifyResultBody" class="tiny muted">Click “Verify Integrity” to check close_digest, evidence_root, inputs_root, and chain_hash.</div>
+      </div>
+      <div id="historyBox" class="ingest-box" style="margin-top:0.75rem">
+        <h3>📈 Longitudinal Close Chain &amp; Clean-Close Streak</h3>
+        <div id="historySummary" class="tiny muted">Click “Refresh Chain History” to load persisted closes for this shop (<code>GET /api/v1/seller/history</code>).</div>
+        <div id="historySparkline" style="margin-top:0.5rem"></div>
+      </div>
+    </section>
     <!-- ============ HELP / API CONTRACT ============ -->
     <section
       class="panel no-print"
@@ -2699,15 +2940,12 @@ curl 'http://localhost:5003/api/v1/seller/close.csv?demo=true&seed=42' -o close.
             API contract (same-origin)
           </summary>
           <p>
-            <code>POST /api/v1/seller/close</code>
-            body <code>{"demo": true, "seed": 42, "shop": "our shop"}</code>
-            or <code>{"folder": "/tmp/my_shop", "shop": "…"}</code>.
-            Returns <code>close.json</code> bundle: headline, kpis, do_today[3],
-            reorder_sheet[], reply_queue[], money_leaks[], listing_fixes[],
-            po_draft, ingest_report.
-            <br>
-            <code>GET /api/v1/seller/close.csv?demo=true&amp;seed=42&amp;shop=…</code>
-            returns accountant-ready CSV.
+            <code>POST /api/v1/seller/close</code> ·
+            <code>POST /api/v1/seller/close/upload</code> (zero-retention multi-file drop) ·
+            <code>POST /api/v1/seller/verify</code> (VCP v1 Merkle audit) ·
+            <code>POST /api/v1/seller/simulate</code> (What-If + budget knapsack) ·
+            <code>GET /api/v1/seller/history</code> ·
+            <code>GET /api/v1/seller/close.csv</code>.
             <span class="mono">[index.html:api-contract]</span>
           </p>
         </details>
@@ -2727,10 +2965,10 @@ curl 'http://localhost:5003/api/v1/seller/close.csv?demo=true&seed=42' -o close.
               <tbody>
                 <tr>
                   <td>
-                    <kbd>1</kbd>…<kbd>6</kbd>
+                    <kbd>1</kbd>…<kbd>9</kbd>
                   </td>
                   <td>
-                    Today / Reorder+PO / Replies / Leaks / Listings / Files
+                    Today / Reorder+PO / Replies / Leaks / Listings / Files / SKU P&amp;L / What-If / VCP Proof
                   </td>
                 </tr>
                 <tr>
