@@ -36,35 +36,46 @@ Drop anything in the folder — parsers auto-detect, no renaming:
 
 ## Outputs: artifacts you already use
 
+- `morning_brief.html` — standalone zero-CDN, print-ready Morning Brief with inline SVG Health Gauge, P&L-to-Safe-to-Spend Waterfall, SKU Quadrants, Tax & Cash Reserve Vault, copy-paste replies, and `mailto:` PO button
+- `proof.json` — Verifiable Close Protocol (VCP v1) RFC-6962 SHA-256 Merkle receipt (verifiable offline via `omni-one verify` or `web/accountant/`)
+- `sku_pnl.csv` — per-SKU true contribution margin, GMROI, and merchandising quadrant
 - `close.csv` — accountant/sheets-ready KPIs + actions + leaks
 - `reorder.csv` — supplier-ready: product, on_hand, days_left, qty_14d, supplier, citation
 - `replies.txt` — copy-paste drafts + PO email in one printable file
 - `po.txt` — send as-is to supplier
 - `close.json` — everything, for API/MCP/automation
 
-## Interfaces
+## Interfaces (v2.1)
 
 ```bash
-omni-one close --demo --out ./close_today        # CLI
-omni-one close --folder /tmp/my_shop --out ./close_2026-10-11
-POST /api/v1/seller/close {"demo":true}          # API
-GET  /api/v1/seller/close.csv?demo=true          # CSV download
-{"tool":"seller_close","args":{"demo":true}}     # MCP (Claude/Cursor)
-from omni_one.client import OmniOneClient        # SDK
+omni-one onboard --demo --non-interactive             # 60s workspace + verified close + checklist
+omni-one close --demo --out ./close_today --remember  # CLI Daily Close bundle + morning_brief.html
+omni-one verify ./close_today --recompute             # offline VCP v1 SHA-256 verification
+omni-one prove ./close_today --claim kpi:true_profit  # zero-PII selective-disclosure HTML cert
+omni-one digest --demo --out ./morning_brief.html     # standalone HTML brief with Tax Vault
+omni-one watch --folder /tmp/my_shop --out ./closes   # auto-close on debounced folder drops
+omni-one checklist list && omni-one done <item_id>    # persistent Action Done-List
+omni-one mcp install --client claude                  # Claude/Cursor/Windsurf MCP v2.1 (24 tools)
+
+POST /api/v1/seller/close {"demo":true}               # API Daily Close
+POST /api/v1/seller/tax-reserve {"demo":true}         # API Tax & Cash Reserve Vault
+POST /api/v1/seller/prove {"claim_id":"kpi:true_profit","format":"html"}
+GET  /api/v1/seller/digest.html?demo=true             # API Morning Brief HTML
+GET  /api/v1/seller/close.csv?demo=true               # CSV download
+
+from omni_one.client import OmniOneClient             # Python SDK (local or HTTP)
 OmniOneClient.local().close(demo=True)["headline"]
 ```
 
 ## Habit loop (why thousands stick)
 
-Day 1: folder drop → close bundle → 1 refund saved ≈ pays for the year (it's $0).
-Day 7: supplier catalog + velocity learned → reorder qty gets smarter, PO one-click.
-Day 30: `money_at_risk → $0` streak + margin trend → the close becomes the shop's P&L.
+Day 1: `omni-one onboard` → folder drop → close bundle + Safe-to-Spend Tax Vault → 1 refund saved pays for the year ($0).
+Day 7: supplier catalog + velocity learned, `omni-one done` tracks completed impact, `omni-one watch` closes new exports automatically.
+Day 30: `money_at_risk → $0` streak + margin trend + offline-verifiable VCP proof certificates for lenders & CPAs.
 
-Roadmap: scheduled 7am close (`cron` + email), multi-shop compare, TikTok Shop parser,
-Spanish/Chinese DM templates, photo stock-count (`on_hand` from shelf photo).
-
-See: `src/omni_one/packs/seller_close.py`, `tests/unit/test_daily_close.py` (4 golden tests),
-`examples/daily_close_demo.py`, `docs/SCENARIOS.md` (12 detectors feeding the close).
+See the full **[Omni-One v2.1 Visual Wiki](./wiki/README.md)**, `src/omni_one/packs/seller_close.py`,
+`docs/VERIFIABLE_CLOSE_PROTOCOL.md`, `tests/unit/test_daily_close.py`, `examples/daily_close_demo.py`,
+and `docs/SCENARIOS.md` (12 detectors feeding the close).
 
 ## Draft language (numbers never change)
 
@@ -74,5 +85,5 @@ POST /api/v1/seller/close {"demo":true,"locale":"zh"}   # 中文草稿
 ```
 
 `locale` ∈ `en es zh fr de` (see `src/omni_one/i18n/`). Only reply + PO drafts switch language;
-KPIs, reorder math, leaks, citations are identical across locales (contract-tested).
-The Close PWA has a language dropdown; the API/MCP/SDK all accept `locale`.
+KPIs, reorder math, leaks, citations, and Tax Vault math are identical across locales (contract-tested).
+The Close PWA has a language dropdown; the CLI/API/MCP/SDK all accept `locale`.

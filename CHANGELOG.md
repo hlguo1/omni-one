@@ -2,6 +2,30 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.1.0] — Pure-Sidecar Daily Adoption, MCP v2.1 & Visual Wiki
+
+### Added
+- **Pure-Sidecar Engines (zero mutation of golden KPIs or VCP digests)**:
+  - **Tax & Cash Reserve Vault** `src/omni_one/packs/tax_cash_reserve.py`: deterministic sales tax escrow, quarterly income tax reserve, next IRS quarterly due date countdown, urgent restock reserve, dispute buffer, and Safe-to-Spend cash.
+  - **Persistent Per-Shop Action Done-List** `src/omni_one/packs/action_checklist.py`: lock-free atomic JSON checklist tracking priority replies, urgent reorders, money leaks, and tax transfers across days with open vs retired dollar impact.
+  - **Zero-CDN Morning Brief HTML Digest** `src/omni_one/packs/digest_html.py`: CSP-hardened, print-ready single-file HTML briefing with inline SVG Health Gauge, P&L-to-Safe-to-Spend Waterfall, SKU Quadrants, Tax Vault, copy-paste replies/PO, and VCP receipt.
+  - **Zero-PII Selective-Disclosure Proof Certificates** `src/omni_one/packs/proof_card.py`: standalone offline-verifying HTML certificate cards with embedded pure-JS FIPS 180-4 SHA-256 fallback (works even on `file://` without Web Crypto).
+  - **Debounced Folder Watcher** `src/omni_one/packs/watcher.py`: safe local folder change detector (`run_watch_once`, `watch_folder`) that ignores partial downloads/dotfiles/system roots and runs verified closes automatically.
+  - **Safe MCP Config Installer** `src/omni_one/packs/mcp_install.py`: fail-closed, backup-protected atomic config installer/uninstaller for Claude Desktop, Claude Code, Cursor, and Windsurf (`--dry-run` and `print` supported).
+  - **Lock-Free Latest Close Snapshots** `src/omni_one/infra/store.py`: `save_latest_close`, `load_latest_close`, `list_latest_shops`, `safe_shop_slug`.
+- **MCP Server v2.1** `src/omni_one/mcp_server.py`:
+  - Protocol version negotiation (`2024-11-05` default; `2025-03-26` echoed when requested).
+  - **24 tools** (all with explicit rich `TOOL_SCHEMAS`): adds `prove_claim`, `tax_cash_reserve`, `morning_digest`, and `action_checklist`, plus `include_full_proof` on `seller_close`.
+  - **MCP Resources** (`resources/list`, `resources/templates/list`, `resources/read`): 4 concrete `omni://` resources (`latest`, `checklist`, `tax-reserve`, `vcp/spec`) + 2 URI templates (`shop/{shop}/history`, `shop/{shop}/claim/{claim_id}`).
+  - **MCP Prompts** (`prompts/list`, `prompts/get`): 4 prompts (`morning_close_briefing`, `draft_customer_replies`, `draft_supplier_po`, `audit_and_prove_claim`), each embedding the Zero-LLM-Arithmetic Grounding Rule.
+- **CLI v2.1** `src/omni_one/cli.py`: `onboard`, `prove`, `digest`, `watch`, `checklist`, `done`, and `mcp [serve|install|uninstall|inspect]`.
+- **REST API & Python SDK v2.1** `src/omni_one/api/ops.py` + `src/omni_one/client.py`: `POST /api/v1/seller/prove`, `GET`/`POST /api/v1/seller/digest.html`, `POST /api/v1/seller/tax-reserve`, `GET`/`POST /api/v1/seller/checklist` (preserving exact 20 Prometheus counters, 9 OpenAPI tags, and 12 closes), plus local + HTTP SDK parity (`prove_claim`, `tax_cash_reserve`, `morning_digest_html`, `checklist`).
+- **Dual-Audience Visual Wiki & Offline Guide**: `docs/wiki/README.md` (7 illustrated guides + SVG diagrams), `web/guide/index.html`, and upgraded PWAs (`web/index.html`, `web/close/`, `web/accountant/`).
+
+### Fixed
+- `mcp_server.py`: preserved `po_draft` and full accounting payload in `tool_seller_close` so piping `seller_close` → `verify_close` passes `close_digest` verification; fixed `tempfile.mkdtemp` leak in `tool_auto`; isolated stdout→stderr during JSON-RPC dispatch in `serve_stdio()` and returned `-32700` Parse Error on invalid JSON.
+- `api/ops.py` & `client.py`: fixed `tempfile.mkdtemp` leaks in `auto_close` / `auto()` via `TemporaryDirectory`.
+
 ## [2.0.0] — Verifiable Autonomous Close OS
 
 ### Added

@@ -67,14 +67,19 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 20, t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 24, t['mcp']
+          assert t['mcp']['resources'] == 6 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
           assert sim.status_code == 200 and sim.json()['deltas']['profit_delta_usd'] > 0, sim.text[:300]
           hist = client.get('/api/v1/seller/history?shop=ci-probe')
           assert hist.status_code == 200 and hist.json()['chain']['verified'] is True, hist.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v2 verify/simulate/history 200, tools 20, counters 20')
+          tax = client.post('/api/v1/seller/tax-reserve', json={'demo': True, 'income_tax_rate_pct': 25.0})
+          assert tax.status_code == 200 and tax.json()['total_tax_reserve_usd'] > 0, tax.text[:300]
+          prv = client.post('/api/v1/seller/prove', json={'demo': True, 'claim_id': 'kpi:true_profit'})
+          assert prv.status_code == 200 and prv.json()['verified'] is True, prv.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v2.1 verify/simulate/history/tax-reserve/prove 200, tools 24, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -88,6 +93,10 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli close --demo --out /tmp/close_today
           ls /tmp/close_today && grep -E "ORDER TODAY|at risk" /tmp/close_today/replies.txt | head -n 5
           PYTHONPATH=src python3 -m omni_one.cli verify /tmp/close_today
+          PYTHONPATH=src python3 -m omni_one.cli mcp inspect
+          PYTHONPATH=src python3 -m omni_one.cli prove --demo --out /tmp/ci_cert
+          PYTHONPATH=src python3 -m omni_one.cli prove --verify /tmp/ci_cert.json
+          PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10
           PYTHONPATH=src python3 -m omni_one.cli auto --out /tmp/auto_smoke | tail -n 3
           ls /tmp/auto_smoke && grep -c "✓" /tmp/auto_smoke/AUTO.txt

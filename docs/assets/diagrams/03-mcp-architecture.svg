@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" role="img" aria-labelledby="title03 desc03">
+  <title id="title03">Omni-One MCP Server v2.1 — End-User AI Copilot Architecture</title>
+  <desc id="desc03">Architecture showing Claude Desktop, Cursor, and Windsurf connecting via 1-command omni-one mcp install over stdio JSON-RPC 2.0 to 24 tools, 4 resources plus 2 URI templates, and 4 grounded prompts backed by pure deterministic sidecars and DuckDB plus atomic JSON LocalStore.</desc>
+  <defs>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card frame -->
+  <rect x="2" y="2" width="1116" height="456" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#0f172a">Omni-One MCP Server v2.1 — End-User AI Copilot Architecture</text>
+  <text x="28" y="60" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">10-second install connects Claude, Cursor &amp; Windsurf to deterministic local accounting over stdio JSON-RPC 2.0 (protocol 2024-11-05)</text>
+
+  <!-- Column 1: AI Clients -->
+  <rect x="28" y="80" width="252" height="352" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="28" y="80" width="252" height="38" rx="14" fill="#eef2ff"/>
+  <rect x="28" y="106" width="252" height="12" fill="#eef2ff"/>
+  <text x="44" y="104" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="800" fill="#3730a3">1. AI Clients (MCP Hosts)</text>
+
+  <rect x="44" y="132" width="220" height="44" rx="9" fill="#f8fafc" stroke="#c7d2fe" stroke-width="1.5"/>
+  <text x="154" y="152" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#1e293b">Claude Desktop / Code</text>
+  <text x="154" y="169" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#64748b">Ask plain-English questions</text>
+
+  <rect x="44" y="186" width="220" height="44" rx="9" fill="#f8fafc" stroke="#c7d2fe" stroke-width="1.5"/>
+  <text x="154" y="206" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#1e293b">Cursor IDE</text>
+  <text x="154" y="223" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#64748b">Workspace-local MCP tools</text>
+
+  <rect x="44" y="240" width="220" height="44" rx="9" fill="#f8fafc" stroke="#c7d2fe" stroke-width="1.5"/>
+  <text x="154" y="260" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#1e293b">Windsurf</text>
+  <text x="154" y="277" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#64748b">Zero-config agent bridge</text>
+
+  <!-- 1-Command Installer Box -->
+  <rect x="44" y="302" width="220" height="62" rx="9" fill="#0f172a"/>
+  <text x="56" y="322" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#34d399">1-Command Auto-Installer:</text>
+  <text x="56" y="341" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#e2e8f0">omni-one mcp install</text>
+  <text x="56" y="357" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#94a3b8">--client claude --dry-run</text>
+
+  <rect x="44" y="376" width="220" height="40" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="154" y="395" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#065f46">Zero extra pip deps</text>
+  <text x="154" y="410" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#047857">stdio JSON-RPC 2.0</text>
+
+  <!-- Bidirectional Arrow 1 -->
+  <line x1="286" y1="242" x2="346" y2="242" stroke="#4f46e5" stroke-width="3" marker-start="url(#arrBlue)" marker-end="url(#arrBlue)"/>
+  <text x="316" y="226" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#4f46e5">stdio</text>
+  <text x="316" y="262" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#64748b">RPC 2.0</text>
+
+  <!-- Column 2: MCP Server v2.1 -->
+  <rect x="354" y="80" width="380" height="352" rx="14" fill="#0f172a"/>
+  <text x="374" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="#ffffff">2. Omni-One MCP Server (v2.1)</text>
+  <text x="374" y="130" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#94a3b8">python3 -m omni_one.mcp_server</text>
+
+  <!-- 24 Tools Card -->
+  <rect x="374" y="144" width="340" height="70" rx="9" fill="#1e293b" stroke="#6366f1"/>
+  <text x="388" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#a5b4fc">24 Deterministic Tools</text>
+  <text x="388" y="186" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#e2e8f0">seller_close · verify_close · prove_claim</text>
+  <text x="388" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">simulate_profit · digest · done · 12 closes</text>
+
+  <!-- 4 Resources + 2 Templates Card -->
+  <rect x="374" y="224" width="340" height="62" rx="9" fill="#1e293b" stroke="#10b981"/>
+  <text x="388" y="246" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#6ee7b7">4 Resources + 2 URI Templates</text>
+  <text x="388" y="266" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">omni://latest/* · omni://shop/{shop}/*</text>
+
+  <!-- 4 Grounded Prompts Card -->
+  <rect x="374" y="296" width="340" height="58" rx="9" fill="#1e293b" stroke="#f59e0b"/>
+  <text x="388" y="317" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#fcd34d">4 Grounded Prompts</text>
+  <text x="388" y="338" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#e2e8f0">Morning Standup · Profit Rescue · CPA · Stockout</text>
+
+  <!-- Zero-LLM-Arithmetic Guardrail -->
+  <rect x="374" y="366" width="340" height="52" rx="9" fill="#450a0a" stroke="#f87171" stroke-width="1.5"/>
+  <text x="388" y="387" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#fecaca">GUARDRAIL: Zero-LLM-Arithmetic Rule</text>
+  <text x="388" y="406" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#fca5a5">LLM explains ONLY; every $ comes verbatim from tools.</text>
+
+  <!-- Arrow 2 -->
+  <line x1="740" y1="242" x2="796" y2="242" stroke="#059669" stroke-width="3" marker-end="url(#arrTeal)"/>
+  <text x="768" y="226" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#059669">Calls</text>
+
+  <!-- Column 3: Pure Sidecars + LocalStore -->
+  <rect x="804" y="80" width="288" height="202" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+  <rect x="804" y="80" width="288" height="36" rx="14" fill="#ecfdf5"/>
+  <rect x="804" y="104" width="288" height="12" fill="#ecfdf5"/>
+  <text x="820" y="103" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#065f46">3. Pure Deterministic Sidecars</text>
+
+  <text x="820" y="138" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1e293b">• seller_close + unit_economics</text>
+  <text x="820" y="160" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1e293b">• omnichannel + payout recon</text>
+  <text x="820" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1e293b">• core/proof.py (VCP v1 Merkle)</text>
+  <text x="820" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1e293b">• safe_to_spend · digest · watch</text>
+  <text x="820" y="226" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1e293b">• checklist / persistent Done-List</text>
+
+  <rect x="818" y="240" width="260" height="30" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="948" y="260" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#065f46">Golden KPIs &amp; VCP digest stay immutable</text>
+
+  <!-- LocalStore Card -->
+  <rect x="804" y="298" width="288" height="134" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="804" y="298" width="288" height="34" rx="14" fill="#fffbeb"/>
+  <rect x="804" y="320" width="288" height="12" fill="#fffbeb"/>
+  <text x="820" y="320" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#92400e">4. LocalStore (Laptop-Private)</text>
+
+  <text x="820" y="354" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#334155">data/omni.duckdb (SQL tables)</text>
+  <text x="820" y="376" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#334155">Atomic JSON fallback (fsync)</text>
+  <text x="820" y="398" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#334155">audit.jsonl + cost_catalog</text>
+  <text x="820" y="420" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#059669">Path-traversal guarded (data/inbox)</text>
+</svg>

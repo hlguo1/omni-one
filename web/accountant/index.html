@@ -787,11 +787,17 @@
         aria-label="Related pages"
       >
         <a
-          href="../seller.html"
-        >Seller OS</a>
+          href="../index.html"
+        >Start Portal</a>
+        <a
+          href="../guide/index.html"
+        >Visual Guide</a>
         <a
           href="../close/index.html"
         >Close PWA</a>
+        <a
+          href="../seller.html"
+        >Seller OS</a>
         <a
           href="../assets/close-sample.json"
         >Sample JSON</a>
@@ -1387,28 +1393,29 @@
         aria-label="Verifiable Close Protocol cryptographic verifier"
       >
         <h2>
-          8b. Cryptographic proof verifier (VCP v1 — 100% offline SHA-256)
+          8b. Cryptographic proof &amp; selective-disclosure verifier (VCP v1 — 100% offline SHA-256)
         </h2>
         <div class="tiny" style="margin-bottom:.5rem">
-          Paste <code>proof.json</code> (or load a <code>close.json</code> with embedded <code>full_proof</code>)
-          to independently verify RFC-6962 Merkle roots (<code>evidence_root</code>, <code>inputs_root</code>),
-          canonical JCS <code>close_digest</code>, and longitudinal <code>chain_hash</code> directly in your browser
-          using Web Crypto <code>SHA-256</code> — zero server calls, zero CDN.
+          Paste <strong>either</strong> a full <code>proof.json</code> (or <code>close.json</code> with embedded <code>full_proof</code>)
+          <strong>or</strong> a privacy-preserving <code>disclosure_proof.json</code> (e.g. proving only <code>kpi:true_profit</code> to a lender/landlord
+          via an RFC-6962 <code>O(log N)</code> Merkle path while customer PII &amp; supplier costs remain redacted).
+          Runs 100% offline in your browser using Web Crypto <code>SHA-256</code> with an automatic pure-JS FIPS 180-4 fallback
+          (works even over <code>file://</code> in Safari/Firefox) — zero server calls, zero CDN.
         </div>
         <div class="no-print">
           <textarea
             id="vcpProofArea"
             rows="4"
-            placeholder="Paste proof.json here (or drop close.json above if it includes full_proof)…"
+            placeholder="Paste proof.json OR selective-disclosure disclosure_proof.json here (or load close.json above)…"
             style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;padding:.55rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"
           ></textarea>
           <div class="toolbar" style="margin-top:.5rem">
-            <button id="vcpVerifyBtn" class="btn btn-p" type="button">🔐 Verify VCP Proof (Offline)</button>
+            <button id="vcpVerifyBtn" class="btn btn-p" type="button">🔐 Verify VCP Proof / Cert (Offline)</button>
             <input id="vcpFileInput" type="file" accept=".json" style="font-size:.78rem">
           </div>
         </div>
         <div id="vcpVerifyOut" class="muted" style="margin-top:.5rem">
-          Idle — paste or choose <code>proof.json</code> and press “Verify VCP Proof (Offline)”.
+          Idle — paste or choose <code>proof.json</code> or <code>disclosure_proof.json</code> and press “Verify VCP Proof / Cert (Offline)”.
         </div>
       </section>
       <!-- =============================================== -->
@@ -1510,6 +1517,14 @@
         class="tiny"
       >
         Related:
+        <a
+          href="../index.html"
+        >Start Portal</a>
+        ·
+        <a
+          href="../guide/index.html"
+        >Visual Guide</a>
+        ·
         <a
           href="../close/index.html"
         >Close PWA</a>

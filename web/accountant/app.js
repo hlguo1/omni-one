@@ -2206,12 +2206,39 @@ function _vcpUtf8Bytes(str) {
   if (typeof TextEncoder !== "undefined") {
     return new TextEncoder().encode(str);
   }
-  var buf = Buffer.from(str, "utf8");
-  return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  if (typeof Buffer !== "undefined") {
+    var buf = Buffer.from(str, "utf8");
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
+  var out = [];
+  var s = String(str || "");
+  for (var i = 0; i < s.length; i++) {
+    var code = s.charCodeAt(i);
+    if (code < 0x80) {
+      out.push(code);
+    } else if (code < 0x800) {
+      out.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < s.length) {
+      var next = s.charCodeAt(++i);
+      var cp = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
+      out.push(
+        0xf0 | (cp >> 18),
+        0x80 | ((cp >> 12) & 0x3f),
+        0x80 | ((cp >> 6) & 0x3f),
+        0x80 | (cp & 0x3f)
+      );
+    } else {
+      out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    }
+  }
+  return new Uint8Array(out);
 }
 
 function _vcpHexToBytes(hex) {
-  var h = String(hex || "");
+  var h = String(hex || "").trim();
+  if (!h || h.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(h)) {
+    throw new Error("Invalid hex string in Merkle proof");
+  }
   var out = new Uint8Array(h.length / 2);
   for (var i = 0; i < out.length; i++) {
     out[i] = parseInt(h.substr(i * 2, 2), 16);
@@ -2229,20 +2256,146 @@ function _vcpBytesToHex(bytes) {
 }
 
 /**
- * Compute SHA-256 hex digest using Web Crypto (browser) or Node crypto (tests).
+ * Pure-JavaScript FIPS 180-4 SHA-256 implementation (zero dependencies).
+ * Guarantees 100% offline verification even on file:// (Safari/Firefox) or
+ * non-HTTPS LAN origins where Web Crypto `crypto.subtle` is unavailable.
+ * @param {Uint8Array|ArrayBuffer|number[]|string} input Input bytes (or UTF-8 string).
+ * @returns {string} Lowercase 64-char SHA-256 hex digest.
+ */
+var _VCP_SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+];
+
+function _vcpPureSha256Hex(input) {
+  var bytes;
+  if (typeof input === "string") {
+    bytes = _vcpUtf8Bytes(input);
+  } else if (input instanceof Uint8Array) {
+    bytes = input;
+  } else if (typeof ArrayBuffer !== "undefined" && input instanceof ArrayBuffer) {
+    bytes = new Uint8Array(input);
+  } else if (ArrayBuffer.isView && ArrayBuffer.isView(input)) {
+    bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  } else {
+    bytes = new Uint8Array(input || 0);
+  }
+
+  var len = bytes.length;
+  var bitLen = len * 8;
+  // Total padded length: multiple of 64 bytes with room for 0x80 + 8-byte length
+  var paddedLen = ((len + 9 + 63) >> 6) << 6;
+  var msg = new Uint8Array(paddedLen);
+  msg.set(bytes, 0);
+  msg[len] = 0x80;
+  var hi = Math.floor(bitLen / 0x100000000);
+  var lo = bitLen >>> 0;
+  msg[paddedLen - 8] = (hi >>> 24) & 0xff;
+  msg[paddedLen - 7] = (hi >>> 16) & 0xff;
+  msg[paddedLen - 6] = (hi >>> 8) & 0xff;
+  msg[paddedLen - 5] = hi & 0xff;
+  msg[paddedLen - 4] = (lo >>> 24) & 0xff;
+  msg[paddedLen - 3] = (lo >>> 16) & 0xff;
+  msg[paddedLen - 2] = (lo >>> 8) & 0xff;
+  msg[paddedLen - 1] = lo & 0xff;
+
+  var h0 = 0x6a09e667 | 0;
+  var h1 = 0xbb67ae85 | 0;
+  var h2 = 0x3c6ef372 | 0;
+  var h3 = 0xa54ff53a | 0;
+  var h4 = 0x510e527f | 0;
+  var h5 = 0x9b05688c | 0;
+  var h6 = 0x1f83d9ab | 0;
+  var h7 = 0x5be0cd19 | 0;
+  var w = new Int32Array(64);
+  var K = _VCP_SHA256_K;
+
+  for (var offset = 0; offset < paddedLen; offset += 64) {
+    var i;
+    for (i = 0; i < 16; i++) {
+      var j = offset + (i << 2);
+      w[i] = ((msg[j] << 24) | (msg[j + 1] << 16) | (msg[j + 2] << 8) | msg[j + 3]) | 0;
+    }
+    for (i = 16; i < 64; i++) {
+      var w15 = w[i - 15];
+      var s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      var w2 = w[i - 2];
+      var s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+
+    var a = h0;
+    var b = h1;
+    var c = h2;
+    var d = h3;
+    var e = h4;
+    var f = h5;
+    var g = h6;
+    var h = h7;
+
+    for (i = 0; i < 64; i++) {
+      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      var ch = (e & f) ^ ((~e) & g);
+      var temp1 = (h + S1 + ch + K[i] + w[i]) | 0;
+      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      var maj = (a & b) ^ (a & c) ^ (b & c);
+      var temp2 = (S0 + maj) | 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) | 0;
+    }
+
+    h0 = (h0 + a) | 0;
+    h1 = (h1 + b) | 0;
+    h2 = (h2 + c) | 0;
+    h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0;
+    h5 = (h5 + f) | 0;
+    h6 = (h6 + g) | 0;
+    h7 = (h7 + h) | 0;
+  }
+
+  var words = [h0, h1, h2, h3, h4, h5, h6, h7];
+  var hexOut = "";
+  for (var wi = 0; wi < 8; wi++) {
+    hexOut += ("00000000" + (words[wi] >>> 0).toString(16)).slice(-8);
+  }
+  return hexOut;
+}
+
+var _vcpLastCryptoProvider = "web-crypto";
+
+/**
+ * Compute SHA-256 hex digest using Web Crypto when available, with automatic
+ * pure-JS FIPS 180-4 fallback when `crypto.subtle` is absent (e.g. file://
+ * Safari/Firefox or non-HTTPS LAN origins).
  * @param {Uint8Array} bytes Input bytes.
  * @returns {Promise<string>} Lowercase 64-char hex digest.
  */
 async function vcpSha256Hex(bytes) {
-  if (typeof crypto !== "undefined" && crypto.subtle && crypto.subtle.digest) {
-    var digest = await crypto.subtle.digest("SHA-256", bytes);
-    return _vcpBytesToHex(new Uint8Array(digest));
+  if (typeof crypto !== "undefined" && crypto && crypto.subtle && typeof crypto.subtle.digest === "function") {
+    try {
+      var digest = await crypto.subtle.digest("SHA-256", bytes);
+      _vcpLastCryptoProvider = "web-crypto";
+      return _vcpBytesToHex(new Uint8Array(digest));
+    } catch (_err) {
+      /* fall through to pure-JS FIPS 180-4 SHA-256 */
+    }
   }
-  if (typeof require === "function") {
-    var nodeCrypto = require("crypto");
-    return nodeCrypto.createHash("sha256").update(Buffer.from(bytes)).digest("hex");
-  }
-  throw new Error("No SHA-256 crypto provider available in this environment");
+  _vcpLastCryptoProvider = "pure-js-fips180-4";
+  return _vcpPureSha256Hex(bytes);
 }
 
 async function vcpHashLeaf(text) {
@@ -2307,8 +2460,123 @@ function vcpAccountingPayload(closeObj) {
 }
 
 /**
- * Independently verify a VCP v1 proof.json (+ optional raw close.json) 100% offline.
- * @param {object} proofObj Parsed proof.json (or close.json containing full_proof).
+ * Verify a VCP v1 Selective-Disclosure certificate (disclosure_proof.json)
+ * 100% offline using RFC-8785 JCS canonicalization + RFC-6962 (0x00/0x01)
+ * Merkle inclusion path verification. Matches Python `verify_claim_disclosure`
+ * bit-for-bit without revealing any other claims, customer PII, or supplier costs.
+ * @param {object} disclosureObj Parsed selective-disclosure JSON object.
+ * @returns {Promise<object>} { verified, mode, claim_id, claim, leaf_hash_ok, merkle_inclusion_ok, evidence_root, checks, computed, errors }
+ */
+async function verifyClaimDisclosureOffline(disclosureObj) {
+  var errors = [];
+  if (!disclosureObj || typeof disclosureObj !== "object") {
+    return {
+      verified: false,
+      mode: "selective_disclosure",
+      claim_id: null,
+      claim: null,
+      leaf_hash_ok: false,
+      merkle_inclusion_ok: false,
+      evidence_root: "",
+      checks: { leaf_hash_ok: false, merkle_inclusion_ok: false },
+      computed: {},
+      errors: ["Invalid selective-disclosure JSON object"]
+    };
+  }
+  var disc = (disclosureObj.disclosure && typeof disclosureObj.disclosure === "object" && !disclosureObj.claim)
+    ? disclosureObj.disclosure
+    : disclosureObj;
+  var claim = disc.claim;
+  var expectedRoot = String(disc.evidence_root || "").toLowerCase();
+  var claimedLeaf = String(disc.leaf_hash || "").toLowerCase();
+  var path = Array.isArray(disc.merkle_path) ? disc.merkle_path : null;
+
+  if (!claim || typeof claim !== "object") {
+    errors.push("Missing `claim` object in selective disclosure");
+  }
+  if (!expectedRoot) {
+    errors.push("Missing `evidence_root` in selective disclosure");
+  }
+  if (!path) {
+    errors.push("Missing `merkle_path` array in selective disclosure");
+  }
+
+  var computedLeaf = "";
+  var leafOk = false;
+  if (claim && typeof claim === "object") {
+    computedLeaf = await vcpHashLeaf(vcpCanonicalJSON(claim));
+    leafOk = Boolean(claimedLeaf) && (computedLeaf === claimedLeaf);
+    if (!leafOk) {
+      errors.push("leaf_hash mismatch (claim value or metadata altered)");
+    }
+  }
+
+  var cur = computedLeaf;
+  var merkleOk = false;
+  if (leafOk && path && expectedRoot) {
+    var pathValid = true;
+    try {
+      for (var i = 0; i < path.length; i++) {
+        var step = path[i] || {};
+        var side = step.side;
+        var sib = String(step.hash || "").toLowerCase();
+        if (!sib) {
+          pathValid = false;
+          errors.push("Empty sibling hash at merkle_path[" + i + "]");
+          break;
+        }
+        if (side === "right") {
+          cur = await vcpHashNode(cur, sib);
+        } else if (side === "left") {
+          cur = await vcpHashNode(sib, cur);
+        } else {
+          pathValid = false;
+          errors.push("Invalid merkle_path side at step " + i + ": " + String(side));
+          break;
+        }
+      }
+    } catch (err) {
+      pathValid = false;
+      errors.push("Merkle path error: " + String(err && err.message ? err.message : err));
+    }
+    merkleOk = pathValid && (cur === expectedRoot);
+    if (pathValid && !merkleOk) {
+      errors.push("Merkle inclusion root mismatch (proof does not commit to evidence_root)");
+    }
+  }
+
+  var verified = Boolean(leafOk && merkleOk && errors.length === 0);
+  return {
+    verified: verified,
+    mode: "selective_disclosure",
+    vcp_version: disc.vcp_version || "vcp-1.0",
+    claim_id: (claim && typeof claim === "object") ? (claim.claim_id || null) : null,
+    claim: claim || null,
+    leaf_index: disc.leaf_index != null ? disc.leaf_index : null,
+    leaf_hash_ok: leafOk,
+    merkle_inclusion_ok: merkleOk,
+    evidence_root: expectedRoot,
+    close_digest: disc.close_digest || "",
+    shop: disc.shop || "",
+    date: disc.date || "",
+    path_depth: path ? path.length : 0,
+    crypto_provider: _vcpLastCryptoProvider,
+    checks: {
+      leaf_hash_ok: leafOk,
+      merkle_inclusion_ok: merkleOk
+    },
+    computed: {
+      leaf_hash: computedLeaf,
+      evidence_root: cur
+    },
+    errors: errors
+  };
+}
+
+/**
+ * Independently verify a VCP v1 proof.json (+ optional raw close.json) OR a
+ * selective-disclosure certificate (disclosure_proof.json) 100% offline.
+ * @param {object} proofObj Parsed proof.json, disclosure_proof.json, or close.json containing full_proof.
  * @param {object|null} [closeObj] Optional raw close.json object.
  * @returns {Promise<object>} { verified, checks, errors, computed }
  */
@@ -2318,6 +2586,13 @@ async function verifyVcpOffline(proofObj, closeObj) {
   var computed = {};
   if (!proofObj || typeof proofObj !== "object") {
     return { verified: false, checks: {}, errors: ["Invalid JSON object"], computed: {} };
+  }
+  // Auto-detect selective-disclosure certificate (disclosure_proof.json)
+  var discCandidate = (proofObj.disclosure && typeof proofObj.disclosure === "object" && !Array.isArray(proofObj.claims))
+    ? proofObj.disclosure
+    : proofObj;
+  if (discCandidate && discCandidate.claim && Array.isArray(discCandidate.merkle_path) && !Array.isArray(proofObj.claims)) {
+    return verifyClaimDisclosureOffline(discCandidate);
   }
   // Support pasting a close.json that embeds full_proof
   if (proofObj.full_proof && !proofObj.claims) {
@@ -2387,9 +2662,11 @@ async function verifyVcpOffline(proofObj, closeObj) {
 
   return {
     verified: errors.length === 0 && checks.chain_hash_ok === true,
+    mode: "full_close",
     checks: checks,
     computed: computed,
     errors: errors,
+    crypto_provider: _vcpLastCryptoProvider,
     vcp_version: proofObj.vcp_version || "vcp-1.0",
     claim_count: Array.isArray(proofObj.claims) ? proofObj.claims.length : (proofObj.claim_count || 0)
   };
@@ -2397,6 +2674,7 @@ async function verifyVcpOffline(proofObj, closeObj) {
 
 /**
  * UI handler for Section 8b offline VCP verifier.
+ * Auto-detects full `proof.json` vs selective-disclosure `disclosure_proof.json`.
  */
 async function runOfflineVcpUI() {
   var out = accById("vcpVerifyOut");
@@ -2414,26 +2692,58 @@ async function runOfflineVcpUI() {
       if (out) { out.innerHTML = '<div class="warn error">Invalid proof JSON: ' + accEsc(String(e)) + "</div>"; }
       return null;
     }
-  } else if (closeObj && (closeObj.full_proof || closeObj.proof)) {
-    proofObj = closeObj.full_proof || closeObj.proof;
+  } else if (closeObj && (closeObj.full_proof || closeObj.proof || (closeObj.claim && Array.isArray(closeObj.merkle_path)))) {
+    proofObj = closeObj.full_proof || closeObj.proof || closeObj;
   } else {
-    if (out) { out.innerHTML = '<div class="warn info">Paste <code>proof.json</code> (or a <code>close.json</code> containing <code>full_proof</code>) first.</div>'; }
+    if (out) { out.innerHTML = '<div class="warn info">Paste <code>proof.json</code>, a selective-disclosure <code>disclosure_proof.json</code>, or a <code>close.json</code> with <code>full_proof</code> first.</div>'; }
     return null;
   }
   try {
     var res = await verifyVcpOffline(proofObj, closeObj);
+    var engineTag = res.crypto_provider === "pure-js-fips180-4"
+      ? "Pure-JS FIPS 180-4 SHA-256"
+      : "Web Crypto SHA-256";
     if (out) {
       var cls = res.verified ? "info" : "error";
-      var summary = Object.keys(res.checks).map(function (k) {
+      var summary = Object.keys(res.checks || {}).map(function (k) {
         return "<code>" + accEsc(k) + "=" + accEsc(String(res.checks[k])) + "</code>";
       }).join(" · ");
-      out.innerHTML = '<div class="warn ' + cls + '"><b>' +
-        (res.verified ? "✅ CRYPTOGRAPHICALLY VERIFIED (100% OFFLINE WEB CRYPTO SHA-256)" : "❌ TAMPER DETECTED — VERIFICATION FAILED") +
-        "</b><br>" + summary +
-        (res.errors.length ? "<br>Errors: " + accEsc(res.errors.join("; ")) : "") +
-        "</div>";
+      if (res.mode === "selective_disclosure") {
+        var cObj = res.claim || {};
+        var valDisp = typeof cObj.value === "object" && cObj.value !== null
+          ? JSON.stringify(cObj.value)
+          : String(cObj.value != null ? cObj.value : "—");
+        out.innerHTML = '<div class="warn ' + cls + '"><b>' +
+          (res.verified
+            ? "✅ SELECTIVE-DISCLOSURE CERTIFICATE VERIFIED (100% OFFLINE · " + accEsc(engineTag) + ")"
+            : "❌ SELECTIVE-DISCLOSURE TAMPER DETECTED — VERIFICATION FAILED") +
+          "</b><br>Proven claim: <code>" + accEsc(String(res.claim_id || "?")) + "</code> = <strong>" +
+          accEsc(valDisp) + "</strong>" +
+          (res.shop ? " · Shop: <b>" + accEsc(res.shop) + "</b>" : "") +
+          (res.date ? " (" + accEsc(res.date) + ")" : "") +
+          "<br>RFC-6962 O(log N) Merkle path: <code>" + accEsc(String(res.path_depth || 0)) +
+          " sibling hash(es)</code> → <code>evidence_root=" + accEsc(String(res.evidence_root || "").slice(0, 18)) + "…</code>" +
+          "<br>" + summary +
+          (res.verified ? "<br><span class=\"tiny\">Privacy preserved: all other claims, customer PII, and supplier costs remained cryptographically redacted.</span>" : "") +
+          (res.errors && res.errors.length ? "<br>Errors: " + accEsc(res.errors.join("; ")) : "") +
+          "</div>";
+      } else {
+        out.innerHTML = '<div class="warn ' + cls + '"><b>' +
+          (res.verified
+            ? "✅ CRYPTOGRAPHICALLY VERIFIED (100% OFFLINE · " + accEsc(engineTag) + ")"
+            : "❌ TAMPER DETECTED — VERIFICATION FAILED") +
+          "</b><br>" + summary +
+          (res.errors && res.errors.length ? "<br>Errors: " + accEsc(res.errors.join("; ")) : "") +
+          "</div>";
+      }
     }
-    setStatus(res.verified ? "VCP v1 proof verified 100% offline via Web Crypto SHA-256 ✓" : "VCP verification FAILED — tamper detected!");
+    setStatus(
+      res.verified
+        ? (res.mode === "selective_disclosure"
+          ? "Selective-disclosure claim " + (res.claim_id || "") + " verified 100% offline (" + engineTag + ") ✓"
+          : "VCP v1 proof verified 100% offline (" + engineTag + ") ✓")
+        : "VCP verification FAILED — tamper detected!"
+    );
     return res;
   } catch (e) {
     if (out) { out.innerHTML = '<div class="warn error">Verification error: ' + accEsc(String(e)) + "</div>"; }
@@ -2497,8 +2807,10 @@ var AccountantApp = {
   DEMO_CSV: DEMO_CSV,
   DEMO_CLOSE_JSON: DEMO_CLOSE_JSON,
   vcpCanonicalJSON: vcpCanonicalJSON,
+  _vcpPureSha256Hex: _vcpPureSha256Hex,
   verifyVcpOffline: verifyVcpOffline,
-  VERSION: "2.0.0"
+  verifyClaimDisclosureOffline: verifyClaimDisclosureOffline,
+  VERSION: "2.1.0"
 };
 
 try {
