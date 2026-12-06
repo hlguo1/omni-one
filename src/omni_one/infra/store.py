@@ -22,9 +22,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 import threading
-from datetime import datetime
+import time
+from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -154,6 +157,30 @@ def stable_id(*parts: str) -> str:
     return h[:16]
 
 
+def safe_shop_slug(shop: str) -> str:
+    """Path-traversal-safe, collision-resistant directory slug for a shop name."""
+    raw = (shop or "our shop").strip() or "our shop"
+    base = re.sub(r"[^a-z0-9]+", "-", raw.lower()).strip("-")[:48] or "shop"
+    suffix = stable_id(raw.lower())[:8]
+    return f"{base}-{suffix}"
+
+
+def _is_transient_lock_error(exc: Exception) -> bool:
+    """Return True if an exception looks like transient DuckDB file/write lock contention."""
+    msg = str(exc).lower()
+    return any(
+        tok in msg
+        for tok in (
+            "lock",
+            "busy",
+            "conflict",
+            "database is locked",
+            "could not set lock",
+            "conflicting lock",
+        )
+    )
+
+
 def folder_fingerprint(folder: Path) -> str:
     """Hash of file names + mtimes + sizes (cheap staleness check, no content read)."""
     folder = Path(folder)
@@ -196,13 +223,39 @@ class LocalStore:
         try:
             import duckdb  # type: ignore
             self._duckdb = duckdb
-            self._con = duckdb.connect(str(self.duckdb_path))
+            con = None
+            for attempt in range(3):
+                try:
+                    con = duckdb.connect(str(self.duckdb_path))
+                    break
+                except Exception as exc:
+                    if attempt < 2 and _is_transient_lock_error(exc):
+                        time.sleep(0.02 * (2 ** attempt))
+                        continue
+                    raise
+            self._con = con
             self._init_schema()
             self._duck_ok = True
         except Exception:
             self._duckdb = None  # type: ignore
             self._con = None
             self._duck_ok = False
+
+    def _duck_write(
+        self,
+        fn: Callable[[], Any],
+        retries: int = 3,
+        base_delay: float = 0.02,
+    ) -> Any:
+        """Execute a DuckDB write with brief exponential backoff on transient lock contention."""
+        for attempt in range(max(1, retries)):
+            try:
+                return fn()
+            except Exception as exc:
+                if attempt < retries - 1 and _is_transient_lock_error(exc):
+                    time.sleep(base_delay * (2 ** attempt))
+                    continue
+                raise
 
     @property
     def backend(self) -> str:
@@ -250,10 +303,12 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    self._con.execute(
-                        "INSERT INTO kv(key, value, updated_at) VALUES(?,?,?) "
-                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
-                        [key, value, now],
+                    self._duck_write(
+                        lambda: self._con.execute(  # type: ignore[union-attr]
+                            "INSERT INTO kv(key, value, updated_at) VALUES(?,?,?) "
+                            "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            [key, value, now],
+                        )
                     )
                     return
                 except Exception:
@@ -277,13 +332,17 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    row = self._con.execute("SELECT COALESCE(MAX(seq),0) FROM cost_ledger").fetchone()
-                    seq = int(row[0] or 0) + 1
-                    self._con.execute(
-                        "INSERT INTO cost_ledger(seq, at, label, amount_usd, meta) VALUES(?,?,?,?,?)",
-                        [seq, now, label, float(amount_usd), json.dumps(meta or {}, default=str)],
-                    )
-                    return seq
+                    def _write_ledger() -> int:
+                        assert self._con is not None
+                        row = self._con.execute("SELECT COALESCE(MAX(seq),0) FROM cost_ledger").fetchone()
+                        s = int(row[0] or 0) + 1
+                        self._con.execute(
+                            "INSERT INTO cost_ledger(seq, at, label, amount_usd, meta) VALUES(?,?,?,?,?)",
+                            [s, now, label, float(amount_usd), json.dumps(meta or {}, default=str)],
+                        )
+                        return s
+
+                    return int(self._duck_write(_write_ledger))
                 except Exception:
                     pass
             # JSONL fallback
@@ -343,10 +402,12 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    self._con.execute(
-                        "INSERT INTO briefing_cache(folder_hash, at, briefing) VALUES(?,?,?) "
-                        "ON CONFLICT(folder_hash) DO UPDATE SET at=excluded.at, briefing=excluded.briefing",
-                        [folder_hash, now, blob],
+                    self._duck_write(
+                        lambda: self._con.execute(  # type: ignore[union-attr]
+                            "INSERT INTO briefing_cache(folder_hash, at, briefing) VALUES(?,?,?) "
+                            "ON CONFLICT(folder_hash) DO UPDATE SET at=excluded.at, briefing=excluded.briefing",
+                            [folder_hash, now, blob],
+                        )
                     )
                     return
                 except Exception:
@@ -360,12 +421,16 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    for did, d in decisions.items():
-                        self._con.execute(
-                            "INSERT INTO workshop_decisions(id, data, updated_at) VALUES(?,?,?) "
-                            "ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
-                            [did, json.dumps(d, default=str), now],
-                        )
+                    def _write_workshop() -> None:
+                        assert self._con is not None
+                        for did, d in decisions.items():
+                            self._con.execute(
+                                "INSERT INTO workshop_decisions(id, data, updated_at) VALUES(?,?,?) "
+                                "ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+                                [did, json.dumps(d, default=str), now],
+                            )
+
+                    self._duck_write(_write_workshop)
                     return
                 except Exception:
                     pass
@@ -393,13 +458,17 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    for otype, mp in objects.items():
-                        for pk, od in mp.items():
-                            self._con.execute(
-                                "INSERT INTO ontology_objects(otype, pk, data, updated_at) VALUES(?,?,?,?) "
-                                "ON CONFLICT(otype, pk) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
-                                [otype, pk, json.dumps(od, default=str), now],
-                            )
+                    def _write_ontology() -> None:
+                        assert self._con is not None
+                        for otype, mp in objects.items():
+                            for pk, od in mp.items():
+                                self._con.execute(
+                                    "INSERT INTO ontology_objects(otype, pk, data, updated_at) VALUES(?,?,?,?) "
+                                    "ON CONFLICT(otype, pk) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+                                    [otype, pk, json.dumps(od, default=str), now],
+                                )
+
+                    self._duck_write(_write_ontology)
                     return
                 except Exception:
                     pass
@@ -440,17 +509,21 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    row = self._con.execute(
-                        "SELECT COALESCE(MAX(seq), 0) FROM close_history WHERE shop=?",
-                        [shop_key],
-                    ).fetchone()
-                    seq = int(row[0] or 0) + 1
-                    self._con.execute(
-                        "INSERT INTO close_history(shop, seq, date, chain_hash, chain_prev, close_digest, data, recorded_at) "
-                        "VALUES(?,?,?,?,?,?,?,?)",
-                        [shop_key, seq, date_str, chain_hash, chain_prev, close_digest, json.dumps(record, default=str), now],
-                    )
-                    return seq
+                    def _write_hist() -> int:
+                        assert self._con is not None
+                        row = self._con.execute(
+                            "SELECT COALESCE(MAX(seq), 0) FROM close_history WHERE shop=?",
+                            [shop_key],
+                        ).fetchone()
+                        s = int(row[0] or 0) + 1
+                        self._con.execute(
+                            "INSERT INTO close_history(shop, seq, date, chain_hash, chain_prev, close_digest, data, recorded_at) "
+                            "VALUES(?,?,?,?,?,?,?,?)",
+                            [shop_key, s, date_str, chain_hash, chain_prev, close_digest, json.dumps(record, default=str), now],
+                        )
+                        return s
+
+                    return int(self._duck_write(_write_hist))
                 except Exception:
                     pass
             p = self.data_root / "close_history.json"
@@ -526,13 +599,15 @@ class LocalStore:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
-                    self._con.execute(
-                        "INSERT INTO supplier_cost_catalog(shop, sku_norm, product, unit_cost, supplier, citation, seen_date, updated_at) "
-                        "VALUES(?,?,?,?,?,?,?,?) "
-                        "ON CONFLICT(shop, sku_norm) DO UPDATE SET "
-                        "product=excluded.product, unit_cost=excluded.unit_cost, supplier=excluded.supplier, "
-                        "citation=excluded.citation, seen_date=excluded.seen_date, updated_at=excluded.updated_at",
-                        [shop_key, sku_norm, product, float(unit_cost), supplier, citation, seen_date, now],
+                    self._duck_write(
+                        lambda: self._con.execute(  # type: ignore[union-attr]
+                            "INSERT INTO supplier_cost_catalog(shop, sku_norm, product, unit_cost, supplier, citation, seen_date, updated_at) "
+                            "VALUES(?,?,?,?,?,?,?,?) "
+                            "ON CONFLICT(shop, sku_norm) DO UPDATE SET "
+                            "product=excluded.product, unit_cost=excluded.unit_cost, supplier=excluded.supplier, "
+                            "citation=excluded.citation, seen_date=excluded.seen_date, updated_at=excluded.updated_at",
+                            [shop_key, sku_norm, product, float(unit_cost), supplier, citation, seen_date, now],
+                        )
                     )
                     return
                 except Exception:
@@ -585,6 +660,183 @@ class LocalStore:
                     return {}
             return {}
 
+    # -- lock-free atomic JSON latest-close snapshots --
+    def _latest_shop_dir(self, shop: str) -> tuple[str, str, Path]:
+        shop_key = (shop or "our shop").strip() or "our shop"
+        slug = safe_shop_slug(shop_key)
+        base = (self.data_root / "latest").resolve()
+        snap_dir = (base / slug).resolve()
+        if snap_dir != base and not snap_dir.is_relative_to(base):
+            raise ValueError(f"Unsafe shop snapshot path for {shop_key!r}")
+        return shop_key, slug, snap_dir
+
+    def save_latest_close(
+        self,
+        shop: str,
+        close: dict[str, Any],
+        proof: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Atomically persist latest close (+ optional proof) as lock-free JSON."""
+        shop_key, slug, snap_dir = self._latest_shop_dir(shop or str(close.get("shop") or "our shop"))
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        close_path = snap_dir / "close.json"
+        atomic_write_json(close_path, close)
+        proof_path: str | None = None
+        if proof is not None:
+            p_file = snap_dir / "proof.json"
+            atomic_write_json(p_file, proof)
+            proof_path = str(p_file)
+        kpis = close.get("kpis") or {}
+        meta = {
+            "shop": shop_key,
+            "slug": slug,
+            "date": str(close.get("date", "")),
+            "headline": str(close.get("headline", "")),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "has_proof": proof is not None,
+            "gmv": kpis.get("gmv"),
+            "true_profit": kpis.get("true_profit"),
+            "margin_pct": kpis.get("margin_pct"),
+            "money_at_risk_usd": kpis.get("money_at_risk_usd"),
+            "close_digest": str((proof or close.get("proof") or {}).get("close_digest", "")),
+        }
+        atomic_write_json(snap_dir / "meta.json", meta)
+        return {
+            "shop": shop_key,
+            "slug": slug,
+            "close_path": str(close_path),
+            "proof_path": proof_path,
+        }
+
+    def load_latest_close(self, shop: str) -> dict[str, Any] | None:
+        """Load lock-free latest close + optional proof snapshot for `shop`, or None."""
+        _, _, snap_dir = self._latest_shop_dir(shop)
+        close_path = snap_dir / "close.json"
+        if not close_path.exists():
+            return None
+        try:
+            close_obj = json.loads(close_path.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+        proof_obj: dict[str, Any] | None = None
+        proof_path = snap_dir / "proof.json"
+        if proof_path.exists():
+            try:
+                proof_obj = json.loads(proof_path.read_text(encoding="utf-8"))
+            except Exception:
+                proof_obj = None
+        return {"close": close_obj, "proof": proof_obj}
+
+    def _history_shop_names(self) -> list[str]:
+        """List distinct shop names recorded in close_history."""
+        names: set[str] = set()
+        with self._lock:
+            if self._duck_ok and self._con is not None:
+                try:
+                    rows = self._con.execute("SELECT DISTINCT shop FROM close_history").fetchall()
+                    for r in rows:
+                        if r and r[0]:
+                            names.add(str(r[0]))
+                except Exception:
+                    pass
+            p = self.data_root / "close_history.json"
+            if p.exists():
+                try:
+                    all_hist = json.loads(p.read_text(encoding="utf-8"))
+                    if isinstance(all_hist, dict):
+                        names.update(str(k) for k in all_hist if k)
+                except Exception:
+                    pass
+        return sorted(names)
+
+    def list_latest_shops(self) -> list[dict[str, Any]]:
+        """List shops with latest atomic close snapshot and close_history metadata."""
+        shops_by_name: dict[str, dict[str, Any]] = {}
+        latest_root = self.data_root / "latest"
+        if latest_root.exists() and latest_root.is_dir():
+            for child in sorted(latest_root.iterdir()):
+                if not child.is_dir():
+                    continue
+                close_file = child / "close.json"
+                if not close_file.exists():
+                    continue
+                meta: dict[str, Any] = {}
+                meta_file = child / "meta.json"
+                if meta_file.exists():
+                    try:
+                        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                    except Exception:
+                        meta = {}
+                if not meta.get("shop"):
+                    try:
+                        c_data = json.loads(close_file.read_text(encoding="utf-8"))
+                        kpis = c_data.get("kpis") or {}
+                        meta = {
+                            "shop": str(c_data.get("shop") or child.name),
+                            "slug": child.name,
+                            "date": str(c_data.get("date", "")),
+                            "headline": str(c_data.get("headline", "")),
+                            "gmv": kpis.get("gmv"),
+                            "true_profit": kpis.get("true_profit"),
+                            "margin_pct": kpis.get("margin_pct"),
+                            "money_at_risk_usd": kpis.get("money_at_risk_usd"),
+                            "close_digest": str((c_data.get("proof") or {}).get("close_digest", "")),
+                        }
+                    except Exception:
+                        continue
+                shop_name = str(meta.get("shop") or child.name).strip()
+                proof_file = child / "proof.json"
+                shops_by_name[shop_name] = {
+                    "shop": shop_name,
+                    "slug": str(meta.get("slug") or child.name),
+                    "has_latest": True,
+                    "close_path": str(close_file),
+                    "proof_path": str(proof_file) if proof_file.exists() else None,
+                    "date": str(meta.get("date", "")),
+                    "updated_at": meta.get("updated_at"),
+                    "headline": str(meta.get("headline", "")),
+                    "gmv": meta.get("gmv"),
+                    "true_profit": meta.get("true_profit"),
+                    "margin_pct": meta.get("margin_pct"),
+                    "money_at_risk_usd": meta.get("money_at_risk_usd"),
+                    "close_digest": str(meta.get("close_digest", "")),
+                }
+
+        for shop_name in self._history_shop_names():
+            if shop_name not in shops_by_name:
+                shops_by_name[shop_name] = {
+                    "shop": shop_name,
+                    "slug": safe_shop_slug(shop_name),
+                    "has_latest": False,
+                    "close_path": None,
+                    "proof_path": None,
+                    "date": "",
+                    "updated_at": None,
+                    "headline": "",
+                    "gmv": None,
+                    "true_profit": None,
+                    "margin_pct": None,
+                    "money_at_risk_usd": None,
+                    "close_digest": "",
+                }
+
+        out: list[dict[str, Any]] = []
+        for shop_name in sorted(shops_by_name, key=lambda s: s.lower()):
+            entry = dict(shops_by_name[shop_name])
+            hist = self.close_history_list(shop_name, limit=0)
+            latest_h = hist[-1] if hist else None
+            entry["close_history"] = {
+                "count": len(hist),
+                "latest_seq": int(latest_h["seq"]) if latest_h else 0,
+                "latest_date": str(latest_h.get("date", "")) if latest_h else "",
+                "latest_chain_hash": str(latest_h.get("chain_hash", "")) if latest_h else "",
+                "latest_recorded_at": str(latest_h.get("recorded_at", "")) if latest_h else "",
+            }
+            if not entry["date"] and latest_h:
+                entry["date"] = str(latest_h.get("date", ""))
+            out.append(entry)
+        return out
+
     def close(self) -> None:
         with self._lock:
             try:
@@ -611,5 +863,5 @@ def get_store(data_root: Optional[str | Path] = None) -> LocalStore:
 __all__ = [
     "LocalStore", "get_store", "get_data_root", "get_duckdb_path", "get_audit_path",
     "get_inbox_root", "atomic_write_bytes", "atomic_write_text", "atomic_write_json",
-    "append_jsonl", "read_jsonl", "stable_id", "folder_fingerprint",
+    "append_jsonl", "read_jsonl", "stable_id", "safe_shop_slug", "folder_fingerprint",
 ]

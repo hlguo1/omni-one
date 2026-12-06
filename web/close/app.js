@@ -198,6 +198,8 @@ var LS = {
   last: "close_last",
   theme: "close_theme",
   tab: "close_tab",
+  viewMode: "close_view_mode",
+  taxPct: "close_tax_pct",
 };
 
 /** Cache TTL: 24h. cite: [app.js:cache] */
@@ -208,6 +210,7 @@ var API_CLOSE = "/api/v1/seller/close";
 var API_CLOSE_CSV = "/api/v1/seller/close.csv";
 var API_CLOSE_UPLOAD = "/api/v1/seller/close/upload";
 var API_VERIFY = "/api/v1/seller/verify";
+var API_PROVE = "/api/v1/seller/prove";
 var API_SIMULATE = "/api/v1/seller/simulate";
 var API_HISTORY = "/api/v1/seller/history";
 
@@ -970,23 +973,25 @@ function loadFolderHint(filesOrMsg) {
   renderFileList();
   var shop = getShop();
   var hint =
-    "📁 Folder mode: browsers can't send a server `folder` path, so run this where the files live:\n\n" +
+    "📁 CLI Folder mode (alternative to direct zero-retention browser upload):\n\n" +
+    "  # Option 1 (easiest): drop files in the box above -> POST " + API_CLOSE_UPLOAD + " (ephemeral temp wiped)\n" +
+    "  # Option 2 (local CLI / large folders without uploading):\n" +
     "  curl -X POST " + (getApiBase() || location.origin) + API_CLOSE + " \\\n" +
     "    -H 'Content-Type: application/json' \\\n" +
     "    -d '{\"folder\": \"/tmp/my_shop\", \"shop\": \"" + shop.replace(/"/g, "") + "\"}'\n\n" +
-    "Or CLI: omni-one close --folder /tmp/my_shop --out ./close_$(date +%F)\n\n" +
-    (names.length ? "You dropped: " + names.slice(0, 8).join(", ") + "\n(cannot upload server paths — names logged only)\n\n" : "") +
+    "Or CLI: omni-one close --folder /tmp/my_shop --out ./close_today\n\n" +
+    (names.length ? "Logged files: " + names.slice(0, 8).join(", ") + "\n\n" : "") +
     "Quickest now: press Demo close (POST demo:true). Citations: [app.js:loadFolderHint]";
   var el = byId("folderHint");
   if (el) {
-    el.textContent = hint.split("\n")[0] + " — see Files tab for curl. [app.js:loadFolderHint]";
+    el.textContent = hint.split("\n")[0] + " — drop files above for zero-retention upload, or see Files tab for CLI/curl. [app.js:loadFolderHint]";
   }
-  toast("Folder hint shown — see Files tab. [app.js:loadFolderHint]");
+  toast("CLI folder commands shown — see Files tab. [app.js:loadFolderHint]");
   // Also surface in Files tab curl hint area (keep original + dropped names).
   try {
     var curl = byId("curlHint");
     if (curl && names.length) {
-      curl.textContent += "\n# dropped (browser-side only, not uploaded):\n# - " + names.slice(0, 10).join("\n# - ");
+      curl.textContent += "\n# files seen in browser:\n# - " + names.slice(0, 10).join("\n# - ");
     }
   } catch (e) {
     /* ignore */
@@ -1553,6 +1558,7 @@ function renderToday(close) {
   var rBox = byId("todayReplies");
   var oBox = byId("todayReorders");
   var lBox = byId("todayLeak");
+  renderSafeToSpend(close);
   if (!close) {
     if (meta) {
       meta.textContent = "No close yet. [index.html:today-meta]";
@@ -3164,8 +3170,354 @@ function loadShopHistory() {
   });
 }
 
+/* --------------------------------------------------------------------- */
+/* 15b. v2.1 Simple/CFO View, Safe-to-Spend Tax Vault & Disclosure Cert  */
+/* cite: [app.js:v21-adoption]                                           */
+/* --------------------------------------------------------------------- */
+
 /**
- * Wire v2 buttons, sliders, and proof actions.
+ * Read saved tax reserve percentage (0..50, default 25).
+ * cite: [app.js:safe-to-spend]
+ */
+function getTaxVaultPct() {
+  var inp = byId("taxVaultPct");
+  if (inp && inp.value !== "" && isFinite(Number(inp.value))) {
+    return Math.max(0, Math.min(50, Number(inp.value)));
+  }
+  try {
+    var saved = localStorage.getItem(LS.taxPct);
+    if (saved !== null && saved !== "" && isFinite(Number(saved))) {
+      return Math.max(0, Math.min(50, Number(saved)));
+    }
+  } catch (e) { /* ignore */ }
+  return 25;
+}
+
+/**
+ * Compute deterministic Safe-to-Spend cash walk client-side (zero API roundtrip).
+ * True Profit - Tax Vault (%) - Urgent Restock = Safe to Spend Today.
+ * @param {Object|null} close Close bundle.
+ * @param {number} [taxPct] Tax reserve percent (default 25).
+ * @returns {Object}
+ * cite: [app.js:safe-to-spend]
+ */
+function computeSafeToSpend(close, taxPct) {
+  var pct = isFinite(Number(taxPct)) ? Math.max(0, Math.min(50, Number(taxPct))) : getTaxVaultPct();
+  var k = (close && close.kpis) || {};
+  var profit = Number(k.true_profit);
+  if (!isFinite(profit)) {
+    profit = 0;
+  }
+  var taxReserve = Math.round(Math.max(0, profit) * (pct / 100) * 100) / 100;
+  var restock = 0;
+  var rp = (close && close.reorder_plan) || null;
+  if (rp && isFinite(Number(rp.total_needed_usd))) {
+    restock = Math.max(0, Number(rp.total_needed_usd));
+  } else if (close && Array.isArray(close.reorder_sheet)) {
+    // Fallback when reorder_plan is absent: estimate urgent lines via SKU unit COGS or 30% AOV
+    var skuMap = {};
+    (close.sku_pnl || []).forEach(function (s) {
+      if (s && s.product && isFinite(Number(s.unit_cogs))) {
+        skuMap[String(s.product).toLowerCase()] = Number(s.unit_cogs);
+      }
+    });
+    var fallbackUnit = Math.max(1, (Number(k.aov) || 0) * 0.30);
+    close.reorder_sheet.forEach(function (row) {
+      if (row && row.urgency === "ORDER TODAY") {
+        var qty = Math.max(0, Number(row.reorder_qty) || 0);
+        var uc = skuMap[String(row.product || "").toLowerCase()];
+        restock += qty * (isFinite(uc) ? uc : fallbackUnit);
+      }
+    });
+    restock = Math.round(restock * 100) / 100;
+  }
+  var safe = Math.round((profit - taxReserve - restock) * 100) / 100;
+  return {
+    true_profit: Math.round(profit * 100) / 100,
+    tax_pct: pct,
+    tax_vault: taxReserve,
+    urgent_restock: Math.round(restock * 100) / 100,
+    safe_to_spend: safe,
+  };
+}
+
+/**
+ * Render Safe-to-Spend Cash & Tax Vault summary strip in Today panel.
+ * cite: [app.js:safe-to-spend]
+ */
+function renderSafeToSpend(close) {
+  var pEl = byId("vaultProfit");
+  var tlEl = byId("vaultTaxLbl");
+  var tEl = byId("vaultTax");
+  var rEl = byId("vaultRestock");
+  var sEl = byId("vaultSafe");
+  var nEl = byId("vaultNote");
+  var bTax = byId("vaultBarTax");
+  var bRes = byId("vaultBarRestock");
+  var bSafe = byId("vaultBarSafe");
+  var pct = getTaxVaultPct();
+  if (tlEl) { tlEl.textContent = "− Tax Vault (" + pct + "%)"; }
+  if (!close || !close.kpis) {
+    if (pEl) { pEl.textContent = "—"; }
+    if (tEl) { tEl.textContent = "—"; }
+    if (rEl) { rEl.textContent = "—"; }
+    if (sEl) { sEl.textContent = "—"; }
+    if (bTax) { bTax.style.width = "0%"; }
+    if (bRes) { bRes.style.width = "0%"; }
+    if (bSafe) { bSafe.style.width = "0%"; }
+    return;
+  }
+  var w = computeSafeToSpend(close, pct);
+  if (pEl) { pEl.textContent = fmtUSD(w.true_profit); }
+  if (tEl) { tEl.textContent = "−" + fmtUSD(w.tax_vault); }
+  if (rEl) { rEl.textContent = "−" + fmtUSD(w.urgent_restock); }
+  if (sEl) {
+    sEl.textContent = (w.safe_to_spend < 0 ? "−" : "") + fmtUSD(Math.abs(w.safe_to_spend));
+    sEl.style.color = w.safe_to_spend >= 0 ? "var(--ok, #059669)" : "var(--danger, #dc2626)";
+  }
+  var denom = Math.max(0.01, w.true_profit);
+  var wTax = w.true_profit > 0 ? Math.min(100, Math.round((w.tax_vault / denom) * 1000) / 10) : 0;
+  var wRes = w.true_profit > 0 ? Math.min(100 - wTax, Math.round((w.urgent_restock / denom) * 1000) / 10) : 0;
+  var wSafe = w.true_profit > 0 && w.safe_to_spend > 0 ? Math.max(0, Math.round((100 - wTax - wRes) * 10) / 10) : 0;
+  if (bTax) { bTax.style.width = wTax + "%"; }
+  if (bRes) { bRes.style.width = wRes + "%"; }
+  if (bSafe) { bSafe.style.width = wSafe + "%"; }
+  if (nEl) {
+    nEl.innerHTML = (w.safe_to_spend >= 0
+      ? "Set aside <strong>" + esc(fmtUSD(w.tax_vault)) + "</strong> for taxes &amp; <strong>" + esc(fmtUSD(w.urgent_restock)) + "</strong> for urgent restock → <strong>" + esc(fmtUSD(w.safe_to_spend)) + "</strong> safe to draw today."
+      : "⚠ Hold personal draws today — urgent restock + tax reserve exceed period profit by <strong>" + esc(fmtUSD(Math.abs(w.safe_to_spend))) + "</strong>.") +
+      ' <span class="cite">[app.js:safe-to-spend]</span>';
+  }
+}
+
+/**
+ * Apply Simple vs CFO View mode via CSS class on <body> (never removes DOM nodes).
+ * cite: [app.js:view-mode]
+ */
+function applyViewMode(mode) {
+  var isSimple = mode === "simple";
+  try {
+    if (document && document.body) {
+      document.body.classList.toggle("simple-view", isSimple);
+    }
+  } catch (e) { /* ignore */ }
+  var btn = byId("btnViewMode");
+  if (btn) {
+    btn.setAttribute("aria-pressed", isSimple ? "true" : "false");
+    btn.textContent = isSimple ? "📊 CFO View" : "⚡ Simple View";
+    btn.classList.toggle("btn-mode-active", isSimple);
+  }
+  try {
+    localStorage.setItem(LS.viewMode, isSimple ? "simple" : "cfo");
+  } catch (e) { /* ignore */ }
+  if (isSimple && (state.tab === "files" || state.tab === "sku" || state.tab === "simulate" || state.tab === "proof")) {
+    switchTab("today");
+  }
+}
+
+function toggleViewMode() {
+  var isSimple = document && document.body && document.body.classList.contains("simple-view");
+  applyViewMode(isSimple ? "cfo" : "simple");
+  toast(isSimple ? "CFO View — all 9 tabs & dev settings visible." : "Simple View — focused on 5 core owner tabs.");
+}
+
+/**
+ * Compact pure-JS FIPS 180-4 SHA-256 + RFC-6962 helper for offline selective-disclosure export.
+ * Used when POST /api/v1/seller/prove is unreachable or running offline.
+ * cite: [app.js:selective-disclosure]
+ */
+var _CLOSE_SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+];
+
+function _closePureSha256Hex(bytes) {
+  var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  var len = b.length;
+  var bitLen = len * 8;
+  var pLen = ((len + 9 + 63) >> 6) << 6;
+  var msg = new Uint8Array(pLen);
+  msg.set(b, 0);
+  msg[len] = 0x80;
+  var hi = Math.floor(bitLen / 0x100000000);
+  var lo = bitLen >>> 0;
+  msg[pLen - 8] = (hi >>> 24) & 0xff; msg[pLen - 7] = (hi >>> 16) & 0xff;
+  msg[pLen - 6] = (hi >>> 8) & 0xff; msg[pLen - 5] = hi & 0xff;
+  msg[pLen - 4] = (lo >>> 24) & 0xff; msg[pLen - 3] = (lo >>> 16) & 0xff;
+  msg[pLen - 2] = (lo >>> 8) & 0xff; msg[pLen - 1] = lo & 0xff;
+  var h0 = 0x6a09e667 | 0, h1 = 0xbb67ae85 | 0, h2 = 0x3c6ef372 | 0, h3 = 0xa54ff53a | 0;
+  var h4 = 0x510e527f | 0, h5 = 0x9b05688c | 0, h6 = 0x1f83d9ab | 0, h7 = 0x5be0cd19 | 0;
+  var w = new Int32Array(64), K = _CLOSE_SHA256_K;
+  for (var off = 0; off < pLen; off += 64) {
+    var i;
+    for (i = 0; i < 16; i++) {
+      var j = off + (i << 2);
+      w[i] = ((msg[j] << 24) | (msg[j + 1] << 16) | (msg[j + 2] << 8) | msg[j + 3]) | 0;
+    }
+    for (i = 16; i < 64; i++) {
+      var w15 = w[i - 15], w2 = w[i - 2];
+      var s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      var s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    var a = h0, bb = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (i = 0; i < 64; i++) {
+      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      var ch = (e & f) ^ ((~e) & g);
+      var t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      var maj = (a & bb) ^ (a & c) ^ (bb & c);
+      var t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0;
+      d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + bb) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map(function (v) {
+    return ("00000000" + (v >>> 0).toString(16)).slice(-8);
+  }).join("");
+}
+
+function _closeHashNodeHex(leftHex, rightHex) {
+  var out = new Uint8Array(1 + 32 + 32);
+  out[0] = 0x01;
+  for (var i = 0; i < 32; i++) {
+    out[1 + i] = parseInt(leftHex.substr(i * 2, 2), 16);
+    out[33 + i] = parseInt(rightHex.substr(i * 2, 2), 16);
+  }
+  return _closePureSha256Hex(out);
+}
+
+function _closeCanonicalJSON(obj) {
+  if (obj === null || obj === undefined) { return "null"; }
+  var t = typeof obj;
+  if (t === "boolean") { return obj ? "true" : "false"; }
+  if (t === "number") { return !isFinite(obj) ? "null" : (Object.is(obj, -0) ? "0" : JSON.stringify(obj)); }
+  if (t === "string") { return JSON.stringify(obj); }
+  if (Array.isArray(obj)) { return "[" + obj.map(_closeCanonicalJSON).join(",") + "]"; }
+  var keys = Object.keys(obj).sort();
+  var parts = [];
+  for (var i = 0; i < keys.length; i++) {
+    if (obj[keys[i]] !== undefined) {
+      parts.push(JSON.stringify(keys[i]) + ":" + _closeCanonicalJSON(obj[keys[i]]));
+    }
+  }
+  return "{" + parts.join(",") + "}";
+}
+
+function _closeHashLeafStr(text) {
+  var payload = typeof TextEncoder !== "undefined" ? new TextEncoder().encode(text) : new Uint8Array(0);
+  var out = new Uint8Array(1 + payload.length);
+  out[0] = 0x00;
+  out.set(payload, 1);
+  return _closePureSha256Hex(out);
+}
+
+function _closeBuildDisclosureOffline(fullProof, claimId) {
+  if (!fullProof || !Array.isArray(fullProof.claims) || !fullProof.claims.length) {
+    return null;
+  }
+  var claims = fullProof.claims;
+  var leaves = Array.isArray(fullProof.leaf_hashes) && fullProof.leaf_hashes.length === claims.length
+    ? fullProof.leaf_hashes.slice()
+    : claims.map(function (c) { return _closeHashLeafStr(_closeCanonicalJSON(c)); });
+  var idx = -1;
+  for (var i = 0; i < claims.length; i++) {
+    if (claims[i] && claims[i].claim_id === claimId) {
+      idx = i;
+      break;
+    }
+  }
+  if (idx < 0) { return null; }
+  var path = [];
+  var level = leaves.slice();
+  var curIdx = idx;
+  while (level.length > 1) {
+    if (level.length % 2 === 1) { level.push(level[level.length - 1]); }
+    if (curIdx % 2 === 0) {
+      path.push({ side: "right", hash: level[curIdx + 1] });
+    } else {
+      path.push({ side: "left", hash: level[curIdx - 1] });
+    }
+    var next = [];
+    for (var j = 0; j < level.length; j += 2) {
+      next.push(_closeHashNodeHex(level[j], level[j + 1]));
+    }
+    level = next;
+    curIdx = Math.floor(curIdx / 2);
+  }
+  return {
+    vcp_version: fullProof.vcp_version || "vcp-1.0",
+    claim: claims[idx],
+    leaf_index: idx,
+    leaf_hash: leaves[idx],
+    merkle_path: path,
+    evidence_root: fullProof.evidence_root,
+    close_digest: fullProof.close_digest,
+    shop: fullProof.shop,
+    date: fullProof.date,
+  };
+}
+
+/**
+ * Export a privacy-preserving VCP selective-disclosure certificate (`disclosure_proof.json`)
+ * proving one KPI (default `kpi:true_profit`) via POST /api/v1/seller/prove with 100% offline fallback.
+ * cite: [app.js:selective-disclosure]
+ */
+function exportSelectiveDisclosureCert() {
+  if (!state.close) {
+    toast("Run a close first to export a selective-disclosure cert.");
+    return Promise.resolve(null);
+  }
+  var sel = byId("disclosureClaimSelect");
+  var claimId = (sel && sel.value) ? sel.value : "kpi:true_profit";
+  var fullProof = state.close.full_proof || null;
+  var box = byId("verifyResultBody");
+  var filename = "disclosure_" + claimId.replace(/[^a-z0-9_-]/gi, "_") + ".json";
+
+  function finishDownload(disc, originLabel) {
+    saveTextFile(filename, safeStringify(disc), "application/json");
+    if (box) {
+      box.innerHTML = "<strong>🔏 Exported Selective-Disclosure Cert (<code>" + esc(filename) + "</code>)</strong> " +
+        '<span class="tiny muted">(' + esc(originLabel) + ")</span><br>" +
+        "Proves ONLY <code>" + esc(claimId) + "</code> = <strong>" + esc(String(disc.claim && disc.claim.value)) + "</strong> " +
+        "via " + esc(String((disc.merkle_path || []).length)) + " RFC-6962 Merkle sibling hashes → verify 100% offline in Accountant PWA Section 8b.";
+    }
+    toast("Downloaded " + filename + " ✓");
+    return disc;
+  }
+
+  var payload = {
+    claim_id: claimId,
+    proof: fullProof || state.close.proof || {},
+    close: state.close,
+    shop: state.close.shop || getShop(),
+  };
+  return apiPostJSON(API_PROVE, payload, 12000).then(function (resp) {
+    var disc = (resp && resp.disclosure) ? resp.disclosure : resp;
+    if (disc && disc.claim && Array.isArray(disc.merkle_path)) {
+      return finishDownload(disc, "POST " + API_PROVE);
+    }
+    throw new Error("Unexpected /prove response");
+  }).catch(function () {
+    var localDisc = _closeBuildDisclosureOffline(fullProof, claimId);
+    if (localDisc) {
+      return finishDownload(localDisc, "100% offline RFC-6962 fallback");
+    }
+    toast("Run a fresh close (with full_proof) to generate a selective-disclosure cert.");
+    return null;
+  });
+}
+
+/**
+ * Wire v2/v2.1 buttons, sliders, tax vault, view mode, and proof actions.
  * cite: [app.js:v2-init]
  */
 function initV2Controls() {
@@ -3173,10 +3525,34 @@ function initV2Controls() {
     var el = byId(id);
     if (el) { el.addEventListener("click", fn); }
   };
+  bindClick("btnViewMode", toggleViewMode);
+  try {
+    var savedMode = localStorage.getItem(LS.viewMode);
+    if (savedMode === "simple" || savedMode === "cfo") {
+      applyViewMode(savedMode);
+    }
+  } catch (e) { /* ignore */ }
+  var taxInp = byId("taxVaultPct");
+  if (taxInp) {
+    try {
+      var savedTax = localStorage.getItem(LS.taxPct);
+      if (savedTax !== null && savedTax !== "" && isFinite(Number(savedTax))) {
+        taxInp.value = String(Math.max(0, Math.min(50, Number(savedTax))));
+      }
+    } catch (e) { /* ignore */ }
+    var onTaxChange = function () {
+      var v = Math.max(0, Math.min(50, Number(taxInp.value) || 0));
+      try { localStorage.setItem(LS.taxPct, String(v)); } catch (e) { /* ignore */ }
+      renderSafeToSpend(state.close);
+    };
+    taxInp.addEventListener("input", onTaxChange);
+    taxInp.addEventListener("change", onTaxChange);
+  }
   bindClick("btnVerifyTop", function () { switchTab("proof"); verifyCurrentClose(); });
   bindClick("btnDownloadProofTop", downloadProofJSON);
   bindClick("btnVerifyProof", verifyCurrentClose);
   bindClick("btnDownloadProof", downloadProofJSON);
+  bindClick("btnExportDisclosure", exportSelectiveDisclosureCert);
   bindClick("btnCopyProofDigest", function () {
     var dig = state.close && state.close.proof && state.close.proof.close_digest;
     copyText(dig || "");
@@ -3336,6 +3712,9 @@ try {
     fetchClose: fetchClose,
     uploadCloseFiles: uploadCloseFiles,
     verifyCurrentClose: verifyCurrentClose,
+    exportSelectiveDisclosureCert: exportSelectiveDisclosureCert,
+    computeSafeToSpend: computeSafeToSpend,
+    toggleViewMode: toggleViewMode,
     runWhatIfSimulation: runWhatIfSimulation,
     loadShopHistory: loadShopHistory,
     switchTab: switchTab,

@@ -1,497 +1,666 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Omni-One – Enterprise Proactive AI Platform</title>
-    <!-- Load Tailwind CSS for modern styling -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>
-        /* Custom styles for professional look and feel */
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f7f9fb;
-        }
-        .container-shadow {
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-        }
-        textarea, input[type="text"] {
-            border: 1px solid #e2e8f0;
-            transition: all 0.2s;
-        }
-        textarea:focus, input[type="text"]:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 1px #3b82f6;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Omni-One v2.1 — Merchant &amp; Developer Start Portal ($0, Offline, Cited)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-soft: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --ink-soft: #475569;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --brand: #4f46e5;
+      --brand-soft: #eef2ff;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --slate-code: #0f172a;
+      --code-ink: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+      --radius: 14px;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-soft: #111827;
+      --card: #151e31;
+      --ink: #f8fafc;
+      --ink-soft: #cbd5e1;
+      --muted: #94a3b8;
+      --border: #243247;
+      --border-strong: #334155;
+      --brand: #818cf8;
+      --brand-soft: rgba(99, 102, 241, 0.16);
+      --emerald: #34d399;
+      --emerald-soft: rgba(16, 185, 129, 0.15);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --slate-code: #090e1a;
+      --code-ink: #e2e8f0;
+      --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .top-pills {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      color: var(--ink-soft);
+    }
+    .pill-ok {
+      background: var(--emerald-soft);
+      border-color: transparent;
+      color: var(--emerald);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.52rem 0.95rem;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .btn:hover {
+      text-decoration: none;
+      border-color: var(--brand);
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: #4338ca;
+      border-color: #4338ca;
+      color: #ffffff;
+    }
+    .btn-emerald {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+    .btn-emerald:hover {
+      filter: brightness(0.95);
+      color: #ffffff;
+    }
+    /* Hero */
+    .hero {
+      padding: 2.4rem 0 1.4rem;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 0.28rem 0.75rem;
+      border-radius: 999px;
+      margin-bottom: 0.9rem;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.85rem, 4vw, 2.75rem);
+      font-weight: 900;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      max-width: 24ch;
+    }
+    .hero p.lead {
+      margin: 0.85rem 0 1.35rem;
+      max-width: 66ch;
+      font-size: 1.03rem;
+      color: var(--ink-soft);
+    }
+    /* Golden Walk Strip */
+    .walk-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.75rem;
+    }
+    .walk-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.7rem;
+    }
+    .walk-head strong {
+      font-size: 0.86rem;
+    }
+    .walk-head span {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .walk-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+      gap: 0.5rem;
+    }
+    .wstep {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.55rem 0.7rem;
+    }
+    .wstep-lbl {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .wstep-val {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-top: 0.15rem;
+    }
+    .wstep-profit {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+    .wstep-safe {
+      border-color: var(--emerald);
+      border-width: 2px;
+      background: var(--emerald-soft);
+    }
+    .wstep-safe .wstep-val { color: var(--emerald); }
+    .wstep-neg .wstep-val { color: var(--amber); }
+    /* 3 Doors */
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      margin: 0 0 0.35rem;
+    }
+    .section-sub {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0 0 1rem;
+    }
+    .doors {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.1rem;
+      margin-bottom: 2rem;
+    }
+    .door {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.35rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .door:hover {
+      border-color: var(--brand);
+      transform: translateY(-2px);
+    }
+    .door-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      margin-bottom: 0.65rem;
+    }
+    .badge-owner { background: var(--emerald-soft); color: var(--emerald); }
+    .badge-cpa { background: var(--brand-soft); color: var(--brand); }
+    .badge-guide { background: var(--amber-soft); color: var(--amber); }
+    .door h2 {
+      margin: 0 0 0.4rem;
+      font-size: 1.22rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .door p {
+      margin: 0 0 0.75rem;
+      font-size: 0.89rem;
+      color: var(--ink-soft);
+    }
+    .door ul {
+      margin: 0;
+      padding-left: 1.1rem;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .door ul li { margin-bottom: 0.28rem; }
+    .door-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+    }
+    /* Copy-paste 1-liners */
+    .cmd-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .cmd-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.05rem 1.15rem;
+      box-shadow: var(--shadow);
+    }
+    .cmd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+    }
+    .cmd-head strong { font-size: 0.9rem; }
+    .cmd-head span { font-size: 0.74rem; color: var(--muted); }
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--slate-code);
+      color: var(--code-ink);
+      border-radius: 9px;
+      padding: 0.65rem 0.8rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      overflow-x: auto;
+    }
+    .cmd-box code {
+      white-space: nowrap;
+    }
+    .copy-btn {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 6px;
+      padding: 0.28rem 0.58rem;
+      font-family: var(--sans);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .cmd-note {
+      margin: 0.5rem 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.4rem 0 2.4rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .foot-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.25rem;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 0.55rem 1.05rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
 </head>
 <body>
+  <header class="topbar" role="banner">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#4f46e5"/>
+          <circle cx="18" cy="18" r="9.5" stroke="#ffffff" stroke-width="2.6"/>
+          <path d="M13.5 18.2l3 3.1 6.2-6.6" stroke="#34d399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="brand-title">Omni-One <span style="color:var(--brand)">v2.1</span></div>
+          <div class="brand-sub">Verifiable Daily Close OS · $0 · Offline-First · Zero CDN</div>
+        </div>
+      </div>
+      <div class="top-pills">
+        <span class="pill pill-ok">✓ Zero LLM Math</span>
+        <span class="pill">RFC-6962 VCP Proof</span>
+        <span class="pill">10 Channels</span>
+        <button id="themeBtn" class="btn" type="button" aria-label="Toggle light or dark theme" style="padding:0.32rem 0.65rem;font-size:0.8rem">◐ Theme</button>
+      </div>
+    </div>
+  </header>
 
-    <div class="min-h-screen p-4 sm:p-8 flex justify-center items-start">
-        <div class="w-full max-w-6xl">
-            <header class="text-center mb-10">
-                <h1 class="text-4xl font-extrabold text-gray-900">
-                    <span class="text-blue-600">Omni-One</span> – Enterprise Proactive AI Platform
-                </h1>
-                <p class="text-gray-500 mt-2 text-lg">Next-generation enterprise AI with multi-modal processing, ethical governance, and quantum optimization for mission-critical operations.</p>
-                <p class="text-sm text-red-500 mt-2 font-medium">NOTE: You must run the Python server (`server.py`) before accessing enterprise features.</p>
-            </header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-eyebrow">Merchant &amp; Developer Start Portal</div>
+      <h1>Close your shop in 5 minutes. Prove every dollar offline.</h1>
+      <p class="lead">
+        Drop messy Shopify, Etsy, Amazon, TikTok, Stripe, DM, or supplier-invoice files — no integrations, no cloud lock-in,
+        $0 default. Get exact <strong>True Profit</strong>, your <strong>Safe-to-Spend Tax Vault</strong>, urgent reorders,
+        copy-paste customer replies, and a cryptographic <strong>SHA-256 Merkle receipt</strong> any CPA or lender can verify with WiFi off.
+      </p>
 
-            <!-- Main Application Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="walk-card" aria-label="Golden Demo Money Walk">
+        <div class="walk-head">
+          <strong>Live Golden Demo Money Walk (seed 42 · 8 orders · 100% deterministic)</strong>
+          <span>every dollar cites [file:line] · VCP v1 verified</span>
+        </div>
+        <div class="walk-steps">
+          <div class="wstep"><span class="wstep-lbl">Gross Sales (GMV)</span><span class="wstep-val">$274.00</span></div>
+          <div class="wstep wstep-neg"><span class="wstep-lbl">− Platform Fees</span><span class="wstep-val">−$16.71</span></div>
+          <div class="wstep wstep-neg"><span class="wstep-lbl">− Shipping</span><span class="wstep-val">−$24.00</span></div>
+          <div class="wstep wstep-neg"><span class="wstep-lbl">− Supplier COGS</span><span class="wstep-val">−$64.20</span></div>
+          <div class="wstep wstep-profit"><span class="wstep-lbl">= True Profit (61.7%)</span><span class="wstep-val">$169.09</span></div>
+          <div class="wstep wstep-neg"><span class="wstep-lbl">− Tax Vault (25%)</span><span class="wstep-val">−$42.27</span></div>
+          <div class="wstep wstep-neg"><span class="wstep-lbl">− Urgent Restock</span><span class="wstep-val">−$40.00</span></div>
+          <div class="wstep wstep-safe"><span class="wstep-lbl">= Safe to Spend</span><span class="wstep-val">$86.82</span></div>
+        </div>
+      </div>
+    </section>
 
-                <!-- Input Panel -->
-                <div class="lg:col-span-2 space-y-6">
-                    <!-- Data Input Area -->
-                    <div class="bg-white p-6 rounded-xl container-shadow">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">1. Input Data Sources</h2>
-                        <p class="text-sm text-gray-500 mb-4">Paste text content from your documents below. Omni will treat each as a separate, citable source.</p>
+    <section aria-labelledby="doorsHeading">
+      <h2 id="doorsHeading" class="section-title">Choose your door</h2>
+      <p class="section-sub">Every app below is 100% self-contained with zero external CDNs — works on localhost, Render, or offline.</p>
 
-                        <div class="space-y-4">
-                            <!-- Internal Data Source -->
-                            <div>
-                                <label for="internalData" class="block text-sm font-medium text-gray-700">Internal Data (e.g., Q3 Review)</label>
-                                <textarea id="internalData" rows="6" placeholder="Paste internal data or reports here..."
-                                    class="mt-1 block w-full rounded-lg shadow-sm p-3 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
-                            </div>
+      <div class="doors">
+        <!-- Door 1: Daily Close PWA -->
+        <article class="door">
+          <div>
+            <span class="door-badge badge-owner">1 · Shop Owners</span>
+            <h2>Daily Close App</h2>
+            <p>
+              Your 5-minute morning ritual. Drop real CSVs, DMs, and invoice photos (zero-retention ephemeral upload)
+              or explore the built-in Golden Demo immediately.
+            </p>
+            <ul>
+              <li><strong>Simple / CFO View</strong> toggle (start with 5 clean tabs, unlock all 9 when needed)</li>
+              <li><strong>Safe-to-Spend Tax &amp; Restock Vault</strong> right inside Today</li>
+              <li>1-click copy-paste customer replies, supplier POs &amp; What-If profit simulator</li>
+              <li>Export <code>close.csv</code>, <code>proof.json</code>, or Selective-Disclosure Certs</li>
+            </ul>
+          </div>
+          <div class="door-actions">
+            <a class="btn btn-emerald" href="./close/index.html">☀ Open Daily Close App</a>
+            <a class="btn" href="./close/index.html?demo=1">▶ Golden Demo</a>
+          </div>
+        </article>
 
-                            <!-- External Data Source -->
-                            <div>
-                                <label for="externalData" class="block text-sm font-medium text-gray-700">External Report (e.g., Competitor Analysis)</label>
-                                <textarea id="externalData" rows="6" placeholder="Paste external market reports or news articles here..."
-                                    class="mt-1 block w-full rounded-lg shadow-sm p-3 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
-                            </div>
-                        </div>
-                    </div>
+        <!-- Door 2: Accountant & Proof Verifier -->
+        <article class="door">
+          <div>
+            <span class="door-badge badge-cpa">2 · CPAs, Lenders &amp; Auditors</span>
+            <h2>Accountant &amp; Proof Verifier</h2>
+            <p>
+              Independently verify full closes (<code>proof.json</code>) or privacy-preserving
+              <code>disclosure_proof.json</code> certificates 100% offline — even over <code>file://</code>.
+            </p>
+            <ul>
+              <li>Web Crypto <code>SHA-256</code> + automatic pure-JS FIPS 180-4 fallback</li>
+              <li>Verify a single KPI (e.g. <code>kpi:true_profit = $169.09</code>) while PII stays redacted</li>
+              <li>Visual P&amp;L walk, 5-marketplace fee benchmark table &amp; 6-step sign-off checklist</li>
+              <li>Print-ready PDF layout with zero cloud upload</li>
+            </ul>
+          </div>
+          <div class="door-actions">
+            <a class="btn btn-primary" href="./accountant/index.html">🔐 Open Verifier PWA</a>
+            <a class="btn" href="./accountant/index.html?demo=1">▶ Load Demo CSV</a>
+          </div>
+        </article>
 
-                    <!-- Synthesis Mode Selection -->
-                    <div class="bg-white p-6 rounded-xl container-shadow">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">2. Synthesis Mode</h2>
-                        <p class="text-sm text-gray-500 mb-4">Choose how Omni should analyze your data:</p>
-                        <div class="space-y-3">
-                            <label class="flex items-center cursor-pointer">
-                                <input type="radio" name="synthesisMode" value="STRATEGIC_SUMMARY" checked class="w-4 h-4 text-indigo-600 border-gray-300 focus:ring-indigo-500">
-                                <span class="ml-3 text-sm font-medium text-gray-700">Strategic Summary</span>
-                                <span class="ml-2 text-xs text-gray-500">(Executive-level insights & priorities)</span>
-                            </label>
-                            <label class="flex items-center cursor-pointer">
-                                <input type="radio" name="synthesisMode" value="DETAILED_ANALYSIS" class="w-4 h-4 text-indigo-600 border-gray-300 focus:ring-indigo-500">
-                                <span class="ml-3 text-sm font-medium text-gray-700">Detailed Analysis</span>
-                                <span class="ml-2 text-xs text-gray-500">(Comprehensive breakdown with evidence)</span>
-                            </label>
-                            <label class="flex items-center cursor-pointer">
-                                <input type="radio" name="synthesisMode" value="ACTION_ITEMS" class="w-4 h-4 text-indigo-600 border-gray-300 focus:ring-indigo-500">
-                                <span class="ml-3 text-sm font-medium text-gray-700">Action Items</span>
-                                <span class="ml-2 text-xs text-gray-500">(Prioritized recommendations)</span>
-                            </label>
-                            <label class="flex items-center cursor-pointer">
-                                <input type="radio" name="synthesisMode" value="COMPARATIVE" class="w-4 h-4 text-indigo-600 border-gray-300 focus:ring-indigo-500">
-                                <span class="ml-3 text-sm font-medium text-gray-700">Comparative Analysis</span>
-                                <span class="ml-2 text-xs text-gray-500">(Compare & contrast sources)</span>
-                            </label>
-                        </div>
-                    </div>
+        <!-- Door 3: Visual 3-Minute Start Guide -->
+        <article class="door">
+          <div>
+            <span class="door-badge badge-guide">3 · First-Time &amp; AI Builders</span>
+            <h2>Visual 3-Minute Start Guide</h2>
+            <p>
+              Zero-jargon interactive walkthrough with inline architecture diagrams, a live Safe-to-Spend calculator,
+              marketplace export cheat-sheet, and MCP AI copilot recipes.
+            </p>
+            <ul>
+              <li>Dedicated tabs for <strong>Shop Owner</strong>, <strong>Accountant/Lender</strong> &amp; <strong>Developer/MCP</strong></li>
+              <li>Interactive <strong>Safe-to-Spend &amp; Tax Vault Calculator</strong></li>
+              <li>2-click export instructions for Shopify, Etsy, Amazon, TikTok, Square &amp; Stripe</li>
+              <li>Single-file offline HTML — works via <code>file://</code> anywhere</li>
+            </ul>
+          </div>
+          <div class="door-actions">
+            <a class="btn" href="./guide/index.html" style="border-color:var(--amber);color:var(--amber)">📖 Open 3-Min Visual Guide</a>
+          </div>
+        </article>
+      </div>
+    </section>
 
-                    <!-- Synthesis Prompt Area -->
-                    <div class="bg-white p-6 rounded-xl container-shadow">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">3. Synthesis Question</h2>
-                        <label for="synthesisPrompt" class="block text-sm font-medium text-gray-700">Ask Omni a complex question that requires synthesizing the sources:</label>
-                        <textarea id="synthesisPrompt" rows="4" placeholder="Example: Based on the internal review and external analysis, what are the top 3 product gaps we must address next quarter to win market share?"
-                            class="mt-1 block w-full rounded-lg shadow-sm p-3 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
-                        
-                        <button id="synthesizeBtn" 
-                                class="mt-4 w-full flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed">
-                            <svg id="spinner" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Synthesize Knowledge
-                        </button>
-                    </div>
-                </div>
+    <section aria-labelledby="cliHeading">
+      <h2 id="cliHeading" class="section-title">Copy-paste 1-liners (CLI &amp; AI Copilot)</h2>
+      <p class="section-sub">Install once (`pip install -r requirements-seller.txt &amp;&amp; pip install -e .`), then run completely offline.</p>
 
-                <!-- Output Panel -->
-                <div class="lg:col-span-1">
-                    <div class="bg-white p-6 rounded-xl container-shadow h-full">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">4. Omni Insight</h2>
+      <div class="cmd-grid">
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <strong>1. Guided 60-Second Setup</strong>
+            <span>Shop Owner CLI</span>
+          </div>
+          <div class="cmd-box">
+            <code id="cmdOnboard">omni-one onboard</code>
+            <button class="copy-btn" type="button" data-copy="omni-one onboard">Copy</button>
+          </div>
+          <p class="cmd-note">Creates your shop inbox folder, runs your first verified close, and opens <code>morning_brief.html</code>.</p>
+        </div>
 
-                        <!-- Progress Bar -->
-                        <div id="progressBar" class="hidden mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                            <div class="flex items-center gap-2 mb-2">
-                                <span class="text-sm font-medium text-blue-700">⏱ Synthesizing...</span>
-                            </div>
-                            <div class="w-full bg-blue-200 rounded-full h-2">
-                                <div id="progressFill" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-                            </div>
-                            <div id="progressText" class="text-xs text-blue-600 mt-2">Estimating completion time...</div>
-                        </div>
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <strong>2. Connect Claude / Cursor / Windsurf</strong>
+            <span>MCP v2.1 · 24 Tools</span>
+          </div>
+          <div class="cmd-box">
+            <code id="cmdMcp">omni-one mcp install --client claude</code>
+            <button class="copy-btn" type="button" data-copy="omni-one mcp install --client claude">Copy</button>
+          </div>
+          <p class="cmd-note">Add <code>--dry-run</code> to preview first. Also supports <code>--client cursor</code> and <code>--client windsurf</code>.</p>
+        </div>
 
-                        <div id="outputContainer" class="min-h-[200px] text-gray-600">
-                            <p class="text-center text-gray-400 mt-20">Your synthesized insight will appear here.</p>
-                        </div>
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <strong>3. Prove Profit Privately</strong>
+            <span>Selective Disclosure</span>
+          </div>
+          <div class="cmd-box">
+            <code id="cmdProve">omni-one prove ./close_today --claim kpi:true_profit</code>
+            <button class="copy-btn" type="button" data-copy="omni-one prove ./close_today --claim kpi:true_profit">Copy</button>
+          </div>
+          <p class="cmd-note">Exports an O(log N) Merkle cert proving ONLY profit — customer DMs &amp; supplier costs stay hidden.</p>
+        </div>
+      </div>
+    </section>
+  </main>
 
-                        <!-- Error Message/Model Alert -->
-                        <div id="messageBox" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden" role="alert">
-                            <strong class="font-bold">Error:</strong>
-                            <span id="errorMessage" class="block sm:inline"></span>
-                        </div>
-                    </div>
-                </div>
+  <footer>
+    <div class="wrap foot-row">
+      <div>
+        <strong>Omni-One v2.1</strong> · Apache-2.0 · Zero CDN · Offline-First · Every dollar cites <code>[file:line]</code>.
+      </div>
+      <div class="foot-links">
+        <a href="./close/index.html">Close PWA</a>
+        <a href="./accountant/index.html">Accountant PWA</a>
+        <a href="./guide/index.html">Visual Guide</a>
+        <a href="./seller.html">Classic Seller OS</a>
+        <a href="./assets/close-sample.json">Sample JSON</a>
+        <a href="/api/docs">OpenAPI Docs</a>
+      </div>
+    </div>
+  </footer>
 
-            </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-            <!-- Enterprise Dashboard -->
-            <div class="mt-10 grid grid-cols-1 lg:grid-cols-4 gap-6 mb-10">
-                <div class="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-6 rounded-xl shadow-lg">
-                    <h3 class="text-lg font-semibold">Active Clients</h3>
-                    <p class="text-3xl font-bold" id="activeClients">0</p>
-                    <p class="text-sm opacity-80">Monitored this week</p>
-                </div>
-                <div class="bg-gradient-to-r from-green-500 to-teal-600 text-white p-6 rounded-xl shadow-lg">
-                    <h3 class="text-lg font-semibold">Alerts Generated</h3>
-                    <p class="text-3xl font-bold" id="alertsGenerated">0</p>
-                    <p class="text-sm opacity-80">This month</p>
-                </div>
-                <div class="bg-gradient-to-r from-yellow-500 to-orange-600 text-white p-6 rounded-xl shadow-lg">
-                    <h3 class="text-lg font-semibold">Insights Delivered</h3>
-                    <p class="text-3xl font-bold" id="insightsDelivered">0</p>
-                    <p class="text-sm opacity-80">Today</p>
-                </div>
-                <div class="bg-gradient-to-r from-red-500 to-pink-600 text-white p-6 rounded-xl shadow-lg">
-                    <h3 class="text-lg font-semibold">Risk Mitigation</h3>
-                    <p class="text-3xl font-bold" id="riskMitigation">0</p>
-                    <p class="text-sm opacity-80">Actions taken</p>
-                </div>
-            </div>
-            <div class="mt-10 bg-white p-6 rounded-xl container-shadow">
-                <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">Proactive Enterprise Features</h2>
-                
-                <!-- Client Search -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-700 mb-2">Client Information Search</h3>
-                    <div class="flex gap-4">
-                        <input id="clientName" type="text" placeholder="Enter client name..." 
-                               class="flex-1 rounded-lg border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
-                        <button id="clientSearchBtn" 
-                                class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
-                            Search Client
-                        </button>
-                    </div>
-                    <div id="clientResults" class="mt-4 p-4 bg-gray-50 rounded-lg hidden">
-                        <h4 class="font-medium text-gray-800">Client Summary</h4>
-                        <p id="clientSummary" class="text-gray-600 mt-2"></p>
-                        <p id="clientSentiment" class="text-sm text-gray-500 mt-1"></p>
-                        <ul id="clientSuggestions" class="list-disc list-inside text-sm text-blue-600 mt-2"></ul>
-                    </div>
-                <!-- Advanced AI Query -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-700 mb-2">Advanced AI Query</h3>
-                    <div class="flex gap-4 mb-4">
-                        <input id="advancedClientName" type="text" placeholder="Client name..." 
-                               class="flex-1 rounded-lg border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
-                        <input id="advancedQuery" type="text" placeholder="Complex query..." 
-                               class="flex-1 rounded-lg border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
-                        <button id="advancedQueryBtn" 
-                                class="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500">
-                            AI Analysis
-                        </button>
-                    </div>
-                    <div id="advancedResults" class="p-4 bg-purple-50 rounded-lg hidden">
-                        <h4 class="font-medium text-gray-800">Multi-Agent Analysis</h4>
-                        <div id="advancedContent" class="text-gray-600 mt-2"></div>
-                    </div>
-                </div>
-
-    <script>
-        // The frontend communicates with the Flask server running locally
-        const BACKEND_URL_STREAM = "http://127.0.0.1:5003/synthesize-stream";
-        const BACKEND_URL_SYNC = "http://127.0.0.1:5003/synthesize";
-
-        // DOM Elements
-        const internalDataEl = document.getElementById('internalData');
-        const externalDataEl = document.getElementById('externalData');
-        const synthesisPromptEl = document.getElementById('synthesisPrompt');
-        const synthesizeBtn = document.getElementById('synthesizeBtn');
-        const outputContainer = document.getElementById('outputContainer');
-        const messageBox = document.getElementById('messageBox');
-        const errorMessageEl = document.getElementById('errorMessage');
-        const progressBar = document.getElementById('progressBar');
-        const progressFill = document.getElementById('progressFill');
-        const progressText = document.getElementById('progressText');
-        const clientNameEl = document.getElementById('clientName');
-        const clientSearchBtn = document.getElementById('clientSearchBtn');
-        const clientResults = document.getElementById('clientResults');
-        const clientSummary = document.getElementById('clientSummary');
-        const clientSentiment = document.getElementById('clientSentiment');
-        const clientSuggestions = document.getElementById('clientSuggestions');
-        const advancedClientNameEl = document.getElementById('advancedClientName');
-        const advancedQueryEl = document.getElementById('advancedQuery');
-        const advancedQueryBtn = document.getElementById('advancedQueryBtn');
-        const advancedResults = document.getElementById('advancedResults');
-        const advancedContent = document.getElementById('advancedContent');
-
-        // State function to show/hide loading and button state
-        function setLoading(isLoading) {
-            synthesizeBtn.disabled = isLoading;
-
-            if (isLoading) {
-                synthesizeBtn.innerHTML = '<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Synthesizing...';
-            } else {
-                synthesizeBtn.innerHTML = '<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Synthesize Knowledge';
-            }
+  <script>
+    (function () {
+      "use strict";
+      var root = document.documentElement;
+      try {
+        var saved = localStorage.getItem("omni_portal_theme");
+        if (saved === "dark" || saved === "light") {
+          root.setAttribute("data-theme", saved);
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          root.setAttribute("data-theme", "dark");
         }
+      } catch (e) { /* ignore */ }
 
-        // Function to display errors
-        function displayError(message) {
-            errorMessageEl.textContent = message;
-            messageBox.classList.remove('hidden');
-            outputContainer.innerHTML = '<p class="text-center text-red-500 mt-20">Synthesis failed. See error box above.</p>';
+      var tBtn = document.getElementById("themeBtn");
+      if (tBtn) {
+        tBtn.addEventListener("click", function () {
+          var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try { localStorage.setItem("omni_portal_theme", next); } catch (e) { /* ignore */ }
+        });
+      }
+
+      var toastEl = document.getElementById("toast");
+      var toastTimer = null;
+      function showToast(msg) {
+        if (!toastEl) { return; }
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) { clearTimeout(toastTimer); }
+        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+      }
+
+      function copyCmd(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast("Copied: " + text);
+          }).catch(function () { fallbackCopy(text); });
+        } else {
+          fallbackCopy(text);
         }
+      }
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast("Copied: " + text); }
+        catch (e) { showToast("Select and copy: " + text); }
+        document.body.removeChild(ta);
+      }
 
-        // Function to show progress bar
-        function showProgressBar(estimatedSeconds) {
-            progressBar.classList.remove('hidden');
-            progressFill.style.width = '0%';
-            progressText.textContent = `⏱ Estimated ~${estimatedSeconds}s | 0%`;
-        }
-
-        // Function to hide progress bar
-        function hideProgressBar() {
-            progressBar.classList.add('hidden');
-        }
-
-        // Function to update progress
-        function updateProgress(elapsed, estimated) {
-            const percent = Math.min(95, Math.round((elapsed / estimated) * 100));
-            const remaining = Math.max(0, estimated - elapsed);
-            progressFill.style.width = percent + '%';
-            progressText.textContent = `⏱ ~${remaining}s remaining | [${percent}%]`;
-        }
-
-        // Format markdown text to HTML
-        function formatMarkdown(text) {
-            return text
-                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                .replace(/\n/g, '<br>');
-        }
-
-        // Main Streaming Synthesis Logic
-        async function runSynthesisStream() {
-            messageBox.classList.add('hidden');
-            setLoading(true);
-            outputContainer.innerHTML = '';
-            hideProgressBar();
-
-            const modeSelector = document.querySelector('input[name="synthesisMode"]:checked');
-            const mode = modeSelector ? modeSelector.value : 'STRATEGIC_SUMMARY';
-
-            const dataToSend = {
-                internalData: internalDataEl.value.trim(),
-                externalData: externalDataEl.value.trim(),
-                userPrompt: synthesisPromptEl.value.trim(),
-                mode: mode
-            };
-
-            if (!dataToSend.userPrompt) {
-                displayError("Please enter a Synthesis Question.");
-                setLoading(false);
-                return;
-            }
-
-            if (!dataToSend.internalData && !dataToSend.externalData) {
-                displayError("Please paste content into at least one data source field.");
-                setLoading(false);
-                return;
-            }
-
-            try {
-                const response = await fetch(BACKEND_URL_STREAM, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(dataToSend)
-                });
-
-                if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.error || "Stream request failed");
-                }
-
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let fullResponse = "";
-                let estimatedTime = 0;
-                let startTime = Date.now();
-
-                outputContainer.innerHTML = '<div id="streamContent" class="text-base leading-relaxed"></div>';
-                const streamContent = document.getElementById('streamContent');
-
-                // Update progress periodically
-                const progressInterval = setInterval(() => {
-                    if (estimatedTime > 0) {
-                        const elapsed = Math.floor((Date.now() - startTime) / 1000);
-                        updateProgress(elapsed, estimatedTime);
-                    }
-                }, 200);
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) {
-                        clearInterval(progressInterval);
-                        hideProgressBar();
-                        break;
-                    }
-
-                    const chunk = decoder.decode(value);
-                    const lines = chunk.split('\n');
-
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            try {
-                                const data = JSON.parse(line.slice(6));
-
-                                if (data.type === 'metadata') {
-                                    estimatedTime = data.estimated_time_seconds;
-                                    showProgressBar(estimatedTime);
-                                } else if (data.type === 'content') {
-                                    fullResponse += data.text;
-                                    const formattedText = formatMarkdown(data.text);
-                                    streamContent.innerHTML += formattedText;
-                                    // Auto-scroll to bottom
-                                    outputContainer.scrollTop = outputContainer.scrollHeight;
-                                } else if (data.type === 'done') {
-                                    clearInterval(progressInterval);
-                                    hideProgressBar();
-                                    // Add quality indicator if available
-                                    if (data.quality && !data.quality.passed) {
-                                        const issuesText = data.quality.issues.join(', ');
-                                        streamContent.innerHTML += `<div class="mt-4 p-3 bg-yellow-100 border border-yellow-400 text-yellow-700 rounded text-sm"><strong>⚠️ Quality Note:</strong> ${issuesText}</div>`;
-                                    }
-                                } else if (data.type === 'error') {
-                                    clearInterval(progressInterval);
-                                    throw new Error(data.message);
-                                }
-                            } catch (e) {
-                                // JSON parsing error, skip this line
-                                if (!line.includes('data: {}')) {
-                                    console.error('Parse error:', e);
-                                }
-                            }
-                        }
-                    }
-                }
-
-            } catch (error) {
-                console.error('Streaming Error:', error);
-                if (error.message.includes("Failed to fetch")) {
-                    displayError("Could not connect to the backend server. Please ensure the Python server (`server.py`) is running on http://127.0.0.1:5003.");
-                } else {
-                    displayError(`Synthesis Failed: ${error.message}`);
-                }
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        // Client Search Function
-        async function runClientSearch() {
-            const clientName = clientNameEl.value.trim();
-            if (!clientName) {
-                alert("Please enter a client name.");
-                return;
-            }
-
-            clientSearchBtn.disabled = true;
-            clientSearchBtn.textContent = "Searching...";
-
-            try {
-                const response = await fetch("http://127.0.0.1:5003/proactive/client-search", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ clientName })
-                });
-
-                if (!response.ok) {
-                    throw new Error("Client search failed");
-                }
-
-                const data = await response.json();
-                clientSummary.textContent = data.summary;
-                clientSentiment.textContent = `Sentiment: ${data.sentiment}`;
-                clientSuggestions.innerHTML = data.suggestions.map(s => `<li>${s}</li>`).join('');
-                clientResults.classList.remove('hidden');
-
-            } catch (error) {
-                console.error('Client search error:', error);
-                alert("Failed to search client data. Ensure server is running and data is available.");
-            } finally {
-                clientSearchBtn.disabled = false;
-                clientSearchBtn.textContent = "Search Client";
-            }
-        }
-
-        // Advanced Query Function
-        async function runAdvancedQuery() {
-            const clientName = advancedClientNameEl.value.trim();
-            const query = advancedQueryEl.value.trim();
-            if (!clientName || !query) {
-                alert("Please enter both client name and query.");
-                return;
-            }
-
-            advancedQueryBtn.disabled = true;
-            advancedQueryBtn.textContent = "Analyzing...";
-
-            try {
-                const response = await fetch("http://127.0.0.1:5003/ai/advanced-query", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ clientName, query })
-                });
-
-                if (!response.ok) {
-                    throw new Error("Advanced query failed");
-                }
-
-                const data = await response.json();
-                advancedContent.innerHTML = `
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <h5 class="font-medium">Sentiment Analysis</h5>
-                            <p>Sentiment: ${data.sentiment_analysis.sentiment} (${(data.sentiment_analysis.confidence * 100).toFixed(1)}%)</p>
-                        </div>
-                        <div>
-                            <h5 class="font-medium">Predictive Analysis</h5>
-                            <p>Risk: ${data.predictive_analysis ? data.predictive_analysis.risk_assessment.risk : 'N/A'}</p>
-                        </div>
-                        <div class="md:col-span-2">
-                            <h5 class="font-medium">AI Insights</h5>
-                            <p class="text-sm">${data.final_insights.substring(0, 500)}...</p>
-                        </div>
-                    </div>
-                `;
-                advancedResults.classList.remove('hidden');
-
-            } catch (error) {
-                console.error('Advanced query error:', error);
-                alert("Failed to process advanced query. Ensure server is running.");
-            } finally {
-                advancedQueryBtn.disabled = false;
-                advancedQueryBtn.textContent = "AI Analysis";
-            }
-        }
-
-        // Event Listener
-        synthesizeBtn.addEventListener('click', runSynthesisStream);
-        clientSearchBtn.addEventListener('click', runClientSearch);
-        advancedQueryBtn.addEventListener('click', runAdvancedQuery);
-
-    </script>
+      var btns = document.querySelectorAll("[data-copy]");
+      for (var i = 0; i < btns.length; i++) {
+        (function (btn) {
+          btn.addEventListener("click", function () {
+            copyCmd(btn.getAttribute("data-copy") || "");
+          });
+        })(btns[i]);
+      }
+    })();
+  </script>
 </body>
 </html>

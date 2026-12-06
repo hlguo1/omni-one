@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 430" width="1120" height="430" role="img" aria-labelledby="title01 desc01">
+  <title id="title01">Omni-One v2.1 — 5-Minute Morning Close Flow</title>
+  <desc id="desc01">Flow from messy shop exports through the local offline deterministic Omni-One engine to 3 morning actions, morning_brief.html, and a VCP SHA-256 proof receipt.</desc>
+  <defs>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <!-- Outer light card frame (crisp on both GitHub light & dark themes) -->
+  <rect x="2" y="2" width="1116" height="426" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#0f172a">Omni-One v2.1 — The 5-Minute Business Owner Morning Close</text>
+  <text x="28" y="60" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">Drop raw exports from any channel → deterministic local math ($0, offline, zero LLM arithmetic) → 3 actions + verifiable receipt</text>
+
+  <!-- Step 1 Card: Messy Exports -->
+  <rect x="28" y="78" width="296" height="270" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="28" y="78" width="296" height="40" rx="14" fill="#eef2ff"/>
+  <rect x="28" y="106" width="296" height="12" fill="#eef2ff"/>
+  <text x="44" y="104" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="800" fill="#3730a3">1. Messy Daily Exports (Any Format)</text>
+
+  <rect x="44" y="132" width="264" height="30" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="56" y="152" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#1e293b">Shopify · Etsy · Amazon · TikTok CSVs</text>
+
+  <rect x="44" y="170" width="264" height="30" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="56" y="190" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#1e293b">Stripe · PayPal · Square Payouts</text>
+
+  <rect x="44" y="208" width="264" height="30" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="56" y="228" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#1e293b">Supplier Invoice Photo (.jpg / .png)</text>
+
+  <rect x="44" y="246" width="264" height="30" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="56" y="266" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#1e293b">Inventory · Reviews · IG / Email DMs</text>
+
+  <rect x="44" y="294" width="264" height="38" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="176" y="318" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#065f46">No renaming · No API keys · Laptop-private</text>
+
+  <!-- Arrow 1 -->
+  <line x1="328" y1="213" x2="378" y2="213" stroke="#4f46e5" stroke-width="3" marker-end="url(#arrIndigo)"/>
+  <text x="355" y="200" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#4f46e5">Drop</text>
+
+  <!-- Step 2 Card: Deterministic Engine -->
+  <rect x="386" y="78" width="334" height="270" rx="14" fill="#0f172a"/>
+  <text x="406" y="108" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="#ffffff">2. Omni-One Local Deterministic Engine</text>
+
+  <rect x="406" y="120" width="294" height="28" rx="7" fill="#064e3b" stroke="#10b981"/>
+  <text x="553" y="139" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#6ee7b7">$0 Default · 100% Offline · No LLM Math</text>
+
+  <rect x="406" y="160" width="294" height="34" rx="7" fill="#1e293b"/>
+  <text x="418" y="182" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#e2e8f0"><tspan font-weight="700" fill="#818cf8">Ingest:</tspan> 10 channels + payout dedupe</text>
+
+  <rect x="406" y="202" width="294" height="34" rx="7" fill="#1e293b"/>
+  <text x="418" y="224" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#e2e8f0"><tspan font-weight="700" fill="#34d399">Vision OCR:</tspan> Tesseract invoice COGS</text>
+
+  <rect x="406" y="244" width="294" height="34" rx="7" fill="#1e293b"/>
+  <text x="418" y="266" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#e2e8f0"><tspan font-weight="700" fill="#fbbf24">Close Math:</tspan> Profit · Tax Vault · 12 alerts</text>
+
+  <rect x="406" y="286" width="294" height="44" rx="7" fill="#1e293b" stroke="#4f46e5"/>
+  <text x="418" y="305" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#a5b4fc">VCP v1 Cryptographic Seal</text>
+  <text x="418" y="322" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">Every $ cites [file:line] + SHA-256</text>
+
+  <!-- Arrow 2 -->
+  <line x1="724" y1="213" x2="774" y2="213" stroke="#059669" stroke-width="3" marker-end="url(#arrEmerald)"/>
+  <text x="751" y="200" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#059669">&lt; 1 sec</text>
+
+  <!-- Step 3 Card: Morning Outputs -->
+  <rect x="782" y="78" width="310" height="270" rx="14" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+  <rect x="782" y="78" width="310" height="40" rx="14" fill="#ecfdf5"/>
+  <rect x="782" y="106" width="310" height="12" fill="#ecfdf5"/>
+  <text x="798" y="104" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="800" fill="#065f46">3. Three Morning Actions + Proof Pack</text>
+
+  <rect x="798" y="130" width="278" height="44" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="810" y="149" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#991b1b">① Reply to 3 Angry Buyers ($102.75)</text>
+  <text x="810" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#7f1d1d">Copy-paste drafts citing exact order lines</text>
+
+  <rect x="798" y="182" width="278" height="44" rx="8" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="810" y="201" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#92400e">② Send 1-Click PO (Tote Bag ×10)</text>
+  <text x="810" y="218" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#78350f">2.3 days left · $40 restock · 4.17× ROI</text>
+
+  <rect x="798" y="234" width="278" height="44" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="810" y="253" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#065f46">③ Know Safe-to-Spend ($86.82)</text>
+  <text x="810" y="270" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#047857">$169.09 profit − $42.27 tax − $40 restock</text>
+
+  <!-- Artifacts row -->
+  <rect x="798" y="290" width="144" height="42" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="870" y="309" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#3730a3">morning_brief.html</text>
+  <text x="870" y="324" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#4338ca">close.csv · po.txt</text>
+
+  <rect x="950" y="290" width="126" height="42" rx="8" fill="#0f172a"/>
+  <text x="1013" y="309" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#34d399">proof.json</text>
+  <text x="1013" y="324" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#cbd5e1">VCP v1 Receipt</text>
+
+  <!-- Bottom 5-Minute Timeline Bar -->
+  <rect x="28" y="366" width="1064" height="44" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="48" y="393" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">5-Min Ritual:</text>
+  <text x="150" y="393" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#334155">08:00 Drop files (30s)</text>
+  <text x="315" y="393" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#4f46e5">→ 08:01 Run close (1s)</text>
+  <text x="495" y="393" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#334155">→ 08:02 Paste 3 replies (90s)</text>
+  <text x="705" y="393" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#334155">→ 08:04 Send PO (60s)</text>
+  <text x="875" y="393" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#059669">→ 08:05 Done &amp; Verified ✓</text>
+</svg>

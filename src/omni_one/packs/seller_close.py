@@ -413,9 +413,11 @@ def write_close_bundle(
     events: list[dict[str, Any]] | None = None,
     source_folder: str | Path | None = None,
     full_proof: dict[str, Any] | None = None,
+    include_html: bool = True,
 ) -> dict[str, str]:
-    """Write close.json + close.csv + reorder.csv + replies.txt + po.txt + proof.json + sku_pnl.csv."""
+    """Write close.json + close.csv + reorder.csv + replies.txt + po.txt + proof.json + sku_pnl.csv + morning_brief.html."""
     import json as _json
+
     from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
     from omni_one.packs.unit_economics import sku_pnl_to_csv
 
@@ -448,4 +450,19 @@ def write_close_bundle(
     # Per-SKU True Contribution Margin CSV
     paths["sku_pnl.csv"] = str(out / "sku_pnl.csv")
     (out / "sku_pnl.csv").write_text(sku_pnl_to_csv(close.get("sku_pnl") or []))
+
+    # Standalone zero-CDN Morning Brief HTML digest
+    if include_html:
+        from omni_one.packs.digest_html import render_morning_brief_html
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        tax_reserve = compute_tax_cash_reserve(close)
+        brief_html = render_morning_brief_html(
+            close,
+            tax_reserve=tax_reserve,
+            proof=full_proof,
+        )
+        paths["morning_brief.html"] = str(out / "morning_brief.html")
+        (out / "morning_brief.html").write_text(brief_html, encoding="utf-8")
+
     return paths

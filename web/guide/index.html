@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Omni-One v2.1 — Visual 3-Minute Start Guide (Offline, Zero CDN)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-soft: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --brand: #4f46e5;
+      --brand-soft: #eef2ff;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #dc2626;
+      --rose-soft: #fef2f2;
+      --code-bg: #0f172a;
+      --code-ink: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+      --radius: 14px;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-soft: #111827;
+      --card: #151e31;
+      --ink: #f8fafc;
+      --ink-soft: #cbd5e1;
+      --muted: #94a3b8;
+      --border: #243247;
+      --border-strong: #334155;
+      --brand: #818cf8;
+      --brand-soft: rgba(99, 102, 241, 0.16);
+      --emerald: #34d399;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --rose: #f87171;
+      --rose-soft: rgba(239, 68, 68, 0.15);
+      --code-bg: #090e1a;
+      --code-ink: #e2e8f0;
+      --shadow: 0 2px 16px rgba(0, 0, 0, 0.36);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.55;
+    }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      background: var(--bg-soft);
+      padding: 0.1rem 0.35rem;
+      border-radius: 5px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem; }
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.72rem 0;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1rem; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.82rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:hover { text-decoration: none; border-color: var(--brand); }
+    .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn-emerald { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+    /* Hero + Role Tabs */
+    .hero { padding: 1.85rem 0 1rem; }
+    .hero h1 {
+      margin: 0 0 0.45rem;
+      font-size: clamp(1.65rem, 3.6vw, 2.35rem);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+    }
+    .hero p { margin: 0 0 1.2rem; color: var(--ink-soft); max-width: 72ch; }
+    .role-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1.4rem;
+    }
+    .role-tab {
+      flex: 1 1 220px;
+      text-align: left;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+      font-family: var(--sans);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .role-tab strong { display: block; font-size: 0.96rem; margin-bottom: 0.15rem; }
+    .role-tab span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .role-tab[aria-selected="true"] {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    /* Cards & Grids */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.2rem;
+    }
+    .card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+    .card p.sub { margin: 0 0 0.9rem; font-size: 0.88rem; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.85rem; }
+    .svg-frame {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.65rem;
+      overflow-x: auto;
+    }
+    .svg-frame svg { width: 100%; height: auto; display: block; min-width: 640px; }
+    /* Calculator */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.65rem;
+      margin-bottom: 0.95rem;
+    }
+    .calc-field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+    .calc-field input {
+      width: 100%;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.85rem; }
+    .out-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 0.6rem;
+      margin-bottom: 0.8rem;
+    }
+    .out-box {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.75rem;
+    }
+    .out-box.highlight {
+      border-color: var(--emerald);
+      border-width: 2px;
+      background: var(--emerald-soft);
+    }
+    .out-box span { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+    .out-box strong { display: block; font-size: 1.2rem; font-weight: 900; margin-top: 0.15rem; }
+    .bar-track {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--border);
+      margin-bottom: 0.45rem;
+    }
+    .bar-seg { transition: width 0.2s ease; }
+    .legend { display: flex; flex-wrap: wrap; gap: 0.85rem; font-size: 0.78rem; color: var(--ink-soft); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.3rem; vertical-align: -1px; }
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.58rem 0.7rem; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--bg-soft); }
+    /* Code blocks */
+    pre.cmd {
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 0.81rem;
+      overflow-x: auto;
+      margin: 0.5rem 0 0.75rem;
+      position: relative;
+    }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      margin-right: 0.45rem;
+    }
+    .callout {
+      border-left: 4px solid var(--emerald);
+      background: var(--emerald-soft);
+      padding: 0.75rem 0.95rem;
+      border-radius: 0 10px 10px 0;
+      font-size: 0.86rem;
+      margin: 0.75rem 0;
+    }
+    .callout-warn {
+      border-left-color: var(--amber);
+      background: var(--amber-soft);
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.3rem 0 2.2rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <svg width="28" height="28" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#4f46e5"/>
+          <circle cx="18" cy="18" r="9" stroke="#fff" stroke-width="2.6"/>
+          <path d="M13.5 18.2l3 3.1 6.2-6.6" stroke="#34d399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Omni-One v2.1 · Visual 3-Min Guide</span>
+      </div>
+      <nav class="nav-links" aria-label="Guide navigation">
+        <a class="btn" href="../index.html">⌂ Start Portal</a>
+        <a class="btn btn-emerald" href="../close/index.html">☀ Daily Close App</a>
+        <a class="btn btn-primary" href="../accountant/index.html">🔐 Proof Verifier</a>
+        <button id="themeBtn" class="btn" type="button" aria-label="Toggle theme">◐</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Master Omni-One in 3 minutes — completely offline</h1>
+      <p>
+        Single-file zero-CDN guide (works directly over <code>file://</code> with WiFi off). Pick your track below:
+        no-code morning ritual for shop owners, 60-second cryptographic audit for CPAs &amp; lenders, or 10-second MCP copilot setup for developers.
+      </p>
+
+      <div class="role-tabs" role="tablist" aria-label="Audience tracks">
+        <button class="role-tab" role="tab" id="rt-owner" aria-selected="true" aria-controls="rp-owner" data-role="owner" type="button">
+          <strong>1. Shop Owner (3-Min Start)</strong>
+          <span>No code · Export cheat-sheet · Safe-to-Spend calculator</span>
+        </button>
+        <button class="role-tab" role="tab" id="rt-cpa" aria-selected="false" aria-controls="rp-cpa" data-role="cpa" type="button">
+          <strong>2. Accountant / Lender</strong>
+          <span>60-sec offline SHA-256 verification · Selective disclosure · $1 Tamper Test</span>
+        </button>
+        <button class="role-tab" role="tab" id="rt-dev" aria-selected="false" aria-controls="rp-dev" data-role="dev" type="button">
+          <strong>3. Developer / AI Copilot (MCP)</strong>
+          <span>1-command MCP install · 24 Tools · Zero-LLM-Arithmetic rule</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================== TAB 1: SHOP OWNER ======================== -->
+    <section id="rp-owner" class="panel active" role="tabpanel" aria-labelledby="rt-owner">
+      <article class="card">
+        <h2>How your 5-minute morning close works</h2>
+        <p class="sub">Drop raw exports from any channel — Omni-One never asks you to rename columns, pay subscriptions, or trust LLM arithmetic.</p>
+        <div class="svg-frame">
+          <svg viewBox="0 0 920 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="5-minute morning close flow">
+            <rect width="920" height="230" rx="12" fill="#f8fafc"/>
+            <!-- Box 1 -->
+            <rect x="18" y="24" width="235" height="182" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="18" y="24" width="235" height="34" rx="12" fill="#eef2ff"/>
+            <text x="34" y="46" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#3730a3">1. Messy Shop Exports</text>
+            <text x="34" y="80" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Shopify / Etsy / Amazon CSV</text>
+            <text x="34" y="102" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• TikTok / eBay / Woo / Square</text>
+            <text x="34" y="124" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Stripe / PayPal payouts</text>
+            <text x="34" y="146" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Supplier invoice photo (.jpg)</text>
+            <text x="34" y="168" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Inventory, Reviews &amp; IG DMs</text>
+            <text x="34" y="192" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700" fill="#059669">No renaming · No API keys</text>
+            <!-- Arrow 1 -->
+            <line x1="255" y1="115" x2="314" y2="115" stroke="#4f46e5" stroke-width="2.5"/>
+            <polygon points="314,108 328,115 314,122" fill="#4f46e5"/>
+            <!-- Box 2 -->
+            <rect x="330" y="24" width="248" height="182" rx="12" fill="#0f172a"/>
+            <text x="350" y="54" font-family="system-ui,-apple-system,sans-serif" font-size="14" font-weight="800" fill="#ffffff">2. Omni-One Local Engine</text>
+            <rect x="350" y="68" width="208" height="26" rx="6" fill="#1e293b"/>
+            <text x="362" y="85" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#34d399">$0 · Offline · Zero LLM Math</text>
+            <text x="350" y="116" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ Fuzzy 10-channel header match</text>
+            <text x="350" y="138" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ Local OCR invoice COGS</text>
+            <text x="350" y="160" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ [file:line] citation on every $</text>
+            <text x="350" y="182" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ RFC-6962 SHA-256 Merkle seal</text>
+            <!-- Arrow 2 -->
+            <line x1="580" y1="115" x2="639" y2="115" stroke="#059669" stroke-width="2.5"/>
+            <polygon points="639,108 653,115 639,122" fill="#059669"/>
+            <!-- Box 3 -->
+            <rect x="655" y="24" width="247" height="182" rx="12" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+            <rect x="655" y="24" width="247" height="34" rx="12" fill="#ecfdf5"/>
+            <text x="671" y="46" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#065f46">3. Your 5-Minute Morning</text>
+            <text x="671" y="80" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#0f172a">① Reply to P0 angry DMs ($102.75)</text>
+            <text x="671" y="103" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#0f172a">② Send 1-click PO (Tote ×10)</text>
+            <text x="671" y="126" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#0f172a">③ See Safe-to-Spend ($86.82)</text>
+            <line x1="671" y1="142" x2="884" y2="142" stroke="#e2e8f0" stroke-width="1"/>
+            <text x="671" y="164" font-family="ui-monospace,monospace" font-size="11.5" fill="#4f46e5">morning_brief.html + close.csv</text>
+            <text x="671" y="185" font-family="ui-monospace,monospace" font-size="11.5" fill="#059669">proof.json (CPA &amp; bank ready)</text>
+          </svg>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Interactive Safe-to-Spend &amp; Tax Vault Calculator</h2>
+        <p class="sub">Why your bank balance feels smaller than your Shopify sales dashboard — test your own numbers right here (100% local JS).</p>
+        <div class="preset-row">
+          <button class="btn" type="button" data-preset="demo">Golden Demo ($274 GMV)</button>
+          <button class="btn" type="button" data-preset="weekend">Weekend Drop ($1,850 GMV)</button>
+          <button class="btn" type="button" data-preset="tight">Tight Margin Alert ($920 GMV)</button>
+        </div>
+        <div class="calc-grid">
+          <div class="calc-field"><label for="cGmv">Gross Sales (GMV $)</label><input id="cGmv" type="number" step="0.01" value="274.00"></div>
+          <div class="calc-field"><label for="cFees">Platform Fees ($)</label><input id="cFees" type="number" step="0.01" value="16.71"></div>
+          <div class="calc-field"><label for="cShip">Shipping Labels ($)</label><input id="cShip" type="number" step="0.01" value="24.00"></div>
+          <div class="calc-field"><label for="cCogs">Supplier COGS ($)</label><input id="cCogs" type="number" step="0.01" value="64.20"></div>
+          <div class="calc-field"><label for="cTaxPct">Tax Vault Reserve (%)</label><input id="cTaxPct" type="number" min="0" max="50" step="1" value="25"></div>
+          <div class="calc-field"><label for="cRestock">Urgent Restock ($)</label><input id="cRestock" type="number" step="0.01" value="40.00"></div>
+        </div>
+        <div class="out-grid">
+          <div class="out-box"><span>True Profit (Margin)</span><strong id="oProfit">$169.09 (61.7%)</strong></div>
+          <div class="out-box"><span>− Tax Vault Reserve</span><strong id="oTax" style="color:var(--amber)">−$42.27</strong></div>
+          <div class="out-box"><span>− Urgent Restock</span><strong id="oRestock" style="color:var(--brand)">−$40.00</strong></div>
+          <div class="out-box highlight"><span>= Safe to Spend Today</span><strong id="oSafe" style="color:var(--emerald)">$86.82</strong></div>
+        </div>
+        <div class="bar-track" aria-label="Revenue allocation breakdown">
+          <div id="bCosts" class="bar-seg" style="background:#94a3b8;width:38.3%"></div>
+          <div id="bTax" class="bar-seg" style="background:#d97706;width:15.4%"></div>
+          <div id="bRestock" class="bar-seg" style="background:#4f46e5;width:14.6%"></div>
+          <div id="bSafe" class="bar-seg" style="background:#059669;width:31.7%"></div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#94a3b8"></i>Fees + Ship + COGS (<span id="lCosts">$104.91</span>)</span>
+          <span><i class="dot" style="background:#d97706"></i>Tax Vault (<span id="lTax">$42.27</span>)</span>
+          <span><i class="dot" style="background:#4f46e5"></i>Urgent Restock (<span id="lRestock">$40.00</span>)</span>
+          <span><i class="dot" style="background:#059669"></i>Safe to Spend (<span id="lSafe">$86.82</span>)</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>2-Click Export Cheat-Sheet (No Integrations Needed)</h2>
+        <p class="sub">Export once each morning, drop straight into <a href="../close/index.html">Daily Close App</a> or your local inbox folder.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Channel</th><th>Where to click (2 clicks)</th><th>What Omni-One reads automatically</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Shopify</strong></td><td>Orders → <code>Export</code> → CSV for Excel</td><td>GMV, line items, discounts, shipping, payment fees</td></tr>
+              <tr><td><strong>Etsy</strong></td><td>Shop Manager → Settings → Options → Download Data → Order Items CSV</td><td>Order totals, Etsy transaction &amp; processing fees</td></tr>
+              <tr><td><strong>Amazon</strong></td><td>Seller Central → Reports → Payments → Date Range Reports → CSV</td><td>Product sales, FBA/referral fees, refunds</td></tr>
+              <tr><td><strong>TikTok Shop</strong></td><td>Seller Center → Orders → Manage Orders → Export</td><td>Orders, platform commissions, shipping subsidies</td></tr>
+              <tr><td><strong>Square / Stripe</strong></td><td>Transactions / Balance → Export CSV</td><td>Settlement payouts (auto-reconciled, zero double-count)</td></tr>
+              <tr><td><strong>Instagram / Email DMs</strong></td><td>Paste urgent chats into <code>instagram_dm.txt</code></td><td>Flags angry/missing-tracking buyers &amp; drafts 2-hour replies</td></tr>
+              <tr><td><strong>Supplier Invoice</strong></td><td>Snap a phone photo (<code>.jpg/.png</code>) or drop <code>.txt</code></td><td>Offline Tesseract OCR extracts exact per-SKU unit COGS</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ======================== TAB 2: ACCOUNTANT / LENDER ======================== -->
+    <section id="rp-cpa" class="panel" role="tabpanel" aria-labelledby="rt-cpa">
+      <article class="card">
+        <h2>Selective-Disclosure Privacy: Prove Profit Without Exposing Customers or Factory Costs</h2>
+        <p class="sub">VCP v1 uses RFC-6962 SHA-256 Merkle trees so a shop can prove a single KPI (like <code>kpi:true_profit = $169.09</code>) using only 6 sibling hashes.</p>
+        <div class="svg-frame">
+          <svg viewBox="0 0 920 265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VCP Selective Disclosure Merkle Tree">
+            <rect width="920" height="265" rx="12" fill="#f8fafc"/>
+            <!-- Root -->
+            <rect x="305" y="18" width="310" height="46" rx="10" fill="#0f172a"/>
+            <text x="460" y="38" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#34d399">evidence_root (SHA-256 Merkle Root)</text>
+            <text x="460" y="55" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#cbd5e1">f4d24d2d637b04f7… · 42 cited claims</text>
+            <!-- Internal edges -->
+            <line x1="410" y1="64" x2="265" y2="104" stroke="#94a3b8" stroke-width="2"/>
+            <line x1="510" y1="64" x2="655" y2="104" stroke="#4f46e5" stroke-width="2.5"/>
+            <!-- Level 1 nodes -->
+            <rect x="135" y="104" width="260" height="40" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+            <text x="265" y="129" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#334155">Sibling Hash (Redacted Subtree)</text>
+            <rect x="525" y="104" width="260" height="40" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+            <text x="655" y="129" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#3730a3">SHA-256(0x01 || Left || Right)</text>
+            <!-- Level 2 edges -->
+            <line x1="205" y1="144" x2="120" y2="180" stroke="#cbd5e1" stroke-width="1.5"/>
+            <line x1="325" y1="144" x2="365" y2="180" stroke="#cbd5e1" stroke-width="1.5"/>
+            <line x1="600" y1="144" x2="575" y2="180" stroke="#94a3b8" stroke-width="2"/>
+            <line x1="710" y1="144" x2="785" y2="180" stroke="#059669" stroke-width="2.5"/>
+            <!-- Leaves -->
+            <rect x="24" y="180" width="195" height="62" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
+            <text x="121" y="204" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#991b1b">REDACTED</text>
+            <text x="121" y="224" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" fill="#7f1d1d">Customer Names &amp; DMs</text>
+
+            <rect x="242" y="180" width="210" height="62" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
+            <text x="347" y="204" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#991b1b">REDACTED</text>
+            <text x="347" y="224" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" fill="#7f1d1d">Factory Unit Costs &amp; Suppliers</text>
+
+            <rect x="475" y="180" width="190" height="62" rx="9" fill="#f1f5f9" stroke="#94a3b8"/>
+            <text x="570" y="204" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#334155">O(log N) Sibling Hash</text>
+            <text x="570" y="224" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#475569">8ee2f5fca487…</text>
+
+            <rect x="688" y="180" width="208" height="62" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="2.2"/>
+            <text x="792" y="203" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" font-weight="800" fill="#065f46">✓ DISCLOSED LEAF</text>
+            <text x="792" y="224" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#059669">kpi:true_profit = 169.09</text>
+          </svg>
+        </div>
+      </article>
+
+      <div class="grid-2">
+        <article class="card">
+          <h2>60-Second Offline Verification SOP</h2>
+          <p class="sub">Zero cloud accounts, zero software install required for CPAs, banks, or landlords.</p>
+          <p><span class="step-badge">1</span> Open <a href="../accountant/index.html"><strong>Accountant &amp; Proof Verifier PWA</strong></a> (works over <code>file://</code> even with WiFi turned off).</p>
+          <p><span class="step-badge">2</span> Scroll to <strong>Section 8b</strong> and drop or paste either the full <code>proof.json</code> OR a selective-disclosure <code>disclosure_proof.json</code>.</p>
+          <p><span class="step-badge">3</span> Click <strong>Verify VCP Proof / Cert (Offline)</strong>. The browser recomputes every RFC-8785 JCS hash &amp; RFC-6962 Merkle node locally using Web Crypto SHA-256 (with automatic pure-JS FIPS 180-4 fallback).</p>
+          <div class="callout">
+            <strong>Mathematical certainty:</strong> If a seller alters even 1 cent in <code>close.json</code> or <code>disclosure_proof.json</code>, the verifier immediately flags <code>TAMPER DETECTED</code>.
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Try the live “$1 Tamper Test”</h2>
+          <p class="sub">Prove to your CPA or lender in 15 seconds that nobody — not even the owner — can fake a number.</p>
+          <pre class="cmd"># 1. Run a deterministic close with VCP proof
+omni-one close --demo --out ./close_demo
+
+# 2. Verify full close + selective disclosure (PASS)
+omni-one verify ./close_demo
+omni-one prove ./close_demo --claim kpi:true_profit --out ./cert.json
+omni-one verify --disclosure ./cert.json
+
+# 3. Change true_profit by $1 ($169.09 -> $170.09)
+sed -i 's/169.09/170.09/' ./cert.json
+
+# 4. Re-verify -> INSTANT FAIL (exit code 1)
+omni-one verify --disclosure ./cert.json</pre>
+        </article>
+      </div>
+    </section>
+
+    <!-- ======================== TAB 3: DEVELOPER / MCP ======================== -->
+    <section id="rp-dev" class="panel" role="tabpanel" aria-labelledby="rt-dev">
+      <div class="grid-2">
+        <article class="card">
+          <h2>10-Second MCP Setup (Claude, Cursor &amp; Windsurf)</h2>
+          <p class="sub">Expose Omni-One's deterministic accounting engine over stdio JSON-RPC 2.0 (protocol <code>2024-11-05</code>).</p>
+          <pre class="cmd"># Preview config changes safely first
+omni-one mcp install --client claude --dry-run
+
+# Install for Claude Desktop, Cursor, or Windsurf
+omni-one mcp install --client claude
+omni-one mcp install --client cursor
+omni-one mcp install --client windsurf</pre>
+          <div class="callout callout-warn">
+            <strong>Zero-LLM-Arithmetic Rule:</strong> Claude / Cursor NEVER sums rows or computes margins in prose.
+            Every dollar, count, and citation MUST come verbatim from Omni-One's deterministic Python tools and resources.
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>MCP v2.1 Capability Surface</h2>
+          <p class="sub">Pure-sidecar architecture — golden KPIs and VCP <code>close_accounting_payload</code> stay bit-for-bit immutable.</p>
+          <div class="grid-3">
+            <div class="out-box"><span>Deterministic Tools</span><strong>24 Tools</strong></div>
+            <div class="out-box"><span>Live Resources</span><strong>4 + 2 URIs</strong></div>
+            <div class="out-box"><span>Grounded Prompts</span><strong>4 Prompts</strong></div>
+          </div>
+          <p style="font-size:0.84rem;color:var(--ink-soft);margin-top:0.85rem">
+            Core tools include <code>seller_close</code>, <code>verify_close</code>, <code>prove_claim</code>,
+            <code>simulate_profit</code>, <code>close_history</code>, <code>morning_digest</code>, <code>checklist_done</code>,
+            plus all 12 domain closes (<code>auto</code>, <code>cashflow_close</code>, <code>returns_close</code>, <code>forecast_close</code>, etc.).
+          </p>
+        </article>
+      </div>
+
+      <article class="card">
+        <h2>Python SDK &amp; Local HTTP API Quickstart</h2>
+        <p class="sub">Same interface in-process (zero server) or over HTTP (FastAPI on port 5003).</p>
+        <div class="grid-2">
+          <div>
+            <strong>In-Process Python SDK ($0, no HTTP)</strong>
+            <pre class="cmd">from omni_one.client import OmniOneClient
+
+c = OmniOneClient.local()
+close = c.close(demo=True)
+print(close["headline"])
+# Profit $169.09 (61.7%) · $102.75 at risk ...
+
+sim = c.simulate_profit(demo=True, price_change_pct=5, cogs_reduction_pct=10)
+print(sim["deltas"]["annualized_profit_delta_usd"])</pre>
+          </div>
+          <div>
+            <strong>Local FastAPI Server + Watch Mode</strong>
+            <pre class="cmd"># Start local API + zero-CDN PWAs on port 5003
+omni-one serve --port 5003
+
+# Or auto-close whenever files land in your inbox folder
+omni-one watch --folder ./data/inbox --out ./close_today
+
+# Mark finished morning actions so they never re-nag
+omni-one checklist ./close_today
+omni-one done ./close_today 1</pre>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem">
+      <span><strong>Omni-One v2.1 Visual Guide</strong> · Zero CDN · Works offline via <code>file://</code></span>
+      <span><a href="../index.html">Start Portal</a> · <a href="../close/index.html">Daily Close PWA</a> · <a href="../accountant/index.html">Accountant Verifier</a></span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+      var root = document.documentElement;
+      try {
+        var saved = localStorage.getItem("omni_portal_theme");
+        if (saved === "dark" || saved === "light") { root.setAttribute("data-theme", saved); }
+      } catch (e) { /* ignore */ }
+      var tb = document.getElementById("themeBtn");
+      if (tb) {
+        tb.addEventListener("click", function () {
+          var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try { localStorage.setItem("omni_portal_theme", next); } catch (e) { /* ignore */ }
+        });
+      }
+
+      // Role tabs
+      var tabs = document.querySelectorAll("[data-role]");
+      var panels = {
+        owner: document.getElementById("rp-owner"),
+        cpa: document.getElementById("rp-cpa"),
+        dev: document.getElementById("rp-dev")
+      };
+      function selectRole(role) {
+        if (!panels[role]) { role = "owner"; }
+        for (var i = 0; i < tabs.length; i++) {
+          var r = tabs[i].getAttribute("data-role");
+          tabs[i].setAttribute("aria-selected", r === role ? "true" : "false");
+        }
+        Object.keys(panels).forEach(function (k) {
+          if (panels[k]) { panels[k].classList.toggle("active", k === role); }
+        });
+      }
+      for (var t = 0; t < tabs.length; t++) {
+        (function (btn) {
+          btn.addEventListener("click", function () { selectRole(btn.getAttribute("data-role")); });
+        })(tabs[t]);
+      }
+      try {
+        var hashRole = (location.hash || "").replace(/^#/, "");
+        if (panels[hashRole]) { selectRole(hashRole); }
+      } catch (e) { /* ignore */ }
+
+      // Interactive Safe-to-Spend calculator
+      function num(id) {
+        var el = document.getElementById(id);
+        var v = el ? parseFloat(el.value) : 0;
+        return isFinite(v) ? v : 0;
+      }
+      function fmt(n) {
+        return (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(2);
+      }
+      function recalc() {
+        var gmv = Math.max(0, num("cGmv"));
+        var fees = Math.max(0, num("cFees"));
+        var ship = Math.max(0, num("cShip"));
+        var cogs = Math.max(0, num("cCogs"));
+        var taxPct = Math.max(0, Math.min(50, num("cTaxPct")));
+        var restock = Math.max(0, num("cRestock"));
+        var costs = fees + ship + cogs;
+        var profit = Math.round((gmv - costs) * 100) / 100;
+        var margin = gmv > 0 ? (profit / gmv) * 100 : 0;
+        var tax = Math.round(Math.max(0, profit) * (taxPct / 100) * 100) / 100;
+        var safe = Math.round((profit - tax - restock) * 100) / 100;
+
+        document.getElementById("oProfit").textContent = fmt(profit) + " (" + margin.toFixed(1) + "%)";
+        document.getElementById("oTax").textContent = "−$" + tax.toFixed(2);
+        document.getElementById("oRestock").textContent = "−$" + restock.toFixed(2);
+        var sEl = document.getElementById("oSafe");
+        sEl.textContent = fmt(safe);
+        sEl.style.color = safe >= 0 ? "var(--emerald)" : "var(--rose)";
+
+        document.getElementById("lCosts").textContent = fmt(costs);
+        document.getElementById("lTax").textContent = fmt(tax);
+        document.getElementById("lRestock").textContent = fmt(restock);
+        document.getElementById("lSafe").textContent = fmt(safe);
+
+        var denom = Math.max(0.01, gmv);
+        var pCosts = Math.min(100, Math.max(0, (costs / denom) * 100));
+        var pTax = Math.min(100 - pCosts, Math.max(0, (tax / denom) * 100));
+        var pRes = Math.min(100 - pCosts - pTax, Math.max(0, (restock / denom) * 100));
+        var pSafe = safe > 0 ? Math.max(0, 100 - pCosts - pTax - pRes) : 0;
+        document.getElementById("bCosts").style.width = pCosts.toFixed(1) + "%";
+        document.getElementById("bTax").style.width = pTax.toFixed(1) + "%";
+        document.getElementById("bRestock").style.width = pRes.toFixed(1) + "%";
+        document.getElementById("bSafe").style.width = pSafe.toFixed(1) + "%";
+      }
+
+      var PRESETS = {
+        demo: { cGmv: 274.00, cFees: 16.71, cShip: 24.00, cCogs: 64.20, cTaxPct: 25, cRestock: 40.00 },
+        weekend: { cGmv: 1850.00, cFees: 118.40, cShip: 162.00, cCogs: 495.00, cTaxPct: 25, cRestock: 320.00 },
+        tight: { cGmv: 920.00, cFees: 138.00, cShip: 145.00, cCogs: 410.00, cTaxPct: 25, cRestock: 210.00 }
+      };
+      ["cGmv", "cFees", "cShip", "cCogs", "cTaxPct", "cRestock"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.addEventListener("input", recalc); }
+      });
+      var pBtns = document.querySelectorAll("[data-preset]");
+      for (var p = 0; p < pBtns.length; p++) {
+        (function (btn) {
+          btn.addEventListener("click", function () {
+            var preset = PRESETS[btn.getAttribute("data-preset")];
+            if (!preset) { return; }
+            Object.keys(preset).forEach(function (k) {
+              var inp = document.getElementById(k);
+              if (inp) { inp.value = String(preset[k]); }
+            });
+            recalc();
+          });
+        })(pBtns[p]);
+      }
+      recalc();
+    })();
+  </script>
+</body>
+</html>

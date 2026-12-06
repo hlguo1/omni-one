@@ -1168,6 +1168,90 @@
       max-width: min(92vw, 32rem);
       text-align: center;
     }
+    /* ======================================================= */
+    /* 16. v2.1 Simple/CFO View & Safe-to-Spend Cash Vault     */
+    /* ======================================================= */
+    body.simple-view .cfo-only {
+      display: none !important;
+    }
+    .btn-mode-active {
+      background: var(--brand) !important;
+      color: #fff !important;
+      border-color: var(--brand) !important;
+    }
+    .vault-strip {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-soft);
+      padding: 0.75rem 0.9rem;
+      margin-bottom: 0.75rem;
+    }
+    .vault-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+    }
+    .vault-head h3 {
+      margin: 0;
+      font-size: 0.9rem;
+    }
+    .vault-tax-ctl {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+    }
+    .vault-tax-ctl input {
+      width: 4.1rem;
+      padding: 0.2rem 0.4rem;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--ink);
+      text-align: right;
+    }
+    .vault-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 0.5rem;
+    }
+    .vault-step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.6rem;
+    }
+    .vault-step-safe {
+      border-color: var(--ok, #059669);
+      border-width: 2px;
+    }
+    .vault-step-lbl {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+    }
+    .vault-step-val {
+      display: block;
+      font-size: 1rem;
+      font-weight: 800;
+      margin-top: 0.1rem;
+    }
+    .vault-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--border);
+      margin-top: 0.55rem;
+    }
+    .vault-bar-tax { background: #d97706; transition: width 0.2s; }
+    .vault-bar-restock { background: #4f46e5; transition: width 0.2s; }
+    .vault-bar-safe { background: #059669; transition: width 0.2s; }
     /* End inline CSS (dependency-free, no @import, no CDN).    */
   </style>
 </head>
@@ -1219,6 +1303,29 @@
         class="top-actions"
         aria-label="Close actions"
       >
+        <a
+          class="btn"
+          href="../index.html"
+          title="Back to Omni-One Start Portal"
+        >
+          ⌂ Portal
+        </a>
+        <a
+          class="btn"
+          href="../guide/index.html"
+          title="Open 3-Minute Visual Start Guide"
+        >
+          📖 Guide
+        </a>
+        <button
+          id="btnViewMode"
+          class="btn"
+          type="button"
+          aria-pressed="false"
+          title="Toggle Simple owner view vs full CFO view"
+        >
+          ⚡ Simple View
+        </button>
         <button
           id="btnDemoTop"
           class="btn btn-primary"
@@ -1706,7 +1813,7 @@
           </div>
         </div>
         <div
-          class="field"
+          class="field cfo-only"
         >
           <label
             for="seedInput"
@@ -1751,7 +1858,7 @@
           </div>
         </div>
         <div
-          class="field"
+          class="field cfo-only"
         >
           <label
             for="apiInput"
@@ -1805,11 +1912,11 @@
       >
         <button
           id="btnFolder"
-          class="btn"
+          class="btn cfo-only"
           type="button"
-          title="Explain folder mode (browsers cannot send local paths)"
+          title="CLI folder mode commands (for huge local folders without browser upload)"
         >
-          📁 Folder hint
+          📁 CLI Folder Mode
         </button>
         <button
           id="btnCopyPO"
@@ -1974,7 +2081,7 @@
         </span>
       </button>
       <button
-        class="tab"
+        class="tab cfo-only"
         role="tab"
         id="tab-files"
         aria-selected="false"
@@ -1992,7 +2099,7 @@
         </span>
       </button>
       <button
-        class="tab"
+        class="tab cfo-only"
         role="tab"
         id="tab-sku"
         aria-selected="false"
@@ -2010,7 +2117,7 @@
         </span>
       </button>
       <button
-        class="tab"
+        class="tab cfo-only"
         role="tab"
         id="tab-simulate"
         aria-selected="false"
@@ -2028,7 +2135,7 @@
         </span>
       </button>
       <button
-        class="tab"
+        class="tab cfo-only"
         role="tab"
         id="tab-proof"
         aria-selected="false"
@@ -2101,6 +2208,46 @@
       >
         No close yet. [index.html:today-meta]
       </p>
+      <div
+        id="safeToSpendCard"
+        class="vault-strip"
+        aria-label="Safe-to-Spend Cash and Tax Vault"
+      >
+        <div class="vault-head">
+          <h3>💰 Safe-to-Spend Cash &amp; Tax Vault</h3>
+          <label class="vault-tax-ctl no-print" for="taxVaultPct">
+            Tax reserve
+            <input id="taxVaultPct" type="number" min="0" max="50" step="1" value="25" aria-label="Tax reserve percentage">
+            %
+          </label>
+        </div>
+        <div class="vault-steps">
+          <div class="vault-step">
+            <span class="vault-step-lbl">True Profit</span>
+            <span id="vaultProfit" class="vault-step-val">—</span>
+          </div>
+          <div class="vault-step">
+            <span class="vault-step-lbl" id="vaultTaxLbl">− Tax Vault (25%)</span>
+            <span id="vaultTax" class="vault-step-val">—</span>
+          </div>
+          <div class="vault-step">
+            <span class="vault-step-lbl">− Urgent Restock</span>
+            <span id="vaultRestock" class="vault-step-val">—</span>
+          </div>
+          <div class="vault-step vault-step-safe">
+            <span class="vault-step-lbl">= Safe to Spend Today</span>
+            <span id="vaultSafe" class="vault-step-val">—</span>
+          </div>
+        </div>
+        <div class="vault-bar" aria-hidden="true">
+          <div id="vaultBarTax" class="vault-bar-tax" style="width:0%"></div>
+          <div id="vaultBarRestock" class="vault-bar-restock" style="width:0%"></div>
+          <div id="vaultBarSafe" class="vault-bar-safe" style="width:0%"></div>
+        </div>
+        <div id="vaultNote" class="tiny muted" style="margin-top:0.35rem">
+          Deterministic client-side walk: True Profit − Tax Vault − Urgent Restock = Safe to Spend. <span class="cite">[app.js:safe-to-spend]</span>
+        </div>
+      </div>
       <div
         class="ingest-grid"
       >
@@ -2723,22 +2870,24 @@
           <p
             class="tiny muted"
           >
-            Browsers cannot reveal a server-side <code>folder</code> path, so drops
-            are logged here + a copy-paste <code>curl</code> is shown.
-            Real ingest runs server-side via
-            <code>POST /api/v1/seller/close</code>.
+            Direct browser drops upload straight to <code>POST /api/v1/seller/close/upload</code>
+            into an ephemeral temp directory wiped before return (zero cloud retention).
+            Prefer zero uploads for large local folders? Run CLI folder mode or
+            <code>POST /api/v1/seller/close</code> locally:
           </p>
           <pre
             id="curlHint"
             class="tiny"
-          ># folder mode (run on the machine that HAS the folder):
-curl -X POST http://localhost:5003/api/v1/seller/close \
+          ># zero-retention direct browser upload (used automatically by the dropzone above):
+#   POST $OMNI_API/api/v1/seller/close/upload  (multipart files, wiped before return)
+# optional local CLI / server folder mode (runs where your files live):
+curl -X POST "$OMNI_API/api/v1/seller/close" \
   -H 'Content-Type: application/json' \
   -d '{"folder": "/tmp/my_shop", "shop": "our shop"}'
 # CSV:
-curl 'http://localhost:5003/api/v1/seller/close.csv?demo=true&seed=42' -o close.csv
+curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
 # CLI:
-# omni-one close --folder /tmp/my_shop --out ./close_2026-10-11
+# omni-one close --folder /tmp/my_shop --out ./close_today
 # cites: [index.html:curl-hint] [README.md]</pre>
         </div>
       </div>
@@ -2899,6 +3048,13 @@ curl 'http://localhost:5003/api/v1/seller/close.csv?demo=true&seed=42' -o close.
       <div class="toolbar no-print">
         <button id="btnVerifyProof" class="btn btn-primary" type="button">🔐 Verify Integrity</button>
         <button id="btnDownloadProof" class="btn" type="button">⬇ proof.json</button>
+        <select id="disclosureClaimSelect" aria-label="Claim to certify" style="min-height:2.2rem">
+          <option value="kpi:true_profit" selected>kpi:true_profit</option>
+          <option value="kpi:gmv">kpi:gmv</option>
+          <option value="kpi:margin_pct">kpi:margin_pct</option>
+          <option value="kpi:orders">kpi:orders</option>
+        </select>
+        <button id="btnExportDisclosure" class="btn" type="button" title="Export privacy-preserving O(log N) selective-disclosure Merkle cert for one KPI">🔏 Export Selective-Disclosure Cert</button>
         <button id="btnCopyProofDigest" class="btn" type="button">⧉ Copy Digest</button>
         <button id="btnLoadHistory" class="btn" type="button">↻ Refresh Chain History</button>
       </div>

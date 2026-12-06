@@ -258,6 +258,13 @@ class CloseMemory:
             close["proof"]["chain_prev"] = prev_head
             close["proof"]["chain_hash"] = chain_hash
 
+        # Best-effort lock-free atomic JSON snapshot for fast/concurrent readers
+        try:
+            if hasattr(self.store, "save_latest_close"):
+                self.store.save_latest_close(shop_key, close, proof=proof)
+        except Exception:
+            pass
+
         hist = self.get_history(shop_key, limit=30)
         return {
             "seq": seq,

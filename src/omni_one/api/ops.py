@@ -1,18 +1,22 @@
 """
-Ops & Daily Close v2 endpoints — Prometheus metrics, CSV export, real multi-file
-upload close, Verifiable Close Protocol (VCP) verification, counterfactual What-If
-profit simulator, and longitudinal close memory history. $0, offline-first.
+Ops & Daily Close v2.1 endpoints — Prometheus metrics, CSV export, real multi-file
+upload close, Verifiable Close Protocol (VCP) verification & selective-disclosure
+proof cards, Tax & Cash Reserve Vault, Morning Brief HTML digest, persistent Action
+Checklist, counterfactual What-If profit simulator, and longitudinal close memory.
+$0, offline-first.
 """
 from __future__ import annotations
 
+import contextlib
+import json
 import re
 import tempfile
 from collections import Counter
 from pathlib import Path
-from typing import List, Optional
+from typing import Any
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 COUNTERS: Counter = Counter({
     "briefings_total": 0,
@@ -53,10 +57,8 @@ def _safe_upload_name(raw: str, idx: int) -> str:
 
 
 def bump(key: str, n: int = 1) -> None:
-    try:
+    with contextlib.suppress(Exception):
         COUNTERS[key] += n
-    except Exception:
-        pass
 
 
 def prometheus_text() -> str:
@@ -69,6 +71,88 @@ def prometheus_text() -> str:
     return "\n".join(lines) + "\n"
 
 
+def _resolve_folder_or_400(folder: str) -> Path:
+    try:
+        from ..infra.security import resolve_seller_folder as _resolve
+    except ImportError:
+        from omni_one.infra.security import resolve_seller_folder as _resolve  # type: ignore
+    try:
+        return _resolve(str(folder))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _resolve_close_and_proof_for_api(
+    payload: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Resolve (close, optional_full_proof) from close, close_dir, folder, latest store, or demo."""
+    from ..core.proof import GENESIS_CHAIN, build_close_proof
+    from ..infra.store import LocalStore
+    from ..packs.seller_close import build_daily_close
+    from ..packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+    from ..packs.seller_scenarios import run_all_scenarios
+
+    shop = str(payload.get("shop") or "our shop")
+    locale = str(payload.get("locale") or "en")
+    seed = int(payload.get("seed", 42))
+
+    provided_close = payload.get("close")
+    if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+        provided_proof = payload.get("proof") if isinstance(payload.get("proof"), dict) else None
+        return provided_close, provided_proof
+
+    close_dir = payload.get("close_dir")
+    if close_dir:
+        cdir = _resolve_folder_or_400(str(close_dir))
+        c_file = cdir / "close.json"
+        if not c_file.exists():
+            raise HTTPException(status_code=400, detail=f"close.json not found in {cdir}")
+        c_obj = json.loads(c_file.read_text(encoding="utf-8"))
+        p_file = cdir / "proof.json"
+        p_obj = json.loads(p_file.read_text(encoding="utf-8")) if p_file.exists() else None
+        return c_obj, p_obj
+
+    folder = payload.get("folder")
+    if folder:
+        p = _resolve_folder_or_400(str(folder))
+        events, _ = ingest_seller_folder(p)
+        c_obj = build_daily_close(
+            events,
+            build_seller_briefing(events),
+            run_all_scenarios(events),
+            shop=shop,
+            locale=locale,
+            source_folder=p,
+        )
+        prev = str(((c_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+        fp = build_close_proof(c_obj, events=events, source_folder=p, chain_prev=prev)
+        return c_obj, fp
+
+    if payload.get("demo") is False:
+        latest = LocalStore().load_latest_close(shop)
+        if latest and isinstance(latest.get("close"), dict):
+            return latest["close"], latest.get("proof")
+
+    with tempfile.TemporaryDirectory(prefix="omni-api-demo-") as tmp:
+        d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+        events, _ = ingest_seller_folder(d)
+        c_obj = build_daily_close(
+            events,
+            build_seller_briefing(events),
+            run_all_scenarios(events),
+            shop=shop,
+            locale=locale,
+            source_folder=d,
+        )
+        prev = str(((c_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+        fp = build_close_proof(c_obj, events=events, source_folder=d, chain_prev=prev)
+        return c_obj, fp
+
+
 def setup_ops_routes(app: FastAPI) -> None:
     @app.get("/metrics", tags=["Ops"], response_class=PlainTextResponse, summary="Prometheus metrics ($0)")
     async def metrics() -> PlainTextResponse:
@@ -78,6 +162,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     async def seller_export_csv(demo: bool = True, seed: int = 42):
         from ..packs.seller_export import briefing_to_csv
         from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+
         with tempfile.TemporaryDirectory() as tmp:
             d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
             events, _ = ingest_seller_folder(d)
@@ -92,6 +177,8 @@ def setup_ops_routes(app: FastAPI) -> None:
 
     @app.get("/api/v1/openapi-tags", tags=["Ops"], summary="Tag catalog for integrators")
     async def tags() -> dict:
+        from .. import mcp_server as _mcp
+
         return {
             "tags": ["Health", "AI", "Data", "Analytics", "Seller OS", "Vision", "Verticals", "Admin", "Ops"],
             "closes": [
@@ -109,7 +196,21 @@ def setup_ops_routes(app: FastAPI) -> None:
                 "multipart_browser_upload_close",
                 "mcp_jsonrpc_2_0",
             ],
-            "mcp": {"server": "src/omni_one/mcp_server.py", "tools": 20, "protocol": "2024-11-05"},
+            "v2_1_capabilities": [
+                "selective_disclosure_proof_certificates",
+                "tax_and_cash_reserve_vault",
+                "morning_brief_html_digest",
+                "persistent_action_checklist",
+                "folder_watcher_auto_close",
+                "mcp_resources_and_prompts",
+            ],
+            "mcp": {
+                "server": "src/omni_one/mcp_server.py",
+                "tools": len(_mcp.TOOLS),
+                "resources": len(_mcp.RESOURCES) + len(_mcp.RESOURCE_TEMPLATES),
+                "prompts": len(_mcp.PROMPTS),
+                "protocol": _mcp.MCP_PROTOCOL_VERSION,
+            },
             "free": True,
         }
 
@@ -147,14 +248,7 @@ def setup_ops_routes(app: FastAPI) -> None:
                     c["full_proof"] = build_close_proof(c, events=events, source_folder=d, chain_prev=str(prev))
                 bump("closes_total")
                 return c
-        try:
-            from ..infra.security import resolve_seller_folder as _resolve
-        except ImportError:
-            from omni_one.infra.security import resolve_seller_folder as _resolve  # type: ignore
-        try:
-            p = _resolve(str(folder))
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+        p = _resolve_folder_or_400(str(folder))
         events, report = ingest_seller_folder(p)
         b = build_seller_briefing(events)
         scen = run_all_scenarios(events)
@@ -175,10 +269,10 @@ def setup_ops_routes(app: FastAPI) -> None:
         summary="UPLOAD CLOSE: drop CSVs, DMs, reviews & invoice photos -> instant verified Daily Close (ephemeral, zero retention)",
     )
     async def seller_close_upload(
-        files: List[UploadFile] = File(..., description="Messy shop files (CSVs, DMs, reviews, invoice photos)"),
+        files: list[UploadFile] = File(..., description="Messy shop files (CSVs, DMs, reviews, invoice photos)"),  # noqa: B008
         shop: str = Form(default="our shop"),
         locale: str = Form(default="en"),
-        cash_budget_usd: Optional[float] = Form(default=None),
+        cash_budget_usd: float | None = Form(default=None),
         remember: bool = Form(default=False),
         include_full_proof: bool = Form(default=True),
     ) -> dict:
@@ -222,7 +316,7 @@ def setup_ops_routes(app: FastAPI) -> None:
                     try:
                         check_upload(safe_name, raw, uf.content_type, max_mb=5)
                     except ValueError as ve:
-                        raise HTTPException(status_code=400, detail=str(ve))
+                        raise HTTPException(status_code=400, detail=str(ve)) from ve
                 dest = root / safe_name
                 if dest.exists():
                     dest = root / f"{idx}_{safe_name}"
@@ -255,7 +349,7 @@ def setup_ops_routes(app: FastAPI) -> None:
         tags=["Seller OS"],
         summary="VCP VERIFY: cryptographically verify close.json + proof.json Merkle roots, digest & chain ($0)",
     )
-    async def seller_verify(payload: dict = Body(default_factory=dict)) -> dict:
+    async def seller_verify(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
         """Verify a Verifiable Close Protocol (VCP v1) proof receipt against a close bundle."""
         from ..core.proof import verify_close_bundle, verify_close_proof
 
@@ -265,15 +359,8 @@ def setup_ops_routes(app: FastAPI) -> None:
         recompute = bool(payload.get("recompute", False))
 
         if close_dir:
-            try:
-                from ..infra.security import resolve_seller_folder as _resolve
-            except ImportError:
-                from omni_one.infra.security import resolve_seller_folder as _resolve  # type: ignore
-            try:
-                cdir = _resolve(str(close_dir))
-                sdir = _resolve(str(source_folder)) if source_folder else None
-            except ValueError as e:
-                raise HTTPException(status_code=400, detail=str(e))
+            cdir = _resolve_folder_or_400(str(close_dir))
+            sdir = _resolve_folder_or_400(str(source_folder)) if source_folder else None
             res = verify_close_bundle(cdir, source_folder=sdir, expected_prev_chain=expected_prev, recompute=recompute)
             bump("close_verifies_total")
             return res
@@ -288,11 +375,244 @@ def setup_ops_routes(app: FastAPI) -> None:
         raise HTTPException(status_code=400, detail="Provide either {close, proof} or {close_dir}")
 
     @app.post(
+        "/api/v1/seller/prove",
+        tags=["Seller OS"],
+        summary="VCP SELECTIVE DISCLOSURE: prove a single KPI/claim (JSON or offline-verifying HTML certificate) ($0)",
+    )
+    async def seller_prove(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Issue a zero-PII VCP selective-disclosure Merkle inclusion proof or HTML certificate card."""
+        from ..core.proof import build_close_proof
+        from ..infra.store import LocalStore
+        from ..packs.proof_card import (
+            build_selective_disclosure,
+            list_available_claims,
+            render_proof_certificate_html,
+        )
+
+        claim_id = str(payload.get("claim_id") or "kpi:true_profit")
+        recipient = str(payload.get("recipient") or "")
+        shop = str(payload.get("shop") or "our shop")
+        fmt = str(payload.get("format") or "json").strip().lower()
+        list_claims = bool(payload.get("list_claims", False))
+
+        proof_obj: dict[str, Any] | None = None
+        if isinstance(payload.get("proof"), dict):
+            proof_obj = payload["proof"]
+        elif payload.get("close_dir"):
+            cdir = _resolve_folder_or_400(str(payload["close_dir"]))
+            p_file = cdir / "proof.json"
+            c_file = cdir / "close.json"
+            if p_file.exists():
+                proof_obj = json.loads(p_file.read_text(encoding="utf-8"))
+            elif c_file.exists():
+                proof_obj = build_close_proof(json.loads(c_file.read_text(encoding="utf-8")))
+            else:
+                raise HTTPException(status_code=400, detail=f"Neither proof.json nor close.json found in {cdir}")
+        elif payload.get("demo") is False:
+            latest = LocalStore().load_latest_close(shop)
+            if latest:
+                if isinstance(latest.get("proof"), dict) and latest["proof"].get("claims"):
+                    proof_obj = latest["proof"]
+                elif isinstance(latest.get("close"), dict):
+                    proof_obj = build_close_proof(latest["close"])
+            if proof_obj is None:
+                raise HTTPException(status_code=404, detail=f"No persisted close found for shop {shop!r}")
+        else:
+            c_obj, fp = _resolve_close_and_proof_for_api(payload)
+            proof_obj = fp if fp is not None else build_close_proof(c_obj)
+
+        if list_claims:
+            claims = list_available_claims(proof_obj)
+            bump("close_verifies_total")
+            return {
+                "shop": proof_obj.get("shop", shop),
+                "date": proof_obj.get("date", ""),
+                "evidence_root": proof_obj.get("evidence_root", ""),
+                "claim_count": len(claims),
+                "claims": claims,
+            }
+
+        try:
+            disclosure = build_selective_disclosure(proof_obj, claim_id, recipient=recipient)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        bump("close_verifies_total")
+        if fmt == "html":
+            return HTMLResponse(
+                content=render_proof_certificate_html(disclosure),
+                media_type="text/html; charset=utf-8",
+            )
+        return disclosure
+
+    @app.get(
+        "/api/v1/seller/digest.html",
+        tags=["Seller OS"],
+        response_class=HTMLResponse,
+        summary="MORNING BRIEF HTML DIGEST (GET): zero-CDN printable HTML brief with inline SVG charts & Tax Vault ($0)",
+    )
+    async def seller_digest_html_get(
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        locale: str = "en",
+        sales_tax_rate_pct: float = 0.0,
+        income_tax_rate_pct: float = 25.0,
+        cash_on_hand_usd: float | None = None,
+    ) -> HTMLResponse:
+        from ..packs.action_checklist import ActionChecklist
+        from ..packs.digest_html import render_morning_brief_html
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        close_obj, proof_obj = _resolve_close_and_proof_for_api(
+            {"demo": demo, "seed": seed, "shop": shop, "locale": locale}
+        )
+        tax_res = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax_rate_pct,
+            income_tax_rate_pct=income_tax_rate_pct,
+            cash_on_hand_usd=cash_on_hand_usd,
+        )
+        ck = ActionChecklist().list_items(shop)
+        html_str = render_morning_brief_html(
+            close_obj,
+            tax_reserve=tax_res,
+            checklist=ck if ck.get("items") else None,
+            proof=proof_obj,
+        )
+        bump("closes_total")
+        return HTMLResponse(content=html_str, media_type="text/html; charset=utf-8")
+
+    @app.post(
+        "/api/v1/seller/digest.html",
+        tags=["Seller OS"],
+        response_class=HTMLResponse,
+        summary="MORNING BRIEF HTML DIGEST (POST): zero-CDN printable HTML brief from close/folder/demo ($0)",
+    )
+    async def seller_digest_html_post(payload: dict = Body(default_factory=dict)) -> HTMLResponse:  # noqa: B008
+        from ..packs.action_checklist import ActionChecklist
+        from ..packs.digest_html import render_morning_brief_html
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        close_obj, proof_obj = _resolve_close_and_proof_for_api(payload)
+        shop = str(payload.get("shop") or close_obj.get("shop") or "our shop")
+        cash_raw = payload.get("cash_on_hand_usd")
+        cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+        tax_res = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=float(payload.get("sales_tax_rate_pct", 0.0) or 0.0),
+            income_tax_rate_pct=float(
+                payload.get("income_tax_rate_pct", 25.0)
+                if payload.get("income_tax_rate_pct") is not None
+                else 25.0
+            ),
+            cash_on_hand_usd=cash_val,
+            upcoming_bills_usd=float(payload.get("upcoming_bills_usd", 0.0) or 0.0),
+            period_days=int(payload.get("period_days", 7) or 7),
+        )
+        ck = ActionChecklist().list_items(shop)
+        html_str = render_morning_brief_html(
+            close_obj,
+            tax_reserve=tax_res,
+            checklist=ck if ck.get("items") else None,
+            proof=proof_obj,
+        )
+        bump("closes_total")
+        return HTMLResponse(content=html_str, media_type="text/html; charset=utf-8")
+
+    @app.post(
+        "/api/v1/seller/tax-reserve",
+        tags=["Seller OS"],
+        summary="TAX & CASH RESERVE VAULT: deterministic sales/income tax escrow, restock reserve & Safe-to-Spend ($0)",
+    )
+    async def seller_tax_reserve(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        cash_raw = payload.get("cash_on_hand_usd")
+        cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+        res = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=float(payload.get("sales_tax_rate_pct", 0.0) or 0.0),
+            income_tax_rate_pct=float(
+                payload.get("income_tax_rate_pct", 25.0)
+                if payload.get("income_tax_rate_pct") is not None
+                else 25.0
+            ),
+            cash_on_hand_usd=cash_val,
+            upcoming_bills_usd=float(payload.get("upcoming_bills_usd", 0.0) or 0.0),
+            period_days=int(payload.get("period_days", 7) or 7),
+        )
+        bump("closes_total")
+        return res
+
+    @app.get(
+        "/api/v1/seller/checklist",
+        tags=["Seller OS"],
+        summary="ACTION CHECKLIST (GET): list persistent per-shop Done-List items & progress ($0)",
+    )
+    async def seller_checklist_get(
+        shop: str = Query(default="our shop"),
+        status: str | None = Query(default=None),
+    ) -> dict:
+        from ..packs.action_checklist import ActionChecklist
+
+        return ActionChecklist().list_items(shop, status=status)
+
+    @app.post(
+        "/api/v1/seller/checklist",
+        tags=["Seller OS"],
+        summary="ACTION CHECKLIST (POST): list, sync_from_close, mark_done, mark_open, or clear persistent items ($0)",
+    )
+    async def seller_checklist_post(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        from ..packs.action_checklist import ActionChecklist
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        action = str(payload.get("action") or "list").strip().lower()
+        shop = str(payload.get("shop") or "our shop")
+        ck = ActionChecklist()
+
+        if action == "list":
+            status = payload.get("status")
+            return ck.list_items(shop, status=str(status) if status else None)
+        if action == "sync_from_close":
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+            tax_res = compute_tax_cash_reserve(close_obj)
+            bump("closes_total")
+            return ck.sync_from_close(shop, close_obj, tax_reserve=tax_res)
+        if action == "mark_done":
+            item_id = str(payload.get("item_id") or "").strip()
+            if not item_id:
+                raise HTTPException(status_code=400, detail="item_id is required for mark_done")
+            try:
+                return ck.mark_done(shop, item_id, note=str(payload.get("note") or ""))
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if action == "mark_open":
+            item_id = str(payload.get("item_id") or "").strip()
+            if not item_id:
+                raise HTTPException(status_code=400, detail="item_id is required for mark_open")
+            try:
+                return ck.mark_open(shop, item_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if action == "clear":
+            return ck.clear(shop)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported action {action!r}. Use list|sync_from_close|mark_done|mark_open|clear.",
+        )
+
+    @app.post(
         "/api/v1/seller/simulate",
         tags=["Seller OS"],
         summary="WHAT-IF SIMULATOR: counterfactual profit recovery & cash-constrained reorder optimizer ($0)",
     )
-    async def seller_simulate(payload: dict = Body(default_factory=dict)) -> dict:
+    async def seller_simulate(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
         """Deterministic counterfactual simulation over demo, folder, or supplied close bundle."""
         from ..packs.seller_close import build_daily_close
         from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
@@ -322,14 +642,7 @@ def setup_ops_routes(app: FastAPI) -> None:
                     })
             close_obj = provided_close
         elif folder:
-            try:
-                from ..infra.security import resolve_seller_folder as _resolve
-            except ImportError:
-                from omni_one.infra.security import resolve_seller_folder as _resolve  # type: ignore
-            try:
-                p = _resolve(str(folder))
-            except ValueError as e:
-                raise HTTPException(status_code=400, detail=str(e))
+            p = _resolve_folder_or_400(str(folder))
             events, _ = ingest_seller_folder(p)
             close_obj = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
         else:
@@ -363,6 +676,7 @@ def setup_ops_routes(app: FastAPI) -> None:
         limit: int = Query(default=30, ge=1, le=365),
     ) -> dict:
         from ..packs.close_memory import CloseMemory
+
         return CloseMemory().get_history(shop=shop, limit=limit)
 
     @app.get("/api/v1/seller/close.csv", tags=["Seller OS"], summary="DAILY CLOSE as CSV (accountant-ready)")
@@ -370,6 +684,7 @@ def setup_ops_routes(app: FastAPI) -> None:
         from ..packs.seller_close import build_daily_close, close_to_csv
         from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
         from ..packs.seller_scenarios import run_all_scenarios
+
         with tempfile.TemporaryDirectory() as tmp:
             d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
             events, _ = ingest_seller_folder(d)
@@ -386,6 +701,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/pipeline/close", tags=["Ops"], summary="PIPELINE CLOSE: evidence + cost + verdict ($0)")
     async def pipeline_close(payload: dict) -> dict:
         from ..packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
+
         c = build_pipeline_close(DEMO_RECORDS(int(payload.get("seed", 42))))
         bump("pipeline_closes_total")
         return c
@@ -394,6 +710,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     async def vision_close(payload: dict) -> dict:
         """Demo bundle (no upload). For uploads use POST /api/v1/vision/analyze."""
         from ..packs.vision_close import build_vision_close, make_demo_image
+
         c = build_vision_close(make_demo_image("receipt"), filename="demo_receipt.png")
         bump("vision_closes_total")
         return c
@@ -402,6 +719,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     async def micro_close(payload: dict) -> dict:
         from ..packs._labs.micro_biz import build_briefing, ingest_folder, make_demo_folder
         from ..packs.micro_close import build_micro_close
+
         seed = int(payload.get("seed", 42))
         with tempfile.TemporaryDirectory() as tmp:
             d = make_demo_folder(Path(tmp) / "m", seed=seed)
@@ -417,6 +735,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/revenue/close", tags=["Verticals"], summary="REVOPS CLOSE: pipeline review ($0)")
     async def revenue_close(payload: dict) -> dict:
         from ..packs.revops_close import build_revops_close
+
         c = build_revops_close(None, n=int(payload.get("n", 20)), seed=int(payload.get("seed", 42)))
         bump("revops_closes_total")
         return c
@@ -426,6 +745,7 @@ def setup_ops_routes(app: FastAPI) -> None:
         from ..packs.ops_close import build_ops_close
         from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
         from ..packs.seller_scenarios import run_all_scenarios
+
         seed = int(payload.get("seed", 42))
         with tempfile.TemporaryDirectory() as tmp:
             d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
@@ -440,6 +760,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/returns/close", tags=["Verticals"], summary="RETURNS CLOSE: refund leaks + restock ($0)")
     async def returns_close(payload: dict) -> dict:
         from ..packs.returns_close import DEMO_RETURNS, build_returns_close
+
         c = build_returns_close(DEMO_RETURNS(int(payload.get("seed", 42))))
         bump("returns_closes_total")
         return c
@@ -447,6 +768,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/cashflow/close", tags=["Verticals"], summary="CASHFLOW CLOSE: payouts + runway ($0)")
     async def cashflow_close(payload: dict) -> dict:
         from ..packs.cashflow_close import build_cashflow_close
+
         c = build_cashflow_close(None, None, seed=int(payload.get("seed", 42)))
         bump("cashflow_closes_total")
         return c
@@ -454,6 +776,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/reputation/close", tags=["Verticals"], summary="REPUTATION CLOSE: reply queue ($0)")
     async def reputation_close(payload: dict) -> dict:
         from ..packs.reputation_close import DEMO_REVIEWS, build_reputation_close
+
         c = build_reputation_close(
             DEMO_REVIEWS(int(payload.get("seed", 42))),
             seed=int(payload.get("seed", 42)),
@@ -465,6 +788,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/forecast/close", tags=["Verticals"], summary="FORECAST CLOSE: stockouts + PO ($0)")
     async def forecast_close(payload: dict) -> dict:
         from ..packs.forecast_close import DEMO_SKUS, build_forecast_close
+
         c = build_forecast_close(DEMO_SKUS(int(payload.get("seed", 42))), seed=int(payload.get("seed", 42)))
         bump("forecast_closes_total")
         return c
@@ -472,6 +796,7 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/rollup/close", tags=["Verticals"], summary="ROLLUP CLOSE: portfolio ranking ($0)")
     async def rollup_close(payload: dict) -> dict:
         from ..packs.rollup_close import DEMO_SHOPS, build_rollup_close
+
         c = build_rollup_close(DEMO_SHOPS(int(payload.get("seed", 42))), seed=int(payload.get("seed", 42)))
         bump("rollup_closes_total")
         return c
@@ -479,12 +804,15 @@ def setup_ops_routes(app: FastAPI) -> None:
     @app.post("/api/v1/auto/close", tags=["Ops"], summary="AUTO: sniff folder -> run the right closes ($0)")
     async def auto_close(payload: dict) -> dict:
         from ..packs.auto_close import run_auto
+
         folder = payload.get("folder")
-        s = run_auto(
-            folder, out=tempfile.mkdtemp(prefix="omni-auto-"),
-            seed=int(payload.get("seed", 42)),
-            shop=str(payload.get("shop", "our shop")),
-            deep=bool(payload.get("deep", False)),
-        )
+        with tempfile.TemporaryDirectory(prefix="omni-auto-") as tmp:
+            s = run_auto(
+                folder,
+                out=tmp,
+                seed=int(payload.get("seed", 42)),
+                shop=str(payload.get("shop", "our shop")),
+                deep=bool(payload.get("deep", False)),
+            )
         bump("auto_runs_total")
         return s
