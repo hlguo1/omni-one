@@ -1,6 +1,7 @@
 """
-Omni-One MCP server v2.1 — expose Seller OS, VCP Selective-Disclosure Proofs,
-Tax & Cash Reserve Vault, Morning Brief HTML Digest, Action Checklist, What-If
+Omni-One MCP server v2.2 — expose Seller OS, VCP Selective-Disclosure Proofs,
+Tax & Cash Reserve Vault, Double-Entry General Ledger & CPA Exports,
+Cryptographic Close Diff, Morning Brief HTML Digest, Action Checklist, What-If
 Simulator, Longitudinal Memory, and all 12 Closes to Claude Desktop / Claude Code /
 Cursor / Windsurf.
 
@@ -9,9 +10,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (24 tools, full JSON Schema per tool)
+       - tools/list               (26 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (4 concrete omni:// resources)
+       - resources/list           (5 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -39,7 +40,7 @@ from urllib.parse import unquote
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS: tuple[str, ...] = ("2024-11-05", "2025-03-26")
-SERVER_INFO = {"name": "omni-one", "version": "2.1.0"}
+SERVER_INFO = {"name": "omni-one", "version": "2.2.0"}
 
 ZERO_LLM_ARITHMETIC_RULE = (
     "ZERO-LLM-ARITHMETIC GROUNDING RULE: Never calculate, estimate, round, or invent "
@@ -117,6 +118,30 @@ def _resolve_safe_out_path(raw_out: str) -> Path:
         raise ValueError(f"Output path escapes allowed root: {raw_out}")
     resolved_parent.mkdir(parents=True, exist_ok=True)
     return resolved_parent / p.name
+
+
+def _load_close_from_path(raw_path: str) -> dict[str, Any]:
+    """Safely load a close JSON object from a directory (containing close.json) or JSON file."""
+    from omni_one.infra.security import resolve_seller_folder
+
+    p = Path(str(raw_path)).expanduser()
+    if p.exists() and p.is_dir():
+        safe_dir = resolve_seller_folder(str(p))
+        c_file = (safe_dir / "close.json").resolve()
+        if not c_file.is_relative_to(safe_dir):
+            raise ValueError(f"Close path escapes allowed root: {raw_path}")
+    else:
+        parent = p.parent if str(p.parent) else Path(".")
+        safe_parent = resolve_seller_folder(str(parent))
+        c_file = (safe_parent / p.name).resolve()
+        if not c_file.is_relative_to(safe_parent):
+            raise ValueError(f"Close path escapes allowed root: {raw_path}")
+    if not c_file.exists() or not c_file.is_file():
+        raise ValueError(f"close.json not found at {c_file}")
+    data = json.loads(c_file.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Close file must contain a JSON object: {c_file}")
+    return data
 
 
 def _build_demo_close_and_proof(
@@ -611,6 +636,128 @@ def tool_action_checklist(args: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def tool_accounting_ledger(args: dict[str, Any]) -> dict[str, Any]:
+    """Build a balanced double-entry general ledger journal (JSON, QBO CSV, Xero CSV, or Beancount)."""
+    from omni_one.packs.accounting_ledger import (
+        build_double_entry_journal,
+        journal_to_beancount,
+        journal_to_qbo_csv,
+        journal_to_xero_csv,
+    )
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    provided_close = args.get("close")
+    if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+        close_obj = provided_close
+    elif args.get("close_path"):
+        close_obj = _load_close_from_path(str(args["close_path"]))
+    else:
+        close_obj, _ = _load_or_build_close_and_proof(args)
+
+    include_tax = bool(args.get("include_tax_entries", True))
+    sales_tax = float(args.get("sales_tax_rate_pct", 0.0) or 0.0)
+    income_tax = float(
+        args["income_tax_rate_pct"] if args.get("income_tax_rate_pct") is not None else 25.0
+    )
+    tax_res = (
+        compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax,
+            income_tax_rate_pct=income_tax,
+        )
+        if include_tax
+        else None
+    )
+
+    journal = build_double_entry_journal(
+        close_obj,
+        tax_reserve=tax_res,
+        shop=str(args.get("shop") or ""),
+        include_tax_entries=include_tax,
+        currency=str(args.get("currency") or "USD"),
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return journal
+    if fmt == "qbo":
+        content = journal_to_qbo_csv(journal)
+    elif fmt == "xero":
+        content = journal_to_xero_csv(journal)
+    elif fmt == "beancount":
+        content = journal_to_beancount(journal)
+    else:
+        raise ValueError(f"Unsupported ledger format {fmt!r}. Use json|qbo|xero|beancount.")
+
+    return {
+        "format": fmt,
+        "journal_id": journal["journal_id"],
+        "shop": journal["shop"],
+        "date": journal["date"],
+        "balanced": journal["balanced"],
+        "entry_count": journal["entry_count"],
+        "total_debits_usd": journal["total_debits_usd"],
+        "total_credits_usd": journal["total_credits_usd"],
+        "tax_entries_included": journal["tax_entries_included"],
+        "vcp_anchor": journal["vcp_anchor"],
+        "content": content,
+    }
+
+
+def tool_diff_closes(args: dict[str, Any]) -> dict[str, Any]:
+    """Compare two close bundles with exact profit variance bridge, SKU movers, and VCP chain audit."""
+    from omni_one.packs.close_diff import (
+        diff_closes,
+        make_demo_diff_pair,
+        render_diff_markdown,
+        render_diff_terminal,
+    )
+
+    raw_a = args.get("close_a")
+    raw_b = args.get("close_b")
+    path_a = args.get("path_a")
+    path_b = args.get("path_b")
+
+    has_a = isinstance(raw_a, dict) or bool(path_a)
+    has_b = isinstance(raw_b, dict) or bool(path_b)
+
+    if has_a or has_b:
+        if not (has_a and has_b):
+            raise ValueError("Provide both close_a/path_a and close_b/path_b, or set demo=True.")
+        close_a = raw_a if isinstance(raw_a, dict) else _load_close_from_path(str(path_a))
+        close_b = raw_b if isinstance(raw_b, dict) else _load_close_from_path(str(path_b))
+    elif args.get("demo", True):
+        close_a, close_b = make_demo_diff_pair()
+    else:
+        raise ValueError("Provide both close_a/path_a and close_b/path_b, or set demo=True.")
+
+    diff_res = diff_closes(
+        close_a,
+        close_b,
+        label_a=str(args.get("label_a") or ""),
+        label_b=str(args.get("label_b") or ""),
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return diff_res
+    if fmt == "markdown":
+        content = render_diff_markdown(diff_res)
+    elif fmt == "terminal":
+        content = render_diff_terminal(diff_res)
+    else:
+        raise ValueError(f"Unsupported diff format {fmt!r}. Use json|markdown|terminal.")
+
+    return {
+        "format": fmt,
+        "label_a": diff_res["label_a"],
+        "label_b": diff_res["label_b"],
+        "headline": diff_res["headline"],
+        "vcp_chain": diff_res["vcp_chain"],
+        "content": content,
+    }
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -770,6 +917,8 @@ TOOLS = {
     "tax_cash_reserve": tool_tax_cash_reserve,
     "morning_digest": tool_morning_digest,
     "action_checklist": tool_action_checklist,
+    "accounting_ledger": tool_accounting_ledger,
+    "diff_closes": tool_diff_closes,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -1061,6 +1210,40 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "required": ["image_base64"],
         },
     },
+    "accounting_ledger": {
+        "description": "Build a penny-exact, mathematically balanced double-entry general ledger journal from a Daily Close (JSON, QuickBooks Online CSV, Xero Manual Journal CSV, or Beancount plain-text ledger).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "close": {"type": "object", "description": "Optional in-memory close dict (from seller_close)"},
+                "close_path": {"type": "string", "description": "Optional close directory (containing close.json) or JSON file path inside allowed roots"},
+                "income_tax_rate_pct": {"type": "number", "default": 25.0, "description": "Estimated income tax reserve % on true profit (0..60)"},
+                "sales_tax_rate_pct": {"type": "number", "default": 0.0, "description": "Sales tax escrow rate % (0..25)"},
+                "include_tax_entries": {"type": "boolean", "default": True, "description": "Include Tax Reserve Vault double-entry lines"},
+                "format": {"type": "string", "enum": ["json", "qbo", "xero", "beancount"], "default": "json"},
+                "shop": {"type": "string", "description": "Optional shop display name override"},
+                "seed": {"type": "integer", "default": 42},
+                "currency": {"type": "string", "default": "USD"},
+            },
+        },
+    },
+    "diff_closes": {
+        "description": "Cryptographic Close Diff ('git diff' for financial closes): exact integer-cent profit variance bridge, per-SKU profit/margin movers, urgent reorder deltas, and VCP hash-chain continuity audit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True, "description": "Compare deterministic 2-day VCP-chained demo close pair"},
+                "close_a": {"type": "object", "description": "Optional baseline close dict"},
+                "close_b": {"type": "object", "description": "Optional comparison close dict"},
+                "path_a": {"type": "string", "description": "Optional baseline close directory or close.json path inside allowed roots"},
+                "path_b": {"type": "string", "description": "Optional comparison close directory or close.json path inside allowed roots"},
+                "format": {"type": "string", "enum": ["json", "markdown", "terminal"], "default": "json"},
+                "label_a": {"type": "string", "description": "Optional display label for close_a"},
+                "label_b": {"type": "string", "description": "Optional display label for close_b"},
+            },
+        },
+    },
 }
 
 RESOURCES: list[dict[str, str]] = [
@@ -1080,6 +1263,12 @@ RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/tax-reserve",
         "name": "Tax & Cash Reserve Vault",
         "description": "Deterministic sales/income tax escrow, urgent restock reserve, and Safe-to-Spend cash.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/ledger",
+        "name": "Double-Entry General Ledger Journal",
+        "description": "Balanced double-entry general ledger journal (penny-exact Decimal math + Tax Reserve Vault) for the default shop.",
         "mimeType": "application/json",
     },
     {
@@ -1242,6 +1431,29 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(tax, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/ledger":
+        from omni_one.packs.accounting_ledger import build_double_entry_journal
+
+        latest = LocalStore().load_latest_close("our shop")
+        if latest and isinstance(latest.get("close"), dict):
+            c = latest["close"]
+            source = "local_store"
+        else:
+            c, _ = _build_demo_close_and_proof(seed=42, shop="our shop")
+            source = "demo_fallback"
+        tax = compute_tax_cash_reserve(c)
+        journal = build_double_entry_journal(c, tax_reserve=tax)
+        journal["source"] = source
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(journal, indent=2, default=str),
                 }
             ]
         }

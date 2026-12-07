@@ -278,7 +278,7 @@ class AdvancedScheduler:
         self.executor = ThreadPoolExecutor(max_workers=4)
         self.timezone = pytz.UTC
         self.running = False
-        self.scheduler_thread = None
+        self.scheduler_thread: threading.Thread | None = None
 
     def schedule_task(self, task: Task, schedule_time: datetime,
                      recurring: bool = False, interval: timedelta | None = None) -> str:
@@ -339,8 +339,9 @@ class AdvancedScheduler:
     def start(self):
         """Start the scheduler."""
         self.running = True
-        self.scheduler_thread = threading.Thread(target=self._scheduler_loop, daemon=True)
-        self.scheduler_thread.start()
+        thread = threading.Thread(target=self._scheduler_loop, daemon=True)
+        self.scheduler_thread = thread
+        thread.start()
         logger.info("Advanced scheduler started")
 
     def stop(self):

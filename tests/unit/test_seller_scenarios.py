@@ -1,13 +1,18 @@
 """12-scenario sharpness: triggers, idempotency, performance, grounding."""
+import contextlib
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder
-from omni_one.packs.seller_scenarios import run_all_scenarios, scenarios_to_workshop, SCENARIOS
-from omni_one.engine.ontology import Ontology, ObjectTypeDef, PropertyDef, ObjectInstance
+import tempfile
+import time
+
+from omni_one.engine.ontology import ObjectInstance, ObjectTypeDef, Ontology, PropertyDef
 from omni_one.engine.workshop import WorkshopApp
-import tempfile, time
+from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder
+from omni_one.packs.seller_scenarios import SCENARIOS, run_all_scenarios, scenarios_to_workshop
+
 
 def _demo_events():
     tmp = tempfile.mkdtemp()
@@ -47,18 +52,16 @@ def test_scenarios_to_workshop_grounded_idempotent():
         if prod and prod not in seen:
             seen.add(prod)
             sku = "".join(c if c.isalnum() else "" for c in prod)[:10] or f"P{len(seen)}"
-            try:
+            with contextlib.suppress(Exception):
                 onto.create_object(ObjectInstance(object_type="Product", primary_key=sku, properties={"sku": sku, "name": prod}))
-            except Exception:
-                pass
     if not seen:
         onto.create_object(ObjectInstance(object_type="Product", primary_key="G", properties={"sku": "G", "name": "General"}))
     app = WorkshopApp(onto, "t")
-    m1 = scenarios_to_workshop(scen, app)
+    scenarios_to_workshop(scen, app)
     n1 = len(app.decisions)
     assert n1 >= 3
     # Second run upserts (no duplicates)
-    m2 = scenarios_to_workshop(scen, app)
+    scenarios_to_workshop(scen, app)
     assert len(app.decisions) == n1
     # All grounded
     for d in app.decisions.values():

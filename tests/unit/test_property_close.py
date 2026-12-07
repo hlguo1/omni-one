@@ -186,8 +186,8 @@ def test_property_reorder_monotonic_in_velocity():
     """Higher 7d velocity (same on-hand) never lowers reorder_qty."""
     velocities = [1, 2, 4, 8, 16, 32]
     qtys = [_reorder_qty_for_velocity(v) for v in velocities]
-    for lo, hi in zip(qtys, qtys[1:]):
-        assert hi >= lo, f"monotonicity violated: {list(zip(velocities, qtys))}"
+    for lo, hi in zip(qtys, qtys[1:], strict=False):
+        assert hi >= lo, f"monotonicity violated: {list(zip(velocities, qtys, strict=True))}"
     # And all quantities are non-negative integers.
     for q in qtys:
         assert q >= 0 and q == int(q)

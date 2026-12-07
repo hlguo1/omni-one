@@ -29,7 +29,6 @@ from omni_one.packs.ops_close import (
     write_close_bundle,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fixtures (deterministic seller demo, seed=42)
 # ---------------------------------------------------------------------------

@@ -103,7 +103,7 @@ def test_unknown_headers_no_crash():
 
 
 def test_detect_all_payout_channels():
-    from omni_one.connectors import detect, CHANNELS
+    from omni_one.connectors import CHANNELS, detect
     assert detect(FIX / "stripe_basic.csv") == "stripe"
     assert detect(FIX / "paypal_basic.csv") == "paypal"
     assert detect(FIX / "square_basic.csv") == "square"

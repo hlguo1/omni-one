@@ -38,7 +38,6 @@ from pathlib import Path
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # Helpers (deterministic fixtures + verdict-shape tolerance)
 # ---------------------------------------------------------------------------
@@ -327,7 +326,7 @@ def test_close_to_csv_parses_and_roundtrips():
     rows = list(csv.DictReader(io.StringIO(text)))
     assert csv.DictReader(io.StringIO(text)).fieldnames == ["line_no", "text", "amount"]
     assert len(rows) == len(close["numbers"]) == 4
-    for row, hit in zip(rows, close["numbers"]):
+    for row, hit in zip(rows, close["numbers"], strict=True):
         assert int(row["line_no"]) == hit["line_no"]
         assert float(row["amount"]) == pytest.approx(hit["amount"])
         assert row["text"] in hit["text"] or hit["text"] in row["text"]

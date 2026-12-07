@@ -1,10 +1,13 @@
 """WAVE2-G engine matrix: analyze/synthesize/metrics/models/health/admin."""
 from __future__ import annotations
+
 import os
 import re
+
 os.environ.setdefault("SELLER_LLM", "mock")
 import pytest
 from fastapi.testclient import TestClient
+
 GOOD_RECORDS = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": "r1", "value": "hello world test message one for analysis"}, {"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": "r2", "value": "second message content here for analysis"}, {"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": "r3", "value": "third message content here for analysis"}]}
 @pytest.fixture(scope="module")
 def client():
@@ -31,7 +34,8 @@ def _counters(text):
     out = {}
     for line in text.splitlines():
         m = re.search(r'op="([^"]+)"\}\s+(\d+)', line)
-        if m: out[m.group(1)] = int(m.group(2))
+        if m:
+            out[m.group(1)] = int(m.group(2))
     return out
 def test_analyze_complete(analyze3):
     """Analyze 3 records: complete."""
@@ -391,7 +395,8 @@ def test_models_list(client):
     """GET /api/v1/models must list 3 models."""
     r = client.get("/api/v1/models")
     assert r.status_code == 200
-    d = r.json(); assert isinstance(d, list) and len(d) == 3
+    d = r.json()
+    assert isinstance(d, list) and len(d) == 3
     assert {m["name"] for m in d} == {"gemini-2.5-flash", "gemini-2-pro", "gpt-4o"}
 
 def test_models_entry_0(client):
@@ -447,7 +452,8 @@ def test_status_shape_tolerant(client):
     """GET /status: 200 healthy/degraded/unhealthy with dict-shaped components (HealthStatus bug fixed)."""
     r = client.get("/status")
     assert r.status_code == 200, r.text[:800]
-    d = r.json(); assert isinstance(d, dict)
+    d = r.json()
+    assert isinstance(d, dict)
     assert d.get("status") in ("healthy", "degraded", "unhealthy")
     assert "components" in d and "version" in d
     assert isinstance(d["components"], dict)
@@ -525,7 +531,8 @@ def test_admin_demo_key_ok(client):
     """Admin with demo-key (X-API-Key) non-prod must be 200."""
     r = client.get("/api/v1/admin/services", headers={"X-API-Key": "demo-key"})
     assert r.status_code == 200, r.text[:500]
-    d = r.json(); assert "total_services" in d and "services" in d
+    d = r.json()
+    assert "total_services" in d and "services" in d
 
 def test_admin_bearer_ok(client):
     """Bearer demo-key also accepted."""
@@ -584,7 +591,8 @@ def test_engine_extra_analyze_0(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_1(client):
@@ -592,7 +600,8 @@ def test_engine_extra_analyze_1(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_2(client):
@@ -600,7 +609,8 @@ def test_engine_extra_analyze_2(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_3(client):
@@ -608,7 +618,8 @@ def test_engine_extra_analyze_3(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_4(client):
@@ -616,7 +627,8 @@ def test_engine_extra_analyze_4(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_5(client):
@@ -624,7 +636,8 @@ def test_engine_extra_analyze_5(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_6(client):
@@ -632,7 +645,8 @@ def test_engine_extra_analyze_6(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_7(client):
@@ -640,7 +654,8 @@ def test_engine_extra_analyze_7(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_8(client):
@@ -648,7 +663,8 @@ def test_engine_extra_analyze_8(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_9(client):
@@ -656,7 +672,8 @@ def test_engine_extra_analyze_9(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_10(client):
@@ -664,7 +681,8 @@ def test_engine_extra_analyze_10(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_11(client):
@@ -672,7 +690,8 @@ def test_engine_extra_analyze_11(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_12(client):
@@ -680,7 +699,8 @@ def test_engine_extra_analyze_12(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_13(client):
@@ -688,7 +708,8 @@ def test_engine_extra_analyze_13(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_14(client):
@@ -696,7 +717,8 @@ def test_engine_extra_analyze_14(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_15(client):
@@ -704,7 +726,8 @@ def test_engine_extra_analyze_15(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_16(client):
@@ -712,7 +735,8 @@ def test_engine_extra_analyze_16(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_17(client):
@@ -720,7 +744,8 @@ def test_engine_extra_analyze_17(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_18(client):
@@ -728,7 +753,8 @@ def test_engine_extra_analyze_18(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_19(client):
@@ -736,7 +762,8 @@ def test_engine_extra_analyze_19(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_20(client):
@@ -744,7 +771,8 @@ def test_engine_extra_analyze_20(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_21(client):
@@ -752,7 +780,8 @@ def test_engine_extra_analyze_21(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_22(client):
@@ -760,7 +789,8 @@ def test_engine_extra_analyze_22(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_23(client):
@@ -768,7 +798,8 @@ def test_engine_extra_analyze_23(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_24(client):
@@ -776,7 +807,8 @@ def test_engine_extra_analyze_24(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_25(client):
@@ -784,7 +816,8 @@ def test_engine_extra_analyze_25(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_26(client):
@@ -792,7 +825,8 @@ def test_engine_extra_analyze_26(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_27(client):
@@ -800,7 +834,8 @@ def test_engine_extra_analyze_27(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_28(client):
@@ -808,7 +843,8 @@ def test_engine_extra_analyze_28(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_analyze_29(client):
@@ -816,147 +852,168 @@ def test_engine_extra_analyze_29(client):
     recs = {"records": [{"timestamp": "2024-01-01T00:00:00", "source": "api", "entity_id": f"e{j}", "value": f"message content number {j} for engine check"} for j in range(3)]}
     r = client.post("/api/v1/analyze", json=recs)
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["records_processed"] == 3
+    d = r.json()
+    assert d["records_processed"] == 3
     assert all(s["llm_bypassed"] for s in d["records_sample"])
 
 def test_engine_extra_synth_0(client):
     """Synth extra 0: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 0 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_1(client):
     """Synth extra 1: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 1 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_2(client):
     """Synth extra 2: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 2 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_3(client):
     """Synth extra 3: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 3 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_4(client):
     """Synth extra 4: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 4 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_5(client):
     """Synth extra 5: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 5 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_6(client):
     """Synth extra 6: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 6 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_7(client):
     """Synth extra 7: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 7 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_8(client):
     """Synth extra 8: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 8 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_9(client):
     """Synth extra 9: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 9 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_10(client):
     """Synth extra 10: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 10 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_11(client):
     """Synth extra 11: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 11 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_12(client):
     """Synth extra 12: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 12 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_13(client):
     """Synth extra 13: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 13 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_14(client):
     """Synth extra 14: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 14 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_15(client):
     """Synth extra 15: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 15 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_16(client):
     """Synth extra 16: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 16 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_17(client):
     """Synth extra 17: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 17 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_18(client):
     """Synth extra 18: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 18 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_synth_19(client):
     """Synth extra 19: valid query returns grounded response."""
     r = client.post("/api/v1/synthesize", json={"query": "engine check query number 19 about sales trends", "context": ["gmv 274"]})
     assert r.status_code == 200, r.text[:400]
-    d = r.json(); assert d["response"] and d["quality_score"] >= 0
+    d = r.json()
+    assert d["response"] and d["quality_score"] >= 0
     assert isinstance(d["citations"], list)
 
 def test_engine_extra_health_0(client):

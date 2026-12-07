@@ -671,3 +671,161 @@ class OmniOneClient:
                 "folder": str(folder) if folder else None,
             },
         )
+
+    # ---- v2.2 Ledger & Close Diff Engines (Local + HTTP Parity) ----
+
+    def accounting_ledger(
+        self,
+        demo: bool = True,
+        close: dict[str, Any] | None = None,
+        close_path: str | Path | None = None,
+        folder: str | Path | None = None,
+        seed: int = 42,
+        shop: str = "",
+        income_tax_rate_pct: float = 25.0,
+        sales_tax_rate_pct: float = 0.0,
+        include_tax_entries: bool = True,
+        currency: str = "USD",
+        format: str = "json",
+    ) -> dict[str, Any] | str:
+        """Build a balanced double-entry general ledger journal (JSON, QBO CSV, Xero CSV, or Beancount). Local or HTTP."""
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "qbo", "xero", "beancount"}:
+            raise ValueError(f"Unsupported ledger format {fmt!r}. Use json|qbo|xero|beancount.")
+
+        if self.is_local:
+            from omni_one.packs.accounting_ledger import (
+                build_double_entry_journal,
+                journal_to_beancount,
+                journal_to_qbo_csv,
+                journal_to_xero_csv,
+            )
+            from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+            if close is not None:
+                close_obj = close
+            elif close_path is not None:
+                p = Path(str(close_path)).expanduser()
+                c_file = p / "close.json" if p.is_dir() else p
+                close_obj = json.loads(c_file.read_text(encoding="utf-8"))
+            else:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=demo and folder is None,
+                    folder=folder,
+                    seed=seed,
+                    shop=shop or "our shop",
+                )
+
+            tax_res = (
+                compute_tax_cash_reserve(
+                    close_obj,
+                    sales_tax_rate_pct=sales_tax_rate_pct,
+                    income_tax_rate_pct=income_tax_rate_pct,
+                )
+                if include_tax_entries
+                else None
+            )
+            journal = build_double_entry_journal(
+                close_obj,
+                tax_reserve=tax_res,
+                shop=shop,
+                include_tax_entries=include_tax_entries,
+                currency=currency,
+            )
+            if fmt == "json":
+                return journal
+            if fmt == "qbo":
+                return journal_to_qbo_csv(journal)
+            if fmt == "xero":
+                return journal_to_xero_csv(journal)
+            return journal_to_beancount(journal)
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "income_tax_rate_pct": income_tax_rate_pct,
+            "sales_tax_rate_pct": sales_tax_rate_pct,
+            "include_tax_entries": include_tax_entries,
+            "currency": currency,
+            "format": fmt,
+        }
+        if shop:
+            payload["shop"] = shop
+        if close is not None:
+            payload["close"] = close
+        if close_path is not None:
+            payload["close_path"] = str(close_path)
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if fmt == "json":
+            return self._post("/api/v1/seller/ledger", payload)
+        return self._post_text("/api/v1/seller/ledger", payload)
+
+    def diff_closes(
+        self,
+        close_a: dict[str, Any] | None = None,
+        close_b: dict[str, Any] | None = None,
+        path_a: str | Path | None = None,
+        path_b: str | Path | None = None,
+        demo: bool = True,
+        label_a: str = "",
+        label_b: str = "",
+        format: str = "json",
+    ) -> dict[str, Any] | str:
+        """Compare two close bundles (JSON variance bridge, Markdown, or terminal diff). Local or HTTP."""
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported diff format {fmt!r}. Use json|markdown|terminal.")
+
+        if self.is_local:
+            from omni_one.packs.close_diff import (
+                diff_closes as _diff_closes,
+            )
+            from omni_one.packs.close_diff import (
+                make_demo_diff_pair,
+                render_diff_markdown,
+                render_diff_terminal,
+            )
+
+            def _load_local(raw: str | Path) -> dict[str, Any]:
+                p = Path(str(raw)).expanduser()
+                c_file = p / "close.json" if p.is_dir() else p
+                return json.loads(c_file.read_text(encoding="utf-8"))
+
+            has_a = close_a is not None or path_a is not None
+            has_b = close_b is not None or path_b is not None
+            if has_a or has_b:
+                if not (has_a and has_b):
+                    raise ValueError("Provide both close_a/path_a and close_b/path_b, or set demo=True.")
+                ca = close_a if close_a is not None else _load_local(path_a)  # type: ignore[arg-type]
+                cb = close_b if close_b is not None else _load_local(path_b)  # type: ignore[arg-type]
+            elif demo:
+                ca, cb = make_demo_diff_pair()
+            else:
+                raise ValueError("Provide both close_a/path_a and close_b/path_b, or set demo=True.")
+
+            res = _diff_closes(ca, cb, label_a=label_a, label_b=label_b)
+            if fmt == "json":
+                return res
+            if fmt == "markdown":
+                return render_diff_markdown(res)
+            return render_diff_terminal(res)
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "label_a": label_a,
+            "label_b": label_b,
+            "format": fmt,
+        }
+        if close_a is not None:
+            payload["close_a"] = close_a
+        if close_b is not None:
+            payload["close_b"] = close_b
+        if path_a is not None:
+            payload["path_a"] = str(path_a)
+        if path_b is not None:
+            payload["path_b"] = str(path_b)
+        if fmt == "json":
+            return self._post("/api/v1/seller/diff", payload)
+        return self._post_text("/api/v1/seller/diff", payload)
+

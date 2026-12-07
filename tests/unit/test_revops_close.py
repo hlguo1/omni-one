@@ -265,7 +265,10 @@ def test_expansion_usd_equals_sum_of_candidates_at_15pct():
 
 def test_revops_close_idempotent():
     from omni_one.packs.revops_close import (
-        build_revops_close, accounts_to_csv, plays_to_csv, calls_to_txt,
+        accounts_to_csv,
+        build_revops_close,
+        calls_to_txt,
+        plays_to_csv,
     )
     c1 = build_revops_close(n=20, seed=42, date_str="2026-10-11")
     c2 = build_revops_close(n=20, seed=42, date_str="2026-10-11")
@@ -312,7 +315,10 @@ def test_revops_close_seed_determinism_and_variance():
 
 def test_revops_close_bounds_n1_and_n200_no_crash():
     from omni_one.packs.revops_close import (
-        build_revops_close, accounts_to_csv, plays_to_csv, calls_to_txt,
+        accounts_to_csv,
+        build_revops_close,
+        calls_to_txt,
+        plays_to_csv,
     )
     # n=1: single-account book still yields headline + 3 calls + sheets.
     tiny = build_revops_close(n=1, seed=42)
@@ -394,7 +400,9 @@ def test_revops_close_bundle_writes_four_files():
 
 def test_revops_close_csvs_parse_with_exact_headers():
     from omni_one.packs.revops_close import (
-        build_revops_close, accounts_to_csv, plays_to_csv,
+        accounts_to_csv,
+        build_revops_close,
+        plays_to_csv,
     )
     c = build_revops_close(n=20, seed=42)
     # accounts.csv: exact header + one row per account, worst-first.

@@ -377,8 +377,10 @@ def _initialize_enterprise_services():
             logger.warning(f"ProactiveEngine init failed: {e}")
     # Data ingestion
     try:
-        ingestion = DataIngestionService()
-        service_registry.register_service("data_ingestion", ingestion)
+        rag_inst = service_registry.services.get("rag_engine", {}).get("instance")
+        if rag_inst is not None:
+            ingestion = DataIngestionService(rag_inst)
+            service_registry.register_service("data_ingestion", ingestion)
     except Exception as e:
         logger.warning(f"DataIngestion init failed: {e}")
     # Agent orchestrator and continuous learning (optional)

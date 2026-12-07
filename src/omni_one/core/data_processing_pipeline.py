@@ -73,12 +73,12 @@ def _load_layer_modules():
             return L1, IM, L2, L3, MR, SC
         except (ImportError, ValueError):
             from cache import SemanticCache as SC  # type: ignore
-            from layer_1_ingestion import IngestionMetrics as IM
+            from layer_1_ingestion import IngestionMetrics as _IM
             from layer_1_ingestion import Layer1Ingestion as L1  # type: ignore
             from layer_2_statistical import Layer2StatisticalProcessing as L2  # type: ignore
             from layer_3_ml_features import Layer3MLFeatures as L3  # type: ignore
             from model_router import ModelRouter as MR  # type: ignore
-            return L1, IM, L2, L3, MR, SC
+            return L1, _IM, L2, L3, MR, SC
 
 
 if TYPE_CHECKING:

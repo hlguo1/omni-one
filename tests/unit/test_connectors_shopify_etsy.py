@@ -120,7 +120,7 @@ def test_detect_filename_and_header():
 
 
 def test_header_aliases_20plus():
-    from omni_one.connectors import shopify, etsy
+    from omni_one.connectors import etsy, shopify
     assert len(shopify.HEADER_ALIASES) >= 20
     assert len(etsy.HEADER_ALIASES) >= 20
 

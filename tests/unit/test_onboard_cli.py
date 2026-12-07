@@ -168,13 +168,14 @@ def test_cli_checklist_and_done(tmp_path: Path):
 
 
 def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
-    """omni-one mcp inspect passes all checks; mcp install print & dry-run cursor work cleanly."""
+    """omni-one mcp inspect passes all 8 checks; mcp install print & dry-run cursor work cleanly."""
     env = _cli_env(tmp_path)
 
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
-    assert "MCP INSPECT PASS" in p_insp.stdout
-    assert "24 tools" in p_insp.stdout
+    assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
+    assert "26 tools" in p_insp.stdout
+    assert "5 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -190,3 +191,93 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     assert p_dry.returncode == 0, p_dry.stderr + p_dry.stdout
     assert "DRY-RUN" in p_dry.stdout
     assert not cfg_path.exists()
+
+
+def test_cli_ledger_demo_formats_and_out_dir(tmp_path: Path):
+    """omni-one ledger supports summary, qbo, xero, beancount, json, --no-tax, --out, and close dir."""
+    env = _cli_env(tmp_path)
+
+    # 1) Beancount output
+    p_bc = _run_cli(["ledger", "--demo", "--format", "beancount"], env)
+    assert p_bc.returncode == 0, p_bc.stderr + p_bc.stdout
+    assert "open Assets:MarketplaceClearing USD" in p_bc.stdout
+    assert "balanced: TRUE" in p_bc.stdout
+
+    # 2) QBO and Xero CSV outputs
+    p_qbo = _run_cli(["ledger", "--demo", "--format", "qbo"], env)
+    assert p_qbo.returncode == 0, p_qbo.stderr + p_qbo.stdout
+    assert "JournalNo,JournalDate,AccountName,Debits,Credits,Description,Name" in p_qbo.stdout
+
+    p_xero = _run_cli(["ledger", "--demo", "--format", "xero", "--sales-tax", "6.0"], env)
+    assert p_xero.returncode == 0, p_xero.stderr + p_xero.stdout
+    assert "*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount" in p_xero.stdout
+
+    # 3) JSON output with --no-tax
+    p_json = _run_cli(["ledger", "--demo", "--format", "json", "--no-tax"], env)
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    journal = json.loads(p_json.stdout)
+    assert journal["balanced"] is True
+    assert journal["tax_entries_included"] is False
+    assert journal["total_debits_cents"] == journal["total_credits_cents"] > 0
+
+    # 4) Summary output
+    p_sum = _run_cli(["ledger", "--demo"], env)
+    assert p_sum.returncode == 0, p_sum.stderr + p_sum.stdout
+    assert "BALANCED=True" in p_sum.stdout
+
+    # 5) Write all 4 files via --out
+    out_dir = tmp_path / "ledger_out"
+    p_out = _run_cli(["ledger", "--demo", "--income-tax", "25.0", "--out", str(out_dir)], env)
+    assert p_out.returncode == 0, p_out.stderr + p_out.stdout
+    for fname in ("ledger_journal.json", "qbo_journal.csv", "xero_journal.csv", "close.beancount"):
+        assert (out_dir / fname).exists(), f"missing {fname}"
+
+    # 6) Run ledger directly against a real close bundle directory
+    close_dir = tmp_path / "close_bundle"
+    p_close = _run_cli(["close", "--demo", "--out", str(close_dir)], env)
+    assert p_close.returncode == 0, p_close.stderr + p_close.stdout
+    p_from_dir = _run_cli(["ledger", str(close_dir), "--format", "json"], env)
+    assert p_from_dir.returncode == 0, p_from_dir.stderr + p_from_dir.stdout
+    j_from_dir = json.loads(p_from_dir.stdout)
+    assert j_from_dir["balanced"] is True
+    assert j_from_dir["tax_entries_included"] is True
+
+
+def test_cli_diff_demo_and_files(tmp_path: Path):
+    """omni-one diff supports --demo (terminal/markdown/json), --out, and explicit close file pairs."""
+    env = _cli_env(tmp_path)
+
+    p_term = _run_cli(["diff", "--demo"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "PROFIT VARIANCE BRIDGE" in p_term.stdout
+    assert "CHAIN_INTACT" in p_term.stdout
+
+    md_out = tmp_path / "diff_report.md"
+    p_md = _run_cli(["diff", "--demo", "--format", "markdown", "--out", str(md_out)], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert md_out.exists()
+    md_text = md_out.read_text(encoding="utf-8")
+    assert "## Omni-One Close Diff" in md_text
+    assert "CHAIN_INTACT" in md_text
+
+    p_json = _run_cli(["diff", "--demo", "--format", "json"], env)
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    diff_obj = json.loads(p_json.stdout)
+    assert diff_obj["vcp_chain"]["chain_intact"] is True
+    assert diff_obj["profit_bridge"]["bridge_residual_usd"] == 0.0
+
+    # Explicit two close.json files
+    from omni_one.packs.close_diff import make_demo_diff_pair
+
+    day1, day2 = make_demo_diff_pair()
+    f1 = tmp_path / "day1.json"
+    f2 = tmp_path / "day2.json"
+    f1.write_text(json.dumps(day1), encoding="utf-8")
+    f2.write_text(json.dumps(day2), encoding="utf-8")
+
+    p_pair = _run_cli(["diff", str(f1), str(f2), "--format", "json"], env)
+    assert p_pair.returncode == 0, p_pair.stderr + p_pair.stdout
+    pair_obj = json.loads(p_pair.stdout)
+    assert pair_obj["vcp_chain"]["chain_status"] == "CHAIN_INTACT"
+    assert pair_obj["profit_bridge"]["true_profit_delta_usd"] == diff_obj["profit_bridge"]["true_profit_delta_usd"]
+

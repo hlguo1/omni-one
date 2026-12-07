@@ -1,0 +1,27 @@
+# Architecture Decision Records (ADRs)
+
+This directory documents the foundational architectural decisions that govern Omni-One's correctness, cryptographic verifiability, zero-cost determinism, contract stability, and local multi-process concurrency.
+
+Each ADR follows the lightweight **Status / Context / Decision / Consequences / Verification** format and links directly to the source modules and automated test suites enforcing every invariant.
+
+## Decision Index
+
+| ID | Decision | Status | Core Modules |
+|---|---|---|---|
+| [ADR-0001](./0001-zero-llm-arithmetic.md) | **Zero-LLM Arithmetic & `$0.0` Default Budget Gate** | Accepted | `src/omni_one/core/cost_ledger.py`, `src/omni_one/core/data_processing_pipeline.py`, `src/omni_one/packs/seller_os.py`, `src/omni_one/mcp_server.py` |
+| [ADR-0002](./0002-pure-sidecar-contract-stability.md) | **Pure-Sidecar Isolation & Golden Contract Stability** | Accepted | `src/omni_one/packs/seller_close.py`, `src/omni_one/core/proof.py`, `src/omni_one/packs/tax_cash_reserve.py`, `src/omni_one/packs/digest_html.py`, `src/omni_one/packs/proof_card.py` |
+| [ADR-0003](./0003-vcp-v1-rfc6962-rfc8785-parity.md) | **VCP v1: RFC-6962 Merkle Trees, RFC-8785 JCS & Pure-JS FIPS 180-4 Parity** | Accepted | `src/omni_one/core/proof.py`, `src/omni_one/packs/proof_card.py`, `web/accountant/app.js` |
+| [ADR-0004](./0004-lock-free-atomic-snapshots.md) | **Lock-Free Atomic Snapshots & DuckDB Contention Isolation** | Accepted | `src/omni_one/infra/store.py`, `src/omni_one/packs/watcher.py`, `src/omni_one/packs/action_checklist.py`, `src/omni_one/packs/close_memory.py` |
+
+## Guiding Principles
+
+1. **Deterministic math before probabilistic prose.** Every dollar, margin, reorder quantity, tax reserve, and hash is computed in pure Python and grounded to a verbatim `[file:line]` citation before any model sees it (ADR-0001).
+2. **Additive evolution without silent drift.** New adoption capabilities ship as pure sidecar consumers so existing accounting digests, golden KPIs, and multi-language SDKs stay bit-for-bit stable (ADR-0002).
+3. **Offline, cross-runtime cryptographic verification.** A third party (accountant, lender, auditor) must be able to verify any close or single-claim disclosure offline in Python, browser Web Crypto, or a double-clicked `file://` HTML certificate with zero external network dependencies (ADR-0003).
+4. **Zero-drama local concurrency.** Background watchers, HTTP API servers, MCP stdio servers, and ad-hoc CLI commands must coexist safely on a laptop filesystem without DuckDB write locks or torn JSON reads (ADR-0004).
+
+## Adding a New ADR
+
+1. Create `docs/adr/NNNN-short-kebab-title.md` using the next sequential number.
+2. Include `Status`, `Context`, `Decision`, `Consequences`, and `Verification` sections referencing concrete files and tests.
+3. Add a row to the Decision Index table above.

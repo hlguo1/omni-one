@@ -19,15 +19,8 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from omni_one.packs.revenue_ops import generate_accounts, run_pack, to_json_dashboard
-from omni_one.core.eval_harness import MockModelRouter  # reuse if available
+from omni_one.packs.revenue_ops import generate_accounts, run_pack, to_json_dashboard  # noqa: E402
 
-# fallback mock if import fails
-try:
-    from omni_one.core.eval_harness import MockModelRouter as _MR
-    MockModelRouter = _MR
-except Exception:
-    pass
 
 def main():
     parser = argparse.ArgumentParser(description="Revenue Ops Pack Demo")

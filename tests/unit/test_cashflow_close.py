@@ -223,7 +223,10 @@ def test_cashflow_bundle_writes_four_files():
 
 def test_cashflow_csvs_parse_with_exact_headers():
     from omni_one.packs.cashflow_close import (
-        build_cashflow_close, close_to_csv, payouts_to_csv, write_close_bundle,
+        build_cashflow_close,
+        close_to_csv,
+        payouts_to_csv,
+        write_close_bundle,
     )
     c = build_cashflow_close(seed=42, date_str="2026-10-11")
     combo = list(csv.DictReader(io.StringIO(close_to_csv(c))))
@@ -244,7 +247,7 @@ def test_cashflow_csvs_parse_with_exact_headers():
 
 
 def test_cashflow_actions_txt_has_moves_and_schedule():
-    from omni_one.packs.cashflow_close import build_cashflow_close, actions_to_txt, write_close_bundle
+    from omni_one.packs.cashflow_close import actions_to_txt, build_cashflow_close, write_close_bundle
     c = build_cashflow_close(seed=42, date_str="2026-10-11")
     txt = actions_to_txt(c)
     assert "CASHFLOW CLOSE" in txt
@@ -286,7 +289,7 @@ def test_custom_payouts_and_payables():
 
 
 def test_empty_payouts_still_closes():
-    from omni_one.packs.cashflow_close import build_cashflow_close, close_to_csv, actions_to_txt
+    from omni_one.packs.cashflow_close import actions_to_txt, build_cashflow_close, close_to_csv
     c = build_cashflow_close(payouts=[], payables=[], cash_on_hand=1200.0, date_str="2026-10-11")
     assert c["kpis"]["net_total"] == 0.0
     assert c["kpis"]["arriving_7d"] == 0.0

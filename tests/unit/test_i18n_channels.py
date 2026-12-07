@@ -83,6 +83,7 @@ def test_normalize_dm_channel_shapes():
 
 def test_parse_review_row_fixtures():
     import json as _json
+
     from omni_one.i18n.channels import parse_review_row
 
     data = _json.loads((FIX_DIR / "reviews.json").read_text(encoding="utf-8"))

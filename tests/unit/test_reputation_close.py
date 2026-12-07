@@ -97,7 +97,7 @@ def test_complaint_themes_and_do_today():
 
 
 def test_determinism_modulo_date():
-    from omni_one.packs.reputation_close import build_reputation_close, DEMO_REVIEWS
+    from omni_one.packs.reputation_close import DEMO_REVIEWS, build_reputation_close
     reviews = DEMO_REVIEWS(seed=42)
     a = build_reputation_close(reviews, date_str="2026-10-11")
     b = build_reputation_close(reviews, date_str="2026-10-12")

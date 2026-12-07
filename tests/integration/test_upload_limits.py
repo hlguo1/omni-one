@@ -1,6 +1,7 @@
 """Upload + traversal guards: oversize/corrupt/traversal rejected, inbox allowed."""
 import tempfile
 from pathlib import Path
+
 import pytest
 
 
@@ -18,7 +19,6 @@ def test_upload_limits():
 
 
 def test_path_traversal_blocked(tmp_path=None):
-    import tempfile
     from omni_one.infra.security import resolve_seller_folder
     with tempfile.TemporaryDirectory() as tmp:
         inbox = Path(tmp) / "inbox"

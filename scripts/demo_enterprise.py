@@ -16,16 +16,15 @@ through cutting-edge proactive intelligence.
 """
 
 import asyncio
-import json
 import time
-from datetime import datetime
-from typing import Dict, List, Any
+
 import numpy as np
 
 # Import enterprise modules
 from src.omni_one.enterprise.ethical_ai import EthicalMonitor
-from src.omni_one.enterprise.quantum_optimizer import QuantumOptimizer
 from src.omni_one.enterprise.federated_learning import FederatedHub
+from src.omni_one.enterprise.quantum_optimizer import QuantumOptimizer
+
 
 class EnterpriseAIDemo:
     """Interactive demo showcasing Omni-One's enterprise AI capabilities."""

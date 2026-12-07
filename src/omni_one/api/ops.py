@@ -82,6 +82,31 @@ def _resolve_folder_or_400(folder: str) -> Path:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _load_close_from_path_for_api(raw_path: str) -> dict[str, Any]:
+    """Safely load a close JSON object from a directory (containing close.json) or JSON file."""
+    p = Path(str(raw_path)).expanduser()
+    if p.exists() and p.is_dir():
+        safe_dir = _resolve_folder_or_400(str(p))
+        c_file = (safe_dir / "close.json").resolve()
+        if not c_file.is_relative_to(safe_dir):
+            raise HTTPException(status_code=400, detail=f"Close path escapes allowed root: {raw_path}")
+    else:
+        parent = p.parent if str(p.parent) else Path(".")
+        safe_parent = _resolve_folder_or_400(str(parent))
+        c_file = (safe_parent / p.name).resolve()
+        if not c_file.is_relative_to(safe_parent):
+            raise HTTPException(status_code=400, detail=f"Close path escapes allowed root: {raw_path}")
+    if not c_file.exists() or not c_file.is_file():
+        raise HTTPException(status_code=400, detail=f"close.json not found at {c_file}")
+    try:
+        data = json.loads(c_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid close JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail=f"Close file must contain a JSON object: {c_file}")
+    return data
+
+
 def _resolve_close_and_proof_for_api(
     payload: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -203,6 +228,12 @@ def setup_ops_routes(app: FastAPI) -> None:
                 "persistent_action_checklist",
                 "folder_watcher_auto_close",
                 "mcp_resources_and_prompts",
+            ],
+            "v2_2_capabilities": [
+                "double_entry_general_ledger",
+                "cpa_exports_qbo_xero_beancount",
+                "cryptographic_close_diff",
+                "reproducible_benchmarks",
             ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
@@ -545,6 +576,130 @@ def setup_ops_routes(app: FastAPI) -> None:
         )
         bump("closes_total")
         return res
+
+    @app.post(
+        "/api/v1/seller/ledger",
+        tags=["Seller OS"],
+        summary="DOUBLE-ENTRY LEDGER: penny-exact balanced general ledger journal (JSON, QuickBooks CSV, Xero CSV, or Beancount) ($0)",
+    )
+    async def seller_ledger(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Build a balanced double-entry general ledger journal and CPA export from a close."""
+        from ..packs.accounting_ledger import (
+            build_double_entry_journal,
+            journal_to_beancount,
+            journal_to_qbo_csv,
+            journal_to_xero_csv,
+        )
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        provided_close = payload.get("close")
+        if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+            close_obj = provided_close
+        elif payload.get("close_path"):
+            close_obj = _load_close_from_path_for_api(str(payload["close_path"]))
+        else:
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+
+        include_tax = bool(payload.get("include_tax_entries", True))
+        sales_tax = float(payload.get("sales_tax_rate_pct", 0.0) or 0.0)
+        income_tax = float(
+            payload["income_tax_rate_pct"] if payload.get("income_tax_rate_pct") is not None else 25.0
+        )
+        tax_res = (
+            compute_tax_cash_reserve(
+                close_obj,
+                sales_tax_rate_pct=sales_tax,
+                income_tax_rate_pct=income_tax,
+            )
+            if include_tax
+            else None
+        )
+
+        journal = build_double_entry_journal(
+            close_obj,
+            tax_reserve=tax_res,
+            shop=str(payload.get("shop") or ""),
+            include_tax_entries=include_tax,
+            currency=str(payload.get("currency") or "USD"),
+        )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt == "json":
+            bump("closes_total")
+            return journal
+        if fmt == "qbo":
+            bump("closes_total")
+            return PlainTextResponse(content=journal_to_qbo_csv(journal))
+        if fmt == "xero":
+            bump("closes_total")
+            return PlainTextResponse(content=journal_to_xero_csv(journal))
+        if fmt == "beancount":
+            bump("closes_total")
+            return PlainTextResponse(content=journal_to_beancount(journal))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported ledger format {fmt!r}. Use json|qbo|xero|beancount.",
+        )
+
+    @app.post(
+        "/api/v1/seller/diff",
+        tags=["Seller OS"],
+        summary="CRYPTOGRAPHIC CLOSE DIFF: exact profit variance bridge, SKU movers, reorder deltas & VCP chain audit ($0)",
+    )
+    async def seller_diff(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Compare two close bundles (JSON variance bridge, Markdown, or terminal diff)."""
+        from ..packs.close_diff import (
+            diff_closes,
+            make_demo_diff_pair,
+            render_diff_markdown,
+            render_diff_terminal,
+        )
+
+        raw_a = payload.get("close_a")
+        raw_b = payload.get("close_b")
+        path_a = payload.get("path_a")
+        path_b = payload.get("path_b")
+
+        has_a = isinstance(raw_a, dict) or bool(path_a)
+        has_b = isinstance(raw_b, dict) or bool(path_b)
+
+        if has_a or has_b:
+            if not (has_a and has_b):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Provide both close_a/path_a and close_b/path_b, or set demo=true.",
+                )
+            close_a = raw_a if isinstance(raw_a, dict) else _load_close_from_path_for_api(str(path_a))
+            close_b = raw_b if isinstance(raw_b, dict) else _load_close_from_path_for_api(str(path_b))
+        elif payload.get("demo", True):
+            close_a, close_b = make_demo_diff_pair()
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide both close_a/path_a and close_b/path_b, or set demo=true.",
+            )
+
+        diff_res = diff_closes(
+            close_a,
+            close_b,
+            label_a=str(payload.get("label_a") or ""),
+            label_b=str(payload.get("label_b") or ""),
+        )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt == "json":
+            bump("closes_total")
+            return diff_res
+        if fmt == "markdown":
+            bump("closes_total")
+            return PlainTextResponse(content=render_diff_markdown(diff_res))
+        if fmt == "terminal":
+            bump("closes_total")
+            return PlainTextResponse(content=render_diff_terminal(diff_res))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported diff format {fmt!r}. Use json|markdown|terminal.",
+        )
 
     @app.get(
         "/api/v1/seller/checklist",

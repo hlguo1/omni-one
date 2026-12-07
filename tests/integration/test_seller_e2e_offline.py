@@ -1,13 +1,14 @@
 """Offline seller E2E: demo folder -> briefing KPIs, $0 mock, file:line cites. No network, no keys."""
 import os
+
 os.environ["SELLER_LLM"] = "mock"
 os.environ["SELLER_MAX_LLM_USD"] = "0.0"
-from pathlib import Path
 import tempfile
+from pathlib import Path
 
 
 def test_seller_e2e_offline():
-    from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
+    from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
     with tempfile.TemporaryDirectory() as tmp:
         demo = make_seller_demo_folder(Path(tmp) / "d", seed=42)
         events, report = ingest_seller_folder(demo)

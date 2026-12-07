@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.1 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * Omni-One v2.2 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
  * ============================================================================
  * Zero external JSON fetches needed: works seamlessly over https://, localhost,
  * and offline file:// with instant search and zero layout shift.
@@ -115,7 +115,7 @@
       id: "mcp",
       label: "Claude / Cursor MCP",
       time: "~30 seconds",
-      summary: "Attach all 24 tools, 6 live resources, and 4 zero-math prompts to your AI copilot with atomic config backups.",
+      summary: "Attach all 26 tools, 7 live resources, and 4 zero-math prompts to your AI copilot with atomic config backups.",
       steps: [
         {
           num: "01",
@@ -127,12 +127,12 @@
           num: "02",
           title: "Verify all 8 stdio protocol invariants",
           cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 24/24 tool schemas, 6 resources, and 4 prompts."
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 26/26 tool schemas, 7 resources (incl. omni://shop/ledger), and 4 prompts."
         },
         {
           num: "03",
           title: "Ask Claude grounded questions (zero LLM math)",
-          cmd: "\"Read omni://shop/tax-reserve and tell me how much is safe to draw today.\"",
+          cmd: "\"Read omni://shop/tax-reserve and omni://shop/ledger, then show my safe draw and balanced journal.\"",
           note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a dollar figure."
         }
       ]
@@ -223,7 +223,7 @@
     }
   };
 
-  /** 8 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  /** 10 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
   var DOCS_CHAPTERS = [
     {
       id: "quickstart",
@@ -339,30 +339,31 @@
       id: "mcp-copilot",
       num: "Doc 05",
       track: "Developer & AI",
-      title: "MCP v2.1 Copilot Guide (Claude · Cursor · Windsurf)",
+      title: "MCP v2.2 Copilot Guide (Claude · Cursor · Windsurf)",
       readTime: "4 min read",
       sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md",
-      summary: "24 schema-complete tools, 4 concrete Resources + 2 URI Templates, and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      summary: "26 schema-complete tools, 5 concrete Resources + 2 URI Templates (7 URIs), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
       diagram: "./assets/diagrams/03-mcp-architecture.svg",
-      diagramCaption: "MCP v2.1 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      diagramCaption: "MCP v2.2 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
       sections: [
         {
           heading: "Why Omni-One MCP never hallucinates numbers",
           body: "Every financial computation executes inside deterministic Python engines with stdout redirected to stderr during tool execution so JSON-RPC framing is never corrupted. Prompts explicitly instruct the host LLM to quote verified figures verbatim from tool/resource outputs and cite [file:line] provenance."
         },
         {
-          heading: "Protocol Negotiation & Live Resources",
+          heading: "Protocol Negotiation & Live Resources (7 URIs)",
           bullets: [
             "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
-            "Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/checklist, omni://vcp/spec",
-            "URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
-            "4 Grounded Prompts: morning_briefing, lender_proof_packet, cash_safety_check, weekly_cfo_review"
+            "26 Tools: adds accounting_ledger (balanced QBO/Xero/Beancount GL) and diff_closes (Profit Variance Bridge + VCP chain audit)",
+            "5 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/checklist, omni://vcp/spec",
+            "2 URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
+            "4 Grounded Prompts: morning_close_briefing, draft_customer_replies, draft_supplier_po, audit_and_prove_claim"
           ]
         }
       ],
-      codeTitle: "Install, inspect, and serve MCP v2.1",
+      codeTitle: "Install, inspect, and serve MCP v2.2",
       codeLang: "bash",
-      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the 8-check live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize, tools/list (24), resources/list (4), templates (2), prompts (4), tools/call\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize, tools/list (26), resources/list (5), templates (2), prompts (4), tools/call\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
     },
     {
       id: "architecture",
@@ -371,20 +372,20 @@
       title: "4-Layer Architecture & Pure-Sidecar Engineering",
       readTime: "5 min read",
       sourcePath: "docs/wiki/06-architecture-and-sidecars.md",
-      summary: "How 42,633 lines across 119 Python modules maintain 1,612 passing offline tests, multi-process safety, and zero regressions across releases.",
+      summary: "How 44.9k LOC across 121 typed Python modules (PEP 561 py.typed) maintain 1,640+ passing offline tests, 0 Ruff · 0 Mypy (check_untyped_defs), multi-process safety, and zero regressions across releases.",
       sections: [
         {
-          heading: "The Pure-Sidecar Rule",
-          body: "Every v2.1 capability — Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer — is engineered as a pure additive sidecar that consumes close.json without altering build_daily_close() or close_accounting_payload(). That guarantees zero drift in golden KPIs ($274.00 GMV → $169.09 True Profit) and zero breakage in generated Python & TypeScript SDKs."
+          heading: "The Pure-Sidecar Rule (ADR-0002)",
+          body: "Every v2.1–v2.2 capability — Double-Entry General Ledger, Cryptographic Close Diff, Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer — is engineered as a pure additive sidecar that consumes close.json without altering build_daily_close() or close_accounting_payload(). That guarantees zero drift in golden KPIs ($274.00 GMV → $169.09 True Profit) and zero breakage in generated Python & TypeScript SDKs."
         },
         {
-          heading: "Multi-Process Concurrency Without Lock Storms",
+          heading: "Multi-Process Concurrency Without Lock Storms (ADR-0004)",
           body: "When omni-one watch, omni-one serve, and Claude Desktop's MCP process run simultaneously, DuckDB file locks can contend. Omni-One combines exponential lock-retry backoff in infra/store.py with lock-free atomic rename JSON snapshots under data/latest/<slug>/ so MCP resources read in sub-millisecond time with zero lock errors."
         }
       ],
       codeTitle: "Verify the entire architecture contract in one command",
       codeLang: "bash",
-      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration sdks/gen/python/tests/ -q\npython3 sdks/gen/regen.py                    # -> REGEN PASS (OpenAPI + Py/TS parity)\npython3 evals/run.py --corpus evals/corpus   # -> 6/6 shops PASS (golden $169.09)\npython3 scripts/e2e_core_methodology.py      # -> Full VCP + close E2E PASS"
+      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration sdks/gen/python/tests/ -q\nmake lint && make typecheck                  # -> 0 ruff + 0 mypy --check-untyped-defs (121 modules)\npython3 sdks/gen/regen.py                    # -> REGEN PASS (OpenAPI + Py/TS parity)\npython3 evals/run.py --corpus evals/corpus   # -> 6/6 shops PASS (golden $169.09)"
     },
     {
       id: "cli-api-sdk",
@@ -393,13 +394,13 @@
       title: "CLI, REST OpenAPI & Python / TypeScript SDK Reference",
       readTime: "4 min read",
       sourcePath: "docs/wiki/07-cli-api-sdk-reference.md",
-      summary: "One consistent contract across CLI commands, 16 FastAPI close & sidecar routes, local/HTTP Python SDK, and TypeScript SDK.",
+      summary: "One consistent contract across CLI commands, 18 FastAPI close & sidecar routes, typed local/HTTP Python SDK (PEP 561 py.typed), and TypeScript SDK.",
       sections: [
         {
           heading: "Core Endpoints & SDK Parity",
           bullets: [
             "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
-            "4 v2.1 Sidecar Routes: POST /api/v1/seller/prove, GET|POST /api/v1/seller/digest.html, POST /api/v1/seller/tax-reserve, GET|POST /api/v1/seller/checklist",
+            "6 v2.1–v2.2 Pure-Sidecar Routes: POST /api/v1/seller/ledger, POST /api/v1/seller/diff, POST /api/v1/seller/prove, GET|POST /api/v1/seller/digest.html, POST /api/v1/seller/tax-reserve, GET|POST /api/v1/seller/checklist",
             "Analytics & Verification: POST /api/v1/seller/verify, POST /api/v1/seller/simulate, GET /api/v1/seller/history",
             "OmniOneClient switches transparently between zero-latency in-process execution and remote HTTP API"
           ]
@@ -407,7 +408,7 @@
       ],
       codeTitle: "Local vs. Remote Python SDK (identical signatures)",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\n# In-process offline mode (zero HTTP server required)\nlocal = OmniOneClient()\nproof = local.prove_claim(demo=True, claim_id=\"kpi:true_profit\")\nassert proof[\"verified\"] is True\n\n# Remote HTTP mode (identical API against self-hosted FastAPI)\nremote = OmniOneClient(base_url=\"http://localhost:5003\")\nhtml_brief = remote.morning_digest_html(demo=True)"
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline mode (zero HTTP server required)\nlocal = OmniOneClient.local()\nproof = local.prove_claim(demo=True, claim_id=\"kpi:true_profit\")\nassert proof[\"verified\"] is True\n\n# Balanced Double-Entry GL & Close Diff (local or remote HTTP)\nremote = OmniOneClient(base_url=\"http://localhost:5003\")\nhtml_brief = remote.morning_digest_html(demo=True)"
     },
     {
       id: "omnichannel",
@@ -434,6 +435,68 @@
       codeTitle: "Auto-sniff a mixed folder with zero flags",
       codeLang: "bash",
       code: "# Automatically sniffs every CSV, DM log, and invoice photo and selects the right closes\nomni-one auto --folder ./messy_exports --out ./auto_today\n# Emits AUTO.txt explaining exactly which parsers and close engines ran and why"
+    },
+    {
+      id: "ledger-diff",
+      num: "Doc 09",
+      track: "CPA & Lender",
+      title: "Double-Entry Accounting Ledger (QuickBooks / Xero / Beancount) & Close Diff",
+      readTime: "4 min read",
+      sourcePath: "src/omni_one/packs/accounting_ledger.py · close_diff.py",
+      summary: "Translate any sealed Daily Close into a penny-exact Decimal double-entry journal for QuickBooks Online, Xero, or Beancount — and run git-style Profit Variance Bridges across consecutive closes with VCP chain auditing.",
+      sections: [
+        {
+          heading: "Balanced Double-Entry General Ledger (Decimal Integer-Cent Exactness)",
+          body: "Implemented as a pure deterministic sidecar in src/omni_one/packs/accounting_ledger.py using exact decimal.Decimal integer-cent math (ROUND_HALF_UP), guaranteeing total_debits_cents == total_credits_cents mathematically on every input ($380.47 debits = $380.47 credits across 8 postings on the golden demo with Tax Reserve Vault). Uses a standardized 9-account Chart of Accounts (1010..5200), cites [close:kpis] and [tax_reserve:income_tax_reserve], anchors every transaction to VCP evidence_root and close_digest, and exports native QuickBooks Online CSV (qbo), Xero Manual Journal CSV (xero), and plain-text Beancount."
+        },
+        {
+          heading: "Cryptographic Close Diff — git diff for Financial Closes",
+          bullets: [
+            "Exact Decimal Profit Variance Bridge (bridge_residual_usd <= $0.01): decomposes day-over-day true profit (+$84.66, -172 bps on demo pair) into GMV (+$149.00), fees (-$7.44), outbound shipping (-$15.00), and COGS (-$41.90)",
+            "Per-SKU Profit & Margin Movers: ranks top_gainers (+Ceramic Mug +$64.21, +Tote Bag Handmade +$36.08) and top_decliners (-Knitted Scarf -$15.63) alongside added and removed SKUs",
+            "Operations & Reorders: tracks newly urgent reorders (Ceramic Mug), resolved reorders (Tote Bag Handmade), reply queue deltas (-1), and money leak deltas (+1)",
+            "VCP Cryptographic Chain Audit: verifies proof_a.chain_hash against proof_b.chain_prev to classify CHAIN_INTACT, CHAIN_BROKEN, or UNLINKED across CLI (omni-one diff), REST (POST /api/v1/seller/diff), and MCP (diff_closes)"
+          ]
+        }
+      ],
+      codeTitle: "Export balanced CPA journals & diff consecutive closes",
+      codeLang: "bash",
+      code: "# Export penny-exact balanced double-entry journal (qbo | xero | beancount | json | all)\nomni-one ledger --demo --format beancount\n# -> JE-20261207-21fba89c · Balanced: TRUE · Debits $380.47 == Credits $380.47\n\n# Diff two closes: Profit Variance Bridge + SKU movers + VCP CHAIN_INTACT audit\nomni-one diff --demo\n# -> 2026-10-10 -> 2026-10-11: Profit +$84.66 (-172 bps) · GMV +$149.00 · CHAIN_INTACT"
+    },
+    {
+      id: "benchmarks-adrs",
+      num: "Doc 10",
+      track: "Developer & AI",
+      title: "Reproducible Benchmarks & Architecture Decision Records (docs/adr/)",
+      readTime: "4 min read",
+      sourcePath: "docs/BENCHMARKS.md · docs/adr/README.md",
+      summary: "Verified offline wall-clock telemetry captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside four Accepted ADRs governing determinism, sidecar stability, VCP parity, and lock-free concurrency.",
+      sections: [
+        {
+          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py)",
+          bullets: [
+            "cold_import_ms: 16.05 ms median (p95 17.86 ms · 62.3 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
+            "omnichannel_ingest_rows_per_sec: 9,096 rows/sec (164.9 ms median) — 1,500 mixed Shopify + Etsy + Stripe CSV rows",
+            "daily_close_with_vcp_ms: 205.0 ms median (4.9 closes/sec) — seed-42 briefing, scenarios, SKU P&L, playbooks & VCP sealing",
+            "vcp_merkle_tree_500_claims_ms: 9.67 ms median (103.4 trees/sec) — 500 JCS leaf hashes + 9-level RFC-6962 SHA-256 tree",
+            "vcp_selective_disclosure_verify_per_sec: 923.1 roundtrips/sec (1.08 ms median) — prove_claim + verify_merkle_proof on depth-9 tree",
+            "morning_brief_html_ms: 0.636 ms median (1,571 renders/sec) — single-file 26,885-byte strict-CSP zero-CDN HTML with 3 inline SVGs"
+          ]
+        },
+        {
+          heading: "Four Accepted ADRs (docs/adr/) & Static Quality Gates",
+          bullets: [
+            "ADR-0001 — Zero-LLM Arithmetic & $0.0 Default Budget Gate (docs/adr/0001-zero-llm-arithmetic.md)",
+            "ADR-0002 — Pure-Sidecar Isolation & Golden Contract Stability (docs/adr/0002-pure-sidecar-contract-stability.md)",
+            "ADR-0003 — VCP v1: RFC-6962 Merkle Trees, RFC-8785 JCS & Pure-JS FIPS 180-4 Parity (docs/adr/0003-vcp-v1-rfc6962-rfc8785-parity.md)",
+            "ADR-0004 — Lock-Free Atomic Snapshots & DuckDB Contention Isolation (docs/adr/0004-lock-free-atomic-snapshots.md)",
+            "Static Gates: 0 ruff errors across src/tests/scripts/benchmarks · 0 mypy --check-untyped-defs across 121 modules · PEP 561 py.typed"
+          ]
+        }
+      ],
+      codeTitle: "Reproduce benchmarks & static quality gates locally",
+      codeLang: "bash",
+      code: "# Run full offline benchmark suite (18.14s on 2 vCPU) or fast CI smoke (~5s)\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs & benchmark smoke invariants\nmake lint && make typecheck\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py -q"
     }
   ];
 
@@ -469,11 +532,11 @@
     {
       id: "mcp",
       file: "src/omni_one/mcp_server.py",
-      lines: "MCP v2.1 Stdio Guard",
+      lines: "MCP v2.2 Stdio Guard",
       badge: "Zero LLM Math · Stdout Isolated",
       title: "JSON-RPC Stdout Isolation & Grounded Resources",
-      why: "A stray print() from any parser would corrupt MCP stdio framing. Tool dispatch redirects stdout to stderr during execution, preserves po_draft so verify_close never breaks, and serves sub-millisecond snapshots from omni://shop/latest.",
-      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Grounded MCP v2.1 Resource URI Dispatcher\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",         \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute totals, margins, or tax transfers inside the LLM."
+      why: "A stray print() from any parser would corrupt MCP stdio framing. Tool dispatch redirects stdout to stderr during execution, preserves po_draft so verify_close never breaks, and serves sub-millisecond snapshots from omni://shop/latest and omni://shop/ledger.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Grounded MCP v2.2 Resource URI Dispatcher (5 concrete + 2 templates)\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",         \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute totals, margins, or tax transfers inside the LLM."
     }
   ];
 
@@ -487,7 +550,9 @@
     { name: "verify_close", cat: "proof", desc: "Verify inputs_root, evidence_root & hash chain" },
     { name: "prove_claim", cat: "proof", desc: "Export O(log N) zero-PII selective disclosure" },
     { name: "close_history", cat: "proof", desc: "Longitudinal shop close chain & verification" },
+    { name: "diff_closes", cat: "proof", desc: "Profit Variance Bridge, SKU movers & VCP chain audit" },
     { name: "tax_cash_reserve", cat: "sidecar", desc: "Safe-to-Spend cash, tax vault & IRS due date" },
+    { name: "accounting_ledger", cat: "sidecar", desc: "Balanced double-entry GL for QuickBooks, Xero & Beancount" },
     { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
     { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
     { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },

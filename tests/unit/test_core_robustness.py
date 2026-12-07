@@ -1,14 +1,15 @@
 """Core robustness: Layer1 timestamps, dedup, Layer2 buckets, Layer3 sentiment, pipeline parity."""
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+
 CORE_DIR = Path(__file__).resolve().parents[2] / "src" / "omni_one" / "core"
 sys.path.insert(0, str(CORE_DIR))
 
-from layer_1_ingestion import Layer1Ingestion
-from layer_2_statistical import Layer2StatisticalProcessing
-from layer_3_ml_features import Layer3MLFeatures
-from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage
+from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # noqa: E402
+from layer_1_ingestion import Layer1Ingestion  # noqa: E402
+from layer_2_statistical import Layer2StatisticalProcessing  # noqa: E402
+from layer_3_ml_features import Layer3MLFeatures  # noqa: E402
 
 
 def rec(ts, source="salesforce", entity="a1", value=100):

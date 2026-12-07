@@ -263,7 +263,10 @@ def test_free_true_and_citations_complete():
 
 def test_empty_records_no_crash():
     from omni_one.packs.returns_close import (
-        build_returns_close, close_to_csv, returns_to_csv, drafts_to_txt,
+        build_returns_close,
+        close_to_csv,
+        drafts_to_txt,
+        returns_to_csv,
     )
 
     c = build_returns_close(records=[], date_str=GOLDEN_DATE)

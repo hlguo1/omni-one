@@ -18,6 +18,7 @@ instead of trying to run 1000 LLM calls (which would take 500-2000 seconds).
 import logging
 import sys
 from datetime import datetime, timedelta
+from typing import Any
 
 # Add source to path
 sys.path.insert(0, '/Users/guohaolin/Desktop/omni-one/src/omni_one/core')
@@ -301,7 +302,7 @@ def demo_full_pipeline():
     print("SAMPLE RECORDS BY PROCESSING STAGE")
     print("-"*70)
 
-    stage_samples = {}
+    stage_samples: dict[str, list[Any]] = {}
     for result in results:
         stage = result.processing_stage.value
         if stage not in stage_samples:

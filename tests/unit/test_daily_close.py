@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def _demo_events(seed=42):
-    from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder
+    from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder
     tmp = Path(tempfile.mkdtemp())
     d = make_seller_demo_folder(tmp / "d", seed=seed)
     events, _ = ingest_seller_folder(d)
@@ -12,9 +12,9 @@ def _demo_events(seed=42):
 
 
 def test_close_golden_kpis_and_headline():
+    from omni_one.packs.seller_close import build_daily_close
     from omni_one.packs.seller_os import build_seller_briefing
     from omni_one.packs.seller_scenarios import run_all_scenarios
-    from omni_one.packs.seller_close import build_daily_close
     events = _demo_events()
     b = build_seller_briefing(events)
     scen = run_all_scenarios(events)
@@ -31,9 +31,9 @@ def test_close_golden_kpis_and_headline():
 
 
 def test_close_reply_queue_has_copy_paste_drafts():
+    from omni_one.packs.seller_close import build_daily_close
     from omni_one.packs.seller_os import build_seller_briefing
     from omni_one.packs.seller_scenarios import run_all_scenarios
-    from omni_one.packs.seller_close import build_daily_close
     events = _demo_events()
     c = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events))
     assert len(c["reply_queue"]) >= 2
@@ -46,9 +46,9 @@ def test_close_reply_queue_has_copy_paste_drafts():
 
 
 def test_close_exports_and_idempotent():
+    from omni_one.packs.seller_close import build_daily_close, close_to_csv, reorder_to_csv, replies_to_txt
     from omni_one.packs.seller_os import build_seller_briefing
     from omni_one.packs.seller_scenarios import run_all_scenarios
-    from omni_one.packs.seller_close import build_daily_close, close_to_csv, reorder_to_csv, replies_to_txt
     events = _demo_events()
     c1 = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events))
     c2 = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events))
@@ -62,6 +62,7 @@ def test_close_exports_and_idempotent():
 
 def test_cli_close_and_sdk_close_and_api_close():
     from typer.testing import CliRunner
+
     from omni_one.cli import app
     r = CliRunner().invoke(app, ["close", "--demo", "--out", tempfile.mkdtemp()])
     assert r.exit_code == 0, r.output
@@ -70,9 +71,9 @@ def test_cli_close_and_sdk_close_and_api_close():
     c = OmniOneClient.local().close(demo=True)
     assert c["kpis"]["orders"] == 8
     # API (in-process, no server)
-    import asyncio
-    from omni_one.api.fastapi_app import create_omni_one_app
     from fastapi.testclient import TestClient
+
+    from omni_one.api.fastapi_app import create_omni_one_app
     tc = TestClient(create_omni_one_app())
     resp = tc.post("/api/v1/seller/close", json={"demo": True})
     assert resp.status_code == 200, resp.text

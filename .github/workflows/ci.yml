@@ -37,7 +37,7 @@ jobs:
           pip install -e ".[dev]"
       - name: Lint & Typecheck (strict blocking ruff + mypy)
         run: |
-          ruff check src
+          ruff check src tests scripts benchmarks
           mypy src/omni_one
           PYTHONPATH=src python3 -W error::UserWarning -c "import time; t0=time.perf_counter(); import omni_one; dt=time.perf_counter()-t0; print(f'cold import: {dt:.4f}s'); assert dt < 0.25"
       - name: Byte-compile
@@ -70,8 +70,8 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 24, t['mcp']
-          assert t['mcp']['resources'] == 6 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 26, t['mcp']
+          assert t['mcp']['resources'] == 7 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -82,7 +82,11 @@ jobs:
           assert tax.status_code == 200 and tax.json()['total_tax_reserve_usd'] > 0, tax.text[:300]
           prv = client.post('/api/v1/seller/prove', json={'demo': True, 'claim_id': 'kpi:true_profit'})
           assert prv.status_code == 200 and prv.json()['verified'] is True, prv.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v2.1 verify/simulate/history/tax-reserve/prove 200, tools 24, counters 20')
+          ldg = client.post('/api/v1/seller/ledger', json={'demo': True})
+          assert ldg.status_code == 200 and ldg.json()['balanced'] is True, ldg.text[:300]
+          dif = client.post('/api/v1/seller/diff', json={'demo': True})
+          assert dif.status_code == 200 and dif.json()['vcp_chain']['chain_intact'] is True, dif.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v2.2 verify/simulate/history/tax-reserve/prove/ledger/diff 200, tools 26, resources 7, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -99,12 +103,15 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli mcp inspect
           PYTHONPATH=src python3 -m omni_one.cli prove --demo --out /tmp/ci_cert
           PYTHONPATH=src python3 -m omni_one.cli prove --verify /tmp/ci_cert.json
+          PYTHONPATH=src python3 -m omni_one.cli ledger --demo --format beancount
+          PYTHONPATH=src python3 -m omni_one.cli diff --demo
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10
           PYTHONPATH=src python3 -m omni_one.cli auto --out /tmp/auto_smoke | tail -n 3
           ls /tmp/auto_smoke && grep -c "✓" /tmp/auto_smoke/AUTO.txt
           PYTHONPATH=src python3 -m omni_one.cli returns-close --out /tmp/smoke_ret | tail -n 1
           PYTHONPATH=src python3 -m omni_one.cli forecast-close --out /tmp/smoke_fc | tail -n 1
+          PYTHONPATH=src python3 benchmarks/bench_suite.py --quick
       - name: Seller demo golden KPIs
         run: PYTHONPATH=src python3 scripts/demo_seller_os.py --folder /tmp/seller_demo | grep -E "GMV|True Profit|Stockout"
       - name: Core methodology E2E

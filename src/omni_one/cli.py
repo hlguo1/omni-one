@@ -4,6 +4,8 @@ omni-one CLI — local-first, $0.
   omni-one close --demo            5-min Daily Close bundle (profit, reorders, replies, VCP proof, HTML brief)
   omni-one verify <dir>            cryptographically verify a VCP close bundle
   omni-one prove --demo            issue or verify a zero-PII selective-disclosure proof certificate
+  omni-one ledger --demo           balanced double-entry general ledger & CPA exports (QBO/Xero/Beancount)
+  omni-one diff --demo             cryptographic close diff & exact profit variance bridge
   omni-one digest --demo           generate standalone zero-CDN Morning Brief HTML
   omni-one watch --folder <dir>    watch shop folder and auto-close on debounced changes
   omni-one checklist [action]      persistent per-shop Action Done-List (list|sync|done|undo|clear)
@@ -734,6 +736,178 @@ def digest(
     )
 
 
+def _load_close_json_cli(raw_path: str) -> dict[str, Any]:
+    """Load a close JSON dict from a close directory (containing close.json) or JSON file path."""
+    p = Path(raw_path).expanduser()
+    c_file = p / "close.json" if p.is_dir() else p
+    if not c_file.exists() or not c_file.is_file():
+        console.print(f"[red]close.json not found at {c_file}[/red]")
+        raise typer.Exit(2)
+    try:
+        data = json.loads(c_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        console.print(f"[red]Invalid close JSON at {c_file}: {exc}[/red]")
+        raise typer.Exit(2) from exc
+    if not isinstance(data, dict):
+        console.print(f"[red]Close JSON must be an object: {c_file}[/red]")
+        raise typer.Exit(2)
+    return data
+
+
+@app.command()
+def ledger(
+    close_path: str | None = typer.Argument(
+        None, help="Close bundle directory (containing close.json) or close.json file path"
+    ),
+    demo: bool = typer.Option(False, "--demo", help="Build journal from deterministic golden demo close"),
+    fmt: str = typer.Option(
+        "summary", "--format", help="Output format: summary|qbo|xero|beancount|json|all"
+    ),
+    income_tax: float = typer.Option(25.0, "--income-tax", help="Estimated income tax reserve % (0..60)"),
+    sales_tax: float = typer.Option(0.0, "--sales-tax", help="Sales tax escrow rate % (0..25)"),
+    no_tax: bool = typer.Option(False, "--no-tax", help="Omit Tax Reserve Vault double-entry lines"),
+    out: str | None = typer.Option(
+        None, "--out", help="Output directory to write all 4 files (JSON, QBO CSV, Xero CSV, Beancount)"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Seed for deterministic demo close"),
+    shop: str | None = typer.Option(None, "--shop", help="Optional shop display name override"),
+):
+    """LEDGER: penny-exact balanced double-entry general ledger & CPA exports (QBO, Xero, Beancount)."""
+    from omni_one.packs.accounting_ledger import (
+        build_double_entry_journal,
+        journal_to_beancount,
+        journal_to_qbo_csv,
+        journal_to_xero_csv,
+        write_ledger_exports,
+    )
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    fmt_norm = (fmt or "summary").strip().lower()
+    if fmt_norm not in {"summary", "qbo", "xero", "beancount", "json", "all"}:
+        console.print(
+            f"[red]Unsupported --format {fmt!r}. Use summary|qbo|xero|beancount|json|all.[/red]"
+        )
+        raise typer.Exit(2)
+
+    if close_path and not demo:
+        close_obj = _load_close_json_cli(close_path)
+    else:
+        close_obj, _ = _build_demo_close_bundle_mem(seed=seed, shop=shop or "our shop")
+
+    include_tax = not no_tax
+    tax_res = (
+        compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax,
+            income_tax_rate_pct=income_tax,
+        )
+        if include_tax
+        else None
+    )
+    journal = build_double_entry_journal(
+        close_obj,
+        tax_reserve=tax_res,
+        shop=shop or "",
+        include_tax_entries=include_tax,
+    )
+
+    if out or fmt_norm == "all":
+        target_dir = Path(out).expanduser() if out else Path("./ledger_exports")
+        written = write_ledger_exports(journal, target_dir)
+        console.print(
+            f"[bold green]DOUBLE-ENTRY LEDGER[/bold green] {journal['journal_id']} · "
+            f"{journal['shop']} ({journal['date']}) · balanced={journal['balanced']} · "
+            f"debits=${journal['total_debits_usd']:,.2f} · credits=${journal['total_credits_usd']:,.2f} · "
+            f"{journal['entry_count']} entries"
+        )
+        console.print(f"[green]wrote {len(written)} files -> {target_dir}[/green] {written}")
+        return
+
+    if fmt_norm == "qbo":
+        typer.echo(journal_to_qbo_csv(journal), nl=False)
+        return
+    if fmt_norm == "xero":
+        typer.echo(journal_to_xero_csv(journal), nl=False)
+        return
+    if fmt_norm == "beancount":
+        typer.echo(journal_to_beancount(journal), nl=False)
+        return
+    if fmt_norm == "json":
+        typer.echo(json.dumps(journal, indent=2, default=str))
+        return
+
+    anchor = journal.get("vcp_anchor") or {}
+    console.print(
+        f"[bold]DOUBLE-ENTRY LEDGER[/bold] {journal['journal_id']} · {journal['shop']} ({journal['date']}) · "
+        f"[bold green]BALANCED={journal['balanced']}[/bold green] · "
+        f"Debits=${journal['total_debits_usd']:,.2f} · Credits=${journal['total_credits_usd']:,.2f}"
+    )
+    t = Table("code", "account", "debit", "credit", "memo", "citation")
+    for entry in journal.get("entries") or []:
+        deb = f"${entry['debit_usd']:,.2f}" if entry.get("debit_cents", 0) else ""
+        cred = f"${entry['credit_usd']:,.2f}" if entry.get("credit_cents", 0) else ""
+        t.add_row(
+            str(entry.get("account_code") or ""),
+            str(entry.get("account_name") or ""),
+            deb,
+            cred,
+            str(entry.get("memo") or "")[:52],
+            str(entry.get("citation") or ""),
+        )
+    console.print(t)
+    console.print(
+        f"  VCP Anchor: digest=[cyan]{str(anchor.get('close_digest') or '')[:16]}[/cyan] · "
+        f"root=[cyan]{str(anchor.get('evidence_root') or '')[:16]}[/cyan] · "
+        f"tax_entries={journal['tax_entries_included']}"
+    )
+
+
+@app.command()
+def diff(
+    close_a: str | None = typer.Argument(None, help="Baseline close directory or close.json path"),
+    close_b: str | None = typer.Argument(None, help="Comparison close directory or close.json path"),
+    demo: bool = typer.Option(False, "--demo", help="Diff deterministic 2-day VCP-chained demo close pair"),
+    fmt: str = typer.Option("terminal", "--format", help="Output format: terminal|markdown|json"),
+    out: str | None = typer.Option(None, "--out", help="Optional output file path"),
+):
+    """DIFF: cryptographic close diff — exact profit variance bridge, SKU movers & VCP chain audit."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.close_diff import (
+        diff_closes,
+        make_demo_diff_pair,
+        render_diff_markdown,
+        render_diff_terminal,
+    )
+
+    fmt_norm = (fmt or "terminal").strip().lower()
+    if fmt_norm not in {"terminal", "markdown", "json"}:
+        console.print(f"[red]Unsupported --format {fmt!r}. Use terminal|markdown|json.[/red]")
+        raise typer.Exit(2)
+
+    if demo or (close_a is None and close_b is None):
+        ca, cb = make_demo_diff_pair()
+    elif close_a is not None and close_b is not None:
+        ca = _load_close_json_cli(close_a)
+        cb = _load_close_json_cli(close_b)
+    else:
+        console.print("[red]Provide both close_a and close_b, or pass --demo.[/red]")
+        raise typer.Exit(2)
+
+    diff_res = diff_closes(ca, cb)
+    if fmt_norm == "terminal":
+        rendered = render_diff_terminal(diff_res)
+    elif fmt_norm == "markdown":
+        rendered = render_diff_markdown(diff_res)
+    else:
+        rendered = json.dumps(diff_res, indent=2, default=str) + "\n"
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        console.print(f"[green]wrote {out_path}[/green] · {diff_res['headline']}")
+        return
+    typer.echo(rendered, nl=False)
+
+
 @app.command()
 def watch(
     folder: str = typer.Option(..., "--folder", help="Local shop folder to watch"),
@@ -1006,7 +1180,7 @@ def mcp_inspect() -> None:
             "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
-            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.1.0"}},
+            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.2.0"}},
         }
     )
     init_res = (init or {}).get("result") or {}
@@ -1024,11 +1198,11 @@ def mcp_inspect() -> None:
 
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tools = ((tl or {}).get("result") or {}).get("tools") or []
-    checks.append(("tools/list", len(tools) == len(TOOLS) == 24, f"{len(tools)} tools"))
+    checks.append(("tools/list", len(tools) == len(TOOLS) == 26, f"{len(tools)} tools"))
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     resources = ((rl or {}).get("result") or {}).get("resources") or []
-    checks.append(("resources/list", len(resources) == 4, f"{len(resources)} concrete resources"))
+    checks.append(("resources/list", len(resources) == 5, f"{len(resources)} concrete resources"))
 
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     templates = ((rt or {}).get("result") or {}).get("resourceTemplates") or []

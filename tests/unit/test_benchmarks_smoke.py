@@ -1,0 +1,134 @@
+"""Smoke and contract tests for `benchmarks/bench_suite.py`."""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BENCH_SCRIPT = REPO_ROOT / "benchmarks" / "bench_suite.py"
+
+EXPECTED_BENCHMARKS = [
+    "cold_import_ms",
+    "omnichannel_ingest_rows_per_sec",
+    "daily_close_with_vcp_ms",
+    "vcp_merkle_tree_500_claims_ms",
+    "vcp_selective_disclosure_verify_per_sec",
+    "morning_brief_html_ms",
+]
+
+
+def _load_bench_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("omni_one_bench_suite", BENCH_SCRIPT)
+    assert spec is not None and spec.loader is not None, f"Could not load {BENCH_SCRIPT}"
+    mod = importlib.util.module_from_spec(spec)
+    import sys
+
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def bench_mod() -> ModuleType:
+    return _load_bench_module()
+
+
+@pytest.fixture(scope="module")
+def quick_report(bench_mod: ModuleType):
+    return bench_mod.run_benchmarks(quick=True)
+
+
+def test_run_benchmarks_quick_all_six_workloads(quick_report) -> None:
+    """All 6 genuine Omni-One workloads execute and return sane positive timings & throughput."""
+    assert quick_report.suite == "omni-one-core-benchmarks"
+    assert quick_report.mode == "quick"
+    assert quick_report.total_elapsed_s > 0.0
+
+    env = quick_report.environment
+    assert env.python_version
+    assert env.os
+    assert env.cpu_count >= 1
+    assert env.timestamp_utc.endswith("Z")
+
+    names = [r.name for r in quick_report.results]
+    assert names == EXPECTED_BENCHMARKS
+
+    for res in quick_report.results:
+        assert res.min_ms > 0.0, f"{res.name} min_ms must be > 0"
+        assert res.min_ms <= res.median_ms <= res.p95_ms <= res.max_ms, (
+            f"{res.name} percentiles out of order: "
+            f"min={res.min_ms} median={res.median_ms} p95={res.p95_ms} max={res.max_ms}"
+        )
+        assert res.throughput > 0.0, f"{res.name} throughput must be > 0"
+        assert res.throughput_unit
+        assert res.warmups >= 1
+        assert res.rounds >= 1
+        assert res.work_units >= 1
+
+
+def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
+    """ASCII table, JSON payload, and Markdown document are well-formed and complete."""
+    ascii_table = bench_mod.format_ascii_table(quick_report)
+    assert "Omni-One Benchmark Suite" in ascii_table
+    for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
+        assert col in ascii_table
+    for name in EXPECTED_BENCHMARKS:
+        assert name in ascii_table
+
+    raw_json = bench_mod.render_json(quick_report)
+    parsed = json.loads(raw_json)
+    assert parsed["mode"] == "quick"
+    assert len(parsed["results"]) == 6
+    assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
+    assert parsed["environment"]["cpu_count"] >= 1
+
+    md = bench_mod.render_markdown(quick_report)
+    assert md.startswith("# Omni-One Performance Benchmarks")
+    assert "## Summary Results" in md
+    assert "## Reference Environment" in md
+    assert "## Methodology" in md
+    assert "## Reproduce Locally" in md
+    for name in EXPECTED_BENCHMARKS:
+        assert f"`{name}`" in md
+
+
+def test_cli_main_writes_json_and_markdown(
+    bench_mod: ModuleType,
+    quick_report,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CLI entrypoint exits 0, prints ASCII table, and writes valid --json and --markdown outputs."""
+    monkeypatch.setattr(bench_mod, "run_benchmarks", lambda *, quick=False: quick_report)
+    json_out = tmp_path / "out" / "bench.json"
+    md_out = tmp_path / "out" / "BENCHMARKS.md"
+
+    rc = bench_mod.main(["--quick", "--json", str(json_out), "--markdown", str(md_out)])
+    assert rc == 0
+
+    captured = capsys.readouterr()
+    assert "cold_import_ms" in captured.out
+    assert "morning_brief_html_ms" in captured.out
+
+    assert json_out.exists()
+    loaded = json.loads(json_out.read_text(encoding="utf-8"))
+    assert len(loaded["results"]) == 6
+
+    assert md_out.exists()
+    md_text = md_out.read_text(encoding="utf-8")
+    assert "## Summary Results" in md_text
+    assert "morning_brief_html_ms" in md_text
+
+
+def test_percentile_helper_edge_cases(bench_mod: ModuleType) -> None:
+    """Linear percentile interpolation handles singletons, ranges, and rejects empty input."""
+    assert bench_mod._percentile([4.2], 95.0) == pytest.approx(4.2)
+    assert bench_mod._percentile([10.0, 20.0, 30.0, 40.0, 50.0], 50.0) == pytest.approx(30.0)
+    assert bench_mod._percentile([10.0, 20.0, 30.0, 40.0, 50.0], 95.0) == pytest.approx(48.0)
+    with pytest.raises(ValueError, match="empty"):
+        bench_mod._percentile([], 95.0)

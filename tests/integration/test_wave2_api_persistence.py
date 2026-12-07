@@ -1,15 +1,19 @@
 """WAVE2-G API persistence: full journeys, counters monotonic, folder briefing, 10x stable closes."""
 from __future__ import annotations
+
 import csv
 import io
 import os
 import re
-import tempfile
+
 os.environ.setdefault("SELLER_LLM", "mock")
 os.environ.setdefault("SELLER_MAX_LLM_USD", "0.0")
-import pytest
 from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
+
+
 @pytest.fixture(scope="module")
 def client():
     from omni_one.api.fastapi_app import create_omni_one_app
@@ -20,7 +24,8 @@ def _counters(text):
     out = {}
     for line in text.splitlines():
         m = re.search(r'op="([^"]+)"\}\s+(\d+)', line)
-        if m: out[m.group(1)] = int(m.group(2))
+        if m:
+            out[m.group(1)] = int(m.group(2))
     return out
 def _make_demo_shop_inline(base: Path, seed: int = 42) -> Path:
     """Inline copy of make_seller_demo_folder patterns (shopify/etsy/inventory/reviews/dm/supplier)."""
@@ -207,11 +212,14 @@ def test_counters_monotonic_journey(client):
     def snap(): return _counters(client.get("/metrics").text)
     s0 = snap()
     client.post("/api/v1/seller/briefing", json={"demo": True})
-    s1 = snap(); assert s1.get("briefings_total",0) >= s0.get("briefings_total",0)
+    s1 = snap()
+    assert s1.get("briefings_total", 0) >= s0.get("briefings_total", 0)
     client.post("/api/v1/seller/scenarios/run", json={"demo": True})
-    s2 = snap(); assert s2.get("scenarios_runs_total",0) >= s1.get("scenarios_runs_total",0)
+    s2 = snap()
+    assert s2.get("scenarios_runs_total", 0) >= s1.get("scenarios_runs_total", 0)
     client.post("/api/v1/seller/close", json={"demo": True})
-    s3 = snap(); assert s3.get("closes_total",0) == s2.get("closes_total",0) + 1
+    s3 = snap()
+    assert s3.get("closes_total", 0) == s2.get("closes_total", 0) + 1
     for k in ["briefings_total","scenarios_runs_total","closes_total"]:
         assert s3[k] >= s0[k], f"{k} decreased {s0[k]}->{s3[k]}"
 
@@ -289,7 +297,8 @@ def test_folder_briefing_tmp_inline(client, tmp_path):
     finally:
         _os.environ.pop("ALLOWED_ROOT", None)
     assert r.status_code == 200, r.text[:800]
-    d = r.json(); assert abs(float(d["kpis"]["gmv"]) - 274.0) < 0.01
+    d = r.json()
+    assert abs(float(d["kpis"]["gmv"]) - 274.0) < 0.01
     assert d["kpis"]["best_seller"]["product"] == "Tote Bag Handmade"
 
 def test_folder_briefing_under_tmp_control(client):
@@ -304,7 +313,7 @@ def test_folder_briefing_under_tmp_control(client):
 def test_folder_briefing_repeat_0(client, tmp_path):
     """Folder briefing repeat 0: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep0")
+    shop = _make_demo_shop_inline(tmp_path / "rep0")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -316,7 +325,7 @@ def test_folder_briefing_repeat_0(client, tmp_path):
 def test_folder_briefing_repeat_1(client, tmp_path):
     """Folder briefing repeat 1: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep1")
+    shop = _make_demo_shop_inline(tmp_path / "rep1")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -328,7 +337,7 @@ def test_folder_briefing_repeat_1(client, tmp_path):
 def test_folder_briefing_repeat_2(client, tmp_path):
     """Folder briefing repeat 2: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep2")
+    shop = _make_demo_shop_inline(tmp_path / "rep2")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -340,7 +349,7 @@ def test_folder_briefing_repeat_2(client, tmp_path):
 def test_folder_briefing_repeat_3(client, tmp_path):
     """Folder briefing repeat 3: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep3")
+    shop = _make_demo_shop_inline(tmp_path / "rep3")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -352,7 +361,7 @@ def test_folder_briefing_repeat_3(client, tmp_path):
 def test_folder_briefing_repeat_4(client, tmp_path):
     """Folder briefing repeat 4: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep4")
+    shop = _make_demo_shop_inline(tmp_path / "rep4")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -364,7 +373,7 @@ def test_folder_briefing_repeat_4(client, tmp_path):
 def test_folder_briefing_repeat_5(client, tmp_path):
     """Folder briefing repeat 5: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep5")
+    shop = _make_demo_shop_inline(tmp_path / "rep5")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -376,7 +385,7 @@ def test_folder_briefing_repeat_5(client, tmp_path):
 def test_folder_briefing_repeat_6(client, tmp_path):
     """Folder briefing repeat 6: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep6")
+    shop = _make_demo_shop_inline(tmp_path / "rep6")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()
@@ -388,7 +397,7 @@ def test_folder_briefing_repeat_6(client, tmp_path):
 def test_folder_briefing_repeat_7(client, tmp_path):
     """Folder briefing repeat 7: deterministic golden values."""
     import os as _os
-    shop = _make_demo_shop_inline(tmp_path / f"rep7")
+    shop = _make_demo_shop_inline(tmp_path / "rep7")
     _os.environ["ALLOWED_ROOT"] = str(tmp_path)
     try:
         d = client.post("/api/v1/seller/briefing", json={"folder": str(shop)}).json()

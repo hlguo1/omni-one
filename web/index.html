@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Omni-One — Verifiable Autonomous Close OS · Showcase &amp; Living Documentation</title>
-  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive showcase, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, and full living documentation for Omni-One v2.1.">
+  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive showcase, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, Double-Entry GL &amp; Close Diff, and 10-chapter living documentation for Omni-One v2.2.">
   <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS">
-  <meta property="og:description" content="42.6k LOC across 119 typed modules, 1,612+ passing tests, 0 Ruff · 0 Mypy errors, 12 close engines, 24 MCP v2.1 tools, and offline RFC-6962 cryptographic receipts.">
+  <meta property="og:description" content="121 typed modules (PEP 561 py.typed), 1,640+ passing tests, 0 Ruff · 0 Mypy errors, 16.05 ms cold import, Double-Entry QBO/Xero/Beancount GL, Close Diff, 26 MCP v2.2 tools · 7 URIs · 4 prompts, and offline RFC-6962 receipts.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +30,7 @@
         </svg>
         <span class="brand-wordmark">
           <span class="brand-name">Omni-One</span>
-          <span class="brand-edition">Edition 2.1 · Apache-2.0</span>
+          <span class="brand-edition">Edition 2.2 · Apache-2.0</span>
         </span>
       </a>
 
@@ -63,7 +63,7 @@
       <canvas id="atelierCanvas" class="atelier-canvas" aria-hidden="true"></canvas>
       <div class="wrap hero-grid">
         <div>
-          <div class="editorial-index">Edition 2.1 · Verifiable Autonomous Close OS</div>
+          <div class="editorial-index">Edition 2.2 · Verifiable Autonomous Close OS</div>
           <h1 id="heroHeadline" class="hero-title">
             Close your shop in five minutes. Prove <em>every dollar</em> offline.
           </h1>
@@ -192,29 +192,29 @@
     <section class="craft-ledger" aria-label="Codebase engineering metrics">
       <div class="wrap ledger-grid">
         <div class="ledger-stat">
-          <div class="ledger-num tabular">42.6k</div>
-          <div class="ledger-label">LOC · 119 Modules</div>
-          <div class="ledger-sub">typed Python 3.10–3.12</div>
+          <div class="ledger-num tabular">121</div>
+          <div class="ledger-label">Modules</div>
+          <div class="ledger-sub">44.9k LOC · py.typed</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">1,612+</div>
+          <div class="ledger-num tabular">1,640+</div>
           <div class="ledger-label">Tests Passing</div>
-          <div class="ledger-sub">62 suites · 0 net calls</div>
+          <div class="ledger-sub">65+ suites · 0 net calls</div>
         </div>
         <div class="ledger-stat">
           <div class="ledger-num tabular">0 · 0</div>
           <div class="ledger-label">0 Ruff · 0 Mypy</div>
-          <div class="ledger-sub">zero lint &amp; type errors</div>
+          <div class="ledger-sub">check_untyped_defs strict</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">12</div>
-          <div class="ledger-label">Close Engines</div>
-          <div class="ledger-sub">25 modular domain packs</div>
+          <div class="ledger-num tabular">16ms</div>
+          <div class="ledger-label">Cold Import</div>
+          <div class="ledger-sub">16.05ms · 9,096 rows/s</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">24</div>
+          <div class="ledger-num tabular">26</div>
           <div class="ledger-label">MCP Tools</div>
-          <div class="ledger-sub">6 resources · 4 prompts</div>
+          <div class="ledger-sub">7 URIs · 4 prompts</div>
         </div>
         <div class="ledger-stat">
           <div class="ledger-num tabular">$0.00</div>
@@ -540,7 +540,7 @@
     </section>
 
     <!-- ===================================================================
-         Chapter 04 — Living Documentation Monograph Reader (8 Chapters)
+         Chapter 04 — Living Documentation Monograph Reader (10 Chapters)
          =================================================================== -->
     <section id="living-docs" class="chapter chapter-sunken" aria-labelledby="livingDocsTitle">
       <div class="wrap">
@@ -553,16 +553,16 @@
           </div>
           <p class="chapter-lead">
             Written for both solo shop owners and systems engineers, complete with our four vector architecture
-            diagrams and copy-paste commands. Press <span class="kbd">⌘K</span> anytime to jump directly to any
-            chapter or MCP tool.
+            diagrams, verified VM benchmarks, four accepted ADRs, and copy-paste commands. Press
+            <span class="kbd">⌘K</span> anytime to jump directly to any chapter or MCP tool.
           </p>
         </header>
 
         <div class="docs-shell reveal">
           <aside class="docs-rail" aria-label="Documentation chapters">
             <div class="docs-rail-head">
-              <span>Handbook · 8 Chapters</span>
-              <span>v2.1</span>
+              <span>Handbook · 10 Chapters</span>
+              <span>v2.2</span>
             </div>
             <div id="docsNavList" class="docs-nav-list"></div>
           </aside>
@@ -604,8 +604,8 @@
             <div class="arch-guarantees" aria-label="CI quality guarantees">
               <span class="guarantee-pill ok">0 Ruff Errors</span>
               <span class="guarantee-pill ok">0 Mypy Errors</span>
-              <span class="guarantee-pill ok">0 Warnings</span>
-              <span class="guarantee-pill">1,612+ Offline Tests</span>
+              <span class="guarantee-pill ok">PEP 561 py.typed</span>
+              <span class="guarantee-pill">1,640+ Offline Tests</span>
             </div>
           </div>
 
@@ -625,7 +625,7 @@
                 <code>connectors/stripe.py · square.py</code>
                 <code>packs/omnichannel.py · vision_close.py</code>
               </div>
-              <div class="arch-layer-foot">BOM-safe · fuzzy header recovery</div>
+              <div class="arch-layer-foot">9,096 rows/sec · BOM-safe recovery</div>
             </article>
 
             <article class="arch-layer">
@@ -635,11 +635,11 @@
               </div>
               <h4>Close Engines &amp; Pure Sidecars</h4>
               <p>
-                12 autonomous close engines plus pure read-only sidecars that never mutate frozen <code>build_daily_close()</code> contracts.
+                12 autonomous close engines plus pure read-only sidecars — including Double-Entry GL &amp; Close Diff — that never mutate frozen <code>build_daily_close()</code> contracts.
               </p>
               <div class="arch-modules">
                 <code>packs/seller_close.py · cashflow_close.py</code>
-                <code>packs/returns_close.py · forecast_close.py</code>
+                <code>packs/accounting_ledger.py · close_diff.py</code>
                 <code>packs/tax_cash_reserve.py</code>
                 <code>packs/digest_html.py · seller_scenarios.py</code>
               </div>
@@ -653,7 +653,7 @@
               </div>
               <h4>VCP v1 &amp; Atomic Storage</h4>
               <p>
-                RFC-6962/8785 Merkle trees, longitudinal hash chains, DuckDB lock-retry backoff, and POSIX atomic rename snapshots.
+                RFC-6962/8785 Merkle trees (9.67ms / 500 claims), longitudinal hash chains, DuckDB lock-retry backoff, and POSIX atomic rename snapshots.
               </p>
               <div class="arch-modules">
                 <code>core/proof.py</code>
@@ -661,7 +661,7 @@
                 <code>packs/action_checklist.py</code>
                 <code>packs/watcher.py · infra/store.py</code>
               </div>
-              <div class="arch-layer-foot">Bit-exact Py↔JS · lock-free reads</div>
+              <div class="arch-layer-foot">923/s verify · lock-free reads</div>
             </article>
 
             <article class="arch-layer">
@@ -671,15 +671,15 @@
               </div>
               <h4>MCP / CLI / REST / PWA Surfaces</h4>
               <p>
-                24 MCP v2.1 tools over isolated stdio, OpenAPI REST, generated Python &amp; TypeScript SDKs, and zero-CDN offline PWAs.
+                26 MCP v2.2 tools (7 URIs · 4 prompts) over isolated stdio, OpenAPI REST, typed Python (<code>py.typed</code>) &amp; TypeScript SDKs, and zero-CDN offline PWAs.
               </p>
               <div class="arch-modules">
                 <code>mcp_server.py · packs/mcp_install.py</code>
-                <code>cli.py · client.py</code>
+                <code>cli.py · client.py · py.typed</code>
                 <code>api/fastapi_app.py</code>
                 <code>web/{close,accountant,guide}/</code>
               </div>
-              <div class="arch-layer-foot">0 Ruff · 0 Mypy · Py 3.10–3.12 CI</div>
+              <div class="arch-layer-foot">16.05ms import · 0 Ruff · 0 Mypy</div>
             </article>
           </div>
         </div>
@@ -687,7 +687,7 @@
     </section>
 
     <!-- ===================================================================
-         Chapter 06 — MCP v2.1 & CLI Command Theater
+         Chapter 06 — MCP v2.2 & CLI Command Theater
          =================================================================== -->
     <section id="mcp-theater" class="chapter chapter-sunken" aria-labelledby="mcpTheaterTitle">
       <div class="wrap">
@@ -699,9 +699,9 @@
             </h2>
           </div>
           <p class="chapter-lead">
-            Omni-One's MCP v2.1 server exposes 24 schema-complete tools, 6 live resources and URI templates, and 4
-            grounded prompts over isolated stdio. Your AI copilot reads deterministic verified figures — never
-            hallucinating a single cent.
+            Omni-One's MCP v2.2 server exposes 26 schema-complete tools, 7 live resources and URI templates
+            (including <code>omni://shop/ledger</code>), and 4 grounded prompts over isolated stdio. Your AI copilot
+            reads deterministic verified figures — never hallucinating a single cent.
           </p>
         </header>
 
@@ -712,6 +712,8 @@
               <button class="term-tab" type="button" data-session="mcp">02 · mcp install</button>
               <button class="term-tab" type="button" data-session="prove">03 · prove</button>
               <button class="term-tab" type="button" data-session="watch">04 · watch</button>
+              <button class="term-tab" type="button" data-session="ledger">05 · ledger</button>
+              <button class="term-tab" type="button" data-session="diff">06 · diff</button>
             </div>
             <div class="terminal-body">
               <div class="term-cmd-bar">
@@ -724,23 +726,23 @@
 
           <div class="mcp-catalog">
             <div class="mcp-head">
-              <h3>MCP v2.1 Surface Inventory</h3>
-              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">24 Tools · 6 URIs · 4 Prompts</span>
+              <h3>MCP v2.2 Surface Inventory</h3>
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">26 Tools · 7 URIs · 4 Prompts</span>
             </div>
 
             <div id="mcpFilterBar" class="mcp-filters" role="group" aria-label="Filter MCP tools by category">
-              <button class="filter-btn active" type="button" data-filter="all">All (24)</button>
+              <button class="filter-btn active" type="button" data-filter="all">All (26)</button>
               <button class="filter-btn" type="button" data-filter="core">Core (6)</button>
-              <button class="filter-btn" type="button" data-filter="proof">Proof (3)</button>
-              <button class="filter-btn" type="button" data-filter="sidecar">Sidecars (3)</button>
+              <button class="filter-btn" type="button" data-filter="proof">Proof (4)</button>
+              <button class="filter-btn" type="button" data-filter="sidecar">Sidecars (4)</button>
               <button class="filter-btn" type="button" data-filter="domain">Domain (12)</button>
             </div>
 
             <div id="mcpToolList" class="tool-list"></div>
 
             <div class="mcp-uri-block">
-              <div><strong>Live Resources &amp; Templates</strong></div>
-              <div><code>omni://shop/latest</code> · <code>omni://shop/tax-reserve</code></div>
+              <div><strong>Live Resources &amp; Templates (7 URIs)</strong></div>
+              <div><code>omni://shop/latest</code> · <code>omni://shop/tax-reserve</code> · <code>omni://shop/ledger</code></div>
               <div><code>omni://shop/checklist</code> · <code>omni://vcp/spec</code></div>
               <div><code>omni://shop/{shop}/history</code> · <code>omni://shop/{shop}/claim/{claim_id}</code></div>
             </div>
@@ -841,7 +843,7 @@
   <footer class="colophon" role="contentinfo">
     <div class="wrap colophon-grid">
       <div class="colophon-brand">
-        <strong>Omni-One v2.1</strong> · Apache-2.0 · 1,612+ Tests Passing · 0 Ruff · 0 Mypy · Python 3.10–3.12 · Every dollar cites <code>[file:line]</code>.
+        <strong>Omni-One v2.2</strong> · Apache-2.0 · 121 Modules · 1,640+ Tests Passing · 0 Ruff · 0 Mypy · 16ms Import · Every dollar cites <code>[file:line]</code>.
       </div>
       <nav class="colophon-links" aria-label="Footer links">
         <a href="./close/index.html">Daily Close PWA</a>
@@ -867,7 +869,7 @@
       <div id="cmdPaletteResults" class="palette-results"></div>
       <div class="palette-foot">
         <span>↑↓ navigate · ↵ open · esc close</span>
-        <span>Omni-One v2.1 Index</span>
+        <span>Omni-One v2.2 Index</span>
       </div>
     </div>
   </div>

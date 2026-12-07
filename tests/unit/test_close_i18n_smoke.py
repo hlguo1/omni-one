@@ -4,9 +4,9 @@ from pathlib import Path
 
 
 def _close():
-    from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
-    from omni_one.packs.seller_scenarios import run_all_scenarios
     from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+    from omni_one.packs.seller_scenarios import run_all_scenarios
     tmp = Path(tempfile.mkdtemp())
     d = make_seller_demo_folder(tmp / "d", seed=42)
     events, _ = ingest_seller_folder(d)
@@ -56,9 +56,10 @@ def test_channel_normalizers_on_demo_sources():
 def test_close_locale_es_changes_drafts_not_numbers():
     import tempfile
     from pathlib import Path
-    from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing
-    from omni_one.packs.seller_scenarios import run_all_scenarios
+
     from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
+    from omni_one.packs.seller_scenarios import run_all_scenarios
     tmp = Path(tempfile.mkdtemp())
     d = make_seller_demo_folder(tmp / "d", seed=42)
     events, _ = ingest_seller_folder(d)
@@ -78,9 +79,11 @@ def test_close_locale_es_changes_drafts_not_numbers():
 
 
 def test_locale_wiring_cli_sdk_api():
-    from typer.testing import CliRunner
-    from omni_one.cli import app
     import tempfile
+
+    from typer.testing import CliRunner
+
+    from omni_one.cli import app
     r = CliRunner().invoke(app, ["close", "--demo", "--locale", "es", "--out", tempfile.mkdtemp()])
     assert r.exit_code == 0, r.output
     assert "2 horas" in r.output or "DAILY CLOSE" in r.output
@@ -88,6 +91,7 @@ def test_locale_wiring_cli_sdk_api():
     c = OmniOneClient.local().close(demo=True, locale="fr")
     assert c["locale"] == "fr" and c["kpis"]["true_profit"] == 169.09 or abs(c["kpis"]["true_profit"] - 169.09) < 0.05
     from fastapi.testclient import TestClient
+
     from omni_one.api.fastapi_app import create_omni_one_app
     tc = TestClient(create_omni_one_app())
     resp = tc.post("/api/v1/seller/close", json={"demo": True, "locale": "zh"})

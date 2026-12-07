@@ -8,11 +8,16 @@ Usage:
   PYTHONPATH=src python scripts/demo_seller_os.py
   PYTHONPATH=src python scripts/demo_seller_os.py --folder /tmp/my_shop --json /tmp/briefing.json
 """
-import argparse, json, sys
+import argparse
+import json
+import sys
 from pathlib import Path
+
 SRC = Path(__file__).resolve().parents[1] / "src"
-if str(SRC) not in sys.path: sys.path.insert(0, str(SRC))
-from omni_one.packs.seller_os import ingest_seller_folder, build_seller_briefing, make_seller_demo_folder
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder  # noqa: E402
+
 
 def main():
     p = argparse.ArgumentParser(description="Seller OS — for people selling stuff online")
@@ -40,7 +45,8 @@ def main():
     print("\nAlerts:")
     for a in briefing["alerts"]:
         print(f"  [{a['severity']}] {a['message']}")
-        if a["evidence"]: print(f"    ↳ {a['evidence'][0][:80]}")
+        if a["evidence"]:
+            print(f"    ↳ {a['evidence'][0][:80]}")
     print("\nActions (do today):")
     for i, a in enumerate(briefing["actions"], 1):
         print(f"  {i}. {a}")
