@@ -1,13 +1,15 @@
-# CLI Reference (Omni-One v3.2)
+# CLI Reference (Omni-One v3.3)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md), [ADR-0009](./adr/0009-triple-facade-api-modularization.md), [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md), [ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md) & [ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 modernized handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (26 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0013`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)–[ADR-0014](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (28 deterministic engine workloads), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0014`).
 
-## Core Daily Adoption Commands (v3.2)
+## Core Daily Adoption Commands (v3.3)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
+| `omni-one statements --demo [--file PATH] [--html-out ./omni-financial-statements.html] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **GAAP 3-Statement Financial Package & SBA Lender Pack (`statements-1.0`)** ([ADR-0014](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)): exact integer-cent multi-step Income Statement, comparative Opening/Ending Balance Sheet & indirect ASC 230 Cash Flow Statement; demo (`2026-Q3`, as of `2026-09-30`) Net Revenue `$460,750.00`, Gross Profit `$294,880.00` (`64.00%`), EBITDA `$83,270.00` (`18.07%`), Net Income `$56,627.60` (`12.29%`), OCF `$59,860.00` (`FCF $41,360.00`, `105.71%` cash conv.), Ending Cash `$168,360.00`, Total Assets `$467,360.00 == Total Liabilities $202,732.40 + Total Equity $264,627.60` (`0c` imbalance), 4-way tie-out (`balance_sheet_balanced=True`, `retained_earnings_reconciled=True`, `cash_flow_reconciled=True`, `three_statement_tied_out=True`), Lender Ratios (`Current 3.81x`, `Quick 2.21x`, `D/E 0.77x`, `WC $265,027.60`, `ROE 21.40%`), plus printable zero-CDN strict-CSP HTML Lender Pack (also live in `/accountant/` `#statementsStudio`) |
+| `omni-one rebalance --demo [--file PATH] [--service-level 0.95] [--target-cover 30] [--min-donor-cover 35] [--default-lane-cost 2.50] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Multi-Warehouse Inventory Rebalancer & Statistical Safety-Stock Engine (`rebalance-1.0`)** ([ADR-0014](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)): exact `Decimal.sqrt()` safety stock & ROP (`95%` service level, `z=1.65`), donor floor protection (`35d`), and strict positive-ROI transfer gating (`avoided_stockout_profit > transfer_cost`); demo (`4` nodes `US-WEST-LA`/`US-EAST-NJ`/`US-CENTRAL-TX`/`FBA-ONT8` × `4` SKUs = `16` cells): eliminates `4 -> 0` critical stockouts (`DOC < 5d`) via `5` transfers moving `1,350` units for `$1,698.00` → `$34,300.00` avoided stockout profit → **Net ROI `$32,602.00` (`20.20x`)**, `unit_conservation_verified=True` (`0` drift), `financial_conservation_verified=True` (`0c` drift), verbatim `[inv:row]` citations |
 | `omni-one payouts --demo [--file PATH] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Multi-Processor Payout & Bank Settlement Reconciler (`payouts-1.0`)** ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)): exact integer-cent `Decimal` 2-pass tie-out across 7 processors (`shopify_payments`, `stripe`, `amazon_seller`, `paypal`, `square`, `etsy`, `tiktok_shop`); demo Gross `$22,770.00` → Expected `$19,595.56` → Bank `$16,551.91` → Variance `-$3,043.65` (`3/5` matched, `PAY-PPL-003` `-$47.50` short-paid, `PAY-SHP-004` `$3,180.40` in-transit, `DEP-UNK-901` `+$184.25` unmatched deposit, `PAY-AMZ-005` `$410.00` net rolling reserve, `reconciliation_conservation_verified: True` `0c` drift, balanced `$23,164.25` CPA clearing journal) |
 | `omni-one chargebacks --demo [--file PATH] [--dispute-fee 15.0] [--salt omni-one-v32] [--shop "our shop"] [--markdown\|--json]` | **Visa VAMP / Mastercard ECP Chargeback & Return-Fraud Defense Shield (`chargeback-1.0`)** ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)): exact integer `bps` card-network thresholds (`65 bps` Visa watch, `90 bps` Visa breach, `100 bps` Mastercard breach, `180 bps` excessive), salted SHA-256 PII redaction (`pii_redacted: True`, `cust_<12hex>`), and exact combined-loss conservation (`loss_conservation_verified: True`, `0c` drift); demo `350` orders (`$36,110.00` gross), `9` returns (`$965.00`, `2.57%`) + `4` chargebacks (`114 bps` / `1.14%` → `BREACH` on both networks, `0` headroom), **`$1,584.00`** combined loss, **`$540.00`** open recovery across 3 disputes (`CB-3001`/`CB-3002`/`CB-3003`), `1` serial returner (`cust_8dcb96ac487d`), and `1` defect SKU (`SKU-CERAMIC-LAMP` `20.00%`) |
 | `omni-one subscriptions --demo [--file PATH] [--gross-margin 65.0] [--period 2026-11] [--shop "our shop"] [--markdown\|--json]` | **Subscription & Recurring Revenue Engine (`MRR/ARR Waterfall & Dunning`)** ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)): exact integer-cent `Decimal` MRR/ARR waterfall (`Starting $858.00 + New $88.00 + Exp $120.00 + React $59.00 - Contr $30.00 - Churn $29.00 == Ending $1,066.00`, `Net +$208.00`, `ARR $12,792.00`, `mrr_conservation_verified: True`), `NRR 113.99%`, `GRR 93.12%`, `Quick Ratio 4.53x`, `ARPU $76.14`, `Implied LTV $719.35`, `Status: HYPERGROWTH`, plus prioritized dunning queue (`$237.00/mo` / `$2,844.00/yr` across 3 failed-payment accounts: `SUB-1013`, `SUB-1014`, `SUB-1015`) |
@@ -40,6 +42,44 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) 
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## GAAP 3-Statement Financial Package & SBA Lender Pack (`omni-one statements`)
+
+Build an integrated multi-step Income Statement, comparative Opening/Ending Balance Sheet, and indirect ASC 230 Statement of Cash Flows in exact integer-cent `Decimal` arithmetic (`statements-1.0`) with non-negotiable 4-way GAAP tie-out asserted to `0c` (`balance_sheet_balanced=True`, `retained_earnings_reconciled=True`, `cash_flow_reconciled=True`, `three_statement_tied_out=True`), safe Lender Ratios (never `NaN`/`Infinity`), and a printable zero-CDN strict-CSP HTML Lender Pack (`omni-financial-statements.html`, also live in `/accountant/` `#statementsStudio`):
+
+```bash
+# 1. Run built-in 2026-Q3 GAAP 3-Statement Lender Pack demo (seed=42, as of 2026-09-30)
+#    (Net Rev $460,750.00 | GP $294,880.00 [64.00%] | EBITDA $83,270.00 [18.07%] | NI $56,627.60 [12.29%])
+#    (OCF $59,860.00 [FCF $41,360.00, 105.71% conv.] | Ending Cash $168,360.00)
+#    (Total Assets $467,360.00 == Total Liabilities $202,732.40 + Total Equity $264,627.60 · 0c imbalance)
+#    (Lender Ratios: Current 3.81x | Quick 2.21x | D/E 0.77x | WC $265,027.60 | ROE 21.40%)
+omni-one statements --demo
+
+# 2. Export printable zero-CDN strict-CSP HTML Lender Pack, Markdown, or JSON
+omni-one statements --demo --html-out ./omni-financial-statements.html
+omni-one statements --demo --markdown
+omni-one statements --demo --json
+```
+
+See [ADR-0014: GAAP 3-Statement Financial Package Tie-Out & Multi-Warehouse Statistical Rebalancing Architecture](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md).
+
+## Multi-Warehouse Inventory Rebalancer & Safety-Stock Engine (`omni-one rebalance`)
+
+Compute statistical safety stock via exact `Decimal.sqrt()` (`ROUND_CEILING`), protect donor warehouse cover floors (`35d`), and route strictly positive-ROI inter-warehouse transfers (`avoided_stockout_profit > transfer_cost`) with exact per-SKU unit conservation (`unit_conservation_verified=True`, `0` drift), exact financial conservation (`financial_conservation_verified=True`, `0c` drift), and verbatim `[inv:row]` citations:
+
+```bash
+# 1. Run built-in 4-node x 4-SKU multi-warehouse rebalancing demo (seed=42, 16 cells, 95% service level z=1.65)
+#    (Nodes: US-WEST-LA, US-EAST-NJ, US-CENTRAL-TX, FBA-ONT8 | Critical Stockouts: 4 -> 0 post-plan)
+#    (5 strictly profitable transfers · 1,350 units · Cost $1,698.00 -> Avoided Profit $34,300.00)
+#    (Net ROI $32,602.00 [20.20x blended ROI] | Units=VERIFIED 0 drift | Financials=VERIFIED 0c drift)
+omni-one rebalance --demo
+
+# 2. Tune service level / target cover / donor floor, or emit Markdown / JSON plans
+omni-one rebalance --demo --service-level 0.98 --target-cover 30 --min-donor-cover 35 --markdown
+omni-one rebalance --demo --json
+```
+
+See [ADR-0014: GAAP 3-Statement Financial Package Tie-Out & Multi-Warehouse Statistical Rebalancing Architecture](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md).
 
 ## Multi-Processor Payout & Bank Settlement Reconciler (`omni-one payouts`)
 
@@ -270,7 +310,7 @@ See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-
 
 ## Shell Completions, Quad-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-Omni-One v3.2 runs on the **Quad-Facade Modular Architecture** across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)), v3.1 recurring-revenue & 51-jurisdiction nexus sidecars ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)), and v3.2 multi-processor payout reconciliation & Visa VAMP / Mastercard ECP chargeback shield ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
+Omni-One v3.3 runs on the **Quad-Facade Modular Architecture** across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)), v3.1 recurring-revenue & 51-jurisdiction nexus sidecars ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)), v3.2 multi-processor payout reconciliation & Visa VAMP / Mastercard ECP chargeback shield ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)), and v3.3 GAAP 3-statement exact-cent tie-out & multi-warehouse inventory rebalancing ([ADR-0014](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -352,10 +392,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **44 tools** incl. `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **23 resource URIs** — 21 concrete incl. `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **46 tools** incl. `statements`, `rebalance`, `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **25 resource URIs** — 23 concrete incl. `omni://shop/statements`, `omni://shop/rebalance`, `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.2 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.2.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.3 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.3.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -370,9 +410,9 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one operations` | Full methodology loop: briefing → ontology → workshop → AIP → governance audit |
 | `omni-one export --demo --out briefing.csv` | Export briefing KPIs + actions to CSV |
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
-| `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/`) |
+| `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/#cfoStudio`, GAAP 3-Statement Lender Pack Studio at `/accountant/#statementsStudio`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 26-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 28-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 2,464+ algebraic property proofs + zero `DeprecationWarning`s).
+`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 2,724+ algebraic property proofs + zero `DeprecationWarning`s).

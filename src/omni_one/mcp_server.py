@@ -1,37 +1,42 @@
 """
-Omni-One MCP server v3.2 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v3.3 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, Multi-Processor Payout & Bank-Settlement Reconciliation Engine
-(exact integer-cent penny conservation, balanced CPA clearing-account journal &
-prioritized exception queue), Visa VAMP / Mastercard ECP Chargeback & Privacy-Safe
-Return-Fraud Defense Shield (salted SHA-256 zero-PII clustering, SKU defect radar &
-open representment queue), Subscription & Recurring Revenue (exact integer-cent
-MRR/ARR waterfall, NRR/GRR, Quick Ratio & prioritized dunning recovery), US 50-State
-(+ DC) Economic Sales-Tax Nexus Monitor (South Dakota v. Wayfair shield with
-51-jurisdiction registry & back-tax exposure), Unified Autonomous CFO Decision
-Brief Orchestrator (10-engine RFC-6962 Merkle-sealed executive plan), Multi-Channel
-Ad-Spend POAS & Stop-Loss Hamilton Budget Reallocator, Landed-Cost & Tariff Margin
-Shield (Hamilton largest-remainder exact-cent shipment apportionment), Dead-Stock
-Carrying-Cost & Liquidation Markdown Planner, IRS 1099-K <-> Schedule C Tax-Season
-Reconciliation & 1040-ES Engine, Unit-Economics SKU Pricing & Bundle Optimizer,
-Working-Capital Cash Runway & Supplier Payment-Terms Planner, Privacy-Safe Customer
-Cohort Retention & RFM/LTV Engine, Marketplace Fee Schedule Auditor & Dispute
-Generator, Multi-Shop Multi-Currency Portfolio Consolidation (RFC-6962 Merkle
-roll-up), Margin Sentinel Longitudinal Drift Early Warning, Webhook & Digest
-Notification Payloads (Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender
-Audit Packets, Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs,
-Tax & Cash Reserve Vault, Double-Entry General Ledger & CPA Exports, Cryptographic
-Close Diff, Morning Brief HTML Digest, Action Checklist, What-If Simulator,
-Longitudinal Memory, and all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
+Exposes Seller OS, GAAP-Style 3-Statement Financial Package Engine (exact integer-cent
+Income Statement, ASC 230 Indirect Cash Flow Statement, Comparative Balance Sheet,
+4-way 0c tie-out proof, lender ratios & zero-CDN strict-CSP HTML lender pack),
+Multi-Warehouse Inventory Rebalancer & Statistical Safety-Stock Engine (exact
+Decimal.sqrt safety stock, strict per-SKU unit conservation & ROI-gated transfers),
+Multi-Processor Payout & Bank-Settlement Reconciliation Engine (exact integer-cent
+penny conservation, balanced CPA clearing-account journal & prioritized exception
+queue), Visa VAMP / Mastercard ECP Chargeback & Privacy-Safe Return-Fraud Defense
+Shield (salted SHA-256 zero-PII clustering, SKU defect radar & open representment
+queue), Subscription & Recurring Revenue (exact integer-cent MRR/ARR waterfall,
+NRR/GRR, Quick Ratio & prioritized dunning recovery), US 50-State (+ DC) Economic
+Sales-Tax Nexus Monitor (South Dakota v. Wayfair shield with 51-jurisdiction
+registry & back-tax exposure), Unified Autonomous CFO Decision Brief Orchestrator
+(10-engine RFC-6962 Merkle-sealed executive plan), Multi-Channel Ad-Spend POAS &
+Stop-Loss Hamilton Budget Reallocator, Landed-Cost & Tariff Margin Shield (Hamilton
+largest-remainder exact-cent shipment apportionment), Dead-Stock Carrying-Cost &
+Liquidation Markdown Planner, IRS 1099-K <-> Schedule C Tax-Season Reconciliation &
+1040-ES Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash
+Runway & Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort Retention &
+RFM/LTV Engine, Marketplace Fee Schedule Auditor & Dispute Generator, Multi-Shop
+Multi-Currency Portfolio Consolidation (RFC-6962 Merkle roll-up), Margin Sentinel
+Longitudinal Drift Early Warning, Webhook & Digest Notification Payloads
+(Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender Audit Packets,
+Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs, Tax & Cash Reserve
+Vault, Double-Entry General Ledger & CPA Exports, Cryptographic Close Diff, Morning
+Brief HTML Digest, Action Checklist, What-If Simulator, Longitudinal Memory, and all
+12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
 
 Protocol support (stdio, zero extra dependencies):
   1. Standard MCP JSON-RPC 2.0 (protocolVersion 2024-11-05 default; 2025-03-26 negotiated):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (44 tools, full JSON Schema per tool)
+       - tools/list               (46 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (21 concrete omni:// resources)
+       - resources/list           (23 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -114,6 +119,7 @@ from omni_one.mcp.tools import (
     tool_portfolio_consolidate,
     tool_pricing_optimizer,
     tool_prove_claim,
+    tool_rebalance,
     tool_reputation_close,
     tool_returns_close,
     tool_revops_close,
@@ -123,6 +129,7 @@ from omni_one.mcp.tools import (
     tool_seller_operations,
     tool_seller_scenarios,
     tool_simulate_profit,
+    tool_statements,
     tool_subscriptions,
     tool_tax_cash_reserve,
     tool_tax_season,
@@ -193,6 +200,7 @@ __all__ = [
     "tool_portfolio_consolidate",
     "tool_pricing_optimizer",
     "tool_prove_claim",
+    "tool_rebalance",
     "tool_reputation_close",
     "tool_returns_close",
     "tool_revops_close",
@@ -202,6 +210,7 @@ __all__ = [
     "tool_seller_operations",
     "tool_seller_scenarios",
     "tool_simulate_profit",
+    "tool_statements",
     "tool_subscriptions",
     "tool_tax_cash_reserve",
     "tool_tax_season",

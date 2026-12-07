@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 44 MCP tools + 23 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 46 MCP tools + 25 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.2.0"
-    assert data["mcp"]["tools"] == 44
-    assert data["mcp"]["resources"] == 23
+    assert data["mcp"]["version"] == "3.3.0"
+    assert data["mcp"]["tools"] == 46
+    assert data["mcp"]["resources"] == 25
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -70,6 +70,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v3_2_capabilities" in data
     assert "multi_processor_payout_reconciliation_and_clearing_journal" in data["v3_2_capabilities"]
     assert "visa_vamp_mastercard_ecp_chargeback_and_return_fraud_shield" in data["v3_2_capabilities"]
+    assert "v3_3_capabilities" in data
+    assert "gaap_three_statement_financial_package_and_4_way_exact_cent_tie_out" in data["v3_3_capabilities"]
+    assert "multi_warehouse_inventory_rebalancer_and_statistical_safety_stock" in data["v3_3_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -2476,3 +2479,348 @@ def test_sdk_v32_payouts_and_chargebacks_local_and_http_parity(
         c_htt = http_sdk.audit_chargebacks(demo=True, seed=42, format=fmt)
         assert c_loc == c_htt
         assert marker in c_loc["rendered"]
+
+
+def test_api_seller_statements_demo_custom_html_csp_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/statements supports demo, custom period_data, strict-CSP HTML lender pack, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/statements",
+        json={"demo": True, "seed": 42, "shop": "API Statements Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    st = r_demo.json()
+    assert st["schema_version"] == "statements-1.0"
+    assert st["shop"] == "API Statements Shop"
+    assert st["period_label"] == "2026-Q3"
+    assert st["as_of_date"] == "2026-09-30"
+    assert st["balance_sheet_balanced"] is True
+    assert st["retained_earnings_reconciled"] is True
+    assert st["cash_flow_reconciled"] is True
+    assert st["three_statement_tied_out"] is True
+    assert st["income_statement"]["net_revenue_usd"] == 460750.0
+    assert st["income_statement"]["net_income_usd"] == 56627.6
+    assert st["balance_sheet"]["total_assets_usd"] == 467360.0
+    assert st["cash_flow_statement"]["ending_cash_usd"] == 168360.0
+    assert "html_report" not in st
+
+    # 2) format="html" -> strict-CSP HTMLResponse matching POST /api/v1/seller/cfo
+    r_html = api_client.post(
+        "/api/v1/seller/statements",
+        json={"demo": True, "seed": 42, "shop": "Lender Pack Brand", "format": "html"},
+    )
+    assert r_html.status_code == 200, r_html.text[:300]
+    assert "text/html" in r_html.headers.get("content-type", "")
+    assert (
+        r_html.headers.get("content-security-policy")
+        == "default-src 'none'; style-src 'unsafe-inline'; img-src data:;"
+    )
+    assert "<!DOCTYPE html>" in r_html.text
+    assert "Lender Pack Brand" in r_html.text
+    assert "<script" not in r_html.text.lower()
+    assert "https://" not in r_html.text
+
+    # 3) include_html=True attaches html_report in JSON
+    r_inc = api_client.post(
+        "/api/v1/seller/statements",
+        json={"demo": True, "seed": 42, "include_html": True},
+    )
+    assert r_inc.status_code == 200, r_inc.text
+    assert "<!DOCTYPE html>" in r_inc.json()["html_report"]
+
+    # 4) Custom balanced period_data (preserving custom period_data["shop"])
+    custom_period = {
+        "shop": "Custom GAAP Co",
+        "period_label": "2026-Q4",
+        "as_of_date": "2026-12-31",
+        "opening_balance_sheet": {
+            "cash_usd": 50000.0,
+            "inventory_usd": 20000.0,
+            "accounts_payable_usd": 10000.0,
+            "contributed_capital_usd": 40000.0,
+            "retained_earnings_usd": 20000.0,
+        },
+        "income_activity": {
+            "gross_revenue_usd": 100000.0,
+            "cogs_usd": 40000.0,
+            "payroll_and_ops_usd": 20000.0,
+            "income_tax_rate_pct": 25.0,
+        },
+        "working_capital_ending": {
+            "inventory_usd": 22000.0,
+            "accounts_payable_usd": 12000.0,
+            "tax_payable_usd": 5000.0,
+        },
+        "capital_and_financing": {
+            "owner_draws_usd": 5000.0,
+        },
+    }
+    r_custom = api_client.post(
+        "/api/v1/seller/statements",
+        json={"period_data": custom_period},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom GAAP Co"
+    assert rc["period_label"] == "2026-Q4"
+    assert rc["income_statement"]["net_income_usd"] == 30000.0
+    assert rc["three_statement_tied_out"] is True
+
+    # 5) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/statements", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One GAAP 3-Statement Financial Package" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/statements", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE GAAP 3-STATEMENT FINANCIAL PACKAGE" in r_term.json()["rendered"]
+
+    # 6) Validation errors -> HTTP 400 (including unbalanced opening balance sheet)
+    unbalanced_period = {
+        "opening_balance_sheet": {
+            "cash_usd": 50000.0,
+            "contributed_capital_usd": 40000.0,
+        },
+        "income_activity": {"gross_revenue_usd": 1000.0},
+    }
+    r_unbal = api_client.post("/api/v1/seller/statements", json={"period_data": unbalanced_period})
+    assert r_unbal.status_code == 400
+    assert "unbalanced" in r_unbal.json()["detail"].lower()
+    assert api_client.post("/api/v1/seller/statements", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/statements", json={"period_data": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/statements", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/statements", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_rebalance_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/rebalance supports demo, custom nodes+lanes / network_data, tuning params, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/rebalance",
+        json={"demo": True, "seed": 42, "shop": "API Rebalance Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    rb = r_demo.json()
+    assert rb["schema_version"] == "rebalance-1.0"
+    assert rb["shop"] == "API Rebalance Shop"
+    assert rb["node_count"] == 4
+    assert rb["sku_count"] == 4
+    assert rb["transfer_count"] == 5
+    assert rb["total_units_transferred"] == 1350
+    assert rb["after_critical_stockout_count"] == 0
+    assert rb["unit_conservation_verified"] is True
+    assert rb["financial_conservation_verified"] is True
+    assert rb["status"] == "REBALANCE_RECOMMENDED"
+
+    # 2) Explicit nodes + lanes + custom tuning parameters
+    r_custom = api_client.post(
+        "/api/v1/seller/rebalance",
+        json={
+            "nodes": [
+                {
+                    "node_id": "WH-WEST",
+                    "sku": "SKU-A",
+                    "on_hand": 500,
+                    "daily_demand": 5.0,
+                    "daily_std_dev": 1.0,
+                    "lead_time_days": 7,
+                    "unit_price_usd": 40.0,
+                    "unit_cost_usd": 12.0,
+                    "citation": "[inv:1]",
+                },
+                {
+                    "node_id": "WH-EAST",
+                    "sku": "SKU-A",
+                    "on_hand": 10,
+                    "daily_demand": 10.0,
+                    "daily_std_dev": 2.0,
+                    "lead_time_days": 7,
+                    "unit_price_usd": 40.0,
+                    "unit_cost_usd": 12.0,
+                    "citation": "[inv:2]",
+                },
+            ],
+            "lanes": [
+                {
+                    "from_node": "WH-WEST",
+                    "to_node": "WH-EAST",
+                    "unit_transfer_cost_usd": 1.50,
+                    "transit_days": 3,
+                }
+            ],
+            "service_level": 0.99,
+            "target_cover_days": 25,
+            "min_donor_cover_days": 30,
+            "default_lane_cost_usd": 3.0,
+            "shop": "Custom Network Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom Network Shop"
+    assert rc["service_level"] == 0.99
+    assert rc["z_score"] == 2.33
+    assert rc["target_cover_days"] == 25
+    assert rc["min_donor_cover_days"] == 30
+    assert rc["unit_conservation_verified"] is True
+    assert rc["financial_conservation_verified"] is True
+    assert rc["transfer_count"] == 1
+    assert rc["transfer_orders"][0]["from_node"] == "WH-WEST"
+    assert rc["transfer_orders"][0]["to_node"] == "WH-EAST"
+
+    # 3) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/rebalance", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Multi-Warehouse Inventory Rebalancer" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/rebalance", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE MULTI-WAREHOUSE INVENTORY REBALANCER" in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"nodes": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"nodes": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"lanes": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"demo": True, "service_level": 1.2}).status_code == 400
+    assert api_client.post(
+        "/api/v1/seller/rebalance",
+        json={"demo": True, "target_cover_days": 40, "min_donor_cover_days": 30},
+    ).status_code == 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/rebalance", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v33_statements_and_rebalance_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient build_financial_statements and plan_warehouse_rebalance achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _http_post_text(path: str, payload: dict) -> str:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.text
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+    monkeypatch.setattr(http_sdk, "_post_text", _http_post_text)
+
+    # Statements parity (demo JSON, include_html, format="html", markdown, terminal, custom period_data)
+    st_local = local_sdk.build_financial_statements(demo=True, seed=42, shop="SDK Statements Shop")
+    st_http = http_sdk.build_financial_statements(demo=True, seed=42, shop="SDK Statements Shop")
+    assert st_local == st_http
+    assert isinstance(st_local, dict)
+    assert st_local["three_statement_tied_out"] is True
+    assert st_local["income_statement"]["net_income_usd"] == 56627.6
+
+    st_inc_local = local_sdk.build_financial_statements(demo=True, seed=42, include_html=True)
+    st_inc_http = http_sdk.build_financial_statements(demo=True, seed=42, include_html=True)
+    assert st_inc_local == st_inc_http
+    assert isinstance(st_inc_local, dict) and "<!DOCTYPE html>" in st_inc_local["html_report"]
+
+    html_local = local_sdk.build_financial_statements(demo=True, seed=42, format="html")
+    html_http = http_sdk.build_financial_statements(demo=True, seed=42, format="html")
+    assert isinstance(html_local, str) and html_local == html_http
+    assert "default-src 'none'" in html_local
+
+    custom_period = {
+        "shop": "Custom SDK GAAP",
+        "period_label": "2026-Q4",
+        "as_of_date": "2026-12-31",
+        "opening_balance_sheet": {
+            "cash_usd": 25000.0,
+            "contributed_capital_usd": 25000.0,
+        },
+        "income_activity": {
+            "gross_revenue_usd": 10000.0,
+            "cogs_usd": 4000.0,
+            "income_tax_rate_pct": 20.0,
+        },
+    }
+    assert local_sdk.build_financial_statements(
+        period_data=custom_period, demo=False
+    ) == http_sdk.build_financial_statements(period_data=custom_period, demo=False)
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One GAAP 3-Statement Financial Package"),
+        ("terminal", "OMNI-ONE GAAP 3-STATEMENT FINANCIAL PACKAGE"),
+    ):
+        s_loc = local_sdk.build_financial_statements(demo=True, seed=42, format=fmt)
+        s_htt = http_sdk.build_financial_statements(demo=True, seed=42, format=fmt)
+        assert s_loc == s_htt
+        assert isinstance(s_loc, dict) and marker in s_loc["rendered"]
+
+    # Rebalance parity (demo + tuning params + custom nodes/lanes + markdown + terminal)
+    rb_local = local_sdk.plan_warehouse_rebalance(
+        demo=True,
+        seed=42,
+        service_level=0.98,
+        target_cover_days=28,
+        min_donor_cover_days=35,
+        default_lane_cost_usd=2.25,
+        shop="SDK Rebalance Shop",
+    )
+    rb_http = http_sdk.plan_warehouse_rebalance(
+        demo=True,
+        seed=42,
+        service_level=0.98,
+        target_cover_days=28,
+        min_donor_cover_days=35,
+        default_lane_cost_usd=2.25,
+        shop="SDK Rebalance Shop",
+    )
+    assert rb_local == rb_http
+    assert rb_local["unit_conservation_verified"] is True
+    assert rb_local["financial_conservation_verified"] is True
+    assert rb_local["z_score"] == 2.05
+
+    custom_nodes = [
+        {
+            "node_id": "N1",
+            "sku": "SKU-1",
+            "on_hand": 400,
+            "daily_demand": 4.0,
+            "daily_std_dev": 1.0,
+            "lead_time_days": 5,
+            "unit_price_usd": 30.0,
+            "unit_cost_usd": 10.0,
+        },
+        {
+            "node_id": "N2",
+            "sku": "SKU-1",
+            "on_hand": 10,
+            "daily_demand": 8.0,
+            "daily_std_dev": 2.0,
+            "lead_time_days": 5,
+            "unit_price_usd": 30.0,
+            "unit_cost_usd": 10.0,
+        },
+    ]
+    custom_lanes = [{"from_node": "N1", "to_node": "N2", "unit_transfer_cost_usd": 1.25}]
+    assert local_sdk.plan_warehouse_rebalance(
+        nodes=custom_nodes, lanes=custom_lanes, demo=False, shop="Custom Rebalance SDK"
+    ) == http_sdk.plan_warehouse_rebalance(
+        nodes=custom_nodes, lanes=custom_lanes, demo=False, shop="Custom Rebalance SDK"
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Warehouse Inventory Rebalancer"),
+        ("terminal", "OMNI-ONE MULTI-WAREHOUSE INVENTORY REBALANCER"),
+    ):
+        r_loc = local_sdk.plan_warehouse_rebalance(demo=True, seed=42, format=fmt)
+        r_htt = http_sdk.plan_warehouse_rebalance(demo=True, seed=42, format=fmt)
+        assert r_loc == r_htt
+        assert marker in r_loc["rendered"]
+

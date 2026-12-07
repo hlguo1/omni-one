@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.2 (44 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.3 (46 tools)."""
 from __future__ import annotations
 
 import base64
@@ -2006,6 +2006,186 @@ def tool_chargebacks(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_statements(args: dict[str, Any]) -> dict[str, Any]:
+    """Build a 4-way reconciled GAAP 3-statement financial package (P&L, Cash Flows, Balance Sheet & ratios)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.financial_statements import (
+        build_financial_statements,
+        make_demo_financial_period,
+        render_financial_statements_html,
+        render_financial_statements_markdown,
+        render_financial_statements_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal", "html"}:
+        raise ValueError(
+            f"Unsupported statements format {fmt!r}. Use json|markdown|terminal|html."
+        )
+
+    shop = str(args.get("shop") or "our shop")
+    explicit_shop = str(args["shop"]) if args.get("shop") is not None else None
+    include_html = bool(args.get("include_html", False))
+
+    period_sections = (
+        "opening_balance_sheet",
+        "income_activity",
+        "working_capital_ending",
+        "capital_and_financing",
+    )
+    period_data: dict[str, Any]
+    shop_arg: str | None
+    if "period_data" in args and args["period_data"] is not None:
+        raw_pd = args["period_data"]
+        if not isinstance(raw_pd, dict):
+            raise ValueError("period_data must be a dict")
+        period_data = raw_pd
+        shop_arg = explicit_shop
+    elif any(k in args and args[k] is not None for k in period_sections):
+        period_data = {}
+        for k in ("shop", "period_label", "as_of_date", *period_sections):
+            if k in args and args[k] is not None:
+                period_data[k] = args[k]
+        shop_arg = explicit_shop
+    elif args.get("demo", True):
+        period_data = make_demo_financial_period(seed=seed, shop=shop)
+        shop_arg = shop
+    else:
+        raise ValueError("Provide period_data or set demo=True.")
+
+    report = build_financial_statements(
+        period_data,
+        include_html=include_html,
+        shop=shop_arg,
+    )
+
+    out: dict[str, Any] = dict(report)
+    raw_html_out = args.get("html_out")
+    if raw_html_out:
+        safe_out = _resolve_safe_out_path(str(raw_html_out), default_filename="statements.html")
+        html_doc = str(report.get("html_report") or render_financial_statements_html(report))
+        written_path = atomic_write_text(safe_out, html_doc)
+        raw_bytes = html_doc.encode("utf-8")
+        out["html_out"] = written_path
+        out["html_bytes"] = len(raw_bytes)
+        out["html_sha256"] = hashlib.sha256(raw_bytes).hexdigest()
+
+    if fmt == "json":
+        return out
+    if fmt == "markdown":
+        rendered = render_financial_statements_markdown(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "terminal":
+        rendered = render_financial_statements_terminal(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    rendered_html = str(report.get("html_report") or render_financial_statements_html(report))
+    out["format"] = fmt
+    out["content"] = rendered_html
+    out["rendered"] = rendered_html
+    out["html_report"] = rendered_html
+    return out
+
+
+def tool_rebalance(args: dict[str, Any]) -> dict[str, Any]:
+    """Compute statistical safety stock, ROP, and ROI-positive inter-warehouse transfer orders."""
+    from omni_one.packs.warehouse_rebalancer import (
+        make_demo_warehouse_network,
+        plan_warehouse_rebalance,
+        render_rebalance_markdown,
+        render_rebalance_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported rebalance format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    service_level = args["service_level"] if args.get("service_level") is not None else 0.95
+    target_cover_days = (
+        args["target_cover_days"] if args.get("target_cover_days") is not None else 30
+    )
+    min_donor_cover_days = (
+        args["min_donor_cover_days"] if args.get("min_donor_cover_days") is not None else 35
+    )
+    default_lane_cost_usd = (
+        args["default_lane_cost_usd"] if args.get("default_lane_cost_usd") is not None else 2.50
+    )
+
+    lanes_data: list[dict[str, Any]] | None = None
+    if "lanes" in args and args["lanes"] is not None:
+        raw_lanes = args["lanes"]
+        if not isinstance(raw_lanes, list) or not all(isinstance(it, dict) for it in raw_lanes):
+            raise ValueError("lanes must be a list of lane dicts")
+        lanes_data = raw_lanes
+
+    network_data: dict[str, Any] | list[dict[str, Any]]
+    if "network_data" in args and args["network_data"] is not None:
+        raw_nd = args["network_data"]
+        if isinstance(raw_nd, list):
+            if not all(isinstance(it, dict) for it in raw_nd):
+                raise ValueError("network_data list must contain node-SKU dicts")
+            network_data = (
+                {"nodes": raw_nd, "lanes": lanes_data} if lanes_data is not None else raw_nd
+            )
+        elif isinstance(raw_nd, dict):
+            if lanes_data is not None and "lanes" not in raw_nd:
+                network_data = {**raw_nd, "lanes": lanes_data}
+            else:
+                network_data = raw_nd
+        else:
+            raise ValueError("network_data must be a dict or a list of node-SKU dicts")
+    elif "nodes" in args and args["nodes"] is not None:
+        raw_nodes = args["nodes"]
+        if not isinstance(raw_nodes, list) or not all(isinstance(it, dict) for it in raw_nodes):
+            raise ValueError("nodes must be a list of node-SKU dicts")
+        network_data = {"nodes": raw_nodes, "lanes": lanes_data or []}
+    elif "cells" in args and args["cells"] is not None:
+        raw_cells = args["cells"]
+        if not isinstance(raw_cells, list) or not all(isinstance(it, dict) for it in raw_cells):
+            raise ValueError("cells must be a list of node-SKU dicts")
+        network_data = {"nodes": raw_cells, "lanes": lanes_data or []}
+    elif args.get("demo", True):
+        network_data = make_demo_warehouse_network(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide network_data, nodes, or set demo=True.")
+
+    report = plan_warehouse_rebalance(
+        network_data,
+        service_level=service_level,
+        target_cover_days=target_cover_days,
+        min_donor_cover_days=min_donor_cover_days,
+        default_lane_cost_usd=default_lane_cost_usd,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_rebalance_markdown(report) if fmt == "markdown" else render_rebalance_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -2185,6 +2365,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "nexus": tool_nexus,
     "payouts": tool_payouts,
     "chargebacks": tool_chargebacks,
+    "statements": tool_statements,
+    "rebalance": tool_rebalance,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -3345,6 +3527,85 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "statements": {
+        "description": "Build a 4-way exact-cent reconciled GAAP 3-statement financial package (Income Statement, ASC 230 Indirect Statement of Cash Flows, Comparative Opening vs. Ending Balance Sheet) asserting 0c drift across Assets == Liabilities + Equity, Retained Earnings rollforward, Cash Flow bridge, and Delta Assets == Delta Liabilities + Delta Equity, plus safe lender/investor ratios and optional zero-CDN strict-CSP printable HTML lender pack.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "period_data": {
+                    "type": "object",
+                    "description": "Optional accounting period dict ({shop?, period_label?, as_of_date?, opening_balance_sheet, income_activity, working_capital_ending?, capital_and_financing?})",
+                },
+                "include_html": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Attach zero-CDN strict-CSP printable HTML lender pack in html_report",
+                },
+                "html_out": {
+                    "type": "string",
+                    "description": "Optional output HTML file path inside allowed roots to write statements.html",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal", "html"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "rebalance": {
+        "description": "Compute exact Decimal.sqrt() statistical safety stock, reorder points, cell health (CRITICAL_STOCKOUT/REORDER_NEEDED/HEALTHY/EXCESS_DONOR), and greedy minimum-cost positive-ROI inter-warehouse transfer orders asserting exact per-SKU unit conservation (unit_conservation_verified) and exact integer-cent financial conservation (financial_conservation_verified).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "network_data": {
+                    "type": ["object", "array"],
+                    "description": "Optional warehouse network dict ({shop?, nodes: [...], lanes?: [...]}) or flat array of node-SKU inventory cell dicts",
+                },
+                "nodes": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of (node_id, sku) inventory cell dicts ([{node_id, region?, sku, sku_name?, on_hand, daily_demand, daily_std_dev?, lead_time_days?, unit_price_usd, unit_cost_usd, citation?}])",
+                },
+                "lanes": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of inter-warehouse shipping lane dicts ([{from_node, to_node, unit_transfer_cost_usd, transit_days?}])",
+                },
+                "service_level": {
+                    "type": "number",
+                    "default": 0.95,
+                    "description": "Target cycle service level for statistical safety stock (0.90, 0.95, 0.98, 0.99 or within (0.5, 0.999))",
+                },
+                "target_cover_days": {
+                    "type": "integer",
+                    "default": 30,
+                    "description": "Target post-transfer days of cover for deficit nodes (>= 1)",
+                },
+                "min_donor_cover_days": {
+                    "type": "integer",
+                    "default": 35,
+                    "description": "Minimum days of cover a donor node must retain after shipping surplus (>= target_cover_days)",
+                },
+                "default_lane_cost_usd": {
+                    "type": "number",
+                    "default": 2.50,
+                    "description": "Fallback per-unit inter-warehouse transfer cost in USD when no explicit lane is provided (>= 0)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -3396,6 +3657,7 @@ __all__ = [
     "tool_portfolio_consolidate",
     "tool_pricing_optimizer",
     "tool_prove_claim",
+    "tool_rebalance",
     "tool_reputation_close",
     "tool_returns_close",
     "tool_revops_close",
@@ -3405,6 +3667,7 @@ __all__ = [
     "tool_seller_operations",
     "tool_seller_scenarios",
     "tool_simulate_profit",
+    "tool_statements",
     "tool_subscriptions",
     "tool_tax_cash_reserve",
     "tool_tax_season",

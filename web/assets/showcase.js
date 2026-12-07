@@ -1,5 +1,5 @@
 /**
- * Omni-One v3.1 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v3.3 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -1480,7 +1480,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.2 & CLI Command Theater (24 Interactive Sessions)
+     10. Chapter VI — MCP v3.3 & CLI Command Theater (26 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1492,18 +1492,18 @@
         '<span class="hl-ok">✓</span> Tax Vault (25%): <span class="hl-key">Move $42.27 to Tax Sub-Account today</span>\n' +
         '<span class="hl-ok">✓</span> Urgent Restock: <span class="hl-key">Tote Bag Handmade ×10 ($40.00)</span> → Safe to Spend: <span class="hl-ok">$86.82</span>\n' +
         '<span class="hl-ok">✓</span> VCP v1 Proof sealed · root <span class="hl-dim">f4d24d2d637b…049e6d</span> (42 claims)\n' +
-        '<span class="hl-ok">✓</span> Wrote 8 artifacts including <span class="hl-key">morning_brief.html</span> (26.9 KB · 0.642ms)'
+        '<span class="hl-ok">✓</span> Wrote 8 artifacts including <span class="hl-key">morning_brief.html</span> (26.9 KB · 0.636ms)'
     },
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.2.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.3.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 44 tools · 23 URIs (incl. <span class="hl-key">omni://shop/payouts</span> &amp; <span class="hl-key">omni://shop/chargebacks</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/payouts</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">payouts-1.0</span>", "expected_payout_usd": <span class="hl-ok">19595.56</span>, "bank_deposited_usd": <span class="hl-ok">16551.91</span>,\n' +
-        '   "net_variance_usd": <span class="hl-key">-3043.65</span>, "reconciliation_conservation_verified": <span class="hl-ok">true</span>, "clearing_journal_balanced": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 46 tools · 25 URIs (incl. <span class="hl-key">omni://shop/statements</span> &amp; <span class="hl-key">omni://shop/rebalance</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/statements</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">statements-1.0</span>", "net_revenue_usd": <span class="hl-ok">460750.00</span>, "net_income_usd": <span class="hl-ok">56627.60</span>,\n' +
+        '   "total_assets_usd": <span class="hl-ok">467360.00</span>, "three_statement_tied_out": <span class="hl-ok">true</span>, "current_ratio": <span class="hl-ok">3.81</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1521,8 +1521,8 @@
         '<span class="hl-dim"># Debounced drop-folder daemon — ignores .crdownload/.part, blocks escapes</span>\n' +
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
-        '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">212ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/payouts</span>, <span class="hl-key">omni://shop/chargebacks</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
+        '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205.9ms</span> · chain_hash linked\n' +
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/statements</span>, <span class="hl-key">omni://shop/rebalance</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1762,6 +1762,28 @@
         '  Recovery:    <span class="hl-ok">$540.00 open recoverable</span> across 3 disputes: <span class="hl-ok">CB-3001</span> ($271) · <span class="hl-ok">CB-3002</span> ($160) · <span class="hl-ok">CB-3003</span> ($109)\n' +
         '  Fraud / SKU: Serial returner <span class="hl-key">cust_8dcb96ac487d</span> (5 ord / 4 ret · 80.00% · $461) · Defect <span class="hl-key">SKU-CERAMIC-LAMP</span> (20.00% · $673)\n' +
         '<span class="hl-ok">✓</span> Zero-PII Guarantee: <span class="hl-ok">pii_redacted: TRUE</span> (SHA-256 pseudonymized · zero raw emails anywhere)'
+    },
+    statements: {
+      cmd: "omni-one statements --demo --html-out ./omni-financial-statements.html",
+      output:
+        '<span class="hl-dim"># GAAP 3-Statement Financial Package &amp; SBA Lender Pack (statements-1.0 · ADR-0014 · 4-way exact-cent tie-out)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE GAAP STATEMENTS</span> · 2026-Q3 (as of 2026-09-30) · <span class="hl-ok">three_statement_tied_out: TRUE (0c drift)</span>\n' +
+        '  Income Stmt: Net Rev <span class="hl-ok">$460,750.00</span> <span class="hl-dim">($485k - $24.25k)</span> · GP <span class="hl-ok">$294,880.00 (64.00%)</span> · EBITDA <span class="hl-ok">$83,270.00 (18.07%)</span> · NI <span class="hl-ok">$56,627.60 (12.29%)</span>\n' +
+        '  Cash Flow:   OCF <span class="hl-ok">$59,860.00</span> (<span class="hl-ok">FCF $41,360.00</span> · 105.71% conv) · End Cash <span class="hl-ok">$168,360.00</span> · <span class="hl-ok">cash_flow_reconciled: TRUE</span>\n' +
+        '  Balance Sht: Assets <span class="hl-ok">$467,360.00</span> == Liab <span class="hl-key">$202,732.40</span> + Equity <span class="hl-ok">$264,627.60</span> (<span class="hl-ok">0c</span> · <span class="hl-ok">balance_sheet_balanced: TRUE</span> · <span class="hl-ok">retained_earnings_reconciled: TRUE</span>)\n' +
+        '  Lender KPIs: Current <span class="hl-ok">3.81x</span> · Quick <span class="hl-ok">2.21x</span> · D/E <span class="hl-ok">0.77x</span> · Working Cap <span class="hl-ok">$265,027.60</span> · ROE <span class="hl-ok">21.40%</span>\n' +
+        '<span class="hl-ok">✓</span> Wrote strict-CSP <span class="hl-key">omni-financial-statements.html</span> · Live in Accountant PWA <span class="hl-key">/accountant/#statementsStudio</span>'
+    },
+    rebalance: {
+      cmd: "omni-one rebalance --demo",
+      output:
+        '<span class="hl-dim"># Multi-Warehouse Inventory Rebalancer &amp; Safety-Stock Engine (rebalance-1.0 · ADR-0014 · 0-unit &amp; 0c conservation)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE REBALANCER</span> · 4 nodes (US-WEST-LA · US-EAST-NJ · US-CENTRAL-TX · FBA-ONT8) × 4 SKUs = 16 cells\n' +
+        '  Stockouts:  Critical (DOC &lt; 5d) <span class="hl-key">4</span> → <span class="hl-ok">0 post-plan</span> · <span class="hl-ok">unit_conservation_verified: TRUE</span> (0u) · <span class="hl-ok">financial_conservation_verified: TRUE</span> (0c)\n' +
+        '  XFER-001  <span class="hl-key">SKU-TOTE-BLK</span>     US-WEST-LA → FBA-ONT8     440u @ $0.95  Cost $418.00 → Net ROI <span class="hl-ok">$10,362.00</span> (25.79x) <span class="hl-dim">[inv:1]→[inv:4]</span>\n' +
+        '  XFER-002  <span class="hl-key">SKU-HOODIE-M</span>     US-CENTRAL-TX → US-EAST-NJ 180u @ $1.65  Cost $297.00 → Net ROI  <span class="hl-ok">$8,163.00</span> (28.48x) <span class="hl-dim">[inv:15]→[inv:14]</span>\n' +
+        '  XFER-004  <span class="hl-key">SKU-TOTE-BLK</span>     US-CENTRAL-TX → US-EAST-NJ 324u @ $1.65  Cost $534.60 → Net ROI  <span class="hl-ok">$7,403.40</span> (14.85x) <span class="hl-dim">[inv:3]→[inv:2]</span>\n' +
+        '<span class="hl-ok">✓</span> 5 transfers (1,350u · +XFER-003 38u · +XFER-005 368u): Cost <span class="hl-key">$1,698.00</span> → Avoided <span class="hl-ok">$34,300.00</span> → Net ROI <span class="hl-ok">$32,602.00 (20.20x)</span>'
     }
   };
 
@@ -1821,6 +1843,14 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Inspect GAAP 3-Statement Financial Package (25 · statements)", sub: "4-way exact 0c tie-out ($460,750 Net Rev · $56,627.60 NI · $59,860 OCF · $467,360 Assets == Liab+Eq · 3.81x CR · #statementsStudio)", cat: "Action", run: function () {
+      renderSession("statements");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Multi-Warehouse Inventory Rebalancer (26 · rebalance)", sub: "4 nodes × 4 SKUs · 4→0 critical stockouts · 5 transfers (1,350u) · $1,698 cost → $34,300 avoided → $32,602 net ROI (20.20x · 0u drift)", cat: "Action", run: function () {
+      renderSession("rebalance");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect Multi-Processor Payout Reconciler (23 · payouts)", sub: "Exact 0c bank bridge ($22,770 gross → $19,595.56 exp → $16,551.91 bank · -$3,043.65 var · $23,164.25 balanced clearing GL)", cat: "Action", run: function () {
       renderSession("payouts");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1923,10 +1953,13 @@
     }},
     { title: "Inspect Verbatim Source Code Gallery", sub: "core/proof.py, tax_cash_reserve.py, action_checklist.py, Quad-Facade mcp/ · sdk/", cat: "Jump", run: function () {
       document.getElementById("code-craft").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Launch Accountant PWA + 3-Statement Studio (#statementsStudio)", sub: "Live GAAP 3-Statement Lender Pack Studio & offline 13-file Audit Packet verifier", cat: "Jump", run: function () {
+      document.getElementById("launch-doors").scrollIntoView({ behavior: "smooth" });
     }}
   ];
 
-  // Index all 19 Living Docs chapters
+  // Index all 20 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1939,7 +1972,7 @@
     });
   });
 
-  // Index all 44 MCP tools
+  // Index all 46 MCP tools
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -1960,7 +1993,9 @@
     subscriptions: "subscriptions",
     nexus: "nexus",
     payouts: "payouts",
-    chargebacks: "chargebacks"
+    chargebacks: "chargebacks",
+    statements: "statements",
+    rebalance: "rebalance"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

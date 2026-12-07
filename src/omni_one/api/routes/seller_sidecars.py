@@ -12,8 +12,11 @@ SKU Pricing & Bundle Optimizer, Landed-Cost & Tariff Margin Shield, Dead-Stock
 & Liquidation Markdown Planner, Ad-Spend POAS & Stop-Loss Reallocator, Unified
 Autonomous CFO Decision Brief Orchestrator, Subscription & Recurring Revenue
 MRR/ARR Waterfall & Dunning Recovery, US 50-State (+DC) Economic Sales-Tax Nexus
-Monitor, Action Checklist (GET/POST), What-If Simulator, Longitudinal History,
-and Daily Close CSV export. $0, offline-first.
+Monitor, Multi-Processor Payout Reconciliation, Visa VAMP/Mastercard ECP Chargeback
+& Return-Fraud Shield, GAAP 3-Statement Financial Package & Strict-CSP HTML Lender
+Pack, Multi-Warehouse Inventory Rebalancer & Safety-Stock Planner, Action Checklist
+(GET/POST), What-If Simulator, Longitudinal History, and Daily Close CSV export.
+$0, offline-first.
 """
 from __future__ import annotations
 
@@ -2334,6 +2337,213 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             out = dict(res)
             out["format"] = fmt
             out["rendered"] = render_chargeback_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/statements",
+        tags=["Seller OS"],
+        summary="GAAP 3-STATEMENT FINANCIAL PACKAGE: exact-cent P&L, Cash Flows, Balance Sheet, 4-way 0c tie-out & strict-CSP HTML pack ($0)",
+    )
+    async def seller_statements(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Build a 4-way exact-cent reconciled GAAP 3-statement financial package (JSON, HTML, Markdown, or terminal)."""
+        from omni_one.packs.financial_statements import (
+            STATEMENTS_HTML_CSP,
+            build_financial_statements,
+            make_demo_financial_period,
+            render_financial_statements_html,
+            render_financial_statements_markdown,
+            render_financial_statements_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "html", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported statements format {fmt!r}. Use json|html|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        explicit_shop = str(payload["shop"]) if payload.get("shop") is not None else None
+        include_html = bool(payload.get("include_html", False))
+
+        period_sections = (
+            "opening_balance_sheet",
+            "income_activity",
+            "working_capital_ending",
+            "capital_and_financing",
+        )
+        period_data: dict[str, Any]
+        shop_arg: str | None
+        if "period_data" in payload and payload["period_data"] is not None:
+            raw_pd = payload["period_data"]
+            if not isinstance(raw_pd, dict):
+                raise HTTPException(status_code=400, detail="period_data must be a JSON object")
+            period_data = raw_pd
+            shop_arg = explicit_shop
+        elif any(k in payload and payload[k] is not None for k in period_sections):
+            period_data = {}
+            for k in ("shop", "period_label", "as_of_date", *period_sections):
+                if k in payload and payload[k] is not None:
+                    period_data[k] = payload[k]
+            shop_arg = explicit_shop
+        elif payload.get("demo", True):
+            period_data = make_demo_financial_period(seed=seed, shop=shop)
+            shop_arg = shop
+        else:
+            raise HTTPException(status_code=400, detail="Provide period_data or set demo=true.")
+
+        try:
+            res = build_financial_statements(
+                period_data,
+                include_html=include_html,
+                shop=shop_arg,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "html":
+            html_str = str(res.get("html_report") or render_financial_statements_html(res))
+            return HTMLResponse(
+                content=html_str,
+                media_type="text/html; charset=utf-8",
+                headers={"Content-Security-Policy": STATEMENTS_HTML_CSP},
+            )
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_financial_statements_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_financial_statements_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/rebalance",
+        tags=["Seller OS"],
+        summary="MULTI-WAREHOUSE INVENTORY REBALANCER: statistical safety stock, unit conservation & positive-ROI transfers ($0)",
+    )
+    async def seller_rebalance(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Compute statistical safety stock, ROP, and ROI-positive inter-warehouse transfer orders."""
+        from omni_one.packs.warehouse_rebalancer import (
+            make_demo_warehouse_network,
+            plan_warehouse_rebalance,
+            render_rebalance_markdown,
+            render_rebalance_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported rebalance format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        service_level = (
+            payload["service_level"] if payload.get("service_level") is not None else 0.95
+        )
+        target_cover_days = (
+            payload["target_cover_days"] if payload.get("target_cover_days") is not None else 30
+        )
+        min_donor_cover_days = (
+            payload["min_donor_cover_days"]
+            if payload.get("min_donor_cover_days") is not None
+            else 35
+        )
+        default_lane_cost_usd = (
+            payload["default_lane_cost_usd"]
+            if payload.get("default_lane_cost_usd") is not None
+            else 2.50
+        )
+
+        lanes_data: list[dict[str, Any]] | None = None
+        if "lanes" in payload and payload["lanes"] is not None:
+            raw_lanes = payload["lanes"]
+            if not isinstance(raw_lanes, list) or not all(isinstance(it, dict) for it in raw_lanes):
+                raise HTTPException(status_code=400, detail="lanes must be a list of lane dicts")
+            lanes_data = raw_lanes
+
+        network_data: dict[str, Any] | list[dict[str, Any]]
+        if "network_data" in payload and payload["network_data"] is not None:
+            raw_nd = payload["network_data"]
+            if isinstance(raw_nd, list):
+                if not all(isinstance(it, dict) for it in raw_nd):
+                    raise HTTPException(
+                        status_code=400, detail="network_data list must contain node-SKU dicts"
+                    )
+                network_data = (
+                    {"nodes": raw_nd, "lanes": lanes_data} if lanes_data is not None else raw_nd
+                )
+            elif isinstance(raw_nd, dict):
+                if lanes_data is not None and "lanes" not in raw_nd:
+                    network_data = {**raw_nd, "lanes": lanes_data}
+                else:
+                    network_data = raw_nd
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="network_data must be a JSON object or a list of node-SKU dicts",
+                )
+        elif "nodes" in payload and payload["nodes"] is not None:
+            raw_nodes = payload["nodes"]
+            if not isinstance(raw_nodes, list) or not all(isinstance(it, dict) for it in raw_nodes):
+                raise HTTPException(status_code=400, detail="nodes must be a list of node-SKU dicts")
+            network_data = {"nodes": raw_nodes, "lanes": lanes_data or []}
+        elif "cells" in payload and payload["cells"] is not None:
+            raw_cells = payload["cells"]
+            if not isinstance(raw_cells, list) or not all(isinstance(it, dict) for it in raw_cells):
+                raise HTTPException(status_code=400, detail="cells must be a list of node-SKU dicts")
+            network_data = {"nodes": raw_cells, "lanes": lanes_data or []}
+        elif payload.get("demo", True):
+            network_data = make_demo_warehouse_network(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide network_data, nodes, or set demo=true."
+            )
+
+        try:
+            res = plan_warehouse_rebalance(
+                network_data,
+                service_level=service_level,
+                target_cover_days=target_cover_days,
+                min_donor_cover_days=min_donor_cover_days,
+                default_lane_cost_usd=default_lane_cost_usd,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_rebalance_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_rebalance_terminal(res)
             return out
         return res
 

@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.2.0" in p_insp.stdout
-    assert "44 tools" in p_insp.stdout
-    assert "21 concrete resources" in p_insp.stdout
+    assert "server=3.3.0" in p_insp.stdout
+    assert "46 tools" in p_insp.stdout
+    assert "23 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -600,7 +600,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.1 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.3 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -608,17 +608,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.2.0" in lines[0]
-    assert "44 tools" in lines[0]
+    assert "3.3.0" in lines[0]
+    assert "46 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.2.0"
-    assert v["mcp_version"] == "3.2.0"
-    assert v["mcp_tools"] == 44
-    assert v["mcp_resources"] == 23
+    assert v["edition"] == "3.3.0"
+    assert v["mcp_version"] == "3.3.0"
+    assert v["mcp_tools"] == 46
+    assert v["mcp_resources"] == 25
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -635,7 +635,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.2.0"
+    assert d["edition"] == "3.3.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -1496,3 +1496,197 @@ def test_cli_chargebacks_demo_file_flags_markdown_json_and_errors(tmp_path: Path
     assert _run_cli(["chargebacks", "--no-demo"], env).returncode == 1
     assert _run_cli(["chargebacks", "--demo", "--dispute-fee", "-5"], env).returncode == 1
     assert _run_cli(["chargebacks", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_statements_demo_file_html_out_markdown_json_and_errors(tmp_path: Path):
+    """omni-one statements supports --demo, --file JSON, --shop, --html-out, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.statements_command is cli_cmds.statements_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["statements", "--demo", "--shop", "CLI GAAP Brand"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE GAAP 3-STATEMENT FINANCIAL PACKAGE" in p_term.stdout
+    assert "CLI GAAP Brand" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json + --html-out (zero-CDN strict-CSP HTML lender pack)
+    html_target = tmp_path / "lender_statements.html"
+    p_json = _run_cli(
+        [
+            "statements",
+            "--demo",
+            "--seed",
+            "42",
+            "--shop",
+            "JSON GAAP Brand",
+            "--html-out",
+            str(html_target),
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "statements-1.0"
+    assert obj["shop"] == "JSON GAAP Brand"
+    assert obj["three_statement_tied_out"] is True
+    assert obj["balance_sheet_balanced"] is True
+    assert obj["income_statement"]["net_income_usd"] == 56627.6
+    assert obj["html_out"] == str(html_target)
+    assert html_target.exists()
+    html_text = html_target.read_text(encoding="utf-8")
+    assert "<!DOCTYPE html>" in html_text
+    assert "default-src 'none'; style-src 'unsafe-inline'; img-src data:;" in html_text
+    assert "<script" not in html_text.lower()
+    assert "https://" not in html_text
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["statements", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One GAAP 3-Statement Financial Package" in p_md.stdout
+
+    # 4) Custom balanced --file JSON
+    custom_json = tmp_path / "period.json"
+    custom_json.write_text(
+        json.dumps(
+            {
+                "shop": "File GAAP Co",
+                "period_label": "2026-Q4",
+                "as_of_date": "2026-12-31",
+                "opening_balance_sheet": {
+                    "cash_usd": 40000.0,
+                    "contributed_capital_usd": 40000.0,
+                },
+                "income_activity": {
+                    "gross_revenue_usd": 20000.0,
+                    "cogs_usd": 8000.0,
+                    "income_tax_rate_pct": 25.0,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["statements", "--file", str(custom_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File GAAP Co"
+    assert fobj["income_statement"]["net_income_usd"] == 9000.0
+    assert fobj["three_statement_tied_out"] is True
+
+    # 5) Friendly exit 1 on errors (including unbalanced opening balance sheet)
+    bad_json = tmp_path / "unbalanced.json"
+    bad_json.write_text(
+        json.dumps({"opening_balance_sheet": {"cash_usd": 100.0, "contributed_capital_usd": 50.0}}),
+        encoding="utf-8",
+    )
+    assert _run_cli(["statements", "--no-demo"], env).returncode == 1
+    assert _run_cli(["statements", "--file", str(bad_json)], env).returncode == 1
+    assert _run_cli(["statements", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_rebalance_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one rebalance supports --demo, --file JSON, tuning flags, --shop, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.rebalance_command is cli_cmds.rebalance_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["rebalance", "--demo", "--shop", "CLI Rebalance Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE MULTI-WAREHOUSE INVENTORY REBALANCER" in p_term.stdout
+    assert "CLI Rebalance Shop" in p_term.stdout
+    assert "REBALANCE_RECOMMENDED" in p_term.stdout
+
+    # 2) Demo --json with custom flags
+    p_json = _run_cli(
+        [
+            "rebalance",
+            "--demo",
+            "--seed",
+            "42",
+            "--service-level",
+            "0.98",
+            "--target-days",
+            "25",
+            "--min-donor-days",
+            "30",
+            "--default-lane-cost",
+            "2.0",
+            "--shop",
+            "JSON Rebalance Shop",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "rebalance-1.0"
+    assert obj["shop"] == "JSON Rebalance Shop"
+    assert obj["service_level"] == 0.98
+    assert obj["z_score"] == 2.05
+    assert obj["target_cover_days"] == 25
+    assert obj["min_donor_cover_days"] == 30
+    assert obj["default_lane_cost_usd"] == 2.0
+    assert obj["unit_conservation_verified"] is True
+    assert obj["financial_conservation_verified"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["rebalance", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Multi-Warehouse Inventory Rebalancer" in p_md.stdout
+
+    # 4) Custom --file JSON (wrapper dict with nodes + lanes)
+    net_json = tmp_path / "network.json"
+    net_json.write_text(
+        json.dumps(
+            {
+                "shop": "File Warehouse Co",
+                "nodes": [
+                    {
+                        "node_id": "WH-A",
+                        "sku": "SKU-1",
+                        "on_hand": 500,
+                        "daily_demand": 5.0,
+                        "daily_std_dev": 1.0,
+                        "lead_time_days": 7,
+                        "unit_price_usd": 35.0,
+                        "unit_cost_usd": 10.0,
+                    },
+                    {
+                        "node_id": "WH-B",
+                        "sku": "SKU-1",
+                        "on_hand": 10,
+                        "daily_demand": 10.0,
+                        "daily_std_dev": 2.0,
+                        "lead_time_days": 7,
+                        "unit_price_usd": 35.0,
+                        "unit_cost_usd": 10.0,
+                    },
+                ],
+                "lanes": [
+                    {"from_node": "WH-A", "to_node": "WH-B", "unit_transfer_cost_usd": 1.40, "transit_days": 2}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["rebalance", "--file", str(net_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File Warehouse Co"
+    assert fobj["unit_conservation_verified"] is True
+    assert fobj["financial_conservation_verified"] is True
+    assert fobj["transfer_count"] == 1
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["rebalance", "--no-demo"], env).returncode == 1
+    assert _run_cli(["rebalance", "--demo", "--target-days", "40", "--min-donor-days", "30"], env).returncode == 1
+    assert _run_cli(["rebalance", "--demo", "--service-level", "1.5"], env).returncode == 1
+    assert _run_cli(["rebalance", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+

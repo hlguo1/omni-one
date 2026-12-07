@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.2)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.3)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.2.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.3.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.2 sidecars (31 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.3 sidecars (33 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.2 Sidecar Examples
+## v2.0–v3.3 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -390,7 +390,48 @@ console.log(
 );
 ```
 
-## API Surface (31 Endpoints)
+### GAAP 3-Statement Financial Package & Multi-Warehouse Inventory Rebalancer (`buildFinancialStatements`, `planWarehouseRebalance`)
+
+```ts
+// GAAP 3-Statement Financial Package with exact 4-way integer-cent tie-out & zero-CDN strict-CSP HTML lender pack
+const statements = await client.buildFinancialStatements({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  include_html: true,
+});
+console.log(
+  statements.balance_sheet_balanced, // true (Assets === Liabilities + Equity, 0c drift)
+  statements.retained_earnings_reconciled, // true (Opening RE + Net Income - Draws === Ending RE)
+  statements.cash_flow_reconciled, // true (Beginning Cash + OCF + ICF + FCF === Ending Cash === BS Cash)
+  statements.three_statement_tied_out, // true (4-way GAAP tie-out verified)
+  statements.income_statement.net_income_usd, // 56627.6 (golden demo)
+  statements.balance_sheet.total_assets_usd, // 467360.0
+  statements.cash_flow_statement.ending_cash_usd, // 168360.0
+  statements.ratios.current_ratio, // 3.81
+  statements.html_report?.includes("default-src 'none'"), // true (zero-CDN strict-CSP printable pack)
+);
+
+// Multi-Warehouse Inventory Rebalancer using exact Decimal.sqrt() safety stock, unit conservation & positive-ROI gating
+const rebalance = await client.planWarehouseRebalance({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  service_level: 0.95,
+  target_cover_days: 30,
+  min_donor_cover_days: 35,
+});
+console.log(
+  rebalance.unit_conservation_verified, // true (0 units created or lost per SKU)
+  rebalance.financial_conservation_verified, // true (0c drift across transfer costs & avoided profit)
+  rebalance.total_units_transferred, // 1350 (golden demo across 4 warehouses)
+  rebalance.total_net_roi_usd, // 32602.0 (20.20x ROI)
+  rebalance.transfer_orders[0]?.from_citation, // verbatim "[inv:1]" citation
+  rebalance.transfer_orders[0]?.to_citation, // verbatim "[inv:4]" citation
+);
+```
+
+## API Surface (33 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -406,7 +447,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.2 Sidecars (25 Endpoints)
+### v2.0–v3.3 Sidecars (27 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -436,8 +477,10 @@ console.log(
 | `auditNexus(req)` | `POST /api/v1/seller/nexus` | `NexusAuditReport` |
 | `reconcilePayouts(req)` | `POST /api/v1/seller/payouts` | `PayoutReconcileReport` |
 | `auditChargebacks(req)` | `POST /api/v1/seller/chargebacks` | `ChargebackShieldReport` |
+| `buildFinancialStatements(req)` | `POST /api/v1/seller/statements` | `FinancialStatementsReport` |
+| `planWarehouseRebalance(req)` | `POST /api/v1/seller/rebalance` | `WarehouseRebalanceReport` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -445,10 +488,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  PayoutReconcileRequest,
-  PayoutReconcileReport,
-  ChargebackAuditRequest,
-  ChargebackShieldReport,
+  FinancialStatementsRequest,
+  FinancialStatementsReport,
+  WarehouseRebalanceRequest,
+  WarehouseRebalanceReport,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -471,9 +514,9 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, all 31 v3.2 endpoints,
-# sidecar mock-HTTP roundtrips, payout penny-conservation & clearing-journal balance,
-# Visa VAMP/Mastercard ECP breach & salted SHA-256 PII redaction, citation preservation, and retry logic
+# spins local expectations only; asserts method shapes, all 33 v3.3 endpoints,
+# sidecar mock-HTTP roundtrips, 4-way GAAP 3-statement tie-out & strict-CSP HTML lender pack,
+# exact per-SKU warehouse unit conservation & positive-ROI transfer gating, citation preservation, and retry logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.
