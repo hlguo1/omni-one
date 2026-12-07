@@ -9,7 +9,7 @@ from typing import Any
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS: tuple[str, ...] = ("2024-11-05", "2025-03-26")
-SERVER_INFO = {"name": "omni-one", "version": "2.4.0"}
+SERVER_INFO = {"name": "omni-one", "version": "2.5.0"}
 
 ZERO_LLM_ARITHMETIC_RULE = (
     "ZERO-LLM-ARITHMETIC GROUNDING RULE: Never calculate, estimate, round, or invent "

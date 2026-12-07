@@ -247,6 +247,12 @@ def setup_ops_routes(app: FastAPI) -> None:
                 "typescript_sdk_v2_4_full_sidecar_parity",
                 "accountant_pwa_v2_4_audit_fx_export",
             ],
+            "v2_5_capabilities": [
+                "marketplace_fee_schedule_auditor_and_dispute_tickets",
+                "multi_shop_multi_currency_portfolio_merkle_consolidation",
+                "dynamic_shell_completions_bash_zsh_fish",
+                "cli_dx_version_and_doctor_json",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "tools": len(_mcp.TOOLS),
@@ -1011,6 +1017,194 @@ def setup_ops_routes(app: FastAPI) -> None:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/fee-audit",
+        tags=["Seller OS"],
+        summary="FEE SCHEDULE AUDITOR: 8-platform exact Decimal overcharge audit & copy-paste dispute tickets ($0)",
+    )
+    async def seller_fee_audit(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit marketplace/processor fees against published/custom schedules and draft dispute tickets."""
+        from ..packs.fee_auditor import (
+            audit_marketplace_fees,
+            make_demo_fee_audit_events,
+            render_fee_audit_markdown,
+            render_fee_audit_terminal,
+        )
+        from ..packs.seller_os import ingest_seller_folder
+
+        shop = str(payload.get("shop") or "our shop")
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        raw_tol_usd = payload.get("tolerance_usd", 0.05)
+        if isinstance(raw_tol_usd, bool):
+            raise HTTPException(status_code=400, detail="tolerance_usd must be a non-negative number")
+        try:
+            tolerance_usd = float(raw_tol_usd) if raw_tol_usd is not None else 0.05
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid tolerance_usd: {raw_tol_usd!r}") from exc
+        if tolerance_usd < 0:
+            raise HTTPException(status_code=400, detail="tolerance_usd must be >= 0")
+
+        raw_tol_bps = payload.get("tolerance_bps", 25)
+        if isinstance(raw_tol_bps, bool):
+            raise HTTPException(status_code=400, detail="tolerance_bps must be a non-negative integer")
+        try:
+            tolerance_bps = int(raw_tol_bps) if raw_tol_bps is not None else 25
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid tolerance_bps: {raw_tol_bps!r}") from exc
+        if tolerance_bps < 0:
+            raise HTTPException(status_code=400, detail="tolerance_bps must be >= 0")
+
+        raw_period_days = payload.get("period_days", 1)
+        if isinstance(raw_period_days, bool):
+            raise HTTPException(status_code=400, detail="period_days must be an integer >= 1")
+        try:
+            period_days = int(raw_period_days) if raw_period_days is not None else 1
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid period_days: {raw_period_days!r}") from exc
+        if period_days < 1:
+            raise HTTPException(status_code=400, detail="period_days must be >= 1")
+
+        schedules = payload.get("schedules")
+        if schedules is not None and not isinstance(schedules, dict):
+            raise HTTPException(
+                status_code=400,
+                detail="schedules must be a JSON object mapping channel names to schedule objects",
+            )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported fee-audit format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        data: list[dict[str, Any]] | dict[str, Any]
+        if "events" in payload and payload["events"] is not None:
+            raw_events = payload["events"]
+            if not isinstance(raw_events, list) or not all(isinstance(item, dict) for item in raw_events):
+                raise HTTPException(status_code=400, detail="events must be a list of event JSON objects")
+            data = raw_events
+        elif "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            data = raw_close
+        elif payload.get("folder"):
+            p = _resolve_folder_or_400(str(payload["folder"]))
+            events, _ = ingest_seller_folder(p)
+            data = events
+        elif payload.get("demo", True):
+            data = make_demo_fee_audit_events(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide events, close, folder, or set demo=true.",
+            )
+
+        try:
+            res = audit_marketplace_fees(
+                data,
+                schedules=schedules,
+                tolerance_usd=tolerance_usd,
+                tolerance_bps=tolerance_bps,
+                period_days=period_days,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_fee_audit_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_fee_audit_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/portfolio",
+        tags=["Seller OS"],
+        summary="PORTFOLIO CONSOLIDATOR: multi-shop multi-currency roll-up with RFC-6962 Merkle root & ledger ($0)",
+    )
+    async def seller_portfolio(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Consolidate multi-shop closes into one reporting currency with optional Merkle verification."""
+        from ..packs.portfolio_consolidator import (
+            consolidate_portfolio,
+            make_demo_portfolio,
+            render_portfolio_markdown,
+            render_portfolio_terminal,
+            verify_portfolio_rollup,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        base_currency = payload.get("base_currency", "USD")
+        if not isinstance(base_currency, str):
+            raise HTTPException(status_code=400, detail=f"Invalid base_currency: {base_currency!r}")
+
+        rates = payload.get("rates")
+        if rates is not None and not isinstance(rates, dict):
+            raise HTTPException(status_code=400, detail="rates must be a JSON object")
+
+        intercompany_eliminations = payload.get("intercompany_eliminations")
+        include_ledger = bool(payload.get("include_ledger", True))
+        portfolio_name = str(payload.get("portfolio_name") or "Consolidated Portfolio")
+        verify = bool(payload.get("verify", False))
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported portfolio format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shops: list[dict[str, Any]]
+        if "shops" in payload and payload["shops"] is not None:
+            raw_shops = payload["shops"]
+            if not isinstance(raw_shops, list):
+                raise HTTPException(status_code=400, detail="shops must be a list of shop entry objects")
+            shops = raw_shops
+        elif payload.get("demo", True):
+            shops = make_demo_portfolio(seed=seed)
+        else:
+            raise HTTPException(status_code=400, detail="Provide shops list or set demo=true.")
+
+        try:
+            res = consolidate_portfolio(
+                shops,
+                base_currency=base_currency,
+                rates=rates,
+                intercompany_eliminations=intercompany_eliminations,
+                include_ledger=include_ledger,
+                portfolio_name=portfolio_name,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if verify:
+            res = dict(res)
+            res["verification"] = verify_portfolio_rollup(res)
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_portfolio_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_portfolio_terminal(res))
         return res
 
     @app.get(

@@ -2,6 +2,28 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.5.0] - 2026-12-07
+
+### Added
+- **Marketplace & Payment Fee Schedule Auditor** `src/omni_one/packs/fee_auditor.py`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "fee-audit-1.0"`) auditing marketplace orders and payment-processor settlements against published fee schedules for **8 channels** (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) plus custom schedule overrides using exact `decimal.Decimal` integer-cent math (`ROUND_HALF_UP`).
+  - Classifies hidden surcharges by root cause (`etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`, `unscheduled_fee_overcharge`), quantifies 30-day & annualized recoverable leakage (`$29.40/day` · `$882.00/30d` · `$10,731.00/yr` across 4/10 orders on the demo), and generates copy-paste **Platform Fee Dispute Tickets** preserving verbatim `[file:line]` citations.
+  - Wired end-to-end across CLI (`omni-one fee-audit --demo --tickets`), REST API (`POST /api/v1/seller/fee-audit`), MCP (`fee_audit` tool + `omni://shop/fee-audit` resource), Python SDK (`OmniOneClient.fee_audit()`), and TypeScript SDK (`client.auditFees()`).
+- **Multi-Shop Cross-Border Portfolio Consolidator** `src/omni_one/packs/portfolio_consolidator.py` + `docs/adr/0007-portfolio-merkle-consolidation.md`:
+  - Pure deterministic sidecar (`schema_version: "portfolio-1.0"`) consolidating `N` subsidiary shops across 12 currencies (`USD + EUR + GBP -> USD/EUR/JPY`) in exact `Decimal` integer minor units (`true_profit_minor == gmv_minor - fees_minor - shipping_minor - cogs_minor`, zero rounding residual).
+  - Supports symmetric intercompany revenue/COGS eliminations (`G_net = G - E`, `C_net = C - E`, `net_profit_impact_minor == 0`), builds a canonical **Hierarchical RFC-6962 Portfolio Merkle Root** (`portfolio_merkle_root` + per-shop `O(log K)` inclusion proofs + 10-check `verify_portfolio_rollup()`), ranks shops by capital allocation (`SCALE_WINNER` / `CORE_PERFORMER` / `MARGIN_WATCH` / `CAPITAL_PROTECT`), and emits a **Consolidated Balanced Double-Entry Ledger** (QBO/Xero/Beancount, anchored directly to `portfolio_merkle_root`).
+  - Wired end-to-end across CLI (`omni-one portfolio --demo --base USD --verify`), REST API (`POST /api/v1/seller/portfolio`), MCP (`portfolio_consolidate` tool + `omni://portfolio/consolidated` resource), Python SDK (`OmniOneClient.consolidate_portfolio()`), and TypeScript SDK (`client.consolidatePortfolio()`).
+- **CLI Developer Ergonomics** `src/omni_one/packs/shell_completion.py`:
+  - Dynamic zero-dependency shell completion generator (`omni-one completion bash|zsh|fish`, `completion-1.0`) introspecting live Typer commands and subcommands so scripts never drift.
+  - Machine-readable `omni-one version --json` and `omni-one doctor --json` diagnostics for CI, scripts, and IDE integrations.
+- **Modular MCP v2.5** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"2.5.0"` and expanded to **32 tools** (adding `fee_audit` and `portfolio_consolidate`), **11 resource URIs** (9 concrete resources — adding `omni://shop/fee-audit` and `omni://portfolio/consolidated` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v2.5 (`@omni-one/sdk-ts` v2.5.0)** `sdks/ts/`:
+  - Expanded zero-dependency Fetch client (Node 18+ & browsers) to **19 typed endpoints** and **107 offline checks passing**, adding `auditFees()` (`POST /api/v1/seller/fee-audit`) and `consolidatePortfolio()` (`POST /api/v1/seller/portfolio`) with verbatim `[file:line]` citation passthrough.
+- **14-Engine Reproducible Benchmarks & Flagship Showcase Edition 2.5**:
+  - Expanded `benchmarks/bench_suite.py` and `docs/BENCHMARKS.md` to **14 deterministic engines** and accepted `ADR-0007` (7 total ADRs: `ADR-0001`–`ADR-0007`).
+  - Upgraded `web/index.html`, `web/assets/docs-data.js`, and `web/assets/showcase.js` to **Edition 2.5** with **12 interactive CLI Workbench tabs** (adding `11 · fee-audit` & `12 · portfolio`), **13 Living Docs chapters** (adding `Doc 13 · Fee Schedule Auditor, Portfolio Consolidation & Shell Completions` + `ADR-0007` in `Doc 10`), and **32-tool / 11-URI MCP v2.5** filterable catalog (`All (32)` · `Core (6)` · `Proof (5)` · `Sidecars (9)` · `Domain (12)`).
+
 ## [2.4.0] - 2026-12-07
 
 ### Added

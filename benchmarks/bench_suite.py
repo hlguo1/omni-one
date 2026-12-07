@@ -1,24 +1,43 @@
 #!/usr/bin/env python3
-"""Omni-One deterministic performance benchmark suite.
+"""Omni-One deterministic performance benchmark suite (v2.5 — 14 platform workloads).
 
 Zero-external-dependency benchmark harness measuring real wall-clock latency
-(median, p95, min) and throughput across six genuine Omni-One workloads:
+(median, p95, min) and throughput across 14 genuine Omni-One v2.0–v2.5 engines:
 
-  1. ``cold_import_ms`` — subprocess cold ``import omni_one`` latency.
-  2. ``omnichannel_ingest_rows_per_sec`` — synthetic Shopify + Etsy + Stripe
-     CSV ingestion through ``packs/seller_os.py`` & ``packs/omnichannel.py``.
-  3. ``daily_close_with_vcp_ms`` — full ``build_daily_close()`` + VCP v1
-     cryptographic proof sealing.
-  4. ``vcp_merkle_tree_500_claims_ms`` — RFC-8785 JCS canonicalization +
-     RFC-6962 domain-separated Merkle tree construction over 500 claims.
-  5. ``vcp_selective_disclosure_verify_per_sec`` — ``prove_claim`` +
-     ``verify_merkle_proof`` roundtrips/sec over a 500-claim Merkle tree.
-  6. ``morning_brief_html_ms`` — zero-CDN, inline-SVG ``morning_brief.html``
-     rendering via ``packs/digest_html.py``.
+   1. ``cold_import_ms`` — subprocess cold ``import omni_one`` latency.
+   2. ``omnichannel_ingest_rows_per_sec`` — synthetic Shopify + Etsy + Stripe
+      CSV ingestion through ``packs/seller_os.py`` & ``packs/omnichannel.py``.
+   3. ``daily_close_with_vcp_ms`` — full ``build_daily_close()`` + VCP v1
+      cryptographic proof sealing.
+   4. ``vcp_merkle_tree_500_claims_ms`` — RFC-8785 JCS canonicalization +
+      RFC-6962 domain-separated Merkle tree construction over 500 claims.
+   5. ``vcp_selective_disclosure_verify_per_sec`` — ``prove_claim`` +
+      ``verify_merkle_proof`` roundtrips/sec over a 500-claim Merkle tree.
+   6. ``morning_brief_html_ms`` — zero-CDN, inline-SVG ``morning_brief.html``
+      rendering via ``packs/digest_html.py``.
+   7. ``accounting_ledger`` — ``build_double_entry_journal()`` + QBO/Xero/
+      Beancount export serialization (exact Decimal cents).
+   8. ``close_diff`` — ``diff_closes()`` profit variance bridge + VCP hash-chain
+      audit on demo pair.
+   9. ``audit_packet_zip`` — ``build_audit_packet_zip_bytes()`` (13-file
+      deterministic ZIP + RFC-6962 ``packet_merkle_root``) +
+      ``verify_audit_packet()`` roundtrip.
+  10. ``fx_normalize`` — ``normalize_close_currency()`` cross-border 4-currency
+      (``gmv=EUR, fees=EUR, shipping=GBP, cogs=CNY -> USD``) + 5-point sensitivity.
+  11. ``margin_sentinel`` — ``analyze_margin_sentinel()`` on 14-day series
+      (Median/MAD/IQR/OLS + 6 detectors + VCP chain check).
+  12. ``notify_formats`` — all 4 notification channels (``slack``, ``discord``,
+      ``teams``, ``email``) payload generation.
+  13. ``fee_auditor`` — ``audit_marketplace_fees()`` on demo multi-channel
+      stream + dispute ticket generation.
+  14. ``portfolio_consolidator`` — ``consolidate_portfolio()`` on 3-shop
+      cross-border (``USD + EUR + GBP -> USD``) + RFC-6962
+      ``portfolio_merkle_root`` + ``verify_portfolio_rollup()``.
 
 Usage:
   PYTHONPATH=src python3 benchmarks/bench_suite.py
   PYTHONPATH=src python3 benchmarks/bench_suite.py --quick
+  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter fee_auditor,portfolio_consolidator
   PYTHONPATH=src python3 benchmarks/bench_suite.py --json /tmp/bench.json --markdown docs/BENCHMARKS.md
 """
 from __future__ import annotations
@@ -27,6 +46,7 @@ import argparse
 import contextlib
 import csv
 import gc
+import io
 import json
 import os
 import platform
@@ -35,6 +55,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
@@ -45,6 +66,72 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path and SRC_DIR.is_dir():
     sys.path.insert(0, str(SRC_DIR))
+
+BENCHMARK_IDS: tuple[str, ...] = (
+    "cold_import_ms",
+    "omnichannel_ingest_rows_per_sec",
+    "daily_close_with_vcp_ms",
+    "vcp_merkle_tree_500_claims_ms",
+    "vcp_selective_disclosure_verify_per_sec",
+    "morning_brief_html_ms",
+    "accounting_ledger",
+    "close_diff",
+    "audit_packet_zip",
+    "fx_normalize",
+    "margin_sentinel",
+    "notify_formats",
+    "fee_auditor",
+    "portfolio_consolidator",
+)
+
+_SOURCE_MODULES: dict[str, str] = {
+    "cold_import_ms": "`src/omni_one/__init__.py` (PEP 562 `__getattr__` lazy imports)",
+    "omnichannel_ingest_rows_per_sec": (
+        "`src/omni_one/packs/seller_os.py` (`ingest_seller_folder`), "
+        "`src/omni_one/packs/omnichannel.py`, `src/omni_one/connectors/`"
+    ),
+    "daily_close_with_vcp_ms": (
+        "`src/omni_one/packs/seller_close.py` (`build_daily_close`), "
+        "`src/omni_one/packs/unit_economics.py`, `src/omni_one/core/proof.py`"
+    ),
+    "vcp_merkle_tree_500_claims_ms": (
+        "`src/omni_one/core/proof.py` (`canonical_json`, `hash_leaf`, `merkle_root`)"
+    ),
+    "vcp_selective_disclosure_verify_per_sec": (
+        "`src/omni_one/core/proof.py` (`prove_claim`, `merkle_proof`, `verify_merkle_proof`)"
+    ),
+    "morning_brief_html_ms": (
+        "`src/omni_one/packs/digest_html.py` (`render_morning_brief_html`), "
+        "`src/omni_one/packs/tax_cash_reserve.py`"
+    ),
+    "accounting_ledger": (
+        "`src/omni_one/packs/accounting_ledger.py` (`build_double_entry_journal`, "
+        "`journal_to_qbo_csv`, `journal_to_xero_csv`, `journal_to_beancount`)"
+    ),
+    "close_diff": (
+        "`src/omni_one/packs/close_diff.py` (`diff_closes`, `make_demo_diff_pair`)"
+    ),
+    "audit_packet_zip": (
+        "`src/omni_one/packs/audit_packet.py` (`build_audit_packet_zip_bytes`, `verify_audit_packet`)"
+    ),
+    "fx_normalize": (
+        "`src/omni_one/packs/fx_normalize.py` (`normalize_close_currency`, `cross_rate`, `convert_money`)"
+    ),
+    "margin_sentinel": (
+        "`src/omni_one/packs/margin_sentinel.py` (`analyze_margin_sentinel`, `make_demo_sentinel_series`)"
+    ),
+    "notify_formats": (
+        "`src/omni_one/packs/notify_formats.py` (`build_notification_payload`, "
+        "`build_slack_blocks`, `build_discord_embed`, `build_teams_adaptive_card`, `build_email_digest`)"
+    ),
+    "fee_auditor": (
+        "`src/omni_one/packs/fee_auditor.py` (`audit_marketplace_fees`, `make_demo_fee_audit_events`)"
+    ),
+    "portfolio_consolidator": (
+        "`src/omni_one/packs/portfolio_consolidator.py` (`consolidate_portfolio`, "
+        "`make_demo_portfolio`, `verify_portfolio_rollup`)"
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -374,8 +461,46 @@ def _build_synthetic_claims(count: int = 500) -> list[dict[str, Any]]:
     return claims
 
 
+@dataclass(frozen=True)
+class _SharedDemoBundle:
+    """Immutable seed-42 demo shop close + proof + tax reserve shared across read-only workloads."""
+
+    demo_dir: Path
+    events: list[dict[str, Any]]
+    close: dict[str, Any]
+    proof: dict[str, Any]
+    tax_reserve: dict[str, Any]
+
+
+def _build_shared_demo_bundle(tmp_dir: Path) -> _SharedDemoBundle:
+    """Create the deterministic seed-42 demo shop close, VCP proof, and tax reserve once."""
+    from omni_one.core.proof import build_close_proof
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    demo_dir = make_seller_demo_folder(tmp_dir / "shared_demo_shop", seed=42)
+    events, _ = ingest_seller_folder(demo_dir)
+    close = build_daily_close(
+        events,
+        date_str="2026-10-11",
+        shop="Bench Studio",
+        locale="en",
+        source_folder=demo_dir,
+    )
+    full_proof = build_close_proof(close, events=events, source_folder=demo_dir)
+    tax = compute_tax_cash_reserve(close, cash_on_hand_usd=250.0, today=date(2026, 4, 1))
+    return _SharedDemoBundle(
+        demo_dir=demo_dir,
+        events=events,
+        close=close,
+        proof=full_proof,
+        tax_reserve=tax,
+    )
+
+
 # ---------------------------------------------------------------------------
-# Six genuine Omni-One benchmarks
+# Fourteen genuine Omni-One v2.0–v2.5 platform benchmarks
 # ---------------------------------------------------------------------------
 
 
@@ -582,31 +707,16 @@ def _bench_vcp_selective_disclosure(*, quick: bool) -> BenchmarkResult:
     )
 
 
-def _bench_morning_brief_html(tmp_dir: Path, *, quick: bool) -> BenchmarkResult:
+def _bench_morning_brief_html(demo: _SharedDemoBundle, *, quick: bool) -> BenchmarkResult:
     """6. Zero-CDN, inline-SVG `morning_brief.html` rendering via `packs/digest_html.py`."""
-    from omni_one.core.proof import build_close_proof
     from omni_one.packs.action_checklist import ActionChecklist
     from omni_one.packs.digest_html import render_morning_brief_html
-    from omni_one.packs.seller_close import build_daily_close
-    from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder
-    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
 
     warmups = 1 if quick else 5
     rounds = 5 if quick else 60
 
-    demo_dir = make_seller_demo_folder(tmp_dir / "digest_shop", seed=42)
-    events, _ = ingest_seller_folder(demo_dir)
-    close = build_daily_close(
-        events,
-        date_str="2026-10-11",
-        shop="Bench Studio",
-        locale="en",
-        source_folder=demo_dir,
-    )
-    full_proof = build_close_proof(close, events=events, source_folder=demo_dir)
-    tax = compute_tax_cash_reserve(close, cash_on_hand_usd=250.0, today=date(2026, 4, 1))
     checklist = {
-        "items": ActionChecklist.extract_items(close, tax_reserve=tax),
+        "items": ActionChecklist.extract_items(demo.close, tax_reserve=demo.tax_reserve),
         "open_count": 4,
         "done_count": 1,
         "completion_pct": 20.0,
@@ -617,10 +727,10 @@ def _bench_morning_brief_html(tmp_dir: Path, *, quick: bool) -> BenchmarkResult:
     def _run_once() -> None:
         nonlocal html_bytes
         doc = render_morning_brief_html(
-            close,
-            tax_reserve=tax,
+            demo.close,
+            tax_reserve=demo.tax_reserve,
             checklist=checklist,
-            proof=full_proof,
+            proof=demo.proof,
         )
         html_bytes = len(doc.encode("utf-8"))
         if html_bytes >= 55_000 or not doc.startswith("<!DOCTYPE html>"):
@@ -640,21 +750,438 @@ def _bench_morning_brief_html(tmp_dir: Path, *, quick: bool) -> BenchmarkResult:
     )
 
 
-def run_benchmarks(*, quick: bool = False) -> BenchmarkReport:
-    """Execute all six Omni-One benchmarks in an isolated environment."""
+def _bench_accounting_ledger(demo: _SharedDemoBundle, *, quick: bool) -> BenchmarkResult:
+    """7. Double-entry Decimal journal + QBO/Xero/Beancount export serialization."""
+    from omni_one.packs.accounting_ledger import (
+        build_double_entry_journal,
+        journal_to_beancount,
+        journal_to_qbo_csv,
+        journal_to_xero_csv,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    entry_count = 0
+    total_export_bytes = 0
+
+    def _run_once() -> None:
+        nonlocal entry_count, total_export_bytes
+        journal = build_double_entry_journal(
+            demo.close,
+            tax_reserve=demo.tax_reserve,
+            shop="Bench Studio",
+            date_str="2026-10-11",
+        )
+        if not journal.get("balanced"):
+            raise RuntimeError("Double-entry journal is not balanced")
+        debits_cents = int(journal.get("total_debits_cents", 0))
+        credits_cents = int(journal.get("total_credits_cents", 0))
+        if debits_cents != credits_cents or debits_cents <= 0:
+            raise RuntimeError(f"Exact cent balance failed: debits={debits_cents} credits={credits_cents}")
+        qbo_csv = journal_to_qbo_csv(journal)
+        xero_csv = journal_to_xero_csv(journal)
+        beancount = journal_to_beancount(journal)
+        if not qbo_csv or not xero_csv or not beancount:
+            raise RuntimeError("Ledger export serialization returned empty output")
+        entry_count = len(journal.get("entries", []))
+        total_export_bytes = (
+            len(qbo_csv.encode("utf-8"))
+            + len(xero_csv.encode("utf-8"))
+            + len(beancount.encode("utf-8"))
+        )
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="accounting_ledger",
+        description="Double-entry Decimal journal + QBO/Xero/Beancount export",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="ledgers/sec",
+        notes=f"{entry_count} balanced entries (exact Decimal cents) -> QBO+Xero+Beancount ({total_export_bytes:,} B)",
+    )
+
+
+def _bench_close_diff(*, quick: bool) -> BenchmarkResult:
+    """8. Profit variance bridge + VCP hash-chain audit on deterministic demo pair."""
+    from omni_one.packs.close_diff import diff_closes, make_demo_diff_pair
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    close_a, close_b = make_demo_diff_pair()
+    sku_movers = 0
+
+    def _run_once() -> None:
+        nonlocal sku_movers
+        diff = diff_closes(close_a, close_b)
+        bridge = diff["profit_bridge"]
+        if bridge["bridge_residual_usd"] != 0.0:
+            raise RuntimeError(f"Non-zero profit bridge residual: {bridge['bridge_residual_usd']}")
+        if not diff["vcp_chain"].get("chain_intact"):
+            raise RuntimeError(f"Broken VCP chain in demo diff pair: {diff['vcp_chain']}")
+        sku_movers = len(diff.get("sku_movers", []))
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="close_diff",
+        description="Profit variance bridge + VCP hash-chain audit (`diff_closes`)",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="diffs/sec",
+        notes=f"Demo pair bridge ($0.00 residual), {sku_movers} SKU movers, VCP chain verified",
+    )
+
+
+def _bench_audit_packet_zip(
+    tmp_dir: Path,
+    demo: _SharedDemoBundle,
+    *,
+    quick: bool,
+) -> BenchmarkResult:
+    """9. 13-file deterministic audit ZIP + RFC-6962 `packet_merkle_root` + verify roundtrip."""
+    from omni_one.packs.audit_packet import build_audit_packet_zip_bytes, verify_audit_packet
+
+    warmups = 1 if quick else 2
+    rounds = 3 if quick else 20
+    zip_path = tmp_dir / "bench_audit_packet.zip"
+    zip_size = 0
+    zip_file_count = 0
+    checks_passed = 0
+
+    def _run_once() -> None:
+        nonlocal zip_size, zip_file_count, checks_passed
+        zip_bytes, meta = build_audit_packet_zip_bytes(
+            demo.close,
+            demo.proof,
+            tax_reserve=demo.tax_reserve,
+            shop="Bench Studio",
+        )
+        merkle_root_hex = str(meta.get("packet_merkle_root", ""))
+        if len(merkle_root_hex) != 64:
+            raise RuntimeError("Invalid 64-hex packet_merkle_root")
+        zip_path.write_bytes(zip_bytes)
+        verification = verify_audit_packet(zip_path)
+        if not verification.get("verified"):
+            raise RuntimeError(f"Audit packet verification failed: {verification.get('summary')}")
+        if verification.get("packet_merkle_root") != merkle_root_hex:
+            raise RuntimeError("Verified packet_merkle_root mismatch")
+        zip_size = len(zip_bytes)
+        checks_passed = len(verification.get("checks", []))
+        if zip_file_count == 0:
+            with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+                zip_file_count = len(zf.namelist())
+            if zip_file_count != 13:
+                raise RuntimeError(f"Expected 13-file deterministic ZIP, got {zip_file_count}")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="audit_packet_zip",
+        description="13-file deterministic audit ZIP + RFC-6962 Merkle root + verify",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="packets/sec",
+        notes=f"{zip_file_count}-file ZIP ({zip_size:,} B) + packet_merkle_root + {checks_passed}/{checks_passed} verify",
+    )
+
+
+def _bench_fx_normalize(demo: _SharedDemoBundle, *, quick: bool) -> BenchmarkResult:
+    """10. Cross-border 4-currency FX normalization + 5-point sensitivity matrix."""
+    from omni_one.packs.fx_normalize import normalize_close_currency
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    component_currencies = {
+        "gmv": "EUR",
+        "fees": "EUR",
+        "shipping": "GBP",
+        "cogs": "CNY",
+    }
+    sens_points = 0
+
+    def _run_once() -> None:
+        nonlocal sens_points
+        fx = normalize_close_currency(
+            demo.close,
+            base_currency="USD",
+            source_currency="EUR",
+            component_currencies=component_currencies,
+        )
+        if fx.get("mode") != "mixed_cross_border":
+            raise RuntimeError(f"Unexpected FX mode: {fx.get('mode')}")
+        if not fx.get("identity_verified") or fx.get("identity_residual_minor") != 0:
+            raise RuntimeError("FX minor-unit P&L identity check failed")
+        sens_points = len(fx.get("sensitivity_matrix", []))
+        if sens_points != 5:
+            raise RuntimeError(f"Expected 5-point sensitivity matrix, got {sens_points}")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="fx_normalize",
+        description="Cross-border 4-currency FX normalization + 5-point sensitivity",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="normalizations/sec",
+        notes=f"gmv/fees=EUR, ship=GBP, cogs=CNY -> USD; {sens_points}-pt matrix, 0 minor residual",
+    )
+
+
+def _bench_margin_sentinel(*, quick: bool) -> BenchmarkResult:
+    """11. 14-day Margin Sentinel (Median/MAD/IQR/OLS + 6 detectors + VCP chain check)."""
+    from omni_one.packs.margin_sentinel import analyze_margin_sentinel, make_demo_sentinel_series
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    series = make_demo_sentinel_series(seed=42, days=14, shop="Bench Studio", inject_drift=True)
+    detector_count = 0
+    alert_count = 0
+    links_checked = 0
+
+    def _run_once() -> None:
+        nonlocal detector_count, alert_count, links_checked
+        report = analyze_margin_sentinel(series, shop="Bench Studio")
+        if report.get("observations") != 14:
+            raise RuntimeError(f"Expected 14 observations, got {report.get('observations')}")
+        detector_count = len(report.get("metrics", {}))
+        if detector_count != 6:
+            raise RuntimeError(f"Expected 6 sentinel detectors, got {detector_count}")
+        vcp_chain = report.get("vcp_chain", {})
+        if not vcp_chain.get("chain_intact"):
+            raise RuntimeError(f"Sentinel VCP chain verification failed: {vcp_chain}")
+        links_checked = int(vcp_chain.get("links_checked", 0))
+        alert_count = len(report.get("alerts", []))
+        if report.get("status") != "CRITICAL" or alert_count < 1:
+            raise RuntimeError(f"Expected CRITICAL drift alert, got status={report.get('status')}")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="margin_sentinel",
+        description="14-day Margin Sentinel (Median/MAD/IQR/OLS + 6 detectors + VCP)",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="analyses/sec",
+        notes=f"14-day series, {detector_count} detectors, {links_checked} VCP links verified, {alert_count} alerts",
+    )
+
+
+def _bench_notify_formats(demo: _SharedDemoBundle, *, quick: bool) -> BenchmarkResult:
+    """12. All 4 notification channels (slack, discord, teams, email) payload generation."""
+    from omni_one.packs.margin_sentinel import analyze_margin_sentinel, make_demo_sentinel_series
+    from omni_one.packs.notify_formats import SUPPORTED_CHANNELS, build_notification_payload
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    channels = tuple(SUPPORTED_CHANNELS)
+    if channels != ("slack", "discord", "teams", "email"):
+        raise RuntimeError(f"Unexpected notification channels: {channels}")
+    sentinel = analyze_margin_sentinel(
+        make_demo_sentinel_series(seed=42, days=14, shop="Bench Studio", inject_drift=True),
+        shop="Bench Studio",
+    )
+
+    def _run_once() -> None:
+        payloads = {
+            ch: build_notification_payload(
+                demo.close,
+                ch,
+                tax_reserve=demo.tax_reserve,
+                proof=demo.proof,
+                sentinel=sentinel,
+                shop="Bench Studio",
+            )
+            for ch in channels
+        }
+        if not payloads["slack"].get("blocks"):
+            raise RuntimeError("Slack Block Kit payload missing blocks")
+        if not payloads["discord"].get("embeds"):
+            raise RuntimeError("Discord payload missing embeds")
+        if not payloads["teams"].get("attachments"):
+            raise RuntimeError("Teams Adaptive Card payload missing attachments")
+        if not payloads["email"].get("html_body") or not payloads["email"].get("text_body"):
+            raise RuntimeError("Email digest payload missing body")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="notify_formats",
+        description="All 4 notification channels (`slack`, `discord`, `teams`, `email`)",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=len(channels),
+        throughput_unit="payloads/sec",
+        notes="4-channel sweep (Slack Block Kit, Discord Embed, Teams Card, Email HTML/Text)",
+    )
+
+
+def _bench_fee_auditor(*, quick: bool) -> BenchmarkResult:
+    """13. Marketplace fee overcharge audit on multi-channel stream + dispute tickets."""
+    from omni_one.packs.fee_auditor import audit_marketplace_fees, make_demo_fee_audit_events
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    fee_events = make_demo_fee_audit_events(seed=42, shop="Bench Studio")
+    orders_audited = 0
+    overcharged_orders = 0
+    ticket_count = 0
+
+    def _run_once() -> None:
+        nonlocal orders_audited, overcharged_orders, ticket_count
+        report = audit_marketplace_fees(fee_events, shop="Bench Studio")
+        if report.get("status") != "OVERCHARGED":
+            raise RuntimeError(f"Unexpected fee audit status: {report.get('status')}")
+        orders_audited = int(report.get("orders_audited", 0))
+        overcharged_orders = int(report.get("overcharged_orders", 0))
+        tickets = report.get("dispute_tickets", {})
+        ticket_count = len(tickets)
+        if orders_audited != len(fee_events) or overcharged_orders != 4 or ticket_count != 2:
+            raise RuntimeError(
+                "Unexpected fee audit counts: "
+                f"audited={orders_audited} overcharged={overcharged_orders} tickets={ticket_count}"
+            )
+        if int(report.get("total_overcharge_cents", 0)) != 2940:
+            raise RuntimeError(f"Unexpected fee overcharge cents: {report.get('total_overcharge_cents')}")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="fee_auditor",
+        description="Marketplace fee overcharge audit + dispute ticket generation",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="audits/sec",
+        notes=f"{orders_audited} multi-channel orders (Etsy/Shopify/Stripe), {overcharged_orders} overcharges, {ticket_count} tickets",
+    )
+
+
+def _bench_portfolio_consolidator(*, quick: bool) -> BenchmarkResult:
+    """14. 3-shop cross-border consolidation + RFC-6962 `portfolio_merkle_root` + verify."""
+    from omni_one.packs.portfolio_consolidator import (
+        consolidate_portfolio,
+        make_demo_portfolio,
+        verify_portfolio_rollup,
+    )
+
+    warmups = 1 if quick else 3
+    rounds = 4 if quick else 30
+    demo_shops = make_demo_portfolio(seed=42)
+    checks_passed = 0
+
+    def _run_once() -> None:
+        nonlocal checks_passed
+        report = consolidate_portfolio(demo_shops, base_currency="USD")
+        if report.get("shop_count") != 3:
+            raise RuntimeError(f"Expected 3 consolidated shops, got {report.get('shop_count')}")
+        if report.get("currencies_present") != ["EUR", "GBP", "USD"]:
+            raise RuntimeError(f"Unexpected currencies_present: {report.get('currencies_present')}")
+        if len(str(report.get("portfolio_merkle_root", ""))) != 64:
+            raise RuntimeError("Invalid 64-hex portfolio_merkle_root")
+        if not report.get("identity_verified") or report.get("identity_residual_minor") != 0:
+            raise RuntimeError("Consolidated portfolio minor-unit P&L identity failed")
+        verification = verify_portfolio_rollup(report)
+        if not verification.get("verified") or verification.get("failed_checks"):
+            raise RuntimeError(f"Portfolio rollup verification failed: {verification.get('summary')}")
+        checks_passed = len(verification.get("checks", []))
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="portfolio_consolidator",
+        description="3-shop cross-border consolidation + RFC-6962 Merkle rollup + verify",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="rollups/sec",
+        notes=f"3 shops (USD+EUR+GBP -> USD), portfolio_merkle_root, {checks_passed}/{checks_passed} verify",
+    )
+
+
+def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
+    """Filter `BENCHMARK_IDS` by optional comma-separated case-insensitive substrings."""
+    if not filter_pattern or not filter_pattern.strip():
+        return BENCHMARK_IDS
+    tokens = [tok.strip().lower() for tok in filter_pattern.split(",") if tok.strip()]
+    if not tokens:
+        return BENCHMARK_IDS
+    selected = tuple(bid for bid in BENCHMARK_IDS if any(tok in bid.lower() for tok in tokens))
+    if not selected:
+        available = ", ".join(BENCHMARK_IDS)
+        raise ValueError(f"No benchmarks matched --filter={filter_pattern!r}. Available IDs: {available}")
+    return selected
+
+
+def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) -> BenchmarkReport:
+    """Execute Omni-One v2.5 platform benchmarks in an isolated environment."""
+    selected = _select_benchmarks(filter_pattern)
     t_start = time.perf_counter()
     env_info = _collect_environment()
+    needs_demo = bool(
+        set(selected)
+        & {
+            "morning_brief_html_ms",
+            "accounting_ledger",
+            "audit_packet_zip",
+            "fx_normalize",
+            "notify_formats",
+        }
+    )
     with tempfile.TemporaryDirectory(prefix="omni_one_bench_") as tmp_str:
         tmp_dir = Path(tmp_str)
         with _isolated_omni_env(tmp_dir):
-            results = [
-                _bench_cold_import(quick=quick),
-                _bench_omnichannel_ingest(tmp_dir, quick=quick),
-                _bench_daily_close_with_vcp(tmp_dir, quick=quick),
-                _bench_vcp_merkle_tree_500_claims(quick=quick),
-                _bench_vcp_selective_disclosure(quick=quick),
-                _bench_morning_brief_html(tmp_dir, quick=quick),
-            ]
+            demo = _build_shared_demo_bundle(tmp_dir) if needs_demo else None
+            results: list[BenchmarkResult] = []
+            for bid in selected:
+                if bid == "cold_import_ms":
+                    results.append(_bench_cold_import(quick=quick))
+                elif bid == "omnichannel_ingest_rows_per_sec":
+                    results.append(_bench_omnichannel_ingest(tmp_dir, quick=quick))
+                elif bid == "daily_close_with_vcp_ms":
+                    results.append(_bench_daily_close_with_vcp(tmp_dir, quick=quick))
+                elif bid == "vcp_merkle_tree_500_claims_ms":
+                    results.append(_bench_vcp_merkle_tree_500_claims(quick=quick))
+                elif bid == "vcp_selective_disclosure_verify_per_sec":
+                    results.append(_bench_vcp_selective_disclosure(quick=quick))
+                elif bid == "morning_brief_html_ms":
+                    assert demo is not None
+                    results.append(_bench_morning_brief_html(demo, quick=quick))
+                elif bid == "accounting_ledger":
+                    assert demo is not None
+                    results.append(_bench_accounting_ledger(demo, quick=quick))
+                elif bid == "close_diff":
+                    results.append(_bench_close_diff(quick=quick))
+                elif bid == "audit_packet_zip":
+                    assert demo is not None
+                    results.append(_bench_audit_packet_zip(tmp_dir, demo, quick=quick))
+                elif bid == "fx_normalize":
+                    assert demo is not None
+                    results.append(_bench_fx_normalize(demo, quick=quick))
+                elif bid == "margin_sentinel":
+                    results.append(_bench_margin_sentinel(quick=quick))
+                elif bid == "notify_formats":
+                    assert demo is not None
+                    results.append(_bench_notify_formats(demo, quick=quick))
+                elif bid == "fee_auditor":
+                    results.append(_bench_fee_auditor(quick=quick))
+                elif bid == "portfolio_consolidator":
+                    results.append(_bench_portfolio_consolidator(quick=quick))
+                else:  # pragma: no cover
+                    raise ValueError(f"Unknown benchmark ID: {bid}")
     elapsed = time.perf_counter() - t_start
     return BenchmarkReport(
         suite="omni-one-core-benchmarks",
@@ -701,7 +1228,10 @@ def format_ascii_table(report: BenchmarkReport) -> str:
             ]
         )
 
-    widths = [max(len(h), *(len(row[i]) for row in rows)) for i, h in enumerate(headers)]
+    widths = [
+        max(len(h), *(len(row[i]) for row in rows)) if rows else len(h)
+        for i, h in enumerate(headers)
+    ]
     right_align = {1, 2, 3, 4, 5}
 
     def _border(ch: str = "-") -> str:
@@ -714,6 +1244,8 @@ def format_ascii_table(report: BenchmarkReport) -> str:
         ]
         return "|" + "|".join(cells) + "|"
 
+    count = len(report.results)
+    noun = "workload" if count == 1 else "workloads"
     lines = [
         f"Omni-One Benchmark Suite ({report.mode} mode) — Python {env.python_version} | {env.os} | {env.cpu_count} vCPU",
         _border("-"),
@@ -721,7 +1253,7 @@ def format_ascii_table(report: BenchmarkReport) -> str:
         _border("="),
         *(_row_line(row) for row in rows),
         _border("-"),
-        f"Completed 6 workloads in {report.total_elapsed_s:.2f}s (offline, $0 LLM spend, zero external deps).",
+        f"Completed {count} {noun} in {report.total_elapsed_s:.2f}s (offline, $0 LLM spend, zero external deps).",
     ]
     return "\n".join(lines)
 
@@ -743,12 +1275,16 @@ def render_markdown(report: BenchmarkReport) -> str:
         f"- **`{r.name}`** — {r.description}. ({r.notes}; measured median {_fmt_ms(r.median_ms)}, p95 {_fmt_ms(r.p95_ms)}, min {_fmt_ms(r.min_ms)}, throughput {_fmt_throughput(r.throughput, r.throughput_unit)}.)"
         for r in report.results
     ]
+    source_rows = [
+        f"| `{r.name}` | {_SOURCE_MODULES.get(r.name, '`src/omni_one/`')} |"
+        for r in report.results
+    ]
 
     return "\n".join(
         [
             "# Omni-One Performance Benchmarks",
             "",
-            "> **Measured, reproducible, offline wall-clock benchmarks for Omni-One's deterministic pipeline, omnichannel ingestion, Verifiable Close Protocol (VCP v1), and zero-CDN HTML rendering.**",
+            "> **Measured, reproducible, offline wall-clock benchmarks across all 14 Omni-One v2.0–v2.5 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, and multi-shop portfolio consolidation.**",
             "",
             "All measurements below are captured directly by [`benchmarks/bench_suite.py`](../benchmarks/bench_suite.py) with `SELLER_LLM=mock` and `SELLER_MAX_LLM_USD=0.0` (zero network I/O, zero LLM token spend, zero third-party benchmark libraries).",
             "",
@@ -760,7 +1296,7 @@ def render_markdown(report: BenchmarkReport) -> str:
             "|---|---:|---:|---:|---:|---:|---|",
             *table_rows,
             "",
-            f"*Total suite wall time: `{report.total_elapsed_s:.2f}s` (`{report.mode}` mode, recorded `{env.timestamp_utc}`).*",
+            f"*Total suite wall time: `{report.total_elapsed_s:.2f}s` (`{report.mode}` mode, `{len(report.results)}` workloads, recorded `{env.timestamp_utc}`).*",
             "",
             "---",
             "",
@@ -786,12 +1322,7 @@ def render_markdown(report: BenchmarkReport) -> str:
             "",
             "| Benchmark | Primary Code Paths |",
             "|---|---|",
-            "| `cold_import_ms` | `src/omni_one/__init__.py` (PEP 562 `__getattr__` lazy imports) |",
-            "| `omnichannel_ingest_rows_per_sec` | `src/omni_one/packs/seller_os.py` (`ingest_seller_folder`), `src/omni_one/packs/omnichannel.py`, `src/omni_one/connectors/` |",
-            "| `daily_close_with_vcp_ms` | `src/omni_one/packs/seller_close.py` (`build_daily_close`), `src/omni_one/packs/unit_economics.py`, `src/omni_one/core/proof.py` |",
-            "| `vcp_merkle_tree_500_claims_ms` | `src/omni_one/core/proof.py` (`canonical_json`, `hash_leaf`, `merkle_root`) |",
-            "| `vcp_selective_disclosure_verify_per_sec` | `src/omni_one/core/proof.py` (`prove_claim`, `merkle_proof`, `verify_merkle_proof`) |",
-            "| `morning_brief_html_ms` | `src/omni_one/packs/digest_html.py` (`render_morning_brief_html`), `src/omni_one/packs/tax_cash_reserve.py` |",
+            *source_rows,
             "",
             "---",
             "",
@@ -800,31 +1331,38 @@ def render_markdown(report: BenchmarkReport) -> str:
             "1. **Monotonic Wall-Clock Timing:** Every measured sample uses `time.perf_counter()` (highest-resolution monotonic clock available on the host OS). For `cold_import_ms`, timing happens inside a fresh Python subprocess so module import caches (`sys.modules`) start completely cold on every sample.",
             "2. **Isolated Warmups & GC Hygiene:** Each in-process workload executes explicit warmup passes before recording timed rounds and invokes `gc.collect()` between measured rounds to avoid cross-sample garbage-collection jitter.",
             "3. **Percentile Calculation:** `Median` is exact `statistics.median`; `p95` uses linear interpolation (`R-7`) across sorted sample latencies. Throughput is computed from the median latency (`work_units / (median_ms / 1000)`).",
-            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, and 500-claim VCP trees are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
-            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (e.g., exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML) so fast failures cannot masquerade as fast performance.",
+            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, and 3-shop cross-border portfolios are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
+            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, and 10/10 portfolio rollup verification) so fast failures cannot masquerade as fast performance.",
             "",
             "### Design Drivers",
             "",
             "- **Sub-20 ms cold start:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
             "- **End-to-end daily close timing:** `daily_close_with_vcp_ms` measures the complete default close path (4-layer pipeline, matplotlib summary chart, scenario engine, SKU P&L, profit playbooks, and RFC-6962 VCP sealing) rather than a stripped-down microbenchmark.",
-            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) for the Zero-LLM Arithmetic, Pure-Sidecar Isolation, VCP v1 Parity, and Lock-Free Atomic Snapshot ADRs.",
+            "- **Pure-Python integer/Decimal accounting & cryptographic verification:** All v2.2–v2.5 engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`) execute in pure Python stdlib with exact `Decimal` / integer minor-unit arithmetic and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
+            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0007`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), and [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md).",
             "",
             "---",
             "",
             "## Reproduce Locally",
             "",
             "```bash",
-            "# Run the full benchmark suite and print the ASCII summary table",
+            "# Run the full 14-benchmark suite and print the ASCII summary table",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py",
             "",
-            "# Fast CI smoke run (~5s on 2 vCPU)",
+            "# Fast CI smoke run (<15s on 2 vCPU across all 14 benchmarks)",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick",
+            "",
+            "# Run a filtered subset of benchmarks (comma-separated substrings)",
+            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter fee_auditor,portfolio_consolidator",
+            "",
+            "# List all registered benchmark IDs",
+            "PYTHONPATH=src python3 benchmarks/bench_suite.py --list",
             "",
             "# Regenerate this report and export structured JSON telemetry",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --markdown docs/BENCHMARKS.md --json /tmp/omni_bench.json",
             "",
             "# Run the automated benchmark smoke test",
-            "PYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py -q",
+            "PYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py -v",
             "```",
             "",
         ]
@@ -833,12 +1371,25 @@ def render_markdown(report: BenchmarkReport) -> str:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run Omni-One deterministic performance benchmarks.",
+        description="Run Omni-One deterministic performance benchmarks (14 platform workloads).",
     )
     parser.add_argument(
         "--quick",
         action="store_true",
         help="Run reduced warmups, rounds, and synthetic corpus size for CI smoke testing.",
+    )
+    parser.add_argument(
+        "--filter",
+        dest="filter_pattern",
+        type=str,
+        default=None,
+        help="Comma-separated case-insensitive substring filter on benchmark IDs.",
+    )
+    parser.add_argument(
+        "--list",
+        dest="list_only",
+        action="store_true",
+        help="List all 14 registered benchmark IDs and exit.",
     )
     parser.add_argument(
         "--json",
@@ -859,7 +1410,20 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    report = run_benchmarks(quick=bool(args.quick))
+    if args.list_only:
+        for bid in BENCHMARK_IDS:
+            print(bid)
+        return 0
+
+    try:
+        if args.filter_pattern:
+            report = run_benchmarks(quick=bool(args.quick), filter_pattern=args.filter_pattern)
+        else:
+            report = run_benchmarks(quick=bool(args.quick))
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     print(format_ascii_table(report))
 
     if args.json_path is not None:

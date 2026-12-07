@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "2.4.0";
+export const SDK_VERSION = "2.5.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v2.4 Sidecar Response Interfaces
+// v2.0–v2.5 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -989,6 +989,285 @@ export interface NotifyPayloadResult {
   [extra: string]: unknown;
 }
 
+/** Single marketplace fee overcharge finding (citation preserved verbatim). */
+export interface FeeOverchargeItem {
+  order_id: string;
+  channel: string;
+  date?: string;
+  product?: string;
+  gmv_usd: number;
+  expected_fee_usd: number;
+  actual_fee_usd: number;
+  overcharge_usd: number;
+  expected_fee_cents?: number;
+  actual_fee_cents?: number;
+  overcharge_cents?: number;
+  scheduled_bps?: number;
+  actual_bps?: number;
+  excess_bps?: number;
+  root_cause?: string;
+  root_cause_label?: string;
+  /** Verbatim [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Minor fee variance item flagged for watch (citation preserved verbatim). */
+export interface FeeWatchItem {
+  order_id: string;
+  channel: string;
+  date?: string;
+  product?: string;
+  gmv_usd: number;
+  expected_fee_usd: number;
+  actual_fee_usd: number;
+  delta_usd: number;
+  delta_cents?: number;
+  scheduled_bps?: number;
+  actual_bps?: number;
+  excess_bps?: number;
+  /** Verbatim [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Per-channel fee reconciliation summary inside a fee audit. */
+export interface FeeAuditChannelSummary {
+  channel: string;
+  label?: string;
+  orders_audited: number;
+  gmv_usd: number;
+  expected_fees_usd: number;
+  actual_fees_usd: number;
+  overcharge_usd: number;
+  overcharge_cents?: number;
+  overcharged_orders?: number;
+  effective_fee_pct?: number;
+  scheduled_fee_pct?: number;
+  schedule_rate_pct?: string;
+  schedule_fixed_usd?: string;
+  [extra: string]: unknown;
+}
+
+/** Root-cause aggregate entry inside a fee audit. */
+export interface FeeRootCauseSummary {
+  label: string;
+  count: number;
+  overcharge_usd: number;
+  channels: string[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Marketplace Fee Auditor & Dispute Ticket result (POST /api/v1/seller/fee-audit).
+ * Audits marketplace/processor fees with exact Decimal integer-cent math,
+ * classifies hidden surcharges, projects 30-day & annual cash recovery, and
+ * generates per-channel copy-paste dispute tickets anchored to verbatim
+ * `[file:line]` citations.
+ */
+export interface FeeAuditResult {
+  schema_version?: string;
+  shop: string;
+  audit_mode?: string;
+  status: "OVERCHARGED" | "WATCH" | "CLEAN" | string;
+  period_days?: number;
+  tolerance_usd?: number;
+  tolerance_bps?: number;
+  orders_audited: number;
+  overcharged_orders?: number;
+  skipped_orders?: number;
+  skipped_reasons?: Record<string, number>;
+  unknown_channels?: string[];
+  total_gmv_usd: number;
+  total_expected_fees_usd: number;
+  total_actual_fees_usd: number;
+  total_overcharge_usd: number;
+  total_overcharge_cents?: number;
+  estimated_30d_recoverable_usd?: number;
+  estimated_annual_recoverable_usd?: number;
+  by_channel?: Record<string, FeeAuditChannelSummary>;
+  /** Verbatim-cited fee overcharge findings — citations never stripped. */
+  overcharges: FeeOverchargeItem[];
+  /** Minor fee variance items below overcharge threshold — citations verbatim. */
+  watch_items?: FeeWatchItem[];
+  root_cause_summary?: Record<string, FeeRootCauseSummary>;
+  /** Per-channel copy-paste dispute tickets containing verbatim [file:line] citations. */
+  dispute_tickets: Record<string, string>;
+  /** Deduplicated verbatim [file:line] citations — never stripped. */
+  citations?: string[];
+  schedules_used?: Record<string, Record<string, string>>;
+  summary?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Single normalized shop record inside a consolidated multi-shop portfolio report. */
+export interface PortfolioShopEntry {
+  shop: string;
+  local_currency: string;
+  date?: string;
+  orders?: number;
+  fx_rate_to_base?: number;
+  fx_rate_to_base_str?: string;
+  /** Verbatim FX rate citation — never stripped. */
+  fx_citation?: string;
+  gmv_base: number;
+  fees_base?: number;
+  shipping_base?: number;
+  net_base?: number;
+  cogs_base?: number;
+  true_profit_base: number;
+  margin_pct: number;
+  margin_bps?: number;
+  money_at_risk_base?: number;
+  sales_tax_escrow_base?: number;
+  income_tax_reserve_base?: number;
+  tax_reserve_base?: number;
+  urgent_reorder_reserve_base?: number;
+  safe_to_spend_base?: number;
+  tax_reserve_auto_computed?: boolean;
+  minor_units?: Record<string, number>;
+  formatted?: Record<string, string>;
+  vcp?: {
+    close_digest?: string;
+    evidence_root?: string;
+    inputs_root?: string;
+    chain_hash?: string;
+    [extra: string]: unknown;
+  };
+  identity_verified?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Capital-allocation ranked shop entry inside a consolidated portfolio report. */
+export interface PortfolioShopRanking {
+  rank: number;
+  shop: string;
+  local_currency: string;
+  gmv_base: number;
+  gmv_base_minor?: number;
+  gmv_base_formatted?: string;
+  true_profit_base: number;
+  true_profit_base_minor?: number;
+  true_profit_base_formatted?: string;
+  margin_pct: number;
+  margin_bps?: number;
+  margin_spread_bps?: number;
+  profit_share_pct?: number;
+  gmv_share_pct?: number;
+  money_at_risk_base?: number;
+  tax_reserve_base?: number;
+  safe_to_spend_base?: number;
+  orders?: number;
+  capital_allocation_tag?: string;
+  capital_allocation_reason?: string;
+  /** Verbatim FX rate citation — never stripped. */
+  fx_citation?: string;
+  [extra: string]: unknown;
+}
+
+/** Single RFC-6962 Merkle leaf & inclusion proof for a child shop in the portfolio. */
+export interface PortfolioMerkleLeaf {
+  leaf_index: number;
+  shop: string;
+  currency: string;
+  close_digest: string;
+  evidence_root: string;
+  inputs_root?: string;
+  chain_hash?: string;
+  true_profit_base_minor: number;
+  leaf_hash: string;
+  merkle_proof: MerklePathStep[];
+  [extra: string]: unknown;
+}
+
+/** Consolidated P&L totals across all shops in the portfolio (exact minor-unit math). */
+export interface PortfolioConsolidatedKpis {
+  currency: string;
+  decimals?: number;
+  symbol?: string;
+  gmv: number;
+  fees: number;
+  shipping: number;
+  net: number;
+  cogs: number;
+  true_profit: number;
+  margin_pct: number;
+  margin_bps?: number;
+  orders?: number;
+  aov?: number;
+  money_at_risk?: number;
+  sales_tax_escrow_total?: number;
+  income_tax_reserve_total?: number;
+  tax_reserve_total?: number;
+  urgent_reorder_reserve_total?: number;
+  safe_to_spend_total?: number;
+  eliminations_total?: number;
+  minor_units?: Record<string, number>;
+  formatted?: Record<string, string>;
+  [extra: string]: unknown;
+}
+
+/** Intercompany elimination summary (symmetric GMV & COGS deduction, 0 profit impact). */
+export interface PortfolioEliminationsSummary {
+  count: number;
+  total_amount_base: number;
+  total_amount_base_minor?: number;
+  total_amount_base_formatted?: string;
+  net_profit_impact_minor?: number;
+  items: Array<Record<string, unknown>>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-Shop Portfolio Consolidation result (POST /api/v1/seller/portfolio).
+ * Consolidates multiple multi-currency shop closes into a unified reporting base
+ * currency with exact minor-unit accounting identity verification (`identity_verified`),
+ * symmetric intercompany eliminations, and an RFC-6962 `portfolio_merkle_root`
+ * anchoring every constituent shop close.
+ */
+export interface PortfolioConsolidationResult {
+  schema_version?: string;
+  portfolio_name: string;
+  date: string;
+  headline: string;
+  base_currency: string;
+  base_symbol?: string;
+  base_decimals?: number;
+  shop_count: number;
+  currencies_present?: string[];
+  rates_used?: Record<string, Record<string, unknown>>;
+  gross_kpis?: PortfolioConsolidatedKpis;
+  consolidated_kpis: PortfolioConsolidatedKpis;
+  intercompany_eliminations?: PortfolioEliminationsSummary;
+  shops: PortfolioShopEntry[];
+  shop_rankings?: PortfolioShopRanking[];
+  currency_exposure?: Record<string, unknown>;
+  /** RFC-6962 Merkle root anchoring all constituent shop closes/proofs. */
+  portfolio_merkle_root: string;
+  /** Per-shop RFC-6962 leaf hashes and O(log N) Merkle inclusion proofs. */
+  portfolio_leaves?: PortfolioMerkleLeaf[];
+  /** Optional consolidated balanced double-entry ledger (with QBO/Xero/Beancount). */
+  consolidated_ledger?: (AccountingLedgerResult & {
+    portfolio_merkle_root?: string;
+    qbo_csv?: string;
+    xero_csv?: string;
+    beancount?: string;
+  }) | null;
+  /** Verbatim [file:line] / [fx:...] citations — never stripped. */
+  citations?: string[];
+  /** True iff consolidated totals equal exact sum of normalized shop components (0 drift). */
+  identity_verified: boolean;
+  identity_residual_minor?: number;
+  deterministic?: boolean;
+  llm_arithmetic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -1272,6 +1551,42 @@ export interface NotifyPayloadOptions extends RequestOptions {
   channel?: "slack" | "discord" | "teams" | "email" | string;
   include_tax_reserve?: boolean;
   include_sentinel?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditFees (POST /api/v1/seller/fee-audit).
+ */
+export interface FeeAuditRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  events?: Array<Record<string, unknown>>;
+  schedules?: Record<string, Record<string, unknown>>;
+  tolerance_usd?: number;
+  tolerance_bps?: number;
+  period_days?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for consolidatePortfolio (POST /api/v1/seller/portfolio).
+ */
+export interface PortfolioConsolidationRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  portfolio_name?: string;
+  shops?: Array<Record<string, unknown>>;
+  base_currency?: string;
+  rates?: Record<string, number | string>;
+  intercompany_eliminations?: Array<Record<string, unknown>>;
+  include_ledger?: boolean;
+  format?: "json" | "markdown" | "terminal" | "html";
   [extra: string]: unknown;
 }
 
@@ -1577,13 +1892,13 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.4):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.5):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v2.4 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v2.5 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
- *        notifyPayload.
+ *        notifyPayload, auditFees, consolidatePortfolio.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -2025,6 +2340,30 @@ export class OmniOneClient {
     const { req, payload: body } = splitRequestOptions(payload);
     return this.post<NotifyPayloadResult>(ENDPOINTS.sellerNotify, body, req);
   }
+
+  // -- v2.5 Sidecar Engines (Fee Auditor & Multi-Shop Portfolio) ------------
+
+  /**
+   * Audit marketplace fees against published fee schedules, surfacing recoverable
+   * overcharges and ready-to-file dispute tickets with verbatim `[file:line]` citations.
+   * POST /api/v1/seller/fee-audit.
+   */
+  async auditFees(payload: FeeAuditRequest = {}): Promise<FeeAuditResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<FeeAuditResult>(ENDPOINTS.sellerFeeAudit, body, req);
+  }
+
+  /**
+   * Consolidate multiple shop closes into a unified base-currency portfolio P&L
+   * with exact identity verification and an RFC-6962 `portfolio_merkle_root`.
+   * POST /api/v1/seller/portfolio.
+   */
+  async consolidatePortfolio(
+    payload: PortfolioConsolidationRequest = {},
+  ): Promise<PortfolioConsolidationResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<PortfolioConsolidationResult>(ENDPOINTS.sellerPortfolio, body, req);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2045,7 +2384,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v2.4 parity)
+ * ENDPOINT MAP (v2.5 parity)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -2063,6 +2402,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/fx             { demo, base_currency }       -> FxNormalizeResult
  *  POST /api/v1/seller/sentinel       { demo | close, thresholds }  -> MarginSentinelResult
  *  POST /api/v1/seller/notify         { demo | close, channel }     -> NotifyPayloadResult
+ *  POST /api/v1/seller/fee-audit      { demo | folder | close }     -> FeeAuditResult
+ *  POST /api/v1/seller/portfolio      { demo | shops | closes }     -> PortfolioConsolidationResult
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -2089,6 +2430,8 @@ export const ENDPOINTS = {
   sellerFx: "/api/v1/seller/fx",
   sellerSentinel: "/api/v1/seller/sentinel",
   sellerNotify: "/api/v1/seller/notify",
+  sellerFeeAudit: "/api/v1/seller/fee-audit",
+  sellerPortfolio: "/api/v1/seller/portfolio",
 } as const;
 
 /** Endpoint path union type. */

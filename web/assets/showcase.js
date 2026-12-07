@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.4 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v2.5 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -768,7 +768,7 @@
   renderCashStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 12-Chapter Living Documentation Reader
+     8. Chapter IV — Full 13-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -893,7 +893,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.4 & CLI Command Theater (10 Interactive Sessions)
+     10. Chapter VI — MCP v2.5 & CLI Command Theater (12 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -910,10 +910,10 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.4.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.5.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 30 tools · 9 URIs (incl. <span class="hl-key">omni://shop/sentinel</span> &amp; <span class="hl-key">omni://shop/audit-manifest</span>) · 4 prompts\n\n' +
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 32 tools · 11 URIs (incl. <span class="hl-key">omni://shop/fee-audit</span> &amp; <span class="hl-key">omni://portfolio/consolidated</span>) · 4 prompts\n\n' +
         '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/tax-reserve</span>"}\n' +
         '<span class="hl-dim">←</span> {"true_profit_usd": <span class="hl-ok">169.09</span>, "total_tax_reserve_usd": <span class="hl-key">42.27</span>,\n' +
         '   "safe_to_spend_from_period_usd": <span class="hl-ok">86.82</span>, "llm_arithmetic": <span class="hl-ok">false</span>}'
@@ -935,7 +935,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/sentinel</span> &amp; <span class="hl-key">omni://shop/audit-manifest</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/fee-audit</span> &amp; <span class="hl-key">omni://shop/sentinel</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1008,6 +1008,30 @@
         '  Discord / Teams:  <span class="hl-dim">Color Embed (8 fields) · MS Teams AdaptiveCard v1.4 (FactSet KPIs)</span>\n' +
         '  Email Digest:     <span class="hl-dim">inline-CSS HTML (7.3 KB, 0 external assets, XSS escaped) + plain text</span>\n' +
         '<span class="hl-ok">✓</span> VCP Footer: <span class="hl-dim">close_digest: 21fba89c124c4e32 · evidence_root: f4d24d2d637b04f7 · [file:line] verbatim</span>'
+    },
+    "fee-audit": {
+      cmd: "omni-one fee-audit --demo --tickets",
+      output:
+        '<span class="hl-dim"># 8-Channel Exact Decimal Marketplace Fee Auditor &amp; Dispute Tickets (fee-audit-1.0)</span>\n' +
+        '<span class="hl-key">OMNI-ONE FEE AUDIT</span> · <span class="hl-key">OVERCHARGED (4/10 orders · 2 channels)</span> · <span class="hl-dim">shopify etsy amazon stripe paypal square tiktok ebay</span>\n' +
+        '  [ETSY  ] <span class="hl-key">ETSY-2083</span>  +$12.60 (+1500 bps) <span class="hl-dim">| etsy_offsite_ads_surcharge  | [etsy_settlement.csv:4]</span>\n' +
+        '  [ETSY  ] <span class="hl-key">ETSY-2084</span>  +$10.20 (+1500 bps) <span class="hl-dim">| etsy_offsite_ads_surcharge  | [etsy_settlement.csv:5]</span>\n' +
+        '  [STRIPE] <span class="hl-key">ch_3Q9003</span>   +$4.50  (+250 bps) <span class="hl-dim">| cross_border_or_fx_surcharge | [stripe_payouts.csv:4]</span>\n' +
+        '  [STRIPE] <span class="hl-key">ch_3Q9002</span>   +$2.10  (+150 bps) <span class="hl-dim">| cross_border_or_fx_surcharge | [stripe_payouts.csv:3]</span>\n' +
+        '  Recoverable: <span class="hl-ok">$29.40/day</span> · <span class="hl-ok">$882.00/30d</span> · <span class="hl-ok">$10,731.00/yr</span> (exact Decimal cents)\n' +
+        '<span class="hl-ok">✓</span> Ready: <span class="hl-key">2 Platform Fee Dispute Tickets</span> (Etsy $22.80 · Stripe $6.60) with verbatim <span class="hl-dim">[file:line]</span> citations'
+    },
+    portfolio: {
+      cmd: "omni-one portfolio --demo --base USD --verify",
+      output:
+        '<span class="hl-dim"># Multi-Shop Cross-Border Portfolio Consolidator + RFC-6962 Merkle Roll-Up (ADR-0007 · portfolio-1.0)</span>\n' +
+        '<span class="hl-ok">PORTFOLIO CONSOLIDATED (USD)</span> · 3 shops (<span class="hl-dim">USD + EUR + GBP → USD</span>) · Identity: <span class="hl-ok">VERIFIED</span>\n' +
+        '  Consolidated P&amp;L: GMV <span class="hl-ok">$47,615.33</span> · True Profit <span class="hl-ok">$14,215.32 (29.85%)</span> · Safe-to-Spend <span class="hl-ok">$5,853.99</span>\n' +
+        '  #1 <span class="hl-ok">Northstar Goods US</span> (USD)  $8,797.78 (40.26% · +1041 bps)  <span class="hl-ok">SCALE_WINNER</span>\n' +
+        '  #2 <span class="hl-key">Atelier Berlin EU</span>  (EUR)  $3,714.73 (25.67% ·  -418 bps)  <span class="hl-key">CORE_PERFORMER</span>\n' +
+        '  #3 <span class="hl-dim">Thames Studio UK</span>   (GBP)  $1,702.81 (15.08% · -1477 bps)  <span class="hl-key">MARGIN_WATCH</span>\n' +
+        '  Double-Entry GL:  <span class="hl-ok">JE-20261010-eb20c69a</span> · <span class="hl-ok">BALANCED</span> ($78,636.40 DR == CR · QBO/Xero/Beancount)\n' +
+        '<span class="hl-ok">✓ VERIFIED (10/10 checks)</span> portfolio_merkle_root <span class="hl-ok">eb20c69a948e344f…b24be911</span> (O(log K) proofs)'
     }
   };
 
@@ -1071,6 +1095,14 @@
       document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
     }},
+    { title: "Inspect 8-Channel Fee Auditor (11 · fee-audit)", sub: "Exact Decimal cents, $29.40/d ($882/30d · $10,731/yr) recovery & cited dispute tickets", cat: "Action", run: function () {
+      renderSession("fee-audit");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Multi-Shop Portfolio Consolidator (12 · portfolio)", sub: "USD+EUR+GBP -> USD, symmetric eliminations, RFC-6962 portfolio_merkle_root & GL (ADR-0007)", cat: "Action", run: function () {
+      renderSession("portfolio");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect Margin Sentinel Drift Engine (09 · sentinel)", sub: "MAD/IQR/OLS across 6 detectors, $1,050.33/30d drag & VCP CHAIN INTACT (ADR-0006)", cat: "Action", run: function () {
       renderSession("sentinel");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1108,7 +1140,7 @@
     }}
   ];
 
-  // Index all 12 Living Docs chapters
+  // Index all 13 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1121,7 +1153,7 @@
     });
   });
 
-  // Index all 30 MCP tools
+  // Index all 32 MCP tools
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({
       title: "MCP Tool: " + t.name,
@@ -1139,7 +1171,11 @@
                 ? "fx"
                 : (t.name === "margin_sentinel"
                   ? "sentinel"
-                  : (t.name === "notify_payload" ? "notify" : "mcp")))));
+                  : (t.name === "notify_payload"
+                    ? "notify"
+                    : (t.name === "fee_audit"
+                      ? "fee-audit"
+                      : (t.name === "portfolio_consolidate" ? "portfolio" : "mcp")))))));
         renderSession(sess);
         document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
       }

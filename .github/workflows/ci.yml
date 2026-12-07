@@ -72,8 +72,8 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 30, t['mcp']
-          assert t['mcp']['resources'] == 9 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 32, t['mcp']
+          assert t['mcp']['resources'] == 11 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -98,7 +98,11 @@ jobs:
           assert snt.status_code == 200 and snt.json()['vcp_chain']['chain_intact'] is True and len(snt.json()['alerts']) > 0, snt.text[:300]
           ntf = client.post('/api/v1/seller/notify', json={'demo': True, 'channel': 'slack'})
           assert ntf.status_code == 200 and ntf.json()['channel'] == 'slack' and len(ntf.json()['blocks']) > 0, ntf.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v2.4 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify 200, tools 30, resources 9, counters 20')
+          fa = client.post('/api/v1/seller/fee-audit', json={'demo': True})
+          assert fa.status_code == 200 and fa.json()['total_overcharge_usd'] > 0 and len(fa.json()['dispute_tickets']) > 0, fa.text[:300]
+          pf = client.post('/api/v1/seller/portfolio', json={'demo': True, 'base_currency': 'EUR', 'verify': True})
+          assert pf.status_code == 200 and pf.json()['identity_verified'] is True and pf.json()['portfolio_merkle_root'] and pf.json()['verification']['verified'] is True, pf.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v2.5 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio 200, tools 32, resources 11, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -107,6 +111,8 @@ jobs:
       - name: CLI smoke
         run: |
           PYTHONPATH=src python3 -m omni_one.cli doctor
+          PYTHONPATH=src python3 -m omni_one.cli doctor --json
+          PYTHONPATH=src python3 -m omni_one.cli version --json
           PYTHONPATH=src python3 -m omni_one.cli briefing --demo --json /tmp/briefing.json
           PYTHONPATH=src python3 -m omni_one.cli scenarios --demo | head -n 20
           PYTHONPATH=src python3 -m omni_one.cli close --demo --out /tmp/close_today
@@ -123,6 +129,9 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli fx --demo --base EUR
           PYTHONPATH=src python3 -m omni_one.cli sentinel --demo
           PYTHONPATH=src python3 -m omni_one.cli notify --demo --channel slack | head -n 5
+          PYTHONPATH=src python3 -m omni_one.cli fee-audit --demo
+          PYTHONPATH=src python3 -m omni_one.cli portfolio --demo --base EUR --verify
+          PYTHONPATH=src python3 -m omni_one.cli completion bash | head -n 5
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10
           PYTHONPATH=src python3 -m omni_one.cli auto --out /tmp/auto_smoke | tail -n 3

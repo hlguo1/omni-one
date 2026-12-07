@@ -360,19 +360,19 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v2.5 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 2.4.0 with hlguo1/omni-one repo URL", async () => {
-  assert.equal(pkg.version, "2.4.0");
+await ok("package.json bumped to 2.5.0 with hlguo1/omni-one repo URL", async () => {
+  assert.equal(pkg.version, "2.5.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
 });
 
-await ok('index.ts sets SDK_VERSION = "2.4.0"', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.4\.0"/);
+await ok('index.ts sets SDK_VERSION = "2.5.0"', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.5\.0"/);
 });
 
 const EXISTING_ENDPOINTS = {
@@ -398,7 +398,14 @@ const V24_ENDPOINTS = {
   sellerNotify: "/api/v1/seller/notify",
 };
 
-for (const [key, path] of Object.entries({ ...EXISTING_ENDPOINTS, ...V24_ENDPOINTS })) {
+const V25_ENDPOINTS = {
+  sellerFeeAudit: "/api/v1/seller/fee-audit",
+  sellerPortfolio: "/api/v1/seller/portfolio",
+};
+
+const ALL_ENDPOINTS = { ...EXISTING_ENDPOINTS, ...V24_ENDPOINTS, ...V25_ENDPOINTS };
+
+for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
   await ok(`ENDPOINTS.${key} === "${path}" in index.ts`, async () => {
     const re = new RegExp(`\\b${key}\\s*:\\s*"${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`);
     assert.match(src, re, `missing ENDPOINTS.${key}: "${path}"`);
@@ -420,7 +427,14 @@ const V24_INTERFACES = [
   "NotifyPayloadResult",
 ];
 
-for (const iface of V24_INTERFACES) {
+const V25_INTERFACES = [
+  "FeeAuditRequest",
+  "FeeAuditResult",
+  "PortfolioConsolidationRequest",
+  "PortfolioConsolidationResult",
+];
+
+for (const iface of [...V24_INTERFACES, ...V25_INTERFACES]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
     assert.match(closeSrc, new RegExp(`\\b${iface}\\b`), `close.ts missing ${iface}`);
@@ -442,7 +456,12 @@ const V24_METHODS = [
   "notifyPayload",
 ];
 
-for (const method of V24_METHODS) {
+const V25_METHODS = [
+  "auditFees",
+  "consolidatePortfolio",
+];
+
+for (const method of [...V24_METHODS, ...V25_METHODS]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
   });
@@ -476,7 +495,7 @@ async function loadSdkRuntime() {
     // Node 18/20 without native TS type-stripping — use mirrored JS client.
   }
 
-  const MIRRORED_ENDPOINTS = { ...EXISTING_ENDPOINTS, ...V24_ENDPOINTS };
+  const MIRRORED_ENDPOINTS = { ...ALL_ENDPOINTS };
   const splitOpts = (options) => {
     if (!options) return { req: {}, payload: {} };
     const { timeoutMs, apiKey, signal, ...rest } = options;
@@ -588,21 +607,31 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerNotify, body, req);
     }
+    auditFees(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerFeeAudit, body, req);
+    }
+    consolidatePortfolio(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerPortfolio, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "2.4.0",
+    SDK_VERSION: "2.5.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "2.4.0" and all 17 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "2.4.0");
-  for (const [k, v] of Object.entries({ ...EXISTING_ENDPOINTS, ...V24_ENDPOINTS })) {
+await ok(`runtime SDK_VERSION === "2.5.0" and all 19 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "2.5.0");
+  assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
+  assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
+  for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
 });
@@ -1041,6 +1070,286 @@ await ok("sidecar roundtrip: notifyPayload (POST /api/v1/seller/notify + citatio
   assert.equal(res.citations[0], citation);
   assert.ok(res.text.includes(citation), "citation stripped from notifyPayload text");
   assert.ok(res.blocks[1].text.text.includes(citation), "citation stripped from Slack block");
+});
+
+await ok("sidecar roundtrip: auditFees (POST /api/v1/seller/fee-audit + citations in overcharges & disputes)", async () => {
+  const etsyCitation = "[etsy_settlement.csv:4] Tote Bag Handmade gmv$45.00 fees$11.48";
+  const stripeCitation = "[stripe_payouts.csv:9] Ceramic Mug gmv$120.00 fees$6.78";
+  const etsyTicket =
+    `Subject: Fee Overcharge Dispute & Credit Request — our shop (Etsy Standard) — Claim $6.75 (1 order(s))\n\n` +
+    `1. Order ETSY-1042 | Product: Tote Bag Handmade\n   Citation: ${etsyCitation}`;
+  const stripeTicket =
+    `Subject: Fee Overcharge Dispute & Credit Request — our shop (Stripe Standard Card) — Claim $3.00 (1 order(s))\n\n` +
+    `1. Order STR-2019 | Product: Ceramic Mug\n   Citation: ${stripeCitation}`;
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "fee-audit-1.0",
+      shop: "our shop",
+      audit_mode: "events",
+      status: "OVERCHARGED",
+      period_days: 1,
+      tolerance_usd: 0.05,
+      tolerance_bps: 25,
+      orders_audited: 10,
+      overcharged_orders: 2,
+      skipped_orders: 0,
+      total_gmv_usd: 540.0,
+      total_expected_fees_usd: 29.1,
+      total_actual_fees_usd: 38.85,
+      total_overcharge_usd: 9.75,
+      total_overcharge_cents: 975,
+      estimated_30d_recoverable_usd: 292.5,
+      estimated_annual_recoverable_usd: 3558.75,
+      by_channel: {
+        etsy: {
+          channel: "etsy",
+          label: "Etsy Standard (6.5% txn + 3% pay + $0.25 + $0.20)",
+          orders_audited: 4,
+          gmv_usd: 180.0,
+          expected_fees_usd: 18.9,
+          actual_fees_usd: 25.65,
+          overcharge_usd: 6.75,
+          overcharge_cents: 675,
+          overcharged_orders: 1,
+        },
+      },
+      overcharges: [
+        {
+          order_id: "ETSY-1042",
+          channel: "etsy",
+          date: "2026-10-11",
+          product: "Tote Bag Handmade",
+          gmv_usd: 45.0,
+          expected_fee_usd: 4.73,
+          actual_fee_usd: 11.48,
+          overcharge_usd: 6.75,
+          expected_fee_cents: 473,
+          actual_fee_cents: 1148,
+          overcharge_cents: 675,
+          scheduled_bps: 1051,
+          actual_bps: 2551,
+          excess_bps: 1500,
+          root_cause: "etsy_offsite_ads_surcharge",
+          root_cause_label: "Etsy Offsite Ads auto-enrollment surcharge (12-15% extra)",
+          citation: etsyCitation,
+        },
+        {
+          order_id: "STR-2019",
+          channel: "stripe",
+          date: "2026-10-11",
+          product: "Ceramic Mug",
+          gmv_usd: 120.0,
+          expected_fee_usd: 3.78,
+          actual_fee_usd: 6.78,
+          overcharge_usd: 3.0,
+          expected_fee_cents: 378,
+          actual_fee_cents: 678,
+          overcharge_cents: 300,
+          scheduled_bps: 315,
+          actual_bps: 565,
+          excess_bps: 250,
+          root_cause: "cross_border_or_fx_surcharge",
+          root_cause_label: "Cross-border card or FX conversion surcharge (+100 to +300 bps)",
+          citation: stripeCitation,
+        },
+      ],
+      watch_items: [],
+      dispute_tickets: {
+        etsy: etsyTicket,
+        stripe: stripeTicket,
+      },
+      citations: [etsyCitation, stripeCitation],
+      summary: "OVERCHARGED (2/10 orders across 2 channels) · $9.75 overcharged · 2 dispute ticket(s) ready",
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.auditFees({
+    demo: true,
+    shop: "our shop",
+    tolerance_usd: 0.05,
+    tolerance_bps: 25,
+    period_days: 1,
+    timeoutMs: 8000,
+    apiKey: "fee-audit-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/fee-audit");
+  assert.equal(requests[0].headers["X-API-Key"], "fee-audit-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into fee-audit JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into fee-audit JSON body");
+  assert.equal(requests[0].body.tolerance_usd, 0.05);
+  assert.equal(requests[0].body.tolerance_bps, 25);
+  assert.equal(res.status, "OVERCHARGED");
+  assert.equal(res.total_overcharge_usd, 9.75);
+  assert.equal(res.overcharges.length, 2);
+  assert.equal(res.overcharges[0].citation, etsyCitation);
+  assert.equal(res.overcharges[1].citation, stripeCitation);
+  assert.ok(res.dispute_tickets.etsy.includes(etsyCitation), "citation stripped from Etsy dispute ticket");
+  assert.ok(res.dispute_tickets.stripe.includes(stripeCitation), "citation stripped from Stripe dispute ticket");
+  assert.deepEqual(res.citations, [etsyCitation, stripeCitation]);
+});
+
+await ok("sidecar roundtrip: auditFees retries 429 then succeeds", async () => {
+  const citation = "[amazon_settlement.csv:12] FBA fulfillment fee variance";
+  const ticket = `Subject: Fee Overcharge Dispute — Amazon\nCitation: ${citation}`;
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      shop: "our shop",
+      status: "OVERCHARGED",
+      orders_audited: 4,
+      total_gmv_usd: 150.0,
+      total_expected_fees_usd: 22.5,
+      total_actual_fees_usd: 25.65,
+      total_overcharge_usd: 3.15,
+      overcharges: [
+        {
+          order_id: "AMZ-301",
+          channel: "amazon",
+          gmv_usd: 150.0,
+          expected_fee_usd: 22.5,
+          actual_fee_usd: 25.65,
+          overcharge_usd: 3.15,
+          citation,
+        },
+      ],
+      dispute_tickets: { amazon: ticket },
+      citations: [citation],
+    });
+  });
+  const res = await client.auditFees({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditFees");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/fee-audit");
+  assert.equal(res.overcharges[0].citation, citation);
+  assert.ok(res.dispute_tickets.amazon.includes(citation));
+});
+
+await ok("sidecar roundtrip: consolidatePortfolio (POST /api/v1/seller/portfolio + Merkle root & identity)", async () => {
+  const merkleRoot = "9f4b2c71a8e04d65b31e8a7f02c94d1e6a5b8c2d9f104e3a7b6c5d8e9f012345";
+  const usdFxCitation = "[fx:USD->USD@1.00000000]";
+  const eurFxCitation = "[fx:EUR->USD@1.08500000]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "portfolio-1.0",
+      portfolio_name: "Omni Collective",
+      date: "2026-10-10",
+      headline: "Omni Collective (USD): 2 shop(s) | True Profit $744.50 (60.04%) on GMV $1,240.00 | Merkle 9f4b2c71a8e0",
+      base_currency: "USD",
+      base_symbol: "$",
+      base_decimals: 2,
+      shop_count: 2,
+      currencies_present: ["EUR", "USD"],
+      consolidated_kpis: {
+        currency: "USD",
+        decimals: 2,
+        symbol: "$",
+        gmv: 1240.0,
+        fees: 62.5,
+        shipping: 88.0,
+        net: 1089.5,
+        cogs: 345.0,
+        true_profit: 744.5,
+        margin_pct: 60.04,
+        margin_bps: 6004,
+        orders: 34,
+        money_at_risk: 102.75,
+        eliminations_total: 0,
+      },
+      intercompany_eliminations: {
+        count: 0,
+        total_amount_base: 0,
+        total_amount_base_minor: 0,
+        net_profit_impact_minor: 0,
+        items: [],
+      },
+      shops: [
+        {
+          shop: "Maya Craft Studio",
+          local_currency: "USD",
+          date: "2026-10-10",
+          orders: 18,
+          fx_rate_to_base: 1.0,
+          fx_citation: usdFxCitation,
+          gmv_base: 640.0,
+          true_profit_base: 394.5,
+          margin_pct: 61.64,
+          vcp: { close_digest: "aa11", evidence_root: "bb22" },
+          identity_verified: true,
+        },
+        {
+          shop: "Nordic Ceramics EU",
+          local_currency: "EUR",
+          date: "2026-10-10",
+          orders: 16,
+          fx_rate_to_base: 1.085,
+          fx_citation: eurFxCitation,
+          gmv_base: 600.0,
+          true_profit_base: 350.0,
+          margin_pct: 58.33,
+          vcp: { close_digest: "cc33", evidence_root: "dd44" },
+          identity_verified: true,
+        },
+      ],
+      portfolio_merkle_root: merkleRoot,
+      portfolio_leaves: [
+        {
+          leaf_index: 0,
+          shop: "Maya Craft Studio",
+          currency: "USD",
+          close_digest: "aa11",
+          evidence_root: "bb22",
+          true_profit_base_minor: 39450,
+          leaf_hash: "112233",
+          merkle_proof: [{ side: "right", hash: "445566" }],
+        },
+      ],
+      citations: [usdFxCitation, eurFxCitation],
+      identity_verified: true,
+      identity_residual_minor: 0,
+      deterministic: true,
+      llm_arithmetic: false,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.consolidatePortfolio({
+    demo: true,
+    base_currency: "USD",
+    portfolio_name: "Omni Collective",
+    include_ledger: true,
+    timeoutMs: 9000,
+    apiKey: "portfolio-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/portfolio");
+  assert.equal(requests[0].headers["X-API-Key"], "portfolio-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into portfolio JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into portfolio JSON body");
+  assert.equal(requests[0].body.base_currency, "USD");
+  assert.equal(requests[0].body.portfolio_name, "Omni Collective");
+  assert.equal(requests[0].body.include_ledger, true);
+  assert.equal(res.portfolio_merkle_root, merkleRoot);
+  assert.equal(res.identity_verified, true);
+  assert.equal(res.identity_residual_minor, 0);
+  assert.equal(res.shop_count, 2);
+  assert.equal(res.consolidated_kpis.true_profit, 744.5);
+  assert.equal(res.shops[0].fx_citation, usdFxCitation);
+  assert.equal(res.shops[1].fx_citation, eurFxCitation);
+  assert.equal(res.portfolio_leaves[0].merkle_proof[0].hash, "445566");
+  assert.deepEqual(res.citations, [usdFxCitation, eurFxCitation]);
+});
+
+await ok("sidecar roundtrip: consolidatePortfolio fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Unsupported base_currency: XXX" }),
+  );
+  await assert.rejects(
+    client.consolidatePortfolio({ demo: true, base_currency: "XXX" }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on consolidatePortfolio must not retry");
 });
 
 // ---------------------------------------------------------------------------

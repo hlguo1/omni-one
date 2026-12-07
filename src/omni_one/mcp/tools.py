@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.4 (30 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.5 (32 tools)."""
 from __future__ import annotations
 
 import base64
@@ -827,6 +827,154 @@ def tool_notify_payload(args: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def tool_fee_audit(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit marketplace & payment-processor fees against published/custom schedules and draft dispute tickets."""
+    from omni_one.infra.security import resolve_seller_folder
+    from omni_one.packs.fee_auditor import (
+        audit_marketplace_fees,
+        make_demo_fee_audit_events,
+        render_fee_audit_markdown,
+        render_fee_audit_terminal,
+    )
+    from omni_one.packs.seller_os import ingest_seller_folder
+
+    shop = str(args.get("shop") or "our shop")
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    raw_tol_usd = args.get("tolerance_usd", 0.05)
+    if isinstance(raw_tol_usd, bool):
+        raise ValueError("tolerance_usd must be a non-negative number")
+    tolerance_usd = float(raw_tol_usd if raw_tol_usd is not None else 0.05)
+    if tolerance_usd < 0:
+        raise ValueError("tolerance_usd must be >= 0")
+
+    raw_tol_bps = args.get("tolerance_bps", 25)
+    if isinstance(raw_tol_bps, bool):
+        raise ValueError("tolerance_bps must be a non-negative integer")
+    tolerance_bps = int(raw_tol_bps if raw_tol_bps is not None else 25)
+    if tolerance_bps < 0:
+        raise ValueError("tolerance_bps must be >= 0")
+
+    raw_period_days = args.get("period_days", 1)
+    if isinstance(raw_period_days, bool):
+        raise ValueError("period_days must be an integer >= 1")
+    period_days = int(raw_period_days if raw_period_days is not None else 1)
+    if period_days < 1:
+        raise ValueError("period_days must be >= 1")
+
+    schedules = args.get("schedules")
+    if schedules is not None and not isinstance(schedules, dict):
+        raise ValueError("schedules must be a dict mapping channel names to schedule dicts")
+
+    data: list[dict[str, Any]] | dict[str, Any]
+    if "events" in args and args["events"] is not None:
+        raw_events = args["events"]
+        if not isinstance(raw_events, list) or not all(isinstance(item, dict) for item in raw_events):
+            raise ValueError("events must be a list of event dicts")
+        data = raw_events
+    elif "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        data = raw_close
+    elif args.get("folder"):
+        safe_folder = resolve_seller_folder(str(args["folder"]))
+        events, _ = ingest_seller_folder(safe_folder)
+        data = events
+    elif args.get("demo", True):
+        data = make_demo_fee_audit_events(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide events, close, folder, or set demo=True.")
+
+    report = audit_marketplace_fees(
+        data,
+        schedules=schedules,
+        tolerance_usd=tolerance_usd,
+        tolerance_bps=tolerance_bps,
+        period_days=period_days,
+        shop=shop,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_fee_audit_markdown(report)
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_fee_audit_terminal(report)
+        return out
+    raise ValueError(f"Unsupported fee_audit format {fmt!r}. Use json|markdown|terminal.")
+
+
+def tool_portfolio_consolidate(args: dict[str, Any]) -> dict[str, Any]:
+    """Consolidate multi-shop, multi-currency daily closes with RFC-6962 Merkle roll-up & verification."""
+    from omni_one.packs.portfolio_consolidator import (
+        consolidate_portfolio,
+        make_demo_portfolio,
+        render_portfolio_markdown,
+        render_portfolio_terminal,
+        verify_portfolio_rollup,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    base_currency = str(args.get("base_currency") or "USD")
+    rates = args.get("rates")
+    if rates is not None and not isinstance(rates, dict):
+        raise ValueError("rates must be a dict mapping currency codes to rates")
+
+    intercompany_eliminations = args.get("intercompany_eliminations")
+    include_ledger = bool(args.get("include_ledger", True))
+    portfolio_name = str(args.get("portfolio_name") or "Consolidated Portfolio")
+
+    shops: list[dict[str, Any]]
+    if "shops" in args and args["shops"] is not None:
+        raw_shops = args["shops"]
+        if not isinstance(raw_shops, list):
+            raise ValueError("shops must be a list of shop entry dicts.")
+        shops = raw_shops
+    elif args.get("demo", True):
+        shops = make_demo_portfolio(seed=seed)
+    else:
+        raise ValueError("Provide shops list or set demo=True.")
+
+    report = consolidate_portfolio(
+        shops,
+        base_currency=base_currency,
+        rates=rates,
+        intercompany_eliminations=intercompany_eliminations,
+        include_ledger=include_ledger,
+        portfolio_name=portfolio_name,
+    )
+    out: dict[str, Any] = dict(report)
+    out["verification"] = verify_portfolio_rollup(report)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return out
+    if fmt == "markdown":
+        out["format"] = fmt
+        out["content"] = render_portfolio_markdown(report)
+        return out
+    if fmt == "terminal":
+        out["format"] = fmt
+        out["content"] = render_portfolio_terminal(report)
+        return out
+    raise ValueError(f"Unsupported portfolio_consolidate format {fmt!r}. Use json|markdown|terminal.")
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -992,6 +1140,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "fx_normalize": tool_fx_normalize,
     "margin_sentinel": tool_margin_sentinel,
     "notify_payload": tool_notify_payload,
+    "fee_audit": tool_fee_audit,
+    "portfolio_consolidate": tool_portfolio_consolidate,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -1490,6 +1640,93 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "fee_audit": {
+        "description": "Audit marketplace and payment-processor fees across 8 platforms (Shopify, Etsy, Amazon, Stripe, PayPal, Square, TikTok, eBay) using exact Decimal math, surfacing recoverable 30-day/annual leakage and copy-paste dispute tickets anchored to [file:line] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "events": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of Seller OS order/payout event dicts",
+                },
+                "close": {"type": "object", "description": "Optional sealed Daily Close dict fallback"},
+                "schedules": {
+                    "type": "object",
+                    "description": "Optional custom fee schedule overrides mapping channel -> {rate_pct, fixed_usd, label, notes}",
+                },
+                "tolerance_usd": {
+                    "type": "number",
+                    "default": 0.05,
+                    "description": "Minimum USD overcharge per order required to flag an overcharge",
+                },
+                "tolerance_bps": {
+                    "type": "integer",
+                    "default": 25,
+                    "description": "Minimum excess basis points required to flag an overcharge",
+                },
+                "period_days": {
+                    "type": "integer",
+                    "default": 1,
+                    "description": "Period length in days for 30-day and annual recovery projections",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "portfolio_consolidate": {
+        "description": "Consolidate multiple cross-border shop Daily Closes into one base currency with exact Decimal minor-unit arithmetic, symmetric intercompany eliminations, RFC-6962 portfolio_merkle_root + cryptographic verification, capital allocation rankings, and balanced consolidated double-entry ledger.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shops": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of shop entries ({shop, currency, close, proof?, tax_reserve?, component_currencies?})",
+                },
+                "base_currency": {
+                    "type": "string",
+                    "enum": _SUPPORTED_CURRENCY_CODES,
+                    "default": "USD",
+                    "description": "Target reporting currency code (12 supported ISO-4217 currencies)",
+                },
+                "rates": {
+                    "type": "object",
+                    "description": "Optional FX rate overrides mapping currency code -> USD per 1 unit",
+                },
+                "intercompany_eliminations": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional inter-brand transfer eliminations ({from_shop, to_shop, amount, currency?, memo?})",
+                },
+                "include_ledger": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Attach balanced consolidated double-entry ledger + QBO/Xero/Beancount exports",
+                },
+                "portfolio_name": {
+                    "type": "string",
+                    "default": "Consolidated Portfolio",
+                    "description": "Display name for the consolidated portfolio report",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -1519,6 +1756,7 @@ __all__ = [
     "tool_cashflow_close",
     "tool_close_history",
     "tool_diff_closes",
+    "tool_fee_audit",
     "tool_forecast_close",
     "tool_fx_normalize",
     "tool_margin_sentinel",
@@ -1528,6 +1766,7 @@ __all__ = [
     "tool_ops_close",
     "tool_pipeline_analyze",
     "tool_pipeline_close",
+    "tool_portfolio_consolidate",
     "tool_prove_claim",
     "tool_reputation_close",
     "tool_returns_close",

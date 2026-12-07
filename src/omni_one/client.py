@@ -1117,4 +1117,149 @@ class OmniOneClient:
             payload["sentinel"] = sentinel
         return self._post("/api/v1/seller/notify", payload)
 
+    # ---- v2.5 Marketplace Fee Auditor & Multi-Shop Portfolio Consolidation (Local + HTTP Parity) ----
 
+    def fee_audit(
+        self,
+        *,
+        events: list[dict[str, Any]] | None = None,
+        close: dict[str, Any] | None = None,
+        folder: str | Path | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        schedules: dict[str, dict[str, Any]] | None = None,
+        tolerance_usd: float = 0.05,
+        tolerance_bps: int = 25,
+        period_days: int = 1,
+    ) -> dict[str, Any]:
+        """Audit marketplace/processor fees against published/custom schedules and draft dispute tickets. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if isinstance(tolerance_usd, bool) or tolerance_usd < 0:
+            raise ValueError("tolerance_usd must be >= 0")
+        if isinstance(tolerance_bps, bool) or tolerance_bps < 0:
+            raise ValueError("tolerance_bps must be >= 0")
+        if isinstance(period_days, bool) or period_days < 1:
+            raise ValueError("period_days must be >= 1")
+        if schedules is not None and not isinstance(schedules, dict):
+            raise ValueError("schedules must be a dict mapping channel names to schedule dicts")
+        if events is not None and (
+            not isinstance(events, list) or not all(isinstance(item, dict) for item in events)
+        ):
+            raise ValueError("events must be a list of event dicts")
+        if close is not None and not isinstance(close, dict):
+            raise ValueError("close must be a dict")
+
+        if self.is_local:
+            from omni_one.packs.fee_auditor import (
+                audit_marketplace_fees,
+                make_demo_fee_audit_events,
+            )
+            from omni_one.packs.seller_os import ingest_seller_folder
+
+            data: list[dict[str, Any]] | dict[str, Any]
+            if events is not None:
+                data = events
+            elif close is not None:
+                data = close
+            elif folder is not None:
+                ingested_events, _ = ingest_seller_folder(Path(str(folder)).expanduser())
+                data = ingested_events
+            elif demo:
+                data = make_demo_fee_audit_events(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide events, close, folder, or set demo=True.")
+
+            return audit_marketplace_fees(
+                data,
+                schedules=schedules,
+                tolerance_usd=tolerance_usd,
+                tolerance_bps=tolerance_bps,
+                period_days=period_days,
+                shop=shop,
+            )
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "tolerance_usd": tolerance_usd,
+            "tolerance_bps": tolerance_bps,
+            "period_days": period_days,
+        }
+        if events is not None:
+            payload["events"] = events
+        if close is not None:
+            payload["close"] = close
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if schedules is not None:
+            payload["schedules"] = schedules
+        return self._post("/api/v1/seller/fee-audit", payload)
+
+    def consolidate_portfolio(
+        self,
+        *,
+        shops: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        base_currency: str = "USD",
+        rates: dict[str, Any] | None = None,
+        intercompany_eliminations: list[dict[str, Any]] | None = None,
+        include_ledger: bool = True,
+        portfolio_name: str = "Consolidated Portfolio",
+        verify: bool = False,
+    ) -> dict[str, Any]:
+        """Consolidate multi-shop multi-currency closes with RFC-6962 portfolio Merkle root. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if shops is not None and not isinstance(shops, list):
+            raise ValueError("shops must be a list of shop entry dicts.")
+
+        if self.is_local:
+            from omni_one.packs.portfolio_consolidator import (
+                consolidate_portfolio as _consolidate_portfolio,
+            )
+            from omni_one.packs.portfolio_consolidator import (
+                make_demo_portfolio,
+                verify_portfolio_rollup,
+            )
+
+            target_shops: list[dict[str, Any]]
+            if shops is not None:
+                target_shops = shops
+            elif demo:
+                target_shops = make_demo_portfolio(seed=seed)
+            else:
+                raise ValueError("Provide shops list or set demo=True.")
+
+            res = _consolidate_portfolio(
+                target_shops,
+                base_currency=base_currency,
+                rates=rates,
+                intercompany_eliminations=intercompany_eliminations,
+                include_ledger=include_ledger,
+                portfolio_name=portfolio_name,
+            )
+            if verify:
+                out = dict(res)
+                out["verification"] = verify_portfolio_rollup(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "base_currency": base_currency,
+            "include_ledger": include_ledger,
+            "portfolio_name": portfolio_name,
+            "verify": verify,
+        }
+        if shops is not None:
+            payload["shops"] = shops
+        if rates is not None:
+            payload["rates"] = rates
+        if intercompany_eliminations is not None:
+            payload["intercompany_eliminations"] = intercompany_eliminations
+        return self._post("/api/v1/seller/portfolio", payload)

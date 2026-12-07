@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.4."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.5."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_30_tools_and_explicit_schemas():
-    """All 30 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 30
+def test_mcp_32_tools_and_explicit_schemas():
+    """All 32 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 32
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 30
+    assert len(tools) == 32
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -46,6 +46,8 @@ def test_mcp_30_tools_and_explicit_schemas():
         "fx_normalize",
         "margin_sentinel",
         "notify_payload",
+        "fee_audit",
+        "portfolio_consolidate",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -64,7 +66,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.4.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.5.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -295,11 +297,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (7), resources/templates/list (2), resources/read for all 9 + -32002 unknown URI."""
+    """resources/list (9), resources/templates/list (2), resources/read for all 11 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 7
+    assert len(resources) == 9
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -308,6 +310,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/ledger",
         "omni://shop/audit-manifest",
         "omni://shop/sentinel",
+        "omni://shop/fee-audit",
+        "omni://portfolio/consolidated",
         "omni://vcp/spec",
     ]
 
@@ -315,13 +319,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 9
+    assert len(resources) + len(templates) == 11
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 7 concrete resources
+    # Read all 9 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -384,6 +388,34 @@ def test_mcp_resources_list_templates_and_read():
     assert sentinel_obj["status"] in {"ALERT", "CRITICAL"}
     assert sentinel_obj["vcp_chain"]["chain_intact"] is True
     assert len(sentinel_obj["alerts"]) >= 2
+
+    # Read omni://shop/fee-audit (8-platform deterministic fee schedule audit)
+    r_fee = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 344, "method": "resources/read", "params": {"uri": "omni://shop/fee-audit"}}
+    )
+    assert r_fee is not None
+    fee_content = r_fee["result"]["contents"][0]
+    assert fee_content["mimeType"] == "application/json"
+    fee_obj = json.loads(fee_content["text"])
+    assert fee_obj["schema_version"] == "fee-audit-1.0"
+    assert fee_obj["status"] == "OVERCHARGED"
+    assert fee_obj["total_overcharge_usd"] > 0
+    assert len(fee_obj["dispute_tickets"]) >= 2
+
+    # Read omni://portfolio/consolidated (multi-currency cross-border portfolio)
+    r_port = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 345, "method": "resources/read", "params": {"uri": "omni://portfolio/consolidated"}}
+    )
+    assert r_port is not None
+    port_content = r_port["result"]["contents"][0]
+    assert port_content["mimeType"] == "application/json"
+    port_obj = json.loads(port_content["text"])
+    assert port_obj["schema_version"] == "portfolio-1.0"
+    assert port_obj["shop_count"] == 3
+    assert port_obj["identity_verified"] is True
+    assert len(port_obj["portfolio_merkle_root"]) == 64
+    assert port_obj["consolidated_ledger"]["balanced"] is True
+    assert port_obj["verification"]["verified"] is True
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -890,7 +922,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.4.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.5.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -902,15 +934,19 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_fx_normalize is mcp_tools.tool_fx_normalize
     assert mcp.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp.tool_notify_payload is mcp_tools.tool_notify_payload
+    assert mcp.tool_fee_audit is mcp_tools.tool_fee_audit
+    assert mcp.tool_portfolio_consolidate is mcp_tools.tool_portfolio_consolidate
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
-    assert len(mcp_tools.list_mcp_tools()) == 30
+    assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
+    assert mcp_pkg.tool_portfolio_consolidate is mcp_tools.tool_portfolio_consolidate
+    assert len(mcp_tools.list_mcp_tools()) == 32
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 7
+    assert len(mcp_resources.list_mcp_resources()) == 9
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -1106,3 +1142,213 @@ def test_mcp_v24_notify_payload_tool():
     )
     assert r_bad is not None and r_bad["result"]["isError"] is True
 
+
+def test_mcp_v25_fee_audit_tool(tmp_path: Path):
+    """fee_audit MCP tool supports demo, events, close fallback, folder (with path guard), schedules, formats, and errors."""
+    from omni_one.packs.fee_auditor import make_demo_fee_audit_events
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Demo stream -> OVERCHARGED with Etsy + Stripe dispute tickets
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 270,
+            "method": "tools/call",
+            "params": {"name": "fee_audit", "arguments": {"demo": True, "seed": 42, "shop": "MCP Fee Shop", "period_days": 7}},
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    fa = r_demo["result"]["structuredContent"]
+    assert fa["schema_version"] == "fee-audit-1.0"
+    assert fa["shop"] == "MCP Fee Shop"
+    assert fa["status"] == "OVERCHARGED"
+    assert fa["period_days"] == 7
+    assert fa["total_overcharge_usd"] > 0
+    assert {"etsy", "stripe"} <= set(fa["dispute_tickets"])
+
+    # 2) Explicit events + custom schedule override
+    events = make_demo_fee_audit_events(seed=42, shop="Events Shop")
+    r_ev = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 271,
+            "method": "tools/call",
+            "params": {
+                "name": "fee_audit",
+                "arguments": {
+                    "events": events,
+                    "schedules": {"etsy": {"rate_pct": "24.50", "fixed_usd": "0.45"}},
+                },
+            },
+        }
+    )
+    assert r_ev is not None and r_ev["result"]["isError"] is False
+    assert "etsy" not in r_ev["result"]["structuredContent"]["dispute_tickets"]
+    assert "stripe" in r_ev["result"]["structuredContent"]["dispute_tickets"]
+
+    # 3) Close dict fallback
+    c_demo, _ = mcp._build_demo_close_and_proof(seed=42, shop="Close Fee Shop")
+    r_cls = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 272,
+            "method": "tools/call",
+            "params": {"name": "fee_audit", "arguments": {"close": c_demo, "shop": "Close Fee Shop"}},
+        }
+    )
+    assert r_cls is not None and r_cls["result"]["isError"] is False
+    assert r_cls["result"]["structuredContent"]["orders_audited"] > 0
+
+    # 4) Safe folder inside /tmp works; path traversal rejected
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_fee_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 273,
+            "method": "tools/call",
+            "params": {"name": "fee_audit", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["orders_audited"] > 0
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 274,
+            "method": "tools/call",
+            "params": {"name": "fee_audit", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 5) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Marketplace Fee Audit"),
+        ("terminal", "OMNI-ONE MARKETPLACE FEE AUDITOR"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 275,
+                "method": "tools/call",
+                "params": {"name": "fee_audit", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+
+    # 6) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (276, {"demo": False}),
+        (277, {"events": "not-a-list"}),
+        (278, {"demo": True, "period_days": 0}),
+        (279, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "fee_audit", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v25_portfolio_consolidate_tool():
+    """portfolio_consolidate MCP tool supports demo, custom shops, eliminations, auto-verification, formats, and errors."""
+    from omni_one.packs.portfolio_consolidator import make_demo_portfolio
+
+    # 1) Demo portfolio in EUR with auto-attached Merkle verification
+    r_eur = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 280,
+            "method": "tools/call",
+            "params": {
+                "name": "portfolio_consolidate",
+                "arguments": {"demo": True, "seed": 42, "base_currency": "EUR", "portfolio_name": "MCP Euro HoldCo"},
+            },
+        }
+    )
+    assert r_eur is not None and r_eur["result"]["isError"] is False
+    pf = r_eur["result"]["structuredContent"]
+    assert pf["schema_version"] == "portfolio-1.0"
+    assert pf["portfolio_name"] == "MCP Euro HoldCo"
+    assert pf["base_currency"] == "EUR"
+    assert pf["shop_count"] == 3
+    assert pf["identity_verified"] is True
+    assert len(pf["portfolio_merkle_root"]) == 64
+    assert pf["consolidated_ledger"]["balanced"] is True
+    assert pf["verification"]["verified"] is True
+
+    # 2) Explicit shops + intercompany eliminations + include_ledger=False
+    shops = make_demo_portfolio(seed=42)
+    r_elim = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 281,
+            "method": "tools/call",
+            "params": {
+                "name": "portfolio_consolidate",
+                "arguments": {
+                    "shops": shops,
+                    "base_currency": "USD",
+                    "intercompany_eliminations": [
+                        {
+                            "from_shop": "Northstar Goods US",
+                            "to_shop": "Atelier Berlin EU",
+                            "amount": "300.00",
+                            "currency": "USD",
+                            "memo": "Intercompany transfer",
+                        }
+                    ],
+                    "include_ledger": False,
+                },
+            },
+        }
+    )
+    assert r_elim is not None and r_elim["result"]["isError"] is False
+    el = r_elim["result"]["structuredContent"]
+    assert el["identity_verified"] is True
+    assert el["consolidated_ledger"] is None
+    assert el["intercompany_eliminations"]["count"] == 1
+    assert el["intercompany_eliminations"]["net_profit_impact_minor"] == 0
+    assert el["verification"]["verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Shop Portfolio Consolidation"),
+        ("terminal", "OMNI-ONE MULTI-SHOP PORTFOLIO CONSOLIDATION"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 282,
+                "method": "tools/call",
+                "params": {"name": "portfolio_consolidate", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+        assert sc["verification"]["verified"] is True
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (283, {"demo": False}),
+        (284, {"shops": "not-a-list"}),
+        (285, {"demo": True, "base_currency": "NOPE"}),
+        (286, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "portfolio_consolidate", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
