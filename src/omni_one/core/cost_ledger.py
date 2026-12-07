@@ -10,8 +10,7 @@ Default budget: $0.00 (mock only) unless SELLER_MAX_LLM_USD explicitly raised.
 from __future__ import annotations
 
 import os
-from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 def _get_store():
@@ -28,7 +27,7 @@ def _get_store():
         return None
 
 
-def record_cost(label: str, amount_usd: float, meta: Optional[Dict[str, Any]] = None) -> int:
+def record_cost(label: str, amount_usd: float, meta: dict[str, Any] | None = None) -> int:
     """Append cost entry. Returns seq. Never raises (free path must not break briefing)."""
     try:
         store = _get_store()
@@ -49,7 +48,7 @@ def total_cost() -> float:
     return 0.0
 
 
-def budget_ok(per_briefing_cap_usd: Optional[float] = None) -> bool:
+def budget_ok(per_briefing_cap_usd: float | None = None) -> bool:
     """True if total spend is within cap. Default cap from env SELLER_MAX_LLM_USD or 0.0."""
     cap = per_briefing_cap_usd
     if cap is None:
@@ -75,10 +74,8 @@ def should_use_live_llm() -> bool:
         return False
     if mode == "google":
         return bool(os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"))
-    if mode == "ollama":
-        # Ollama daemon opt-in; pipeline will degrade to mock if unreachable
-        return True
-    return False
+    # Ollama daemon opt-in; pipeline will degrade to mock if unreachable
+    return mode == "ollama"
 
 
 __all__ = ["record_cost", "total_cost", "budget_ok", "seller_llm_mode", "should_use_live_llm"]

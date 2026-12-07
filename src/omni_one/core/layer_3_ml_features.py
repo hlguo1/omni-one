@@ -9,22 +9,20 @@ Target: <100ms per batch
 Provides rich features for Layer 4 LLM synthesis (only if needed).
 """
 
-import numpy as np
+import contextlib
+import importlib.util
+import json
 import logging
-from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass, field
 from datetime import datetime
-import json
+from typing import Any
 
-try:
-    import xgboost as xgb
-    XGBOOST_AVAILABLE = True
-except ImportError:
-    XGBOOST_AVAILABLE = False
+import numpy as np
+
+XGBOOST_AVAILABLE = importlib.util.find_spec("xgboost") is not None
 
 try:
     from sklearn.ensemble import IsolationForest
-    from sklearn.preprocessing import StandardScaler
     SKLEARN_AVAILABLE = True
 except ImportError:
     SKLEARN_AVAILABLE = False
@@ -38,15 +36,15 @@ class MLPrediction:
     prediction_type: str  # "churn", "sentiment_polarity", "priority_score", etc.
     predicted_value: Any
     confidence: float
-    feature_importance: Dict[str, float] = field(default_factory=dict)
+    feature_importance: dict[str, Any] = field(default_factory=dict)
     raw_score: float = 0.0
 
 
 class FeatureExtractor:
     """Extract features from records for ML scoring."""
-    
+
     @staticmethod
-    def extract_time_features(timestamp: datetime) -> Dict[str, float]:
+    def extract_time_features(timestamp: datetime) -> dict[str, float]:
         """Extract time-based features."""
         return {
             "hour_of_day": timestamp.hour,
@@ -54,12 +52,12 @@ class FeatureExtractor:
             "is_business_hours": 9 <= timestamp.hour < 17,
             "is_weekend": timestamp.weekday() >= 5
         }
-    
+
     @staticmethod
-    def extract_value_features(value: Any) -> Dict[str, float]:
+    def extract_value_features(value: Any) -> dict[str, float]:
         """Extract features from record value."""
         features = {}
-        
+
         if isinstance(value, (int, float)):
             features["value"] = float(value)
             features["value_log"] = np.log1p(abs(value))
@@ -69,21 +67,21 @@ class FeatureExtractor:
             features["value_has_digits"] = any(c.isdigit() for c in value)
         elif isinstance(value, dict):
             features["value_dict_size"] = len(value)
-        
+
         return features
-    
+
     @staticmethod
-    def extract_metadata_features(metadata: Dict[str, Any]) -> Dict[str, float]:
+    def extract_metadata_features(metadata: dict[str, Any]) -> dict[str, float]:
         """Extract features from metadata."""
-        features = {"metadata_size": len(metadata)}
-        
+        features: dict[str, float] = {"metadata_size": float(len(metadata))}
+
         # Example: if metadata has known numeric fields
         for key, val in metadata.items():
             if isinstance(val, (int, float)):
                 features[f"meta_{key}"] = float(val)
-        
+
         return features
-    
+
     # Extended source map: core + Seller OS + vision sources (robust, no collision)
     SOURCE_MAP = {
         "salesforce": 1, "slack": 2, "email": 3, "webhook": 4,
@@ -95,25 +93,21 @@ class FeatureExtractor:
     }
 
     @staticmethod
-    def create_feature_vector(record: Dict[str, Any]) -> Dict[str, float]:
+    def create_feature_vector(record: dict[str, Any]) -> dict[str, float]:
         """
         Create comprehensive feature vector from record.
         """
-        features = {}
+        features: dict[str, float] = {}
 
         # Time features
         if "timestamp" in record and isinstance(record["timestamp"], datetime):
-            try:
+            with contextlib.suppress(Exception):
                 features.update(FeatureExtractor.extract_time_features(record["timestamp"]))
-            except Exception:
-                pass
 
         # Value features
         if "value" in record:
-            try:
+            with contextlib.suppress(Exception):
                 features.update(FeatureExtractor.extract_value_features(record["value"]))
-            except Exception:
-                pass
 
         # Metadata features (skip bools, cap size)
         if "metadata" in record and isinstance(record.get("metadata"), dict):
@@ -219,7 +213,7 @@ class ChurnRiskScorer:
     ML-based churn risk scoring.
     Uses simple heuristics + feature-based scoring.
     """
-    
+
     def __init__(self):
         # Feature weights (would be learned from training data)
         self.feature_weights = {
@@ -229,8 +223,8 @@ class ChurnRiskScorer:
             "support_tickets": 0.15,
             "contract_value": -0.1  # higher value = lower churn risk
         }
-    
-    def score_churn_risk(self, client_features: Dict[str, float]) -> MLPrediction:
+
+    def score_churn_risk(self, client_features: dict[str, float]) -> MLPrediction:
         """
         Score churn risk on 0-1 scale. Robust: falls back to generic signals
         when expected keys missing (was always 0 for pipeline features).
@@ -270,7 +264,7 @@ class ChurnRiskScorer:
                     risk_score = 0.0
             except Exception:
                 risk_score = 0.0
-        
+
         # Determine risk level
         if risk_score > 0.7:
             risk_level = "high"
@@ -278,7 +272,7 @@ class ChurnRiskScorer:
             risk_level = "medium"
         else:
             risk_level = "low"
-        
+
         return MLPrediction(
             prediction_type="churn_risk",
             predicted_value=risk_level,
@@ -293,14 +287,14 @@ class PriorityScorer:
     Score records for priority/importance for human review.
     Helps determine which records need LLM synthesis.
     """
-    
+
     def __init__(self):
         pass
-    
-    def score_priority(self, 
+
+    def score_priority(self,
                       has_anomaly: bool = False,
-                      anomaly_severity: Optional[str] = None,
-                      predicted_churn_risk: Optional[float] = None,
+                      anomaly_severity: str | None = None,
+                      predicted_churn_risk: float | None = None,
                       sentiment_negative: bool = False) -> MLPrediction:
         """
         Score priority on 0-1 scale.
@@ -336,10 +330,10 @@ class PriorityScorer:
         if sentiment_negative:
             priority_score += 0.25
             reasons.append("Negative sentiment")
-        
+
         # Normalize
         priority_score = min(priority_score, 1.0)
-        
+
         # Determine priority level
         if priority_score > 0.7:
             priority_level = "critical"
@@ -349,7 +343,7 @@ class PriorityScorer:
             priority_level = "medium"
         else:
             priority_level = "low"
-        
+
         return MLPrediction(
             prediction_type="priority_score",
             predicted_value=priority_level,
@@ -362,54 +356,55 @@ class PriorityScorer:
 class Layer3MLFeatures:
     """
     Layer 3: ML Feature Engineering & Scoring
-    
+
     Performs:
     - Feature extraction
     - Sentiment classification (fast, not LLM-based)
     - Churn risk scoring
     - Priority/importance scoring
     - Anomaly scoring using ML
-    
+
     No LLM calls. All deterministic and fast using local models.
     """
-    
+
     def __init__(self):
         self.feature_extractor = FeatureExtractor()
         self.sentiment_classifier = SimpleSentimentClassifier()
         self.churn_scorer = ChurnRiskScorer()
         self.priority_scorer = PriorityScorer()
-        
+
         # Isolation Forest for ML-based anomaly detection (if sklearn available)
         self.isolation_forest = None
         if SKLEARN_AVAILABLE:
             self.isolation_forest = IsolationForest(contamination=0.05, random_state=42)
-    
-    def process_record(self, record: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+
+    def process_record(self, record: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         """
         Process record through Layer 3.
-        
+
         Returns:
             (enriched_record, layer3_results)
         """
-        layer3_results = {
+        predictions: dict[str, Any] = {}
+        layer3_results: dict[str, Any] = {
             "features": {},
-            "predictions": {},
+            "predictions": predictions,
             "requires_llm": False
         }
-        
+
         # Extract features
         features = self.feature_extractor.create_feature_vector(record)
         layer3_results["features"] = features
-        
+
         # Sentiment prediction (if text value)
         if isinstance(record.get("value"), str):
             sentiment_pred = self.sentiment_classifier.predict_sentiment(record["value"])
-            layer3_results["predictions"]["sentiment"] = {
+            predictions["sentiment"] = {
                 "value": sentiment_pred.predicted_value,
                 "confidence": sentiment_pred.confidence,
                 "importance": sentiment_pred.feature_importance
             }
-        
+
         # Check Layer 2 results for anomalies
         has_anomaly = record.get("_layer2_results", {}).get("anomaly_detected", False)
         anomaly_severity = None
@@ -418,73 +413,73 @@ class Layer3MLFeatures:
                 [a["severity"] for a in record["_layer2_results"]["anomalies"]],
                 key=lambda x: ["low", "medium", "high", "critical"].index(x)
             )
-        
+
         # Churn risk prediction (if numeric value)
         churn_risk_score = None
         if isinstance(record.get("value"), (int, float)):
             churn_pred = self.churn_scorer.score_churn_risk(features)
             churn_risk_score = churn_pred.raw_score
-            layer3_results["predictions"]["churn_risk"] = {
+            predictions["churn_risk"] = {
                 "value": churn_pred.predicted_value,
                 "score": churn_pred.raw_score,
                 "confidence": churn_pred.confidence
             }
-        
+
         # Priority scoring (combines all signals)
-        sentiment_negative = layer3_results["predictions"].get("sentiment", {}).get("value", 0) < 0
+        sentiment_negative = predictions.get("sentiment", {}).get("value", 0) < 0
         priority_pred = self.priority_scorer.score_priority(
             has_anomaly=has_anomaly,
             anomaly_severity=anomaly_severity,
             predicted_churn_risk=churn_risk_score,
             sentiment_negative=sentiment_negative
         )
-        
-        layer3_results["predictions"]["priority"] = {
+
+        predictions["priority"] = {
             "value": priority_pred.predicted_value,
             "score": priority_pred.raw_score,
             "confidence": priority_pred.confidence,
             "reasons": priority_pred.feature_importance.get("reasons", [])
         }
-        
+
         # Determine if LLM is needed
         priority_score = priority_pred.raw_score
         has_high_anomaly = anomaly_severity in ["high", "critical"]
         needs_llm = priority_score > 0.5 or has_high_anomaly
-        
+
         layer3_results["requires_llm"] = needs_llm
-        
+
         # Enrich record
         enriched = record.copy()
         enriched["_layer3_results"] = layer3_results
-        
+
         return enriched, layer3_results
-    
-    def process_batch(self, records: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+
+    def process_batch(self, records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """
         Process batch through Layer 3.
-        
+
         Returns:
             (enriched_records, summary)
         """
         import time
         start = time.time()
-        
+
         enriched_records = []
         llm_required_count = 0
         priority_distribution = {"low": 0, "medium": 0, "high": 0, "critical": 0}
-        
+
         for record in records:
             enriched, results = self.process_record(record)
             enriched_records.append(enriched)
-            
+
             if results["requires_llm"]:
                 llm_required_count += 1
-            
+
             priority = results["predictions"].get("priority", {}).get("value", "low")
             priority_distribution[priority] += 1
-        
+
         elapsed_ms = (time.time() - start) * 1000
-        
+
         summary = {
             "total_records": len(records),
             "records_requiring_llm": llm_required_count,
@@ -493,18 +488,18 @@ class Layer3MLFeatures:
             "processing_time_ms": elapsed_ms,
             "avg_time_per_record_ms": elapsed_ms / max(len(records), 1)
         }
-        
+
         return enriched_records, summary
 
 
 # Example usage
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    
-    from datetime import datetime, timedelta
-    
+
+    from datetime import datetime
+
     layer3 = Layer3MLFeatures()
-    
+
     # Create test records with Layer 2 results
     test_records = [
         {
@@ -544,12 +539,12 @@ if __name__ == "__main__":
             }
         },
     ]
-    
+
     enriched, summary = layer3.process_batch(test_records)
-    
+
     print("\n=== Layer 3 Processing Summary ===")
     print(json.dumps(summary, indent=2))
-    
+
     print("\n=== Layer 3 Detailed Results ===")
     for i, record in enumerate(enriched):
         predictions = record["_layer3_results"]["predictions"]

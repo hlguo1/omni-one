@@ -59,22 +59,16 @@ Author: omni-one workstream C. License: Apache-2.0.
 
 from __future__ import annotations
 
-import csv
-import datetime as _dt
+import contextlib as _contextlib
 import hashlib as _hashlib
-import io as _io
 import json as _json
 import shlex as _shlex
 import sys as _sys
 import zipfile as _zipfile
+from collections.abc import Mapping as _Mapping
+from collections.abc import Sequence as _Sequence
 from pathlib import Path as _Path
 from typing import Any as _Any
-from typing import Dict as _Dict
-from typing import List as _List
-from typing import Optional as _Optional
-from typing import Sequence as _Sequence
-from typing import Tuple as _Tuple
-from typing import Union as _Union
 
 __all__ = [
     "weekly_trend",
@@ -148,7 +142,7 @@ def _fmt_int(v: _Any) -> str:
         return str(v)
 
 
-def _short_folder_label(folder: _Union[str, _Path], idx: int) -> str:
+def _short_folder_label(folder: str | _Path, idx: int) -> str:
     """Deterministic day label: ``day-01`` + short folder name.
 
     Citation: src/omni_one/cli_extra.py:_short_folder_label.
@@ -171,7 +165,7 @@ def _stable_hash(text: str) -> str:
     return _hashlib.md5(text.encode("utf-8", errors="ignore")).hexdigest()[:8]
 
 
-def markdown_table(headers: _List[str], rows: _List[_List[_Any]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[_Any]]) -> str:
     """Build a GitHub-flavoured markdown table deterministically.
 
     - No padding games: single space around pipes (stable diffs).
@@ -189,11 +183,11 @@ def markdown_table(headers: _List[str], rows: _List[_List[_Any]]) -> str:
         # | 2 | y |
     """
     headers = [str(h) for h in headers]
-    out: _List[str] = []
+    out: list[str] = []
     out.append("| " + " | ".join(headers) + " |")
     out.append("| " + " | ".join(["---"] * len(headers)) + " |")
     for r in rows:
-        cells: _List[str] = []
+        cells: list[str] = []
         for c in r:
             if c is None:
                 cells.append("--")
@@ -208,7 +202,7 @@ def markdown_table(headers: _List[str], rows: _List[_List[_Any]]) -> str:
 # Lazy seller-pack access (imported inside functions to keep import light)
 # ---------------------------------------------------------------------------
 
-def briefing_for_folder(folder: _Union[str, _Path]) -> _Tuple[_Dict[str, _Any], _Dict[str, _Any]]:
+def briefing_for_folder(folder: str | _Path) -> tuple[list[dict[str, _Any]], dict[str, _Any]]:
     """Ingest a seller input folder -> (events, briefing).
 
     Deterministic: delegates to ``ingest_seller_folder`` (sorted rglob) and
@@ -231,9 +225,9 @@ def briefing_for_folder(folder: _Union[str, _Path]) -> _Tuple[_Dict[str, _Any], 
 
 
 def close_for_folder(
-    folder: _Union[str, _Path],
+    folder: str | _Path,
     shop: str = "our shop",
-) -> _Dict[str, _Any]:
+) -> dict[str, _Any]:
     """Build a daily-close bundle dict for a seller input folder.
 
     Deterministic: briefing + scenarios + close math are all seeded/fixed.
@@ -256,7 +250,7 @@ def close_for_folder(
     return build_daily_close(events, briefing, scen, shop=shop)
 
 
-def _read_close_json(close_dir: _Union[str, _Path]) -> _Optional[_Dict[str, _Any]]:
+def _read_close_json(close_dir: str | _Path) -> dict[str, _Any] | None:
     """Read ``close.json`` from a close output dir, or None if absent.
 
     Citation: src/omni_one/cli_extra.py:_read_close_json (stdlib json).
@@ -271,9 +265,9 @@ def _read_close_json(close_dir: _Union[str, _Path]) -> _Optional[_Dict[str, _Any
 
 
 def load_close_or_build(
-    folder: _Union[str, _Path],
+    folder: str | _Path,
     shop: str = "our shop",
-) -> _Tuple[_Dict[str, _Any], str]:
+) -> tuple[dict[str, _Any], str]:
     """Load close.json if ``folder`` is a close dir, else build from seller data.
 
     Returns (close_dict, provenance) where provenance is one of:
@@ -291,7 +285,7 @@ def load_close_or_build(
     return built, "built:seller-folder"
 
 
-def summarise_close(close: _Dict[str, _Any]) -> _Dict[str, _Any]:
+def summarise_close(close: dict[str, _Any]) -> dict[str, _Any]:
     """Flatten a close bundle to one summary row (deterministic).
 
     Extracts: date, shop, headline, gmv, true_profit, margin_pct, orders,
@@ -343,9 +337,9 @@ def summarise_close(close: _Dict[str, _Any]) -> _Dict[str, _Any]:
 # ---------------------------------------------------------------------------
 
 def weekly_trend_rows(
-    folders: _Sequence[_Union[str, _Path]],
+    folders: _Sequence[str | _Path],
     shop: str = "our shop",
-) -> _List[_Dict[str, _Any]]:
+) -> list[dict[str, _Any]]:
     """Build one summary row per folder, in input order (deterministic).
 
     Each folder may be a seller input folder OR a close output dir holding
@@ -362,7 +356,7 @@ def weekly_trend_rows(
     folder_list = list(folders)
     if not folder_list:
         raise ValueError("weekly_trend_rows: provide at least one folder")
-    rows: _List[_Dict[str, _Any]] = []
+    rows: list[dict[str, _Any]] = []
     for idx, folder in enumerate(folder_list):
         close, provenance = load_close_or_build(folder, shop=shop)
         summary = summarise_close(close)
@@ -387,7 +381,7 @@ def weekly_trend_rows(
 
 
 def weekly_trend(
-    folders: _Sequence[_Union[str, _Path]],
+    folders: _Sequence[str | _Path],
     shop: str = "our shop",
     title: str = "WEEKLY TREND",
 ) -> str:
@@ -422,30 +416,22 @@ def weekly_trend(
         "day", "date/folder", "GMV", "true profit", "margin%",
         "at-risk", "replies", "reorders TODAY", "top reorder", "citation",
     ]
-    table_rows: _List[_List[_Any]] = []
+    table_rows: list[list[_Any]] = []
     total_profit = 0.0
     total_gmv = 0.0
     total_at_risk = 0.0
-    margins: _List[float] = []
+    margins: list[float] = []
     for r in rows:
         # Accumulate totals defensively (None-safe, deterministic).
-        try:
+        with _contextlib.suppress(Exception):
             total_profit += float(r["true_profit"]) if r["true_profit"] not in (None, "") else 0.0
-        except Exception:
-            pass
-        try:
+        with _contextlib.suppress(Exception):
             total_gmv += float(r["gmv"]) if r["gmv"] not in (None, "") else 0.0
-        except Exception:
-            pass
-        try:
+        with _contextlib.suppress(Exception):
             total_at_risk += float(r["money_at_risk_usd"]) if r["money_at_risk_usd"] not in (None, "") else 0.0
-        except Exception:
-            pass
-        try:
+        with _contextlib.suppress(Exception):
             if r["margin_pct"] not in (None, ""):
                 margins.append(float(r["margin_pct"]))
-        except Exception:
-            pass
         date_folder = f"{r['date']} {r['folder_short']}".strip()
         top_reorder = f"{r['top_product']} x{r['top_reorder_qty']}" if r["top_product"] else "--"
         table_rows.append([
@@ -482,10 +468,10 @@ def weekly_trend(
         "",
         table,
         "",
-        f"Citations: every row cites its source bundle verbatim (file:line, e.g. "
-        f"`inventory.csv:3`). Totals are sums of the rows above. Provenance per row: "
+        "Citations: every row cites its source bundle verbatim (file:line, e.g. "
+        "`inventory.csv:3`). Totals are sums of the rows above. Provenance per row: "
         + ", ".join(f"{r['day']}={r['provenance']}" for r in rows) + ".",
-        f"Free/offline: $0, no network. Reproduce: `PYTHONPATH=src python3 examples/shop_weekly.py`.",
+        "Free/offline: $0, no network. Reproduce: `PYTHONPATH=src python3 examples/shop_weekly.py`.",
     ]
     return "\n".join(lines)
 
@@ -495,8 +481,8 @@ def weekly_trend(
 # ---------------------------------------------------------------------------
 
 def compare_shop_rows(
-    shops: _Dict[str, _Union[str, _Path]],
-) -> _List[_Dict[str, _Any]]:
+    shops: _Mapping[str, str | _Path],
+) -> list[dict[str, _Any]]:
     """Build one summary row per shop (deterministic, unsorted).
 
     Args:
@@ -512,7 +498,7 @@ def compare_shop_rows(
     """
     if not shops:
         raise ValueError("compare_shop_rows: shops mapping must be non-empty")
-    rows: _List[_Dict[str, _Any]] = []
+    rows: list[dict[str, _Any]] = []
     for shop_name, folder in shops.items():
         shop_label = str(shop_name)
         close, provenance = load_close_or_build(folder, shop=shop_label)
@@ -536,7 +522,7 @@ def compare_shop_rows(
     return rows
 
 
-def _profit_sort_key(row: _Dict[str, _Any]) -> _Tuple[float, str]:
+def _profit_sort_key(row: dict[str, _Any]) -> tuple[float, str]:
     """Sort key: true_profit desc, shop asc (deterministic tie-break).
 
     Returns (-profit, shop) so a plain ascending sort ranks correctly.
@@ -544,8 +530,9 @@ def _profit_sort_key(row: _Dict[str, _Any]) -> _Tuple[float, str]:
 
     Citation: src/omni_one/cli_extra.py:_profit_sort_key.
     """
+    raw_profit = row.get("true_profit")
     try:
-        profit = float(row.get("true_profit")) if row.get("true_profit") not in (None, "") else float("-inf")
+        profit = float(raw_profit) if raw_profit is not None and raw_profit != "" else float("-inf")
     except Exception:
         profit = float("-inf")
     # -inf guard: float("-inf") negated is +inf; keep bottom placement.
@@ -555,9 +542,9 @@ def _profit_sort_key(row: _Dict[str, _Any]) -> _Tuple[float, str]:
 
 
 def multi_shop_compare(
-    shops: _Optional[_Dict[str, _Union[str, _Path]]] = None,
-    shop_to_folder: _Optional[_Dict[str, _Union[str, _Path]]] = None,
-    mapping: _Optional[_Dict[str, _Union[str, _Path]]] = None,
+    shops: _Mapping[str, str | _Path] | None = None,
+    shop_to_folder: _Mapping[str, str | _Path] | None = None,
+    mapping: _Mapping[str, str | _Path] | None = None,
     title: str = "MULTI-SHOP COMPARE",
     **kwargs: _Any,
 ) -> str:
@@ -588,7 +575,7 @@ def multi_shop_compare(
         True
     """
     # Resolve aliases deterministically (explicit > alias > kwarg alias).
-    resolved: _Optional[_Dict[str, _Union[str, _Path]]] = shops
+    resolved: _Mapping[str, str | _Path] | None = shops
     if resolved is None:
         resolved = shop_to_folder
     if resolved is None:
@@ -611,7 +598,7 @@ def multi_shop_compare(
         "rank", "shop", "true profit", "margin%", "GMV",
         "at-risk", "replies", "reorders TODAY", "top reorder", "citation",
     ]
-    table_rows: _List[_List[_Any]] = []
+    table_rows: list[list[_Any]] = []
     for i, r in enumerate(ranked, 1):
         top_reorder = f"{r['top_product']} x{r['top_reorder_qty']}" if r["top_product"] else "--"
         medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(i, "")
@@ -644,8 +631,8 @@ def multi_shop_compare(
         lines.append(f"- **{r['shop']}**: {r['headline']} [{r['citation'] or 'no citation'}]")
     lines += [
         "",
-        f"Citations: file:line strings pass through verbatim (never stripped). "
-        f"Provenance: " + ", ".join(f"{r['shop']}={r['provenance']}" for r in ranked) + ".",
+        "Citations: file:line strings pass through verbatim (never stripped). "
+        "Provenance: " + ", ".join(f"{r['shop']}={r['provenance']}" for r in ranked) + ".",
     ]
     return "\n".join(lines)
 
@@ -661,8 +648,8 @@ _CRON_SCHEDULE_HELP = (
 
 
 def cron_install(
-    folder: _Union[str, _Path],
-    out_base: _Union[str, _Path],
+    folder: str | _Path,
+    out_base: str | _Path,
     schedule: str = "0 8 * * *",
     shop: str = "our shop",
     python_bin: str = "python3",
@@ -782,8 +769,8 @@ def _sha256_file(path: _Path) -> str:
 
 
 def accountant_pack(
-    close_dir: _Union[str, _Path],
-    out_zip: _Optional[_Union[str, _Path]] = None,
+    close_dir: str | _Path,
+    out_zip: str | _Path | None = None,
     include_manifest: bool = True,
 ) -> str:
     """Zip a daily-close bundle dir into one accountant-friendly zip.
@@ -825,7 +812,7 @@ def accountant_pack(
         raise FileNotFoundError(f"accountant_pack: close dir not found: {src}")
     # Collect close files deterministically (sorted, known names first).
     known = ["close.json", "close.csv", "reorder.csv", "replies.txt", "po.txt"]
-    found: _List[_Path] = []
+    found: list[_Path] = []
     for name in known:
         candidate = src / name
         if candidate.exists() and candidate.is_file():
@@ -833,19 +820,24 @@ def accountant_pack(
     # Include any other files in the dir (sorted) for forward-compat,
     # excluding hidden files and the zip itself.
     for child in sorted(src.iterdir()):
-        if child.is_file() and child.name not in known and not child.name.startswith("."):
-            if child.suffix.lower() != ".zip":
-                found.append(child)
+        if (
+            child.is_file()
+            and child.name not in known
+            and not child.name.startswith(".")
+            and child.suffix.lower() != ".zip"
+        ):
+            found.append(child)
     if not found:
         raise ValueError(
             f"accountant_pack: no close files in {src} "
             f"(expected one of {known}; run `omni-one close --out {src}` first)"
         )
-    if out_zip is None:
-        # Sibling zip: <parent>/<dirname>.zip — deterministic, no clobber of src.
-        dest = src.parent / f"{src.name}.zip"
-    else:
-        dest = _Path(str(out_zip)).expanduser()
+    # Sibling zip: <parent>/<dirname>.zip — deterministic, no clobber of src.
+    dest = (
+        src.parent / f"{src.name}.zip"
+        if out_zip is None
+        else _Path(str(out_zip)).expanduser()
+    )
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Build manifest text deterministically (sorted entries + sha256).
     manifest = ""
@@ -884,7 +876,7 @@ def accountant_pack(
     return str(dest)
 
 
-def accountant_pack_contents(zip_path: _Union[str, _Path]) -> _List[str]:
+def accountant_pack_contents(zip_path: str | _Path) -> list[str]:
     """List names inside an accountant zip (sorted, deterministic).
 
     Citation: src/omni_one/cli_extra.py:accountant_pack_contents.
@@ -898,7 +890,7 @@ def accountant_pack_contents(zip_path: _Union[str, _Path]) -> _List[str]:
 # CSV conveniences (mirror close CSVs for sheets/accounting)
 # ---------------------------------------------------------------------------
 
-def close_bundle_to_csv_text(close: _Dict[str, _Any]) -> str:
+def close_bundle_to_csv_text(close: dict[str, _Any]) -> str:
     """Render close KPIs as CSV text (stdlib csv, deterministic).
 
     Thin wrapper that lazily imports the canonical implementation so this
@@ -912,7 +904,7 @@ def close_bundle_to_csv_text(close: _Dict[str, _Any]) -> str:
     return close_to_csv(close)
 
 
-def reorder_sheet_to_csv_text(close: _Dict[str, _Any]) -> str:
+def reorder_sheet_to_csv_text(close: dict[str, _Any]) -> str:
     """Render reorder sheet as CSV text (stdlib csv, deterministic).
 
     Citation: src/omni_one/cli_extra.py:reorder_sheet_to_csv_text.
@@ -923,7 +915,7 @@ def reorder_sheet_to_csv_text(close: _Dict[str, _Any]) -> str:
     return reorder_to_csv(close)
 
 
-def replies_to_text(close: _Dict[str, _Any]) -> str:
+def replies_to_text(close: dict[str, _Any]) -> str:
     """Render reply queue + PO draft as copy-paste text (deterministic).
 
     Citation: src/omni_one/cli_extra.py:replies_to_text.
@@ -935,9 +927,9 @@ def replies_to_text(close: _Dict[str, _Any]) -> str:
 
 
 def write_close_bundle_to(
-    close: _Dict[str, _Any],
-    out_dir: _Union[str, _Path],
-) -> _Dict[str, str]:
+    close: dict[str, _Any],
+    out_dir: str | _Path,
+) -> dict[str, str]:
     """Write close.json/csv/reorder/replies/po to out_dir (deterministic).
 
     Citation: src/omni_one/cli_extra.py:write_close_bundle_to.
@@ -974,9 +966,12 @@ def register_shop_commands(app: _Any) -> _Any:
     """
     import typer as _typer  # lazy — keeps module import typer-free
 
+    _folders_arg = _typer.Argument(None, help="Seller folders or close dirs, in day order")
+    _pairs_arg = _typer.Argument(None, help="shop=folder pairs, e.g. downtown=/tmp/a")
+
     @_typer_command(app, "shop-weekly")
     def shop_weekly(
-        folders: _List[str] = _typer.Argument(None, help="Seller folders or close dirs, in day order"),
+        folders: list[str] | None = _folders_arg,
     ) -> None:
         """Print WEEKLY TREND markdown across day folders."""
         from rich.console import Console as _Console
@@ -989,7 +984,7 @@ def register_shop_commands(app: _Any) -> _Any:
 
     @_typer_command(app, "shop-compare")
     def shop_compare(
-        pairs: _List[str] = _typer.Argument(None, help="shop=folder pairs, e.g. downtown=/tmp/a"),
+        pairs: list[str] | None = _pairs_arg,
     ) -> None:
         """Print MULTI-SHOP COMPARE ranked table."""
         from rich.console import Console as _Console
@@ -998,7 +993,7 @@ def register_shop_commands(app: _Any) -> _Any:
         if not pairs:
             _console.print("[red]provide at least one shop=folder pair[/red]")
             raise _typer.Exit(2)
-        mapping: _Dict[str, str] = {}
+        mapping: dict[str, str] = {}
         for pair in pairs:
             if "=" not in pair:
                 _console.print(f"[red]expected shop=folder, got: {pair}[/red]")
@@ -1070,13 +1065,13 @@ def _demo_text() -> str:
             folders.append(d)
         weekly = weekly_trend(folders, shop="demo shop")
         compare = multi_shop_compare(
-            {f"shop-{s}": f for s, f in zip((42, 43, 44), folders)}
+            {f"shop-{s}": f for s, f in zip((42, 43, 44), folders, strict=True)}
         )
         cron = cron_install(folders[0], _Path(tmp) / "close_out")
     return "\n\n".join([weekly, compare, "CRON LINE:", cron])
 
 
-def main(argv: _Optional[_List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Minimal stdlib CLI for smoke checks (no typer required).
 
     Usage:
@@ -1117,7 +1112,7 @@ def main(argv: _Optional[_List[str]] = None) -> int:
         if not args.compare:
             print("provide at least one shop=folder pair", file=_sys.stderr)
             return 2
-        mapping: _Dict[str, str] = {}
+        mapping: dict[str, str] = {}
         for pair in args.compare:
             if "=" not in pair:
                 print(f"expected shop=folder, got: {pair}", file=_sys.stderr)

@@ -995,7 +995,7 @@ def mcp_uninstall(
 
 
 @mcp_app.command("inspect")
-def mcp_inspect():
+def mcp_inspect() -> None:
     """Run an in-process MCP JSON-RPC 2.0 health & capability handshake check."""
     from omni_one.mcp_server import MCP_PROTOCOL_VERSION, TOOLS, handle_message
 

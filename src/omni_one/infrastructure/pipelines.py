@@ -6,23 +6,22 @@ Enterprise-grade data processing pipelines with ETL orchestration,
 streaming data processing, and complex data workflows.
 """
 
-import os
-import time
-import threading
-import logging
-from typing import Dict, List, Optional, Callable, Any, Iterator
-from dataclasses import dataclass, field
-from enum import Enum
-from datetime import datetime, timedelta
 import json
+import logging
+import os
+import threading
+import time
 import uuid
-import pandas as pd
-import numpy as np
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import Any
+
+import numpy as np
+import pandas as pd
 import redis
-from kafka import KafkaProducer, KafkaConsumer  # Assuming Kafka is available
-import asyncio
-import aiohttp
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -47,8 +46,8 @@ class DataSource:
     """Represents a data source in the pipeline."""
     source_id: str
     source_type: str  # "database", "api", "file", "stream"
-    connection_config: Dict[str, Any]
-    schema: Dict[str, Any] = field(default_factory=dict)
+    connection_config: dict[str, Any]
+    schema: dict[str, Any] = field(default_factory=dict)
     batch_size: int = 1000
     polling_interval: int = 60  # seconds
 
@@ -57,7 +56,7 @@ class DataSink:
     """Represents a data sink in the pipeline."""
     sink_id: str
     sink_type: str
-    connection_config: Dict[str, Any]
+    connection_config: dict[str, Any]
     format: DataFormat = DataFormat.JSON
     batch_size: int = 1000
 
@@ -66,9 +65,9 @@ class TransformStep:
     """Represents a data transformation step."""
     step_id: str
     transform_type: str  # "filter", "map", "aggregate", "join", etc.
-    config: Dict[str, Any]
-    input_schema: Dict[str, Any] = field(default_factory=dict)
-    output_schema: Dict[str, Any] = field(default_factory=dict)
+    config: dict[str, Any]
+    input_schema: dict[str, Any] = field(default_factory=dict)
+    output_schema: dict[str, Any] = field(default_factory=dict)
 
 @dataclass
 class DataPipeline:
@@ -76,22 +75,22 @@ class DataPipeline:
     pipeline_id: str
     name: str
     source: DataSource
-    transforms: List[TransformStep]
+    transforms: list[TransformStep]
     sink: DataSink
     status: PipelineStatus = PipelineStatus.CREATED
     created_at: datetime = field(default_factory=datetime.now)
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    error: Optional[str] = None
-    metrics: Dict[str, Any] = field(default_factory=dict)
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    error: str | None = None
+    metrics: dict[str, Any] = field(default_factory=dict)
 
 class StreamingProcessor:
     """Real-time streaming data processor."""
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.streams: Dict[str, threading.Thread] = {}
-        self.processors: Dict[str, Callable] = {}
+        self.streams: dict[str, threading.Thread] = {}
+        self.processors: dict[str, Callable] = {}
         self.running = False
 
     def add_stream_processor(self, stream_name: str, processor: Callable):
@@ -111,7 +110,7 @@ class StreamingProcessor:
         thread.start()
         self.streams[stream_name] = thread
 
-    def publish_to_stream(self, stream_name: str, data: Dict):
+    def publish_to_stream(self, stream_name: str, data: dict):
         """Publish data to a Redis stream."""
         self.redis.xadd(stream_name, {
             "data": json.dumps(data),
@@ -131,7 +130,7 @@ class StreamingProcessor:
             try:
                 messages = self.redis.xread({stream_name: last_id}, block=1000)
                 if messages:
-                    for stream, entries in messages:
+                    for _stream, entries in messages:
                         for entry_id, entry_data in entries:
                             last_id = entry_id
                             try:
@@ -148,11 +147,11 @@ class ETLOrchestrator:
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.pipelines: Dict[str, DataPipeline] = {}
+        self.pipelines: dict[str, DataPipeline] = {}
         self.executor = ThreadPoolExecutor(max_workers=10)
 
     def create_pipeline(self, name: str, source: DataSource,
-                       transforms: List[TransformStep], sink: DataSink) -> str:
+                       transforms: list[TransformStep], sink: DataSink) -> str:
         """Create a new ETL pipeline."""
         pipeline_id = f"pipeline_{uuid.uuid4().hex}"
         pipeline = DataPipeline(
@@ -227,7 +226,7 @@ class ETLOrchestrator:
             "value": np.random.randn(100)
         })
 
-    def _extract_from_api(self, source: DataSource) -> Dict:
+    def _extract_from_api(self, source: DataSource) -> dict:
         """Extract data from API."""
         # Mock API extraction
         return {"data": "mock_api_data", "timestamp": datetime.now().isoformat()}
@@ -247,7 +246,7 @@ class ETLOrchestrator:
         else:
             raise ValueError(f"Unsupported file format: {file_path}")
 
-    def _extract_from_stream(self, source: DataSource) -> Iterator[Dict]:
+    def _extract_from_stream(self, source: DataSource) -> Iterator[dict]:
         """Extract data from stream."""
         # Mock streaming data
         for i in range(100):
@@ -268,7 +267,7 @@ class ETLOrchestrator:
         else:
             raise ValueError(f"Unsupported transform type: {transform_type}")
 
-    def _apply_filter(self, data: pd.DataFrame, config: Dict) -> pd.DataFrame:
+    def _apply_filter(self, data: pd.DataFrame, config: dict) -> pd.DataFrame:
         """Apply filter transformation."""
         condition = config.get("condition", "")
         # Simple filtering - in production, use proper query parsing
@@ -276,7 +275,7 @@ class ETLOrchestrator:
             return data[data["value"] > 0]
         return data
 
-    def _apply_map(self, data: pd.DataFrame, config: Dict) -> pd.DataFrame:
+    def _apply_map(self, data: pd.DataFrame, config: dict) -> pd.DataFrame:
         """Apply map transformation."""
         mapping = config.get("mapping", {})
         for old_col, new_col in mapping.items():
@@ -284,13 +283,13 @@ class ETLOrchestrator:
                 data = data.rename(columns={old_col: new_col})
         return data
 
-    def _apply_aggregate(self, data: pd.DataFrame, config: Dict) -> pd.DataFrame:
+    def _apply_aggregate(self, data: pd.DataFrame, config: dict) -> pd.DataFrame:
         """Apply aggregation transformation."""
         group_by = config.get("group_by", [])
         aggregations = config.get("aggregations", {})
         return data.groupby(group_by).agg(aggregations).reset_index()
 
-    def _apply_join(self, data: Any, config: Dict) -> Any:
+    def _apply_join(self, data: Any, config: dict) -> Any:
         """Apply join transformation."""
         # Mock join - in production, handle multiple data sources
         return data
@@ -330,14 +329,14 @@ class DataQualityEngine:
     """Data quality validation and monitoring engine."""
 
     def __init__(self):
-        self.quality_checks: Dict[str, Callable] = {}
-        self.quality_metrics: Dict[str, Dict] = {}
+        self.quality_checks: dict[str, Callable] = {}
+        self.quality_metrics: dict[str, dict] = {}
 
     def add_quality_check(self, check_name: str, check_func: Callable):
         """Add a data quality check."""
         self.quality_checks[check_name] = check_func
 
-    def validate_data(self, data: Any, checks: List[str]) -> Dict[str, Any]:
+    def validate_data(self, data: Any, checks: list[str]) -> dict[str, Any]:
         """Validate data quality."""
         results = {}
         for check_name in checks:
@@ -358,16 +357,16 @@ class DataQualityEngine:
         null_cells = data.isnull().sum().sum()
         return (total_cells - null_cells) / total_cells if total_cells > 0 else 0
 
-    def get_accuracy_score(self, data: pd.DataFrame, validation_rules: Dict) -> float:
+    def get_accuracy_score(self, data: pd.DataFrame, validation_rules: dict) -> float:
         """Calculate data accuracy score based on validation rules."""
         # Mock accuracy scoring
         return 0.95
 
-    def detect_anomalies(self, data: pd.DataFrame, method: str = "isolation_forest") -> List[Dict]:
+    def detect_anomalies(self, data: pd.DataFrame, method: str = "isolation_forest") -> list[dict]:
         """Detect anomalies in data."""
         # Mock anomaly detection
         anomalies = []
-        for i, row in data.iterrows():
+        for i, _row in data.iterrows():
             if np.random.random() < 0.05:  # 5% anomaly rate
                 anomalies.append({
                     "row_index": i,
@@ -381,15 +380,15 @@ class RealTimeAnalytics:
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.analytics_functions: Dict[str, Callable] = {}
-        self.windowed_data: Dict[str, List] = {}
+        self.analytics_functions: dict[str, Callable] = {}
+        self.windowed_data: dict[str, list] = {}
         self.window_size = 1000  # Last 1000 events
 
     def add_analytics_function(self, name: str, func: Callable):
         """Add a real-time analytics function."""
         self.analytics_functions[name] = func
 
-    def process_event(self, event_type: str, event_data: Dict):
+    def process_event(self, event_type: str, event_data: dict):
         """Process incoming event for real-time analytics."""
         # Maintain sliding window
         if event_type not in self.windowed_data:
@@ -408,7 +407,7 @@ class RealTimeAnalytics:
             except Exception as e:
                 logger.error(f"Analytics function {func_name} error: {e}")
 
-    def get_analytics_result(self, event_type: str, func_name: str) -> Optional[Dict]:
+    def get_analytics_result(self, event_type: str, func_name: str) -> dict | None:
         """Get latest analytics result."""
         key = f"analytics:{event_type}:{func_name}"
         data = self.redis.get(key)
@@ -441,7 +440,7 @@ def initialize_data_pipelines():
 
     logger.info("Data pipeline system initialized")
 
-def process_client_event(event_data: Dict):
+def process_client_event(event_data: dict):
     """Process client activity events."""
     # Update real-time analytics
     real_time_analytics.process_event("client_events", event_data)
@@ -455,7 +454,7 @@ def process_client_event(event_data: Dict):
         )
         logger.info(f"Data quality results: {quality_results}")
 
-def process_data_ingestion(event_data: Dict):
+def process_data_ingestion(event_data: dict):
     """Process data ingestion events."""
     connector_id = event_data.get("connector_id")
     data_type = event_data.get("data_type")
@@ -493,7 +492,7 @@ def process_data_ingestion(event_data: Dict):
 
     etl_orchestrator.execute_pipeline(pipeline_id)
 
-def calculate_sentiment_trend(events: List[Dict]) -> Dict:
+def calculate_sentiment_trend(events: list[dict]) -> dict:
     """Calculate sentiment trend from recent events."""
     sentiments = [e.get("sentiment", 0) for e in events[-100:]]  # Last 100 events
     if not sentiments:
@@ -509,7 +508,7 @@ def calculate_sentiment_trend(events: List[Dict]) -> Dict:
 
     return {"trend": trend, "average": avg_sentiment, "sample_size": len(sentiments)}
 
-def calculate_activity_volume(events: List[Dict]) -> Dict:
+def calculate_activity_volume(events: list[dict]) -> dict:
     """Calculate activity volume from recent events."""
     recent_events = events[-60*10:]  # Last 10 minutes assuming 1 event/second
     return {

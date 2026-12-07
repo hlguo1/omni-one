@@ -23,27 +23,22 @@ Expected Results:
 import logging
 import sys
 import time
-import pprint
-from datetime import datetime
-from typing import List, Dict, Any
+from typing import Any
 
 # Add src to path
 sys.path.insert(0, "/Users/guohaolin/Desktop/omni-one/src/omni_one/core")
 
-from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage
-from layer_1_ingestion import Layer1Ingestion
-from layer_2_statistical import Layer2StatisticalProcessing
-from layer_3_ml_features import Layer3MLFeatures
+from data_processing_pipeline import MultiLayerDataPipeline
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def create_test_batch() -> List[Dict[str, Any]]:
+def create_test_batch() -> list[dict[str, Any]]:
     """Create a diverse batch of test records."""
     import time
     now_ts = time.time()
-    
+
     batch = [
         # Clean records (should skip Layer 3)
         {
@@ -93,79 +88,79 @@ def create_test_batch() -> List[Dict[str, Any]]:
             "metadata": {"sentiment_hint": "negative"}
         },
     ]
-    
+
     return batch
 
 
-def demo_standard_batch() -> None:
+def demo_standard_batch() -> tuple[float, list[Any]]:
     """Process batch using standard method (for comparison)."""
     print("\n" + "=" * 80)
     print("STANDARD BATCH PROCESSING (Original behavior)")
     print("=" * 80)
-    
+
     pipeline = MultiLayerDataPipeline()
     records = create_test_batch()
-    
+
     start = time.time()
     results, metrics = pipeline.process_batch(records)
     elapsed = (time.time() - start) * 1000
-    
+
     print(f"\nProcessed {len(records)} records in {elapsed:.1f}ms")
-    
+
     # Count records by stage
-    stage_counts = {}
+    stage_counts: dict[str, int] = {}
     for result in results:
         stage = result.processing_stage.value
         stage_counts[stage] = stage_counts.get(stage, 0) + 1
-    
-    print(f"\nRecords by processing stage:")
+
+    print("\nRecords by processing stage:")
     for stage, count in sorted(stage_counts.items()):
         print(f"  {stage}: {count}")
-    
-    print(f"\nMetrics:")
+
+    print("\nMetrics:")
     print(f"  LLM Bypass Rate: {metrics.llm_bypass_rate:.1f}%")
-    
+
     return elapsed, results
 
 
-def demo_optimized_batch() -> None:
+def demo_optimized_batch() -> tuple[float, list[Any]]:
     """Process batch using optimized method with selective propagation."""
     print("\n" + "=" * 80)
     print("OPTIMIZED BATCH PROCESSING (With Selective Propagation & Aggregate Enrichment)")
     print("=" * 80)
-    
+
     pipeline = MultiLayerDataPipeline()
     records = create_test_batch()
-    
+
     start = time.time()
     results, metrics = pipeline.process_batch_optimized(records, enable_selective_propagation=True)
     elapsed = (time.time() - start) * 1000
-    
+
     print(f"\nProcessed {len(records)} records in {elapsed:.1f}ms")
-    
+
     # Count records by stage + special handling
-    stage_counts = {}
+    stage_counts: dict[str, int] = {}
     layer3_skipped = 0
-    
+
     for result in results:
         stage = result.processing_stage.value
         stage_counts[stage] = stage_counts.get(stage, 0) + 1
-        
+
         # Check if Layer 3 was skipped
         layer3_result = result.final_record.get("_layer3_results", {})
         if layer3_result.get("skipped"):
             layer3_skipped += 1
-    
-    print(f"\nRecords by processing stage:")
+
+    print("\nRecords by processing stage:")
     for stage, count in sorted(stage_counts.items()):
         print(f"  {stage}: {count}")
-    
-    print(f"\nOptimization Impact:")
+
+    print("\nOptimization Impact:")
     print(f"  Layer 3 Skipped: {layer3_skipped}/{len(records)} records ({layer3_skipped/len(records)*100:.0f}%)")
     print(f"  LLM Bypass Rate: {metrics.llm_bypass_rate:.1f}%")
-    
+
     # Show batch context injected
-    print(f"\nBatch Context (leveraged for adaptive gating):")
+    print("\nBatch Context (leveraged for adaptive gating):")
     for i, result in enumerate(results):
         batch_ctx = result.final_record.get("_batch_context", {})
         if batch_ctx and i == 0:  # Show from first record
@@ -174,25 +169,25 @@ def demo_optimized_batch() -> None:
             print(f"  Clean Rate: {batch_ctx.get('clean_rate', 0):.1%}")
             print(f"  Critical/High Anomalies: {batch_ctx.get('critical_count', 0)}/{batch_ctx.get('high_count', 0)}")
             break
-    
+
     return elapsed, results
 
 
-def detailed_record_analysis(title: str, results: List) -> None:
+def detailed_record_analysis(title: str, results: list) -> None:
     """Show detailed analysis of each record."""
     print(f"\n{title}")
     print("-" * 80)
-    
+
     for i, result in enumerate(results):
         print(f"\n[Record {i+1}] {result.original_record.get('entity_id')}")
         print(f"  Source: {result.original_record.get('source')}")
         print(f"  Value: {str(result.original_record.get('value'))[:50]}")
-        
+
         # Layer 2 results
         l2 = result.layer2_result
         if l2:
             print(f"  L2 Anomaly: {l2.get('anomaly_detected', False)} ({l2.get('anomaly_count', 0)} detected)")
-        
+
         # Layer 3 results
         l3 = result.final_record.get("_layer3_results", {})
         if l3.get("skipped"):
@@ -200,7 +195,7 @@ def detailed_record_analysis(title: str, results: List) -> None:
         else:
             priority = l3.get("predictions", {}).get("priority", {}).get("value", "N/A")
             print(f"  L3 Priority: {priority}")
-        
+
         # Batch context
         batch_ctx = result.final_record.get("_batch_context", {})
         if batch_ctx and i == 0:
@@ -212,27 +207,27 @@ def show_comparison() -> None:
     print("\n" + "=" * 80)
     print("COMPARISON: Standard vs Optimized Batch Processing")
     print("=" * 80)
-    
+
     # Run both methods
     std_time, std_results = demo_standard_batch()
     opt_time, opt_results = demo_optimized_batch()
-    
+
     # Detailed analysis
     detailed_record_analysis("OPTIMIZED RECORD DETAILS", opt_results)
-    
+
     # Summary
     print("\n" + "=" * 80)
     print("EFFICIENCY GAINS")
     print("=" * 80)
-    
-    print(f"\nTiming:")
+
+    print("\nTiming:")
     print(f"  Standard: {std_time:.1f}ms")
     print(f"  Optimized: {opt_time:.1f}ms")
     print(f"  Improvement: {(std_time - opt_time) / std_time * 100:.1f}%")
-    
+
     # Count Layer 3 skips
     layer3_skipped = sum(1 for r in opt_results if r.final_record.get("_layer3_results", {}).get("skipped"))
-    print(f"\nOptimizations Applied:")
+    print("\nOptimizations Applied:")
     print(f"  Layer 3 Skipped: {layer3_skipped}/{len(opt_results)} records")
     print(f"  Estimated Time Saved: ~{layer3_skipped * 70:.0f}ms (70ms per skip)")
     print(f"  ML Inference Reduction: {layer3_skipped/len(opt_results)*100:.0f}%")
@@ -243,9 +238,9 @@ if __name__ == "__main__":
     print("╔" + "=" * 78 + "╗")
     print("║" + " " * 20 + "SELECTIVE PROPAGATION & AGGREGATE ENRICHMENT DEMO" + " " * 8 + "║")
     print("╚" + "=" * 78 + "╝")
-    
+
     show_comparison()
-    
+
     print("\n" + "=" * 80)
     print("KEY INSIGHTS")
     print("=" * 80)
@@ -271,5 +266,5 @@ if __name__ == "__main__":
      • Processing 1000 events now takes 50% less time
      • LLM calls reduced by 5-10% via batch-aware gating
     """)
-    
+
     print("=" * 80 + "\n")

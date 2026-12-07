@@ -1,7 +1,97 @@
 """Infra compat shim — re-export core types for FastAPI factory."""
-try:
-    from ..core.types import *  # type: ignore
-    from ..core.types import HealthStatus  # type: ignore
-except ImportError:
-    from core.types import *  # type: ignore
-    from core.types import HealthStatus  # type: ignore
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..core.types import (
+        AIRequest,
+        AIResponse,
+        AnomalyAlert,
+        AnomalySeverity,
+        CacheEntry,
+        CostLedgerEntry,
+        Document,
+        EvidenceBundle,
+        EvidenceStep,
+        HealthStatus,
+        ModelConfig,
+        ModelQuality,
+        ModelSelection,
+        ProcessingMetrics,
+        ProcessingMode,
+        QAValidationResult,
+        RateLimitConfig,
+        RedisConfig,
+        TaskType,
+        UserTier,
+    )
+else:
+    try:
+        from ..core.types import (
+            AIRequest,
+            AIResponse,
+            AnomalyAlert,
+            AnomalySeverity,
+            CacheEntry,
+            CostLedgerEntry,
+            Document,
+            EvidenceBundle,
+            EvidenceStep,
+            HealthStatus,
+            ModelConfig,
+            ModelQuality,
+            ModelSelection,
+            ProcessingMetrics,
+            ProcessingMode,
+            QAValidationResult,
+            RateLimitConfig,
+            RedisConfig,
+            TaskType,
+            UserTier,
+        )
+    except ImportError:
+        from core.types import (
+            AIRequest,
+            AIResponse,
+            AnomalyAlert,
+            AnomalySeverity,
+            CacheEntry,
+            CostLedgerEntry,
+            Document,
+            EvidenceBundle,
+            EvidenceStep,
+            HealthStatus,
+            ModelConfig,
+            ModelQuality,
+            ModelSelection,
+            ProcessingMetrics,
+            ProcessingMode,
+            QAValidationResult,
+            RateLimitConfig,
+            RedisConfig,
+            TaskType,
+            UserTier,
+        )
+
+__all__ = [
+    "AIRequest",
+    "AIResponse",
+    "AnomalyAlert",
+    "AnomalySeverity",
+    "CacheEntry",
+    "CostLedgerEntry",
+    "Document",
+    "EvidenceBundle",
+    "EvidenceStep",
+    "HealthStatus",
+    "ModelConfig",
+    "ModelQuality",
+    "ModelSelection",
+    "ProcessingMetrics",
+    "ProcessingMode",
+    "QAValidationResult",
+    "RateLimitConfig",
+    "RedisConfig",
+    "TaskType",
+    "UserTier",
+]

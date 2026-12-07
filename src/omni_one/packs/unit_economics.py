@@ -263,21 +263,21 @@ def build_sku_pnl(
             row["citation"] = cite
 
     # Also include unsold inventory items (dead stock visibility)
-    for np_, iv in inv_by_norm.items():
+    for np_, inv_item in inv_by_norm.items():
         if np_ not in acc:
             # Check fuzzy match against existing sold SKUs before adding as unsold
-            matched_sold = any(_product_match(iv["product"], r["product"]) for r in acc.values())
+            matched_sold = any(_product_match(inv_item["product"], r["product"]) for r in acc.values())
             if not matched_sold:
                 acc[np_] = {
                     "sku_norm": np_,
-                    "product": iv["product"],
+                    "product": inv_item["product"],
                     "units_sold": 0,
                     "orders_count": 0,
                     "gmv": 0.0,
                     "fees": 0.0,
                     "shipping": 0.0,
                     "channels": {},
-                    "citation": iv["citation"],
+                    "citation": inv_item["citation"],
                 }
 
     sku_rows: list[dict[str, Any]] = []

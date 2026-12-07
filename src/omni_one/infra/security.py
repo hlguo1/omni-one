@@ -9,11 +9,10 @@ Security helpers — free, no extra deps.
 from __future__ import annotations
 
 import os
-import time
 import threading
+import time
 from collections import defaultdict, deque
 from pathlib import Path
-from typing import Optional
 
 
 def get_allowed_roots() -> list[Path]:
@@ -63,8 +62,8 @@ def resolve_seller_folder(folder: str | Path, allow_tmp_demo: bool = True) -> Pa
     p = Path(str(folder)).expanduser()
     try:
         resolved = p.resolve()
-    except Exception:
-        raise ValueError(f"Invalid folder: {folder}")
+    except Exception as exc:
+        raise ValueError(f"Invalid folder: {folder}") from exc
     if not resolved.exists() or not resolved.is_dir():
         raise ValueError(f"Folder not found: {folder}")
     # Block obvious sensitive roots
@@ -100,7 +99,7 @@ ALLOWED_IMAGE_MIME = {"image/jpeg", "image/png", "image/webp", "image/jpg", "app
 ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 
 
-def check_upload(filename: str, data: bytes, content_type: Optional[str] = None, max_mb: int = 5) -> None:
+def check_upload(filename: str, data: bytes, content_type: str | None = None, max_mb: int = 5) -> None:
     """Raise ValueError on oversize / bad type / corrupt image. Free."""
     if not data or len(data) < 10:
         raise ValueError("Empty file")
@@ -110,21 +109,27 @@ def check_upload(filename: str, data: bytes, content_type: Optional[str] = None,
     ext = Path(filename or "").suffix.lower()
     if ext and ext not in ALLOWED_IMAGE_EXT and ext != ".txt":
         raise ValueError(f"Unsupported file type {ext} (allowed jpg/png/webp/pdf)")
-    if content_type and content_type not in ALLOWED_IMAGE_MIME and not content_type.startswith("multipart/") and content_type != "application/octet-stream":
-        # Be lenient: browsers send image/jpeg etc; only hard-block executables
-        if content_type.startswith(("application/x-", "text/html", "application/javascript")):
-            raise ValueError(f"Unsupported content-type {content_type}")
+    # Be lenient: browsers send image/jpeg etc; only hard-block executables
+    if (
+        content_type
+        and content_type not in ALLOWED_IMAGE_MIME
+        and not content_type.startswith("multipart/")
+        and content_type != "application/octet-stream"
+        and content_type.startswith(("application/x-", "text/html", "application/javascript"))
+    ):
+        raise ValueError(f"Unsupported content-type {content_type}")
     # Pillow verify for images (skips pdf/txt)
     if ext in {".jpg", ".jpeg", ".png", ".webp"} and len(data) >= 100:
         try:
-            from PIL import Image  # type: ignore
             import io as _io
+
+            from PIL import Image  # type: ignore
             im = Image.open(_io.BytesIO(data))
             im.verify()
         except ImportError:
             pass  # Pillow optional in minimal env — skip verify
         except Exception as e:
-            raise ValueError(f"Corrupt image: {e}")
+            raise ValueError(f"Corrupt image: {e}") from e
 
 
 class RateLimiter:
@@ -155,7 +160,7 @@ class RateLimiter:
             return max(0, int(self.window_s - (time.time() - q[0])))
 
 
-_global_limiter: Optional[RateLimiter] = None
+_global_limiter: RateLimiter | None = None
 _limiter_lock = threading.RLock()
 
 
@@ -179,7 +184,7 @@ def valid_api_keys() -> list[str]:
     return ["demo-key", "test-key"]
 
 
-def is_valid_key(key: Optional[str]) -> bool:
+def is_valid_key(key: str | None) -> bool:
     if not key:
         return False
     return key.strip() in set(valid_api_keys())

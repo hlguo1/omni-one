@@ -3,26 +3,28 @@ Enterprise Federated Learning
 Privacy-preserving distributed machine learning
 """
 
-import numpy as np
-from collections import deque
-from typing import Dict, List, Any, Optional, Tuple
-from datetime import datetime
 import hashlib
 import json
 import secrets
+from collections import deque
+from datetime import datetime
+from typing import Any
+
+import numpy as np
+
 
 class FederatedHub:
     """Federated learning coordinator for privacy-preserving AI"""
 
     def __init__(self):
-        self.participants: Dict[str, Dict[str, Any]] = {}
+        self.participants: dict[str, dict[str, Any]] = {}
         self.global_model = None
         self.rounds_completed = 0
         self.privacy_budget_used = 0.0
         self.federated_history: deque = deque(maxlen=1000)
 
-    def register_participant(self, participant_id: str, data_info: Dict[str, Any],
-                           capabilities: List[str] = None) -> str:
+    def register_participant(self, participant_id: str, data_info: dict[str, Any],
+                           capabilities: list[str] | None = None) -> str:
         """Register a new participant in the federated learning network"""
 
         participant = {
@@ -44,9 +46,9 @@ class FederatedHub:
 
         return token
 
-    def train_federated(self, dataset: str, model_config: Dict[str, Any] = None,
+    def train_federated(self, dataset: str, model_config: dict[str, Any] | None = None,
                        rounds: int = 10, min_participants: int = 3,
-                       privacy_budget: float = 1.0) -> Dict[str, Any]:
+                       privacy_budget: float = 1.0) -> dict[str, Any]:
         """Execute federated learning training"""
 
         start_time = datetime.now()
@@ -113,7 +115,7 @@ class FederatedHub:
         self.federated_history.append(result)
         return result
 
-    def _initialize_global_model(self, config: Dict[str, Any] = None) -> Dict[str, Any]:
+    def _initialize_global_model(self, config: dict[str, Any] | None = None) -> dict[str, Any]:
         """Initialize the global model"""
         if config is None:
             config = {"type": "neural_network", "layers": [784, 128, 64, 10]}
@@ -129,7 +131,7 @@ class FederatedHub:
 
         return model
 
-    def _select_participants(self, participants: List[Dict[str, Any]], round_num: int) -> List[Dict[str, Any]]:
+    def _select_participants(self, participants: list[dict[str, Any]], round_num: int) -> list[dict[str, Any]]:
         """Select participants for federated learning round"""
         # Use round-robin selection with some randomness
         start_idx = round_num % len(participants)
@@ -142,8 +144,8 @@ class FederatedHub:
 
         return selected
 
-    def _simulate_local_training(self, participant: Dict[str, Any], global_model: Dict[str, Any],
-                               dataset: str) -> Dict[str, Any]:
+    def _simulate_local_training(self, participant: dict[str, Any], global_model: dict[str, Any],
+                               dataset: str) -> dict[str, Any]:
         """Simulate local training on participant's device"""
 
         # Mock local training - in real implementation, this would be done on participant's device
@@ -167,7 +169,7 @@ class FederatedHub:
 
         return model_update
 
-    def _federated_averaging(self, local_updates: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def _federated_averaging(self, local_updates: list[dict[str, Any]]) -> dict[str, Any]:
         """Aggregate local model updates using Federated Averaging"""
 
         if not local_updates:
@@ -194,20 +196,20 @@ class FederatedHub:
             "participating_clients": len(local_updates)
         }
 
-    def _apply_update(self, global_model: Dict[str, Any], update: Dict[str, Any]) -> Dict[str, Any]:
+    def _apply_update(self, global_model: dict[str, Any], update: dict[str, Any]) -> dict[str, Any]:
         """Apply aggregated update to global model"""
 
         updated_model = global_model.copy()
 
         # Apply weight updates
         updated_weights = []
-        for i, (weight, update_w) in enumerate(zip(global_model["weights"], update["weight_updates"])):
+        for weight, update_w in zip(global_model["weights"], update["weight_updates"], strict=False):
             new_weight = weight + update_w  # Simple addition (in practice, would use learning rate)
             updated_weights.append(new_weight)
 
         # Apply bias updates
         updated_biases = []
-        for i, (bias, update_b) in enumerate(zip(global_model["biases"], update["bias_updates"])):
+        for bias, update_b in zip(global_model["biases"], update["bias_updates"], strict=False):
             new_bias = bias + update_b
             updated_biases.append(new_bias)
 
@@ -218,12 +220,12 @@ class FederatedHub:
 
         return updated_model
 
-    def _evaluate_global_model(self, model: Dict[str, Any], dataset: str) -> float:
+    def _evaluate_global_model(self, model: dict[str, Any], dataset: str) -> float:
         """Evaluate global model performance"""
         # Mock evaluation - in real implementation, would use test dataset
         return np.random.uniform(0.85, 0.98)
 
-    def _hash_model(self, model: Dict[str, Any]) -> str:
+    def _hash_model(self, model: dict[str, Any]) -> str:
         """Generate hash of model for integrity checking"""
         model_str = json.dumps({
             "weights": [w.tolist() for w in model["weights"]],
@@ -233,13 +235,13 @@ class FederatedHub:
 
         return hashlib.sha256(model_str.encode()).hexdigest()[:16]
 
-    def get_federated_stats(self) -> Dict[str, Any]:
+    def get_federated_stats(self) -> dict[str, Any]:
         """Get statistics about federated learning performance"""
 
         if not self.federated_history:
             return {"error": "No federated learning history available"}
 
-        recent_runs = self.federated_history[-5:]  # Last 5 runs
+        recent_runs = list(self.federated_history)[-5:]  # Last 5 runs
 
         avg_accuracy = np.mean([r["global_model_accuracy"] for r in recent_runs])
         avg_participants = np.mean([r["participants"] for r in recent_runs])
@@ -254,7 +256,7 @@ class FederatedHub:
             "most_recent_accuracy": self.federated_history[-1]["global_model_accuracy"] if self.federated_history else None
         }
 
-    def get_participant_contributions(self) -> List[Dict[str, Any]]:
+    def get_participant_contributions(self) -> list[dict[str, Any]]:
         """Get contribution statistics for all participants"""
 
         contributions = []

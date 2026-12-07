@@ -3,6 +3,7 @@
 
 def _client():
     from fastapi.testclient import TestClient
+
     from omni_one.api.fastapi_app import create_omni_one_app
 
     return TestClient(create_omni_one_app(), raise_server_exceptions=False)
@@ -42,6 +43,27 @@ def test_flagship_showcase_and_assets_served():
     assert "./assets/docs-data.js" in showcase.text
     assert "./assets/showcase.js" in showcase.text
 
+    # Zero decorative .jpg pictures in the pure-engineering showcase
+    assert ".jpg" not in showcase.text.lower()
+    for removed in (
+        "/assets/hero-vault.jpg",
+        "/assets/merkle-craft.jpg",
+        "/assets/architecture-maquette.jpg",
+    ):
+        assert client.get(removed).status_code == 404, removed
+
+    # Key pure-product interactive artifacts and specifications are rendered
+    for marker in (
+        "Live Close Workbench",
+        "inputs_root",
+        "evidence_root",
+        "close_digest",
+        "chain_hash",
+        "0 Ruff · 0 Mypy",
+        "4-Layer Engineering Contract",
+    ):
+        assert marker in showcase.text, marker
+
     alias = client.get("/showcase/")
     assert alias.status_code == 200
     assert "../index.html" in alias.text
@@ -51,14 +73,12 @@ def test_flagship_showcase_and_assets_served():
         "/assets/crypto-vcp.js",
         "/assets/docs-data.js",
         "/assets/showcase.js",
-        "/assets/hero-vault.jpg",
-        "/assets/merkle-craft.jpg",
-        "/assets/architecture-maquette.jpg",
         "/assets/diagrams/01-morning-close-flow.svg",
         "/assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
         "/assets/diagrams/03-mcp-architecture.svg",
         "/assets/diagrams/04-safe-to-spend-waterfall.svg",
     ):
         assert client.get(asset).status_code == 200, asset
+
 
 

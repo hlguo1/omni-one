@@ -1,16 +1,28 @@
 """Connectors universe registry: 10 channels, auto-detect, parse_file/parse_rows."""
 from __future__ import annotations
+
 from pathlib import Path
-from typing import Dict, List, Any
+from typing import Any
 
 try:
-    from . import shopify, etsy, amazon, tiktok, ebay, woocommerce, stripe, paypal, square, faire
+    from . import amazon, ebay, etsy, faire, paypal, shopify, square, stripe, tiktok, woocommerce
     from ._common import read_csv_rows
 except Exception:
-    from omni_one.connectors import shopify, etsy, amazon, tiktok, ebay, woocommerce, stripe, paypal, square, faire  # type: ignore
+    from omni_one.connectors import (  # type: ignore
+        amazon,
+        ebay,
+        etsy,
+        faire,
+        paypal,
+        shopify,
+        square,
+        stripe,
+        tiktok,
+        woocommerce,
+    )
     from omni_one.connectors._common import read_csv_rows  # type: ignore
 
-CHANNELS: Dict[str, Any] = {
+CHANNELS: dict[str, Any] = {
     "shopify": shopify,
     "etsy": etsy,
     "amazon": amazon,
@@ -24,7 +36,7 @@ CHANNELS: Dict[str, Any] = {
 }
 
 # filename keywords (lower) per channel
-_FILENAME_HINTS: Dict[str, List[str]] = {
+_FILENAME_HINTS: dict[str, list[str]] = {
     "shopify": ["shopify"],
     "etsy": ["etsy"],
     "amazon": ["amazon"],
@@ -38,7 +50,7 @@ _FILENAME_HINTS: Dict[str, List[str]] = {
 }
 
 # header fingerprints (lower substrings) per channel
-_HEADER_HINTS: Dict[str, List[str]] = {
+_HEADER_HINTS: dict[str, list[str]] = {
     "shopify": ["lineitem", "financial status", "fulfillment status", "order name", "created at"],
     "etsy": ["listing", "sale date", "receipt", "item total", "ship name", "deposit date"],
     "amazon": ["asin", "purchase-date", "fulfillment-channel", "sales-channel", "order-id", "ship-service-level"],
@@ -75,11 +87,11 @@ def detect(path_or_header: Any) -> str:
             except Exception:
                 pass
         elif isinstance(path_or_header, dict):
-            header_text = " | ".join(str(k) for k in path_or_header.keys()).lower()
+            header_text = " | ".join(str(k) for k in path_or_header).lower()
         elif isinstance(path_or_header, (list, tuple)):
             # list of fieldnames or list of rows?
             if path_or_header and isinstance(path_or_header[0], dict):
-                header_text = " | ".join(str(k) for k in path_or_header[0].keys()).lower()
+                header_text = " | ".join(str(k) for k in path_or_header[0]).lower()
             else:
                 header_text = " | ".join(str(x) for x in path_or_header).lower()
         elif isinstance(path_or_header, str):
@@ -126,7 +138,7 @@ def detect(path_or_header: Any) -> str:
         return "unknown"
 
 
-def parse_file(path: Any) -> List[Dict[str, Any]]:
+def parse_file(path: Any) -> list[dict[str, Any]]:
     """Auto-detect channel from filename+headers and parse. Unknown -> []."""
     try:
         p = Path(str(path))
@@ -154,7 +166,7 @@ def parse_file(path: Any) -> List[Dict[str, Any]]:
         return []
 
 
-def parse_rows(channel: str, rows: List[Dict[str, Any]], source_file: str = "") -> List[Dict[str, Any]]:
+def parse_rows(channel: str, rows: list[dict[str, Any]], source_file: str = "") -> list[dict[str, Any]]:
     """Dispatch rows to channel parser. Unknown channel -> []."""
     try:
         if not rows:

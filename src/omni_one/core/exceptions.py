@@ -5,16 +5,16 @@ Provides structured error handling with proper error codes, HTTP status mapping,
 and telemetry support for observability systems.
 """
 
-from typing import Any, Dict, Optional, List
-from enum import Enum
-from dataclasses import dataclass, field, asdict
-from datetime import datetime
 import traceback
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import Any
 
 
 class ErrorCode(str, Enum):
     """Standardized error codes for API responses."""
-    
+
     # Validation errors (4xx)
     INVALID_REQUEST = "INVALID_REQUEST"
     MISSING_REQUIRED_FIELD = "MISSING_REQUIRED_FIELD"
@@ -25,7 +25,7 @@ class ErrorCode(str, Enum):
     AUTHORIZATION_FAILED = "AUTHORIZATION_FAILED"
     RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND"
     CONFLICT = "CONFLICT"
-    
+
     # Service errors (5xx)
     INTERNAL_SERVER_ERROR = "INTERNAL_SERVER_ERROR"
     SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
@@ -36,12 +36,12 @@ class ErrorCode(str, Enum):
     EXTERNAL_API_ERROR = "EXTERNAL_API_ERROR"
     DEPENDENCY_UNAVAILABLE = "DEPENDENCY_UNAVAILABLE"
     TIMEOUT = "TIMEOUT"
-    
+
     # Configuration errors
     CONFIGURATION_ERROR = "CONFIGURATION_ERROR"
     MISSING_API_KEY = "MISSING_API_KEY"
     INVALID_CONFIGURATION = "INVALID_CONFIGURATION"
-    
+
     # Business logic errors
     INSUFFICIENT_CREDITS = "INSUFFICIENT_CREDITS"
     QUOTA_EXCEEDED = "QUOTA_EXCEEDED"
@@ -64,12 +64,12 @@ class ErrorDetail:
     message: str
     status_code: int
     severity: ErrorSeverity = ErrorSeverity.ERROR
-    context: Dict[str, Any] = field(default_factory=dict)
-    suggestion: Optional[str] = None
+    context: dict[str, Any] = field(default_factory=dict)
+    suggestion: str | None = None
     timestamp: datetime = field(default_factory=datetime.utcnow)
-    request_id: Optional[str] = None
-    
-    def to_dict(self) -> Dict[str, Any]:
+    request_id: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
         return {
             "code": self.code.value,
@@ -85,16 +85,16 @@ class ErrorDetail:
 
 class OmniOneException(Exception):
     """Base exception for Omni-One platform."""
-    
+
     def __init__(
         self,
         code: ErrorCode,
         message: str,
         status_code: int = 500,
-        context: Optional[Dict[str, Any]] = None,
-        suggestion: Optional[str] = None,
+        context: dict[str, Any] | None = None,
+        suggestion: str | None = None,
         severity: ErrorSeverity = ErrorSeverity.ERROR,
-        request_id: Optional[str] = None,
+        request_id: str | None = None,
     ):
         self.code = code
         self.message = message
@@ -104,9 +104,9 @@ class OmniOneException(Exception):
         self.severity = severity
         self.request_id = request_id
         self.timestamp = datetime.utcnow()
-        
+
         super().__init__(self.message)
-    
+
     def to_error_detail(self) -> ErrorDetail:
         """Convert to ErrorDetail for API responses."""
         return ErrorDetail(
@@ -119,7 +119,7 @@ class OmniOneException(Exception):
             timestamp=self.timestamp,
             request_id=self.request_id,
         )
-    
+
     def __str__(self) -> str:
         return f"{self.code.value}: {self.message}"
 
@@ -130,7 +130,7 @@ class OmniOneException(Exception):
 
 class ValidationError(OmniOneException):
     """Raised when request validation fails."""
-    
+
     def __init__(
         self,
         message: str,
@@ -148,8 +148,8 @@ class ValidationError(OmniOneException):
 
 class MissingFieldError(ValidationError):
     """Raised when required field is missing."""
-    
-    def __init__(self, field_name: str, request_id: Optional[str] = None):
+
+    def __init__(self, field_name: str, request_id: str | None = None):
         super().__init__(
             message=f"Required field missing: {field_name}",
             code=ErrorCode.MISSING_REQUIRED_FIELD,
@@ -161,13 +161,13 @@ class MissingFieldError(ValidationError):
 
 class InvalidFieldError(ValidationError):
     """Raised when field has invalid value."""
-    
+
     def __init__(
         self,
         field_name: str,
         value: Any,
         reason: str,
-        request_id: Optional[str] = None
+        request_id: str | None = None
     ):
         super().__init__(
             message=f"Invalid value for field '{field_name}': {reason}",
@@ -180,13 +180,13 @@ class InvalidFieldError(ValidationError):
 
 class RateLimitError(OmniOneException):
     """Raised when rate limit is exceeded."""
-    
+
     def __init__(
         self,
         limit: int,
         window_seconds: int,
         retry_after: int = 60,
-        request_id: Optional[str] = None
+        request_id: str | None = None
     ):
         super().__init__(
             code=ErrorCode.RATE_LIMIT_EXCEEDED,
@@ -202,8 +202,8 @@ class RateLimitError(OmniOneException):
 
 class AuthenticationError(OmniOneException):
     """Raised when authentication fails."""
-    
-    def __init__(self, reason: str, request_id: Optional[str] = None):
+
+    def __init__(self, reason: str, request_id: str | None = None):
         super().__init__(
             code=ErrorCode.AUTHENTICATION_FAILED,
             message=f"Authentication failed: {reason}",
@@ -217,8 +217,8 @@ class AuthenticationError(OmniOneException):
 
 class AuthorizationError(OmniOneException):
     """Raised when authorization check fails."""
-    
-    def __init__(self, resource: str, request_id: Optional[str] = None):
+
+    def __init__(self, resource: str, request_id: str | None = None):
         super().__init__(
             code=ErrorCode.AUTHORIZATION_FAILED,
             message=f"Not authorized to access: {resource}",
@@ -232,8 +232,8 @@ class AuthorizationError(OmniOneException):
 
 class NotFoundError(OmniOneException):
     """Raised when resource is not found."""
-    
-    def __init__(self, resource_type: str, resource_id: str, request_id: Optional[str] = None):
+
+    def __init__(self, resource_type: str, resource_id: str, request_id: str | None = None):
         super().__init__(
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message=f"{resource_type} not found: {resource_id}",
@@ -250,7 +250,7 @@ class NotFoundError(OmniOneException):
 
 class ServiceError(OmniOneException):
     """Base for internal service errors."""
-    
+
     def __init__(
         self,
         message: str,
@@ -269,12 +269,12 @@ class ServiceError(OmniOneException):
 
 class ModelInferenceError(ServiceError):
     """Raised when model inference fails."""
-    
+
     def __init__(
         self,
         model: str,
         reason: str,
-        request_id: Optional[str] = None
+        request_id: str | None = None
     ):
         super().__init__(
             message=f"Model inference failed for {model}: {reason}",
@@ -287,8 +287,8 @@ class ModelInferenceError(ServiceError):
 
 class CacheError(ServiceError):
     """Raised when cache operations fail."""
-    
-    def __init__(self, operation: str, reason: str, request_id: Optional[str] = None):
+
+    def __init__(self, operation: str, reason: str, request_id: str | None = None):
         super().__init__(
             message=f"Cache {operation} failed: {reason}",
             code=ErrorCode.CACHE_ERROR,
@@ -300,8 +300,8 @@ class CacheError(ServiceError):
 
 class RAGEngineError(ServiceError):
     """Raised when RAG engine fails."""
-    
-    def __init__(self, operation: str, reason: str, request_id: Optional[str] = None):
+
+    def __init__(self, operation: str, reason: str, request_id: str | None = None):
         super().__init__(
             message=f"RAG engine {operation} failed: {reason}",
             code=ErrorCode.RAG_ENGINE_ERROR,
@@ -313,8 +313,8 @@ class RAGEngineError(ServiceError):
 
 class DatabaseError(ServiceError):
     """Raised when database operations fail."""
-    
-    def __init__(self, operation: str, reason: str, request_id: Optional[str] = None):
+
+    def __init__(self, operation: str, reason: str, request_id: str | None = None):
         super().__init__(
             message=f"Database {operation} failed: {reason}",
             code=ErrorCode.DATABASE_ERROR,
@@ -326,13 +326,13 @@ class DatabaseError(ServiceError):
 
 class ExternalAPIError(ServiceError):
     """Raised when external API call fails."""
-    
+
     def __init__(
         self,
         service: str,
         status_code: int,
         reason: str,
-        request_id: Optional[str] = None
+        request_id: str | None = None
     ):
         super().__init__(
             message=f"External API error from {service} (HTTP {status_code}): {reason}",
@@ -345,12 +345,12 @@ class ExternalAPIError(ServiceError):
 
 class TimeoutError(ServiceError):
     """Raised when operation times out."""
-    
+
     def __init__(
         self,
         operation: str,
         timeout_seconds: float,
-        request_id: Optional[str] = None
+        request_id: str | None = None
     ):
         super().__init__(
             message=f"{operation} timed out after {timeout_seconds}s",
@@ -364,8 +364,8 @@ class TimeoutError(ServiceError):
 
 class DependencyUnavailableError(ServiceError):
     """Raised when dependency is unavailable."""
-    
-    def __init__(self, dependency: str, request_id: Optional[str] = None):
+
+    def __init__(self, dependency: str, request_id: str | None = None):
         super().__init__(
             message=f"Required dependency unavailable: {dependency}",
             code=ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -382,8 +382,8 @@ class DependencyUnavailableError(ServiceError):
 
 class ConfigurationError(OmniOneException):
     """Raised when configuration is invalid."""
-    
-    def __init__(self, message: str, context: Optional[Dict[str, Any]] = None):
+
+    def __init__(self, message: str, context: dict[str, Any] | None = None):
         super().__init__(
             code=ErrorCode.CONFIGURATION_ERROR,
             message=message,
@@ -396,7 +396,7 @@ class ConfigurationError(OmniOneException):
 
 class MissingAPIKeyError(ConfigurationError):
     """Raised when required API key is missing."""
-    
+
     def __init__(self, key_name: str):
         super().__init__(
             message=f"Required API key missing: {key_name}",
@@ -408,14 +408,14 @@ class MissingAPIKeyError(ConfigurationError):
 # UTILITY FUNCTIONS
 # ============================================================================
 
-def format_exception(exc: Exception, request_id: Optional[str] = None) -> Dict[str, Any]:
+def format_exception(exc: Exception, request_id: str | None = None) -> dict[str, Any]:
     """Format exception for logging and API responses."""
     if isinstance(exc, OmniOneException):
         error_detail = exc.to_error_detail()
         if request_id:
             error_detail.request_id = request_id
         return error_detail.to_dict()
-    
+
     # For non-Omni exceptions, wrap as internal error
     return {
         "code": ErrorCode.INTERNAL_SERVER_ERROR.value,

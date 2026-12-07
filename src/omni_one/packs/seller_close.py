@@ -19,13 +19,13 @@ Design rules (why shops trust it):
 - Private: data never leaves the laptop. Works on plane wifi.
 """
 from __future__ import annotations
+
 import csv
 import io
 import math
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-
 
 COVER_DAYS = 14          # reorder cover: 14 days of velocity
 STOCKOUT_DAYS = 5.0      # must-reorder threshold (matches SCENARIO_THRESHOLDS)
@@ -71,8 +71,8 @@ def draft_review_reply(product: str, text: str, citation: str, shop: str = "our 
 
 
 def draft_po_email(supplier: str, lines: list[dict[str, Any]], shop: str = "our shop") -> str:
-    items = "\n".join(f"  - {l['product']}: {l['reorder_qty']} units (have {l['on_hand']}, {l['days_left']}d left) [{l['citation']}]"
-                      for l in lines[:5]) or "  - (nothing to reorder — stock healthy)"
+    items = "\n".join(f"  - {row['product']}: {row['reorder_qty']} units (have {row['on_hand']}, {row['days_left']}d left) [{row['citation']}]"
+                      for row in lines[:5]) or "  - (nothing to reorder — stock healthy)"
     return (
         f"Subject: Reorder request — {supplier or 'supplier'}\n\n"
         f"Hi {supplier or 'there'}!\n\nPlease send the following for {shop}:\n{items}\n\n"
@@ -137,18 +137,14 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
             return draft_po_email(supplier, lines, shop)
         try:
             from omni_one.i18n.drafts import build_po as _bp
-            ll = [{"product": l["product"], "reorder_qty": l["reorder_qty"],
-                   "on_hand": l["on_hand"], "days_left": l["days_left"],
-                   "citation": l["citation"]} for l in lines]
+            ll = [{"product": row["product"], "reorder_qty": row["reorder_qty"],
+                   "on_hand": row["on_hand"], "days_left": row["days_left"],
+                   "citation": row["citation"]} for row in lines]
             return _bp(loc, supplier, ll, shop)
         except Exception:
             return draft_po_email(supplier, lines, shop)
 
-    # ---- 1. reorder sheet: velocity vs on-hand (uses briefing stockout + ctx for supplier) ----
-    ctx = scen.get("ctx", {})
-    inv_by_norm: dict = ctx.get("inv_by_norm", {})
-    qty_by_norm = ctx.get("qty_by_norm", {})
-    display_by_norm: dict = ctx.get("display_by_norm", {})
+    # ---- 1. reorder sheet: velocity vs on-hand (uses briefing stockout + inventory for supplier) ----
     # supplier lookup from inventory events
     supplier_by_product: dict[str, str] = {}
     for e in events:
@@ -208,7 +204,6 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
     # ---- 3. money leaks with dollar amounts ----
     leaks: list[dict[str, Any]] = []
     fees = float(k.get("fees", 0) or 0)
-    ship = float(k.get("shipping", 0) or 0)
     cogs = float(k.get("cogs", 0) or 0)
     if gmv > 0 and fees / gmv >= 0.12:
         leaks.append({"leak": "fee_creep", "amount_usd": round(fees, 2),

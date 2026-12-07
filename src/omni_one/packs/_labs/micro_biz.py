@@ -38,35 +38,36 @@ Usage:
 No external services required; OCR and LLM are mocked gracefully if missing.
 """
 from __future__ import annotations
+
 import csv
 import json
-import re
-from collections import Counter, defaultdict
-from datetime import datetime, timedelta
-from pathlib import Path
-from typing import List, Dict, Any, Tuple, Optional
 import random
+import re
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 try:
-    from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
     from ..core.cache import SemanticCache  # type: ignore
+    from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
     from ..core.model_router import ModelRouter  # type: ignore
 except ImportError:
     try:
-        from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
         from omni_one.core.cache import SemanticCache  # type: ignore
+        from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
         from omni_one.core.model_router import ModelRouter  # type: ignore
     except ImportError:
-        from data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
         from cache import SemanticCache  # type: ignore
-        from model_router import ModelRouter  # type: ignore  # type: ignore
+        from data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
+        from model_router import ModelRouter  # type: ignore
 
 
 # ---------------------------------------------------------------------------
 # Parsers — deterministic, no LLM
 # ---------------------------------------------------------------------------
 
-def _parse_money(s: str) -> Optional[float]:
+def _parse_money(s: str) -> float | None:
     # $25.00, $25, 25.00 USD, 25 dollars
     m = re.search(r"\$?\s*(\d+(?:[.,]\d{2})?)\s*(?:USD|\$|dollars)?", s, re.I)
     if not m:
@@ -76,7 +77,7 @@ def _parse_money(s: str) -> Optional[float]:
     except Exception:
         return None
 
-def parse_receipt_text(text: str, source_file: str) -> List[Dict[str, Any]]:
+def parse_receipt_text(text: str, source_file: str) -> list[dict[str, Any]]:
     """
     Heuristic receipt parser. Works on OCR text or typed notes like:
       Tortillas 10 x 2.50 25.00
@@ -84,8 +85,8 @@ def parse_receipt_text(text: str, source_file: str) -> List[Dict[str, Any]]:
       Total: $143.50
     Returns list of normalized events (one per line item + one totals event).
     """
-    events: List[Dict[str, Any]] = []
-    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    events: list[dict[str, Any]] = []
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
     total_found = None
     for idx, line in enumerate(lines, 1):
         # Skip headers
@@ -111,7 +112,7 @@ def parse_receipt_text(text: str, source_file: str) -> List[Dict[str, Any]]:
             line_total = _parse_money(moneys[-1])
             if line_total is not None and line_total > 0:
                 # Guess item name: first words before numbers
-                item = re.split(r"\d", line, 1)[0].strip(" -:xX*")
+                item = re.split(r"\d", line, maxsplit=1)[0].strip(" -:xX*")
                 if not item or len(item) < 2:
                     item = line[:20]
                 events.append({
@@ -134,14 +135,14 @@ def parse_receipt_text(text: str, source_file: str) -> List[Dict[str, Any]]:
             })
     return events
 
-def parse_whatsapp(text: str, source_file: str) -> List[Dict[str, Any]]:
+def parse_whatsapp(text: str, source_file: str) -> list[dict[str, Any]]:
     """
     Parse WhatsApp export txt. Format:
       [12/09/24, 9:12 AM] Maria ( +1 555 123 4567): hola...
       [12/09/24, 9:13 AM] Maya Tacos: claro que sí...
     Also handles simplified lines without brackets.
     """
-    events: List[Dict[str, Any]] = []
+    events: list[dict[str, Any]] = []
     # Regex for WhatsApp line
     whatsapp_re = re.compile(r"^\[?(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?\s*[AP]M?)?\]?\s*(.*?):\s*(.*)$")
     for idx, raw in enumerate(text.splitlines(), 1):
@@ -186,8 +187,8 @@ def parse_whatsapp(text: str, source_file: str) -> List[Dict[str, Any]]:
             })
     return events
 
-def parse_csv(path: Path) -> List[Dict[str, Any]]:
-    events: List[Dict[str, Any]] = []
+def parse_csv(path: Path) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
     try:
         with open(path, newline="", encoding="utf-8", errors="ignore") as f:
             # Sniff dialect
@@ -232,7 +233,7 @@ def parse_csv(path: Path) -> List[Dict[str, Any]]:
                     price = _parse_money(norm.get("price", "") or "")
                 except Exception:
                     price = None
-                value = None
+                value: float | str | None = None
                 if qty is not None and price is not None:
                     value = round(qty * price, 2)
                 elif price is not None:
@@ -267,7 +268,7 @@ def parse_csv(path: Path) -> List[Dict[str, Any]]:
                     "value": value,
                     "metadata": {"source_file": str(path.name), "line": idx, "raw": dict(row), "signal": "sale", "item": item, "qty": qty, "price": price, "citation": f"[{path.name}:{idx}] {item} {value}"},
                 })
-    except Exception as e:
+    except Exception:
         # Fallback: treat file as text
         try:
             txt = path.read_text(encoding="utf-8", errors="ignore")
@@ -276,7 +277,7 @@ def parse_csv(path: Path) -> List[Dict[str, Any]]:
             pass
     return events
 
-def parse_image_stub(path: Path) -> List[Dict[str, Any]]:
+def parse_image_stub(path: Path) -> list[dict[str, Any]]:
     """
     If pytesseract available, OCR. Else mock by reading .txt sidecar or inferring
     from filename. Always returns at least one event so pipeline has data.
@@ -291,8 +292,8 @@ def parse_image_stub(path: Path) -> List[Dict[str, Any]]:
     if ocr_text is None:
         # Try OCR if available
         try:
-            from PIL import Image  # type: ignore
             import pytesseract  # type: ignore
+            from PIL import Image  # type: ignore
             img = Image.open(path)
             ocr_text = pytesseract.image_to_string(img)
         except Exception:
@@ -302,7 +303,7 @@ def parse_image_stub(path: Path) -> List[Dict[str, Any]]:
         return parse_receipt_text(ocr_text, str(path.name))
     return []
 
-def ingest_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+def ingest_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """
     Walk folder, auto-ingest everything. No schema needed.
     Returns (events, report).
@@ -310,15 +311,15 @@ def ingest_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     folder = Path(folder)
     if not folder.exists():
         raise FileNotFoundError(f"Folder not found: {folder}")
-    events: List[Dict[str, Any]] = []
-    report: Dict[str, Any] = {"folder": str(folder), "files_seen": 0, "files_ingested": 0, "by_source": Counter(), "errors": []}
+    events: list[dict[str, Any]] = []
+    report: dict[str, Any] = {"folder": str(folder), "files_seen": 0, "files_ingested": 0, "by_source": Counter(), "errors": []}
     for path in sorted(folder.rglob("*"), key=lambda p: p.as_posix()):
         if path.is_dir():
             continue
         report["files_seen"] += 1
         rel = str(path.relative_to(folder))
         try:
-            file_events: List[Dict[str, Any]] = []
+            file_events: list[dict[str, Any]] = []
             suffix = path.suffix.lower()
             name_low = path.name.lower()
             if suffix in [".jpg", ".jpeg", ".png", ".heic", ".webp", ".pdf"]:
@@ -416,7 +417,7 @@ def _is_positive(text: str) -> bool:
     low = text.lower()
     return any(k in low for k in pos)
 
-def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDataPipeline] = None, now: Optional[datetime] = None) -> Dict[str, Any]:
+def build_briefing(events: list[dict[str, Any]], pipeline: MultiLayerDataPipeline | None = None, now: datetime | None = None) -> dict[str, Any]:
     """
     Deterministic daily briefing. Runs events through 4-layer pipeline for
     evidence/cost, but core KPIs are computed deterministically (no LLM needed).
@@ -449,7 +450,7 @@ def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDa
         pass
 
     # Best seller from sales_log item (use parsed qty if available, else infer)
-    items = Counter()
+    items: Counter[str] = Counter()
     for e in events:
         if e.get("source") == "sales_log":
             item = (e.get("metadata", {}).get("item") or "sale").strip().lower()
@@ -466,8 +467,8 @@ def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDa
 
     # Customers
     chat_events = [e for e in events if e.get("source") in ("whatsapp", "instagram", "voice_note")]
-    at_risk_customers: List[Dict[str, Any]] = []
-    happy_customers: List[Dict[str, Any]] = []
+    at_risk_customers: list[dict[str, Any]] = []
+    happy_customers: list[dict[str, Any]] = []
     for e in chat_events:
         txt = str(e.get("value", ""))
         sender = e.get("metadata", {}).get("sender") or e.get("metadata", {}).get("source_file", "unknown")
@@ -477,7 +478,7 @@ def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDa
             happy_customers.append({"sender": sender, "text": txt[:120], "citation": e.get("metadata", {}).get("citation", "")})
 
     # Reorder list: ingredients/items that appear frequently in receipts/expenses
-    expense_items = Counter()
+    expense_items: Counter[str] = Counter()
     for e in events:
         if e.get("source") == "receipt" and e.get("metadata", {}).get("signal") == "expense_item":
             item = (e.get("metadata", {}).get("item") or "supply").lower().strip()
@@ -487,7 +488,7 @@ def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDa
         reorder = ["tortillas", "cilantro", "onions"]
 
     # Alerts
-    alerts: List[Dict[str, Any]] = []
+    alerts: list[dict[str, Any]] = []
     if at_risk_customers:
         alerts.append({"type": "customer_at_risk", "severity": "high", "message": f"{len(at_risk_customers)} customer(s) had negative experience — follow up today", "evidence": [c["citation"] for c in at_risk_customers[:2]]})
     if expenses > revenue * 0.6 and revenue > 0:
@@ -498,7 +499,7 @@ def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDa
         alerts.append({"type": "all_clear", "severity": "low", "message": "No urgent risks — focus on delighting happy customers", "evidence": []})
 
     # Actions (deterministic playbook)
-    actions: List[str] = []
+    actions: list[str] = []
     if at_risk_customers:
         actions.append(f"Message {at_risk_customers[0]['sender']} within 2h — apologize for wait, offer 10% next visit")
     if reorder:
@@ -522,12 +523,12 @@ def build_briefing(events: List[Dict[str, Any]], pipeline: Optional[MultiLayerDa
             draft_text = pipeline.model_router.generate(prompt) if pipeline.model_router else "[draft unavailable]"
             draft = draft_text
             draft_citation = at_risk_customers[0]["citation"]
-        except Exception as e:
+        except Exception:
             draft = f"Hola {at_risk_customers[0]['sender']}, lamentamos la espera — te invitamos un taco en tu próxima visita. Gracias por tu paciencia!"
             draft_citation = at_risk_customers[0]["citation"]
 
     # Evidence bundle for briefing (first 3 steps)
-    evidence_preview = []
+    evidence_preview: list[Any] = []
     for r in results[:2]:
         steps = getattr(r, "evidence_steps", []) or []
         evidence_preview.extend(steps[:1])
@@ -563,7 +564,6 @@ def make_demo_folder(base: Path, seed: int = 42) -> Path:
       receipts/receipt_002.jpg + sidecar txt
       notebook.txt
     """
-    rng = random.Random(seed)
     base = Path(base)
     base.mkdir(parents=True, exist_ok=True)
     (base / "receipts").mkdir(exist_ok=True)

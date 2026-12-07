@@ -13,9 +13,10 @@ Tech: Docker, Python. Single compose file instead of K8s for small shops.
 Use: `python -m omni_one.engine.apollo --out /tmp/omni_apollo`
 """
 from __future__ import annotations
-from pathlib import Path
-from datetime import datetime
+
 import json
+from datetime import datetime
+from pathlib import Path
 
 COMPOSE_TEMPLATE = """# Omni-One — Generated {at}
 # Run: docker compose up

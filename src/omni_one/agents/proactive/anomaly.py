@@ -1,8 +1,9 @@
+from typing import Any
+
+import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
-import pandas as pd
-from typing import Dict, Any, List
-import numpy as np
+
 
 class AnomalyDetector:
     def __init__(self):
@@ -10,7 +11,7 @@ class AnomalyDetector:
         self.scaler = StandardScaler()
         self.features = ['email_volume', 'response_time', 'interaction_score']
 
-    def train_model(self, historical_data: List[Dict[str, Any]]):
+    def train_model(self, historical_data: list[dict[str, Any]]):
         """Train anomaly detection model."""
         if not historical_data:
             return
@@ -25,7 +26,7 @@ class AnomalyDetector:
         self.model = IsolationForest(contamination=0.1, random_state=42)
         self.model.fit(X_scaled)
 
-    def detect_anomalies(self, current_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def detect_anomalies(self, current_data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Detect anomalies in current data."""
         if not self.model or not current_data:
             return []
@@ -39,7 +40,7 @@ class AnomalyDetector:
         scores = self.model.decision_function(X_scaled)
 
         anomalies = []
-        for i, (pred, score) in enumerate(zip(predictions, scores)):
+        for i, (pred, score) in enumerate(zip(predictions, scores, strict=False)):
             if pred == -1:  # Anomaly
                 anomalies.append({
                     'index': i,
@@ -50,7 +51,7 @@ class AnomalyDetector:
 
         return anomalies
 
-    def get_normal_ranges(self) -> Dict[str, Dict[str, float]]:
+    def get_normal_ranges(self) -> dict[str, dict[str, float]]:
         """Get normal ranges for features."""
         # This would be calculated from training data
         return {

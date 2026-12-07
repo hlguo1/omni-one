@@ -13,32 +13,33 @@ Tech: Python only. Deterministic, explainable.
 Use case: upload transactions + chat logs + photos → find fraud ring or related entities.
 """
 from __future__ import annotations
-from typing import List, Dict, Any, Set, Tuple
-from collections import defaultdict, deque
-import re
-from difflib import SequenceMatcher
 
-from .ontology import Ontology, ObjectInstance
+import re
+from collections import defaultdict, deque
+from difflib import SequenceMatcher
+from typing import Any
+
+from .ontology import ObjectInstance, Ontology
 
 
 def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
-def entity_resolution_candidates(objects: List[ObjectInstance], threshold: float = 0.85) -> List[Tuple[str, str, float]]:
+def entity_resolution_candidates(objects: list[ObjectInstance], threshold: float = 0.85) -> list[tuple[str, str, float]]:
     """
     Entity resolution. Compares title/primary properties via SequenceMatcher.
     Deterministic, explainable.
     Returns [(pk1, pk2, score), ...] where score >= threshold.
     """
     # Blocking: first letter to reduce O(n^2) — free optimization
-    blocks: Dict[str, List[ObjectInstance]] = defaultdict(list)
+    blocks: dict[str, list[ObjectInstance]] = defaultdict(list)
     for o in objects:
         # Use first char of title or pk
         title = str(o.properties.get("name") or o.properties.get("title") or o.primary_key)
         key = _norm(title)[:2] or "zz"
         blocks[key[:1]].append(o)
-    candidates: List[Tuple[str, str, float]] = []
+    candidates: list[tuple[str, str, float]] = []
     for bucket in blocks.values():
         for i in range(len(bucket)):
             for j in range(i + 1, len(bucket)):
@@ -49,9 +50,13 @@ def entity_resolution_candidates(objects: List[ObjectInstance], threshold: float
                 name_b = str(b.properties.get("name") or b.properties.get("title") or b.primary_key)
                 score = SequenceMatcher(None, _norm(name_a), _norm(name_b)).ratio()
                 # Also compare other fields if both have phone/email
-                if "phone" in a.properties and "phone" in b.properties:
-                    if _norm(str(a.properties["phone"])) == _norm(str(b.properties["phone"])) and a.properties["phone"]:
-                        score = max(score, 0.95)
+                if (
+                    "phone" in a.properties
+                    and "phone" in b.properties
+                    and _norm(str(a.properties["phone"])) == _norm(str(b.properties["phone"]))
+                    and a.properties["phone"]
+                ):
+                    score = max(score, 0.95)
                 if score >= threshold:
                     candidates.append((a.primary_key, b.primary_key, round(score, 3)))
     return sorted(candidates, key=lambda x: x[2], reverse=True)
@@ -65,8 +70,8 @@ class Investigation:
     def __init__(self, ontology: Ontology, name: str = "investigation"):
         self.ontology = ontology
         self.name = name
-        self.working_set: Set[str] = set()  # "Type:pk"
-        self.events: List[Dict[str, Any]] = []
+        self.working_set: set[str] = set()  # "Type:pk"
+        self.events: list[dict[str, Any]] = []
 
     def add(self, object_type: str, pk: str):
         key = f"{object_type}:{pk}"
@@ -76,7 +81,7 @@ class Investigation:
 
     def expand(self, link_type: str, depth: int = 1) -> int:
         """Expand all working_set objects via link_type, via link traversal."""
-        new_keys: Set[str] = set()
+        new_keys: set[str] = set()
         for key in list(self.working_set):
             t, pk = key.split(":", 1)
             neighbors = self.ontology.traverse(t, pk, link_type, depth=depth)
@@ -87,10 +92,10 @@ class Investigation:
         self.events.append({"op": "expand", "link": link_type, "depth": depth, "added": len(new_keys)})
         return len(self.working_set) - before
 
-    def find_path(self, from_key: str, to_key: str, max_depth: int = 4) -> List[str] | None:
+    def find_path(self, from_key: str, to_key: str, max_depth: int = 4) -> list[str] | None:
         """BFS path between two objects across any link types, free."""
         # Build adjacency from ontology links
-        adjacency: Dict[str, Set[str]] = defaultdict(set)
+        adjacency: dict[str, set[str]] = defaultdict(set)
         for t, objs in self.ontology.objects.items():
             for pk, obj in objs.items():
                 src = f"{t}:{pk}"
@@ -118,9 +123,9 @@ class Investigation:
                     queue.append(path + [nb])
         return None
 
-    def timeline(self) -> List[Dict[str, Any]]:
+    def timeline(self) -> list[dict[str, Any]]:
         """Sort working_set objects by timestamp property, like Gotham timeline."""
-        objs: List[Dict[str, Any]] = []
+        objs: list[dict[str, Any]] = []
         for key in self.working_set:
             t, pk = key.split(":", 1)
             obj = self.ontology.get(t, pk)
@@ -130,8 +135,8 @@ class Investigation:
             objs.append({"key": key, "timestamp": str(ts), "type": t, "title": obj.title(self.ontology.object_types.get(t))})
         return sorted(objs, key=lambda x: x["timestamp"])
 
-    def summary(self) -> Dict[str, Any]:
-        by_type = defaultdict(int)
+    def summary(self) -> dict[str, Any]:
+        by_type: dict[str, int] = defaultdict(int)
         for key in self.working_set:
             t = key.split(":", 1)[0]
             by_type[t] += 1

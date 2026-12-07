@@ -1,5 +1,6 @@
-from typing import List, Dict, Any
 from datetime import datetime
+from typing import Any
+
 from .base import BaseConnector
 
 try:
@@ -7,8 +8,9 @@ try:
 except ImportError:  # pragma: no cover - allow offline/minimal installs
     requests = None  # type: ignore
 
+
 class SlackConnector(BaseConnector):
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.token = config['token']
         self.channels = config.get('channels', [])
@@ -22,7 +24,7 @@ class SlackConnector(BaseConnector):
         response = requests.get(f'{self.base_url}/auth.test', headers=self._headers())
         return response.json().get('ok', False)
 
-    def fetch_data(self, since: datetime = None) -> List[Dict[str, Any]]:
+    def fetch_data(self, since: datetime | None = None) -> list[dict[str, Any]]:
         if requests is None:
             print("Slack fetch failed: 'requests' package not installed (pip install requests)")
             return []
@@ -55,7 +57,7 @@ class SlackConnector(BaseConnector):
 
         return messages
 
-    def transform_data(self, raw_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def transform_data(self, raw_data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         transformed = []
         for item in raw_data:
             transformed.append({

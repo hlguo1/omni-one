@@ -19,6 +19,7 @@ Usage:
 No external services required; ModelRouter runs in mock mode.
 """
 from __future__ import annotations
+
 import argparse
 import json
 import random
@@ -26,15 +27,15 @@ import statistics
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import Any
 
 try:
-    from .data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # type: ignore
     from .cache import SemanticCache  # type: ignore
+    from .data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
     from .model_router import ModelRouter  # type: ignore
 except ImportError:
-    from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # type: ignore
     from cache import SemanticCache  # type: ignore
+    from data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
     from model_router import ModelRouter  # type: ignore
 
 
@@ -48,7 +49,7 @@ class MockModelRouter(ModelRouter):
         # Simulate latency-free
         return f"[MOCK] Based on {prompt[:60]}..., recommended: investigate anomaly and contact CSM. Evidence: Layer 2 z_score."
 
-def make_synthetic_stream(n: int, seed: int = 42, anomaly_rate: float = 0.12, duplicate_rate: float = 0.05) -> List[Dict[str, Any]]:
+def make_synthetic_stream(n: int, seed: int = 42, anomaly_rate: float = 0.12, duplicate_rate: float = 0.05) -> list[dict[str, Any]]:
     rng = random.Random(seed)
     base_values = {
         "account_apple": 100000,
@@ -57,7 +58,7 @@ def make_synthetic_stream(n: int, seed: int = 42, anomaly_rate: float = 0.12, du
         "account_stark": 120000,
     }
     sources = ["salesforce", "slack", "email", "product_telemetry"]
-    records: List[Dict[str, Any]] = []
+    records: list[dict[str, Any]] = []
     now = datetime.now()
     for i in range(n):
         # pick entity
@@ -70,6 +71,7 @@ def make_synthetic_stream(n: int, seed: int = 42, anomaly_rate: float = 0.12, du
             records.append(dict(prev))
             continue
         is_anomaly = rng.random() < anomaly_rate
+        val: float | str
         if source == "salesforce" and is_anomaly:
             # MRR crash or spike
             val = base_values[entity] * rng.choice([0.35, 0.45, 1.8, 2.1])
@@ -99,14 +101,14 @@ def make_synthetic_stream(n: int, seed: int = 42, anomaly_rate: float = 0.12, du
         records.append(rec)
     return records
 
-def benchmark(n: int = 5000, seed: int = 42, per_record_budget_usd: float | None = None) -> Dict[str, Any]:
+def benchmark(n: int = 5000, seed: int = 42, per_record_budget_usd: float | None = None) -> dict[str, Any]:
     records = make_synthetic_stream(n, seed=seed)
     # Build pipeline with mock router + memory cache
     router = MockModelRouter()
     cache = SemanticCache()
     pipeline = MultiLayerDataPipeline(model_router=router, cache=cache, per_record_budget_usd=per_record_budget_usd)
 
-    latencies: List[float] = []
+    latencies: list[float] = []
     start = time.time()
     # Use standard batch (fully instrumented with evidence + cost). Optimized path also works but
     # standard path gives more accurate per-record latency for eval.
@@ -144,7 +146,7 @@ def benchmark(n: int = 5000, seed: int = 42, per_record_budget_usd: float | None
         "timestamp": datetime.now().isoformat(),
     }
 
-def render_markdown(result: Dict[str, Any]) -> str:
+def render_markdown(result: dict[str, Any]) -> str:
     return f"""# Eval Report — Deterministic-First Pipeline
 Generated: {result['timestamp']}
 Config: n={result['config']['n']} seed={result['config']['seed']} anomaly_rate={result['config']['anomaly_rate']} duplicate_rate={result['config']['duplicate_rate']} budget={result['config']['budget']}

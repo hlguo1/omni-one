@@ -4,7 +4,8 @@ Configuration management for Omni-One Enterprise AI Platform
 
 import os
 from pathlib import Path
-from typing import Dict, Any
+from typing import Any
+
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -42,7 +43,7 @@ class Config:
     MODELS_DIR = BASE_DIR / "models"
 
     @classmethod
-    def to_dict(cls) -> Dict[str, Any]:
+    def to_dict(cls) -> dict[str, Any]:
         """Convert config to dictionary"""
         return {
             key: getattr(cls, key)

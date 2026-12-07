@@ -1,5 +1,7 @@
+from typing import Any
+
 from transformers import pipeline
-from typing import Dict, Any
+
 
 class SentimentAnalyzer:
     def __init__(self):
@@ -7,7 +9,7 @@ class SentimentAnalyzer:
         self.analyzer = pipeline("sentiment-analysis",
                                 model="cardiffnlp/twitter-roberta-base-sentiment-latest")
 
-    def analyze(self, text: str) -> Dict[str, Any]:
+    def analyze(self, text: str) -> dict[str, Any]:
         """Analyze sentiment of text."""
         try:
             result = self.analyzer(text[:512])  # Limit input length

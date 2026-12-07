@@ -14,6 +14,7 @@ Public API:
 from __future__ import annotations
 
 import re
+from typing import Any
 
 SUPPORTED = ["en", "es", "zh", "fr", "de"]
 
@@ -21,10 +22,10 @@ SUPPORTED = ["en", "es", "zh", "fr", "de"]
 # Lazy locale module registry
 # ---------------------------------------------------------------------------
 
-_LOCALE_MODULES: dict = {}
+_LOCALE_MODULES: dict[str, Any] = {}
 
 
-def get_locale_module(locale: str):
+def get_locale_module(locale: str) -> Any:
     """Return the locale module for ``locale`` (fallback to en)."""
     loc = (locale or "en").strip().lower()
     if loc not in SUPPORTED:
@@ -32,18 +33,31 @@ def get_locale_module(locale: str):
     if loc in _LOCALE_MODULES:
         return _LOCALE_MODULES[loc]
     # Local imports to avoid circularity; package lives in same dir.
+    mod: Any
     if loc == "en":
-        from . import en as mod
+        from . import en
+
+        mod = en
     elif loc == "es":
-        from . import es as mod
+        from . import es
+
+        mod = es
     elif loc == "zh":
-        from . import zh as mod
+        from . import zh
+
+        mod = zh
     elif loc == "fr":
-        from . import fr as mod
+        from . import fr
+
+        mod = fr
     elif loc == "de":
-        from . import de as mod
+        from . import de
+
+        mod = de
     else:  # pragma: no cover - defensive
-        from . import en as mod
+        from . import en as en_default
+
+        mod = en_default
     _LOCALE_MODULES[loc] = mod
     return mod
 
@@ -191,9 +205,8 @@ def detect_locale(text) -> str:
     # Single CJK char in a longer mixed string still signals zh if the
     # surrounding text is short; otherwise fall through to keyword check
     # but keep zh bias for any CJK presence with Asian punctuation.
-    if n_cjk >= 1:
-        if any(c in text for c in ("\u3002", "\uff0c", "\u8bf7", "\u8c22", "\u60a8", "\u6211")):
-            return "zh"
+    if n_cjk >= 1 and any(c in text for c in ("\u3002", "\uff0c", "\u8bf7", "\u8c22", "\u60a8", "\u6211")):
+        return "zh"
 
     es_kw = _count_keyword_hits(lowered, _ES_KEYWORDS)
     fr_kw = _count_keyword_hits(lowered, _FR_KEYWORDS)
@@ -243,7 +256,7 @@ def t(key: str, locale: str = "en", **vars) -> str:
     template = None
     if hasattr(mod, "STRINGS"):
         try:
-            strings = getattr(mod, "STRINGS")
+            strings = mod.STRINGS
             if isinstance(strings, dict) and key in strings:
                 template = strings[key]
         except Exception:
@@ -258,7 +271,7 @@ def t(key: str, locale: str = "en", **vars) -> str:
         # English fallback.
         if hasattr(en_mod, "STRINGS"):
             try:
-                strings = getattr(en_mod, "STRINGS")
+                strings = en_mod.STRINGS
                 if isinstance(strings, dict) and key in strings:
                     template = strings[key]
             except Exception:

@@ -45,6 +45,7 @@ ratio 0.25, verdict ``"needs review"``, bypass 100.0.
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -420,10 +421,8 @@ def _summarize_result(result: Any, median_numeric: float) -> dict[str, Any]:
 
     # ---- signals (ordered: pipeline first, heuristics second) ----
     signals: list[str] = []
-    try:
+    with contextlib.suppress(Exception):
         signals.extend(layer2_signals(getattr(result, "layer2_result", None)))
-    except Exception:
-        pass
     try:
         original = getattr(result, "original_record", None) or {}
         value = original.get("value") if isinstance(original, dict) else None

@@ -1398,7 +1398,8 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
 
     if is_jsonrpc:
         method = str(msg.get("method") or "")
-        params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+        raw_params = msg.get("params")
+        params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
 
         if method == "notifications/initialized" or (tid is None and method.startswith("notifications/")):
             return None
@@ -1430,7 +1431,8 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
 
         if method == "tools/call":
             tool_name = str(params.get("name") or "")
-            tool_args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            raw_tool_args = params.get("arguments")
+            tool_args: dict[str, Any] = raw_tool_args if isinstance(raw_tool_args, dict) else {}
             if tool_name not in TOOLS:
                 return {
                     "jsonrpc": "2.0",
@@ -1490,7 +1492,8 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
 
         if method == "prompts/get":
             prompt_name = str(params.get("name") or "")
-            prompt_args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            raw_prompt_args = params.get("arguments")
+            prompt_args: dict[str, Any] = raw_prompt_args if isinstance(raw_prompt_args, dict) else {}
             try:
                 return {
                     "jsonrpc": "2.0",
@@ -1529,6 +1532,7 @@ def serve_stdio() -> None:
         line = line.strip()
         if not line:
             continue
+        err_resp: dict[str, Any]
         try:
             parsed = json.loads(line)
         except json.JSONDecodeError as exc:

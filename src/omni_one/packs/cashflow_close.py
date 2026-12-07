@@ -268,10 +268,7 @@ def build_cashflow_close(
         dict with ``date, headline, kpis, payouts, payables, pay_schedule,
         do_today[3], citations, free, seed`` (+ ``offline, daily_cash``).
     """
-    if payouts is not None:
-        payout_rows = [dict(p) for p in payouts]
-    else:
-        payout_rows = DEMO_PAYOUTS(seed=seed)
+    payout_rows = [dict(p) for p in payouts] if payouts is not None else DEMO_PAYOUTS(seed=seed)
     payable_rows = _copy_payables(payables)
     cash = round(float(cash_on_hand or 0), 2)
 

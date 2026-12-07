@@ -20,12 +20,14 @@ Flow:
   events → pipeline.process_batch → briefing
 """
 from __future__ import annotations
+
+import base64
+import contextlib
+import hashlib
 import io
 import re
-import base64
-import hashlib
 from datetime import datetime
-from typing import List, Dict, Any, Tuple, Optional
+from typing import Any
 
 # Lazy optional deps — all free, but degrade gracefully if missing
 try:
@@ -65,13 +67,8 @@ except ImportError:
     plt = None  # type: ignore
     MPL_AVAILABLE = False
 
-# For optional local chart model (google/deplot) — free via transformers+torch
-try:
-    from transformers import Pix2StructForConditionalGeneration, Pix2StructProcessor  # type: ignore
-    import torch  # type: ignore
-    DEPLOT_AVAILABLE = False  # set True only if model weights present; we lazy-load
-except ImportError:
-    DEPLOT_AVAILABLE = False
+# Optional local chart model (google/deplot) — lazy-loaded only if model weights are present
+DEPLOT_AVAILABLE = False
 
 
 def _image_from_bytes(image_bytes: bytes):
@@ -80,7 +77,7 @@ def _image_from_bytes(image_bytes: bytes):
     return Image.open(io.BytesIO(image_bytes)).convert("RGB")
 
 
-def ocr_image(image_bytes: bytes, lang: str = "eng") -> Tuple[str, Dict[str, Any]]:
+def ocr_image(image_bytes: bytes, lang: str = "eng") -> tuple[str, dict[str, Any]]:
     """
     Free OCR via local Tesseract. Returns (text, meta).
     Meta includes `engine: "tesseract"` or fallback reason, and `confidence: 0-1` if available.
@@ -117,7 +114,7 @@ def ocr_image(image_bytes: bytes, lang: str = "eng") -> Tuple[str, Dict[str, Any
         return "", {"engine": "tesseract", "error": str(e), "free": True}
 
 
-def detect_chart(pil_image, image_bytes: Optional[bytes] = None) -> Dict[str, Any]:
+def detect_chart(pil_image, image_bytes: bytes | None = None) -> dict[str, Any]:
     """
     Free chart detection heuristic via OpenCV. Returns {"is_chart": bool, "confidence": 0-1, "reason": str}
     Uses Hough line detection: charts have many straight grid lines.
@@ -180,7 +177,7 @@ def detect_chart(pil_image, image_bytes: Optional[bytes] = None) -> Dict[str, An
         return {"is_chart": False, "confidence": 0.0, "reason": f"detect error: {e}", "free": True}
 
 
-def extract_chart_data_heuristic(pil_image, image_bytes: Optional[bytes] = None, ocr_text: str = "") -> Dict[str, Any]:
+def extract_chart_data_heuristic(pil_image, image_bytes: bytes | None = None, ocr_text: str = "") -> dict[str, Any]:
     """
     Free heuristic bar-chart extraction via OpenCV contours.
     Works for simple bar charts (receipt summaries, sales charts). Returns
@@ -245,7 +242,7 @@ def extract_chart_data_heuristic(pil_image, image_bytes: Optional[bytes] = None,
         return {"type": "table_fallback", "labels": fallback.get("labels", []), "values": fallback.get("values", []), "source": "ocr_numbers", "error": str(e), "free": True}
 
 
-def _parse_numbers_from_text(text: str) -> Dict[str, Any]:
+def _parse_numbers_from_text(text: str) -> dict[str, Any]:
     """
     Parse label:value pairs from OCR text. Robust: ignores dates, filters implausible.
     E.g.: "Tacos 30\\nBurritos 12\\nSales $450" -> labels/values.
@@ -253,8 +250,8 @@ def _parse_numbers_from_text(text: str) -> Dict[str, Any]:
     """
     if not text or not text.strip():
         return {"labels": [], "values": []}
-    labels: List[str] = []
-    values: List[float] = []
+    labels: list[str] = []
+    values: list[float] = []
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line:
@@ -290,10 +287,13 @@ def _parse_numbers_from_text(text: str) -> Dict[str, Any]:
             try:
                 val = float(m.group(2).replace(",", ""))
                 # Filter implausible: years (1900-2100) when line has no $/x/qty context
-                if 1900 <= val <= 2100 and "$" not in line_nodate and "x" not in line_nodate.lower():
-                    # Likely year, skip unless it's clearly a value
-                    if len(line_nodate.strip().split()) <= 2:
-                        continue
+                if (
+                    1900 <= val <= 2100
+                    and "$" not in line_nodate
+                    and "x" not in line_nodate.lower()
+                    and len(line_nodate.strip().split()) <= 2
+                ):
+                    continue
                 labels.append(label[:20] or line_nodate[:12])
                 values.append(val)
             except Exception:
@@ -306,7 +306,7 @@ def _parse_numbers_from_text(text: str) -> Dict[str, Any]:
             if nums:
                 try:
                     val = float(nums[-1].replace(",", ""))
-                    label = re.split(r"\d", line_nodate, 1)[0].strip()[:20] or line_nodate[:12]
+                    label = re.split(r"\d", line_nodate, maxsplit=1)[0].strip()[:20] or line_nodate[:12]
                     if len(label.strip()) < 2:
                         continue
                     labels.append(label)
@@ -316,7 +316,7 @@ def _parse_numbers_from_text(text: str) -> Dict[str, Any]:
     # Deduplicate labels (keep first), cap 12
     seen = set()
     uniq_labels, uniq_values = [], []
-    for lb, vv in zip(labels, values):
+    for lb, vv in zip(labels, values, strict=False):
         key = lb.lower()
         if key in seen:
             continue
@@ -328,7 +328,7 @@ def _parse_numbers_from_text(text: str) -> Dict[str, Any]:
     return {"labels": uniq_labels, "values": uniq_values}
 
 
-def data_to_chart_base64(data: Dict[str, Any], title: str = "Extracted Data") -> Optional[str]:
+def data_to_chart_base64(data: dict[str, Any], title: str = "Extracted Data") -> str | None:
     """
     Free chart generation via matplotlib. Robust: truncates long labels, handles mismatch.
     Returns base64 PNG or None. No API, local.
@@ -345,8 +345,9 @@ def data_to_chart_base64(data: Dict[str, Any], title: str = "Extracted Data") ->
         return None
     labels, values = labels[:n], values[:n]
     # Sanitize: labels to str, values to float, drop non-finite
-    clean_labels, clean_values = [], []
-    for lb, vv in zip(labels, values):
+    clean_labels: list[str] = []
+    clean_values: list[float] = []
+    for lb, vv in zip(labels, values, strict=False):
         try:
             f = float(vv)
             if f != f or f in (float("inf"), float("-inf")):
@@ -368,10 +369,10 @@ def data_to_chart_base64(data: Dict[str, Any], title: str = "Extracted Data") ->
         ax.set_title(title, fontsize=11, weight="bold")
         ax.set_ylabel("Value")
         # Rotate labels if long
-        if max(len(l) for l in labels) > 6:
+        if max(len(lbl) for lbl in labels) > 6:
             plt.setp(ax.get_xticklabels(), rotation=25, ha="right", fontsize=8)
         # Add values on top
-        for bar, val in zip(bars, values):
+        for bar, val in zip(bars, values, strict=False):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{val:g}", ha="center", va="bottom", fontsize=7)
         fig.tight_layout()
         buf = io.BytesIO()
@@ -381,23 +382,21 @@ def data_to_chart_base64(data: Dict[str, Any], title: str = "Extracted Data") ->
         b64 = base64.b64encode(buf.read()).decode()
         return b64
     except Exception:
-        try:
+        with contextlib.suppress(Exception):
             plt.close("all")
-        except Exception:
-            pass
         return None
 
 
-def image_to_pipeline_events(image_bytes: bytes, filename: str, ocr_text: str, chart_data: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def image_to_pipeline_events(image_bytes: bytes, filename: str, ocr_text: str, chart_data: dict[str, Any] | None) -> list[dict[str, Any]]:
     """
     Convert vision outputs to pipeline events (free, same as micro-biz pack).
     Each becomes an event for Layers 1-3.
     """
-    events: List[Dict[str, Any]] = []
+    events: list[dict[str, Any]] = []
     now = datetime.now()
     # OCR text event(s) — split into lines for finer evidence
     if ocr_text and ocr_text.strip():
-        for idx, line in enumerate([l.strip() for l in ocr_text.splitlines() if l.strip()][:20], 1):
+        for idx, line in enumerate([ln.strip() for ln in ocr_text.splitlines() if ln.strip()][:20], 1):
             events.append({
                 "timestamp": now,
                 "source": "photo_ocr",
@@ -417,7 +416,7 @@ def image_to_pipeline_events(image_bytes: bytes, filename: str, ocr_text: str, c
     if chart_data and chart_data.get("labels") and chart_data.get("values"):
         labels = chart_data["labels"]
         values = chart_data["values"]
-        for i, (lbl, val) in enumerate(zip(labels, values)):
+        for i, (lbl, val) in enumerate(zip(labels, values, strict=False)):
             if isinstance(val, (int, float)):
                 events.append({
                     "timestamp": now,
@@ -438,7 +437,7 @@ def image_to_pipeline_events(image_bytes: bytes, filename: str, ocr_text: str, c
     return events
 
 
-def analyze_photo(image_bytes: bytes, filename: str = "upload.jpg", run_pipeline: bool = True) -> Dict[str, Any]:
+def analyze_photo(image_bytes: bytes, filename: str = "upload.jpg", run_pipeline: bool = True) -> dict[str, Any]:
     """
     Full free pipeline: OCR + chart detection/extraction + chart generation + layered analysis.
     Returns dict with all outputs; cost is 0 (local). Use this from endpoint.
@@ -447,7 +446,7 @@ def analyze_photo(image_bytes: bytes, filename: str = "upload.jpg", run_pipeline
     ocr_text, ocr_meta = ocr_image(image_bytes)
 
     # 2. Chart detection + extraction (free)
-    chart_meta = {"is_chart": False}
+    chart_meta: dict[str, Any] = {"is_chart": False}
     chart_data = None
     chart_b64 = None
     pil_img = None
@@ -474,23 +473,26 @@ def analyze_photo(image_bytes: bytes, filename: str = "upload.jpg", run_pipeline
     briefing = None
     if run_pipeline:
         events = image_to_pipeline_events(image_bytes, filename, ocr_text, chart_data)
+        pipeline_cls: Any = None
+        router_cls: Any = None
+        cache_cls: Any = None
         try:
-            from .data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
-            from .cache import SemanticCache  # type: ignore
-            from .model_router import ModelRouter  # type: ignore
+            from .cache import SemanticCache
+            from .data_processing_pipeline import MultiLayerDataPipeline
+            from .model_router import ModelRouter
+            pipeline_cls, router_cls, cache_cls = MultiLayerDataPipeline, ModelRouter, SemanticCache
         except ImportError:
-            try:
-                from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
-                from omni_one.core.cache import SemanticCache  # type: ignore
-                from omni_one.core.model_router import ModelRouter  # type: ignore
-            except ImportError:
-                MultiLayerDataPipeline = None  # type: ignore
+            with contextlib.suppress(ImportError):
+                from omni_one.core.cache import SemanticCache
+                from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline
+                from omni_one.core.model_router import ModelRouter
+                pipeline_cls, router_cls, cache_cls = MultiLayerDataPipeline, ModelRouter, SemanticCache
         try:
-            if MultiLayerDataPipeline:
-                class _MockRouter(ModelRouter):  # type: ignore
-                    def generate(self, prompt: str, model=None, **kw):  # type: ignore
+            if pipeline_cls is not None:
+                class _MockRouter(router_cls):
+                    def generate(self, prompt: str, model: str | None = None, **kw: Any) -> str:
                         return f"[MOCK PHOTO ANALYSIS] Based on {prompt[:80]} — insight: trend extracted, recommend review. Cite OCR/chart."
-                pipeline = MultiLayerDataPipeline(model_router=_MockRouter(), cache=SemanticCache())  # type: ignore
+                pipeline = pipeline_cls(model_router=_MockRouter(), cache=cache_cls())
                 results, _ = pipeline.process_batch(events)
                 summary = pipeline.get_metrics_summary()
                 # Briefing derived deterministically

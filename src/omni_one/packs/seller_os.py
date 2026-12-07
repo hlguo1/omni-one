@@ -18,45 +18,71 @@ No fees. Works offline. Drop a folder, get briefing in 5s.
 See: scripts/demo_seller_os.py, POST /api/v1/seller/briefing
 """
 from __future__ import annotations
-import re
+
+import contextlib
 import csv
-import json
-from pathlib import Path
-from datetime import datetime, timedelta
-from collections import Counter, defaultdict
-from typing import List, Dict, Any, Tuple, Optional
-import random
 import hashlib
+import json
+import re
+from collections import Counter, defaultdict
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+SemanticCache: Any = None
+MultiLayerDataPipeline: Any = None
+ModelRouter: Any = None
+analyze_photo: Any = None
 
 try:
-    from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
-    from ..core.cache import SemanticCache  # type: ignore
-    from ..core.model_router import ModelRouter  # type: ignore
-    from ..core.vision import analyze_photo, _parse_numbers_from_text  # type: ignore
+    from ..core.cache import SemanticCache as _SemanticCache  # type: ignore
+    from ..core.data_processing_pipeline import (  # type: ignore
+        MultiLayerDataPipeline as _MultiLayerDataPipeline,
+    )
+    from ..core.model_router import ModelRouter as _ModelRouter  # type: ignore
+    from ..core.vision import analyze_photo as _analyze_photo  # type: ignore
+
+    SemanticCache = _SemanticCache
+    MultiLayerDataPipeline = _MultiLayerDataPipeline
+    ModelRouter = _ModelRouter
+    analyze_photo = _analyze_photo
 except ImportError:
-    try:
-        from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
-        from omni_one.core.cache import SemanticCache  # type: ignore
-        from omni_one.core.model_router import ModelRouter  # type: ignore
-        from omni_one.core.vision import analyze_photo  # type: ignore
-        from omni_one.core.vision import _parse_numbers_from_text  # type: ignore
-    except ImportError:
-        MultiLayerDataPipeline = None  # type: ignore
-        SemanticCache = None  # type: ignore
-        ModelRouter = None  # type: ignore
-        analyze_photo = None  # type: ignore
+    with contextlib.suppress(ImportError):
+        from omni_one.core.cache import SemanticCache as _SemanticCache2  # type: ignore
+        from omni_one.core.data_processing_pipeline import (  # type: ignore
+            MultiLayerDataPipeline as _MultiLayerDataPipeline2,
+        )
+        from omni_one.core.model_router import ModelRouter as _ModelRouter2  # type: ignore
+        from omni_one.core.vision import analyze_photo as _analyze_photo2  # type: ignore
+
+        SemanticCache = _SemanticCache2
+        MultiLayerDataPipeline = _MultiLayerDataPipeline2
+        ModelRouter = _ModelRouter2
+        analyze_photo = _analyze_photo2
 
 # ---------- helpers (shared deterministic parsers — see packs/seller_parse.py) ----------
 try:
     from .seller_parse import (  # type: ignore
-        _money_all, _money, _money_last, _norm_product, _product_match,
-        _norm_header, extract_unit_qty, detect_currency,
+        _money,
+        _money_all,
+        _money_last,
+        _norm_header,
+        _norm_product,
+        _product_match,
+        detect_currency,
+        extract_unit_qty,
     )
 except ImportError:
     try:
         from omni_one.packs.seller_parse import (  # type: ignore
-            _money_all, _money, _money_last, _norm_product, _product_match,
-            _norm_header, extract_unit_qty, detect_currency,
+            _money,
+            _money_all,
+            _money_last,
+            _norm_header,
+            _norm_product,
+            _product_match,
+            detect_currency,
+            extract_unit_qty,
         )
     except ImportError:
         import re as _re_fallback  # type: ignore
@@ -113,13 +139,16 @@ except ImportError:
             return "USD"
 
 # ---------- parsers ----------
-def parse_orders_csv(path: Path) -> List[Dict[str, Any]]:
-    events: List[Dict[str, Any]] = []
+def parse_orders_csv(path: Path) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
     try:
         with open(path, newline="", encoding="utf-8", errors="ignore") as f:
-            sample = f.read(2048); f.seek(0)
-            try: dialect = csv.Sniffer().sniff(sample)
-            except: dialect = csv.excel
+            sample = f.read(2048)
+            f.seek(0)
+            try:
+                dialect: type[csv.Dialect] = csv.Sniffer().sniff(sample)
+            except Exception:
+                dialect = csv.excel
             reader = csv.DictReader(f, dialect=dialect)
             if not reader.fieldnames:
                 return events
@@ -128,7 +157,7 @@ def parse_orders_csv(path: Path) -> List[Dict[str, Any]]:
             for idx, row in enumerate(reader, 2):
                 # Handle duplicate norm keys (e.g., Lineitem price + Total both -> gmv): prefer Total
                 # Build norm manually to avoid silent overwrite
-                norm: Dict[str, str] = {}
+                norm: dict[str, str] = {}
                 for orig, val in row.items():
                     nk = field_map.get(orig, orig)
                     v = (val or "").strip()
@@ -155,27 +184,34 @@ def parse_orders_csv(path: Path) -> List[Dict[str, Any]]:
                     m = re.search(r"(\d+)", qraw)
                     qty = int(m.group(1)) if m else 1
                     qty = max(1, qty)
-                except: qty = 1
+                except Exception:
+                    qty = 1
                 product = norm.get("product") or norm.get("item") or "unknown"
                 if not product or product.strip().lower() in ("", "unknown", "none"):
                     product = f"order:{norm.get('order_id') or idx}"
                 # If fees missing, estimate: Etsy 6.5% + $0.20, Shopify 2.9%+30c, Amazon 15% — heuristic
                 if fees == 0 and gmv > 0:
                     src = path.name.lower()
-                    if "etsy" in src: fees = round(gmv * 0.065 + 0.20, 2)
-                    elif "shopify" in src: fees = round(gmv * 0.029 + 0.30, 2)
-                    elif "amazon" in src: fees = round(gmv * 0.15, 2)
-                    else: fees = round(gmv * 0.08, 2)
+                    if "etsy" in src:
+                        fees = round(gmv * 0.065 + 0.20, 2)
+                    elif "shopify" in src:
+                        fees = round(gmv * 0.029 + 0.30, 2)
+                    elif "amazon" in src:
+                        fees = round(gmv * 0.15, 2)
+                    else:
+                        fees = round(gmv * 0.08, 2)
                 net = gmv - fees - ship
                 # date
                 ts = datetime.now()
                 ds = norm.get("date", "")
                 for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%Y/%m/%d", "%m/%d/%y"):
                     try:
-                        ts = datetime.strptime(ds[:10], fmt); break
-                    except: continue
+                        ts = datetime.strptime(ds[:10], fmt)
+                        break
+                    except Exception:
+                        continue
                 # One event per order (rich metadata)
-                md_order: Dict[str, Any] = {
+                md_order: dict[str, Any] = {
                     "source_file": path.name, "line": idx, "signal": "order_gmv",
                     "product": product, "qty": qty, "gmv": gmv, "fees": fees, "shipping": ship, "net": round(net, 2),
                     "customer": norm.get("customer", ""), "status": norm.get("status", ""),
@@ -196,24 +232,29 @@ def parse_orders_csv(path: Path) -> List[Dict[str, Any]]:
         pass
     return events
 
-def parse_inventory_csv(path: Path) -> List[Dict[str, Any]]:
-    events: List[Dict[str, Any]] = []
+def parse_inventory_csv(path: Path) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
     try:
         with open(path, newline="", encoding="utf-8", errors="ignore") as f:
             reader = csv.DictReader(f)
-            if not reader.fieldnames: return events
+            if not reader.fieldnames:
+                return events
             field_map = {orig: _norm_header(orig) for orig in reader.fieldnames}
             for idx, row in enumerate(reader, 2):
-                norm = {field_map.get(k,k): (v or "").strip() for k,v in row.items()}
+                norm = {field_map.get(k, k): (v or "").strip() for k, v in row.items()}
                 product = norm.get("product") or norm.get("sku") or f"sku:{idx}"
                 supplier = norm.get("supplier") or norm.get("vendor") or ""
                 sku = norm.get("sku") or ""
                 qty_on_hand = None
-                for k in ["qty","inventory","stock","on_hand","quantity"]:
+                for k in ["qty", "inventory", "stock", "on_hand", "quantity"]:
                     if k in norm and norm[k]:
-                        try: qty_on_hand = int(float(re.sub(r"[^\d.]", "", norm[k]))); break
-                        except: continue
-                if qty_on_hand is None: qty_on_hand = 0
+                        try:
+                            qty_on_hand = int(float(re.sub(r"[^\d.]", "", norm[k])))
+                            break
+                        except Exception:
+                            continue
+                if qty_on_hand is None:
+                    qty_on_hand = 0
                 events.append({
                     "timestamp": datetime.now(),
                     "source": "inventory",
@@ -225,17 +266,18 @@ def parse_inventory_csv(path: Path) -> List[Dict[str, Any]]:
         pass
     return events
 
-def parse_reviews_csv(path: Path) -> List[Dict[str, Any]]:
-    events: List[Dict[str, Any]] = []
+def parse_reviews_csv(path: Path) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
     try:
         with open(path, newline="", encoding="utf-8", errors="ignore") as f:
             reader = csv.DictReader(f)
-            if not reader.fieldnames: return events
+            if not reader.fieldnames:
+                return events
             for idx, row in enumerate(reader, 2):
                 text = " ".join([v for v in row.values() if v])[:300]
                 # naive sentiment
                 low = text.lower()
-                score = -1 if any(w in low for w in ["terrible","awful","bad","poor","disappointed","angry","late","damaged"]) else (1 if any(w in low for w in ["love","great","amazing","perfect","fast"]) else 0)
+                score = -1 if any(w in low for w in ["terrible", "awful", "bad", "poor", "disappointed", "angry", "late", "damaged"]) else (1 if any(w in low for w in ["love", "great", "amazing", "perfect", "fast"]) else 0)
                 events.append({
                     "timestamp": datetime.now(),
                     "source": "review",
@@ -247,10 +289,10 @@ def parse_reviews_csv(path: Path) -> List[Dict[str, Any]]:
         pass
     return events
 
-def parse_dm_file(path: Path) -> List[Dict[str, Any]]:
+def parse_dm_file(path: Path) -> list[dict[str, Any]]:
     try:
         txt = path.read_text(encoding="utf-8", errors="ignore")
-        events: List[Dict[str, Any]] = []
+        events: list[dict[str, Any]] = []
         # reuse simple split — Instagram/Shopify DM export often JSON, but handle txt
         if path.suffix.lower() == ".json":
             data = json.loads(txt)
@@ -261,7 +303,7 @@ def parse_dm_file(path: Path) -> List[Dict[str, Any]]:
                 events.append({"timestamp": datetime.now(), "source": "dm", "entity_id": f"dm:{path.stem}:{i}", "value": f"{sender}: {body}", "metadata": {"source_file": path.name, "line": i, "sender": sender, "signal": "dm", "citation": f"[{path.name}:{i}] {sender}: {body[:50]}"}})
             return events
         # txt fallback
-        for idx, line in enumerate([l.strip() for l in txt.splitlines() if l.strip()][:100], 1):
+        for idx, line in enumerate([ln.strip() for ln in txt.splitlines() if ln.strip()][:100], 1):
             # try "Sender: message"
             if ":" in line:
                 sender, body = line.split(":", 1)
@@ -272,14 +314,14 @@ def parse_dm_file(path: Path) -> List[Dict[str, Any]]:
     except Exception:
         return []
 
-def parse_supplier_image(path: Path) -> List[Dict[str, Any]]:
+def parse_supplier_image(path: Path) -> list[dict[str, Any]]:
     # Handle .txt supplier invoices directly (free, no OCR needed)
     # Use _money_last for line totals (avoids qty prefix "50 x 4.00" -> 50)
     if path.suffix.lower() == ".txt":
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
-            events: List[Dict[str, Any]] = []
-            for idx, line in enumerate([l for l in text.splitlines() if l.strip()], 1):
+            events: list[dict[str, Any]] = []
+            for idx, line in enumerate([ln for ln in text.splitlines() if ln.strip()], 1):
                 total = _money_last(line)
                 if total and total > 0 and ("total" in line.lower() or "x" in line.lower() or "@" in line or "$" in line):
                     events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:{idx}", "value": total, "metadata": {"source_file": path.name, "line": idx, "signal": "cogs" if "total" not in line.lower() else "cogs_total", "citation": f"[{path.name}:{idx}] {line[:60]}", "raw": line}})
@@ -299,9 +341,9 @@ def parse_supplier_image(path: Path) -> List[Dict[str, Any]]:
         text = result.get("ocr", {}).get("text", "")
         if not text:
             return []
-        events: List[Dict[str, Any]] = []
+        events = []
         # Extract line items via numbers (use LAST money = line total, not qty prefix)
-        for idx, line in enumerate([l for l in text.splitlines() if l.strip()], 1):
+        for idx, line in enumerate([ln for ln in text.splitlines() if ln.strip()], 1):
             total = _money_last(line)
             if total and total > 0:
                 # crude COGS per line
@@ -316,40 +358,60 @@ def parse_supplier_image(path: Path) -> List[Dict[str, Any]]:
         return []
 
 # ---------- main ingest ----------
-def ingest_seller_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     folder = Path(folder)
     if not folder.exists():
         raise FileNotFoundError(str(folder))
-    events: List[Dict[str, Any]] = []
-    report = {"folder": str(folder), "files_seen": 0, "files_ingested": 0, "by_source": Counter(), "errors": [], "skipped_duplicates": 0}
-    seen_content_hashes: set = set()
+    events: list[dict[str, Any]] = []
+    report: dict[str, Any] = {
+        "folder": str(folder),
+        "files_seen": 0,
+        "files_ingested": 0,
+        "by_source": Counter(),
+        "errors": [],
+        "skipped_duplicates": 0,
+    }
+    seen_content_hashes: set[str] = set()
     all_files = sorted((p for p in folder.rglob("*") if p.is_file()), key=lambda x: x.as_posix())
-    try:
+    EXTENDED_ORDER_CHANNELS: set[str] = set()
+    PROCESSOR_CHANNELS: set[str] = set()
+    detect_connector_channel: Any = None
+    parse_with_connector: Any = None
+    parse_multichannel_dm: Any = None
+    with contextlib.suppress(Exception):
         from .omnichannel import (
-            EXTENDED_ORDER_CHANNELS,
-            PROCESSOR_CHANNELS,
-            detect_connector_channel,
-            parse_multichannel_dm,
-            parse_with_connector,
+            EXTENDED_ORDER_CHANNELS as _EXT_CH,
         )
-    except Exception:
-        EXTENDED_ORDER_CHANNELS = set()
-        PROCESSOR_CHANNELS = set()
-        detect_connector_channel = None  # type: ignore
-        parse_with_connector = None  # type: ignore
-        parse_multichannel_dm = None  # type: ignore
+        from .omnichannel import (
+            PROCESSOR_CHANNELS as _PROC_CH,
+        )
+        from .omnichannel import (
+            detect_connector_channel as _detect_ch,
+        )
+        from .omnichannel import (
+            parse_multichannel_dm as _parse_mc_dm,
+        )
+        from .omnichannel import (
+            parse_with_connector as _parse_conn,
+        )
+
+        EXTENDED_ORDER_CHANNELS = set(_EXT_CH)
+        PROCESSOR_CHANNELS = set(_PROC_CH)
+        detect_connector_channel = _detect_ch
+        parse_with_connector = _parse_conn
+        parse_multichannel_dm = _parse_mc_dm
 
     # Pre-detect if folder already contains marketplace orders so payment-processor
     # exports (Stripe/PayPal/Square/*payout*) reconcile instead of double-counting GMV.
     has_marketplace_orders = False
-    detected_channels_by_path: Dict[Path, str] = {}
+    detected_channels_by_path: dict[Path, str] = {}
     for fp in all_files:
         if fp.suffix.lower() not in (".csv", ".tsv"):
             continue
         nl = fp.name.lower()
         if any(k in nl for k in ("inventory", "stock", "review")):
             continue
-        ch = detect_connector_channel(fp) if detect_connector_channel else "unknown"
+        ch = detect_connector_channel(fp) if detect_connector_channel is not None else "unknown"
         detected_channels_by_path[fp] = ch
         if (
             ch in ("shopify", "etsy", "amazon")
@@ -358,10 +420,11 @@ def ingest_seller_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, 
         ) and ch not in PROCESSOR_CHANNELS and "payout" not in nl:
             has_marketplace_orders = True
 
-    channels_seen: set = set()
+    channels_seen: set[str] = set()
     for p in all_files:  # sorted for determinism
         if p.is_dir():
             continue
+        h: str | None = None
         # Skip sidecar .jpg.txt when .txt already covers it (avoids double COGS)
         # e.g., supplier_invoice.jpg.txt + supplier_invoice.txt with same content
         if p.name.endswith(".jpg.txt") or p.name.endswith(".png.txt"):
@@ -390,7 +453,7 @@ def ingest_seller_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, 
                     h = None
             else:
                 h = None
-            file_events: List[Dict[str, Any]] = []
+            file_events: list[dict[str, Any]] = []
             det_ch = detected_channels_by_path.get(p, "unknown")
 
             if suffix in [".csv", ".tsv"] and not any(k in name_low for k in ("inventory", "stock", "review")):
@@ -441,10 +504,8 @@ def ingest_seller_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, 
                         if sidecar.exists():
                             file_events = parse_supplier_image(sidecar)
                             # Mark sidecar as seen to avoid double when loop reaches it
-                            try:
+                            with contextlib.suppress(Exception):
                                 seen_content_hashes.add(hashlib.md5(sidecar.read_bytes()).hexdigest())
-                            except Exception:
-                                pass
                         else:
                             file_events = []
                     else:
@@ -462,10 +523,8 @@ def ingest_seller_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, 
                     seen_content_hashes.add(h)
                 # Also hash supplier image content for dedup
                 if suffix in [".jpg", ".jpeg", ".png"] and file_events:
-                    try:
+                    with contextlib.suppress(Exception):
                         seen_content_hashes.add(hashlib.md5(p.read_bytes()).hexdigest())
-                    except Exception:
-                        pass
         except Exception as e:
             report["errors"].append(f"{rel}: {e}")
     report["by_source"] = dict(report["by_source"])
@@ -474,8 +533,8 @@ def ingest_seller_folder(folder: Path) -> Tuple[List[Dict[str, Any]], Dict[str, 
     return events, report
 
 def make_seller_demo_folder(base: Path, seed: int = 42) -> Path:
-    base = Path(base); base.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(seed)
+    base = Path(base)
+    base.mkdir(parents=True, exist_ok=True)
     # orders - Shopify + Etsy mix (messy headers)
     shopify = """Order Name,Created at,Lineitem name,Lineitem quantity,Lineitem price,Total,Fees,Shipping,Customer
 #1001,2024-09-10,Tote Bag Handmade,2,28.00,56.00,,4.00,Alice
@@ -523,25 +582,25 @@ Charlie: Where is my order? No tracking.
 
 # ---------- briefing — THE outstanding product ----------
 def build_seller_briefing(
-    events: List[Dict[str, Any]],
+    events: list[dict[str, Any]],
     pipeline=None,
-    now: Optional[datetime] = None,
-    persisted_catalog: Optional[Dict[str, Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
+    now: datetime | None = None,
+    persisted_catalog: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     now = now or datetime.now()
     # LLM policy: MOCK BY DEFAULT ($0). Live only if SELLER_LLM != mock + key present + budget ok.
     live_allowed = False
     try:
         try:
-            from ..core.cost_ledger import should_use_live_llm, record_cost  # type: ignore
+            from ..core.cost_ledger import record_cost, should_use_live_llm  # type: ignore
         except ImportError:
-            from omni_one.core.cost_ledger import should_use_live_llm, record_cost  # type: ignore
+            from omni_one.core.cost_ledger import record_cost, should_use_live_llm  # type: ignore
         live_allowed = bool(should_use_live_llm())
     except Exception:
         live_allowed = False
         record_cost = None  # type: ignore
     # pipeline for evidence (free)
-    if pipeline is None and MultiLayerDataPipeline and SemanticCache and ModelRouter:
+    if pipeline is None and MultiLayerDataPipeline is not None and SemanticCache is not None and ModelRouter is not None:
         if live_allowed:
             try:
                 pipeline = MultiLayerDataPipeline(model_router=ModelRouter(), cache=SemanticCache())  # type: ignore
@@ -608,9 +667,9 @@ def build_seller_briefing(
     margin = (true_profit / gmv * 100) if gmv else 0
 
     # best/worst by qty — aggregate by normalized product (fixes "Tote Bag" vs "tote bag" split)
-    product_qty_norm: Counter = Counter()
-    product_gmv_norm: Counter = Counter()
-    product_display: Dict[str, str] = {}
+    product_qty_norm: Counter[str] = Counter()
+    product_gmv_norm: dict[str, float] = defaultdict(float)
+    product_display: dict[str, str] = {}
     for e in orders:
         raw_prod = (e["metadata"].get("product") or "unknown").strip() or "unknown"
         np_ = _norm_product(raw_prod)
@@ -628,14 +687,14 @@ def build_seller_briefing(
         product_gmv_norm[np_] += g
     # Convert back to display for output
     product_qty = Counter({product_display[k]: v for k, v in product_qty_norm.items()})
-    product_gmv = Counter({product_display[k]: v for k, v in product_gmv_norm.items()})
+    product_gmv: dict[str, float] = {product_display[k]: v for k, v in product_gmv_norm.items()}
     best = product_qty.most_common(1)[0] if product_qty else ("—", 0)
     worst = product_qty.most_common()[-1] if product_qty else ("—", 0)
 
     # inventory risk (fuzzy product match, was exact case-sensitive — missed "Tote Bag" vs "tote bag")
     inv_events = [e for e in events if e["source"] == "inventory"]
     # Build normalized map: norm -> (display, qty)
-    inv_norm: Dict[str, Tuple[str, int]] = {}
+    inv_norm: dict[str, tuple[str, int]] = {}
     for e in inv_events:
         prod = str(e["metadata"].get("product", ""))
         qty = e["metadata"].get("qty_on_hand", 0)
@@ -654,7 +713,7 @@ def build_seller_briefing(
             display, on_hand = inv_norm[np_]
         else:
             # Fuzzy fallback
-            for nk, (dp, q) in inv_norm.items():
+            for _nk, (dp, q) in inv_norm.items():
                 if _product_match(prod, dp):
                     display, on_hand = dp, q
                     break
@@ -691,9 +750,7 @@ def build_seller_briefing(
         if _re2.search(r"\bwhere\b", low) and any(k in low for k in ["order", "tracking", "arrived", "package"]):
             return True
         # "bad" only with boundary + context (poor service, bad quality)
-        if _re2.search(r"\bbad\b", low) and any(k in low for k in ["service", "quality", "experience", "product"]):
-            return True
-        return False
+        return bool(_re2.search(r"\bbad\b", low) and any(k in low for k in ["service", "quality", "experience", "product"]))
     at_risk = []
     for e in dm_events + review_events:
         txt = str(e["value"])
@@ -705,7 +762,7 @@ def build_seller_briefing(
             happy.append({"text": str(e["value"])[:100], "citation": e["metadata"]["citation"]})
 
     # listing health: products with no reviews or low stock + high sales
-    alerts: List[Dict[str, Any]] = []
+    alerts: list[dict[str, Any]] = []
     if at_risk:
         alerts.append({"type":"customer_at_risk","severity":"high","message": f"{len(at_risk)} customer(s) need reply now — risk of refund/1-star","evidence":[c["citation"] for c in at_risk[:2]]})
     if risk:
@@ -718,7 +775,7 @@ def build_seller_briefing(
     if not alerts:
         alerts.append({"type":"all_clear","severity":"low","message":"No urgent risks — focus on best seller","evidence":[]})
 
-    actions: List[str] = []
+    actions: list[str] = []
     if risk:
         actions.append(f"Reorder {risk[0]['product']} now — {risk[0]['days_supply']} days left (cite {risk[0]['citation']})")
     if at_risk:
@@ -740,17 +797,24 @@ def build_seller_briefing(
 
     # chart data (free matplotlib)
     chart_b64 = None
+    data_to_chart_base64: Any = None
     try:
-        from ..core.vision import data_to_chart_base64  # type: ignore
-    except ImportError:
-        try: from omni_one.core.vision import data_to_chart_base64  # type: ignore
-        except: data_to_chart_base64 = None  # type: ignore
-    chart_data = {"labels": [k for k,_ in product_qty.most_common(6)], "values": [v for _,v in product_qty.most_common(6)]}
-    if data_to_chart_base64 and chart_data["labels"]:
-        try: chart_b64 = data_to_chart_base64(chart_data, title="Units sold (7d)")
-        except: chart_b64 = None
+        from ..core.vision import data_to_chart_base64 as _chart_fn  # type: ignore
 
-    evidence_sample = []
+        data_to_chart_base64 = _chart_fn
+    except ImportError:
+        with contextlib.suppress(Exception):
+            from omni_one.core.vision import data_to_chart_base64 as _chart_fn2  # type: ignore
+
+            data_to_chart_base64 = _chart_fn2
+    chart_data = {"labels": [k for k, _ in product_qty.most_common(6)], "values": [v for _, v in product_qty.most_common(6)]}
+    if data_to_chart_base64 is not None and chart_data["labels"]:
+        try:
+            chart_b64 = data_to_chart_base64(chart_data, title="Units sold (7d)")
+        except Exception:
+            chart_b64 = None
+
+    evidence_sample: list[Any] = []
     for r in results[:2] if 'results' in locals() else []:
         evidence_sample.extend(getattr(r,"evidence_steps", [])[:1])
 
@@ -777,13 +841,13 @@ def build_seller_briefing(
     }
 
 
-def get_cached_briefing(folder: Path, max_age_s: int = 3600) -> Optional[Dict[str, Any]]:
+def get_cached_briefing(folder: Path, max_age_s: int = 3600) -> dict[str, Any] | None:
     """Return cached briefing if folder fingerprint unchanged. $0, never raises."""
     try:
         try:
-            from ..infra.store import get_store, folder_fingerprint  # type: ignore
+            from ..infra.store import folder_fingerprint, get_store  # type: ignore
         except ImportError:
-            from omni_one.infra.store import get_store, folder_fingerprint  # type: ignore
+            from omni_one.infra.store import folder_fingerprint, get_store  # type: ignore
         fp = folder_fingerprint(Path(folder))
         store = get_store()
         cached = store.briefing_get(fp, max_age_s=max_age_s)
@@ -795,13 +859,13 @@ def get_cached_briefing(folder: Path, max_age_s: int = 3600) -> Optional[Dict[st
         return None
 
 
-def put_cached_briefing(folder: Path, briefing: Dict[str, Any]) -> None:
+def put_cached_briefing(folder: Path, briefing: dict[str, Any]) -> None:
     """Cache briefing by folder fingerprint. Never raises."""
     try:
         try:
-            from ..infra.store import get_store, folder_fingerprint  # type: ignore
+            from ..infra.store import folder_fingerprint, get_store  # type: ignore
         except ImportError:
-            from omni_one.infra.store import get_store, folder_fingerprint  # type: ignore
+            from omni_one.infra.store import folder_fingerprint, get_store  # type: ignore
         fp = folder_fingerprint(Path(folder))
         briefing.setdefault("meta", {})["folder_hash"] = fp
         get_store().briefing_put(fp, briefing)

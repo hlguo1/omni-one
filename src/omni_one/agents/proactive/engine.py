@@ -1,7 +1,9 @@
-from .sentiment import SentimentAnalyzer
-from .predictive import PredictiveAnalytics
+from typing import Any
+
 from .anomaly import AnomalyDetector
-from typing import Dict, Any, List, Optional, Tuple
+from .predictive import PredictiveAnalytics
+from .sentiment import SentimentAnalyzer
+
 try:
     from ...core.rag_engine import RAGEngine  # type: ignore
 except Exception:
@@ -19,20 +21,42 @@ except Exception:
 import logging
 
 # Import new multi-layer pipeline (absolute first, no PYTHONPATH hack needed)
+MultiLayerDataPipeline: Any = None
+ProcessingResult: Any = None
 try:
-    from ...core.data_processing_pipeline import MultiLayerDataPipeline, ProcessingResult  # type: ignore
+    from ...core.data_processing_pipeline import (
+        MultiLayerDataPipeline as _MultiLayerDataPipeline,
+    )
+    from ...core.data_processing_pipeline import (
+        ProcessingResult as _ProcessingResult,
+    )
+    MultiLayerDataPipeline = _MultiLayerDataPipeline
+    ProcessingResult = _ProcessingResult
     PIPELINE_AVAILABLE = True
 except (ImportError, ValueError):
     try:
-        from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline, ProcessingResult  # type: ignore
+        from omni_one.core.data_processing_pipeline import (  # type: ignore
+            MultiLayerDataPipeline as _MultiLayerDataPipeline,
+        )
+        from omni_one.core.data_processing_pipeline import (  # type: ignore
+            ProcessingResult as _ProcessingResult,
+        )
+        MultiLayerDataPipeline = _MultiLayerDataPipeline
+        ProcessingResult = _ProcessingResult
         PIPELINE_AVAILABLE = True
     except (ImportError, ValueError):
         try:
-            from core.data_processing_pipeline import MultiLayerDataPipeline, ProcessingResult  # type: ignore
+            from core.data_processing_pipeline import (  # type: ignore
+                MultiLayerDataPipeline as _MultiLayerDataPipeline,
+            )
+            from core.data_processing_pipeline import (  # type: ignore
+                ProcessingResult as _ProcessingResult,
+            )
+            MultiLayerDataPipeline = _MultiLayerDataPipeline
+            ProcessingResult = _ProcessingResult
             PIPELINE_AVAILABLE = True
         except ImportError:
             PIPELINE_AVAILABLE = False
-            ProcessingResult = None
 
 logger = logging.getLogger(__name__)
 
@@ -40,27 +64,27 @@ logger = logging.getLogger(__name__)
 class ProactiveEngine:
     """
     Proactive Intelligence Engine with Multi-Layered Data Processing
-    
+
     Now integrates 4-layer pipeline to handle high-velocity data efficiently:
     1. Fast Ingestion & Validation (<1ms)
     2. Statistical Anomaly Detection (<10ms)
     3. ML Feature Engineering (<100ms)
     4. LLM Synthesis (only if needed, with intelligent gating)
-    
+
     This dramatically reduces LLM calls while maintaining intelligence quality.
     """
-    
+
     def __init__(self, rag_engine: RAGEngine, model_router: ModelRouter):
         self.sentiment_analyzer = SentimentAnalyzer()
         self.predictive_analytics = PredictiveAnalytics()
         self.anomaly_detector = AnomalyDetector()
         self.rag_engine = rag_engine
         self.model_router = model_router
-        
+
         # Initialize multi-layer pipeline if available
         self.pipeline = None
         self.use_pipeline = PIPELINE_AVAILABLE
-        
+
         if self.use_pipeline:
             try:
                 self.pipeline = MultiLayerDataPipeline(
@@ -73,8 +97,8 @@ class ProactiveEngine:
                 self.use_pipeline = False
 
     # ========== LEGACY METHODS (Backward Compatible) ==========
-    
-    def analyze_client_sentiment(self, client_name: str) -> Dict[str, Any]:
+
+    def analyze_client_sentiment(self, client_name: str) -> dict[str, Any]:
         """Analyze sentiment from all client communications."""
         # Search for client-related documents
         query = f"communications with {client_name}"
@@ -98,7 +122,7 @@ class ProactiveEngine:
             'alert': sentiment_result['sentiment'] == 'negative'
         }
 
-    def predict_client_risk(self, client_data: Dict[str, Any]) -> Dict[str, Any]:
+    def predict_client_risk(self, client_data: dict[str, Any]) -> dict[str, Any]:
         """Predict churn risk and provide recommendations."""
         risk_assessment = self.predictive_analytics.predict_churn_risk(client_data)
 
@@ -121,7 +145,7 @@ class ProactiveEngine:
             'recommendations': recommendations
         }
 
-    def detect_anomalies(self, recent_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def detect_anomalies(self, recent_data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Detect anomalous patterns in recent data."""
         anomalies = self.anomaly_detector.detect_anomalies(recent_data)
 
@@ -137,7 +161,7 @@ class ProactiveEngine:
 
         return alerts
 
-    def generate_proactive_insights(self, client_name: str) -> Dict[str, Any]:
+    def generate_proactive_insights(self, client_name: str) -> dict[str, Any]:
         """Generate comprehensive proactive insights for a client."""
         sentiment = self.analyze_client_sentiment(client_name)
 
@@ -167,26 +191,26 @@ class ProactiveEngine:
             'ai_suggestions': ai_suggestions,
             'timestamp': '2024-01-01T00:00:00Z'  # Current timestamp
         }
-    
+
     # ========== MULTI-LAYER PIPELINE METHODS (NEW) ==========
-    
-    def process_data_stream(self, records: List[Dict[str, Any]], 
-                           use_pipeline: bool = True) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+
+    def process_data_stream(self, records: list[dict[str, Any]],
+                           use_pipeline: bool = True) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """
         Process a stream of records using the multi-layer pipeline.
-        
+
         This is the recommended way to handle high-velocity data!
-        
+
         Args:
             records: List of data records to process
             use_pipeline: If True, use multi-layer pipeline; if False, use legacy method
-        
+
         Returns:
             (processed_records, metrics_summary)
-        
+
         Example:
             >>> records = [
-            ...     {"timestamp": "2024-01-01T10:00:00", "source": "salesforce", 
+            ...     {"timestamp": "2024-01-01T10:00:00", "source": "salesforce",
             ...      "entity_id": "acct_123", "value": 95000},
             ...     {"timestamp": "2024-01-01T10:00:01", "source": "salesforce",
             ...      "entity_id": "acct_123", "value": 45000}  # Outlier
@@ -198,9 +222,9 @@ class ProactiveEngine:
         if not use_pipeline or not self.pipeline:
             logger.warning("Pipeline not available, using legacy processing")
             return self._process_legacy_batch(records)
-        
+
         results, pipeline_metrics = self.pipeline.process_batch(records)
-        
+
         # Extract insights and format output
         processed = []
         for result in results:
@@ -225,21 +249,21 @@ class ProactiveEngine:
                     'total': result.total_time_ms
                 }
             })
-        
+
         return processed, self.pipeline.get_metrics_summary()
-    
-    def process_real_time_event(self, event: Dict[str, Any]) -> Dict[str, Any]:
+
+    def process_real_time_event(self, event: dict[str, Any]) -> dict[str, Any]:
         """
         Process a single real-time event through the pipeline.
-        
+
         Fast path for individual record processing with full transparency.
         """
         if not self.pipeline:
             logger.warning("Pipeline not available")
             return {}
-        
+
         result = self.pipeline.process_record(event)
-        
+
         return {
             'record_id': result.record_id,
             'processing_stage': result.processing_stage.value,
@@ -253,27 +277,27 @@ class ProactiveEngine:
             'needs_user_llm': getattr(result, 'needs_user_llm', False),
             'timing_ms': result.total_time_ms
         }
-    
-    def get_pipeline_metrics(self) -> Dict[str, Any]:
+
+    def get_pipeline_metrics(self) -> dict[str, Any]:
         """Get detailed pipeline performance metrics."""
         if not self.pipeline:
             return {"status": "pipeline_not_available"}
-        
+
         return self.pipeline.get_metrics_summary()
-    
-    def set_metric_threshold(self, metric_name: str, lower: Optional[float] = None, 
-                            upper: Optional[float] = None) -> None:
+
+    def set_metric_threshold(self, metric_name: str, lower: float | None = None,
+                            upper: float | None = None) -> None:
         """
         Configure threshold-based anomaly detection for specific metrics.
-        
+
         Example:
             >>> engine.set_metric_threshold("revenue", lower=10000, upper=200000)
             >>> engine.set_metric_threshold("sentiment", lower=-1.0, upper=1.0)
         """
         if self.pipeline:
             self.pipeline.layer2.set_metric_threshold(metric_name, lower, upper)
-    
-    def _process_legacy_batch(self, records: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+
+    def _process_legacy_batch(self, records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """Legacy batch processing for backward compatibility."""
         processed = []
         for record in records:
@@ -283,7 +307,7 @@ class ProactiveEngine:
                 'processing_stage': 'legacy',
                 'llm_bypassed': False
             })
-        
+
         return processed, {
             'processing_method': 'legacy',
             'total_records': len(records),

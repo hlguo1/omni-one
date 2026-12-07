@@ -186,9 +186,6 @@ STRINGS = {
     "apology": "D\u00e9sol\u00e9 pour le {issue}.",
 }
 
-dm_reply = DM_REPLY_TEMPLATE
-review_reply = REVIEW_REPLY_TEMPLATE
-po_email = PO_EMAIL_TEMPLATE
 cover_note = COVER_NOTE_14D_TEMPLATE
 
 

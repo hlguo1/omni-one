@@ -5,14 +5,12 @@ Enterprise Infrastructure Layer - Simplified Version
 Basic enterprise infrastructure for Omni-One that works without Redis initially.
 """
 
-import time
-import threading
 import logging
-from typing import Dict, List, Any, Optional, Callable
 from datetime import datetime
+from typing import Any
 
 try:
-    from flask import Blueprint, request, jsonify  # type: ignore
+    from flask import Blueprint, jsonify, request  # type: ignore
 except ImportError:  # pragma: no cover - legacy Flask gateway, optional in minimal/FastAPI installs
     Blueprint = None  # type: ignore
     request = None  # type: ignore
@@ -34,7 +32,7 @@ class APIGateway:
         self.services[name] = {"host": host, "port": port, "status": "healthy"}
         logger.info(f"Registered service: {name}")
 
-    def route_request(self, service_name: str, path: str, method: str = "GET", data: Any = None, headers: Dict = None) -> Dict:
+    def route_request(self, service_name: str, path: str, method: str = "GET", data: Any = None, headers: dict | None = None) -> dict:
         """Route request (simplified)."""
         if service_name not in self.services:
             return {"error": "Service not found", "status_code": 404}
@@ -82,7 +80,7 @@ class MetricsCollector:
     def __init__(self):
         self.metrics = {}
 
-    def record_metric(self, name: str, value: float, tags: Dict = None):
+    def record_metric(self, name: str, value: float, tags: dict | None = None):
         """Record a metric."""
         key = f"{name}:{tags}" if tags else name
         if key not in self.metrics:
@@ -112,7 +110,7 @@ class LogAggregator:
     def __init__(self):
         pass
 
-    def log_event(self, level: str, message: str, service: str, extra: Dict = None):
+    def log_event(self, level: str, message: str, service: str, extra: dict | None = None):
         """Log an event."""
         log_entry = f"[{level}] {service}: {message}"
         if extra:
@@ -125,7 +123,7 @@ class HealthChecker:
     def __init__(self):
         pass
 
-    def get_overall_health(self) -> Dict:
+    def get_overall_health(self) -> dict:
         """Get overall system health."""
         return {
             "status": "healthy",

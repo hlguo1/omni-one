@@ -18,21 +18,23 @@ Use: hospital ops asks "which wards will overflow tomorrow?" — logic queries o
 (Patient, Bed, Admission), runs pipeline to detect anomaly, then drafts action grounded in objects.
 """
 from __future__ import annotations
-from typing import List, Dict, Any, Callable, Optional
-from datetime import datetime
-import json
 
-from .ontology import Ontology, ObjectInstance
+import builtins
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
+
+from .ontology import Ontology
 
 # Reuse pipeline for free analysis
 try:
-    from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
     from ..core.cache import SemanticCache  # type: ignore
+    from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
     from ..core.model_router import ModelRouter  # type: ignore
 except ImportError:
     try:
-        from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
         from omni_one.core.cache import SemanticCache  # type: ignore
+        from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
         from omni_one.core.model_router import ModelRouter  # type: ignore
     except ImportError:
         MultiLayerDataPipeline = None  # type: ignore
@@ -40,7 +42,7 @@ except ImportError:
         ModelRouter = None  # type: ignore
 
 
-def check_grounding(ontology: Ontology, citations: List[str]) -> Dict[str, Any]:
+def check_grounding(ontology: Ontology, citations: list[str]) -> dict[str, Any]:
     """Validate citations reference real ontology objects (anti-hallucination gate).
     Accepts 'ontology:Type:pk...', 'Type:pk', or containing 'Type:pk'. Returns score + ungrounded list.
     """
@@ -76,9 +78,9 @@ def check_grounding(ontology: Ontology, citations: List[str]) -> Dict[str, Any]:
 class FunctionRegistry:
     """Registry of ontology-grounded functions (ontology-grounded functions)."""
     def __init__(self):
-        self._fns: Dict[str, Dict[str, Any]] = {}
+        self._fns: dict[str, dict[str, Any]] = {}
 
-    def register(self, name: str, fn: Callable, description: str = "", required_inputs: Optional[List[str]] = None):
+    def register(self, name: str, fn: Callable, description: str = "", required_inputs: builtins.list[str] | None = None):
         self._fns[name] = {"fn": fn, "description": description, "required": required_inputs or []}
 
     def get(self, name: str) -> Callable:
@@ -86,7 +88,7 @@ class FunctionRegistry:
             raise KeyError(f"function {name} not registered (have {list(self._fns)})")
         return self._fns[name]["fn"]
 
-    def list(self) -> List[Dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         return [{"name": k, "description": v["description"], "required": v["required"]} for k, v in self._fns.items()]
 
 
@@ -99,14 +101,14 @@ class AIPLogic:
     Ontology-grounded logic. Ontology-grounded logic with citation checks.
     Reuses single pipeline, validates grounding, supports registry + eval.
     """
-    def __init__(self, ontology: Ontology, name: str, registry: Optional[FunctionRegistry] = None):
+    def __init__(self, ontology: Ontology, name: str, registry: FunctionRegistry | None = None):
         self.ontology = ontology
         self.name = name
         self.registry = registry or DEFAULT_REGISTRY
-        self.runs: List[Dict[str, Any]] = []
+        self.runs: list[dict[str, Any]] = []
         self._pipeline = None
         # Lazy single pipeline (was new per run — wasteful)
-        if MultiLayerDataPipeline:
+        if MultiLayerDataPipeline is not None:
             try:
                 outer = self
                 class _MockRouter(ModelRouter):  # type: ignore
@@ -116,12 +118,12 @@ class AIPLogic:
             except Exception:
                 self._pipeline = None
 
-    def run(self, fn: Callable, grounding_threshold: float = 0.5, **inputs) -> Dict[str, Any]:
+    def run(self, fn: Callable, grounding_threshold: float = 0.5, **inputs) -> dict[str, Any]:
         """fn(ontology, inputs, pipeline) -> {answer, citations, actions}. Grounding-checked."""
         result = fn(self.ontology, dict(inputs), self._pipeline)
         return self._finalize(result, grounding_threshold)
 
-    def run_registered(self, fn_name: str, grounding_threshold: float = 0.5, **inputs) -> Dict[str, Any]:
+    def run_registered(self, fn_name: str, grounding_threshold: float = 0.5, **inputs) -> dict[str, Any]:
         fn = self.registry.get(fn_name)
         # Validate required inputs early
         meta = self.registry._fns[fn_name]
@@ -130,7 +132,7 @@ class AIPLogic:
             raise ValueError(f"{fn_name} missing required inputs {missing}")
         return self.run(fn, grounding_threshold=grounding_threshold, **inputs)
 
-    def _finalize(self, result: Dict[str, Any], grounding_threshold: float) -> Dict[str, Any]:
+    def _finalize(self, result: dict[str, Any], grounding_threshold: float) -> dict[str, Any]:
         result = dict(result or {})
         result["logic"] = self.name
         result["at"] = datetime.now().isoformat()
@@ -148,7 +150,7 @@ class AIPLogic:
         self.runs.append(result)
         return result
 
-    def evaluate(self, cases: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def evaluate(self, cases: list[dict[str, Any]]) -> dict[str, Any]:
         """Eval harness for AIP: cases=[{fn, inputs, expect_contains, expect_actions}]."""
         passed, total = 0, 0
         details = []
@@ -186,12 +188,12 @@ class AIPAgent:
         self.ontology = ontology
         self.logic = logic
 
-    def scan(self, object_type: str, where: Optional[Dict[str, Any]] = None, logic_fn: Optional[Callable] = None) -> List[Dict[str, Any]]:
+    def scan(self, object_type: str, where: dict[str, Any] | None = None, logic_fn: Callable | None = None) -> list[dict[str, Any]]:
         """
         Scan objects, run logic per object, collect actions. Free, batch.
         """
         objs = self.ontology.search(object_type, where=where)
-        out: List[Dict[str, Any]] = []
+        out: list[dict[str, Any]] = []
         for obj in objs[:50]:  # cap for demo, free pagination
             if logic_fn:
                 res = self.logic.run(logic_fn, object=obj.primary_key, properties=obj.properties)
@@ -200,7 +202,7 @@ class AIPAgent:
 
 
 # --- Example logics ---
-def logic_supply_delay(ontology: Ontology, inputs: Dict[str, Any], pipeline) -> Dict[str, Any]:
+def logic_supply_delay(ontology: Ontology, inputs: dict[str, Any], pipeline) -> dict[str, Any]:
     """
     Supply-chain delay use case.
     Checks Shipments linked to Suppliers, flags delays via pipeline anomaly.
@@ -229,7 +231,7 @@ def logic_supply_delay(ontology: Ontology, inputs: Dict[str, Any], pipeline) -> 
         "evidence": f"delay_hours={delay} via pipeline",
     }
 
-def logic_hospital_overflow(ontology: Ontology, inputs: Dict[str, Any], pipeline) -> Dict[str, Any]:
+def logic_hospital_overflow(ontology: Ontology, inputs: dict[str, Any], pipeline) -> dict[str, Any]:
     ward_pk = inputs.get("ward_id") or inputs.get("object")
     ward = ontology.get("Ward", ward_pk) if ward_pk else None
     if not ward:
@@ -247,7 +249,7 @@ def logic_hospital_overflow(ontology: Ontology, inputs: Dict[str, Any], pipeline
         "actions": ["open overflow ward", "staff up"] if at_risk else [],
     }
 
-def logic_fraud_ring(ontology: Ontology, inputs: Dict[str, Any], pipeline) -> Dict[str, Any]:
+def logic_fraud_ring(ontology: Ontology, inputs: dict[str, Any], pipeline) -> dict[str, Any]:
     # Look at Transaction objects linked to same device
     tx_pk = inputs.get("transaction_id") or inputs.get("object")
     tx = ontology.get("Transaction", tx_pk) if tx_pk else None
@@ -266,7 +268,7 @@ def logic_fraud_ring(ontology: Ontology, inputs: Dict[str, Any], pipeline) -> Di
     }
 
 
-def logic_seller_stockout(ontology: Ontology, inputs: Dict[str, Any], pipeline) -> Dict[str, Any]:
+def logic_seller_stockout(ontology: Ontology, inputs: dict[str, Any], pipeline) -> dict[str, Any]:
     """Seller highlight grounded in Product ontology (used by Workshop + eval)."""
     sku = inputs.get("sku") or inputs.get("object")
     prod = ontology.get("Product", sku) if sku else None

@@ -177,7 +177,7 @@ def build_forecast_close(
             po_drafts[supplier] = draft_po_email(supplier, lines, shop)
         except Exception:
             po_drafts[supplier] = f"Subject: Reorder request — {supplier}\n\n" + "\n".join(
-                f"  - {l['product']}: {l['reorder_qty']} units" for l in lines
+                f"  - {line['product']}: {line['reorder_qty']} units" for line in lines
             )
 
     # ---- headline ----

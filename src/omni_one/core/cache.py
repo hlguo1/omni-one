@@ -7,13 +7,14 @@ Design goals (see docs/STRATEGY.md):
 - In-memory fallback when Redis unavailable (for tests / local dev)
 - Audit stats: hits, misses, hit_rate, tokens_saved — surfaced in pipeline metrics
 """
+import contextlib
 import hashlib
 import json
 import re
 import threading
 import time
 from collections import OrderedDict
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Any
 
 try:
     import redis  # type: ignore
@@ -53,7 +54,7 @@ class SemanticCache:
         self._stats = {"hits": 0, "misses": 0, "writes": 0}
         self._lock = threading.RLock()
         # In-memory LRU: key -> {"query": str, "response": dict, "ts": float}
-        self._memory: OrderedDict[str, Dict[str, Any]] = OrderedDict()
+        self._memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self.redis = None
         self._redis_available = False
         if REDIS_AVAILABLE:
@@ -74,7 +75,7 @@ class SemanticCache:
         raw = f"{query}\n{context}" if context else query
         return "omni:cache:" + hashlib.sha256(raw.encode()).hexdigest()[:32]
 
-    def _is_similar(self, query1: str, query2: str, threshold: Optional[float] = None) -> Tuple[bool, float]:
+    def _is_similar(self, query1: str, query2: str, threshold: float | None = None) -> tuple[bool, float]:
         th = threshold if threshold is not None else self.similarity_threshold
         # Try embedding cosine if available
         if self._embedder is not None:
@@ -102,7 +103,7 @@ class SemanticCache:
     # ------------------------------------------------------------------
     # Public API (backward-compatible: get(query) / set(query, response))
     # ------------------------------------------------------------------
-    def get(self, query: str, context: str = "", include_stats: bool = False) -> Optional[Dict[str, Any]]:
+    def get(self, query: str, context: str = "", include_stats: bool = False) -> dict[str, Any] | None:
         """
         Retrieve from cache. Exact hit via hash, else semantic scan of recent entries.
         Returns dict response or None. Updates hit/miss stats.
@@ -124,7 +125,7 @@ class SemanticCache:
             self._stats["misses"] += 1
         return None
 
-    def retrieve(self, query: str, k: int = 5) -> List[Any]:
+    def retrieve(self, query: str, k: int = 5) -> list[Any]:
         """
         Compatibility shim for pipeline: returns list-like docs.
         If cached response exists, returns [Doc(page_content=response_str)].
@@ -140,7 +141,7 @@ class SemanticCache:
             text = json.dumps(text)
         return [_Doc(str(text))]
 
-    def set(self, query: str, response: Dict[str, Any], context: str = "", ttl: Optional[int] = None):
+    def set(self, query: str, response: dict[str, Any], context: str = "", ttl: int | None = None):
         """Store response in cache (exact key). Also stores query for semantic search."""
         key = self._get_cache_key(query, context)
         payload = json.dumps(response) if not isinstance(response, str) else json.dumps({"response": response})
@@ -159,15 +160,13 @@ class SemanticCache:
             self._memory.clear()
             self._stats = {"hits": 0, "misses": 0, "writes": 0}
         if self._redis_available and self.redis is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self.redis.flushdb()
-            except Exception:
-                pass
 
     # ------------------------------------------------------------------
     # Stats
     # ------------------------------------------------------------------
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         with self._lock:
             total = self._stats["hits"] + self._stats["misses"]
             return {
@@ -182,7 +181,7 @@ class SemanticCache:
     # ------------------------------------------------------------------
     # Internals: exact storage
     # ------------------------------------------------------------------
-    def _get_exact(self, key: str) -> Optional[Dict[str, Any]]:
+    def _get_exact(self, key: str) -> dict[str, Any] | None:
         # Memory first (guarded)
         with self._lock:
             if key in self._memory:
@@ -204,7 +203,7 @@ class SemanticCache:
                 pass
         return None
 
-    def _put_exact(self, key: str, query: str, response: Dict[str, Any], ttl: Optional[int] = None):
+    def _put_exact(self, key: str, query: str, response: dict[str, Any], ttl: int | None = None):
         entry = {"query": query, "response": response, "ts": time.time()}
         # Memory LRU (guarded)
         with self._lock:
@@ -220,7 +219,7 @@ class SemanticCache:
             except Exception:
                 pass
 
-    def _get_similar(self, query: str, context: str = "") -> Optional[Dict[str, Any]]:
+    def _get_similar(self, query: str, context: str = "") -> dict[str, Any] | None:
         # Only scan in-memory recent entries (bounded); no Redis KEYS *.
         # Keep last 100 entries for similarity scan.
         with self._lock:

@@ -16,26 +16,33 @@ For 1000 events/sec:
 - With pipeline: ~5 LLMs calls = 2-10 seconds = feasible
 """
 
+import asyncio
+import contextlib
 import hashlib
+import json
 import logging
 import time
-import asyncio
-from typing import Dict, Any, List, Optional, Tuple, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import Enum
-import json
+from typing import TYPE_CHECKING, Any
+
 
 def _load_types():
     try:
-        from .types import EvidenceBundle as EB, EvidenceStep as ES, CostLedgerEntry as CE  # type: ignore
+        from .types import CostLedgerEntry as CE
+        from .types import EvidenceBundle as EB  # type: ignore
+        from .types import EvidenceStep as ES
         return EB, ES, CE
     except (ImportError, ValueError):
         try:
-            from omni_one.core.types import EvidenceBundle as EB, EvidenceStep as ES, CostLedgerEntry as CE  # type: ignore
+            from omni_one.core.types import CostLedgerEntry as CE
+            from omni_one.core.types import EvidenceBundle as EB  # type: ignore
+            from omni_one.core.types import EvidenceStep as ES
             return EB, ES, CE
         except (ImportError, ValueError):
-            import importlib.util as _ilu, pathlib as _pl
+            import importlib.util as _ilu
+            import pathlib as _pl
             for _p in [_pl.Path(__file__).parent / "types.py", _pl.Path(__file__).parent.parent.parent / "omni_one" / "core" / "types.py"]:
                 if _p.exists():
                     _spec = _ilu.spec_from_file_location("omni_one_core_types", _p)
@@ -45,33 +52,52 @@ def _load_types():
                     return _mod.EvidenceBundle, _mod.EvidenceStep, _mod.CostLedgerEntry  # type: ignore
             return None, None, None  # type: ignore
 
-EvidenceBundle, EvidenceStep, CostLedgerEntry = _load_types()  # type: ignore
 
 def _load_layer_modules():
     try:
-        from .layer_1_ingestion import Layer1Ingestion as L1, IngestionMetrics as IM  # type: ignore
+        from .cache import SemanticCache as SC  # type: ignore
+        from .layer_1_ingestion import IngestionMetrics as IM
+        from .layer_1_ingestion import Layer1Ingestion as L1  # type: ignore
         from .layer_2_statistical import Layer2StatisticalProcessing as L2  # type: ignore
         from .layer_3_ml_features import Layer3MLFeatures as L3  # type: ignore
         from .model_router import ModelRouter as MR  # type: ignore
-        from .cache import SemanticCache as SC  # type: ignore
         return L1, IM, L2, L3, MR, SC
     except (ImportError, ValueError):
         try:
-            from omni_one.core.layer_1_ingestion import Layer1Ingestion as L1, IngestionMetrics as IM  # type: ignore
+            from omni_one.core.cache import SemanticCache as SC  # type: ignore
+            from omni_one.core.layer_1_ingestion import IngestionMetrics as IM
+            from omni_one.core.layer_1_ingestion import Layer1Ingestion as L1  # type: ignore
             from omni_one.core.layer_2_statistical import Layer2StatisticalProcessing as L2  # type: ignore
             from omni_one.core.layer_3_ml_features import Layer3MLFeatures as L3  # type: ignore
             from omni_one.core.model_router import ModelRouter as MR  # type: ignore
-            from omni_one.core.cache import SemanticCache as SC  # type: ignore
             return L1, IM, L2, L3, MR, SC
         except (ImportError, ValueError):
-            from layer_1_ingestion import Layer1Ingestion as L1, IngestionMetrics as IM  # type: ignore
+            from cache import SemanticCache as SC  # type: ignore
+            from layer_1_ingestion import IngestionMetrics as IM
+            from layer_1_ingestion import Layer1Ingestion as L1  # type: ignore
             from layer_2_statistical import Layer2StatisticalProcessing as L2  # type: ignore
             from layer_3_ml_features import Layer3MLFeatures as L3  # type: ignore
             from model_router import ModelRouter as MR  # type: ignore
-            from cache import SemanticCache as SC  # type: ignore
             return L1, IM, L2, L3, MR, SC
 
-Layer1Ingestion, IngestionMetrics, Layer2StatisticalProcessing, Layer3MLFeatures, ModelRouter, SemanticCache = _load_layer_modules()  # type: ignore
+
+if TYPE_CHECKING:
+    from .cache import SemanticCache
+    from .layer_1_ingestion import IngestionMetrics, Layer1Ingestion
+    from .layer_2_statistical import Layer2StatisticalProcessing
+    from .layer_3_ml_features import Layer3MLFeatures
+    from .model_router import ModelRouter
+    from .types import CostLedgerEntry, EvidenceBundle, EvidenceStep
+else:
+    EvidenceBundle, EvidenceStep, CostLedgerEntry = _load_types()
+    (
+        Layer1Ingestion,
+        IngestionMetrics,
+        Layer2StatisticalProcessing,
+        Layer3MLFeatures,
+        ModelRouter,
+        SemanticCache,
+    ) = _load_layer_modules()
 
 logger = logging.getLogger(__name__)
 
@@ -88,13 +114,13 @@ class ProcessingStage(Enum):
 class ProcessingResult:
     """Complete result of multi-layer processing."""
     record_id: str
-    original_record: Dict[str, Any]
-    final_record: Dict[str, Any]
+    original_record: dict[str, Any]
+    final_record: dict[str, Any]
     processing_stage: ProcessingStage
-    layer1_result: Optional[Dict[str, Any]] = None
-    layer2_result: Optional[Dict[str, Any]] = None
-    layer3_result: Optional[Dict[str, Any]] = None
-    layer4_llm_response: Optional[str] = None
+    layer1_result: dict[str, Any] | None = None
+    layer2_result: dict[str, Any] | None = None
+    layer3_result: dict[str, Any] | None = None
+    layer4_llm_response: str | None = None
 
     # Timing
     layer1_time_ms: float = 0.0
@@ -106,19 +132,19 @@ class ProcessingResult:
     # Metrics
     llm_bypassed: bool = False
     confidence_score: float = 0.0
-    llm_decision_audit: Dict[str, Any] = field(default_factory=dict)
+    llm_decision_audit: dict[str, Any] = field(default_factory=dict)
     # New in STRATEGY.md: audit-grade evidence + cost
     evidence_bundle: Any = None  # EvidenceBundle when available, else dict
     cost_ledger: Any = None  # CostLedgerEntry when available
-    evidence_steps: List[Dict[str, Any]] = field(default_factory=list)  # flat for JSON serialization
+    evidence_steps: list[dict[str, Any]] = field(default_factory=list)  # flat for JSON serialization
     # Layer 4 user-LLM handoff: deterministic analytics always returned (Layers 1-3),
     # plus a short copy-paste prompt only when the system really cannot resolve
     # the record itself (no router / LLM error / degraded offline mode).
-    basic_analytics: Optional[Dict[str, Any]] = None
-    copy_paste_prompt: Optional[str] = None
+    basic_analytics: dict[str, Any] | None = None
+    copy_paste_prompt: str | None = None
     needs_user_llm: bool = False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         base = {
             "record_id": self.record_id,
             "processing_stage": self.processing_stage.value if hasattr(self.processing_stage, "value") else str(self.processing_stage),
@@ -136,7 +162,7 @@ class ProcessingResult:
         return base
 
 
-def _is_degraded_llm_response(text: Optional[str]) -> bool:
+def _is_degraded_llm_response(text: str | None) -> bool:
     """True when the router returned an offline/degraded placeholder, not a real synthesis."""
     if not text or not isinstance(text, str):
         return True
@@ -144,11 +170,11 @@ def _is_degraded_llm_response(text: Optional[str]) -> bool:
 
 
 def build_basic_analytics(
-    final_record: Optional[Dict[str, Any]],
-    layer2_result: Optional[Dict[str, Any]] = None,
-    layer3_result: Optional[Dict[str, Any]] = None,
+    final_record: dict[str, Any] | None,
+    layer2_result: dict[str, Any] | None = None,
+    layer3_result: dict[str, Any] | None = None,
     confidence_score: float = 0.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Deterministic summary from Layers 1-3. No LLM needed. Always safe to return."""
     final_record = final_record or {}
     layer2_result = layer2_result or {}
@@ -192,7 +218,7 @@ def build_basic_analytics(
     }
 
 
-def build_copy_paste_prompt(analytics: Dict[str, Any]) -> str:
+def build_copy_paste_prompt(analytics: dict[str, Any]) -> str:
     """Short, well-written prompt for the user to paste into any LLM.
 
     Used ONLY when Layers 1-3 + gated Layer 4 cannot resolve the record
@@ -230,20 +256,20 @@ class PipelineMetrics:
     records_resolved_at_layer2: int = 0
     records_resolved_at_layer3: int = 0
     records_requiring_llm: int = 0
-    
+
     llm_bypass_rate: float = 0.0
     avg_processing_time_ms: float = 0.0
-    
+
     # Detailed timing
     total_layer1_time_ms: float = 0.0
     total_layer2_time_ms: float = 0.0
     total_layer3_time_ms: float = 0.0
     total_layer4_time_ms: float = 0.0
-    
+
     # Anomaly statistics
     critical_anomalies_detected: int = 0
     high_anomalies_detected: int = 0
-    
+
     # Cache statistics
     cache_hits: int = 0
     cache_misses: int = 0
@@ -258,71 +284,75 @@ class IntelligentLLMGate:
     Decides whether to call LLM based on priority, severity, cache, batch context, and $ budget.
     See docs/STRATEGY.md Pillar 1: cost/latency/quality frontier.
     """
-    
-    def __init__(self, model_router: Optional[ModelRouter] = None, cache: Optional[SemanticCache] = None, per_record_budget_usd: Optional[float] = None):
+
+    def __init__(self, model_router: ModelRouter | None = None, cache: SemanticCache | None = None, per_record_budget_usd: float | None = None):
         self.model_router = model_router
         self.cache = cache
         self.per_record_budget_usd = per_record_budget_usd
-        self.llm_call_history = []  # Track LLM calls for analytics
-    
-    def should_invoke_llm(self, 
-                         record: Dict[str, Any],
+        self.llm_call_history: list[dict[str, Any]] = []  # Track LLM calls for analytics
+
+    def should_invoke_llm(self,
+                         record: dict[str, Any],
                          priority_score: float,
-                         anomaly_severity: Optional[str] = None,
-                         batch_context: Optional[Dict[str, Any]] = None,
-                         estimated_cost_usd: Optional[float] = None) -> Tuple[bool, str]:
+                         anomaly_severity: str | None = None,
+                         batch_context: dict[str, Any] | None = None,
+                         estimated_cost_usd: float | None = None) -> tuple[bool, str]:
         """
         Determine if LLM invocation is justified.
-        
+
         Args:
             record: The processed record
             priority_score: Priority score from Layer 3
             anomaly_severity: Anomaly severity from Layer 2
             batch_context: Aggregate statistics from batch (for contextual gating)
             estimated_cost_usd: Pre-estimated cost for this record's LLM call
-        
+
         Returns:
             (should_invoke, reason)
         """
         # Budget gate: if cost would exceed per-record budget, never invoke unless critical
-        if self.per_record_budget_usd is not None and estimated_cost_usd is not None:
-            if estimated_cost_usd > self.per_record_budget_usd and anomaly_severity not in ["critical"]:
-                return False, f"Budget exceeded: est ${estimated_cost_usd:.4f} > budget ${self.per_record_budget_usd:.4f}"
+        if (
+            self.per_record_budget_usd is not None
+            and estimated_cost_usd is not None
+            and estimated_cost_usd > self.per_record_budget_usd
+            and anomaly_severity not in ["critical"]
+        ):
+            return False, f"Budget exceeded: est ${estimated_cost_usd:.4f} > budget ${self.per_record_budget_usd:.4f}"
         # Critical or high priority = always invoke (unless budget hard block above)
         if priority_score > 0.6 or anomaly_severity in ["critical", "high"]:
             reason = f"High priority ({priority_score:.2f}) or critical anomaly"
             if batch_context:
                 reason += f" [batch_anomaly_rate={batch_context.get('anomaly_rate', 0):.1%}]"
             return True, reason
-        
+
         # Medium priority = check cache first
         if priority_score > 0.4:
             if self.cache and self._check_cache(record):
                 return False, "Similar record in cache"
-            
+
             # Consider batch context: if batch has low anomaly rate, reduce LLM calls
             if batch_context and batch_context.get('anomaly_rate', 0) < 0.1:
                 # Batch is mostly clean, only invoke for very high priority in this record
                 if priority_score > 0.55:
                     return True, f"Medium-high priority ({priority_score:.2f}) in low-anomaly batch"
                 return False, "Medium priority but batch is clean"
-            
+
             return True, f"Medium priority ({priority_score:.2f})"
-        
+
         # Low priority = skip LLM
         return False, "Low priority score"
-    
-    def _check_cache(self, record: Dict[str, Any]) -> bool:
+
+    def _check_cache(self, record: dict[str, Any]) -> bool:
         """Check if we have a cached response for similar record."""
         if not self.cache:
             return False
-        
+
         # Create query from record
         query = f"{record.get('source', '')} {record.get('entity_id', '')} {record.get('value', '')}"
         results = self.cache.retrieve(query, k=1)
         return len(results) > 0
-    
-    def invoke_llm(self, record: Dict[str, Any], prompt: str) -> str:
+
+    def invoke_llm(self, record: dict[str, Any], prompt: str) -> str:
         """Invoke LLM with proper routing."""
         if not self.model_router:
             raise RuntimeError("No model router configured")
@@ -335,7 +365,7 @@ class IntelligentLLMGate:
         return response
 
 
-def _build_evidence_step(layer: str, signal: str, citation: str, raw: Optional[Dict[str, Any]] = None, cost_usd: float = 0.0, latency_ms: float = 0.0):
+def _build_evidence_step(layer: str, signal: str, citation: str, raw: dict[str, Any] | None = None, cost_usd: float = 0.0, latency_ms: float = 0.0):
     """Helper to build EvidenceStep or dict if pydantic unavailable."""
     raw = raw or {}
     if EvidenceBundle is not None and EvidenceStep is not None:
@@ -345,7 +375,7 @@ def _build_evidence_step(layer: str, signal: str, citation: str, raw: Optional[D
             pass
     return {"layer": layer, "signal": signal, "citation": citation, "raw": raw, "cost_usd": cost_usd, "latency_ms": latency_ms}
 
-def _build_cost_ledger(record_id: str, prompt: Optional[str] = None, model_used: Optional[str] = None, cached: bool = False, budget_usd: Optional[float] = None, model_router: Optional[ModelRouter] = None):
+def _build_cost_ledger(record_id: str, prompt: str | None = None, model_used: str | None = None, cached: bool = False, budget_usd: float | None = None, model_router: ModelRouter | None = None):
     if CostLedgerEntry is None:
         return {"record_id": record_id, "model_used": model_used, "cached": cached, "cost_usd": 0.0, "budget_usd": budget_usd}
     try:
@@ -367,26 +397,26 @@ def _build_cost_ledger(record_id: str, prompt: Optional[str] = None, model_used:
 class MultiLayerDataPipeline:
     """
     The complete multi-layered data processing pipeline with selective propagation.
-    
+
     Key benefits:
     - Handles high-velocity data efficiently
     - Minimizes LLM calls through intelligent gating
     - Provides maximum transparency (each layer's results visible)
     - Scales to 1000s events/sec with <10ms latency (Layer 1-3)
     - Only complex cases escalate to LLM
-    
+
     NEW: Selective Propagation & Aggregate Enrichment
     - Skips expensive Layer 3 (ML features) for records with no/low anomalies
     - Injects batch context (anomaly rate, statistics) for adaptive routing
     - Batch-aware LLM gating reduces unnecessary LLM invocations
-    
+
     Usage:
         - process_record(): Process single record (backward compatible)
         - process_batch(): Process multiple records (original behavior)
         - process_batch_optimized(enable_selective_propagation=True): Optimized batch processing
     """
-    
-    def __init__(self, model_router: Optional[ModelRouter] = None, cache: Optional[SemanticCache] = None, per_record_budget_usd: Optional[float] = None):
+
+    def __init__(self, model_router: ModelRouter | None = None, cache: SemanticCache | None = None, per_record_budget_usd: float | None = None):
         import threading
         self.layer1 = Layer1Ingestion()
         self.layer2 = Layer2StatisticalProcessing()
@@ -401,26 +431,19 @@ class MultiLayerDataPipeline:
 
     def reset(self):
         """Reset pipeline state for fresh streams/tests (clears windows, dedup, metrics)."""
-        try:
+        with contextlib.suppress(Exception):
             self.layer1.reset()
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             self.layer2.reset()
-        except Exception:
-            pass
         with self._metrics_lock:
             self.metrics = PipelineMetrics()
 
-    def _generate_record_id(self, record: Dict[str, Any]) -> str:
+    def _generate_record_id(self, record: dict[str, Any]) -> str:
         """Generate stable unique ID for tracking (isoformat for datetime)."""
         entity_id = str(record.get("entity_id", "unknown"))
         ts = record.get("timestamp", "")
         try:
-            if isinstance(ts, datetime):
-                ts = ts.isoformat()
-            else:
-                ts = str(ts)
+            ts = ts.isoformat() if isinstance(ts, datetime) else str(ts)
         except Exception:
             ts = str(ts)
         # Truncate long timestamps, keep deterministic
@@ -430,13 +453,13 @@ class MultiLayerDataPipeline:
                                   decision: str,
                                   llm_bypassed: bool,
                                   priority_score: float = 0.0,
-                                  anomaly_severity: Optional[str] = None,
-                                  batch_context: Optional[Dict[str, Any]] = None,
+                                  anomaly_severity: str | None = None,
+                                  batch_context: dict[str, Any] | None = None,
                                   gate_reason: str = "",
                                   layer3_skipped: bool = False,
-                                  skip_reason: Optional[str] = None,
+                                  skip_reason: str | None = None,
                                   cache_status: str = "not_checked",
-                                  prompt: Optional[str] = None) -> Dict[str, Any]:
+                                  prompt: str | None = None) -> dict[str, Any]:
         """Create a structured audit trail for LLM routing decisions."""
         audit = {
             "decision": decision,
@@ -468,11 +491,9 @@ class MultiLayerDataPipeline:
         """Best-effort cache store after LLM miss (was missing — hit_rate always 0)."""
         if not self.cache or not prompt or not response:
             return
-        try:
+        with contextlib.suppress(Exception):
             # Store as dict with response key for retrieve() compat
             self.cache.set(prompt, {"response": response})
-        except Exception:
-            pass
 
     def attach_user_llm_handoff(
         self,
@@ -525,9 +546,9 @@ class MultiLayerDataPipeline:
     def _finalize_evidence(
         self,
         result: ProcessingResult,
-        record: Dict[str, Any],
+        record: dict[str, Any],
         record_id: str,
-        full_prompt: Optional[str] = None,
+        full_prompt: str | None = None,
     ):
         """Shared evidence + cost builder for process_record and optimized path. Robust, never throws."""
         try:
@@ -601,10 +622,8 @@ class MultiLayerDataPipeline:
             except Exception:
                 pass
             # Layers 1-3 analytics are always returned, even when Layer 4 is bypassed.
-            try:
+            with contextlib.suppress(Exception):
                 self.ensure_basic_analytics(result)
-            except Exception:
-                pass
         except Exception as e:
             logger.warning(f"Evidence bundle build failed: {e}")
             result.evidence_steps = []
@@ -634,10 +653,10 @@ class MultiLayerDataPipeline:
             )
             self.metrics.llm_bypass_rate = (resolved / total * 100)
 
-    def process_record(self, record: Dict[str, Any]) -> ProcessingResult:
+    def process_record(self, record: dict[str, Any]) -> ProcessingResult:
         """
         Process a single record through all layers.
-        
+
         Returns:
             Complete processing result with all layer outputs
         """
@@ -649,26 +668,23 @@ class MultiLayerDataPipeline:
             final_record=record,
             processing_stage=ProcessingStage.INGESTION_ERROR  # Default, will be updated
         )
-        
+
         # LAYER 1: Fast Ingestion & Validation (+ dedup, was missing in pipeline path)
         start_layer1 = time.time()
+        layer1_errors: list[Any]
         try:
             normalized, layer1_errors = self.layer1.normalize_record(record)
         except Exception as e:
-            from layer_1_ingestion import ValidationError as _VE  # type: ignore
-            try:
-                from .layer_1_ingestion import ValidationError as _VE  # type: ignore
-            except Exception:
-                pass
-            layer1_errors = [{"code": "EXCEPTION", "message": str(e)}]  # type: ignore
-            normalized = None  # type: ignore
+            layer1_errors = [{"code": "EXCEPTION", "message": str(e)}]
+            normalized = None
         result.layer1_time_ms = (time.time() - start_layer1) * 1000
 
-        if layer1_errors:
+        if layer1_errors or normalized is None:
             result.processing_stage = ProcessingStage.INGESTION_ERROR
             # Serialize ValidationError dataclasses safely
+            errs: list[Any] | str
             try:
-                errs = [e.__dict__ if hasattr(e, "__dict__") else str(e) for e in layer1_errors]  # type: ignore
+                errs = [e.__dict__ if hasattr(e, "__dict__") else str(e) for e in layer1_errors]
             except Exception:
                 errs = str(layer1_errors)
             result.layer1_result = {"errors": errs}
@@ -687,7 +703,7 @@ class MultiLayerDataPipeline:
 
         # Dedup check (pipeline previously bypassed DuplicateDetector)
         try:
-            if self.layer1.duplicate_detector.is_duplicate(normalized):  # type: ignore
+            if self.layer1.duplicate_detector.is_duplicate(normalized):
                 result.processing_stage = ProcessingStage.INGESTION_ERROR
                 result.layer1_result = {"valid": True, "duplicate": True}
                 result.final_record = normalized
@@ -713,11 +729,10 @@ class MultiLayerDataPipeline:
         # LAYER 2: Statistical Anomaly Detection
         start_layer2 = time.time()
         try:
-            enriched_l2, anomalies = self.layer2.process_record(normalized)
+            enriched_l2, _ = self.layer2.process_record(normalized)
         except Exception as e:
             logger.warning(f"Layer2 failed: {e}")
-            enriched_l2, anomalies = normalized, []
-            enriched_l2 = dict(enriched_l2) if isinstance(enriched_l2, dict) else normalized
+            enriched_l2 = dict(normalized) if isinstance(normalized, dict) else normalized
             enriched_l2["_layer2_results"] = {"anomaly_detected": False, "anomalies": [], "requires_llm": False, "error": str(e)}
         result.layer2_time_ms = (time.time() - start_layer2) * 1000
         result.final_record = enriched_l2
@@ -770,7 +785,7 @@ class MultiLayerDataPipeline:
         except Exception:
             anomaly_severity = None
 
-        full_prompt: Optional[str] = None
+        full_prompt: str | None = None
         if not requires_llm:
             # Distinguish STATISTICAL (anomaly but no LLM) vs ML_FEATURE for accurate bypass metrics
             if result.layer2_result.get("anomaly_detected"):
@@ -903,17 +918,17 @@ class MultiLayerDataPipeline:
                     layer3_skipped=False,
                     cache_status="not_checked"
                 )
-        
+
         # --- Evidence + cost (shared helper, uses full prompt for accurate cost) ---
         self._finalize_evidence(result, record, record_id, full_prompt=full_prompt)
         self._update_timing_and_bypass(result, start_total)
 
         return result
-    
-    def _generate_synthesis_prompt(self, record: Dict[str, Any], layer3_results: Dict[str, Any]) -> str:
+
+    def _generate_synthesis_prompt(self, record: dict[str, Any], layer3_results: dict[str, Any]) -> str:
         """Generate synthesis prompt for LLM based on enriched record."""
         predictions = layer3_results.get("predictions", {})
-        
+
         prompt = f"""Analyze this business intelligence record and provide insights:
 
 Entity: {record.get('entity_id', 'N/A')}
@@ -921,26 +936,26 @@ Source: {record.get('source', 'N/A')}
 Value: {record.get('value', 'N/A')}
 Priority: {predictions.get('priority', {}).get('value', 'unknown')}
 """
-        
+
         if "sentiment" in predictions:
             prompt += f"Sentiment: {predictions['sentiment']['value']}\n"
-        
+
         if "churn_risk" in predictions:
             prompt += f"Churn Risk: {predictions['churn_risk']['value']} ({predictions['churn_risk']['score']:.2%})\n"
-        
+
         if record.get("_layer2_results", {}).get("anomaly_detected"):
             prompt += "Anomalies detected:\n"
             for anom in record.get("_layer2_results", {}).get("anomalies", []):
                 prompt += f"- {anom['type']}: {anom['explanation']}\n"
-        
+
         prompt += "\nProvide 2-3 actionable insights or recommendations based on this data."
-        
+
         return prompt
-    
-    def process_batch(self, records: List[Dict[str, Any]]) -> Tuple[List[ProcessingResult], PipelineMetrics]:
+
+    def process_batch(self, records: list[dict[str, Any]]) -> tuple[list[ProcessingResult], PipelineMetrics]:
         """
         Process batch of records through entire pipeline.
-        
+
         Returns:
             (results_list, metrics)
         """
@@ -948,50 +963,52 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
         for record in records:
             result = self.process_record(record)
             results.append(result)
-        
+
         return results, self.metrics
-    
-    def process_batch_optimized(self, records: List[Dict[str, Any]], 
-                               enable_selective_propagation: bool = True) -> Tuple[List[ProcessingResult], PipelineMetrics]:
+
+    def process_batch_optimized(self, records: list[dict[str, Any]],
+                               enable_selective_propagation: bool = True) -> tuple[list[ProcessingResult], PipelineMetrics]:
         """
         Process batch with selective propagation and aggregate enrichment.
-        
+
         Optimizations:
         1. Selective Propagation: Skip Layer 3 (expensive ML) for low-severity records
         2. Aggregate Enrichment: Inject batch context to later layers
         3. Adaptive Routing: Route records based on batch characteristics
-        
+
         Args:
             records: List of records to process
             enable_selective_propagation: Enable layer skipping optimization
-        
+
         Returns:
             (results_list, metrics)
         """
         if not records:
             return [], self.metrics
 
-        results: List[ProcessingResult] = []
-        layer2_outputs: List[Tuple] = []
+        results: list[ProcessingResult] = []
+        layer2_outputs: list[tuple] = []
 
         # Phase 1: Layer 1 & Layer 2 on all records (with timing, dedup, counters)
         for record in records:
             rec_start = time.time()
             record_id = self._generate_record_id(record)
             # Layer 1: Ingestion
+            layer1_errors: list[Any]
             try:
                 normalized, layer1_errors = self.layer1.normalize_record(record)
             except Exception as e:
-                normalized, layer1_errors = None, [{"code": "EXCEPTION", "message": str(e)}]  # type: ignore
-            if layer1_errors:
+                normalized, layer1_errors = None, [{"code": "EXCEPTION", "message": str(e)}]
+            if layer1_errors or normalized is None:
+                errs: list[Any] | str
                 try:
-                    errs = [e.__dict__ if hasattr(e, "__dict__") else str(e) for e in layer1_errors]  # type: ignore
+                    errs = [e.__dict__ if hasattr(e, "__dict__") else str(e) for e in layer1_errors]
                 except Exception:
                     errs = str(layer1_errors)
                 result = ProcessingResult(
                     record_id=record_id,
                     original_record=record,
-                    final_record=normalized if isinstance(normalized, dict) else record,  # type: ignore
+                    final_record=normalized if isinstance(normalized, dict) else record,
                     processing_stage=ProcessingStage.INGESTION_ERROR,
                     layer1_result={"errors": errs},
                     layer1_time_ms=(time.time() - rec_start) * 1000,
@@ -1012,7 +1029,7 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
 
             # Dedup (was missing in optimized path)
             try:
-                if self.layer1.duplicate_detector.is_duplicate(normalized):  # type: ignore
+                if self.layer1.duplicate_detector.is_duplicate(normalized):
                     result = ProcessingResult(
                         record_id=record_id,
                         original_record=record,
@@ -1058,7 +1075,7 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
         batch_context = self._compute_batch_context([(r, n, e, a) for (r, n, e, a, _, _) in layer2_outputs])
 
         # Phase 2: Selective propagation to Layer 3 (with evidence parity)
-        for record, normalized, enriched_l2, anomalies, rec_start, l2_time in layer2_outputs:
+        for record, _normalized, enriched_l2, _anomalies, rec_start, l2_time in layer2_outputs:
             layer2_result = enriched_l2.get("_layer2_results", {}) if isinstance(enriched_l2, dict) else {}
             try:
                 severities = [a.get("severity") for a in (layer2_result.get("anomalies", []) or []) if isinstance(a, dict)]
@@ -1081,7 +1098,7 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
 
             # Process Layer 3 if needed (timed)
             l3_start = time.time()
-            full_prompt: Optional[str] = None
+            full_prompt: str | None = None
             if not skip_layer3:
                 try:
                     enriched_l2["_batch_context"] = batch_context
@@ -1093,10 +1110,8 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
                 l3_time = (time.time() - l3_start) * 1000
             else:
                 final_record = enriched_l2
-                try:
+                with contextlib.suppress(Exception):
                     final_record["_batch_context"] = batch_context
-                except Exception:
-                    pass
                 final_record["_layer3_results"] = {
                     "predictions": {
                         "priority": {
@@ -1137,10 +1152,8 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
                 confidence_score=conf,
             )
             # Approximate layer1 time as small (already validated); total measured from rec_start
-            try:
+            with contextlib.suppress(Exception):
                 result.layer1_time_ms = 0.1
-            except Exception:
-                pass
 
             if skip_layer3:
                 result.processing_stage = ProcessingStage.ML_FEATURE
@@ -1237,7 +1250,6 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
                         cache_status = "error"
                         result.processing_stage = ProcessingStage.LLM_REQUIRED
                         self.attach_user_llm_handoff(result, f"llm_error:{e}")
-                        self.attach_user_llm_handoff(result, f"llm_error:{e}")
                     result.llm_decision_audit = self._build_llm_decision_audit(
                         decision="invoked", llm_bypassed=False,
                         priority_score=priority_score, anomaly_severity=anomaly_severity,
@@ -1266,27 +1278,27 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
             results.append(result)
 
         return results, self.metrics
-    
-    def _compute_batch_context(self, layer2_outputs: List[Tuple]) -> Dict[str, Any]:
+
+    def _compute_batch_context(self, layer2_outputs: list[tuple]) -> dict[str, Any]:
         """
         Compute aggregate statistics from batch for enrichment.
-        
+
         Args:
             layer2_outputs: List of (record, normalized, enriched_l2, anomalies) tuples
-        
+
         Returns:
             batch_context dict with aggregate statistics
         """
         total = len(layer2_outputs)
         if total == 0:
             return {}
-        
+
         anomaly_count = 0
         critical_count = 0
         high_count = 0
-        anomaly_types = {}
-        
-        for _, _, enriched_l2, anomalies in layer2_outputs:
+        anomaly_types: dict[str, int] = {}
+
+        for _, _, enriched_l2, _anomalies in layer2_outputs:
             layer2_result = enriched_l2.get("_layer2_results", {})
             if layer2_result.get("anomaly_detected"):
                 anomaly_count += 1
@@ -1296,10 +1308,10 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
                         critical_count += 1
                     elif severity == "high":
                         high_count += 1
-                    
+
                     anom_type = anom.get("type", "unknown")
                     anomaly_types[anom_type] = anomaly_types.get(anom_type, 0) + 1
-        
+
         return {
             "batch_size": total,
             "anomaly_count": anomaly_count,
@@ -1310,26 +1322,26 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
             "clean_rate": 1.0 - (anomaly_count / total),
             "timestamp": datetime.now().isoformat()
         }
-    
-    async def process_batch_async(self, 
-                                  records: List[Dict[str, Any]],
-                                  max_concurrent: int = 5) -> Tuple[List[ProcessingResult], PipelineMetrics]:
+
+    async def process_batch_async(self,
+                                  records: list[dict[str, Any]],
+                                  max_concurrent: int = 5) -> tuple[list[ProcessingResult], PipelineMetrics]:
         """
         Process batch asynchronously with concurrency limit.
         Useful for high-volume scenarios.
         """
         semaphore = asyncio.Semaphore(max_concurrent)
-        
+
         async def bounded_process(record):
             async with semaphore:
                 return self.process_record(record)
-        
+
         tasks = [bounded_process(r) for r in records]
         results = await asyncio.gather(*tasks)
-        
+
         return results, self.metrics
-    
-    def get_metrics_summary(self) -> Dict[str, Any]:
+
+    def get_metrics_summary(self) -> dict[str, Any]:
         """Get human-readable metrics summary (now with cost & evidence)."""
         return {
             "total_records": self.metrics.total_records_processed,
@@ -1370,18 +1382,18 @@ Priority: {predictions.get('priority', {}).get('value', 'unknown')}
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    
+
     from datetime import datetime
-    
+
     # Initialize pipeline (without LLM for demo)
     pipeline = MultiLayerDataPipeline()
-    
+
     # Create test records simulating high-velocity stream
     print("=" * 60)
     print("MULTI-LAYER DATA PROCESSING PIPELINE DEMO")
     print("=" * 60)
-    
-    test_records = [
+
+    test_records: list[dict[str, Any]] = [
         {
             "timestamp": datetime.now().isoformat(),
             "source": "salesforce",
@@ -1412,14 +1424,14 @@ if __name__ == "__main__":
             "metadata": {"type": "MRR", "currency": "USD"}
         },
     ]
-    
+
     # Process batch
     results, metrics = pipeline.process_batch(test_records)
-    
+
     print("\n" + "=" * 60)
     print("PROCESSING RESULTS")
     print("=" * 60)
-    
+
     for i, result in enumerate(results):
         print(f"\n[Record {i+1}]")
         print(f"  Entity: {result.original_record.get('entity_id')}")
@@ -1427,12 +1439,12 @@ if __name__ == "__main__":
         print(f" LLM Bypassed: {result.llm_bypassed}")
         print(f"  Total Time: {result.total_time_ms:.2f}ms")
         print(f"  Confidence: {result.confidence_score:.2f}")
-        
+
         if result.layer3_result and "predictions" in result.layer3_result:
             preds = result.layer3_result["predictions"]
             if "priority" in preds:
                 print(f"  Priority: {preds['priority'].get('value')}")
-    
+
     print("\n" + "=" * 60)
     print("PIPELINE METRICS SUMMARY")
     print("=" * 60)

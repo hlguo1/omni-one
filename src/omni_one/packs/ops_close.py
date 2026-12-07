@@ -61,8 +61,7 @@ import json
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
-
+from typing import Any
 
 # --- constants ---
 
@@ -125,8 +124,8 @@ def _evid_str(evidence: Any) -> str:
         return str(evidence)[:200]
 
 
-def _ensure_briefing(events: List[Dict[str, Any]],
-                     briefing: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def _ensure_briefing(events: list[dict[str, Any]],
+                     briefing: dict[str, Any] | None) -> dict[str, Any]:
     """Build the seller briefing unless the caller supplied one (DI seam)."""
     if briefing is not None:
         return briefing
@@ -134,8 +133,8 @@ def _ensure_briefing(events: List[Dict[str, Any]],
     return build_seller_briefing(events or [])
 
 
-def _ensure_scen(events: List[Dict[str, Any]],
-                 scen: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def _ensure_scen(events: list[dict[str, Any]],
+                 scen: dict[str, Any] | None) -> dict[str, Any]:
     """Run the 12-scenario library unless the caller supplied it (DI seam)."""
     if scen is not None:
         return scen
@@ -145,8 +144,8 @@ def _ensure_scen(events: List[Dict[str, Any]],
 
 # --- foundry stage: version products (+ join when the engine allows) ---
 
-def _product_rows(briefing: Dict[str, Any],
-                  scen: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _product_rows(briefing: dict[str, Any],
+                  scen: dict[str, Any]) -> list[dict[str, Any]]:
     """Pure-data product rows shared by the foundry + ontology stages.
 
     1. briefing ``chart.data.labels`` (top 6 sellers),
@@ -159,7 +158,7 @@ def _product_rows(briefing: Dict[str, Any],
         key = str(r.get("product", "")).strip().lower()
         risk_by_norm[key] = r
 
-    names: List[str] = []
+    names: list[str] = []
     seen_norm = set()
 
     def _add(name: Any) -> None:
@@ -181,7 +180,7 @@ def _product_rows(briefing: Dict[str, Any],
             _add(d.get("product"))
 
     best = ((briefing.get("kpis", {}) or {}).get("best_seller", {}) or {})
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     taken: set = set()
     for name in sorted(names)[: max(MAX_PRODUCTS, len(names))]:
         r = risk_by_norm.get(name.strip().lower(), {})
@@ -203,11 +202,11 @@ def _product_rows(briefing: Dict[str, Any],
     return rows
 
 
-def _order_rows(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _order_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Pure-data order rows (capped, sorted by entity id for determinism)."""
     orders = [e for e in (events or []) if e.get("source") == "orders"]
     orders = sorted(orders, key=lambda e: str(e.get("entity_id", "")))
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for i, e in enumerate(orders[:MAX_ORDERS]):
         md = e.get("metadata", {}) or {}
         try:
@@ -227,10 +226,10 @@ def _order_rows(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return rows
 
 
-def _run_foundry_stage(events: List[Dict[str, Any]],
-                       briefing: Dict[str, Any],
-                       scen: Dict[str, Any],
-                       namespace: str) -> Dict[str, Any]:
+def _run_foundry_stage(events: list[dict[str, Any]],
+                       briefing: dict[str, Any],
+                       scen: dict[str, Any],
+                       namespace: str) -> dict[str, Any]:
     """Version product/order datasets; SQL-join when DuckDB is present.
 
     Returns ``status == "ok"`` (versions + join row count) OR a recorded
@@ -239,7 +238,7 @@ def _run_foundry_stage(events: List[Dict[str, Any]],
     """
     products = _product_rows(briefing, scen)
     orders = _order_rows(events)
-    stage: Dict[str, Any] = {
+    stage: dict[str, Any] = {
         "namespace": namespace,
         "status": "ok",
         "products_rows": len(products),
@@ -271,8 +270,9 @@ def _run_foundry_stage(events: List[Dict[str, Any]],
             stage["orders_version"] = ods.write(orders, lineage=lineage)
         # Join products x orders on normalized name when possible.
         try:
-            from omni_one.engine.foundry import sql_join
             import pandas as _pd
+
+            from omni_one.engine.foundry import sql_join
             pdf = _pd.DataFrame(products) if products else _pd.DataFrame([{"sku": "NONE", "name": "none", "on_hand": 0, "sold_7d": 0}])
             odf = _pd.DataFrame(orders) if orders else _pd.DataFrame([{"order_id": "NONE", "product": "none", "qty": 0, "gmv": 0.0}])
             joined = sql_join(
@@ -300,7 +300,9 @@ def _define_ops_ontology(onto: Any) -> None:
     emit, so propose -> approve -> resolve works for any queued decision.
     """
     from omni_one.engine.ontology import (
-        ActionDef, ObjectTypeDef, PropertyDef,
+        ActionDef,
+        ObjectTypeDef,
+        PropertyDef,
     )
 
     onto.define_object_type(ObjectTypeDef(
@@ -348,7 +350,7 @@ def _define_ops_ontology(onto: Any) -> None:
         pass  # links are enrichment; the twin works without them.
 
     # One action per scenario proposed_action name (all lead-approved).
-    _actions: List[Tuple[str, str, str, str]] = [
+    _actions: list[tuple[str, str, str, str]] = [
         ("reorderProduct", "Reorder product", "Product", "REORDERED"),
         ("markDownProduct", "Mark down product", "Product", "CLEARANCE"),
         ("reviewPricing", "Review pricing", "Product", "REVIEWED"),
@@ -375,7 +377,7 @@ def _define_ops_ontology(onto: Any) -> None:
             continue
 
 
-def _resolve_product_pk(onto: Any, product_name: str) -> Optional[str]:
+def _resolve_product_pk(onto: Any, product_name: str) -> str | None:
     """Best-effort Product pk for an order/supplier line (exact, then fuzzy)."""
     try:
         objs = onto.objects.get("Product", {}) or {}
@@ -404,10 +406,10 @@ def _resolve_product_pk(onto: Any, product_name: str) -> Optional[str]:
 
 
 def _seed_ops_ontology(onto: Any,
-                       events: List[Dict[str, Any]],
-                       briefing: Dict[str, Any],
-                       scen: Dict[str, Any],
-                       namespace: str) -> Dict[str, Any]:
+                       events: list[dict[str, Any]],
+                       briefing: dict[str, Any],
+                       scen: dict[str, Any],
+                       namespace: str) -> dict[str, Any]:
     """Seed Product/Order/Shipment objects from briefing + supplier lines.
 
     Products: chart labels + scenario product fields (shares
@@ -498,7 +500,7 @@ def _seed_ops_ontology(onto: Any,
     except Exception:
         pass
 
-    refs: List[str] = []
+    refs: list[str] = []
     try:
         for t, mp in (onto.objects or {}).items():
             for pk in mp:
@@ -513,9 +515,9 @@ def _seed_ops_ontology(onto: Any,
 # --- workshop stage: queue FROM ontology (grounded, idempotent) ---
 
 def _build_workshop_queue(onto: Any,
-                          briefing: Dict[str, Any],
-                          scen: Dict[str, Any],
-                          namespace: str) -> Tuple[Any, List[Any], str]:
+                          briefing: dict[str, Any],
+                          scen: dict[str, Any],
+                          namespace: str) -> tuple[Any, list[Any], str]:
     """Build the Workshop queue via scenarios (stable IDs), with fallback.
 
     Primary: ``scenarios_to_workshop`` — scenario ``id`` values (md5 of
@@ -538,7 +540,7 @@ def _build_workshop_queue(onto: Any,
     return app, list(made or []), via
 
 
-def _decision_to_dict(d: Any) -> Dict[str, Any]:
+def _decision_to_dict(d: Any) -> dict[str, Any]:
     """Serialize one Workshop Decision (JSON-safe, phantom-checkable)."""
     try:
         dd = d.to_dict() if hasattr(d, "to_dict") else dict(d)
@@ -560,7 +562,7 @@ def _decision_to_dict(d: Any) -> Dict[str, Any]:
 
 # --- aip stage: grounded run on first SKU + evaluate() harness ---
 
-def _run_aip_stage(onto: Any, namespace: str) -> Dict[str, Any]:
+def _run_aip_stage(onto: Any, namespace: str) -> dict[str, Any]:
     """Run ``seller_stockout`` on the first SKU + the eval harness.
 
     The eval case asserts the answer contains the SKU and requires
@@ -621,14 +623,16 @@ def _run_aip_stage(onto: Any, namespace: str) -> Dict[str, Any]:
 # --- governance stage: hash-chained audit of workshop + ontology ---
 
 def _run_governance_stage(app: Any, onto: Any,
-                          namespace: str) -> Tuple[Any, Dict[str, Any]]:
+                          namespace: str) -> tuple[Any, dict[str, Any]]:
     """Ingest workshop decisions + ontology edits; verify the chain.
 
     Returns ``(audit_log, audit_summary)``; the summary is JSON-safe:
     ``{"head", "verified", "by_kind", "total", "verify"}``.
     """
     from omni_one.engine.governance import (
-        AuditLog, ingest_ontology_edits, ingest_workshop,
+        AuditLog,
+        ingest_ontology_edits,
+        ingest_workshop,
     )
     audit = AuditLog(f"{namespace}-audit")
     n_workshop = 0
@@ -681,8 +685,8 @@ def _build_headline(namespace: str, total: int, n_open: int, n_resolved: int,
     )
 
 
-def _build_do_today(decisions: List[Dict[str, Any]],
-                    pass_rate: float) -> List[str]:
+def _build_do_today(decisions: list[dict[str, Any]],
+                    pass_rate: float) -> list[str]:
     """Exactly three operator steps: approve X, assign Y, re-run eval."""
     if not decisions:
         return [
@@ -707,10 +711,10 @@ def _build_do_today(decisions: List[Dict[str, Any]],
 
 # --- main entry: the flagship loop ---
 
-def build_ops_close(events: List[Dict[str, Any]],
-                    briefing: Optional[Dict[str, Any]] = None,
-                    scen: Optional[Dict[str, Any]] = None,
-                    namespace: str = DEFAULT_NAMESPACE) -> Dict[str, Any]:
+def build_ops_close(events: list[dict[str, Any]],
+                    briefing: dict[str, Any] | None = None,
+                    scen: dict[str, Any] | None = None,
+                    namespace: str = DEFAULT_NAMESPACE) -> dict[str, Any]:
     """Run foundry -> ontology -> scenarios -> workshop -> aip -> governance.
 
     Args:
@@ -829,7 +833,7 @@ def build_ops_close(events: List[Dict[str, Any]],
 
 # --- csv + bundle writers (the artifacts the operator files) ---
 
-def decisions_to_csv(close: Dict[str, Any]) -> str:
+def decisions_to_csv(close: dict[str, Any]) -> str:
     """Render ``close["decisions"]`` as CSV (stable columns, csv-parseable)."""
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=DECISION_CSV_COLUMNS,
@@ -850,7 +854,7 @@ def decisions_to_csv(close: Dict[str, Any]) -> str:
     return buf.getvalue()
 
 
-def audit_to_jsonable(close: Dict[str, Any]) -> Dict[str, Any]:
+def audit_to_jsonable(close: dict[str, Any]) -> dict[str, Any]:
     """Copy of the audit stats + head (what audit.json contains)."""
     audit = (close or {}).get("audit", {}) or {}
     return {
@@ -865,8 +869,8 @@ def audit_to_jsonable(close: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def write_close_bundle(close: Dict[str, Any],
-                       out_dir: str | Path) -> Dict[str, str]:
+def write_close_bundle(close: dict[str, Any],
+                       out_dir: str | Path) -> dict[str, str]:
     """Write close.json + decisions.csv + audit.json. Returns str paths.
 
     The operator's morning file-set: ``close.json`` (full close),
@@ -875,7 +879,7 @@ def write_close_bundle(close: Dict[str, Any],
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    paths: Dict[str, str] = {}
+    paths: dict[str, str] = {}
 
     close_path = out / "close.json"
     close_path.write_text(json.dumps(close, indent=2, default=str),

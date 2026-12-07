@@ -6,7 +6,7 @@
   <title>Omni-One — Verifiable Autonomous Close OS · Showcase &amp; Living Documentation</title>
   <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive showcase, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, and full living documentation for Omni-One v2.1.">
   <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS">
-  <meta property="og:description" content="42,633 lines of deterministic financial engineering, 1,612 passing tests, 12 close engines, 24 MCP v2.1 tools, and offline RFC-6962 cryptographic receipts.">
+  <meta property="og:description" content="42.6k LOC across 119 typed modules, 1,612+ passing tests, 0 Ruff · 0 Mypy errors, 12 close engines, 24 MCP v2.1 tools, and offline RFC-6962 cryptographic receipts.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,28 +86,85 @@
           </div>
         </div>
 
-        <figure class="hero-plate">
-          <div class="plate-frame">
-            <div class="plate-image-wrap">
-              <img src="./assets/hero-vault.jpg" alt="Sculptural ledger waterfall carved in honed alabaster stone, brushed brass calipers, and deep forest-emerald precision blocks on sunlit linen" width="1200" height="896">
+        <section class="workbench" aria-label="Live Interactive Close Workbench">
+          <div class="workbench-chrome">
+            <div class="wb-chrome-left">
+              <span class="wb-live-dot" aria-hidden="true"></span>
+              <span class="wb-chrome-title">Live Close Workbench</span>
+              <span class="wb-chrome-sep" aria-hidden="true">·</span>
+              <span class="wb-chrome-meta">vcp-1.0 · deterministic</span>
             </div>
-            <figcaption class="plate-caption">
-              <span id="spPlateCaption"><strong>Plate 01</strong> · Golden Demo (seed 42 · 8 orders · 42 claims)</span>
-              <span>[file:line] cited</span>
-            </figcaption>
+            <div class="wb-chrome-right">
+              <span id="wbLatencyPill" class="wb-latency-pill tabular">184ms</span>
+              <button id="wbCopyCmdBtn" class="wb-copy-btn" type="button" data-copy="omni-one close --folder ./inbox --shop &quot;Maya's Shop&quot;">Copy CLI</button>
+            </div>
           </div>
 
-          <div class="specimen-card" aria-label="Live interactive persona specimen switcher">
-            <div id="heroPersonaTabs" class="persona-switcher" role="tablist" aria-label="Switch business persona">
-              <button class="persona-tab active" type="button" role="tab" aria-selected="true" data-persona="maya">Maya · Solo Maker</button>
-              <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="carlos">Atelier Norte · 4-Ch</button>
-              <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="priya">Meridian · Frac CFO</button>
+          <div id="heroPersonaTabs" class="persona-switcher" role="tablist" aria-label="Switch live business close profile">
+            <button class="persona-tab active" type="button" role="tab" aria-selected="true" data-persona="maya">Maya · Solo Maker</button>
+            <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="carlos">Atelier Norte · 4-Channel</button>
+            <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="priya">Meridian · Fractional CFO</button>
+          </div>
+
+          <div class="workbench-terminal" aria-live="polite">
+            <div class="wb-cmd-row">
+              <span class="wb-prompt" aria-hidden="true">$</span>
+              <code id="wbCmdText">omni-one close --folder ./inbox --shop "Maya's Shop"</code>
+            </div>
+
+            <div id="wbCliLines" class="wb-cli-lines">
+              <div class="wb-cli-row">
+                <span class="wb-k">sniffed</span>
+                <span class="wb-v"><span class="hl-val">Shopify · Etsy · IG DMs · OCR Invoice</span> <span class="hl-dim">(4 sources)</span></span>
+              </div>
+              <div class="wb-cli-row">
+                <span class="wb-k">parsed</span>
+                <span class="wb-v"><span class="hl-ok">8 orders</span> · <span class="hl-val">42 [file:line] claims</span> · latency <span class="hl-ok">184ms</span></span>
+              </div>
+              <div class="wb-cli-row">
+                <span class="wb-k">cited</span>
+                <span class="wb-v"><span class="hl-cite">[orders.csv:4-11]</span> <span class="hl-cite">[inventory.csv:3]</span> <span class="hl-cite">[ig_dms.txt:14]</span></span>
+              </div>
+              <div class="wb-cli-row">
+                <span class="wb-k">health</span>
+                <span class="wb-v"><span class="hl-ok">74/100 GRADE B</span> · tax_vault <span class="hl-key">$42.27</span> · restock <span class="hl-key">$40.00</span></span>
+              </div>
+              <div class="wb-cli-row">
+                <span class="wb-k">vcp v1</span>
+                <span class="wb-v">merkle_root <span class="hl-ok">f4d24d2d637b…049e6d</span> <span class="hl-dim">· RFC-6962 SEALED</span></span>
+              </div>
+            </div>
+
+            <div class="wb-telemetry-bar">
+              <div class="wb-tel-item">
+                <span class="wb-tel-k">Parse Latency</span>
+                <span id="wbTelLatency" class="wb-tel-v tabular">184ms</span>
+              </div>
+              <div class="wb-tel-item">
+                <span class="wb-tel-k">Citations</span>
+                <span id="wbTelClaims" class="wb-tel-v tabular">42 [file:line]</span>
+              </div>
+              <div class="wb-tel-item">
+                <span class="wb-tel-k">Health Score</span>
+                <span id="wbTelHealth" class="wb-tel-v tabular hl-ok">74/100</span>
+              </div>
+              <div class="wb-tel-item">
+                <span class="wb-tel-k">LLM Math</span>
+                <span class="wb-tel-v tabular">$0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="workbench-specimen" aria-label="Verified Ledger Specimen">
+            <div class="wb-specimen-bar">
+              <span class="wb-specimen-label">Verified Ledger Specimen</span>
+              <span id="spPlateCaption" class="wb-specimen-meta">Golden Demo · seed 42 · 8 orders · 42 claims</span>
             </div>
             <div class="specimen-strip">
               <div class="specimen-cell">
                 <span class="specimen-k">Gross Sales</span>
                 <span id="spGmv" class="specimen-v tabular">$274.00</span>
-                <span class="specimen-note">unified omnichannel</span>
+                <span id="spChannelSummary" class="specimen-note">Shopify · Etsy · IG DMs · OCR</span>
               </div>
               <div class="specimen-cell">
                 <span class="specimen-k">True Profit</span>
@@ -117,15 +174,15 @@
               <div class="specimen-cell">
                 <span class="specimen-k">Safe to Spend</span>
                 <span id="spSafe" class="specimen-v tabular">$86.82</span>
-                <span class="specimen-note">after tax &amp; restock</span>
+                <span id="spSafeNote" class="specimen-note">after $42.27 tax · $40 restock</span>
               </div>
             </div>
             <div class="specimen-foot">
               <strong id="spUrgentNote">Reorder Tote Bag Handmade ×10 today (2.3 days left)</strong>
-              <span id="spDigest">root f4d24d2d637b…049e6d</span>
+              <a id="spDigest" class="specimen-root-link" href="#proof-lab" title="Tamper-test this SHA-256 Merkle root in the Proof Lab">root f4d24d2d637b…049e6d</a>
             </div>
           </div>
-        </figure>
+        </section>
       </div>
     </section>
 
@@ -135,14 +192,19 @@
     <section class="craft-ledger" aria-label="Codebase engineering metrics">
       <div class="wrap ledger-grid">
         <div class="ledger-stat">
-          <div class="ledger-num tabular">42,633</div>
-          <div class="ledger-label">Lines of Python</div>
-          <div class="ledger-sub">119 typed modules</div>
+          <div class="ledger-num tabular">42.6k</div>
+          <div class="ledger-label">LOC · 119 Modules</div>
+          <div class="ledger-sub">typed Python 3.10–3.12</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">1,612</div>
+          <div class="ledger-num tabular">1,612+</div>
           <div class="ledger-label">Tests Passing</div>
           <div class="ledger-sub">62 suites · 0 net calls</div>
+        </div>
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">0 · 0</div>
+          <div class="ledger-label">0 Ruff · 0 Mypy</div>
+          <div class="ledger-sub">zero lint &amp; type errors</div>
         </div>
         <div class="ledger-stat">
           <div class="ledger-num tabular">12</div>
@@ -151,18 +213,13 @@
         </div>
         <div class="ledger-stat">
           <div class="ledger-num tabular">24</div>
-          <div class="ledger-label">MCP v2.1 Tools</div>
+          <div class="ledger-label">MCP Tools</div>
           <div class="ledger-sub">6 resources · 4 prompts</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">10</div>
-          <div class="ledger-label">Channel Parsers</div>
-          <div class="ledger-sub">Shopify → TikTok → OCR</div>
-        </div>
-        <div class="ledger-stat">
           <div class="ledger-num tabular">$0.00</div>
-          <div class="ledger-label">Default LLM Spend</div>
-          <div class="ledger-sub">pure deterministic math</div>
+          <div class="ledger-label">LLM Math</div>
+          <div class="ledger-sub">pure deterministic engine</div>
         </div>
       </div>
     </section>
@@ -291,23 +348,81 @@
           </div>
         </div>
 
-        <figure class="editorial-plate-wide reveal">
-          <img src="./assets/merkle-craft.jpg" alt="Precision-machined cryptographic horological seal and faceted emerald crystal prism atop matte basalt inlaid with brass binary tree geometry" width="1376" height="768" loading="lazy">
-          <figcaption class="editorial-plate-copy">
-            <div class="chapter-num" style="margin:0">Plate 02 · Cryptographic Horology</div>
-            <h3>Built to audit without a cloud server.</h3>
-            <p>
-              Most financial dashboards ask you to trust a database hosted on someone else's computer. Omni-One
-              anchors every raw CSV byte, every <code>[file:line]</code> claim, and every historical close in a
-              longitudinal hash chain verifiable offline — even on a <code>file://</code> page with Web Crypto absent.
-            </p>
-            <div class="plate-specs">
-              <span>RFC-6962 Domain Prefixing</span>
-              <span>RFC-8785 JCS Parity</span>
-              <span>FIPS 180-4 Pure-JS Engine</span>
+        <div class="vcp-spec-bar reveal" aria-label="VCP v1 four-commitment cryptographic specification">
+          <div class="vcp-spec-head">
+            <div class="vcp-spec-title">
+              <span class="vcp-spec-kicker">VCP v1 Specification · 4 Cryptographic Commitments</span>
+              <span class="vcp-spec-file">src/omni_one/core/proof.py</span>
             </div>
-          </figcaption>
-        </figure>
+            <div class="vcp-spec-tags">
+              <span>RFC-6962 · 0x00 Leaf / 0x01 Node</span>
+              <span>RFC-8785 JCS Parity</span>
+              <span>Offline FIPS 180-4</span>
+            </div>
+          </div>
+
+          <div class="vcp-spec-grid">
+            <article class="vcp-spec-cell">
+              <div class="vcp-cell-top">
+                <span class="vcp-cell-idx">01</span>
+                <code class="vcp-cell-root">inputs_root</code>
+                <span class="vcp-cell-role">Source Manifest</span>
+              </div>
+              <div class="vcp-formula">
+                <code>SHA-256(0x00 || JCS(file))</code>
+                <code>SHA-256(0x01 || L || R)</code>
+              </div>
+              <p class="vcp-cell-desc">
+                Binary Merkle root over every raw source file's sorted POSIX path, byte count, and SHA-256 digest.
+              </p>
+            </article>
+
+            <article class="vcp-spec-cell">
+              <div class="vcp-cell-top">
+                <span class="vcp-cell-idx">02</span>
+                <code class="vcp-cell-root">evidence_root</code>
+                <span class="vcp-cell-role">Claim Tree</span>
+              </div>
+              <div class="vcp-formula">
+                <code>SHA-256(0x00 || JCS(claim))</code>
+                <code>SHA-256(0x01 || L || R)</code>
+              </div>
+              <p class="vcp-cell-desc">
+                Commits every extracted <code>[file:line]</code> claim and KPI; enables O(log N) zero-PII selective disclosure.
+              </p>
+            </article>
+
+            <article class="vcp-spec-cell">
+              <div class="vcp-cell-top">
+                <span class="vcp-cell-idx">03</span>
+                <code class="vcp-cell-root">close_digest</code>
+                <span class="vcp-cell-role">Ledger State</span>
+              </div>
+              <div class="vcp-formula">
+                <code>SHA-256(JCS(accounting_payload))</code>
+                <code>normalize: 274.0 → 274</code>
+              </div>
+              <p class="vcp-cell-desc">
+                Canonical SHA-256 over deterministic KPIs, SKU P&amp;L, reorders, and POs — volatile timestamps stripped.
+              </p>
+            </article>
+
+            <article class="vcp-spec-cell">
+              <div class="vcp-cell-top">
+                <span class="vcp-cell-idx">04</span>
+                <code class="vcp-cell-root">chain_hash</code>
+                <span class="vcp-cell-role">Daily Link</span>
+              </div>
+              <div class="vcp-formula">
+                <code>SHA-256(JCS({prev, close_digest,</code>
+                <code>  evidence_root, inputs_root, …}))</code>
+              </div>
+              <p class="vcp-cell-desc">
+                Longitudinal link binding today's close to <code>chain_prev</code> (<code>GENESIS</code> on day 1); catches history edits offline.
+              </p>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -457,7 +572,7 @@
     </section>
 
     <!-- ===================================================================
-         Chapter 05 — State-of-the-Art Source Code Gallery & Plate 03
+         Chapter 05 — Source Code Gallery & 4-Layer Engineering Contract Grid
          =================================================================== -->
     <section id="code-craft" class="chapter" aria-labelledby="codeCraftTitle">
       <div class="wrap">
@@ -480,24 +595,94 @@
           <div id="codeStage" class="code-stage" role="tabpanel" aria-live="polite"></div>
         </div>
 
-        <figure class="editorial-plate-wide on-light reveal">
-          <img src="./assets/architecture-maquette.jpg" alt="Four-layer physical architectural model in crystal glass, brushed brass, forest-emerald milled aluminum, and honed travertine stone" width="1376" height="768" loading="lazy">
-          <figcaption class="editorial-plate-copy">
-            <div class="chapter-num" style="margin:0">Plate 03 · Four-Layer Architectural Maquette</div>
-            <h3>Four clean strata. Zero circular coupling.</h3>
-            <p>
-              <strong>Foundation (Travertine):</strong> 10 omnichannel parsers + offline Tesseract OCR preserving
-              <code>[file:line]</code> lineage. <strong>Core (Milled Emerald):</strong> 12 autonomous close engines &amp;
-              6 pure sidecars. <strong>Protocol (Brushed Brass):</strong> VCP v1 Merkle trees &amp; atomic snapshots.
-              <strong>Glass Surface:</strong> MCP v2.1, CLI, REST OpenAPI, Py/TS SDKs &amp; zero-CDN PWAs.
-            </p>
-            <div class="plate-specs">
-              <span>119 Python Modules</span>
-              <span>1,612 Offline Tests</span>
-              <span>Py 3.10–3.12 · Docker CI</span>
+        <div class="arch-contract reveal" aria-label="Four-Layer Engineering Contract Grid">
+          <div class="arch-contract-head">
+            <div>
+              <div class="arch-contract-kicker">4-Layer Engineering Contract · Unidirectional Dependency Flow</div>
+              <h3 class="arch-contract-title">Four clean strata. Zero circular coupling.</h3>
             </div>
-          </figcaption>
-        </figure>
+            <div class="arch-guarantees" aria-label="CI quality guarantees">
+              <span class="guarantee-pill ok">0 Ruff Errors</span>
+              <span class="guarantee-pill ok">0 Mypy Errors</span>
+              <span class="guarantee-pill ok">0 Warnings</span>
+              <span class="guarantee-pill">1,612+ Offline Tests</span>
+            </div>
+          </div>
+
+          <div class="arch-layers-grid">
+            <article class="arch-layer">
+              <div class="arch-layer-top">
+                <span class="arch-layer-num">L1 · Foundation</span>
+                <span class="arch-layer-arrow" aria-hidden="true">→</span>
+              </div>
+              <h4>Foundation Parsers</h4>
+              <p>
+                10 native commerce parsers + offline Tesseract OCR preserving exact <code>[file:line]</code> provenance with zero schema setup.
+              </p>
+              <div class="arch-modules">
+                <code>connectors/shopify.py · etsy.py</code>
+                <code>connectors/amazon.py · tiktok.py</code>
+                <code>connectors/stripe.py · square.py</code>
+                <code>packs/omnichannel.py · vision_close.py</code>
+              </div>
+              <div class="arch-layer-foot">BOM-safe · fuzzy header recovery</div>
+            </article>
+
+            <article class="arch-layer">
+              <div class="arch-layer-top">
+                <span class="arch-layer-num">L2 · Compute</span>
+                <span class="arch-layer-arrow" aria-hidden="true">→</span>
+              </div>
+              <h4>Close Engines &amp; Pure Sidecars</h4>
+              <p>
+                12 autonomous close engines plus pure read-only sidecars that never mutate frozen <code>build_daily_close()</code> contracts.
+              </p>
+              <div class="arch-modules">
+                <code>packs/seller_close.py · cashflow_close.py</code>
+                <code>packs/returns_close.py · forecast_close.py</code>
+                <code>packs/tax_cash_reserve.py</code>
+                <code>packs/digest_html.py · seller_scenarios.py</code>
+              </div>
+              <div class="arch-layer-foot">$0.00 LLM math · golden KPI lock</div>
+            </article>
+
+            <article class="arch-layer">
+              <div class="arch-layer-top">
+                <span class="arch-layer-num">L3 · Integrity</span>
+                <span class="arch-layer-arrow" aria-hidden="true">→</span>
+              </div>
+              <h4>VCP v1 &amp; Atomic Storage</h4>
+              <p>
+                RFC-6962/8785 Merkle trees, longitudinal hash chains, DuckDB lock-retry backoff, and POSIX atomic rename snapshots.
+              </p>
+              <div class="arch-modules">
+                <code>core/proof.py</code>
+                <code>packs/proof_card.py</code>
+                <code>packs/action_checklist.py</code>
+                <code>packs/watcher.py · infra/store.py</code>
+              </div>
+              <div class="arch-layer-foot">Bit-exact Py↔JS · lock-free reads</div>
+            </article>
+
+            <article class="arch-layer">
+              <div class="arch-layer-top">
+                <span class="arch-layer-num">L4 · Surfaces</span>
+                <span class="arch-layer-arrow arch-layer-done" aria-hidden="true">✓</span>
+              </div>
+              <h4>MCP / CLI / REST / PWA Surfaces</h4>
+              <p>
+                24 MCP v2.1 tools over isolated stdio, OpenAPI REST, generated Python &amp; TypeScript SDKs, and zero-CDN offline PWAs.
+              </p>
+              <div class="arch-modules">
+                <code>mcp_server.py · packs/mcp_install.py</code>
+                <code>cli.py · client.py</code>
+                <code>api/fastapi_app.py</code>
+                <code>web/{close,accountant,guide}/</code>
+              </div>
+              <div class="arch-layer-foot">0 Ruff · 0 Mypy · Py 3.10–3.12 CI</div>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -656,7 +841,7 @@
   <footer class="colophon" role="contentinfo">
     <div class="wrap colophon-grid">
       <div class="colophon-brand">
-        <strong>Omni-One v2.1</strong> · Apache-2.0 · 1,612 Tests Passing · Python 3.10–3.12 · Docker · Every dollar cites <code>[file:line]</code>.
+        <strong>Omni-One v2.1</strong> · Apache-2.0 · 1,612+ Tests Passing · 0 Ruff · 0 Mypy · Python 3.10–3.12 · Every dollar cites <code>[file:line]</code>.
       </div>
       <nav class="colophon-links" aria-label="Footer links">
         <a href="./close/index.html">Daily Close PWA</a>

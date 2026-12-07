@@ -245,13 +245,36 @@ def run_auto(folder: str | None = None, out: str = "./auto_today", seed: int = 4
              shop: str = "our shop", deep: bool = False) -> dict[str, Any]:
     """Scan -> plan -> run selected closes -> bundle. Returns auto summary dict."""
     from omni_one.packs import (
-        cashflow_close as _cf, forecast_close as _fc, pipeline_close as _pc,
-        reputation_close as _rep, returns_close as _ret, revops_close as _rev,
-        rollup_close as _rol, seller_close as _sel, vision_close as _vis,
+        cashflow_close as _cf,
+    )
+    from omni_one.packs import (
+        forecast_close as _fc,
+    )
+    from omni_one.packs import (
+        pipeline_close as _pc,
+    )
+    from omni_one.packs import (
+        reputation_close as _rep,
+    )
+    from omni_one.packs import (
+        returns_close as _ret,
+    )
+    from omni_one.packs import (
+        revops_close as _rev,
+    )
+    from omni_one.packs import (
+        rollup_close as _rol,
+    )
+    from omni_one.packs import (
+        seller_close as _sel,
+    )
+    from omni_one.packs import (
+        vision_close as _vis,
     )
     demo_mode = not folder
-    if demo_mode:
+    if not folder:
         import tempfile
+
         from omni_one.packs.seller_os import make_seller_demo_folder
         tmp = Path(tempfile.mkdtemp(prefix="omni-auto-"))
         folder_p = make_seller_demo_folder(tmp / "demo", seed=seed)
@@ -282,11 +305,12 @@ def run_auto(folder: str | None = None, out: str = "./auto_today", seed: int = 4
                 else:
                     results[name] = _vis.build_vision_close(_vis.make_demo_image("receipt"))
             elif name == "seller":
-                from omni_one.packs.seller_os import ingest_seller_folder, build_seller_briefing
+                from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder
                 from omni_one.packs.seller_scenarios import run_all_scenarios
                 events, _ = ingest_seller_folder(folder_p)
                 if not events:  # folder has no seller events -> seeded demo, still useful
                     import tempfile as _t2
+
                     from omni_one.packs.seller_os import make_seller_demo_folder as _demo
                     with _t2.TemporaryDirectory() as _tmp:
                         _d = _demo(Path(_tmp) / "d", seed=seed)
@@ -318,17 +342,17 @@ def run_auto(folder: str | None = None, out: str = "./auto_today", seed: int = 4
             elif name == "revops":
                 results[name] = _rev.build_revops_close(None, seed=seed)
             elif name == "micro":
-                from omni_one.packs._labs.micro_biz import ingest_folder, build_briefing
+                from omni_one.packs._labs.micro_biz import build_briefing, ingest_folder
                 from omni_one.packs.micro_close import build_micro_close
                 events, _ = ingest_folder(folder_p)
                 results[name] = build_micro_close(events, build_briefing(events), shop=shop)
             elif name == "pipeline":
                 results[name] = _pc.build_pipeline_close(_pc.DEMO_RECORDS(seed))
             elif name == "ops":
-                from omni_one.packs.seller_os import ingest_seller_folder as _ing
-                from omni_one.packs.seller_os import build_seller_briefing as _b
-                from omni_one.packs.seller_scenarios import run_all_scenarios as _s
                 from omni_one.packs.ops_close import build_ops_close
+                from omni_one.packs.seller_os import build_seller_briefing as _b
+                from omni_one.packs.seller_os import ingest_seller_folder as _ing
+                from omni_one.packs.seller_scenarios import run_all_scenarios as _s
                 ev, _ = _ing(folder_p)
                 if not ev:
                     raise ValueError("no events — skip ops")
@@ -338,7 +362,7 @@ def run_auto(folder: str | None = None, out: str = "./auto_today", seed: int = 4
             results[name] = {"ok": False, "error": f"{type(e).__name__}: {e}", "free": True}
     out_p = Path(out)
     out_p.mkdir(parents=True, exist_ok=True)
-    summary = {
+    summary: dict[str, Any] = {
         "date": datetime.now().strftime("%Y-%m-%d"),
         "folder": str(folder_p),
         "demo_mode": demo_mode,

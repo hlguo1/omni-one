@@ -1,11 +1,12 @@
 """Shared deterministic helpers for connectors (free, stdlib only, no network/LLM)."""
 from __future__ import annotations
 
+import contextlib
 import csv
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Any, Tuple
+from typing import Any
 
 # --- reuse seller_parse helpers with fallback ---
 try:
@@ -124,9 +125,7 @@ def is_negative_amount_raw(s: Any) -> bool:
     # accounting: "-$20.00" or "$-20"
     if re.search(r"\(\s*\$?[\d,]+\.\d+", t):
         return True
-    if re.match(r"-\s*\$?[\d,]", t):
-        return True
-    return False
+    return bool(re.match(r"-\s*\$?[\d,]", t))
 
 
 def parse_qty(s: Any, default: int = 1) -> int:
@@ -228,19 +227,17 @@ def parse_date(s: Any) -> datetime:
     return DEFAULT_TS
 
 
-def canonicalize_headers(fieldnames: List[str], aliases: Dict[str, str]) -> Dict[str, str]:
+def canonicalize_headers(fieldnames: list[str], aliases: dict[str, str]) -> dict[str, str]:
     """Map raw header -> canonical. Aliases keys matched case-insensitively + normalized."""
     # build normalized alias lookup
-    alias_norm: Dict[str, str] = {}
+    alias_norm: dict[str, str] = {}
     for k, v in aliases.items():
         alias_norm[k.strip().lower()] = v
         alias_norm[k.strip().lower().replace(" ", "_")] = v
         alias_norm[k.strip().lower().replace("_", " ")] = v
-        try:
+        with contextlib.suppress(Exception):
             alias_norm[norm_header(k)] = v
-        except Exception:
-            pass
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     for raw in fieldnames or []:
         if raw is None:
             continue
@@ -275,15 +272,13 @@ KNOWN_CANONICAL = {
 }
 
 
-def has_known_fields(field_map: Dict[str, str]) -> bool:
+def has_known_fields(field_map: dict[str, str]) -> bool:
     vals = set(field_map.values())
     # direct canonical
     if vals & KNOWN_CANONICAL:
         return True
     # seller_parse norm_header already maps to order_id/date/qty/gmv/fees/shipping/product/customer/status
-    if vals & {"order_id", "date", "qty", "gmv", "fees", "shipping", "product", "customer", "status"}:
-        return True
-    return False
+    return bool(vals & {"order_id", "date", "qty", "gmv", "fees", "shipping", "product", "customer", "status"})
 
 
 def is_refund(type_raw: str, status_raw: str, qty_raw: Any, gmv_raw: Any, qty_parsed: int) -> bool:
@@ -296,12 +291,10 @@ def is_refund(type_raw: str, status_raw: str, qty_raw: Any, gmv_raw: Any, qty_pa
         return True
     if is_negative_amount_raw(qty_raw):
         return True
-    if is_negative_amount_raw(gmv_raw):
-        return True
-    return False
+    return is_negative_amount_raw(gmv_raw)
 
 
-def read_csv_rows(path: Any) -> Tuple[List[str], List[Dict[str, Any]]]:
+def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
     """Read CSV with BOM strip + delimiter sniff (comma/semicolon/tab/pipe). Never raises for bad content."""
     p = Path(str(path))
     try:
@@ -320,7 +313,7 @@ def read_csv_rows(path: Any) -> Tuple[List[str], List[Dict[str, Any]]]:
     delimiter = ","
     try:
         sniffer = csv.Sniffer()
-        dialect = sniffer.sniff(sample, delimiters=[",", ";", "\t", "|"])
+        dialect = sniffer.sniff(sample, delimiters=",;\t|")
         delimiter = dialect.delimiter
     except Exception:
         # fallback: count
@@ -341,16 +334,16 @@ def read_csv_rows(path: Any) -> Tuple[List[str], List[Dict[str, Any]]]:
             return [], []
         # strip BOM char from first fieldname if present
         fns = [str(fn).lstrip("\ufeff").strip() for fn in reader.fieldnames]
-        rows: List[Dict[str, Any]] = []
+        rows: list[dict[str, Any]] = []
         for row in reader:
             if row is None:
                 continue
-            nd: Dict[str, Any] = {}
+            nd: dict[str, Any] = {}
             for k, v in row.items():
                 nk = str(k).lstrip("\ufeff").strip() if k else k
                 nd[nk] = v
             # skip fully empty rows
-            if not any((str(v or "").strip() for v in nd.values())):
+            if not any(str(v or "").strip() for v in nd.values()):
                 continue
             rows.append(nd)
         return fns, rows
@@ -361,7 +354,7 @@ def read_csv_rows(path: Any) -> Tuple[List[str], List[Dict[str, Any]]]:
 def build_event(channel: str, source_file: str, line: int, ts: datetime,
                 order_id: str, product: str, qty: int, gmv: float,
                 fees: float, shipping: float, customer: str, status: str,
-                signal: str, currency: str) -> Dict[str, Any]:
+                signal: str, currency: str) -> dict[str, Any]:
     net = round(gmv - fees - shipping, 2)
     oid = order_id or f"line{line}"
     return {

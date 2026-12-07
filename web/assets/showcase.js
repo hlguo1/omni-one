@@ -271,18 +271,27 @@
   initAtelierCanvas();
 
   /* ------------------------------------------------------------------------
-     4. Hero Live Persona Specimen Switcher
+     4. Hero Live Interactive Close Workbench (CLI Readout + Ledger Specimen)
      ------------------------------------------------------------------------ */
   var personaTabsEl = document.getElementById("heroPersonaTabs");
+  var wbCmdText = document.getElementById("wbCmdText");
+  var wbCopyCmdBtn = document.getElementById("wbCopyCmdBtn");
+  var wbLatencyPill = document.getElementById("wbLatencyPill");
+  var wbCliLines = document.getElementById("wbCliLines");
+  var wbTelLatency = document.getElementById("wbTelLatency");
+  var wbTelClaims = document.getElementById("wbTelClaims");
+  var wbTelHealth = document.getElementById("wbTelHealth");
   var spGmv = document.getElementById("spGmv");
+  var spChannelSummary = document.getElementById("spChannelSummary");
   var spProfit = document.getElementById("spProfit");
   var spMargin = document.getElementById("spMargin");
   var spSafe = document.getElementById("spSafe");
+  var spSafeNote = document.getElementById("spSafeNote");
   var spCaption = document.getElementById("spPlateCaption");
   var spAction = document.getElementById("spUrgentNote");
   var spDigest = document.getElementById("spDigest");
 
-  function renderHeroPersona(pid) {
+  function renderHeroPersona(pid, animate) {
     var p = DATA.PERSONAS[pid] || DATA.PERSONAS.maya;
     if (personaTabsEl) {
       var btns = personaTabsEl.querySelectorAll("[data-persona]");
@@ -292,10 +301,57 @@
         btns[i].setAttribute("aria-selected", String(active));
       }
     }
+
+    // 1. Live Obsidian CLI Execution Readout
+    if (wbCmdText) wbCmdText.textContent = p.cmd;
+    if (wbCopyCmdBtn) wbCopyCmdBtn.setAttribute("data-copy", p.cmd);
+    if (wbLatencyPill) wbLatencyPill.textContent = p.latency;
+    if (wbTelLatency) wbTelLatency.textContent = p.latency;
+    if (wbTelClaims) wbTelClaims.textContent = p.claimsCount;
+    if (wbTelHealth) wbTelHealth.textContent = p.healthScore;
+
+    if (wbCliLines) {
+      var citeTags = (p.citations || []).slice(0, 3).map(function (c) {
+        return '<span class="hl-cite">[' + escHtml(c) + "]</span>";
+      }).join(" ");
+      var channelsJoined = (p.channels || []).map(escHtml).join(" · ");
+
+      wbCliLines.innerHTML =
+        '<div class="wb-cli-row">' +
+          '<span class="wb-k">sniffed</span>' +
+          '<span class="wb-v"><span class="hl-val">' + channelsJoined + '</span> <span class="hl-dim">(' + (p.channels ? p.channels.length : 4) + ' sources)</span></span>' +
+        "</div>" +
+        '<div class="wb-cli-row">' +
+          '<span class="wb-k">parsed</span>' +
+          '<span class="wb-v"><span class="hl-ok">' + escHtml(p.ordersCount) + '</span> · <span class="hl-val">' + escHtml(p.claimsCount) + ' claims</span> · latency <span class="hl-ok">' + escHtml(p.latency) + "</span></span>" +
+        "</div>" +
+        '<div class="wb-cli-row">' +
+          '<span class="wb-k">cited</span>' +
+          '<span class="wb-v">' + citeTags + "</span>" +
+        "</div>" +
+        '<div class="wb-cli-row">' +
+          '<span class="wb-k">health</span>' +
+          '<span class="wb-v"><span class="hl-ok">' + escHtml(p.healthScore) + " " + escHtml(p.healthBadge) + '</span> · tax_vault <span class="hl-key">' + fmtUsd(p.taxVault) + '</span> · restock <span class="hl-key">' + fmtUsd(p.restock) + "</span></span>" +
+        "</div>" +
+        '<div class="wb-cli-row">' +
+          '<span class="wb-k">vcp v1</span>' +
+          '<span class="wb-v">merkle_root <span class="hl-ok">' + escHtml(p.digest) + '</span> <span class="hl-dim">· RFC-6962 SEALED</span></span>' +
+        "</div>";
+
+      if (animate) {
+        wbCliLines.classList.remove("wb-flash");
+        void wbCliLines.offsetWidth;
+        wbCliLines.classList.add("wb-flash");
+      }
+    }
+
+    // 2. Synchronized Verified Ledger Specimen Strip
     if (spGmv) spGmv.textContent = fmtUsd(p.gmv);
+    if (spChannelSummary) spChannelSummary.textContent = p.channelsShort;
     if (spProfit) spProfit.textContent = fmtUsd(p.trueProfit);
     if (spMargin) spMargin.textContent = p.marginPct;
     if (spSafe) spSafe.textContent = fmtUsd(p.safeSpend);
+    if (spSafeNote) spSafeNote.textContent = p.safeNote;
     if (spCaption) spCaption.textContent = p.caption;
     if (spAction) spAction.textContent = p.urgentNote;
     if (spDigest) spDigest.textContent = "root " + p.digest;
@@ -305,10 +361,10 @@
     personaTabsEl.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-persona]");
       if (!btn) return;
-      renderHeroPersona(btn.getAttribute("data-persona"));
+      renderHeroPersona(btn.getAttribute("data-persona"), true);
     });
   }
-  renderHeroPersona("maya");
+  renderHeroPersona("maya", false);
 
   /* ------------------------------------------------------------------------
      5. Chapter I — 60-Second Interactive Getting Started Wizard
@@ -741,7 +797,7 @@
     if (!docsArticleEl) return;
 
     var diagramHtml = ch.diagram
-      ? '<figure class="doc-diagram-frame"><img src="' + escHtml(ch.diagram) + '" alt="' + escHtml(ch.title) + ' architecture diagram" loading="lazy"><figcaption class="doc-diagram-caption">' + escHtml(ch.diagramCaption) + "</figcaption></figure>"
+      ? '<figure class="doc-diagram-frame"><img src="' + escHtml(ch.diagram) + '" alt="' + escHtml(ch.title) + ' architecture diagram" decoding="async"><figcaption class="doc-diagram-caption">' + escHtml(ch.diagramCaption) + "</figcaption></figure>"
       : "";
 
     var sectionsHtml = ch.sections.map(function (sec) {
@@ -1081,12 +1137,12 @@
   if ("IntersectionObserver" in window && reveals.length) {
     var io = new IntersectionObserver(function (entries) {
       for (var i = 0; i < entries.length; i++) {
-        if (entries[i].isIntersecting) {
+        if (entries[i].isIntersecting || entries[i].boundingClientRect.top < window.innerHeight + 90) {
           entries[i].target.classList.add("is-visible");
           io.unobserve(entries[i].target);
         }
       }
-    }, { threshold: 0.06, rootMargin: "0px 0px -24px 0px" });
+    }, { threshold: 0.01, rootMargin: "0px 0px 90px 0px" });
     for (var r = 0; r < reveals.length; r++) io.observe(reveals[r]);
   } else {
     for (var k = 0; k < reveals.length; k++) reveals[k].classList.add("is-visible");

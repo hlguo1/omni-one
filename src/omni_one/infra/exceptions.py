@@ -1,5 +1,105 @@
 """Infra compat shim — re-export core exceptions for middleware/factory."""
-try:
-    from ..core.exceptions import *  # type: ignore
-except ImportError:
-    from core.exceptions import *  # type: ignore
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..core.exceptions import (
+        AuthenticationError,
+        AuthorizationError,
+        CacheError,
+        ConfigurationError,
+        DatabaseError,
+        DependencyUnavailableError,
+        ErrorCode,
+        ErrorDetail,
+        ErrorSeverity,
+        ExternalAPIError,
+        InvalidFieldError,
+        MissingAPIKeyError,
+        MissingFieldError,
+        ModelInferenceError,
+        NotFoundError,
+        OmniOneException,
+        RAGEngineError,
+        RateLimitError,
+        ServiceError,
+        TimeoutError,
+        ValidationError,
+        format_exception,
+    )
+else:
+    try:
+        from ..core.exceptions import (
+            AuthenticationError,
+            AuthorizationError,
+            CacheError,
+            ConfigurationError,
+            DatabaseError,
+            DependencyUnavailableError,
+            ErrorCode,
+            ErrorDetail,
+            ErrorSeverity,
+            ExternalAPIError,
+            InvalidFieldError,
+            MissingAPIKeyError,
+            MissingFieldError,
+            ModelInferenceError,
+            NotFoundError,
+            OmniOneException,
+            RAGEngineError,
+            RateLimitError,
+            ServiceError,
+            TimeoutError,
+            ValidationError,
+            format_exception,
+        )
+    except ImportError:
+        from core.exceptions import (
+            AuthenticationError,
+            AuthorizationError,
+            CacheError,
+            ConfigurationError,
+            DatabaseError,
+            DependencyUnavailableError,
+            ErrorCode,
+            ErrorDetail,
+            ErrorSeverity,
+            ExternalAPIError,
+            InvalidFieldError,
+            MissingAPIKeyError,
+            MissingFieldError,
+            ModelInferenceError,
+            NotFoundError,
+            OmniOneException,
+            RAGEngineError,
+            RateLimitError,
+            ServiceError,
+            TimeoutError,
+            ValidationError,
+            format_exception,
+        )
+
+__all__ = [
+    "AuthenticationError",
+    "AuthorizationError",
+    "CacheError",
+    "ConfigurationError",
+    "DatabaseError",
+    "DependencyUnavailableError",
+    "ErrorCode",
+    "ErrorDetail",
+    "ErrorSeverity",
+    "ExternalAPIError",
+    "InvalidFieldError",
+    "MissingAPIKeyError",
+    "MissingFieldError",
+    "ModelInferenceError",
+    "NotFoundError",
+    "OmniOneException",
+    "RAGEngineError",
+    "RateLimitError",
+    "ServiceError",
+    "TimeoutError",
+    "ValidationError",
+    "format_exception",
+]

@@ -5,18 +5,18 @@ Provides comprehensive health status monitoring for Kubernetes liveness/readines
 and system health dashboard.
 """
 
-from typing import Any, Dict, Optional, Callable, Coroutine
-from datetime import datetime
-from enum import Enum
 import asyncio
 import platform
+from collections.abc import Callable, Coroutine
+from datetime import datetime
+from enum import Enum
+from typing import Any
 
 try:
     import psutil  # type: ignore
 except ImportError:  # pragma: no cover - optional in minimal installs
     psutil = None  # type: ignore
 
-from .exceptions import ServiceError
 from .logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -31,7 +31,7 @@ class ComponentStatus(str, Enum):
 
 class HealthCheck:
     """Individual health check."""
-    
+
     def __init__(
         self,
         name: str,
@@ -43,34 +43,34 @@ class HealthCheck:
         self.check_func = check_func
         self.timeout_seconds = timeout_seconds
         self.critical = critical
-        self.last_status: Optional[bool] = None
-        self.last_check: Optional[datetime] = None
-        self.error_message: Optional[str] = None
-    
-    async def run(self) -> Dict[str, Any]:
+        self.last_status: bool | None = None
+        self.last_check: datetime | None = None
+        self.error_message: str | None = None
+
+    async def run(self) -> dict[str, Any]:
         """Run the health check."""
         try:
             result = await asyncio.wait_for(
                 self.check_func(),
                 timeout=self.timeout_seconds
             )
-            
+
             self.last_status = result
             self.last_check = datetime.utcnow()
             self.error_message = None
-            
+
             return {
                 "name": self.name,
                 "status": "healthy" if result else "unhealthy",
                 "critical": self.critical,
                 "timestamp": self.last_check.isoformat(),
             }
-        
+
         except asyncio.TimeoutError:
             self.last_status = False
             self.last_check = datetime.utcnow()
             self.error_message = f"Health check timed out after {self.timeout_seconds}s"
-            
+
             return {
                 "name": self.name,
                 "status": "unhealthy",
@@ -78,18 +78,18 @@ class HealthCheck:
                 "error": self.error_message,
                 "timestamp": self.last_check.isoformat(),
             }
-        
+
         except Exception as e:
             self.last_status = False
             self.last_check = datetime.utcnow()
             self.error_message = str(e)
-            
+
             logger.error(
                 "health_check_exception",
                 check_name=self.name,
                 exception=e,
             )
-            
+
             return {
                 "name": self.name,
                 "status": "unhealthy",
@@ -101,9 +101,9 @@ class HealthCheck:
 
 class SystemHealthMonitor:
     """Monitor system-level health metrics."""
-    
+
     @staticmethod
-    async def get_system_metrics() -> Dict[str, Any]:
+    async def get_system_metrics() -> dict[str, Any]:
         """Get system-level metrics."""
         if psutil is None:
             return {"degraded": True, "reason": "'psutil' package not installed (pip install psutil)"}
@@ -111,7 +111,7 @@ class SystemHealthMonitor:
             cpu_percent = psutil.cpu_percent(interval=0.1)
             memory = psutil.virtual_memory()
             disk = psutil.disk_usage("/")
-            
+
             return {
                 "cpu_percent": round(cpu_percent, 2),
                 "memory_percent": round(memory.percent, 2),
@@ -123,9 +123,9 @@ class SystemHealthMonitor:
         except Exception as e:
             logger.error("system_metrics_error", exception=e)
             return {"error": str(e)}
-    
+
     @staticmethod
-    async def get_system_info() -> Dict[str, Any]:
+    async def get_system_info() -> dict[str, Any]:
         """Get system information."""
         return {
             "platform": platform.system(),
@@ -139,16 +139,16 @@ class SystemHealthMonitor:
 
 class HealthCheckRegistry:
     """Registry for health checks."""
-    
+
     def __init__(self):
-        self.checks: Dict[str, HealthCheck] = {}
-        self.last_full_check: Optional[datetime] = None
-    
+        self.checks: dict[str, HealthCheck] = {}
+        self.last_full_check: datetime | None = None
+
     def register(self, health_check: HealthCheck) -> None:
         """Register a health check."""
         self.checks[health_check.name] = health_check
         logger.info("health_check_registered", check_name=health_check.name)
-    
+
     def register_check(
         self,
         name: str,
@@ -164,13 +164,13 @@ class HealthCheckRegistry:
             critical=critical,
         )
         self.register(check)
-    
-    async def check_all(self) -> Dict[str, Any]:
+
+    async def check_all(self) -> dict[str, Any]:
         """Run all health checks concurrently."""
         results = await asyncio.gather(*[check.run() for check in self.checks.values()])
-        
+
         self.last_full_check = datetime.utcnow()
-        
+
         return {
             "checks": results,
             "timestamp": self.last_full_check.isoformat(),
@@ -178,39 +178,39 @@ class HealthCheckRegistry:
             "healthy": sum(1 for r in results if r.get("status") == "healthy"),
             "unhealthy": sum(1 for r in results if r.get("status") == "unhealthy"),
         }
-    
+
     async def check_critical(self) -> bool:
         """Check only critical health checks."""
         critical_checks = [c for c in self.checks.values() if c.critical]
-        
+
         if not critical_checks:
             return True
-        
+
         results = await asyncio.gather(*[check.run() for check in critical_checks])
         return all(r.get("status") == "healthy" for r in results)
-    
+
     def get_summary(self) -> str:
         """Get human-readable health summary."""
         if not self.checks:
             return "No health checks registered"
-        
+
         healthy = sum(1 for c in self.checks.values() if c.last_status)
         total = len(self.checks)
-        
+
         return f"{healthy}/{total} checks healthy"
 
 
 # Global registry
-_health_registry: Optional[HealthCheckRegistry] = None
+_health_registry: HealthCheckRegistry | None = None
 
 
 def get_health_registry() -> HealthCheckRegistry:
     """Get or create global health check registry."""
     global _health_registry
-    
+
     if _health_registry is None:
         _health_registry = HealthCheckRegistry()
-    
+
     return _health_registry
 
 
@@ -250,12 +250,11 @@ async def check_weaviate(weaviate_url: str, timeout: float = 2.0) -> bool:
     """Check Weaviate connectivity."""
     try:
         import aiohttp
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                f"{weaviate_url}/.well-known/live",
-                timeout=aiohttp.ClientTimeout(total=timeout)
-            ) as response:
-                return response.status == 200
+        async with aiohttp.ClientSession() as session, session.get(
+            f"{weaviate_url}/.well-known/live",
+            timeout=aiohttp.ClientTimeout(total=timeout)
+        ) as response:
+            return response.status == 200
     except Exception as e:
         logger.warning("weaviate_health_check_failed", error=str(e))
         return False
@@ -265,12 +264,11 @@ async def check_external_api(url: str, timeout: float = 3.0) -> bool:
     """Check external API connectivity."""
     try:
         import aiohttp
-        async with aiohttp.ClientSession() as session:
-            async with session.head(
-                url,
-                timeout=aiohttp.ClientTimeout(total=timeout)
-            ) as response:
-                return response.status < 500
+        async with aiohttp.ClientSession() as session, session.head(
+            url,
+            timeout=aiohttp.ClientTimeout(total=timeout)
+        ) as response:
+            return response.status < 500
     except Exception as e:
         logger.warning("external_api_health_check_failed", error=str(e))
         return False

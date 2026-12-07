@@ -3,12 +3,14 @@ Enterprise Quantum-Inspired Optimization
 Advanced solvers for complex business optimization problems
 """
 
-import numpy as np
-from collections import deque
-from typing import Dict, List, Any, Optional, Tuple
-from datetime import datetime
-import random
 import math
+import random
+from collections import deque
+from datetime import datetime
+from typing import Any
+
+import numpy as np
+
 
 class QuantumOptimizer:
     """Quantum-inspired optimization using QUBO and advanced algorithms"""
@@ -24,8 +26,8 @@ class QuantumOptimizer:
 
         self.optimization_history: deque = deque(maxlen=1000)
 
-    def solve_qubo(self, problem: str, constraints: Dict[str, Any] = None,
-                  objectives: Dict[str, Any] = None, **kwargs) -> Dict[str, Any]:
+    def solve_qubo(self, problem: str, constraints: dict[str, Any] | None = None,
+                  objectives: dict[str, Any] | None = None, **kwargs) -> dict[str, Any]:
         """Solve a quantum unconstrained binary optimization problem"""
 
         start_time = datetime.now()
@@ -33,8 +35,11 @@ class QuantumOptimizer:
         if problem not in self.problem_types:
             raise ValueError(f"Unsupported problem type: {problem}")
 
+        constraints_dict = constraints or {}
+        objectives_dict = objectives or {}
+
         # Generate QUBO matrix
-        qubo_matrix = self._generate_qubo_matrix(problem, constraints, objectives)
+        qubo_matrix = self._generate_qubo_matrix(problem, constraints_dict, objectives_dict)
 
         # Solve using quantum-inspired algorithm
         solution_vector, optimal_value = self._quantum_annealing(qubo_matrix, **kwargs)
@@ -48,7 +53,7 @@ class QuantumOptimizer:
             "computation_time": computation_time,
             "convergence": "optimal" if computation_time < 1.0 else "near_optimal",
             "qubo_size": qubo_matrix.shape[0],
-            "constraints_satisfied": self._check_constraints(solution_vector, constraints),
+            "constraints_satisfied": self._check_constraints(solution_vector, constraints_dict),
             "metadata": {
                 "algorithm": "quantum_annealing",
                 "iterations": kwargs.get("max_iterations", 1000),
@@ -59,8 +64,8 @@ class QuantumOptimizer:
         self.optimization_history.append(result)
         return result
 
-    def _generate_qubo_matrix(self, problem: str, constraints: Dict[str, Any],
-                            objectives: Dict[str, Any]) -> np.ndarray:
+    def _generate_qubo_matrix(self, problem: str, constraints: dict[str, Any],
+                            objectives: dict[str, Any]) -> np.ndarray:
         """Generate QUBO matrix for the given problem"""
 
         if problem == "tsp":
@@ -110,7 +115,7 @@ class QuantumOptimizer:
         return matrix
 
     def _quantum_annealing(self, qubo_matrix: np.ndarray, max_iterations: int = 1000,
-                          initial_temperature: float = 1.0) -> Tuple[np.ndarray, float]:
+                          initial_temperature: float = 1.0) -> tuple[np.ndarray, float]:
         """Simulate quantum annealing optimization"""
 
         n = qubo_matrix.shape[0]
@@ -122,7 +127,7 @@ class QuantumOptimizer:
 
         temperature = initial_temperature
 
-        for iteration in range(max_iterations):
+        for _iteration in range(max_iterations):
             # Generate neighbor solution (flip random bit)
             neighbor = current_solution.copy()
             flip_index = random.randint(0, n-1)
@@ -152,7 +157,7 @@ class QuantumOptimizer:
         """Calculate QUBO energy for a solution"""
         return solution.T @ qubo_matrix @ solution
 
-    def _check_constraints(self, solution: np.ndarray, constraints: Dict[str, Any]) -> bool:
+    def _check_constraints(self, solution: np.ndarray, constraints: dict[str, Any]) -> bool:
         """Check if solution satisfies problem constraints"""
         if not constraints:
             return True
@@ -160,7 +165,7 @@ class QuantumOptimizer:
         # Basic constraint checking - in real implementation would be problem-specific
         return np.sum(solution) > 0  # At least one variable is set
 
-    def solve_tsp(self, n_cities: int, distances: np.ndarray = None) -> Dict[str, Any]:
+    def solve_tsp(self, n_cities: int, distances: np.ndarray | None = None) -> dict[str, Any]:
         """Solve Traveling Salesman Problem"""
         if distances is None:
             distances = np.random.rand(n_cities, n_cities)
@@ -171,8 +176,8 @@ class QuantumOptimizer:
         constraints = {"n_cities": n_cities, "distances": distances}
         return self.solve_qubo("tsp", constraints=constraints)
 
-    def solve_portfolio_optimization(self, n_assets: int, returns: np.ndarray = None,
-                                   covariance: np.ndarray = None, risk_aversion: float = 1.0) -> Dict[str, Any]:
+    def solve_portfolio_optimization(self, n_assets: int, returns: np.ndarray | None = None,
+                                   covariance: np.ndarray | None = None, risk_aversion: float = 1.0) -> dict[str, Any]:
         """Solve portfolio optimization problem"""
         if returns is None:
             returns = np.random.rand(n_assets) * 0.2  # 20% max return
@@ -192,7 +197,7 @@ class QuantumOptimizer:
 
         return self.solve_qubo("portfolio_optimization", constraints=constraints)
 
-    def _solve_supply_chain(self, constraints: Dict[str, Any]) -> Dict[str, Any]:
+    def _solve_supply_chain(self, constraints: dict[str, Any]) -> dict[str, Any]:
         """Solve supply chain optimization problem"""
         # Placeholder implementation - would use advanced QUBO formulation
         n_locations = constraints.get("locations", 10)
@@ -213,7 +218,7 @@ class QuantumOptimizer:
             "vehicles_utilized": n_vehicles
         }
 
-    def _solve_scheduling(self, constraints: Dict[str, Any]) -> Dict[str, Any]:
+    def _solve_scheduling(self, constraints: dict[str, Any]) -> dict[str, Any]:
         """Solve workforce scheduling problem"""
         # Placeholder implementation
         n_employees = constraints.get("employees", 20)
@@ -233,7 +238,7 @@ class QuantumOptimizer:
             "shifts_covered": n_shifts
         }
 
-    def _solve_resource_allocation(self, constraints: Dict[str, Any]) -> Dict[str, Any]:
+    def _solve_resource_allocation(self, constraints: dict[str, Any]) -> dict[str, Any]:
         """Solve resource allocation problem"""
         # Placeholder implementation
         n_resources = constraints.get("resources", 10)
@@ -253,7 +258,7 @@ class QuantumOptimizer:
             "projects_supported": n_projects
         }
 
-    def optimize_business_problem(self, problem_type: str, constraints: Dict[str, Any]) -> Dict[str, Any]:
+    def optimize_business_problem(self, problem_type: str, constraints: dict[str, Any]) -> dict[str, Any]:
         """High-level interface for business optimization problems"""
         if problem_type not in self.problem_types:
             raise ValueError(f"Unsupported problem type: {problem_type}")

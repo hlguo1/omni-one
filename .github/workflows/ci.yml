@@ -35,8 +35,11 @@ jobs:
         run: |
           pip install -r requirements-seller.txt
           pip install -e ".[dev]"
-      - name: Lint (ruff, non-blocking on E501)
-        run: ruff check src tests scripts || true
+      - name: Lint & Typecheck (strict blocking ruff + mypy)
+        run: |
+          ruff check src
+          mypy src/omni_one
+          PYTHONPATH=src python3 -W error::UserWarning -c "import time; t0=time.perf_counter(); import omni_one; dt=time.perf_counter()-t0; print(f'cold import: {dt:.4f}s'); assert dt < 0.25"
       - name: Byte-compile
         run: python3 -m compileall -q src/omni_one
       - name: Unit + integration (offline, mock LLM)
