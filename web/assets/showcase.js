@@ -1480,7 +1480,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.3 & CLI Command Theater (26 Interactive Sessions)
+     10. Chapter VI — MCP v3.4 & CLI Command Theater (28 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1497,13 +1497,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.3.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.4.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 46 tools · 25 URIs (incl. <span class="hl-key">omni://shop/statements</span> &amp; <span class="hl-key">omni://shop/rebalance</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/statements</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">statements-1.0</span>", "net_revenue_usd": <span class="hl-ok">460750.00</span>, "net_income_usd": <span class="hl-ok">56627.60</span>,\n' +
-        '   "total_assets_usd": <span class="hl-ok">467360.00</span>, "three_statement_tied_out": <span class="hl-ok">true</span>, "current_ratio": <span class="hl-ok">3.81</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 48 tools · 27 URIs (incl. <span class="hl-key">omni://shop/ar-aging</span> &amp; <span class="hl-key">omni://shop/promo-audit</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/ar-aging</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">ar_aging-1.0</span>", "total_open_ar_usd": <span class="hl-ok">51800.00</span>, "cecl_allowance_usd": <span class="hl-ok">4852.75</span>,\n' +
+        '   "net_realizable_ar_usd": <span class="hl-ok">46947.25</span>, "dso_days": <span class="hl-ok">32.4</span>, "ar_conservation_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1522,7 +1522,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205.9ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/statements</span>, <span class="hl-key">omni://shop/rebalance</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/ar-aging</span>, <span class="hl-key">omni://shop/promo-audit</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1784,6 +1784,30 @@
         '  XFER-002  <span class="hl-key">SKU-HOODIE-M</span>     US-CENTRAL-TX → US-EAST-NJ 180u @ $1.65  Cost $297.00 → Net ROI  <span class="hl-ok">$8,163.00</span> (28.48x) <span class="hl-dim">[inv:15]→[inv:14]</span>\n' +
         '  XFER-004  <span class="hl-key">SKU-TOTE-BLK</span>     US-CENTRAL-TX → US-EAST-NJ 324u @ $1.65  Cost $534.60 → Net ROI  <span class="hl-ok">$7,403.40</span> (14.85x) <span class="hl-dim">[inv:3]→[inv:2]</span>\n' +
         '<span class="hl-ok">✓</span> 5 transfers (1,350u · +XFER-003 38u · +XFER-005 368u): Cost <span class="hl-key">$1,698.00</span> → Avoided <span class="hl-ok">$34,300.00</span> → Net ROI <span class="hl-ok">$32,602.00 (20.20x)</span>'
+    },
+    "ar-aging": {
+      cmd: "omni-one ar-aging --demo",
+      output:
+        '<span class="hl-dim"># B2B Wholesale AR Aging &amp; ASC 326 CECL Credit Shield (ar_aging-1.0 · ADR-0015 · exact integer cents)</span>\n' +
+        '<span class="hl-key">OMNI-ONE B2B AR AGING</span> · as of 2026-11-15 · 6 accounts / 10 open invoices · <span class="hl-ok">ar_conservation_verified: TRUE</span> · <span class="hl-ok">allowance_conservation_verified: TRUE</span> (0c)\n' +
+        '  Open AR:      <span class="hl-ok">$51,800.00</span> (<span class="hl-dim">$29,350.00 current + $22,450.00 past due · 43.34%</span>) · DSO <span class="hl-ok">32.4d</span> · 2/10 NET 30 APR <span class="hl-key">36.73%</span>\n' +
+        '  ASC 326 CECL: Allowance <span class="hl-key">$4,852.75</span> (<span class="hl-key">9.37%</span> reserve across 5 buckets: 0.5%/2%/8%/25%/65%) → Net Realizable AR <span class="hl-ok">$46,947.25</span>\n' +
+        '  [CREDIT_HOLD]   <span class="hl-key">ACC-METRO</span>   Metro Market Collective  $4,600.00 / $10k · <span class="hl-key">108d past due</span> <span class="hl-dim">[ar:11]</span>\n' +
+        '  [OVER_LIMIT]    <span class="hl-key">ACC-HARBOR</span>  Harbor &amp; Pine Goods     $13,800.00 / $12k (<span class="hl-key">115%</span>) · $5,200 18d <span class="hl-dim">[ar:6]</span>\n' +
+        '  [PAST_DUE_STOP] <span class="hl-key">ACC-SUMMIT</span>  Summit Outdoor Supply    $8,400.00 / $14k · <span class="hl-key">75d past due</span> <span class="hl-dim">[ar:10]</span>\n' +
+        '<span class="hl-ok">✓</span> Credit Shield: <span class="hl-key">3 blocked accounts</span> · <span class="hl-ok">5 prioritized collections actions</span> (#1 INV-2026-110 FINAL_DEMAND_HOLD)'
+    },
+    "promo-audit": {
+      cmd: "omni-one promo-audit --demo",
+      output:
+        '<span class="hl-dim"># Promo, Coupon &amp; Discount-Stacking Margin Auditor (promo-1.0 · ADR-0015 · signed Hamilton 0c drift)</span>\n' +
+        '<span class="hl-key">OMNI-ONE PROMO AUDITOR</span> · 7d · 19 orders (15 promo · 4 full · 3 stacked · 9 neg-margin) · <span class="hl-ok">discount_conservation_verified: TRUE</span> · <span class="hl-ok">profit_conservation_verified: TRUE</span>\n' +
+        '  Promo P&amp;L:   Gross <span class="hl-dim">$2,405.00</span> → Disc <span class="hl-key">$600.75 (30.73%)</span> → Net Rev <span class="hl-ok">$1,804.25</span> → Net Profit <span class="hl-ok">+$302.74 (16.78%)</span>\n' +
+        '  Margin Leak: Neg-Margin Bleed <span class="hl-key">$113.75</span> + Excess &gt;25% Cap <span class="hl-key">$178.25</span> → Projected 30d Margin Saved <span class="hl-ok">$763.93</span>\n' +
+        '  #1 [REVOKE_LEAKED_CODE] <span class="hl-key">VIP40</span>               6 ord · 40.0% disc · -$88.23 P/L → saves <span class="hl-ok">$607.50/30d</span> <span class="hl-dim">[orders:15]</span>\n' +
+        '  #2 [DISABLE_STACKING]   <span class="hl-key">BUNDLE20+WELCOME15</span>  3 stacked · 35.0% · -$25.52 P/L → saves <span class="hl-ok">$156.43/30d</span> <span class="hl-dim">[orders:12]</span>\n' +
+        '  #3 [CAP_DISCOUNT]       <span class="hl-key">SAVE20</span>              3 ord · 20.0% · 10.9% mgn (&lt;15%) → saves <span class="hl-ok">$50.91/30d</span> <span class="hl-dim">[orders:9]</span>\n' +
+        '<span class="hl-ok">✓</span> Healthy Benchmark: <span class="hl-ok">FALL10</span> (3 ord · 10.0% disc · +$146.23 · 47.8% margin · HEALTHY_GROWTH)'
     }
   };
 
@@ -1843,6 +1867,14 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Inspect B2B Wholesale AR Aging & CECL Shield (27 · ar-aging)", sub: "$51,800 Open AR ($22,450 past due · 43.34%) · $4,852.75 CECL → $46,947.25 Net · 32.4d DSO · 3 blocked (0c drift)", cat: "Action", run: function () {
+      renderSession("ar-aging");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Promo & Discount-Stacking Margin Auditor (28 · promo-audit)", sub: "Gross $2,405 → Disc $600.75 → +$302.74 · $113.75 bleed + $178.25 excess → $763.93/30d saved (signed Hamilton 0c)", cat: "Action", run: function () {
+      renderSession("promo-audit");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect GAAP 3-Statement Financial Package (25 · statements)", sub: "4-way exact 0c tie-out ($460,750 Net Rev · $56,627.60 NI · $59,860 OCF · $467,360 Assets == Liab+Eq · 3.81x CR · #statementsStudio)", cat: "Action", run: function () {
       renderSession("statements");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1959,7 +1991,7 @@
     }}
   ];
 
-  // Index all 20 Living Docs chapters
+  // Index all 21 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1972,7 +2004,7 @@
     });
   });
 
-  // Index all 46 MCP tools
+  // Index all 48 MCP tools
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -1995,7 +2027,9 @@
     payouts: "payouts",
     chargebacks: "chargebacks",
     statements: "statements",
-    rebalance: "rebalance"
+    rebalance: "rebalance",
+    ar_aging: "ar-aging",
+    promo_audit: "promo-audit"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

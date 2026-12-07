@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.3 (46 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.4 (48 tools)."""
 from __future__ import annotations
 
 import base64
@@ -2186,6 +2186,153 @@ def tool_rebalance(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_ar_aging(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit B2B wholesale AR aging, DSO, ASC 326 CECL allowance, credit holds & collections queue."""
+    from omni_one.packs.ar_aging import (
+        audit_ar_aging,
+        make_demo_ar_ledger,
+        render_ar_aging_markdown,
+        render_ar_aging_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported ar_aging format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    as_of_date = args.get("as_of_date")
+    period_credit_sales_usd = args.get("period_credit_sales_usd")
+    period_days = args["period_days"] if args.get("period_days") is not None else 30
+
+    accounts_data: list[dict[str, Any]] | None = None
+    if "accounts" in args and args["accounts"] is not None:
+        raw_accounts = args["accounts"]
+        if not isinstance(raw_accounts, list) or not all(
+            isinstance(it, dict) for it in raw_accounts
+        ):
+            raise ValueError("accounts must be a list of account dicts")
+        accounts_data = raw_accounts
+
+    ledger_data: dict[str, Any] | list[dict[str, Any]]
+    if "ledger_data" in args and args["ledger_data"] is not None:
+        raw_ld = args["ledger_data"]
+        if isinstance(raw_ld, list):
+            if not all(isinstance(it, dict) for it in raw_ld):
+                raise ValueError("ledger_data list must contain invoice dicts")
+            ledger_data = (
+                {"invoices": raw_ld, "accounts": accounts_data}
+                if accounts_data is not None
+                else raw_ld
+            )
+        elif isinstance(raw_ld, dict):
+            if accounts_data is not None and "accounts" not in raw_ld:
+                ledger_data = {**raw_ld, "accounts": accounts_data}
+            else:
+                ledger_data = raw_ld
+        else:
+            raise ValueError("ledger_data must be a dict or a list of invoice dicts")
+    elif "invoices" in args and args["invoices"] is not None:
+        raw_inv = args["invoices"]
+        if not isinstance(raw_inv, list) or not all(isinstance(it, dict) for it in raw_inv):
+            raise ValueError("invoices must be a list of invoice dicts")
+        ledger_data = {"invoices": raw_inv, "accounts": accounts_data or []}
+    elif accounts_data is not None:
+        ledger_data = {"invoices": [], "accounts": accounts_data}
+    elif args.get("demo", True):
+        ledger_data = make_demo_ar_ledger(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide ledger_data, invoices, or set demo=True.")
+
+    report = audit_ar_aging(
+        ledger_data,
+        as_of_date=as_of_date,
+        period_credit_sales_usd=period_credit_sales_usd,
+        period_days=period_days,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_ar_aging_markdown(report) if fmt == "markdown" else render_ar_aging_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_promo_audit(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit promo codes, leaked coupons & discount-stacking margin erosion with exact Hamilton apportionment."""
+    from omni_one.packs.promo_auditor import (
+        audit_promo_margins,
+        make_demo_promo_orders,
+        render_promo_markdown,
+        render_promo_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported promo_audit format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    max_discount_cap_pct = (
+        args["max_discount_cap_pct"] if args.get("max_discount_cap_pct") is not None else 25.0
+    )
+    min_margin_floor_pct = (
+        args["min_margin_floor_pct"] if args.get("min_margin_floor_pct") is not None else 15.0
+    )
+    leak_usage_threshold = (
+        args["leak_usage_threshold"] if args.get("leak_usage_threshold") is not None else 5
+    )
+    period_days = args["period_days"] if args.get("period_days") is not None else 7
+
+    orders_data: list[dict[str, Any]] | dict[str, Any]
+    if "orders" in args and args["orders"] is not None:
+        raw_orders = args["orders"]
+        if isinstance(raw_orders, list):
+            if not all(isinstance(it, dict) for it in raw_orders):
+                raise ValueError("orders must be a list of order dicts")
+            orders_data = raw_orders
+        elif isinstance(raw_orders, dict):
+            orders_data = raw_orders
+        else:
+            raise ValueError("orders must be a list of order dicts or a wrapper dict")
+    elif args.get("demo", True):
+        orders_data = make_demo_promo_orders(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide orders or set demo=True.")
+
+    report = audit_promo_margins(
+        orders_data,
+        max_discount_cap_pct=max_discount_cap_pct,
+        min_margin_floor_pct=min_margin_floor_pct,
+        leak_usage_threshold=leak_usage_threshold,
+        period_days=period_days,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = render_promo_markdown(report) if fmt == "markdown" else render_promo_terminal(report)
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -2367,6 +2514,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "chargebacks": tool_chargebacks,
     "statements": tool_statements,
     "rebalance": tool_rebalance,
+    "ar_aging": tool_ar_aging,
+    "promo_audit": tool_promo_audit,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -3606,6 +3755,89 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "ar_aging": {
+        "description": "Audit B2B wholesale accounts receivable aging across 5 GAAP buckets (CURRENT, DAYS_1_30, DAYS_31_60, DAYS_61_90, DAYS_OVER_90), Days Sales Outstanding (DSO), ASC 326 CECL bad-debt allowance with exact 0c integer-cent conservation (ar_conservation_verified, allowance_conservation_verified), automated account credit-shield holds (CREDIT_HOLD/OVER_LIMIT/PAST_DUE_STOP/WATCH/HEALTHY), and a prioritized collections queue preserving verbatim [ar:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "ledger_data": {
+                    "type": ["object", "array"],
+                    "description": "Optional structured B2B AR ledger dict ({shop?, as_of_date?, period_credit_sales_usd?, period_days?, accounts?: [...], invoices: [...]}) or flat array of invoice dicts",
+                },
+                "invoices": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of B2B wholesale invoice dicts ([{invoice_id?, account_id, account_name?, issue_date?, due_date, terms?, amount_usd, paid_usd?, citation?}])",
+                },
+                "accounts": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of wholesale buyer account dicts ([{account_id, account_name?, credit_limit_usd?, terms?, credit_hold?}])",
+                },
+                "as_of_date": {
+                    "type": ["string", "null"],
+                    "description": "Optional valuation date in ISO format YYYY-MM-DD (overrides ledger_data.as_of_date)",
+                },
+                "period_credit_sales_usd": {
+                    "type": ["number", "null"],
+                    "description": "Optional period credit sales in USD (>= 0) for DSO calculation",
+                },
+                "period_days": {
+                    "type": "integer",
+                    "default": 30,
+                    "description": "DSO measurement window in days (>= 1)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "promo_audit": {
+        "description": "Audit promo codes, leaked restricted VIP/staff coupons, and unguarded multi-code discount stacking using exact integer-cent Decimal unit economics and exact rational Hamilton Largest-Remainder apportionment asserting 0c conservation (discount_conservation_verified, profit_conservation_verified), per-code verdicts (NEGATIVE_MARGIN_BLEED/LEAKED_CODE_SPIKE/STACKING_ABUSE/BELOW_MARGIN_FLOOR/HEALTHY_GROWTH), and a prioritized remediation action queue preserving verbatim [orders:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "orders": {
+                    "type": ["array", "object"],
+                    "description": "Optional list of order dicts ([{order_id?, gross_price_usd, discount_usd?, cogs_usd?, shipping_usd?, fee_usd?, promo_codes?, is_restricted?, citation?}]) or wrapper dict ({shop?, restricted_codes?: [...], orders: [...]})",
+                },
+                "max_discount_cap_pct": {
+                    "type": "number",
+                    "default": 25.0,
+                    "description": "Maximum allowed effective discount cap % of gross price (0 <= cap <= 100)",
+                },
+                "min_margin_floor_pct": {
+                    "type": "number",
+                    "default": 15.0,
+                    "description": "Minimum post-discount net margin floor % (0 <= floor <= 100)",
+                },
+                "leak_usage_threshold": {
+                    "type": "integer",
+                    "default": 5,
+                    "description": "Minimum redemptions to flag a restricted promo code as LEAKED_CODE_SPIKE (>= 1)",
+                },
+                "period_days": {
+                    "type": "integer",
+                    "default": 7,
+                    "description": "Audit window in days (>= 1) used for 30-day margin savings projection",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -3631,6 +3863,7 @@ __all__ = [
     "tool_accounting_ledger",
     "tool_action_checklist",
     "tool_ad_roas",
+    "tool_ar_aging",
     "tool_audit_packet",
     "tool_auto",
     "tool_cash_runway",
@@ -3656,6 +3889,7 @@ __all__ = [
     "tool_pipeline_close",
     "tool_portfolio_consolidate",
     "tool_pricing_optimizer",
+    "tool_promo_audit",
     "tool_prove_claim",
     "tool_rebalance",
     "tool_reputation_close",

@@ -1,4 +1,4 @@
-"""Omni-One Python SDK v2.4-v3.3 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials & multi-warehouse rebalancer sidecars mixin."""
+"""Omni-One Python SDK v2.4-v3.4 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging & promo margin auditor sidecars mixin."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from omni_one.sdk.transport import OmniOneTransportBase
 
 
 class OpsSidecarsMixin(OmniOneTransportBase):
-    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials & multi-warehouse rebalancer."""
+    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging & promo margin auditor."""
 
     # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
 
@@ -1685,6 +1685,196 @@ class OpsSidecarsMixin(OmniOneTransportBase):
         if lanes is not None:
             payload["lanes"] = lanes
         return self._post("/api/v1/seller/rebalance", payload)
+
+    # ---- v3.4 B2B Wholesale AR Aging & Promo Margin Auditor (Local + HTTP Parity) ----
+
+    def audit_ar_aging(
+        self,
+        *,
+        ledger_data: dict[str, Any] | list[dict[str, Any]] | None = None,
+        invoices: list[dict[str, Any]] | None = None,
+        accounts: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        as_of_date: str | None = None,
+        period_credit_sales_usd: float | None = None,
+        period_days: int = 30,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit B2B wholesale AR aging, DSO, ASC 326 CECL allowance & automated credit holds. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if ledger_data is not None:
+            if isinstance(ledger_data, list):
+                if not all(isinstance(it, dict) for it in ledger_data):
+                    raise ValueError("ledger_data list must contain invoice dicts")
+            elif not isinstance(ledger_data, dict):
+                raise ValueError("ledger_data must be a dict or a list of invoice dicts")
+        if invoices is not None and (
+            not isinstance(invoices, list) or not all(isinstance(it, dict) for it in invoices)
+        ):
+            raise ValueError("invoices must be a list of invoice dicts")
+        if accounts is not None and (
+            not isinstance(accounts, list) or not all(isinstance(it, dict) for it in accounts)
+        ):
+            raise ValueError("accounts must be a list of account dicts")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported ar-aging format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.ar_aging import (
+                audit_ar_aging as _audit_ar_aging,
+            )
+            from omni_one.packs.ar_aging import (
+                make_demo_ar_ledger,
+                render_ar_aging_markdown,
+                render_ar_aging_terminal,
+            )
+
+            target_ledger: dict[str, Any] | list[dict[str, Any]]
+            if ledger_data is not None:
+                if isinstance(ledger_data, list):
+                    target_ledger = (
+                        {"invoices": ledger_data, "accounts": accounts}
+                        if accounts is not None
+                        else ledger_data
+                    )
+                elif accounts is not None and "accounts" not in ledger_data:
+                    target_ledger = {**ledger_data, "accounts": accounts}
+                else:
+                    target_ledger = ledger_data
+            elif invoices is not None:
+                target_ledger = {"invoices": invoices, "accounts": accounts or []}
+            elif accounts is not None:
+                target_ledger = {"invoices": [], "accounts": accounts}
+            elif demo:
+                target_ledger = make_demo_ar_ledger(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide ledger_data, invoices, or set demo=True.")
+
+            res = _audit_ar_aging(
+                target_ledger,
+                as_of_date=as_of_date,
+                period_credit_sales_usd=period_credit_sales_usd,
+                period_days=period_days,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_ar_aging_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_ar_aging_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "period_days": period_days,
+            "shop": shop,
+            "format": fmt,
+        }
+        if ledger_data is not None:
+            payload["ledger_data"] = ledger_data
+        if invoices is not None:
+            payload["invoices"] = invoices
+        if accounts is not None:
+            payload["accounts"] = accounts
+        if as_of_date is not None:
+            payload["as_of_date"] = as_of_date
+        if period_credit_sales_usd is not None:
+            payload["period_credit_sales_usd"] = period_credit_sales_usd
+        return self._post("/api/v1/seller/ar-aging", payload)
+
+    def audit_promo_margins(
+        self,
+        *,
+        orders: list[dict[str, Any]] | dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        max_discount_cap_pct: float = 25.0,
+        min_margin_floor_pct: float = 15.0,
+        leak_usage_threshold: int = 5,
+        period_days: int = 7,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit promo codes, leaked coupons & discount-stacking margin erosion with 0c conservation. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if orders is not None:
+            if isinstance(orders, list):
+                if not all(isinstance(it, dict) for it in orders):
+                    raise ValueError("orders must be a list of order dicts")
+            elif not isinstance(orders, dict):
+                raise ValueError("orders must be a list of order dicts or a wrapper dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported promo-audit format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.promo_auditor import (
+                audit_promo_margins as _audit_promo_margins,
+            )
+            from omni_one.packs.promo_auditor import (
+                make_demo_promo_orders,
+                render_promo_markdown,
+                render_promo_terminal,
+            )
+
+            target_orders: list[dict[str, Any]] | dict[str, Any]
+            if orders is not None:
+                target_orders = orders
+            elif demo:
+                target_orders = make_demo_promo_orders(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide orders or set demo=True.")
+
+            res = _audit_promo_margins(
+                target_orders,
+                max_discount_cap_pct=max_discount_cap_pct,
+                min_margin_floor_pct=min_margin_floor_pct,
+                leak_usage_threshold=leak_usage_threshold,
+                period_days=period_days,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_promo_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_promo_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "max_discount_cap_pct": max_discount_cap_pct,
+            "min_margin_floor_pct": min_margin_floor_pct,
+            "leak_usage_threshold": leak_usage_threshold,
+            "period_days": period_days,
+            "shop": shop,
+            "format": fmt,
+        }
+        if orders is not None:
+            payload["orders"] = orders
+        return self._post("/api/v1/seller/promo-audit", payload)
 
 
 __all__ = [

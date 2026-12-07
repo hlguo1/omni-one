@@ -1,11 +1,11 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.3).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.4).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-1,144 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+1,424 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
-GAAP 3-statement financial tie-out, and multi-warehouse inventory rebalancing invariants
-across ALL Omni-One v2.8–v3.3 engines in < 9s (pushing Omni-One's combined platform
-mathematical proof suite past 2,724+ trials):
+GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
+and promo/discount-stacking margin-erosion invariants across ALL 12 Omni-One v2.8–v3.4 engines
+in < 10s (pushing Omni-One's combined platform mathematical proof suite past 3,004+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -121,6 +121,38 @@ mathematical proof suite past 2,724+ trials):
         `service_level` from `0.90` -> `0.99` monotonically increases or preserves
         `safety_stock` and `reorder_point` for EVERY `(node_id, sku)` cell.
       - Strict `copy.deepcopy` non-mutation of inputs.
+11. **B2B Wholesale AR Aging, ASC 326 CECL Allowance & Credit Shield** (140 trials):
+    - Across 140 randomized B2B AR ledgers (1–10 wholesale accounts, 1–25 invoices spanning
+      all 5 GAAP aging buckets `CURRENT`, `DAYS_1_30`, `DAYS_31_60`, `DAYS_61_90`, `DAYS_OVER_90`,
+      partial payments, fully paid invoices, zero-sales `dso_days is None` edge cases,
+      randomized credit limits & manual holds, both dict-wrapper and flat-list modes):
+      - Exact bucket & account AR conservation (`ar_conservation_verified is True`,
+        `sum(buckets) == sum(accounts) == total_open_ar_cents`, `0c` drift).
+      - Exact CECL allowance conservation (`allowance_conservation_verified is True`,
+        `sum(bucket_allowances) == bad_debt_allowance_cents`,
+        `net_realizable_ar_cents == total_open_ar_cents - bad_debt_allowance_cents`,
+        `0 <= bad_debt_allowance_cents <= total_open_ar_cents`).
+      - Aging Monotonicity (sampled every 5th trial, 28 samples): advancing `as_of_date` by
+        `+35 days` monotonically increases or preserves `past_due_cents` and
+        `bad_debt_allowance_cents` (strictly rising CECL tier rates `0.5% < 2% < 8% < 25% < 65%`)
+        and monotonically decreases or preserves `net_realizable_ar_cents`.
+      - Strict `copy.deepcopy` non-mutation of inputs.
+12. **Promo, Coupon & Discount-Stacking Margin-Erosion Auditor** (140 trials):
+    - Across 140 randomized promo order ledgers (1–30 orders spanning full-price, single-code,
+      2-code stacked, and 3-code stacked orders with odd-cent splits, restricted VIP/employee
+      codes, negative-margin bleed orders, `max_discount_cap_pct` in `[5, 50]`,
+      `min_margin_floor_pct` in `[5, 40]`, `period_days` in `[1, 30]`, both wrapper-dict
+      and flat-list inputs):
+      - Exact Hamilton Largest-Remainder stacked-code discount conservation
+        (`discount_conservation_verified is True`,
+        `sum(c["discount_cents"] for c in by_code) == total_discount_cents`, `0c` residual
+        even across 2-code and 3-code odd-cent splits, plus per-order `<= 1c` Hamilton spread).
+      - Exact net profit conservation (`profit_conservation_verified is True`,
+        `sum(o["net_profit_cents"]) == total_net_profit_cents`, `0c` residual).
+      - Cap Monotonicity (sampled every 5th trial, 28 samples): tightening `max_discount_cap_pct`
+        by `-10` percentage points (floored at `0%`) monotonically increases or preserves
+        `excess_discount_above_cap_cents`.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -128,6 +160,7 @@ import copy
 import json
 import math
 import random
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -141,6 +174,15 @@ from omni_one.packs.ad_roas import (
     AD_VERDICTS,
     SUPPORTED_AD_CHANNELS,
     analyze_ad_roas,
+)
+from omni_one.packs.ar_aging import (
+    ACCOUNT_STATUSES,
+    AGING_BUCKETS,
+    AR_AGING_SCHEMA_VERSION,
+    CECL_RESERVE_RATES_PCT,
+    COLLECTION_STAGES,
+    REPORT_STATUSES,
+    audit_ar_aging,
 )
 from omni_one.packs.cfo_orchestrator import (
     build_cfo_brief,
@@ -179,6 +221,13 @@ from omni_one.packs.payout_reconciler import (
     RECONCILIATION_STATUSES,
     SUPPORTED_PROCESSORS,
     reconcile_payouts,
+)
+from omni_one.packs.promo_auditor import (
+    PROMO_ACTION_TYPES,
+    PROMO_AUDIT_STATUSES,
+    PROMO_SCHEMA_VERSION,
+    PROMO_VERDICTS,
+    audit_promo_margins,
 )
 from omni_one.packs.subscription_metrics import (
     HEALTH_STATUSES,
@@ -268,6 +317,35 @@ _WAREHOUSE_SKUS: tuple[tuple[str, str], ...] = (
     ("SKU-HOODIE-M", "Organic Fleece Hoodie"),
     ("SKU-CANDLE-FIG", "Cedar & Fig Candle"),
     ("SKU-FLASK-24OZ", "Insulated Steel Flask"),
+)
+_AR_ACCOUNTS: tuple[tuple[str, str], ...] = (
+    ("ACC-NORTHSTAR", "Northstar Mercantile"),
+    ("ACC-HARBOR", "Harbor & Pine Goods"),
+    ("ACC-SUMMIT", "Summit Outdoor Supply"),
+    ("ACC-CEDAR", "Cedar Grove Home"),
+    ("ACC-METRO", "Metro Market Collective"),
+    ("ACC-COASTAL", "Coastal Boutique Group"),
+    ("ACC-ALDER", "Alder & Loom Retail"),
+    ("ACC-REDWOOD", "Redwood Supply Co"),
+    ("ACC-BEACON", "Beacon General Store"),
+    ("ACC-VALLEY", "Valley Hearth Market"),
+)
+_AR_TERMS: tuple[str, ...] = ("NET15", "NET30", "NET45", "NET60")
+_PROMO_PUBLIC_CODES: tuple[str, ...] = (
+    "WELCOME10",
+    "SAVE15",
+    "BFCM25",
+    "FLASH30",
+    "BUNDLE20",
+    "CREATOR20",
+    "SUMMER12",
+    "LOYALTY18",
+)
+_PROMO_RESTRICTED_CODES: tuple[str, ...] = (
+    "EMP50",
+    "VIP45",
+    "FOUNDER60",
+    "STAFF40",
 )
 
 
@@ -3351,3 +3429,1144 @@ def test_warehouse_rebalancer_unit_conservation_and_roi_gate_130_trials() -> Non
     assert monotonicity_samples == 26
     assert strict_ss_increases >= 25
 
+
+# ---------------------------------------------------------------------------
+# 11. B2B AR Aging: Bucket/CECL Conservation & Credit Holds (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_ar_aging_bucket_cecl_conservation_and_credit_holds_140_trials() -> None:
+    rng = random.Random(20260912)
+
+    seen_buckets_populated: set[str] = set()
+    seen_account_statuses: set[str] = set()
+    seen_report_statuses: set[str] = set()
+    seen_collection_stages: set[str] = set()
+    dict_mode_trials = 0
+    flat_list_mode_trials = 0
+    zero_sales_trials = 0
+    all_paid_trials = 0
+    partial_payment_invoices = 0
+    paid_invoices_total = 0
+    manual_hold_accounts = 0
+    unlimited_credit_accounts = 0
+    monotonicity_samples = 0
+    strict_allowance_increases = 0
+    strict_past_due_increases = 0
+
+    for trial in range(140):
+        as_of = date(2026, 1, 15) + timedelta(days=rng.randint(0, 320))
+        use_dict_mode = trial % 2 == 0
+        use_cents_keys = trial >= 5 and trial % 14 == 0
+
+        if trial == 0:
+            # Edge: zero-sales (dso_days is None) + all 5 buckets + monotonicity sample #1.
+            n_accounts = 5
+            n_invoices = 10
+            period_days = 30
+            period_sales_c = 0
+        elif trial == 1:
+            # Edge: all invoices fully paid (0 open AR, 0 CECL allowance, HEALTHY).
+            n_accounts = 3
+            n_invoices = 6
+            period_days = 30
+            period_sales_c = 1_500_000
+        elif trial == 2:
+            # Edge: cleanly HEALTHY open AR (all CURRENT, <50% utilization, no holds).
+            n_accounts = 4
+            n_invoices = 8
+            period_days = 30
+            period_sales_c = 3_200_000
+        elif trial == 3:
+            # Edge: tiny/odd-cent CECL rounding stress (1c..1007c) + zero-sales in flat-list mode.
+            n_accounts = 5
+            n_invoices = 12
+            period_days = 30
+            period_sales_c = 0
+        elif trial == 4:
+            # Edge: cleanly COLLECTIONS_WATCH (past due 1..45d, zero blocked accounts).
+            n_accounts = 3
+            n_invoices = 6
+            period_days = 45
+            period_sales_c = 2_400_000
+        else:
+            n_accounts = 1 if trial == 6 else rng.randint(1, 10)
+            n_invoices = 1 if trial == 6 else rng.randint(1, 25)
+            period_days = rng.choice([15, 30, 45, 60, 90])
+            period_sales_c = 0 if trial % 9 == 0 else rng.randint(250_000, 18_000_000)
+
+        if period_sales_c == 0:
+            zero_sales_trials += 1
+
+        chosen_accounts = _AR_ACCOUNTS[:n_accounts]
+        acct_specs: list[dict[str, Any]] = []
+        for a_idx, (acct_id, acct_name) in enumerate(chosen_accounts):
+            terms = _AR_TERMS[(trial + a_idx) % len(_AR_TERMS)]
+            if trial in {1, 2, 4}:
+                limit_c = 5_000_000
+                manual_hold = False
+            elif trial == 0:
+                limit_c = [2_000_000, 400_000, 1_500_000, 0, 1_000_000][a_idx]
+                manual_hold = a_idx == 4
+            else:
+                limit_roll = rng.random()
+                if limit_roll < 0.15:
+                    limit_c = 0
+                elif limit_roll < 0.55:
+                    limit_c = rng.randint(100_000, 650_000)
+                else:
+                    limit_c = rng.randint(700_000, 3_500_000)
+                manual_hold = rng.random() < 0.08
+
+            if manual_hold:
+                manual_hold_accounts += 1
+            if limit_c == 0:
+                unlimited_credit_accounts += 1
+
+            acct_specs.append(
+                {
+                    "account_id": acct_id,
+                    "account_name": acct_name,
+                    "terms": terms,
+                    "credit_limit_cents": limit_c,
+                    "credit_hold": manual_hold,
+                }
+            )
+
+        tiny_amounts = (1, 2, 7, 13, 99, 100, 101, 251, 333, 501, 999, 1007)
+        invoices: list[dict[str, Any]] = []
+        expected_open_ar_c = 0
+        expected_open_count = 0
+        expected_paid_count = 0
+
+        for inv_idx in range(n_invoices):
+            acct_spec = (
+                acct_specs[inv_idx % n_accounts]
+                if inv_idx < n_accounts
+                else acct_specs[rng.randrange(n_accounts)]
+            )
+            terms = str(acct_spec["terms"])
+            net_days = int(terms.replace("NET", ""))
+
+            if trial == 0:
+                dpd = (-12, -5, 10, 25, 38, 52, 68, 84, 102, 135)[inv_idx]
+                amount_c = rng.randint(120_000, 450_000)
+                paid_c = 0 if inv_idx != 3 else 45_000
+            elif trial == 1:
+                dpd = (-10, 5, 22, 45, 78, 110)[inv_idx]
+                amount_c = rng.randint(50_000, 300_000)
+                paid_c = amount_c + (250 if inv_idx == 0 else 0)
+            elif trial == 2:
+                dpd = rng.randint(-30, 0)
+                amount_c = rng.randint(40_000, 220_000)
+                paid_c = rng.randint(0, 20_000) if inv_idx % 2 == 0 else 0
+            elif trial == 3:
+                bucket_mode = inv_idx % 5
+                if bucket_mode == 0:
+                    dpd = rng.randint(-25, 0)
+                elif bucket_mode == 1:
+                    dpd = rng.randint(1, 30)
+                elif bucket_mode == 2:
+                    dpd = rng.randint(31, 60)
+                elif bucket_mode == 3:
+                    dpd = rng.randint(61, 90)
+                else:
+                    dpd = rng.randint(91, 150)
+                amount_c = tiny_amounts[inv_idx]
+                if inv_idx in {10, 11}:
+                    paid_c = amount_c
+                elif inv_idx % 3 == 0 and amount_c > 3:
+                    paid_c = amount_c // 2
+                else:
+                    paid_c = 0
+            elif trial == 4:
+                dpd = (-15, -2, 8, 19, 34, 44)[inv_idx]
+                amount_c = rng.randint(50_000, 250_000)
+                paid_c = 15_000 if inv_idx == 2 else 0
+            else:
+                if trial % 5 == 0 and inv_idx == 0:
+                    # Guarantee at least one open CURRENT invoice within 35d of due date
+                    # so advancing as_of_date by +35d strictly increases past-due & CECL.
+                    dpd = rng.randint(-20, -1)
+                    amount_c = rng.randint(25_000, 950_000)
+                    paid_c = 0
+                else:
+                    bucket_mode = (trial + inv_idx) % 5
+                    if bucket_mode == 0:
+                        dpd = rng.randint(-40, 0)
+                    elif bucket_mode == 1:
+                        dpd = rng.randint(1, 30)
+                    elif bucket_mode == 2:
+                        dpd = rng.randint(31, 60)
+                    elif bucket_mode == 3:
+                        dpd = rng.randint(61, 90)
+                    else:
+                        dpd = rng.randint(91, 165)
+
+                    amount_c = rng.randint(15_000, 1_200_000)
+                    pay_roll = rng.random()
+                    if pay_roll < 0.15:
+                        paid_c = amount_c + (rng.randint(1, 500) if inv_idx % 7 == 0 else 0)
+                    elif pay_roll < 0.45:
+                        paid_c = rng.randint(100, amount_c - 1_000)
+                    else:
+                        paid_c = 0
+
+            open_c = max(0, amount_c - paid_c)
+            if open_c == 0:
+                expected_paid_count += 1
+                paid_invoices_total += 1
+            else:
+                expected_open_count += 1
+                expected_open_ar_c += open_c
+                if paid_c > 0:
+                    partial_payment_invoices += 1
+
+            due_dt = as_of - timedelta(days=dpd)
+            issue_dt = due_dt - timedelta(days=net_days)
+            omit_due_date = trial >= 5 and trial % 11 == 0 and inv_idx % 2 == 0
+
+            inv_row: dict[str, Any] = {
+                "invoice_id": f"INV-{trial:03d}-{inv_idx + 1:02d}",
+                "account_id": acct_spec["account_id"],
+                "account_name": acct_spec["account_name"],
+                "issue_date": issue_dt.isoformat(),
+                "terms": terms,
+                "citation": f"[ar_{trial}:{inv_idx + 2}]",
+            }
+            if not omit_due_date:
+                inv_row["due_date"] = due_dt.isoformat()
+            if use_cents_keys:
+                inv_row["amount_cents"] = amount_c
+                inv_row["paid_cents"] = paid_c
+            else:
+                inv_row["amount_usd"] = _cents_to_usd(amount_c)
+                inv_row["paid_usd"] = _cents_to_usd(paid_c)
+
+            if not use_dict_mode:
+                if use_cents_keys:
+                    inv_row["credit_limit_cents"] = int(acct_spec["credit_limit_cents"])
+                else:
+                    inv_row["credit_limit_usd"] = _cents_to_usd(int(acct_spec["credit_limit_cents"]))
+                inv_row["credit_hold"] = bool(acct_spec["credit_hold"])
+
+            invoices.append(inv_row)
+
+        payload: dict[str, Any] | list[dict[str, Any]]
+        if use_dict_mode:
+            dict_mode_trials += 1
+            account_rows: list[dict[str, Any]] = []
+            for spec in acct_specs:
+                acct_row: dict[str, Any] = {
+                    "account_id": spec["account_id"],
+                    "account_name": spec["account_name"],
+                    "terms": spec["terms"],
+                    "credit_hold": bool(spec["credit_hold"]),
+                }
+                if use_cents_keys:
+                    acct_row["credit_limit_cents"] = int(spec["credit_limit_cents"])
+                else:
+                    acct_row["credit_limit_usd"] = _cents_to_usd(int(spec["credit_limit_cents"]))
+                account_rows.append(acct_row)
+
+            payload = {
+                "shop": f"Wholesale Shop #{trial}",
+                "as_of_date": as_of.isoformat(),
+                "period_days": period_days,
+                "accounts": account_rows,
+                "invoices": invoices,
+            }
+            if use_cents_keys:
+                payload["period_credit_sales_cents"] = period_sales_c
+            else:
+                payload["period_credit_sales_usd"] = _cents_to_usd(period_sales_c)
+        else:
+            flat_list_mode_trials += 1
+            payload = invoices
+
+        payload_snap = copy.deepcopy(payload)
+
+        if use_dict_mode and trial % 4 == 0:
+            report = audit_ar_aging(payload)
+        else:
+            sales_arg: float | None = (
+                None
+                if (not use_dict_mode and period_sales_c == 0 and trial % 6 == 3)
+                else _cents_to_usd(period_sales_c)
+            )
+            report = audit_ar_aging(
+                payload,
+                as_of_date=as_of.isoformat(),
+                period_credit_sales_usd=sales_arg,
+                period_days=period_days,
+                shop=f"Wholesale Shop #{trial}",
+            )
+
+        # 1) Strict copy.deepcopy non-mutation of inputs.
+        assert payload == payload_snap
+        assert report["schema_version"] == AR_AGING_SCHEMA_VERSION
+        assert report["status"] in REPORT_STATUSES
+        assert report["as_of_date"] == as_of.isoformat()
+        assert int(report["period_days"]) == period_days
+        assert report["deterministic"] is True
+        assert report["offline"] is True
+        assert report["free"] is True
+        seen_report_statuses.add(str(report["status"]))
+
+        if trial == 1:
+            all_paid_trials += 1
+            assert int(report["total_open_ar_cents"]) == 0
+            assert int(report["open_invoice_count"]) == 0
+            assert int(report["paid_invoice_count"]) == n_invoices
+            assert int(report["bad_debt_allowance_cents"]) == 0
+            assert int(report["net_realizable_ar_cents"]) == 0
+            assert report["status"] == "HEALTHY"
+        elif trial == 2:
+            assert report["status"] == "HEALTHY"
+            assert int(report["past_due_cents"]) == 0
+            assert int(report["blocked_account_count"]) == 0
+        elif trial == 4:
+            assert report["status"] == "COLLECTIONS_WATCH"
+            assert int(report["blocked_account_count"]) == 0
+            assert int(report["past_due_cents"]) > 0
+
+        # 2) Exact Bucket & Account AR Conservation (0c drift).
+        assert report["ar_conservation_verified"] is True
+        buckets = report["buckets"]
+        accounts = report["accounts"]
+        open_invoices = report["invoices"]
+        queue = report["collections_queue"]
+
+        assert tuple(b["bucket"] for b in buckets) == AGING_BUCKETS
+        if use_dict_mode:
+            assert int(report["account_count"]) == len(accounts) == n_accounts
+        else:
+            assert 1 <= int(report["account_count"]) == len(accounts) <= n_accounts
+
+        assert int(report["total_invoice_count"]) == n_invoices
+        assert int(report["open_invoice_count"]) == len(open_invoices) == expected_open_count
+        assert int(report["paid_invoice_count"]) == expected_paid_count
+        assert int(report["open_invoice_count"]) + int(report["paid_invoice_count"]) == n_invoices
+        assert int(report["past_due_invoice_count"]) == len(queue)
+
+        total_open_ar_c = int(report["total_open_ar_cents"])
+        current_ar_c = int(report["current_ar_cents"])
+        past_due_c = int(report["past_due_cents"])
+
+        assert total_open_ar_c == expected_open_ar_c
+        assert sum(int(b["amount_cents"]) for b in buckets) == total_open_ar_c
+        assert sum(int(a["open_ar_cents"]) for a in accounts) == total_open_ar_c
+        assert sum(int(inv["open_cents"]) for inv in open_invoices) == total_open_ar_c
+        assert sum(int(b["invoice_count"]) for b in buckets) == expected_open_count
+        assert sum(int(a["open_invoice_count"]) for a in accounts) == expected_open_count
+        assert sum(int(a["paid_invoice_count"]) for a in accounts) == expected_paid_count
+
+        bucket_by_key = {str(b["bucket"]): b for b in buckets}
+        assert current_ar_c == int(bucket_by_key["CURRENT"]["amount_cents"])
+        assert current_ar_c + past_due_c == total_open_ar_c
+        assert sum(int(a["current_ar_cents"]) for a in accounts) == current_ar_c
+        assert sum(int(a["past_due_cents"]) for a in accounts) == past_due_c
+        assert sum(int(q["open_cents"]) for q in queue) == past_due_c
+
+        # 3) Exact ASC 326 CECL Allowance Conservation (0c drift).
+        assert report["allowance_conservation_verified"] is True
+        allowance_c = int(report["bad_debt_allowance_cents"])
+        net_realizable_c = int(report["net_realizable_ar_cents"])
+
+        assert sum(int(b["cecl_allowance_cents"]) for b in buckets) == allowance_c
+        assert net_realizable_c == total_open_ar_c - allowance_c
+        assert 0 <= allowance_c <= total_open_ar_c
+        assert sum(int(b["net_realizable_cents"]) for b in buckets) == net_realizable_c
+
+        for b in buckets:
+            b_key = str(b["bucket"])
+            b_amt = int(b["amount_cents"])
+            b_allow = int(b["cecl_allowance_cents"])
+            if b_amt > 0:
+                seen_buckets_populated.add(b_key)
+            assert Decimal(str(b["cecl_rate_pct"])) == CECL_RESERVE_RATES_PCT[b_key]
+            assert 0 <= b_allow <= b_amt
+            assert int(b["net_realizable_cents"]) == b_amt - b_allow
+
+        # 4) Per-Account Credit Shield & Collections Queue Consistency.
+        for acct in accounts:
+            a_status = str(acct["status"])
+            assert a_status in ACCOUNT_STATUSES
+            seen_account_statuses.add(a_status)
+
+            a_open = int(acct["open_ar_cents"])
+            a_limit = int(acct["credit_limit_cents"])
+            a_max_dpd = int(acct["max_days_past_due"])
+            a_manual = bool(acct["manual_credit_hold"])
+            a_over = int(acct["over_limit_cents"])
+
+            assert int(acct["current_ar_cents"]) + int(acct["past_due_cents"]) == a_open
+            assert sum(int(v) for v in acct["aging_buckets_cents"].values()) == a_open
+            assert bool(acct["credit_shield_hold"]) == (
+                a_status in {"CREDIT_HOLD", "OVER_LIMIT", "PAST_DUE_STOP"}
+            )
+
+            if a_limit > 0:
+                assert int(acct["available_credit_cents"]) == a_limit - a_open
+                assert a_over == max(0, a_open - a_limit)
+                assert acct["credit_utilization_pct"] is not None
+                assert math.isfinite(float(acct["credit_utilization_pct"]))
+            else:
+                assert acct["available_credit_cents"] is None
+                assert acct["credit_utilization_pct"] is None
+                assert a_over == 0
+
+            if a_manual or a_max_dpd > 90 or (a_over > 0 and a_max_dpd > 60):
+                assert a_status == "CREDIT_HOLD"
+            elif a_over > 0:
+                assert a_status == "OVER_LIMIT"
+            elif a_max_dpd > 60:
+                assert a_status == "PAST_DUE_STOP"
+            elif a_max_dpd > 30 or (a_limit > 0 and a_open * 100 >= a_limit * 80):
+                assert a_status == "WATCH"
+            else:
+                assert a_status == "HEALTHY"
+
+        assert (
+            int(report["credit_hold_count"])
+            + int(report["over_limit_count"])
+            + int(report["past_due_stop_count"])
+            + int(report["watch_count"])
+            + int(report["healthy_count"])
+            == int(report["account_count"])
+        )
+        assert int(report["blocked_account_count"]) == len(report["credit_holds"]) == (
+            int(report["credit_hold_count"])
+            + int(report["over_limit_count"])
+            + int(report["past_due_stop_count"])
+        )
+
+        prev_dpd: int | None = None
+        for rank, item in enumerate(queue, start=1):
+            dpd_val = int(item["days_past_due"])
+            stage = str(item["stage"])
+            assert int(item["priority"]) == rank
+            assert dpd_val > 0
+            assert int(item["open_cents"]) > 0
+            assert stage in COLLECTION_STAGES
+            seen_collection_stages.add(stage)
+            if dpd_val > 90:
+                assert stage == "FINAL_DEMAND_HOLD"
+            elif dpd_val >= 31:
+                assert stage == "FIRM_NOTICE"
+            else:
+                assert stage == "FRIENDLY_REMINDER"
+            if prev_dpd is not None:
+                assert dpd_val <= prev_dpd
+            prev_dpd = dpd_val
+
+        # 5) Zero-sales DSO safety & finite KPIs.
+        if period_sales_c == 0:
+            assert report["dso_days"] is None
+        else:
+            assert report["dso_days"] is not None
+            assert math.isfinite(float(report["dso_days"]))
+            assert float(report["dso_days"]) >= 0.0
+        assert math.isfinite(float(report["past_due_pct"]))
+        assert 0.0 <= float(report["past_due_pct"]) <= 100.0
+        assert math.isfinite(float(report["effective_cecl_rate_pct"]))
+        assert 0.0 <= float(report["effective_cecl_rate_pct"]) <= 100.0
+        assert math.isfinite(float(report["weighted_avg_days_past_due"]))
+        assert float(report["weighted_avg_days_past_due"]) >= 0.0
+
+        # 6) Aging Monotonicity (sampled every 5th trial, 28 samples):
+        #    advancing as_of_date by +35 days monotonically increases or preserves
+        #    past_due_cents & bad_debt_allowance_cents (0.5% < 2% < 8% < 25% < 65%)
+        #    and monotonically decreases or preserves net_realizable_ar_cents.
+        if trial % 5 == 0:
+            monotonicity_samples += 1
+            advanced_as_of = (as_of + timedelta(days=35)).isoformat()
+            adv = audit_ar_aging(
+                payload,
+                as_of_date=advanced_as_of,
+                period_credit_sales_usd=_cents_to_usd(period_sales_c),
+                period_days=period_days,
+                shop=f"Wholesale Shop #{trial}",
+            )
+            assert payload == payload_snap
+            assert adv["as_of_date"] == advanced_as_of
+            assert adv["ar_conservation_verified"] is True
+            assert adv["allowance_conservation_verified"] is True
+            assert int(adv["total_open_ar_cents"]) == total_open_ar_c
+            assert int(adv["past_due_cents"]) >= past_due_c
+            assert int(adv["bad_debt_allowance_cents"]) >= allowance_c
+            assert int(adv["net_realizable_ar_cents"]) <= net_realizable_c
+            assert float(adv["weighted_avg_days_past_due"]) >= float(
+                report["weighted_avg_days_past_due"]
+            )
+            assert int(adv["blocked_account_count"]) >= int(report["blocked_account_count"])
+
+            if int(adv["bad_debt_allowance_cents"]) > allowance_c:
+                strict_allowance_increases += 1
+            if int(adv["past_due_cents"]) > past_due_c:
+                strict_past_due_increases += 1
+
+    assert seen_buckets_populated == set(AGING_BUCKETS)
+    assert seen_account_statuses == set(ACCOUNT_STATUSES)
+    assert {"CREDIT_RISK_ALERT", "COLLECTIONS_WATCH", "HEALTHY"} <= seen_report_statuses
+    assert seen_collection_stages == set(COLLECTION_STAGES)
+    assert dict_mode_trials == 70
+    assert flat_list_mode_trials == 70
+    assert zero_sales_trials >= 15
+    assert all_paid_trials >= 1
+    assert partial_payment_invoices >= 200
+    assert paid_invoices_total >= 100
+    assert manual_hold_accounts >= 15
+    assert unlimited_credit_accounts >= 40
+    assert monotonicity_samples == 28
+    assert strict_allowance_increases == 28
+    assert strict_past_due_increases == 28
+
+
+# ---------------------------------------------------------------------------
+# 12. Promo & Discount-Stacking Auditor: Hamilton Conservation & Bleed (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_promo_auditor_hamilton_stacking_conservation_and_bleed_140_trials() -> None:
+    rng = random.Random(20260913)
+
+    seen_verdicts: set[str] = set()
+    seen_action_types: set[str] = set()
+    seen_statuses: set[str] = set()
+    wrapper_dict_trials = 0
+    list_mode_trials = 0
+    full_price_orders_seen = 0
+    single_code_orders_seen = 0
+    stacked_2_orders_seen = 0
+    stacked_3_orders_seen = 0
+    auto_discount_orders_seen = 0
+    negative_margin_orders_seen = 0
+    restricted_orders_seen = 0
+    odd_cent_stacked_orders_verified = 0
+    monotonicity_samples = 0
+    strict_excess_increases = 0
+
+    for trial in range(140):
+        use_wrapper = trial % 2 == 0
+        wrapper_restricted: list[str] = []
+        orders: list[dict[str, Any]] = []
+
+        if trial == 0:
+            # Edge: full mixed showcase (full-price, single, 2-code, 3-code, leak, bleed) + sample #1.
+            max_cap = 25.0
+            min_floor = 15.0
+            period_days = 7
+            leak_threshold = 4
+            wrapper_restricted = ["EMP50", "VIP45"]
+            orders = [
+                {
+                    "order_id": "ORD-000-01",
+                    "gross_price_usd": 120.0,
+                    "discount_usd": 0.0,
+                    "cogs_usd": 36.0,
+                    "shipping_usd": 8.0,
+                    "fee_usd": 3.78,
+                    "promo_codes": [],
+                    "citation": "[orders_0:1]",
+                },
+                {
+                    "order_id": "ORD-000-02",
+                    "gross_price_usd": 100.0,
+                    "discount_usd": 10.0,
+                    "cogs_usd": 30.0,
+                    "shipping_usd": 7.5,
+                    "fee_usd": 2.91,
+                    "promo_codes": ["WELCOME10"],
+                    "citation": "[orders_0:2]",
+                },
+                {
+                    "order_id": "ORD-000-03",
+                    "gross_price_usd": 100.0,
+                    "discount_usd": 20.0,
+                    "cogs_usd": 58.0,
+                    "shipping_usd": 9.0,
+                    "fee_usd": 3.2,
+                    "promo_codes": ["SAVE15"],
+                    "citation": "[orders_0:3]",
+                },
+                {
+                    "order_id": "ORD-000-04",
+                    "gross_price_usd": 100.01,
+                    "discount_usd": 33.33,
+                    "cogs_usd": 42.0,
+                    "shipping_usd": 8.5,
+                    "fee_usd": 2.5,
+                    "promo_codes": ["BFCM25", "BUNDLE20"],
+                    "citation": "[orders_0:4]",
+                },
+                {
+                    "order_id": "ORD-000-05",
+                    "gross_price_usd": 111.11,
+                    "discount_usd": 47.77,
+                    "cogs_usd": 50.0,
+                    "shipping_usd": 9.5,
+                    "fee_usd": 2.8,
+                    "promo_codes": ["FLASH30", "CREATOR20"],
+                    "citation": "[orders_0:5]",
+                },
+                {
+                    "order_id": "ORD-000-06",
+                    "gross_price_usd": 100.0,
+                    "discount_usd": 50.05,
+                    "cogs_usd": 48.0,
+                    "shipping_usd": 9.0,
+                    "fee_usd": 2.2,
+                    "promo_codes": ["BFCM25", "FLASH30", "LOYALTY18"],
+                    "citation": "[orders_0:6]",
+                },
+                {
+                    "order_id": "ORD-000-07",
+                    "gross_price_usd": 120.0,
+                    "discount_usd": 61.01,
+                    "cogs_usd": 55.0,
+                    "shipping_usd": 10.0,
+                    "fee_usd": 2.1,
+                    "promo_codes": ["BUNDLE20", "CREATOR20", "SUMMER12"],
+                    "citation": "[orders_0:7]",
+                },
+            ]
+            for leak_i in range(4):
+                orders.append(
+                    {
+                        "order_id": f"ORD-000-L{leak_i + 1}",
+                        "gross_price_usd": 95.0,
+                        "discount_usd": 47.5,
+                        "cogs_usd": 42.0,
+                        "shipping_usd": 8.0,
+                        "fee_usd": 1.9,
+                        "promo_codes": ["EMP50"],
+                        "citation": f"[orders_0:L{leak_i + 1}]",
+                    }
+                )
+        elif trial == 1:
+            # Edge: cleanly HEALTHY trial (all profitable, below cap, above floor, 0 actions).
+            max_cap = 30.0
+            min_floor = 10.0
+            period_days = 14
+            leak_threshold = 5
+            for o_idx in range(6):
+                is_promo = o_idx >= 3
+                orders.append(
+                    {
+                        "order_id": f"ORD-001-{o_idx + 1:02d}",
+                        "gross_price_usd": 120.0,
+                        "discount_usd": 12.0 if is_promo else 0.0,
+                        "cogs_usd": 35.0,
+                        "shipping_usd": 7.0,
+                        "fee_usd": 3.5,
+                        "promo_codes": ["WELCOME10"] if is_promo else [],
+                        "citation": f"[orders_1:{o_idx + 1}]",
+                    }
+                )
+        elif trial == 2:
+            # Edge: cleanly STACKING_WARNING (2-code stack over cap, positive margin, no leak/bleed).
+            max_cap = 20.0
+            min_floor = 15.0
+            period_days = 7
+            leak_threshold = 5
+            orders = [
+                {
+                    "order_id": "ORD-002-01",
+                    "gross_price_usd": 100.0,
+                    "discount_usd": 0.0,
+                    "cogs_usd": 22.0,
+                    "shipping_usd": 5.0,
+                    "fee_usd": 3.0,
+                    "promo_codes": [],
+                    "citation": "[orders_2:1]",
+                },
+                {
+                    "order_id": "ORD-002-02",
+                    "gross_price_usd": 100.0,
+                    "discount_usd": 28.01,
+                    "cogs_usd": 20.0,
+                    "shipping_usd": 5.0,
+                    "fee_usd": 3.0,
+                    "promo_codes": ["WELCOME10", "BUNDLE20"],
+                    "citation": "[orders_2:2]",
+                },
+                {
+                    "order_id": "ORD-002-03",
+                    "gross_price_usd": 125.0,
+                    "discount_usd": 35.03,
+                    "cogs_usd": 25.0,
+                    "shipping_usd": 6.0,
+                    "fee_usd": 3.2,
+                    "promo_codes": ["SAVE15", "SUMMER12"],
+                    "citation": "[orders_2:3]",
+                },
+            ]
+        elif trial == 3:
+            # Edge: zero-gross, uncoded AUTO_DISCOUNT, comma-string 3-code stack, 100% discount.
+            max_cap = 20.0
+            min_floor = 15.0
+            period_days = 30
+            leak_threshold = 3
+            orders = [
+                {
+                    "order_id": "ORD-003-01",
+                    "gross_price_usd": 0.0,
+                    "discount_usd": 0.0,
+                    "cogs_usd": 5.0,
+                    "shipping_usd": 4.0,
+                    "fee_usd": 0.0,
+                    "promo_codes": [],
+                    "citation": "[orders_3:1]",
+                },
+                {
+                    "order_id": "ORD-003-02",
+                    "gross_price_usd": 100.0,
+                    "discount_usd": 10.01,
+                    "cogs_usd": 35.0,
+                    "shipping_usd": 6.0,
+                    "fee_usd": 3.0,
+                    "promo_codes": [],
+                    "citation": "[orders_3:2]",
+                },
+                {
+                    "order_id": "ORD-003-03",
+                    "gross_price_usd": 100.01,
+                    "discount_usd": 33.34,
+                    "cogs_usd": 40.0,
+                    "shipping_usd": 8.0,
+                    "fee_usd": 3.5,
+                    "promo_codes": "BFCM25, SAVE15, WELCOME10",
+                    "citation": "[orders_3:3]",
+                },
+                {
+                    "order_id": "ORD-003-04",
+                    "gross_price_usd": 49.99,
+                    "discount_usd": 49.99,
+                    "cogs_usd": 18.0,
+                    "shipping_usd": 6.5,
+                    "fee_usd": 0.3,
+                    "promo_codes": ["FOUNDER60", "VIP45"],
+                    "is_restricted": True,
+                    "citation": "[orders_3:4]",
+                },
+            ]
+        elif trial == 4:
+            # Edge: single-order trial (1 order, 3-code stack, prime-cent discount, period_days=1).
+            max_cap = 15.0
+            min_floor = 20.0
+            period_days = 1
+            leak_threshold = 2
+            orders = [
+                {
+                    "order_id": "ORD-004-01",
+                    "gross_price_usd": 30.01,
+                    "discount_usd": 17.03,
+                    "cogs_usd": 12.5,
+                    "shipping_usd": 5.25,
+                    "fee_usd": 0.88,
+                    "promo_codes": ["BFCM25", "CREATOR20", "WELCOME10"],
+                    "citation": "[orders_4:1]",
+                }
+            ]
+        else:
+            n_orders = rng.randint(1, 30)
+            if trial == 5:
+                max_cap = 5.0
+            elif trial == 10:
+                max_cap = 50.0
+            else:
+                max_cap = round(rng.uniform(5.0, 50.0), 1)
+
+            if trial == 6:
+                min_floor = 5.0
+            elif trial == 11:
+                min_floor = 40.0
+            else:
+                min_floor = round(rng.uniform(5.0, 40.0), 1)
+
+            if trial == 7:
+                period_days = 1
+            elif trial == 8:
+                period_days = 30
+            else:
+                period_days = rng.randint(1, 30)
+
+            leak_threshold = rng.randint(2, 6)
+            if use_wrapper:
+                wrapper_restricted = list(
+                    rng.sample(_PROMO_RESTRICTED_CODES, k=rng.randint(1, 3))
+                )
+            burst_leak_code = (
+                wrapper_restricted[0] if wrapper_restricted else _PROMO_RESTRICTED_CODES[0]
+            )
+            inject_leak_burst = trial % 4 == 0 and n_orders >= leak_threshold + 1
+
+            for o_idx in range(n_orders):
+                gross_c = rng.randint(2_500, 65_000)
+                if rng.random() < 0.60:
+                    gross_c |= 1  # Bias odd cents to stress Hamilton splits.
+
+                order_restricted = False
+                codes: list[str] | str
+
+                if trial % 5 == 0 and o_idx == 0:
+                    # Guarantee discount strictly inside (max(0, max_cap - 10), 90%] so
+                    # tightening max_discount_cap_pct by -10pp strictly raises excess discount.
+                    target_pct = min(90.0, max(max_cap - 4.0, 8.0))
+                    disc_c = max(1, min(gross_c, int(round(gross_c * target_pct / 100.0))))
+                    if disc_c % 3 == 0 and disc_c + 1 <= gross_c:
+                        disc_c += 1
+                    codes = list(rng.sample(_PROMO_PUBLIC_CODES, k=3))
+                    cogs_c = int(round(gross_c * rng.uniform(0.30, 0.55)))
+                    ship_c = rng.randint(450, 1_400)
+                    fee_c = int(round((gross_c - disc_c) * 0.029)) + 30
+                elif inject_leak_burst and 1 <= o_idx <= leak_threshold:
+                    codes = [burst_leak_code]
+                    order_restricted = not use_wrapper or (o_idx % 2 == 0)
+                    disc_c = min(gross_c, int(round(gross_c * rng.uniform(0.30, 0.65))))
+                    cogs_c = int(round(gross_c * rng.uniform(0.32, 0.58)))
+                    ship_c = rng.randint(500, 1_200)
+                    fee_c = int(round((gross_c - disc_c) * 0.029)) + 30
+                else:
+                    archetype = (trial + o_idx) % 6
+                    if archetype == 0:
+                        # Full-price order
+                        codes = []
+                        disc_c = 0
+                        cogs_c = int(round(gross_c * rng.uniform(0.22, 0.42)))
+                        ship_c = rng.randint(400, 1_100)
+                        fee_c = int(round(gross_c * 0.029)) + 30
+                    elif archetype == 1:
+                        # Single-code healthy or below-margin-floor order
+                        codes = [rng.choice(_PROMO_PUBLIC_CODES)]
+                        disc_c = max(1, min(gross_c, int(round(gross_c * rng.uniform(0.05, 0.28)))))
+                        net_rev_est = gross_c - disc_c
+                        if (trial + o_idx) % 2 == 0:
+                            # Positive profit but thin margin (< min_floor)
+                            target_margin = max(0.01, (min_floor - 3.0) / 100.0)
+                            total_cost_target = max(100, int(round(net_rev_est * (1.0 - target_margin))))
+                            ship_c = min(total_cost_target // 4, rng.randint(300, 900))
+                            fee_c = min(total_cost_target // 6, int(round(net_rev_est * 0.029)) + 30)
+                            cogs_c = max(0, total_cost_target - ship_c - fee_c)
+                        else:
+                            cogs_c = int(round(gross_c * rng.uniform(0.20, 0.35)))
+                            ship_c = rng.randint(350, 900)
+                            fee_c = int(round(net_rev_est * 0.029)) + 30
+                    elif archetype == 2:
+                        # Single-code negative-margin bleed order
+                        codes = [rng.choice(_PROMO_PUBLIC_CODES)]
+                        disc_c = max(1, min(gross_c, int(round(gross_c * rng.uniform(0.42, 0.78)))))
+                        cogs_c = int(round(gross_c * rng.uniform(0.42, 0.65)))
+                        ship_c = rng.randint(700, 1_800)
+                        fee_c = int(round((gross_c - disc_c) * 0.029)) + 30
+                    elif archetype == 3:
+                        # 2-code stacked order with odd-cent discount
+                        codes = list(rng.sample(_PROMO_PUBLIC_CODES, k=2))
+                        disc_c = max(1, min(gross_c, int(round(gross_c * rng.uniform(0.18, 0.68)))))
+                        if disc_c % 2 == 0 and disc_c + 1 <= gross_c:
+                            disc_c += 1
+                        cogs_c = int(round(gross_c * rng.uniform(0.28, 0.55)))
+                        ship_c = rng.randint(500, 1_500)
+                        fee_c = int(round((gross_c - disc_c) * 0.029)) + 30
+                    elif archetype == 4:
+                        # 3-code stacked order with non-divisible-by-3 discount
+                        chosen_3 = list(rng.sample(_PROMO_PUBLIC_CODES, k=3))
+                        codes = ", ".join(chosen_3) if (trial + o_idx) % 10 == 0 else chosen_3
+                        disc_c = max(1, min(gross_c, int(round(gross_c * rng.uniform(0.25, 0.85)))))
+                        if disc_c % 3 == 0 and disc_c + 1 <= gross_c:
+                            disc_c += 1
+                        cogs_c = int(round(gross_c * rng.uniform(0.32, 0.60)))
+                        ship_c = rng.randint(550, 1_600)
+                        fee_c = int(round((gross_c - disc_c) * 0.029)) + 30
+                    else:
+                        # Restricted VIP/employee code order
+                        r_code = (
+                            rng.choice(wrapper_restricted)
+                            if wrapper_restricted
+                            else rng.choice(_PROMO_RESTRICTED_CODES)
+                        )
+                        codes = [r_code]
+                        order_restricted = not use_wrapper or (o_idx % 2 == 1)
+                        disc_c = max(1, min(gross_c, int(round(gross_c * rng.uniform(0.25, 0.65)))))
+                        cogs_c = int(round(gross_c * rng.uniform(0.30, 0.55)))
+                        ship_c = rng.randint(450, 1_300)
+                        fee_c = int(round((gross_c - disc_c) * 0.029)) + 30
+
+                order_row: dict[str, Any] = {
+                    "order_id": f"ORD-{trial:03d}-{o_idx + 1:02d}",
+                    "gross_price_usd": _cents_to_usd(gross_c),
+                    "discount_usd": _cents_to_usd(disc_c),
+                    "cogs_usd": _cents_to_usd(cogs_c),
+                    "shipping_usd": _cents_to_usd(ship_c),
+                    "fee_usd": _cents_to_usd(fee_c),
+                    "promo_codes": codes,
+                    "citation": f"[orders_{trial}:{o_idx + 1}]",
+                }
+                if order_restricted:
+                    order_row["is_restricted"] = True
+                orders.append(order_row)
+
+        payload: dict[str, Any] | list[dict[str, Any]]
+        if use_wrapper:
+            wrapper_dict_trials += 1
+            payload = {
+                "shop": f"Promo Shop #{trial}",
+                "orders": orders,
+            }
+            if wrapper_restricted:
+                payload["restricted_codes"] = wrapper_restricted
+        else:
+            list_mode_trials += 1
+            payload = orders
+
+        payload_snap = copy.deepcopy(payload)
+        report = audit_promo_margins(
+            payload,
+            max_discount_cap_pct=max_cap,
+            min_margin_floor_pct=min_floor,
+            leak_usage_threshold=leak_threshold,
+            period_days=period_days,
+            shop=f"Promo Shop #{trial}",
+        )
+
+        # 1) Strict copy.deepcopy non-mutation of inputs.
+        assert payload == payload_snap
+        assert report["schema_version"] == PROMO_SCHEMA_VERSION
+        assert report["status"] in PROMO_AUDIT_STATUSES
+        assert report["deterministic"] is True
+        assert report["offline"] is True
+        assert report["free"] is True
+        seen_statuses.add(str(report["status"]))
+
+        if trial == 1:
+            assert report["status"] == "HEALTHY"
+            assert len(report["action_queue"]) == 0
+            assert all(c["verdict"] == "HEALTHY_GROWTH" for c in report["by_code"])
+        elif trial == 2:
+            assert report["status"] == "STACKING_WARNING"
+            assert int(report["negative_margin_order_count"]) == 0
+            assert int(report["stacked_order_count"]) == 2
+            assert int(report["excess_discount_above_cap_cents"]) > 0
+
+        audited = report["audited_orders"]
+        by_code = report["by_code"]
+        by_verdict = report["by_verdict"]
+        combos = report["stacked_combinations"]
+        actions = report["action_queue"]
+
+        assert int(report["total_orders"]) == len(audited) == len(orders)
+        assert (
+            int(report["promo_order_count"]) + int(report["full_price_order_count"])
+            == int(report["total_orders"])
+        )
+        assert tuple(by_verdict.keys()) == PROMO_VERDICTS
+
+        # 2) Exact Hamilton Largest-Remainder stacked-code discount conservation (0c residual).
+        assert report["discount_conservation_verified"] is True
+        assert int(report["discount_conservation_residual_cents"]) == 0
+        total_disc_c = int(report["total_discount_cents"])
+        assert (
+            sum(int(c["discount_cents"]) for c in by_code)
+            == int(report["total_promo_discount_cents"])
+            == total_disc_c
+        )
+        assert sum(int(o["discount_cents"]) for o in audited) == total_disc_c
+        assert sum(int(v["discount_cents"]) for v in by_verdict.values()) == total_disc_c
+        assert sum(int(c["excess_discount_cents"]) for c in by_code) == int(
+            report["excess_discount_above_cap_cents"]
+        )
+        assert sum(int(v["excess_discount_cents"]) for v in by_verdict.values()) == int(
+            report["excess_discount_above_cap_cents"]
+        )
+
+        # 3) Exact net profit conservation (0c residual) & per-order Hamilton spread <= 1c.
+        assert report["profit_conservation_verified"] is True
+        assert int(report["profit_conservation_residual_cents"]) == 0
+        total_profit_c = int(report["total_net_profit_cents"])
+        assert sum(int(o["net_profit_cents"]) for o in audited) == total_profit_c
+        assert int(report["total_net_revenue_cents"]) == (
+            int(report["total_gross_price_cents"]) - total_disc_c
+        )
+        assert total_profit_c == (
+            int(report["total_net_revenue_cents"])
+            - int(report["total_cogs_cents"])
+            - int(report["total_shipping_cents"])
+            - int(report["total_fee_cents"])
+        )
+
+        promo_profit_c = 0
+        full_price_profit_c = 0
+        promo_bleed_c = 0
+        stacked_disc_c = 0
+        stacked_profit_c = 0
+
+        for o in audited:
+            o_gross = int(o["gross_price_cents"])
+            o_disc = int(o["discount_cents"])
+            o_net_rev = int(o["net_revenue_cents"])
+            o_profit = int(o["net_profit_cents"])
+            o_excess = int(o["excess_discount_cents"])
+            o_bleed = int(o["negative_margin_bleed_cents"])
+            attr_codes = list(o["attributed_codes"])
+            raw_codes = list(o["promo_codes"])
+
+            assert 0 <= o_disc <= o_gross
+            assert o_net_rev == o_gross - o_disc
+            assert o_profit == (
+                o_net_rev - int(o["cogs_cents"]) - int(o["shipping_cents"]) - int(o["fee_cents"])
+            )
+            assert o_bleed == (-o_profit if o_profit < 0 else 0)
+            if o["is_negative_margin"]:
+                negative_margin_orders_seen += 1
+            if o["is_restricted"]:
+                restricted_orders_seen += 1
+
+            if o["is_promo_order"]:
+                promo_profit_c += o_profit
+                promo_bleed_c += o_bleed
+                if not raw_codes:
+                    auto_discount_orders_seen += 1
+                    assert attr_codes == ["AUTO_DISCOUNT"]
+                elif len(raw_codes) == 1:
+                    single_code_orders_seen += 1
+                elif len(raw_codes) == 2:
+                    stacked_2_orders_seen += 1
+                elif len(raw_codes) == 3:
+                    stacked_3_orders_seen += 1
+
+                shares = o["code_apportionment"]
+                assert set(shares.keys()) == set(attr_codes)
+                d_parts = [int(shares[c]["discount_cents"]) for c in attr_codes]
+                g_parts = [int(shares[c]["gross_price_cents"]) for c in attr_codes]
+                nr_parts = [int(shares[c]["net_revenue_cents"]) for c in attr_codes]
+                np_parts = [int(shares[c]["net_profit_cents"]) for c in attr_codes]
+                ex_parts = [int(shares[c]["excess_discount_cents"]) for c in attr_codes]
+
+                assert sum(d_parts) == o_disc
+                assert sum(g_parts) == o_gross
+                assert sum(nr_parts) == o_net_rev
+                assert sum(np_parts) == o_profit
+                assert sum(ex_parts) == o_excess
+                for g_p, d_p, nr_p in zip(g_parts, d_parts, nr_parts, strict=True):
+                    assert g_p - d_p == nr_p
+
+                # Hamilton Largest-Remainder fairness bound: max - min <= 1c across stacked codes.
+                if len(attr_codes) > 1:
+                    assert max(d_parts) - min(d_parts) <= 1
+                    assert max(g_parts) - min(g_parts) <= 1
+                    assert max(nr_parts) - min(nr_parts) <= 1
+                    assert max(np_parts) - min(np_parts) <= 1
+                    assert max(ex_parts) - min(ex_parts) <= 1
+                    if o_disc % len(attr_codes) != 0:
+                        odd_cent_stacked_orders_verified += 1
+            else:
+                full_price_orders_seen += 1
+                full_price_profit_c += o_profit
+                assert o_disc == 0
+                assert o["code_apportionment"] == {}
+
+            if o["is_stacked"]:
+                stacked_disc_c += o_disc
+                stacked_profit_c += o_profit
+
+        assert sum(int(o["negative_margin_bleed_cents"]) for o in audited) == int(
+            report["negative_margin_bleed_cents"]
+        )
+        assert sum(int(c["negative_margin_bleed_cents"]) for c in by_code) == promo_bleed_c
+        assert sum(int(c["net_profit_cents"]) for c in by_code) == promo_profit_c
+        assert sum(int(v["net_profit_cents"]) for v in by_verdict.values()) == promo_profit_c
+        assert promo_profit_c + full_price_profit_c == total_profit_c
+
+        for c in by_code:
+            assert c["verdict"] in PROMO_VERDICTS
+            seen_verdicts.add(str(c["verdict"]))
+            assert int(c["gross_price_cents"]) - int(c["discount_cents"]) == int(
+                c["net_revenue_cents"]
+            )
+
+        assert sum(int(v["code_count"]) for v in by_verdict.values()) == len(by_code)
+        assert sum(int(v["order_count"]) for v in by_verdict.values()) == sum(
+            int(c["order_count"]) for c in by_code
+        )
+        assert sum(int(cb["order_count"]) for cb in combos) == int(report["stacked_order_count"])
+        assert sum(int(cb["discount_cents"]) for cb in combos) == stacked_disc_c
+        assert sum(int(cb["net_profit_cents"]) for cb in combos) == stacked_profit_c
+
+        prev_30d_sav: int | None = None
+        for rank, act in enumerate(actions, start=1):
+            assert int(act["priority"]) == rank
+            assert act["action_type"] in PROMO_ACTION_TYPES
+            seen_action_types.add(str(act["action_type"]))
+            sav_30d = int(act["projected_30d_savings_cents"])
+            assert sav_30d >= 0
+            if prev_30d_sav is not None:
+                assert sav_30d <= prev_30d_sav
+            prev_30d_sav = sav_30d
+
+        for pct_key in (
+            "promo_penetration_pct",
+            "effective_promo_discount_pct",
+            "blended_discount_pct",
+            "blended_net_margin_pct",
+            "full_price_net_margin_pct",
+            "promo_net_margin_pct",
+        ):
+            assert math.isfinite(float(report[pct_key]))
+        assert 0.0 <= float(report["promo_penetration_pct"]) <= 100.0
+        assert 0.0 <= float(report["effective_promo_discount_pct"]) <= 100.0
+        assert 0.0 <= float(report["blended_discount_pct"]) <= 100.0
+
+        # 4) Cap Monotonicity (sampled every 5th trial, 28 samples):
+        #    tightening max_discount_cap_pct by -10pp (floored at 0%) monotonically
+        #    increases or preserves excess_discount_above_cap_cents.
+        if trial % 5 == 0:
+            monotonicity_samples += 1
+            tighter_cap = round(max(0.0, max_cap - 10.0), 2)
+            tight = audit_promo_margins(
+                payload,
+                max_discount_cap_pct=tighter_cap,
+                min_margin_floor_pct=min_floor,
+                leak_usage_threshold=leak_threshold,
+                period_days=period_days,
+                shop=f"Promo Shop #{trial}",
+            )
+            assert payload == payload_snap
+            assert tight["discount_conservation_verified"] is True
+            assert tight["profit_conservation_verified"] is True
+            assert int(tight["total_discount_cents"]) == total_disc_c
+            assert int(tight["total_net_profit_cents"]) == total_profit_c
+            assert int(tight["excess_discount_above_cap_cents"]) >= int(
+                report["excess_discount_above_cap_cents"]
+            )
+            assert int(tight["cap_breach_order_count"]) >= int(report["cap_breach_order_count"])
+            assert int(tight["recoverable_period_savings_cents"]) >= int(
+                report["recoverable_period_savings_cents"]
+            )
+            assert int(tight["projected_30d_margin_saved_cents"]) >= int(
+                report["projected_30d_margin_saved_cents"]
+            )
+            for o_base, o_tight in zip(audited, tight["audited_orders"], strict=True):
+                assert int(o_tight["cap_discount_cents"]) <= int(o_base["cap_discount_cents"])
+                assert int(o_tight["excess_discount_cents"]) >= int(o_base["excess_discount_cents"])
+
+            if int(tight["excess_discount_above_cap_cents"]) > int(
+                report["excess_discount_above_cap_cents"]
+            ):
+                strict_excess_increases += 1
+
+    assert seen_verdicts == set(PROMO_VERDICTS)
+    assert seen_action_types == set(PROMO_ACTION_TYPES)
+    assert {"MARGIN_BLEED_ALERT", "STACKING_WARNING", "HEALTHY"} <= seen_statuses
+    assert wrapper_dict_trials == 70
+    assert list_mode_trials == 70
+    assert full_price_orders_seen >= 200
+    assert single_code_orders_seen >= 400
+    assert stacked_2_orders_seen >= 200
+    assert stacked_3_orders_seen >= 200
+    assert auto_discount_orders_seen >= 1
+    assert negative_margin_orders_seen >= 300
+    assert restricted_orders_seen >= 200
+    assert odd_cent_stacked_orders_verified >= 300
+    assert monotonicity_samples == 28
+    assert strict_excess_increases == 28

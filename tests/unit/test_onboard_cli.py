@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.3.0" in p_insp.stdout
-    assert "46 tools" in p_insp.stdout
-    assert "23 concrete resources" in p_insp.stdout
+    assert "server=3.4.0" in p_insp.stdout
+    assert "48 tools" in p_insp.stdout
+    assert "25 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -588,6 +588,10 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "cfo" in p.stdout
         assert "subscriptions" in p.stdout
         assert "nexus" in p.stdout
+        assert "statements" in p.stdout
+        assert "rebalance" in p.stdout
+        assert "ar-aging" in p.stdout
+        assert "promo-audit" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -600,7 +604,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.3 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.4 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -608,17 +612,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.3.0" in lines[0]
-    assert "46 tools" in lines[0]
+    assert "3.4.0" in lines[0]
+    assert "48 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.3.0"
-    assert v["mcp_version"] == "3.3.0"
-    assert v["mcp_tools"] == 46
-    assert v["mcp_resources"] == 25
+    assert v["edition"] == "3.4.0"
+    assert v["mcp_version"] == "3.4.0"
+    assert v["mcp_tools"] == 48
+    assert v["mcp_resources"] == 27
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -635,7 +639,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.3.0"
+    assert d["edition"] == "3.4.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -1689,4 +1693,234 @@ def test_cli_rebalance_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
     assert _run_cli(["rebalance", "--demo", "--target-days", "40", "--min-donor-days", "30"], env).returncode == 1
     assert _run_cli(["rebalance", "--demo", "--service-level", "1.5"], env).returncode == 1
     assert _run_cli(["rebalance", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_ar_aging_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one ar-aging supports --demo, --file (JSON & CSV), --as-of/--credit-sales/--period-days, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.ar_aging_command is cli_cmds.ar_aging_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["ar-aging", "--demo", "--shop", "CLI Wholesale Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE B2B WHOLESALE AR AGING, DSO & CECL CREDIT SHIELD" in p_term.stdout
+    assert "CLI Wholesale Co" in p_term.stdout
+    assert "CREDIT_RISK_ALERT" in p_term.stdout
+
+    # 2) Demo --json with custom --as-of, --credit-sales, --period-days
+    p_json = _run_cli(
+        [
+            "ar-aging",
+            "--demo",
+            "--seed",
+            "42",
+            "--as-of",
+            "2026-11-20",
+            "--credit-sales",
+            "51800.0",
+            "--period-days",
+            "30",
+            "--shop",
+            "JSON Wholesale Co",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "ar_aging-1.0"
+    assert obj["shop"] == "JSON Wholesale Co"
+    assert obj["as_of_date"] == "2026-11-20"
+    assert obj["total_open_ar_usd"] == 51800.0
+    assert obj["dso_days"] == 30.0
+    assert obj["ar_conservation_verified"] is True
+    assert obj["allowance_conservation_verified"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["ar-aging", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One B2B Wholesale AR Aging, DSO & CECL Credit Shield" in p_md.stdout
+
+    # 4) Custom --file JSON (structured ledger) & CSV (flat invoices)
+    ar_json = tmp_path / "ar_ledger.json"
+    ar_json.write_text(
+        json.dumps(
+            {
+                "shop": "File Wholesale Co",
+                "as_of_date": "2026-11-15",
+                "period_credit_sales_usd": 10000.0,
+                "period_days": 30,
+                "accounts": [
+                    {
+                        "account_id": "ACC-1",
+                        "account_name": "Beacon Retail",
+                        "credit_limit_usd": 4000.0,
+                        "terms": "NET30",
+                    }
+                ],
+                "invoices": [
+                    {
+                        "invoice_id": "INV-900",
+                        "account_id": "ACC-1",
+                        "issue_date": "2026-06-01",
+                        "due_date": "2026-07-01",
+                        "amount_usd": 5000.0,
+                        "paid_usd": 0.0,
+                        "citation": "[ar.json:1]",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["ar-aging", "--file", str(ar_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File Wholesale Co"
+    assert fobj["total_open_ar_usd"] == 5000.0
+    assert fobj["dso_days"] == 15.0
+    assert fobj["blocked_account_count"] == 1
+    assert fobj["ar_conservation_verified"] is True
+    assert fobj["allowance_conservation_verified"] is True
+
+    ar_csv = tmp_path / "ar_invoices.csv"
+    ar_csv.write_text(
+        "invoice_id,account_id,account_name,issue_date,due_date,amount_usd,paid_usd\n"
+        "INV-CSV-1,ACC-CSV,CSV Buyer,2026-10-01,2026-10-31,1200.00,200.00\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(
+        ["ar-aging", "--file", str(ar_csv), "--as-of", "2026-11-15", "--credit-sales", "3000", "--json"],
+        env,
+    )
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["total_open_ar_usd"] == 1000.0
+    assert cobj["dso_days"] == 10.0
+    assert cobj["ar_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["ar-aging", "--no-demo"], env).returncode == 1
+    assert _run_cli(["ar-aging", "--demo", "--as-of", "2026-02-30"], env).returncode == 1
+    assert _run_cli(["ar-aging", "--demo", "--period-days", "0"], env).returncode == 1
+    assert _run_cli(["ar-aging", "--demo", "--credit-sales", "-5"], env).returncode == 1
+    assert _run_cli(["ar-aging", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_promo_audit_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one promo-audit supports --demo, --file (JSON & CSV), policy flags, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.promo_audit_command is cli_cmds.promo_audit_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["promo-audit", "--demo", "--shop", "CLI Promo Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE PROMO, COUPON & DISCOUNT-STACKING MARGIN AUDITOR" in p_term.stdout
+    assert "CLI Promo Co" in p_term.stdout
+    assert "MARGIN_BLEED_ALERT" in p_term.stdout
+
+    # 2) Demo --json with custom --max-cap, --min-margin, --leak-threshold, --period-days
+    p_json = _run_cli(
+        [
+            "promo-audit",
+            "--demo",
+            "--seed",
+            "42",
+            "--max-cap",
+            "20.0",
+            "--min-margin",
+            "18.0",
+            "--leak-threshold",
+            "4",
+            "--period-days",
+            "14",
+            "--shop",
+            "JSON Promo Co",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "promo-1.0"
+    assert obj["shop"] == "JSON Promo Co"
+    assert obj["max_discount_cap_pct"] == 20.0
+    assert obj["min_margin_floor_pct"] == 18.0
+    assert obj["leak_usage_threshold"] == 4
+    assert obj["period_days"] == 14
+    assert obj["discount_conservation_verified"] is True
+    assert obj["profit_conservation_verified"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["promo-audit", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Promo, Coupon & Discount-Stacking Margin Auditor" in p_md.stdout
+
+    # 4) Custom --file JSON & CSV
+    promo_json = tmp_path / "promo_orders.json"
+    promo_json.write_text(
+        json.dumps(
+            {
+                "shop": "File Promo Co",
+                "restricted_codes": ["VIP50"],
+                "orders": [
+                    {
+                        "order_id": "ORD-1",
+                        "gross_price_usd": 100.0,
+                        "discount_usd": 50.0,
+                        "cogs_usd": 45.0,
+                        "shipping_usd": 8.0,
+                        "fee_usd": 2.0,
+                        "promo_codes": ["VIP50"],
+                    },
+                    {
+                        "order_id": "ORD-2",
+                        "gross_price_usd": 100.0,
+                        "discount_usd": 50.0,
+                        "cogs_usd": 45.0,
+                        "shipping_usd": 8.0,
+                        "fee_usd": 2.0,
+                        "promo_codes": ["VIP50"],
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["promo-audit", "--file", str(promo_json), "--leak-threshold", "2", "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File Promo Co"
+    assert fobj["discount_conservation_verified"] is True
+    assert fobj["profit_conservation_verified"] is True
+    assert "LEAKED_CODE_SPIKE" in fobj["by_code"][0]["flags"]
+
+    promo_csv = tmp_path / "promo_orders.csv"
+    promo_csv.write_text(
+        "order_id,gross_price_usd,discount_usd,cogs_usd,shipping_usd,fee_usd,promo_codes,is_restricted\n"
+        'ORD-C1,100.00,35.00,55.00,8.00,3.00,"WELCOME15,BUNDLE20",false\n'
+        "ORD-C2,100.00,40.00,55.00,8.00,3.00,VIP40,true\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["promo-audit", "--file", str(promo_csv), "--leak-threshold", "1", "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["total_orders"] == 2
+    assert cobj["stacked_order_count"] == 1
+    assert cobj["discount_conservation_verified"] is True
+    assert cobj["profit_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["promo-audit", "--no-demo"], env).returncode == 1
+    assert _run_cli(["promo-audit", "--demo", "--max-cap", "120"], env).returncode == 1
+    assert _run_cli(["promo-audit", "--demo", "--min-margin", "-1"], env).returncode == 1
+    assert _run_cli(["promo-audit", "--demo", "--leak-threshold", "0"], env).returncode == 1
+    assert _run_cli(["promo-audit", "--demo", "--period-days", "0"], env).returncode == 1
+    assert _run_cli(["promo-audit", "--file", str(tmp_path / "missing.json")], env).returncode == 1
 

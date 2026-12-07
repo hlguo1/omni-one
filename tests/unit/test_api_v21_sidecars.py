@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 46 MCP tools + 25 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 48 MCP tools + 27 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.3.0"
-    assert data["mcp"]["tools"] == 46
-    assert data["mcp"]["resources"] == 25
+    assert data["mcp"]["version"] == "3.4.0"
+    assert data["mcp"]["tools"] == 48
+    assert data["mcp"]["resources"] == 27
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -73,6 +73,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v3_3_capabilities" in data
     assert "gaap_three_statement_financial_package_and_4_way_exact_cent_tie_out" in data["v3_3_capabilities"]
     assert "multi_warehouse_inventory_rebalancer_and_statistical_safety_stock" in data["v3_3_capabilities"]
+    assert "v3_4_capabilities" in data
+    assert "b2b_wholesale_ar_aging_dso_cecl_and_credit_shield" in data["v3_4_capabilities"]
+    assert "promo_coupon_and_discount_stacking_margin_erosion_auditor" in data["v3_4_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -2823,4 +2826,338 @@ def test_sdk_v33_statements_and_rebalance_local_and_http_parity(
         r_htt = http_sdk.plan_warehouse_rebalance(demo=True, seed=42, format=fmt)
         assert r_loc == r_htt
         assert marker in r_loc["rendered"]
+
+
+def test_api_seller_ar_aging_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/ar-aging supports demo, custom ledger_data/invoices+accounts, overrides, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/ar-aging",
+        json={"demo": True, "seed": 42, "shop": "API Wholesale Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    ar = r_demo.json()
+    assert ar["schema_version"] == "ar_aging-1.0"
+    assert ar["shop"] == "API Wholesale Shop"
+    assert ar["as_of_date"] == "2026-11-15"
+    assert ar["status"] == "CREDIT_RISK_ALERT"
+    assert ar["account_count"] == 6
+    assert ar["open_invoice_count"] == 10
+    assert ar["total_open_ar_usd"] == 51800.0
+    assert ar["bad_debt_allowance_usd"] == 4852.75
+    assert ar["net_realizable_ar_usd"] == 46947.25
+    assert ar["dso_days"] == 32.4
+    assert ar["blocked_account_count"] == 3
+    assert ar["ar_conservation_verified"] is True
+    assert ar["allowance_conservation_verified"] is True
+
+    # 2) Explicit invoices + accounts + overrides (as_of_date, period_credit_sales_usd, period_days)
+    r_custom = api_client.post(
+        "/api/v1/seller/ar-aging",
+        json={
+            "accounts": [
+                {
+                    "account_id": "ACC-ACME",
+                    "account_name": "Acme Retail Group",
+                    "credit_limit_usd": 5000.0,
+                    "terms": "NET30",
+                },
+                {
+                    "account_id": "ACC-BAYS",
+                    "account_name": "Bayside Market",
+                    "credit_limit_usd": 10000.0,
+                    "terms": "NET30",
+                },
+            ],
+            "invoices": [
+                {
+                    "invoice_id": "INV-1",
+                    "account_id": "ACC-ACME",
+                    "issue_date": "2026-07-01",
+                    "due_date": "2026-07-31",
+                    "amount_usd": 3200.0,
+                    "paid_usd": 200.0,
+                    "citation": "[ar:2]",
+                },
+                {
+                    "invoice_id": "INV-2",
+                    "account_id": "ACC-BAYS",
+                    "issue_date": "2026-11-01",
+                    "due_date": "2026-12-01",
+                    "amount_usd": 4000.0,
+                    "paid_usd": 0.0,
+                    "citation": "[ar:3]",
+                },
+            ],
+            "as_of_date": "2026-11-15",
+            "period_credit_sales_usd": 14000.0,
+            "period_days": 30,
+            "shop": "Custom AR API Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom AR API Shop"
+    assert rc["total_open_ar_usd"] == 7000.0
+    assert rc["dso_days"] == 15.0
+    assert rc["blocked_account_count"] == 1
+    assert rc["ar_conservation_verified"] is True
+    assert rc["allowance_conservation_verified"] is True
+    acct_map = {a["account_id"]: a for a in rc["accounts"]}
+    assert acct_map["ACC-ACME"]["status"] == "CREDIT_HOLD"
+    assert acct_map["ACC-BAYS"]["status"] == "HEALTHY"
+
+    # 3) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One B2B Wholesale AR Aging, DSO & CECL Credit Shield" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE B2B WHOLESALE AR AGING, DSO & CECL CREDIT SHIELD" in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"invoices": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"invoices": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"accounts": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"ledger_data": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "as_of_date": "2026-02-30"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "period_days": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "period_credit_sales_usd": -100}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/ar-aging", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_promo_audit_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/promo-audit supports demo, custom orders list/wrapper, policy params, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/promo-audit",
+        json={"demo": True, "seed": 42, "shop": "API Promo Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    pa = r_demo.json()
+    assert pa["schema_version"] == "promo-1.0"
+    assert pa["shop"] == "API Promo Shop"
+    assert pa["status"] == "MARGIN_BLEED_ALERT"
+    assert pa["total_orders"] == 19
+    assert pa["stacked_order_count"] == 3
+    assert pa["negative_margin_order_count"] == 9
+    assert pa["discount_conservation_verified"] is True
+    assert pa["discount_conservation_residual_cents"] == 0
+    assert pa["profit_conservation_verified"] is True
+    assert pa["profit_conservation_residual_cents"] == 0
+    assert pa["projected_30d_margin_saved_usd"] == 763.93
+
+    # 2) Explicit orders wrapper with restricted_codes + custom policy thresholds
+    r_custom = api_client.post(
+        "/api/v1/seller/promo-audit",
+        json={
+            "orders": {
+                "shop": "Wrapper Promo Shop",
+                "restricted_codes": ["STAFF50"],
+                "orders": [
+                    {
+                        "order_id": "O-1",
+                        "gross_price_usd": 100.0,
+                        "discount_usd": 50.0,
+                        "cogs_usd": 45.0,
+                        "shipping_usd": 8.0,
+                        "fee_usd": 2.0,
+                        "promo_codes": ["STAFF50"],
+                        "citation": "[orders:1]",
+                    },
+                    {
+                        "order_id": "O-2",
+                        "gross_price_usd": 100.0,
+                        "discount_usd": 50.0,
+                        "cogs_usd": 45.0,
+                        "shipping_usd": 8.0,
+                        "fee_usd": 2.0,
+                        "promo_codes": ["STAFF50"],
+                        "citation": "[orders:2]",
+                    },
+                    {
+                        "order_id": "O-3",
+                        "gross_price_usd": 100.0,
+                        "discount_usd": 10.0,
+                        "cogs_usd": 35.0,
+                        "shipping_usd": 8.0,
+                        "fee_usd": 3.0,
+                        "promo_codes": ["WELCOME10"],
+                        "citation": "[orders:3]",
+                    },
+                ],
+            },
+            "max_discount_cap_pct": 20.0,
+            "min_margin_floor_pct": 12.0,
+            "leak_usage_threshold": 2,
+            "period_days": 14,
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Wrapper Promo Shop"
+    assert rc["period_days"] == 14
+    assert rc["max_discount_cap_pct"] == 20.0
+    assert rc["min_margin_floor_pct"] == 12.0
+    assert rc["leak_usage_threshold"] == 2
+    assert rc["discount_conservation_verified"] is True
+    assert rc["profit_conservation_verified"] is True
+    by_code = {c["code"]: c for c in rc["by_code"]}
+    assert "LEAKED_CODE_SPIKE" in by_code["STAFF50"]["flags"]
+    assert by_code["WELCOME10"]["verdict"] == "HEALTHY_GROWTH"
+
+    # 3) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Promo, Coupon & Discount-Stacking Margin Auditor" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE PROMO, COUPON & DISCOUNT-STACKING MARGIN AUDITOR" in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"orders": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"orders": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "max_discount_cap_pct": 120}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "min_margin_floor_pct": -5}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "leak_usage_threshold": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "period_days": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/promo-audit", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v34_ar_aging_and_promo_audit_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient audit_ar_aging and audit_promo_margins achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # 1) AR Aging parity (demo + overrides + custom invoices/accounts + markdown + terminal)
+    ar_local = local_sdk.audit_ar_aging(
+        demo=True,
+        seed=42,
+        as_of_date="2026-11-20",
+        period_credit_sales_usd=50000.0,
+        period_days=30,
+        shop="SDK AR Shop",
+    )
+    ar_http = http_sdk.audit_ar_aging(
+        demo=True,
+        seed=42,
+        as_of_date="2026-11-20",
+        period_credit_sales_usd=50000.0,
+        period_days=30,
+        shop="SDK AR Shop",
+    )
+    assert ar_local == ar_http
+    assert ar_local["ar_conservation_verified"] is True
+    assert ar_local["allowance_conservation_verified"] is True
+    assert ar_local["as_of_date"] == "2026-11-20"
+
+    custom_accounts = [
+        {"account_id": "ACC-1", "account_name": "Alpha Goods", "credit_limit_usd": 8000.0, "terms": "NET30"}
+    ]
+    custom_invoices = [
+        {
+            "invoice_id": "INV-100",
+            "account_id": "ACC-1",
+            "issue_date": "2026-09-01",
+            "due_date": "2026-10-01",
+            "amount_usd": 4500.0,
+            "paid_usd": 500.0,
+        }
+    ]
+    assert local_sdk.audit_ar_aging(
+        invoices=custom_invoices,
+        accounts=custom_accounts,
+        demo=False,
+        as_of_date="2026-11-15",
+        period_credit_sales_usd=12000.0,
+        shop="Custom AR SDK",
+    ) == http_sdk.audit_ar_aging(
+        invoices=custom_invoices,
+        accounts=custom_accounts,
+        demo=False,
+        as_of_date="2026-11-15",
+        period_credit_sales_usd=12000.0,
+        shop="Custom AR SDK",
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One B2B Wholesale AR Aging, DSO & CECL Credit Shield"),
+        ("terminal", "OMNI-ONE B2B WHOLESALE AR AGING, DSO & CECL CREDIT SHIELD"),
+    ):
+        a_loc = local_sdk.audit_ar_aging(demo=True, seed=42, format=fmt)
+        a_htt = http_sdk.audit_ar_aging(demo=True, seed=42, format=fmt)
+        assert a_loc == a_htt
+        assert marker in a_loc["rendered"]
+
+    # 2) Promo Audit parity (demo + policy overrides + custom orders + markdown + terminal)
+    pa_local = local_sdk.audit_promo_margins(
+        demo=True,
+        seed=42,
+        max_discount_cap_pct=20.0,
+        min_margin_floor_pct=18.0,
+        leak_usage_threshold=4,
+        period_days=14,
+        shop="SDK Promo Shop",
+    )
+    pa_http = http_sdk.audit_promo_margins(
+        demo=True,
+        seed=42,
+        max_discount_cap_pct=20.0,
+        min_margin_floor_pct=18.0,
+        leak_usage_threshold=4,
+        period_days=14,
+        shop="SDK Promo Shop",
+    )
+    assert pa_local == pa_http
+    assert pa_local["discount_conservation_verified"] is True
+    assert pa_local["profit_conservation_verified"] is True
+    assert pa_local["max_discount_cap_pct"] == 20.0
+    assert pa_local["period_days"] == 14
+
+    custom_orders = [
+        {
+            "order_id": "P-1",
+            "gross_price_usd": 100.0,
+            "discount_usd": 35.0,
+            "cogs_usd": 55.0,
+            "shipping_usd": 8.0,
+            "fee_usd": 3.0,
+            "promo_codes": ["WELCOME15", "BUNDLE20"],
+        }
+    ]
+    assert local_sdk.audit_promo_margins(
+        orders=custom_orders, demo=False, shop="Custom Promo SDK"
+    ) == http_sdk.audit_promo_margins(
+        orders=custom_orders, demo=False, shop="Custom Promo SDK"
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Promo, Coupon & Discount-Stacking Margin Auditor"),
+        ("terminal", "OMNI-ONE PROMO, COUPON & DISCOUNT-STACKING MARGIN AUDITOR"),
+    ):
+        p_loc = local_sdk.audit_promo_margins(demo=True, seed=42, format=fmt)
+        p_htt = http_sdk.audit_promo_margins(demo=True, seed=42, format=fmt)
+        assert p_loc == p_htt
+        assert marker in p_loc["rendered"]
 

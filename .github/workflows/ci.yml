@@ -72,9 +72,9 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['version'] == '3.3.0', t['mcp']
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 46, t['mcp']
-          assert t['mcp']['resources'] == 25 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['version'] == '3.4.0', t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 48, t['mcp']
+          assert t['mcp']['resources'] == 27 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -134,7 +134,11 @@ jobs:
           assert st_html.status_code == 200 and 'text/html' in st_html.headers.get('content-type', '') and \"default-src 'none'\" in st_html.headers.get('content-security-policy', ''), (st_html.status_code, dict(st_html.headers))
           rb = client.post('/api/v1/seller/rebalance', json={'demo': True})
           assert rb.status_code == 200 and rb.json()['unit_conservation_verified'] is True and rb.json()['financial_conservation_verified'] is True and rb.json()['transfer_count'] == 5 and rb.json()['after_critical_stockout_count'] == 0, rb.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v3.3 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock/ad-roas/cfo/subscriptions/nexus/payouts/chargebacks/statements/rebalance 200, tools 46, resources 25, counters 20')
+          ara = client.post('/api/v1/seller/ar-aging', json={'demo': True})
+          assert ara.status_code == 200 and ara.json()['ar_conservation_verified'] is True and ara.json()['allowance_conservation_verified'] is True and ara.json()['total_open_ar_usd'] == 51800.0 and ara.json()['blocked_account_count'] == 3, ara.text[:300]
+          pa = client.post('/api/v1/seller/promo-audit', json={'demo': True})
+          assert pa.status_code == 200 and pa.json()['discount_conservation_verified'] is True and pa.json()['profit_conservation_verified'] is True and pa.json()['discount_conservation_residual_cents'] == 0 and pa.json()['projected_30d_margin_saved_usd'] == 763.93, pa.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v3.4 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock/ad-roas/cfo/subscriptions/nexus/payouts/chargebacks/statements/rebalance/ar-aging/promo-audit 200, tools 48, resources 27, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -143,8 +147,8 @@ jobs:
       - name: CLI smoke
         run: |
           PYTHONPATH=src python3 -m omni_one.cli doctor
-          PYTHONPATH=src python3 -m omni_one.cli doctor --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['edition']=='3.3.0', d; print('doctor --json edition:', d['edition'])"
-          PYTHONPATH=src python3 -m omni_one.cli version --json | python3 -c "import json,sys; v=json.load(sys.stdin); assert v['edition']=='3.3.0' and v['mcp_tools']==46 and v['mcp_resources']==25, v; print('version --json OK:', v['edition'], v['mcp_tools'], v['mcp_resources'])"
+          PYTHONPATH=src python3 -m omni_one.cli doctor --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['edition']=='3.4.0', d; print('doctor --json edition:', d['edition'])"
+          PYTHONPATH=src python3 -m omni_one.cli version --json | python3 -c "import json,sys; v=json.load(sys.stdin); assert v['edition']=='3.4.0' and v['mcp_tools']==48 and v['mcp_resources']==27, v; print('version --json OK:', v['edition'], v['mcp_tools'], v['mcp_resources'])"
           PYTHONPATH=src python3 -m omni_one.cli briefing --demo --json /tmp/briefing.json
           PYTHONPATH=src python3 -m omni_one.cli scenarios --demo | head -n 20
           PYTHONPATH=src python3 -m omni_one.cli close --demo --out /tmp/close_today
@@ -177,6 +181,8 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli chargebacks --demo
           PYTHONPATH=src python3 -m omni_one.cli statements --demo --html-out /tmp/ci_statements.html
           PYTHONPATH=src python3 -m omni_one.cli rebalance --demo
+          PYTHONPATH=src python3 -m omni_one.cli ar-aging --demo
+          PYTHONPATH=src python3 -m omni_one.cli promo-audit --demo
           PYTHONPATH=src python3 -m omni_one.cli completion bash | head -n 5
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10
