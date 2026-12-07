@@ -9,13 +9,11 @@ $0, stdlib only. Tested in tests/unit/test_seller_robustness.py.
 from __future__ import annotations
 
 import re
-from typing import List, Optional
-
 
 _CURRENCY_SYMBOLS = {"$": "USD", "£": "GBP", "€": "EUR", "¥": "JPY"}
 
 # Words that look like money but aren't (avoid qty prefix false totals)
-_STOPWORDS_MONEY = set()
+_STOPWORDS_MONEY: set[str] = set()
 
 
 def _strip_dates(text: str) -> str:
@@ -35,13 +33,13 @@ def normalize_currency(s: str) -> str:
     return t
 
 
-def _money_all(s: str) -> List[float]:
+def _money_all(s: str) -> list[float]:
     """All money-like numbers, robust. Ignores dates. Handles £€, commas, qty prefix safe via _money_last."""
     if not s:
         return []
     text = _strip_dates(str(s))
     text = normalize_currency(text).replace(",", "")
-    vals: List[float] = []
+    vals: list[float] = []
     for m in re.finditer(r"(\d+(?:\.\d{1,2})?)", text):
         try:
             vals.append(float(m.group(1)))
@@ -50,12 +48,12 @@ def _money_all(s: str) -> List[float]:
     return vals
 
 
-def _money(s: str) -> Optional[float]:
+def _money(s: str) -> float | None:
     vals = _money_all(s)
     return vals[0] if vals else None
 
 
-def _money_last(s: str) -> Optional[float]:
+def _money_last(s: str) -> float | None:
     """Last money (line totals). Robust vs '50 x 4.00 200.00' -> 200.00."""
     vals = _money_all(s)
     return vals[-1] if vals else None
@@ -68,7 +66,7 @@ def detect_currency(s: str) -> str:
     return "USD"
 
 
-def extract_unit_qty(line: str) -> Optional[tuple[float, float, float]]:
+def extract_unit_qty(line: str) -> tuple[float, float, float] | None:
     """Parse '50 x 4.00 200.00' or '50 units @ $4.00 = $200.00' -> (qty, unit, total)."""
     m = re.search(
         r"(\d+(?:\.\d+)?)\s*(?:[x×]|(?:units?|pcs?|ea|packs?|items?)?\s*@)\s*\$?\s*(\d+(?:[.,]\d+)?)",

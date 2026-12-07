@@ -3,6 +3,7 @@ Seller export — briefing -> CSV / JSON for sheets, accounting, sharing.
 Deterministic, $0, no LLM. Every number traceable to file:line via citations.
 """
 from __future__ import annotations
+
 import csv
 import io
 from typing import Any

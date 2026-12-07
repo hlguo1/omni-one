@@ -185,10 +185,7 @@ STRINGS = {
     "apology": "Sorry about the {issue}.",
 }
 
-# Lowercase aliases for template constants (used by generic t() fallback).
-dm_reply = DM_REPLY_TEMPLATE
-review_reply = REVIEW_REPLY_TEMPLATE
-po_email = PO_EMAIL_TEMPLATE
+# Lowercase alias for template constant (used by generic t() fallback).
 cover_note = COVER_NOTE_14D_TEMPLATE
 
 

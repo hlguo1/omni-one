@@ -188,9 +188,6 @@ STRINGS = {
 }
 
 # Alias en min\u00fasculas para b\u00fasqueda gen\u00e9rica con t().
-dm_reply = DM_REPLY_TEMPLATE
-review_reply = REVIEW_REPLY_TEMPLATE
-po_email = PO_EMAIL_TEMPLATE
 cover_note = COVER_NOTE_14D_TEMPLATE
 
 

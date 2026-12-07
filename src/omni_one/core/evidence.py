@@ -5,7 +5,7 @@ Small extraction so packs + pipeline share one citation format.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 
 def cite(source_file: str, line: int, snippet: str = "", max_len: int = 80) -> str:
@@ -13,7 +13,7 @@ def cite(source_file: str, line: int, snippet: str = "", max_len: int = 80) -> s
     return f"[{source_file}:{line}] {snippet}".strip()
 
 
-def evidence_step(layer: str, signal: str, citation: str, detail: str = "") -> Dict[str, Any]:
+def evidence_step(layer: str, signal: str, citation: str, detail: str = "") -> dict[str, Any]:
     return {"layer": layer, "signal": signal, "citation": citation, "detail": detail}
 
 

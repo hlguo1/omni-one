@@ -10,11 +10,11 @@ LLM only drafts messages (gated, free mock).
 Tech sound: pure functions, no I/O, typed dicts, unit-tested, O(n) single pass.
 """
 from __future__ import annotations
+
 import hashlib
 import re
 from collections import Counter, defaultdict
-from datetime import datetime
-from typing import List, Dict, Any, Callable
+from typing import Any
 
 from .seller_os import _norm_product, _product_match
 
@@ -33,7 +33,7 @@ def _sid(scenario: str, key: str) -> str:
     h = hashlib.md5(f"{scenario}:{key}".encode()).hexdigest()[:8]
     return f"{scenario}-{h}"
 
-def _ctx(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _ctx(events: list[dict[str, Any]]) -> dict[str, Any]:
     """Single-pass aggregation shared by all scenarios (O(n), tech sound)."""
     orders = [e for e in events if e.get("source") == "orders"]
     inv = [e for e in events if e.get("source") == "inventory"]
@@ -42,10 +42,10 @@ def _ctx(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     supplier = [e for e in events if e.get("source") == "supplier"]
 
     # Products aggregated by normalized name
-    qty_by_norm: Counter = Counter()
-    gmv_by_norm: Counter = Counter()
-    display_by_norm: Dict[str, str] = {}
-    price_by_norm_channel: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+    qty_by_norm: Counter[str] = Counter()
+    gmv_by_norm: dict[str, float] = defaultdict(float)
+    display_by_norm: dict[str, str] = {}
+    price_by_norm_channel: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     for e in orders:
         raw = (e.get("metadata", {}).get("product") or "unknown").strip()
         np_ = _norm_product(raw)
@@ -70,7 +70,7 @@ def _ctx(events: List[Dict[str, Any]]) -> Dict[str, Any]:
         except Exception:
             pass
 
-    inv_by_norm: Dict[str, Dict[str, Any]] = {}
+    inv_by_norm: dict[str, dict[str, Any]] = {}
     for e in inv:
         prod = str(e.get("metadata", {}).get("product", ""))
         np_ = _norm_product(prod)
@@ -101,18 +101,16 @@ def _neg(txt: str) -> bool:
     for w in ["worried", "disappointed", "chipped", "damaged", "late", "angry", "terrible", "refund", "missing", "broken"]:
         if re.search(r"\b" + re.escape(w) + r"\b", low):
             return True
-    if re.search(r"\bwhere\b", low) and any(k in low for k in ["order", "tracking", "arrived", "package"]):
-        return True
-    return False
+    return bool(re.search(r"\bwhere\b", low) and any(k in low for k in ["order", "tracking", "arrived", "package"]))
 
 # --- 12 scenario detectors: (events, ctx) -> List[scenario dict] ---
-def s_stockout(events, c) -> List[Dict[str, Any]]:
+def s_stockout(events, c) -> list[dict[str, Any]]:
     out = []
     for np_, sold in c["qty_by_norm"].items():
         inv = c["inv_by_norm"].get(np_)
         if not inv:
             # fuzzy fallback
-            for nk, iv in c["inv_by_norm"].items():
+            for _nk, iv in c["inv_by_norm"].items():
                 if _product_match(c["display_by_norm"][np_], iv["display"]):
                     inv = iv
                     break
@@ -128,7 +126,7 @@ def s_stockout(events, c) -> List[Dict[str, Any]]:
                         "proposed_action": {"action": "reorderProduct", "params": {"status": "REORDERED"}}})
     return out
 
-def s_dead_stock(events, c) -> List[Dict[str, Any]]:
+def s_dead_stock(events, c) -> list[dict[str, Any]]:
     out = []
     sold_norms = set(c["qty_by_norm"].keys())
     for np_, iv in c["inv_by_norm"].items():
@@ -139,7 +137,7 @@ def s_dead_stock(events, c) -> List[Dict[str, Any]]:
                         "proposed_action": {"action": "markDownProduct", "params": {"status": "CLEARANCE"}}})
     return out
 
-def s_refund_risk(events, c) -> List[Dict[str, Any]]:
+def s_refund_risk(events, c) -> list[dict[str, Any]]:
     out = []
     for e in c["dms"] + c["reviews"]:
         txt = str(e.get("value", ""))
@@ -152,7 +150,7 @@ def s_refund_risk(events, c) -> List[Dict[str, Any]]:
                 break
     return out
 
-def s_review_crisis(events, c) -> List[Dict[str, Any]]:
+def s_review_crisis(events, c) -> list[dict[str, Any]]:
     out = []
     for e in c["reviews"]:
         txt = str(e.get("value", ""))
@@ -172,7 +170,7 @@ def s_review_crisis(events, c) -> List[Dict[str, Any]]:
                         "proposed_action": {"action": "replyReview", "params": {"status": "REPLIED"}}})
     return out[:3]
 
-def s_fee_creep(events, c) -> List[Dict[str, Any]]:
+def s_fee_creep(events, c) -> list[dict[str, Any]]:
     out = []
     if c["gmv"] > 0 and (c["fees"] / c["gmv"] * 100) >= SCENARIO_THRESHOLDS["fee_creep_pct"]:
         out.append({"scenario": "FEE_CREEP", "severity": "medium", "key": "fees",
@@ -181,7 +179,7 @@ def s_fee_creep(events, c) -> List[Dict[str, Any]]:
                     "proposed_action": {"action": "reviewPricing", "params": {"status": "REVIEWED"}}})
     return out
 
-def s_shipping_loss(events, c) -> List[Dict[str, Any]]:
+def s_shipping_loss(events, c) -> list[dict[str, Any]]:
     out = []
     for e in c["orders"]:
         try:
@@ -198,7 +196,7 @@ def s_shipping_loss(events, c) -> List[Dict[str, Any]]:
                 break
     return out
 
-def s_supplier_cogs_spike(events, c) -> List[Dict[str, Any]]:
+def s_supplier_cogs_spike(events, c) -> list[dict[str, Any]]:
     # COGS per unit rising: compare supplier unit vs 30% GMV heuristic
     out = []
     # reuse seller_os catalog logic minimal: if supplier total high vs GMV
@@ -210,7 +208,7 @@ def s_supplier_cogs_spike(events, c) -> List[Dict[str, Any]]:
                     "proposed_action": {"action": "renegotiateSupplier", "params": {"status": "NEGOTIATING"}}})
     return out
 
-def s_listing_gap(events, c) -> List[Dict[str, Any]]:
+def s_listing_gap(events, c) -> list[dict[str, Any]]:
     # Product with sales but zero reviews
     reviewed = set()
     for e in c["reviews"]:
@@ -228,7 +226,7 @@ def s_listing_gap(events, c) -> List[Dict[str, Any]]:
                         "proposed_action": {"action": "requestReview", "params": {"status": "REQUESTED"}}})
     return out[:2]
 
-def s_price_mismatch(events, c) -> List[Dict[str, Any]]:
+def s_price_mismatch(events, c) -> list[dict[str, Any]]:
     out = []
     for np_, ch_map in c["price_by_channel"].items():
         if len(ch_map) >= 2:
@@ -244,7 +242,7 @@ def s_price_mismatch(events, c) -> List[Dict[str, Any]]:
                                 "proposed_action": {"action": "alignPrice", "params": {"status": "ALIGNED"}}})
     return out[:3]
 
-def s_dm_backlog(events, c) -> List[Dict[str, Any]]:
+def s_dm_backlog(events, c) -> list[dict[str, Any]]:
     if len(c["dms"]) >= SCENARIO_THRESHOLDS["dm_backlog_count"]:
         return [{"scenario": "DM_BACKLOG", "severity": "medium", "key": "dms",
                  "title": f"DM backlog: {len(c['dms'])} open messages — triage oldest first",
@@ -252,7 +250,7 @@ def s_dm_backlog(events, c) -> List[Dict[str, Any]]:
                  "proposed_action": {"action": "triageDMs", "params": {"status": "TRIAGED"}}}]
     return []
 
-def s_profit_dip(events, c) -> List[Dict[str, Any]]:
+def s_profit_dip(events, c) -> list[dict[str, Any]]:
     # True profit proxy: GMV - fees - ship (COGS in briefing, here quick)
     net = c["gmv"] - c["fees"] - c["ship"]
     margin = (net / c["gmv"] * 100) if c["gmv"] else 100
@@ -263,7 +261,7 @@ def s_profit_dip(events, c) -> List[Dict[str, Any]]:
                  "proposed_action": {"action": "reviewPricing", "params": {"status": "REVIEWED"}}}]
     return []
 
-def s_unanswered_complaint(events, c) -> List[Dict[str, Any]]:
+def s_unanswered_complaint(events, c) -> list[dict[str, Any]]:
     # Negative DM/review with no shop reply nearby (heuristic: DM from customer not followed by Shop:)
     out = []
     dms = c["dms"]
@@ -282,7 +280,7 @@ def s_unanswered_complaint(events, c) -> List[Dict[str, Any]]:
                     break
     return out
 
-SCENARIOS: List[Dict[str, Any]] = [
+SCENARIOS: list[dict[str, Any]] = [
     {"id": "STOCKOUT_RISK", "fn": s_stockout, "desc": "Velocity vs on-hand → days of supply"},
     {"id": "DEAD_STOCK", "fn": s_dead_stock, "desc": "On-hand with zero sales → clearance"},
     {"id": "UNANSWERED_COMPLAINT", "fn": s_unanswered_complaint, "desc": "Negative msg with no shop reply"},
@@ -297,11 +295,11 @@ SCENARIOS: List[Dict[str, Any]] = [
     {"id": "LISTING_GAP", "fn": s_listing_gap, "desc": "Sales with zero reviews → UGC ask"},
 ]
 
-def run_all_scenarios(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+def run_all_scenarios(events: list[dict[str, Any]]) -> dict[str, Any]:
     """Run all 12 detectors once. Deterministic, idempotent, O(n)."""
     ctx = _ctx(events)
-    all_decisions: List[Dict[str, Any]] = []
-    by_scenario: Dict[str, int] = {}
+    all_decisions: list[dict[str, Any]] = []
+    by_scenario: dict[str, int] = {}
     for sc in SCENARIOS:
         try:
             found = sc["fn"](events, ctx) or []
@@ -319,7 +317,7 @@ def run_all_scenarios(events: List[Dict[str, Any]]) -> Dict[str, Any]:
             "ctx": ctx}
 
 
-def scenarios_to_workshop(scenario_result: Dict[str, Any], workshop_app, product_resolver=None) -> List[Any]:
+def scenarios_to_workshop(scenario_result: dict[str, Any], workshop_app, product_resolver=None) -> list[Any]:
     """Wire scenario dicts → Workshop Decisions (grounded, idempotent via stable_id)."""
     made = []
     for d in scenario_result.get("decisions", []):

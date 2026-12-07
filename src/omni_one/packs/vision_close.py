@@ -26,6 +26,7 @@ See core/vision.py:analyze_photo, packs/seller_os.py parsers.
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import hashlib
 import io
@@ -33,7 +34,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # seller_parse helpers with a 10-line local regex fallback (same semantics:
 # _money_last takes the LAST number; extract_unit_qty parses "<qty> x <unit>").
@@ -47,13 +48,15 @@ except ImportError:
     try:
         from omni_one.packs.seller_parse import (  # type: ignore
             _money_last as _seller_money_last2,
+        )
+        from omni_one.packs.seller_parse import (
             extract_unit_qty as _seller_extract_unit_qty2,
         )
         _MONEY_LAST = _seller_money_last2
         _EXTRACT_UNIT_QTY = _seller_extract_unit_qty2
         _PARSER_SOURCE = "seller_parse"
     except ImportError:
-        def _MONEY_LAST(s: str) -> Optional[float]:  # type: ignore
+        def _MONEY_LAST(s: str) -> float | None:  # type: ignore
             t = re.sub(r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b", " ", str(s or ""))
             t = re.sub(r"\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b", " ", t)
             ns = re.findall(r"\$?\s*(\d+(?:\.\d{1,2})?)", t.replace(",", ""))
@@ -157,7 +160,7 @@ def _scrub_payload_word(obj: Any) -> Any:
     return obj
 
 
-def _split_lines(text: str) -> List[str]:
+def _split_lines(text: str) -> list[str]:
     """Split OCR text into non-empty stripped lines (1-indexed downstream)."""
     if not text or not text.strip():
         return []
@@ -176,12 +179,12 @@ def _label_for_line(text: str, fallback: str) -> str:
     return t[:LABEL_MAX_CHARS].strip() or fallback
 
 
-def _build_numbers(lines: List[str]) -> List[Dict[str, Any]]:
+def _build_numbers(lines: list[str]) -> list[dict[str, Any]]:
     """Per-line money via _money_last -> {line_no, text, amount}.
 
     Last-money wins so "50 x 4.00 200.00" yields 200.00. Deterministic.
     """
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for idx, line in enumerate(lines, 1):
         try:
             amount = _MONEY_LAST(line)
@@ -199,9 +202,9 @@ def _build_numbers(lines: List[str]) -> List[Dict[str, Any]]:
     return out
 
 
-def _build_cogs_lines(lines: List[str], filename: str) -> List[Dict[str, Any]]:
+def _build_cogs_lines(lines: list[str], filename: str) -> list[dict[str, Any]]:
     """Unit-qty hits via extract_unit_qty -> {line_no, text, qty, unit, ...}."""
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for idx, line in enumerate(lines, 1):
         try:
             parsed = _EXTRACT_UNIT_QTY(line)
@@ -221,7 +224,7 @@ def _build_cogs_lines(lines: List[str], filename: str) -> List[Dict[str, Any]]:
     return out
 
 
-def _build_chart(numbers: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _build_chart(numbers: list[dict[str, Any]]) -> dict[str, Any]:
     """Top-number chart: labels/values by amount desc, cap 6, deduped."""
     if not numbers:
         return {"labels": [], "values": [], "source": "none", "top_n": 0}
@@ -229,9 +232,9 @@ def _build_chart(numbers: List[Dict[str, Any]]) -> Dict[str, Any]:
     labels = [_label_for_line(h["text"], f"Line {h['line_no']}") for h in ranked]
     values = [float(h["amount"]) for h in ranked]
     seen: set = set()
-    ulabels: List[str] = []
-    uvalues: List[float] = []
-    for lb, vv in zip(labels, values):
+    ulabels: list[str] = []
+    uvalues: list[float] = []
+    for lb, vv in zip(labels, values, strict=True):
         if lb.lower() in seen:
             continue
         seen.add(lb.lower())
@@ -240,7 +243,7 @@ def _build_chart(numbers: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"labels": ulabels, "values": uvalues, "source": "top_numbers", "top_n": len(ulabels)}
 
 
-def _invoice_score(text: str, numbers: List[Dict[str, Any]], has_qty: bool) -> Tuple[int, Dict[str, bool]]:
+def _invoice_score(text: str, numbers: list[dict[str, Any]], has_qty: bool) -> tuple[int, dict[str, bool]]:
     """Invoice-likeness 0-4: $ present, qty Nx, keyword, numbers>=2."""
     low = (text or "").lower()
     signals = {
@@ -252,9 +255,9 @@ def _invoice_score(text: str, numbers: List[Dict[str, Any]], has_qty: bool) -> T
     return sum(1 for v in signals.values() if v), signals
 
 
-def _decide_verdict(ocr_text: str, numbers: List[Dict[str, Any]],
-                    cogs_lines: List[Dict[str, Any]], chart: Dict[str, Any],
-                    chart_detected: bool) -> Dict[str, Any]:
+def _decide_verdict(ocr_text: str, numbers: list[dict[str, Any]],
+                    cogs_lines: list[dict[str, Any]], chart: dict[str, Any],
+                    chart_detected: bool) -> dict[str, Any]:
     """Rule-based verdict {label, rule, reason}; see module VERDICT RULES."""
     stripped = (ocr_text or "").strip()
     values = chart.get("values", []) if isinstance(chart, dict) else []
@@ -277,8 +280,8 @@ def _decide_verdict(ocr_text: str, numbers: List[Dict[str, Any]],
     return {"label": "unreadable", "rule": "empty_fallback", "reason": "no OCR and no numbers"}
 
 
-def _build_do_today(verdict_label: str, numbers: List[Dict[str, Any]],
-                    cogs_lines: List[Dict[str, Any]]) -> List[str]:
+def _build_do_today(verdict_label: str, numbers: list[dict[str, Any]],
+                    cogs_lines: list[dict[str, Any]]) -> list[str]:
     """Three deterministic next actions tailored to the verdict."""
     if verdict_label == "invoice-like":
         top = max((n["amount"] for n in numbers), default=0.0)
@@ -308,19 +311,19 @@ def _build_do_today(verdict_label: str, numbers: List[Dict[str, Any]],
     ]
 
 
-def _build_citations(filename: str, numbers: List[Dict[str, Any]]) -> List[str]:
+def _build_citations(filename: str, numbers: list[dict[str, Any]]) -> list[str]:
     """Citations as <filename>:<line_no> per numbers hit (deterministic)."""
     return [f"{filename}:{n['line_no']}" for n in numbers]
 
 
-def _collect_evidence(raw: Optional[Dict[str, Any]], filename: str, lang: str) -> List[Dict[str, Any]]:
+def _collect_evidence(raw: dict[str, Any] | None, filename: str, lang: str) -> list[dict[str, Any]]:
     """Trimmed pipeline evidence (payload-free, max 6 steps).
 
     Sources: OCR engine line, chart detection line, chart data line,
     preview-size line ([omitted], never the payload), plus up to 3
     pipeline sample_evidence steps. Every detail trimmed to 200 chars.
     """
-    evidence: List[Dict[str, Any]] = []
+    evidence: list[dict[str, Any]] = []
     if not raw:
         evidence.append({"step": "vision_unavailable",
                          "detail": _trim("core.vision unavailable — parsers ran on empty text ($0 offline fallback)"),
@@ -356,7 +359,7 @@ def _collect_evidence(raw: Optional[Dict[str, Any]], filename: str, lang: str) -
     try:
         pipe = raw.get("pipeline") or {}
         sample = pipe.get("sample_evidence", []) if isinstance(pipe, dict) else []
-        flat: List[Any] = []
+        flat: list[Any] = []
         if isinstance(sample, list):
             for entry in sample:
                 flat.extend(entry) if isinstance(entry, list) else flat.append(entry)
@@ -369,7 +372,7 @@ def _collect_evidence(raw: Optional[Dict[str, Any]], filename: str, lang: str) -
     return evidence[:EVIDENCE_MAX_STEPS]
 
 
-def build_vision_close(image_bytes: bytes, filename: str = "upload.png", lang: str = "eng") -> Dict[str, Any]:
+def build_vision_close(image_bytes: bytes, filename: str = "upload.png", lang: str = "eng") -> dict[str, Any]:
     """Build a deterministic vision close from raw image bytes.
 
     Never raises on garbage: b"" / corrupt bytes -> verdict=unreadable.
@@ -385,14 +388,14 @@ def build_vision_close(image_bytes: bytes, filename: str = "upload.png", lang: s
     n_bytes = len(image_bytes) if isinstance(image_bytes, (bytes, bytearray)) else 0
 
     if not isinstance(image_bytes, (bytes, bytearray)) or n_bytes == 0:
-        raw: Optional[Dict[str, Any]] = {"ocr": {"text": "", "meta": {"engine": "none", "error": "empty input"}}}
+        raw: dict[str, Any] | None = {"ocr": {"text": "", "meta": {"engine": "none", "error": "empty input"}}}
         ocr_text = ""
         chart_detected = False
     else:
         payload = bytes(image_bytes)
         raw = None
         ocr_text = ""
-        ocr_meta: Dict[str, Any] = {}
+        ocr_meta: dict[str, Any] = {}
         try:
             if _analyze_photo is not None:
                 raw = _analyze_photo(payload, filename=safe_name, run_pipeline=True)
@@ -459,7 +462,7 @@ def build_vision_close(image_bytes: bytes, filename: str = "upload.png", lang: s
         digest = hashlib.sha256(bytes(image_bytes) if isinstance(image_bytes, (bytes, bytearray)) else b"").hexdigest()[:16]
     except Exception:
         digest = "0" * 16
-    close: Dict[str, Any] = {
+    close: dict[str, Any] = {
         "meta": {"filename": safe_name, "bytes": n_bytes, "lang": safe_lang, "sha256": digest,
                  "generated_at": started.isoformat(), "engine": engine_name,
                  "vision_source": _VISION_SOURCE, "parser_source": _PARSER_SOURCE,
@@ -537,10 +540,8 @@ def make_demo_image(kind: str = "receipt") -> bytes:
         draw.rectangle([80, 300, 150, 360], fill="black", outline="black")
         draw.rectangle([230, 275, 300, 360], fill="black", outline="black")
         draw.line([40, 360, 700, 360], fill="black", width=3)
-        try:
+        with contextlib.suppress(Exception):
             draw.text((40, 368), "sales", fill="black", font=small)
-        except Exception:
-            pass
     except Exception:
         pass
     buf = io.BytesIO()
@@ -548,7 +549,7 @@ def make_demo_image(kind: str = "receipt") -> bytes:
     return buf.getvalue()
 
 
-def close_to_csv(close: Dict[str, Any]) -> str:
+def close_to_csv(close: dict[str, Any]) -> str:
     """numbers[] as CSV text (line_no,text,amount); RFC-4180 quoted, 2dp."""
     output = io.StringIO()
     writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
@@ -568,7 +569,7 @@ def close_to_csv(close: Dict[str, Any]) -> str:
     return output.getvalue()
 
 
-def write_close_bundle(close: Dict[str, Any], out_dir: Any) -> Dict[str, str]:
+def write_close_bundle(close: dict[str, Any], out_dir: Any) -> dict[str, str]:
     """Write 3 files: close.json + lines.csv + ocr.txt. Returns str paths.
 
     close.json is pretty-printed and payload-free (re-scrubbed). lines.csv

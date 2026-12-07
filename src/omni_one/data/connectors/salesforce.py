@@ -1,5 +1,6 @@
-from typing import List, Dict, Any
 from datetime import datetime
+from typing import Any
+
 from .base import BaseConnector
 
 try:
@@ -7,8 +8,9 @@ try:
 except ImportError:  # pragma: no cover - allow offline/minimal installs
     requests = None  # type: ignore
 
+
 class SalesforceConnector(BaseConnector):
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.client_id = config['client_id']
         self.client_secret = config['client_secret']
@@ -42,7 +44,7 @@ class SalesforceConnector(BaseConnector):
             print(f"Salesforce connection failed: {e}")
             return False
 
-    def fetch_data(self, since: datetime = None) -> List[Dict[str, Any]]:
+    def fetch_data(self, since: datetime | None = None) -> list[dict[str, Any]]:
         if not self.access_token:
             return []
 
@@ -60,7 +62,7 @@ class SalesforceConnector(BaseConnector):
             print(f"Salesforce fetch failed: {e}")
             return []
 
-    def transform_data(self, raw_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def transform_data(self, raw_data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         transformed = []
         for item in raw_data:
             if item['type'] == 'account':
@@ -77,7 +79,7 @@ class SalesforceConnector(BaseConnector):
             })
         return transformed
 
-    def _query(self, soql: str) -> List[Dict]:
+    def _query(self, soql: str) -> list[dict]:
         if requests is None:
             raise RuntimeError("'requests' package not installed (pip install requests)")
         headers = {

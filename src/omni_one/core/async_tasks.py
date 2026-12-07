@@ -9,14 +9,14 @@ except ImportError:
     CELERY_AVAILABLE = False
 
 try:
-    from .rag_engine import RAGEngine  # type: ignore
-    from .model_router import ModelRouter  # type: ignore
     from .cache import SemanticCache  # type: ignore
+    from .model_router import ModelRouter  # type: ignore
+    from .rag_engine import RAGEngine  # type: ignore
 except ImportError:
     try:
-        from omni_one.core.rag_engine import RAGEngine  # type: ignore
-        from omni_one.core.model_router import ModelRouter  # type: ignore
         from omni_one.core.cache import SemanticCache  # type: ignore
+        from omni_one.core.model_router import ModelRouter  # type: ignore
+        from omni_one.core.rag_engine import RAGEngine  # type: ignore
     except ImportError:
         RAGEngine = None  # type: ignore
         ModelRouter = None  # type: ignore

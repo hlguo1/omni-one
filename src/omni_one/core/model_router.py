@@ -7,10 +7,10 @@ See docs/STRATEGY.md Pillar 1: cost/latency/quality frontier.
 - estimate_cost() uses tiktoken if available else char heuristic.
 - generate() supports injected mock for tests via model="mock/..." .
 """
+import logging
 import os
 import time
-from typing import Dict, Any, List, Optional, Tuple
-import logging
+from typing import Any
 
 try:
     import litellm  # type: ignore
@@ -31,7 +31,8 @@ except (ImportError, ValueError):
     try:
         from omni_one.core.types import ModelSelection  # type: ignore
     except (ImportError, ValueError):
-        import importlib.util as _ilu, pathlib as _pl
+        import importlib.util as _ilu
+        import pathlib as _pl
         _spec = _ilu.spec_from_file_location("omni_one_core_types", _pl.Path(__file__).parent / "types.py")
         _mod = _ilu.module_from_spec(_spec)  # type: ignore
         assert _spec and _spec.loader
@@ -41,7 +42,7 @@ except (ImportError, ValueError):
 logger = logging.getLogger(__name__)
 
 
-MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
+MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     "fast": {
         "model": "gemini/gemini-1.5-flash",
         "cost_per_mtok": 0.075,   # $ per 1M tokens (input+output blended, approx)
@@ -89,7 +90,7 @@ LEGACY_ALIAS = {"gemini-2.5-flash": "balanced", "gpt-4o": "premium", "gemini-1.5
 
 
 class ModelRouter:
-    def __init__(self, registry: Optional[Dict[str, Dict[str, Any]]] = None, default_model: str = "balanced"):
+    def __init__(self, registry: dict[str, dict[str, Any]] | None = None, default_model: str = "balanced"):
         if LITELLM_AVAILABLE and litellm is not None:
             try:
                 # litellm reads env keys automatically; just ensure google key is set
@@ -100,7 +101,7 @@ class ModelRouter:
                 pass
         self.registry = registry or MODEL_REGISTRY
         self.default_model_key = default_model if default_model in self.registry else "balanced"
-        self._call_log: List[Dict[str, Any]] = []
+        self._call_log: list[dict[str, Any]] = []
 
     # ------------------------------------------------------------------
     # Token & cost helpers
@@ -136,7 +137,7 @@ class ModelRouter:
     # ------------------------------------------------------------------
     # Selection: budget & latency constrained optimization
     # ------------------------------------------------------------------
-    def select_model(self, query_complexity: str = "medium", budget: Optional[float] = None, latency_sla_ms: Optional[int] = None) -> str:
+    def select_model(self, query_complexity: str = "medium", budget: float | None = None, latency_sla_ms: int | None = None) -> str:
         """
         Legacy compat: returns model string.
         Use select() for structured ModelSelection.
@@ -144,7 +145,7 @@ class ModelRouter:
         sel = self.select(query_complexity=query_complexity, budget_usd=budget, latency_sla_ms=latency_sla_ms)
         return sel.primary_model
 
-    def select(self, query_complexity: str = "medium", budget_usd: Optional[float] = None, latency_sla_ms: Optional[int] = None,
+    def select(self, query_complexity: str = "medium", budget_usd: float | None = None, latency_sla_ms: int | None = None,
                estimated_input_tokens: int = 512, estimated_output_tokens: int = 512,
                user_tier: str = "free") -> ModelSelection:
         """
@@ -164,8 +165,8 @@ class ModelRouter:
         floor = complexity_floor.get(query_complexity, 0.75)
 
         total_tokens = estimated_input_tokens + estimated_output_tokens
-        candidates: List[Tuple[str, float, Dict[str, Any], float]] = []
-        for key, cfg in self.registry.items():
+        candidates: list[tuple[str, float, dict[str, Any], float]] = []
+        for _key, cfg in self.registry.items():
             # Context window hard constraint
             if total_tokens > cfg["max_context_tokens"]:
                 continue
@@ -228,7 +229,7 @@ class ModelRouter:
     # ------------------------------------------------------------------
     # Generation with fallback chain + mock support
     # ------------------------------------------------------------------
-    def generate(self, prompt: str, model: Optional[str] = None, **kwargs) -> str:
+    def generate(self, prompt: str, model: str | None = None, **kwargs) -> str:
         """Unified generation. Supports model='mock/...' for tests without API keys."""
         chosen_model = model or self.select_model()
         # Mock mode: no network
@@ -243,8 +244,10 @@ class ModelRouter:
             return f"[DEGRADED_NO_KEY:{chosen_model}] {prompt[:180]} | (set GOOGLE_API_KEY for live LLM)"
         if not LITELLM_AVAILABLE or litellm is None:
             # Degraded: return prompt echo (keeps pipeline functional without keys)
-            try: logger.warning("litellm_not_available_degraded_mode")
-            except TypeError: logger.warning("litellm_not_available_degraded_mode")
+            try:
+                logger.warning("litellm_not_available_degraded_mode")
+            except TypeError:
+                logger.warning("litellm_not_available_degraded_mode")
             return f"[DEGRADED_NO_LITELLM] {prompt[:200]}"
         # Budget logging
         start = time.time()
@@ -272,7 +275,7 @@ class ModelRouter:
             # All LLM attempts failed — degrade gracefully for demo/offline (no API key)
             return f"[DEGRADED_FALLBACK:{chosen_model}] {prompt[:180]} | (add GOOGLE_API_KEY for live LLM)"
 
-    def generate_with_payload(self, payload: Dict[str, Any]) -> str:
+    def generate_with_payload(self, payload: dict[str, Any]) -> str:
         """Compat shim for server.py which builds Gemini payload dicts."""
         # Extract prompt from payload if possible
         try:
@@ -281,8 +284,8 @@ class ModelRouter:
             if not prompt:
                 prompt = str(payload)[:2000]
             return self.generate(prompt)
-        except Exception as e:
+        except Exception:
             return self.generate(str(payload)[:2000])
 
-    def get_call_log(self) -> List[Dict[str, Any]]:
+    def get_call_log(self) -> list[dict[str, Any]]:
         return list(self._call_log)

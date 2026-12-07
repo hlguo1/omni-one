@@ -1,33 +1,42 @@
-"""
-Core business logic and utilities for Omni-One Enterprise AI Platform
-"""
+"""Core business logic and utilities for Omni-One."""
 
-try:
-    from .model_router import ModelRouter  # type: ignore
-except Exception:
-    ModelRouter = None  # type: ignore
-try:
-    from .rag_engine import RAGEngine  # type: ignore
-except Exception:
-    RAGEngine = None  # type: ignore
-try:
-    from .cache import SemanticCache, CacheManager  # type: ignore
-except Exception:
-    try:
-        from .cache import SemanticCache as CacheManager  # type: ignore
-        SemanticCache = CacheManager  # type: ignore
-    except Exception:
-        CacheManager = None  # type: ignore
-        SemanticCache = None  # type: ignore
-try:
-    from .async_tasks import app as TaskManager  # type: ignore
-except Exception:
-    TaskManager = None  # type: ignore
+from __future__ import annotations
+
+import importlib
+from typing import Any
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "ModelRouter": (".model_router", "ModelRouter"),
+    "RAGEngine": (".rag_engine", "RAGEngine"),
+    "CacheManager": (".cache", "CacheManager"),
+    "SemanticCache": (".cache", "SemanticCache"),
+    "TaskManager": (".async_tasks", "app"),
+}
 
 __all__ = [
     "ModelRouter",
     "RAGEngine",
     "CacheManager",
     "SemanticCache",
-    "TaskManager"
+    "TaskManager",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily resolve core exports (PEP 562)."""
+    if name in _LAZY_EXPORTS:
+        module_name, attr_name = _LAZY_EXPORTS[name]
+        try:
+            module = importlib.import_module(module_name, __name__)
+            value = getattr(module, attr_name)
+        except Exception:
+            value = None
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Include lazy exports in dir(omni_one.core)."""
+    return sorted(set(globals()) | set(__all__))
+

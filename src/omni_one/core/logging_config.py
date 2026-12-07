@@ -5,33 +5,27 @@ Provides contextualized logging using structlog with automatic correlation IDs,
 request context, and performance metrics.
 """
 
+import contextlib
 import logging
 import sys
-import json
-from contextvars import ContextVar
-from typing import Any, Dict, Optional
-from datetime import datetime
-from uuid import UUID
 import time
+from contextvars import ContextVar, Token
+from datetime import datetime
 
 import structlog
+from structlog.processors import JSONRenderer, TimeStamper, UnicodeDecoder, add_log_level, format_exc_info
 from structlog.types import EventDict
-from structlog.processors import (
-    TimeStamper, add_log_level, JSONRenderer,
-    format_exc_info, UnicodeDecoder
-)
-
 
 # Context variables for request tracking
-request_id_var: ContextVar[Optional[str]] = ContextVar("request_id", default=None)
-user_id_var: ContextVar[Optional[str]] = ContextVar("user_id", default=None)
-session_id_var: ContextVar[Optional[str]] = ContextVar("session_id", default=None)
-trace_id_var: ContextVar[Optional[str]] = ContextVar("trace_id", default=None)
+request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
+user_id_var: ContextVar[str | None] = ContextVar("user_id", default=None)
+session_id_var: ContextVar[str | None] = ContextVar("session_id", default=None)
+trace_id_var: ContextVar[str | None] = ContextVar("trace_id", default=None)
 
 
 class RequestContextFilter(logging.Filter):
     """Add request context to standard logging records."""
-    
+
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = request_id_var.get()
         record.user_id = user_id_var.get()
@@ -42,7 +36,7 @@ class RequestContextFilter(logging.Filter):
 
 class ContextualProcessor:
     """Add contextual information to every log entry."""
-    
+
     @staticmethod
     def __call__(logger, name: str, event_dict: EventDict) -> EventDict:
         """Add context variables to event dict."""
@@ -56,7 +50,7 @@ class ContextualProcessor:
 
 class PerformanceMetricsProcessor:
     """Track and log performance metrics."""
-    
+
     @staticmethod
     def __call__(logger, name: str, event_dict: EventDict) -> EventDict:
         """Add performance metrics to event dict."""
@@ -74,7 +68,7 @@ class PerformanceMetricsProcessor:
 
 class ExceptionDetailProcessor:
     """Add detailed exception information."""
-    
+
     @staticmethod
     def __call__(logger, name: str, event_dict: EventDict) -> EventDict:
         """Enhance exception information."""
@@ -88,22 +82,22 @@ class ExceptionDetailProcessor:
 
 def configure_logging(log_level=logging.INFO, use_json: bool = True):
     """Configure structured logging for production readiness."""
-    
+
     # Standard logging configuration
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
-    
+
     # Remove existing handlers
     for handler in root_logger.handlers[:]:
         root_logger.removeHandler(handler)
-    
+
     # Add request context filter
     root_logger.addFilter(RequestContextFilter())
-    
+
     # Console handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(log_level)
-    
+
     # Configure structlog processors
     processors = [
         TimeStamper(fmt="iso"),
@@ -114,7 +108,7 @@ def configure_logging(log_level=logging.INFO, use_json: bool = True):
         PerformanceMetricsProcessor(),
         ExceptionDetailProcessor(),
     ]
-    
+
     if use_json:
         processors.append(JSONRenderer())
         formatter = logging.Formatter("%(message)s")
@@ -123,10 +117,10 @@ def configure_logging(log_level=logging.INFO, use_json: bool = True):
         from structlog.dev import ConsoleRenderer
         processors.append(ConsoleRenderer(colors=True))
         formatter = logging.Formatter("%(message)s")
-    
+
     console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
-    
+
     # Configure structlog
     structlog.configure(
         processors=processors,
@@ -134,7 +128,7 @@ def configure_logging(log_level=logging.INFO, use_json: bool = True):
         cache_logger_on_first_use=True,
         wrapper_class=structlog.make_filtering_bound_logger(log_level),
     )
-    
+
     return structlog.get_logger()
 
 
@@ -149,20 +143,20 @@ def get_logger(name: str = __name__) -> structlog.stdlib.BoundLogger:
 
 class RequestContext:
     """Context manager for request-scoped logging."""
-    
+
     def __init__(
         self,
         request_id: str,
-        user_id: Optional[str] = None,
-        session_id: Optional[str] = None,
-        trace_id: Optional[str] = None,
+        user_id: str | None = None,
+        session_id: str | None = None,
+        trace_id: str | None = None,
     ):
         self.request_id = request_id
         self.user_id = user_id
         self.session_id = session_id
         self.trace_id = trace_id
-        self.tokens = []
-    
+        self.tokens: list[Token[str | None]] = []
+
     def __enter__(self):
         """Set context variables on entry."""
         self.tokens.append(request_id_var.set(self.request_id))
@@ -170,34 +164,32 @@ class RequestContext:
         self.tokens.append(session_id_var.set(self.session_id))
         self.tokens.append(trace_id_var.set(self.trace_id))
         return self
-    
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Clear context variables on exit."""
         for token in reversed(self.tokens):
-            try:
-                token.delete()
-            except RuntimeError:
-                pass  # Token already deleted
+            with contextlib.suppress(RuntimeError, ValueError):
+                token.var.reset(token)
         return False
 
 
 class OperationTimer:
     """Context manager for timing operations."""
-    
-    def __init__(self, operation_name: str, logger: Optional[structlog.stdlib.BoundLogger] = None):
+
+    def __init__(self, operation_name: str, logger: structlog.stdlib.BoundLogger | None = None):
         self.operation_name = operation_name
         self.logger = logger or get_logger()
         self.start_time = None
         self.duration_ms = None
-    
+
     def __enter__(self):
         self.start_time = time.time()
         self.logger.debug("operation_started", operation=self.operation_name)
         return self
-    
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.duration_ms = (time.time() - self.start_time) * 1000
-        
+
         if exc_type is not None:
             self.logger.error(
                 "operation_failed",
@@ -211,7 +203,7 @@ class OperationTimer:
                 operation=self.operation_name,
                 duration_ms=round(self.duration_ms, 2),
             )
-        
+
         return False
 
 
@@ -221,9 +213,9 @@ class OperationTimer:
 
 def set_request_context(
     request_id: str,
-    user_id: Optional[str] = None,
-    session_id: Optional[str] = None,
-    trace_id: Optional[str] = None,
+    user_id: str | None = None,
+    session_id: str | None = None,
+    trace_id: str | None = None,
 ):
     """Set logging context for current request."""
     request_id_var.set(request_id)
@@ -240,7 +232,7 @@ def clear_request_context():
     trace_id_var.set(None)
 
 
-def get_request_context() -> Dict[str, Optional[str]]:
+def get_request_context() -> dict[str, str | None]:
     """Get current request context."""
     return {
         "request_id": request_id_var.get(),

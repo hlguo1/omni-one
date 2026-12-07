@@ -19,6 +19,7 @@ idempotent, restart-safe, auditable, $0.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -29,14 +30,13 @@ import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-
+from typing import Any
 
 _lock = threading.RLock()
 
 # --- paths ---------------------------------------------------------------
 
-def get_data_root(explicit: Optional[str] = None) -> Path:
+def get_data_root(explicit: str | None = None) -> Path:
     """Resolve data root: OMNI_DATA_DIR > ./data (repo root aware)."""
     if explicit:
         p = Path(explicit).expanduser()
@@ -58,7 +58,7 @@ def get_data_root(explicit: Optional[str] = None) -> Path:
     return p
 
 
-def get_duckdb_path(explicit: Optional[str] = None) -> Path:
+def get_duckdb_path(explicit: str | None = None) -> Path:
     env = explicit or os.getenv("DUCKDB_PATH")
     if env:
         ep = Path(env).expanduser()
@@ -67,7 +67,7 @@ def get_duckdb_path(explicit: Optional[str] = None) -> Path:
     return get_data_root() / "omni.duckdb"
 
 
-def get_audit_path(explicit: Optional[str] = None) -> Path:
+def get_audit_path(explicit: str | None = None) -> Path:
     env = explicit or os.getenv("AUDIT_PATH")
     if env:
         ap = Path(env).expanduser()
@@ -76,7 +76,7 @@ def get_audit_path(explicit: Optional[str] = None) -> Path:
     return get_data_root() / "audit.jsonl"
 
 
-def get_inbox_root(explicit: Optional[str] = None) -> Path:
+def get_inbox_root(explicit: str | None = None) -> Path:
     env = explicit or os.getenv("ALLOWED_ROOT") or os.getenv("SELLER_INBOX")
     base = Path(env).expanduser() if env else get_data_root() / "inbox"
     base.mkdir(parents=True, exist_ok=True)
@@ -94,10 +94,8 @@ def atomic_write_bytes(path: Path | str, data: bytes) -> str:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
             f.flush()
-            try:
+            with contextlib.suppress(Exception):
                 os.fsync(f.fileno())
-            except Exception:
-                pass
         os.replace(tmp, p)
     finally:
         try:
@@ -116,27 +114,24 @@ def atomic_write_json(path: Path | str, obj: Any) -> str:
     return atomic_write_text(Path(path), json.dumps(obj, indent=2, default=str))
 
 
-def append_jsonl(path: Path | str, obj: Dict[str, Any]) -> Dict[str, Any]:
+def append_jsonl(path: Path | str, obj: dict[str, Any]) -> dict[str, Any]:
     """Append one JSON line with fsync. Thread-safe via module lock."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(obj, default=str) + "\n"
-    with _lock:
-        with open(p, "a", encoding="utf-8") as f:
-            f.write(line)
-            f.flush()
-            try:
-                os.fsync(f.fileno())
-            except Exception:
-                pass
+    with _lock, open(p, "a", encoding="utf-8") as f:
+        f.write(line)
+        f.flush()
+        with contextlib.suppress(Exception):
+            os.fsync(f.fileno())
     return obj
 
 
-def read_jsonl(path: Path | str, limit: int = 10000) -> List[Dict[str, Any]]:
+def read_jsonl(path: Path | str, limit: int = 10000) -> list[dict[str, Any]]:
     p = Path(path)
     if not p.exists():
         return []
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     with open(p, encoding="utf-8", errors="ignore") as f:
         for line in f:
             line = line.strip()
@@ -184,7 +179,7 @@ def _is_transient_lock_error(exc: Exception) -> bool:
 def folder_fingerprint(folder: Path) -> str:
     """Hash of file names + mtimes + sizes (cheap staleness check, no content read)."""
     folder = Path(folder)
-    items: List[str] = []
+    items: list[str] = []
     try:
         for p in sorted(folder.rglob("*")):
             if p.is_dir():
@@ -212,7 +207,7 @@ class LocalStore:
       ontology_objects(otype TEXT, pk TEXT, data TEXT, updated_at TEXT, PRIMARY KEY(otype, pk))
     """
 
-    def __init__(self, data_root: Optional[str | Path] = None, duckdb_path: Optional[str | Path] = None):
+    def __init__(self, data_root: str | Path | None = None, duckdb_path: str | Path | None = None):
         self.data_root = Path(data_root) if data_root else get_data_root()
         self.data_root.mkdir(parents=True, exist_ok=True)
         self.duckdb_path = Path(duckdb_path) if duckdb_path else get_duckdb_path()
@@ -282,7 +277,7 @@ class LocalStore:
             )
 
     # -- kv --
-    def kv_get(self, key: str) -> Optional[str]:
+    def kv_get(self, key: str) -> str | None:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
@@ -315,7 +310,7 @@ class LocalStore:
                     pass
             # JSON fallback (atomic)
             try:
-                data: Dict[str, Any] = {}
+                data: dict[str, Any] = {}
                 if self._json_fallback.exists():
                     try:
                         data = json.loads(self._json_fallback.read_text(encoding="utf-8"))
@@ -327,7 +322,7 @@ class LocalStore:
                 pass
 
     # -- cost ledger --
-    def ledger_append(self, label: str, amount_usd: float, meta: Optional[Dict[str, Any]] = None) -> int:
+    def ledger_append(self, label: str, amount_usd: float, meta: dict[str, Any] | None = None) -> int:
         now = datetime.now().isoformat()
         with self._lock:
             if self._duck_ok and self._con is not None:
@@ -335,7 +330,7 @@ class LocalStore:
                     def _write_ledger() -> int:
                         assert self._con is not None
                         row = self._con.execute("SELECT COALESCE(MAX(seq),0) FROM cost_ledger").fetchone()
-                        s = int(row[0] or 0) + 1
+                        s = int((row[0] if row else 0) or 0) + 1
                         self._con.execute(
                             "INSERT INTO cost_ledger(seq, at, label, amount_usd, meta) VALUES(?,?,?,?,?)",
                             [s, now, label, float(amount_usd), json.dumps(meta or {}, default=str)],
@@ -355,7 +350,7 @@ class LocalStore:
             if self._duck_ok and self._con is not None:
                 try:
                     row = self._con.execute("SELECT COALESCE(SUM(amount_usd),0) FROM cost_ledger").fetchone()
-                    return float(row[0] or 0.0)
+                    return float((row[0] if row else 0.0) or 0.0)
                 except Exception:
                     pass
             total = 0.0
@@ -367,10 +362,10 @@ class LocalStore:
             return total
 
     # -- briefing cache --
-    def briefing_get(self, folder_hash: str, max_age_s: int = 3600) -> Optional[Dict[str, Any]]:
+    def briefing_get(self, folder_hash: str, max_age_s: int = 3600) -> dict[str, Any] | None:
         with self._lock:
-            raw: Optional[str] = None
-            at: Optional[str] = None
+            raw: str | None = None
+            at: str | None = None
             if self._duck_ok and self._con is not None:
                 try:
                     row = self._con.execute("SELECT at, briefing FROM briefing_cache WHERE folder_hash=?", [folder_hash]).fetchone()
@@ -396,7 +391,7 @@ class LocalStore:
             except Exception:
                 return None
 
-    def briefing_put(self, folder_hash: str, briefing: Dict[str, Any]) -> None:
+    def briefing_put(self, folder_hash: str, briefing: dict[str, Any]) -> None:
         now = datetime.now().isoformat()
         blob = json.dumps(briefing, default=str)
         with self._lock:
@@ -416,7 +411,7 @@ class LocalStore:
             atomic_write_json(p, {"at": now, "briefing": briefing})
 
     # -- workshop decisions --
-    def workshop_save(self, decisions: Dict[str, Dict[str, Any]]) -> None:
+    def workshop_save(self, decisions: dict[str, dict[str, Any]]) -> None:
         now = datetime.now().isoformat()
         with self._lock:
             if self._duck_ok and self._con is not None:
@@ -436,7 +431,7 @@ class LocalStore:
                     pass
             atomic_write_json(self.data_root / "workshop.json", {"at": now, "decisions": decisions})
 
-    def workshop_load(self) -> Dict[str, Dict[str, Any]]:
+    def workshop_load(self) -> dict[str, dict[str, Any]]:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
@@ -453,7 +448,7 @@ class LocalStore:
             return {}
 
     # -- ontology objects --
-    def ontology_save(self, objects: Dict[str, Dict[str, Dict[str, Any]]]) -> None:
+    def ontology_save(self, objects: dict[str, dict[str, dict[str, Any]]]) -> None:
         now = datetime.now().isoformat()
         with self._lock:
             if self._duck_ok and self._con is not None:
@@ -474,12 +469,12 @@ class LocalStore:
                     pass
             atomic_write_json(self.data_root / "ontology_objects.json", {"at": now, "objects": objects})
 
-    def ontology_load(self) -> Dict[str, Dict[str, Dict[str, Any]]]:
+    def ontology_load(self) -> dict[str, dict[str, dict[str, Any]]]:
         with self._lock:
             if self._duck_ok and self._con is not None:
                 try:
                     rows = self._con.execute("SELECT otype, pk, data FROM ontology_objects").fetchall()
-                    out: Dict[str, Dict[str, Dict[str, Any]]] = {}
+                    out: dict[str, dict[str, dict[str, Any]]] = {}
                     for otype, pk, data in rows:
                         out.setdefault(otype, {})[pk] = json.loads(data)
                     if out:
@@ -502,7 +497,7 @@ class LocalStore:
         chain_hash: str,
         chain_prev: str,
         close_digest: str,
-        record: Dict[str, Any],
+        record: dict[str, Any],
     ) -> int:
         now = datetime.now().isoformat()
         shop_key = (shop or "our shop").strip()
@@ -515,7 +510,7 @@ class LocalStore:
                             "SELECT COALESCE(MAX(seq), 0) FROM close_history WHERE shop=?",
                             [shop_key],
                         ).fetchone()
-                        s = int(row[0] or 0) + 1
+                        s = int((row[0] if row else 0) or 0) + 1
                         self._con.execute(
                             "INSERT INTO close_history(shop, seq, date, chain_hash, chain_prev, close_digest, data, recorded_at) "
                             "VALUES(?,?,?,?,?,?,?,?)",
@@ -527,7 +522,7 @@ class LocalStore:
                 except Exception:
                     pass
             p = self.data_root / "close_history.json"
-            all_hist: Dict[str, List[Dict[str, Any]]] = {}
+            all_hist: dict[str, list[dict[str, Any]]] = {}
             if p.exists():
                 try:
                     all_hist = json.loads(p.read_text(encoding="utf-8"))
@@ -548,7 +543,7 @@ class LocalStore:
             atomic_write_json(p, all_hist)
             return seq
 
-    def close_history_list(self, shop: str, limit: int = 30) -> List[Dict[str, Any]]:
+    def close_history_list(self, shop: str, limit: int = 30) -> list[dict[str, Any]]:
         shop_key = (shop or "our shop").strip()
         with self._lock:
             if self._duck_ok and self._con is not None:
@@ -613,7 +608,7 @@ class LocalStore:
                 except Exception:
                     pass
             p = self.data_root / "supplier_cost_catalog.json"
-            data: Dict[str, Dict[str, Dict[str, Any]]] = {}
+            data: dict[str, dict[str, dict[str, Any]]] = {}
             if p.exists():
                 try:
                     data = json.loads(p.read_text(encoding="utf-8"))
@@ -629,7 +624,7 @@ class LocalStore:
             }
             atomic_write_json(p, data)
 
-    def cost_catalog_get(self, shop: str) -> Dict[str, Dict[str, Any]]:
+    def cost_catalog_get(self, shop: str) -> dict[str, dict[str, Any]]:
         shop_key = (shop or "our shop").strip()
         with self._lock:
             if self._duck_ok and self._con is not None:
@@ -847,11 +842,11 @@ class LocalStore:
             self._con = None
 
 
-_global_store: Optional[LocalStore] = None
+_global_store: LocalStore | None = None
 _global_lock = threading.RLock()
 
 
-def get_store(data_root: Optional[str | Path] = None) -> LocalStore:
+def get_store(data_root: str | Path | None = None) -> LocalStore:
     """Process-wide singleton LocalStore."""
     global _global_store
     with _global_lock:

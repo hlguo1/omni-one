@@ -1,5 +1,6 @@
-from typing import Dict, Any, List, TYPE_CHECKING
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
 from .base import BaseConnector
 from .email import EmailConnector
 
@@ -16,13 +17,15 @@ except Exception:  # pragma: no cover - optional dep (requests) missing
 if TYPE_CHECKING:
     from omni_one.core.rag_engine import RAGEngine
 
+
 class DataIngestionService:
     def __init__(self, rag_engine: "RAGEngine"):
         self.rag_engine = rag_engine
-        self.connectors: Dict[str, BaseConnector] = {}
+        self.connectors: dict[str, BaseConnector] = {}
 
-    def add_connector(self, name: str, connector_type: str, config: Dict[str, Any]):
+    def add_connector(self, name: str, connector_type: str, config: dict[str, Any]):
         """Add a data connector."""
+        connector: BaseConnector
         if connector_type == 'email':
             connector = EmailConnector(config)
         elif connector_type == 'slack':
@@ -64,7 +67,7 @@ class DataIngestionService:
         connector = self.connectors[name]
         return self._sync_connector_report(name, connector)
 
-    def _sync_connector_report(self, name: str, connector: BaseConnector) -> Dict[str, Any]:
+    def _sync_connector_report(self, name: str, connector: BaseConnector) -> dict[str, Any]:
         """Run one connector sync without advancing checkpoints until persistence succeeds."""
         previous_last_sync = connector.last_sync
         completed_at = datetime.now()
@@ -97,7 +100,7 @@ class DataIngestionService:
                 "last_sync": previous_last_sync.isoformat() if previous_last_sync else None
             }
 
-    def _fetch_without_commit(self, connector: BaseConnector, sync_time: datetime) -> List[Dict[str, Any]]:
+    def _fetch_without_commit(self, connector: BaseConnector, sync_time: datetime) -> list[dict[str, Any]]:
         """Fetch transformed records while preserving the connector checkpoint."""
         previous_last_sync = connector.last_sync
         try:
@@ -113,7 +116,7 @@ class DataIngestionService:
         else:
             connector.last_sync = sync_time
 
-    def get_connector_status(self) -> Dict[str, Any]:
+    def get_connector_status(self) -> dict[str, Any]:
         """Get status of all connectors."""
         status = {}
         for name, connector in self.connectors.items():

@@ -17,18 +17,20 @@ and markings-enforced:
 Stdlib hashlib/json only.
 """
 from __future__ import annotations
-from typing import List, Dict, Any, Optional
-from datetime import datetime
+
+import contextlib
 import hashlib
 import json
 import threading
+from datetime import datetime
+from typing import Any
 
 
 def _canonical(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, default=str)
 
 
-def _hash(prev: str, event: Dict[str, Any]) -> str:
+def _hash(prev: str, event: dict[str, Any]) -> str:
     return hashlib.sha256((prev + _canonical(event)).encode()).hexdigest()
 
 
@@ -37,7 +39,7 @@ class AuditLog:
 
     def __init__(self, name: str = "omni-audit", persist_path=None):
         self.name = name
-        self.events: List[Dict[str, Any]] = []
+        self.events: list[dict[str, Any]] = []
         self._prev = "GENESIS"
         self._lock = threading.RLock()
         self._persist_path = None
@@ -49,7 +51,7 @@ class AuditLog:
             except Exception:
                 self._persist_path = None
 
-    def _persist_event(self, event: Dict[str, Any]) -> None:
+    def _persist_event(self, event: dict[str, Any]) -> None:
         if self._persist_path is None:
             return
         try:
@@ -59,13 +61,11 @@ class AuditLog:
                 from omni_one.infra.store import append_jsonl as _append  # type: ignore
             except Exception:
                 return
-        try:
+        with contextlib.suppress(Exception):
             _append(self._persist_path, event)
-        except Exception:
-            pass
 
-    def append(self, kind: str, ref: str, payload: Dict[str, Any], actor: str = "system",
-               markings: Optional[List[str]] = None) -> Dict[str, Any]:
+    def append(self, kind: str, ref: str, payload: dict[str, Any], actor: str = "system",
+               markings: list[str] | None = None) -> dict[str, Any]:
         with self._lock:
             event = {
                 "seq": len(self.events),
@@ -85,7 +85,7 @@ class AuditLog:
         self._persist_event(event)
         return event
 
-    def verify(self) -> Dict[str, Any]:
+    def verify(self) -> dict[str, Any]:
         """Recompute chain. Returns {ok, checked, first_bad}."""
         with self._lock:
             events = list(self.events)
@@ -99,8 +99,8 @@ class AuditLog:
             prev = ev["hash"]
         return {"ok": True, "checked": len(events), "total": len(events)}
 
-    def query(self, kind: Optional[str] = None, actor: Optional[str] = None,
-              ref_contains: Optional[str] = None) -> List[Dict[str, Any]]:
+    def query(self, kind: str | None = None, actor: str | None = None,
+              ref_contains: str | None = None) -> list[dict[str, Any]]:
         out = self.events
         if kind:
             out = [e for e in out if e["kind"] == kind]
@@ -125,7 +125,8 @@ class AuditLog:
         if _atomic is not None:
             _atomic(p, blob)
         else:
-            import os as _os, tempfile as _tf
+            import os as _os
+            import tempfile as _tf
             p.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = _tf.mkstemp(dir=str(p.parent), prefix=p.name + ".tmp.")
             try:
@@ -168,13 +169,13 @@ class AuditLog:
         return str(p)
 
     @classmethod
-    def load_jsonl(cls, path, name: str = "omni-audit") -> "AuditLog":
+    def load_jsonl(cls, path, name: str = "omni-audit") -> AuditLog:
         from pathlib import Path as _P
         p = _P(path)
         log = cls(name=name, persist_path=p)
         if not p.exists():
             return log
-        events: List[Dict[str, Any]] = []
+        events: list[dict[str, Any]] = []
         with open(p, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.strip()
@@ -193,7 +194,7 @@ class AuditLog:
         return log
 
     @classmethod
-    def load(cls, path) -> "AuditLog":
+    def load(cls, path) -> AuditLog:
         from pathlib import Path as _P
         data = json.loads(_P(path).read_text())
         log = cls(name=data.get("name", "omni-audit"))
@@ -201,7 +202,7 @@ class AuditLog:
         log._prev = log.events[-1]["hash"] if log.events else "GENESIS"
         return log
 
-    def stats(self) -> Dict[str, Any]:
+    def stats(self) -> dict[str, Any]:
         from collections import Counter as _C
         return {
             "name": self.name, "total": len(self.events),
@@ -212,12 +213,12 @@ class AuditLog:
 
 
 # --- markings ---
-def can_access(obj_markings: List[str], actor_clearance: List[str]) -> bool:
+def can_access(obj_markings: list[str], actor_clearance: list[str]) -> bool:
     """Actor must hold at least one of the object's markings (simple intersection)."""
     return bool(set(obj_markings) & set(actor_clearance))
 
 
-def filter_by_markings(objects: List[Any], actor_clearance: List[str]) -> List[Any]:
+def filter_by_markings(objects: list[Any], actor_clearance: list[str]) -> list[Any]:
     """Filter ontology objects / decisions by markings."""
     out = []
     for o in objects:
@@ -283,7 +284,7 @@ def ingest_aip_runs(log: AuditLog, logic, actor: str = "aip") -> int:
     return n
 
 
-def ingest_foundry_versions(log: AuditLog, datasets: List, actor: str = "foundry") -> int:
+def ingest_foundry_versions(log: AuditLog, datasets: list, actor: str = "foundry") -> int:
     n = 0
     for ds in datasets or []:
         try:

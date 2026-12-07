@@ -31,18 +31,18 @@ Demo use:
 No external deps required.
 """
 from __future__ import annotations
+
 import random
-from datetime import datetime, timedelta
-from typing import List, Dict, Any, Tuple
-import json
+from datetime import datetime
+from typing import Any
 
 try:
-    from ..core.data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # type: ignore
     from ..core.cache import SemanticCache  # type: ignore
+    from ..core.data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # type: ignore
     from ..core.model_router import ModelRouter  # type: ignore
 except ImportError:
-    from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # type: ignore
     from cache import SemanticCache  # type: ignore
+    from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # type: ignore
     from model_router import ModelRouter  # type: ignore
 
 
@@ -51,9 +51,9 @@ NAMES = ["Acme", "Globex", "Initech", "Umbrella", "Stark", "Wonka", "Nakatomi", 
 INDUSTRIES = ["saas", "fintech", "healthtech", "retail", "manufacturing"]
 REGIONS = ["us-east", "us-west", "eu", "apac"]
 
-def generate_accounts(n: int, seed: int = 42) -> List[Dict[str, Any]]:
+def generate_accounts(n: int, seed: int = 42) -> list[dict[str, Any]]:
     rng = random.Random(seed)
-    accounts: List[Dict[str, Any]] = []
+    accounts: list[dict[str, Any]] = []
     for i in range(n):
         name = f"{rng.choice(NAMES)}-{i:03d}"
         industry = rng.choice(INDUSTRIES)
@@ -89,9 +89,9 @@ def generate_accounts(n: int, seed: int = 42) -> List[Dict[str, Any]]:
         })
     return accounts
 
-def accounts_to_events(accounts: List[Dict[str, Any]], now: datetime | None = None) -> List[Dict[str, Any]]:
+def accounts_to_events(accounts: list[dict[str, Any]], now: datetime | None = None) -> list[dict[str, Any]]:
     now = now or datetime.now()
-    events: List[Dict[str, Any]] = []
+    events: list[dict[str, Any]] = []
     for acct in accounts:
         # Use per-signal entity_id so statistical windows are per-metric (e.g., acct:0002:mrr)
         # This is the correct way to track MRR history separately from logins history.
@@ -107,11 +107,11 @@ def accounts_to_events(accounts: List[Dict[str, Any]], now: datetime | None = No
     return events
 
 # --- Deterministic health scoring (no LLM) ---
-def score_account(acct: Dict[str, Any], pipeline_results: List[Any]) -> Dict[str, Any]:
+def score_account(acct: dict[str, Any], pipeline_results: list[Any]) -> dict[str, Any]:
     """Combine account ground truth + pipeline signals into health_score 0-100 and playbook."""
     score = 100
-    reasons: List[str] = []
-    evidence: List[str] = []
+    reasons: list[str] = []
+    evidence: list[str] = []
 
     # MRR decline is strongest signal
     if acct["mrr_trend"] < -0.30:
@@ -136,7 +136,7 @@ def score_account(acct: Dict[str, Any], pipeline_results: List[Any]) -> Dict[str
     if sent_negative or "angry" in acct["last_sentiment"]:
         score -= 15
         reasons.append(f"Negative sentiment: \"{acct['last_sentiment'][:40]}\"")
-        evidence.append(f"Layer 3: sentiment negative [slack]")
+        evidence.append("Layer 3: sentiment negative [slack]")
 
     if acct["logins_7d"] <= 4:
         score -= 18
@@ -188,7 +188,7 @@ def score_account(acct: Dict[str, Any], pipeline_results: List[Any]) -> Dict[str
         "signals": {k: acct[k] for k in ["current_mrr", "mrr_trend", "ticket_volume_7d", "logins_7d", "feature_adoption", "days_since_contact"]},
     }
 
-def run_pack(accounts: List[Dict[str, Any]], pipeline: MultiLayerDataPipeline | None = None) -> Dict[str, Any]:
+def run_pack(accounts: list[dict[str, Any]], pipeline: MultiLayerDataPipeline | None = None) -> dict[str, Any]:
     """Run full pack: events → pipeline → health scores → metrics."""
     if pipeline is None:
         # Use deterministic mock router so pack works without API keys
@@ -202,7 +202,7 @@ def run_pack(accounts: List[Dict[str, Any]], pipeline: MultiLayerDataPipeline | 
 
     # Group results by account (entity_id now includes :signal suffix)
     from collections import defaultdict
-    by_account: Dict[str, List[Any]] = defaultdict(list)
+    by_account: dict[str, list[Any]] = defaultdict(list)
     for r in results:
         acct_id = r.original_record.get("metadata", {}).get("account_id") or r.original_record.get("entity_id", "").split(":")[0]
         by_account[acct_id].append(r)
@@ -251,7 +251,7 @@ def run_pack(accounts: List[Dict[str, Any]], pipeline: MultiLayerDataPipeline | 
         "health_records": health_records,  # sorted worst first
     }
 
-def to_json_dashboard(pack_result: Dict[str, Any]) -> Dict[str, Any]:
+def to_json_dashboard(pack_result: dict[str, Any]) -> dict[str, Any]:
     """Flatten for front-end dashboard."""
     summary = pack_result["summary"]
     # Sort health worst first

@@ -81,7 +81,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-
 # ---------------------------------------------------------------------------
 # Constants — street-shop tuning (see module docstring for rationale)
 # ---------------------------------------------------------------------------
@@ -315,10 +314,7 @@ def _build_reorder_sheet(reorder_list: list[str],
         total_spent = round(sum(_money(e.get("value")) for e in matches), 2)
         on_hand = max(0, BASE_STOCK - sold)
         velocity = round(sold / VELOCITY_WINDOW_DAYS, 4) if sold else 0.0
-        if velocity > 0:
-            days_left = round(on_hand / velocity, 2)
-        else:
-            days_left = 999.0
+        days_left = round(on_hand / velocity, 2) if velocity > 0 else 999.0
         need = math.ceil(velocity * COVER_DAYS - on_hand) if velocity else 0
         need = max(0, int(need))
         if days_left < ORDER_TODAY_DAYS:
@@ -356,10 +352,10 @@ def _local_vendor_text(vendor: str, lines: list[dict[str, Any]],
                       shop: str, locale: str) -> str:
     """Local vendor text used when ``i18n`` PO builders are unavailable."""
     bullets = "\n".join(
-        f"- {l['item']} x{l['reorder_qty']} (quedan {l['on_hand']}) [{l['citation']}]"
+        f"- {row['item']} x{row['reorder_qty']} (quedan {row['on_hand']}) [{row['citation']}]"
         if locale == "es"
-        else f"- {l['item']} x{l['reorder_qty']} (have {l['on_hand']}) [{l['citation']}]"
-        for l in lines[:3]
+        else f"- {row['item']} x{row['reorder_qty']} (have {row['on_hand']}) [{row['citation']}]"
+        for row in lines[:3]
     ) or ("- (nada urgente)" if locale == "es" else "- (nothing urgent)")
     if locale == "es":
         return (
@@ -400,10 +396,10 @@ def draft_vendor_text(vendor: str, lines: list[dict[str, Any]],
     # consistent with the rest of the pack), then compress to chat length.
     try:
         from omni_one.i18n.drafts import build_po as _build_po
-        ll = [{"product": l["item"], "qty": l["reorder_qty"],
-               "reorder_qty": l["reorder_qty"],
-               "on_hand": l["on_hand"], "days_left": l["days_left"],
-               "citation": l["citation"]} for l in lines[:3]]
+        ll = [{"product": row["item"], "qty": row["reorder_qty"],
+               "reorder_qty": row["reorder_qty"],
+               "on_hand": row["on_hand"], "days_left": row["days_left"],
+               "citation": row["citation"]} for row in lines[:3]]
         full = _build_po(loc, vendor_name, ll, shop_name)
         chat = _to_chat_short(full, vendor_name, shop_name, loc,
                               fallback_cite=lines[0].get("citation", ""))
@@ -426,14 +422,14 @@ def _to_chat_short(full: str, vendor: str, shop: str, locale: str,
     stays grounded either way. Returns "" when there is nothing usable
     (caller falls back to local).
     """
-    lines = [l.rstrip() for l in (full or "").splitlines() if l.strip()]
+    lines = [line.rstrip() for line in (full or "").splitlines() if line.strip()]
     if not lines:
         return ""
-    bullets = [l for l in lines if l.strip().startswith("-")]
+    bullets = [line for line in lines if line.strip().startswith("-")]
     cite = ""
-    for l in lines:
-        if "[" in l and "]" in l:
-            cite = l[l.index("["):l.index("]") + 1]
+    for line in lines:
+        if "[" in line and "]" in line:
+            cite = line[line.index("["):line.index("]") + 1]
             break
     if not cite and fallback_cite:
         cite = fallback_cite if fallback_cite.startswith("[") else f"[{fallback_cite}]"
@@ -676,7 +672,7 @@ def build_micro_close(events: list[dict[str, Any]],
                 f"${money_at_risk:.2f} at risk")
 
     # ---- 7. do_today: exactly three actions ----------------------------------
-    at_risk_senders = {str((q.get("customer") or "")).strip()
+    at_risk_senders = {str(q.get("customer") or "").strip()
                        for q in reply_queue}
     happy_name = _happy_customer_sender(events or [], at_risk_senders)
     if reply_queue:

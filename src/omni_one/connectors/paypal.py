@@ -1,23 +1,39 @@
 """PayPal connector -> canonical events."""
 from __future__ import annotations
-from typing import Dict, List, Any
+
+import contextlib
+from typing import Any
 
 try:
     from ._common import (
-        canonicalize_headers, has_known_fields, parse_money_abs, parse_qty,
-        parse_date, detect_currency_code, is_refund, build_event, norm_header,
+        build_event,
+        canonicalize_headers,
+        detect_currency_code,
+        has_known_fields,
+        is_refund,
+        norm_header,
+        parse_date,
+        parse_money_abs,
+        parse_qty,
     )
 except Exception:
     from omni_one.connectors._common import (  # type: ignore
-        canonicalize_headers, has_known_fields, parse_money_abs, parse_qty,
-        parse_date, detect_currency_code, is_refund, build_event, norm_header,
+        build_event,
+        canonicalize_headers,
+        detect_currency_code,
+        has_known_fields,
+        is_refund,
+        norm_header,
+        parse_date,
+        parse_money_abs,
+        parse_qty,
     )
 
 CHANNEL = "paypal"
 FEE_RATE = 0.0349
 FEE_FIXED = 0.49
 
-HEADER_ALIASES: Dict[str, str] = {
+HEADER_ALIASES: dict[str, str] = {
     "Transaction ID": "order_id",
     "TransactionID": "order_id",
     "Invoice ID": "order_id",
@@ -85,7 +101,7 @@ def _estimate_fee(gmv_abs: float) -> float:
     return round(gmv_abs * FEE_RATE + FEE_FIXED, 2)
 
 
-def parse_rows(rows: List[Dict[str, Any]], source_file: str = "paypal.csv") -> List[Dict[str, Any]]:
+def parse_rows(rows: list[dict[str, Any]], source_file: str = "paypal.csv") -> list[dict[str, Any]]:
     try:
         if not rows:
             return []
@@ -93,10 +109,10 @@ def parse_rows(rows: List[Dict[str, Any]], source_file: str = "paypal.csv") -> L
         fmap = canonicalize_headers(fieldnames, HEADER_ALIASES)
         if not has_known_fields(fmap):
             return []
-        events: List[Dict[str, Any]] = []
+        events: list[dict[str, Any]] = []
         for idx, row in enumerate(rows, 2):
             try:
-                norm: Dict[str, str] = {}
+                norm: dict[str, str] = {}
                 for raw, val in row.items():
                     canon = fmap.get(str(raw), norm_header(str(raw)))
                     s = "" if val is None else str(val).strip()
@@ -128,10 +144,8 @@ def parse_rows(rows: List[Dict[str, Any]], source_file: str = "paypal.csv") -> L
                 qty = parse_qty(qty_raw, default=1)
                 gmv_abs = parse_money_abs(gmv_raw)
                 if gmv_abs == 0 and unit_raw:
-                    try:
+                    with contextlib.suppress(Exception):
                         gmv_abs = round(parse_money_abs(unit_raw) * abs(qty if qty != 0 else 1), 2)
-                    except Exception:
-                        pass
                 if gmv_abs < 0.005:
                     continue
                 refund = is_refund(type_raw, status_raw, qty_raw, gmv_raw, qty)

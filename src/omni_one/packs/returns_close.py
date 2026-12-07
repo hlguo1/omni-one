@@ -105,9 +105,7 @@ def DEMO_RETURNS(seed: int = 42) -> list[dict[str, Any]]:
         reason = rng.choice(REASONS)
         amount = round(rng.uniform(19.99, 189.99), 2)
         days = rng.randint(1, 30)
-        if reason in ("changed_mind", "wrong_item"):
-            restockable = True
-        elif reason == "late" and days <= 14:
+        if reason in ("changed_mind", "wrong_item") or reason == "late" and days <= 14:
             restockable = True
         else:
             restockable = False

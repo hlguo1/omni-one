@@ -6,24 +6,26 @@ Enterprise-grade monitoring, logging, alerting, and observability
 for the Omni-One platform.
 """
 
-import os
-import time
-import threading
+import json
 import logging
 import logging.handlers
-from typing import Dict, List, Optional, Callable, Any
-from dataclasses import dataclass, field
-from enum import Enum
-from datetime import datetime, timedelta
-import json
+import os
 import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-import requests
-import psutil
 import socket
+import threading
+import time
 from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from enum import Enum
+from typing import Any
+
+import psutil
 import redis
+import requests
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -50,10 +52,10 @@ class Alert:
     source: str
     status: AlertStatus = AlertStatus.ACTIVE
     created_at: datetime = field(default_factory=datetime.now)
-    resolved_at: Optional[datetime] = None
-    acknowledged_at: Optional[datetime] = None
-    tags: Dict[str, str] = field(default_factory=dict)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    resolved_at: datetime | None = None
+    acknowledged_at: datetime | None = None
+    tags: dict[str, str] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 @dataclass
 class Metric:
@@ -61,21 +63,21 @@ class Metric:
     name: str
     value: float
     timestamp: datetime = field(default_factory=datetime.now)
-    tags: Dict[str, str] = field(default_factory=dict)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    tags: dict[str, str] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 class MetricsCollector:
     """Advanced metrics collection and aggregation."""
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.metrics_buffer: Dict[str, deque] = {}
+        self.metrics_buffer: dict[str, deque] = {}
         self.collection_interval = 60  # seconds
         self.retention_period = 3600  # 1 hour
         self._collection_thread = threading.Thread(target=self._collect_system_metrics, daemon=True)
         self._collection_thread.start()
 
-    def record_metric(self, name: str, value: float, tags: Dict[str, str] = None):
+    def record_metric(self, name: str, value: float, tags: dict[str, str] | None = None):
         """Record a custom metric."""
         metric = Metric(
             name=name,
@@ -96,7 +98,7 @@ class MetricsCollector:
             self.metrics_buffer[name] = deque(maxlen=1000)
         self.metrics_buffer[name].append(metric)
 
-    def get_metric_stats(self, name: str, time_range: timedelta = timedelta(hours=1)) -> Dict:
+    def get_metric_stats(self, name: str, time_range: timedelta = timedelta(hours=1)) -> dict:
         """Get statistics for a metric over a time range."""
         cutoff_time = datetime.now() - time_range
 
@@ -121,7 +123,7 @@ class MetricsCollector:
                                 value=metric_data["value"],
                                 timestamp=timestamp
                             ))
-                    except:
+                    except Exception:
                         pass
 
         if not recent_metrics:
@@ -178,9 +180,9 @@ class AlertManager:
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.alerts: Dict[str, Alert] = {}
-        self.alert_handlers: Dict[str, List[Callable]] = {}
-        self.notification_channels: Dict[str, Callable] = {}
+        self.alerts: dict[str, Alert] = {}
+        self.alert_handlers: dict[str, list[Callable]] = {}
+        self.notification_channels: dict[str, Callable] = {}
 
         # Default notification channels
         self.add_notification_channel("email", self._send_email_notification)
@@ -188,7 +190,7 @@ class AlertManager:
         self.add_notification_channel("webhook", self._send_webhook_notification)
 
     def create_alert(self, title: str, message: str, severity: AlertSeverity,
-                    source: str, tags: Dict[str, str] = None) -> str:
+                    source: str, tags: dict[str, str] | None = None) -> str:
         """Create a new alert."""
         alert_id = f"alert_{int(time.time())}_{hash(title + message) % 10000}"
         alert = Alert(
@@ -245,7 +247,7 @@ class AlertManager:
         """Add notification channel."""
         self.notification_channels[channel_name] = sender
 
-    def send_notification(self, alert: Alert, channels: List[str]):
+    def send_notification(self, alert: Alert, channels: list[str]):
         """Send alert notification via specified channels."""
         for channel in channels:
             if channel in self.notification_channels:
@@ -278,9 +280,9 @@ class AlertManager:
         smtp_port = int(os.getenv("SMTP_PORT", "587"))
         smtp_user = os.getenv("SMTP_USER")
         smtp_password = os.getenv("SMTP_PASSWORD")
-        recipients = os.getenv("ALERT_EMAIL_RECIPIENTS", "").split(",")
+        recipients = [r.strip() for r in os.getenv("ALERT_EMAIL_RECIPIENTS", "").split(",") if r.strip()]
 
-        if not all([smtp_user, smtp_password, recipients]):
+        if not smtp_user or not smtp_password or not recipients:
             logger.warning("Email notification not configured")
             return
 
@@ -376,7 +378,7 @@ class LogAggregator:
         }
 
     def log_event(self, level: str, message: str, source: str,
-                  metadata: Dict[str, Any] = None):
+                  metadata: dict[str, Any] | None = None):
         """Log an event to centralized store."""
         log_entry = {
             "timestamp": datetime.now().isoformat(),
@@ -395,8 +397,8 @@ class LogAggregator:
         # Keep only last 10000 logs
         self.redis.zremrangebyrank("logs", 0, -10001)
 
-    def get_logs(self, level: str = None, source: str = None,
-                 time_range: timedelta = timedelta(hours=1)) -> List[Dict]:
+    def get_logs(self, level: str | None = None, source: str | None = None,
+                 time_range: timedelta = timedelta(hours=1)) -> list[dict]:
         """Retrieve logs with filtering."""
         cutoff_time = time.time() - time_range.total_seconds()
 
@@ -415,42 +417,42 @@ class LogAggregator:
                     continue
 
                 logs.append(log_entry)
-            except:
+            except Exception:
                 pass
 
         return logs
 
-    def get_log_stats(self, time_range: timedelta = timedelta(hours=1)) -> Dict:
+    def get_log_stats(self, time_range: timedelta = timedelta(hours=1)) -> dict:
         """Get log statistics."""
         logs = self.get_logs(time_range=time_range)
 
-        stats = {
-            "total_logs": len(logs),
-            "by_level": {},
-            "by_source": {},
-            "error_rate": 0
-        }
+        by_level: dict[str, int] = {}
+        by_source: dict[str, int] = {}
+        total_logs = len(logs)
 
         for log in logs:
             level = log["level"]
             source = log["source"]
 
-            stats["by_level"][level] = stats["by_level"].get(level, 0) + 1
-            stats["by_source"][source] = stats["by_source"].get(source, 0) + 1
+            by_level[level] = by_level.get(level, 0) + 1
+            by_source[source] = by_source.get(source, 0) + 1
 
         # Calculate error rate
-        error_logs = stats["by_level"].get("ERROR", 0) + stats["by_level"].get("CRITICAL", 0)
-        stats["error_rate"] = error_logs / max(stats["total_logs"], 1)
-
-        return stats
+        error_logs = by_level.get("ERROR", 0) + by_level.get("CRITICAL", 0)
+        return {
+            "total_logs": total_logs,
+            "by_level": by_level,
+            "by_source": by_source,
+            "error_rate": error_logs / max(total_logs, 1),
+        }
 
 class HealthChecker:
     """Comprehensive health checking system."""
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.health_checks: Dict[str, Callable] = {}
-        self.check_results: Dict[str, Dict] = {}
+        self.health_checks: dict[str, Callable] = {}
+        self.check_results: dict[str, dict] = {}
 
         # Add default health checks
         self.add_health_check("redis", self._check_redis)
@@ -462,7 +464,7 @@ class HealthChecker:
         """Add a health check."""
         self.health_checks[name] = check_func
 
-    def run_health_checks(self) -> Dict[str, Dict]:
+    def run_health_checks(self) -> dict[str, dict]:
         """Run all health checks."""
         results = {}
 
@@ -490,7 +492,7 @@ class HealthChecker:
         self.check_results = results
         return results
 
-    def get_overall_health(self) -> Dict:
+    def get_overall_health(self) -> dict:
         """Get overall system health status."""
         results = self.run_health_checks()
 
@@ -509,7 +511,7 @@ class HealthChecker:
             "timestamp": datetime.now().isoformat()
         }
 
-    def _check_redis(self) -> Dict:
+    def _check_redis(self) -> dict:
         """Check Redis connectivity."""
         try:
             self.redis.ping()
@@ -517,7 +519,7 @@ class HealthChecker:
         except Exception as e:
             return {"healthy": False, "message": f"Redis error: {e}"}
 
-    def _check_system(self) -> Dict:
+    def _check_system(self) -> dict:
         """Check system resources."""
         cpu_percent = psutil.cpu_percent()
         memory_percent = psutil.virtual_memory().percent
@@ -530,7 +532,7 @@ class HealthChecker:
             "message": f"CPU: {cpu_percent}%, Memory: {memory_percent}%"
         }
 
-    def _check_memory(self) -> Dict:
+    def _check_memory(self) -> dict:
         """Check memory usage."""
         memory = psutil.virtual_memory()
         healthy = memory.percent < 85
@@ -542,7 +544,7 @@ class HealthChecker:
             "message": f"Memory usage: {memory.percent}%"
         }
 
-    def _check_disk(self) -> Dict:
+    def _check_disk(self) -> dict:
         """Check disk usage."""
         disk = psutil.disk_usage('/')
         healthy = disk.percent < 90

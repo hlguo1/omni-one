@@ -5,12 +5,10 @@ Uses Pydantic v2 for validation, environment variable binding, and development/p
 environment differentiation.
 """
 
-import os
-from pathlib import Path
-from typing import Optional, List
 from enum import Enum
+from pathlib import Path
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,18 +30,18 @@ class LogLevel(str, Enum):
 
 class Settings(BaseSettings):
     """Main application settings with Pydantic v2."""
-    
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",  # Ignore extra env vars
     )
-    
+
     # ========================================================================
     # ENVIRONMENT & DEPLOYMENT
     # ========================================================================
-    
+
     environment: Environment = Field(
         default=Environment.DEVELOPMENT,
         description="Application environment"
@@ -52,11 +50,11 @@ class Settings(BaseSettings):
         default=False,
         description="Enable debug mode"
     )
-    
+
     # ========================================================================
     # SERVER CONFIGURATION
     # ========================================================================
-    
+
     host: str = Field(
         default="0.0.0.0",
         description="Server host address"
@@ -77,24 +75,24 @@ class Settings(BaseSettings):
         ge=30,
         description="Worker timeout in seconds"
     )
-    
+
     # ========================================================================
     # SECURITY
     # ========================================================================
-    
+
     secret_key: str = Field(
         default="dev-secret-key-change-in-production",
         description="Flask secret key for sessions"
     )
-    api_keys: List[str] = Field(
+    api_keys: list[str] = Field(
         default_factory=lambda: ["demo-key", "test-key"],
         description="Valid API keys for authentication"
     )
-    allowed_origins: List[str] = Field(
+    allowed_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:3000", "http://localhost:5003"],
         description="Allowed CORS origins"
     )
-    
+
     @field_validator("secret_key")
     @classmethod
     def validate_secret_key(cls, v: str, info) -> str:
@@ -116,11 +114,11 @@ class Settings(BaseSettings):
             if not v:
                 raise ValueError("VALID_API_KEYS must be set in production")
         return v
-    
+
     # ========================================================================
     # RATE LIMITING
     # ========================================================================
-    
+
     rate_limit_enabled: bool = Field(
         default=True,
         description="Enable rate limiting"
@@ -140,24 +138,24 @@ class Settings(BaseSettings):
         ge=1,
         description="Burst allowance for rate limiting"
     )
-    
+
     # ========================================================================
     # AI MODEL CONFIGURATION
     # ========================================================================
-    
-    google_api_key: Optional[str] = Field(
+
+    google_api_key: str | None = Field(
         default=None,
         description="Google Gemini API key"
     )
-    openai_api_key: Optional[str] = Field(
+    openai_api_key: str | None = Field(
         default=None,
         description="OpenAI API key"
     )
-    anthropic_api_key: Optional[str] = Field(
+    anthropic_api_key: str | None = Field(
         default=None,
         description="Anthropic Claude API key"
     )
-    
+
     default_model: str = Field(
         default="gemini-2.5-flash-preview-05-20",
         description="Default LLM model"
@@ -184,7 +182,7 @@ class Settings(BaseSettings):
         le=50,
         description="Max photo upload size in MB."
     )
-    
+
     # Model inference configuration
     request_timeout: int = Field(
         default=300,
@@ -208,11 +206,11 @@ class Settings(BaseSettings):
         le=2.0,
         description="Default temperature for generation"
     )
-    
+
     # ========================================================================
     # CACHE CONFIGURATION
     # ========================================================================
-    
+
     redis_url: str = Field(
         default="redis://localhost:6379",
         description="Redis connection URL"
@@ -231,11 +229,11 @@ class Settings(BaseSettings):
         default=True,
         description="Enable semantic caching"
     )
-    
+
     # ========================================================================
     # DATABASE CONFIGURATION
     # ========================================================================
-    
+
     database_url: str = Field(
         default="postgresql://user:pass@localhost:5432/omni_one",
         description="PostgreSQL database URL"
@@ -263,11 +261,11 @@ class Settings(BaseSettings):
         ge=5,
         description="Maximum database connections"
     )
-    
+
     # ========================================================================
     # VECTOR DATABASE (WEAVIATE/PINECONE)
     # ========================================================================
-    
+
     weaviate_url: str = Field(
         default="http://localhost:8080",
         description="Weaviate endpoint"
@@ -276,11 +274,11 @@ class Settings(BaseSettings):
         default="all-MiniLM-L6-v2",
         description="Sentence Transformer model for embeddings"
     )
-    
+
     # ========================================================================
     # FEATURE FLAGS
     # ========================================================================
-    
+
     enable_rag: bool = Field(
         default=True,
         description="Enable Retrieval-Augmented Generation"
@@ -317,33 +315,33 @@ class Settings(BaseSettings):
         default=True,
         description="Enable worker pool system"
     )
-    
+
     # ========================================================================
     # INTEGRATIONS
     # ========================================================================
-    
-    slack_webhook_url: Optional[str] = Field(
+
+    slack_webhook_url: str | None = Field(
         default=None,
         description="Slack webhook for alerts"
     )
-    slack_bot_token: Optional[str] = Field(
+    slack_bot_token: str | None = Field(
         default=None,
         description="Slack bot token"
     )
-    
+
     # ========================================================================
     # MONITORING & OBSERVABILITY
     # ========================================================================
-    
+
     log_level: LogLevel = Field(
         default=LogLevel.INFO,
         description="Application log level"
     )
-    sentry_dsn: Optional[str] = Field(
+    sentry_dsn: str | None = Field(
         default=None,
         description="Sentry error tracking DSN"
     )
-    datadog_api_key: Optional[str] = Field(
+    datadog_api_key: str | None = Field(
         default=None,
         description="Datadog API key"
     )
@@ -351,11 +349,11 @@ class Settings(BaseSettings):
         default=True,
         description="Enable structured logging with structlog"
     )
-    
+
     # ========================================================================
     # PATHS
     # ========================================================================
-    
+
     base_dir: Path = Field(
         default_factory=lambda: Path(__file__).parent.parent.parent,
         description="Base directory of the project"
@@ -372,26 +370,26 @@ class Settings(BaseSettings):
         default_factory=lambda: Path(__file__).parent.parent.parent / "models",
         description="Models directory"
     )
-    
+
     @field_validator("logs_dir", "data_dir", "models_dir", mode="after")
     @classmethod
     def create_directories(cls, v: Path) -> Path:
         """Create directories if they don't exist."""
         v.mkdir(parents=True, exist_ok=True)
         return v
-    
+
     # ========================================================================
     # VALIDATION & COMPUTED PROPERTIES
     # ========================================================================
-    
+
     def is_production(self) -> bool:
         """Check if running in production."""
         return self.environment == Environment.PRODUCTION
-    
+
     def is_development(self) -> bool:
         """Check if running in development."""
         return self.environment == Environment.DEVELOPMENT
-    
+
     def get_model_url(self) -> str:
         """Get the model endpoint URL."""
         if "gemini" in self.default_model.lower():

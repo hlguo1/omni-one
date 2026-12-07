@@ -217,7 +217,7 @@ def _svg_sku_quadrant(sku_pnl: list[dict[str, Any]]) -> str:
     parts: list[str] = []
 
     # Quadrant legend
-    lx = 12
+    lx: float = 12
     for q_name, q_col in _QUADRANT_COLORS.items():
         short_q = q_name.replace("_", " ")
         parts.append(

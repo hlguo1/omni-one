@@ -14,20 +14,22 @@ Gotham investigates it, AIP drafts for it, Apollo ships it.
 Stdlib only. Runs offline.
 """
 from __future__ import annotations
-from typing import List, Dict, Any, Optional
-from datetime import datetime
+
+import builtins
 import hashlib
 import json
 import threading
+from datetime import datetime
+from typing import Any
 
 from .ontology import Ontology
 
 
 class Decision:
     def __init__(self, id: str, title: str, object_ref: str, severity: str = "medium",
-                 status: str = "open", evidence: Optional[List[str]] = None,
-                 proposed_action: Optional[Dict[str, Any]] = None,
-                 assignee: Optional[str] = None, source: str = "manual"):
+                 status: str = "open", evidence: list[str] | None = None,
+                 proposed_action: dict[str, Any] | None = None,
+                 assignee: str | None = None, source: str = "manual"):
         self.id = id
         self.title = title
         self.object_ref = object_ref  # "Type:pk" — must exist in ontology (grounded)
@@ -37,10 +39,10 @@ class Decision:
         self.proposed_action = proposed_action  # {"action": api, "params": {...}}
         self.assignee = assignee
         self.source = source
-        self.history: List[Dict[str, Any]] = [{"op": "created", "at": datetime.now().isoformat(), "source": source}]
-        self.proposal_id: Optional[str] = None
+        self.history: list[dict[str, Any]] = [{"op": "created", "at": datetime.now().isoformat(), "source": source}]
+        self.proposal_id: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id, "title": self.title, "object_ref": self.object_ref,
             "severity": self.severity, "status": self.status, "evidence": self.evidence,
@@ -49,7 +51,7 @@ class Decision:
         }
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Decision":
+    def from_dict(cls, d: dict[str, Any]) -> Decision:
         obj = cls(d["id"], d["title"], d["object_ref"], d.get("severity", "medium"),
                   d.get("status", "open"), d.get("evidence", []), d.get("proposed_action"),
                   d.get("assignee"), d.get("source", "manual"))
@@ -65,7 +67,7 @@ class WorkshopApp:
         self.ontology = ontology
         self.name = name
         self._lock = threading.RLock()
-        self.decisions: Dict[str, Decision] = {}
+        self.decisions: dict[str, Decision] = {}
         self._seq = 0
         self.created_at = datetime.now().isoformat()
 
@@ -76,14 +78,14 @@ class WorkshopApp:
             return f"{prefix}-{self._seq:04d}"
 
     def add_decision(self, title: str, object_ref: str, severity: str = "medium",
-                     evidence: Optional[List[str]] = None,
-                     proposed_action: Optional[Dict[str, Any]] = None,
-                     source: str = "manual", stable_id: Optional[str] = None) -> Decision:
+                     evidence: builtins.list[str] | None = None,
+                     proposed_action: dict[str, Any] | None = None,
+                     source: str = "manual", stable_id: str | None = None) -> Decision:
         # Grounding check: object must exist (no phantom decisions)
         try:
             t, pk = object_ref.split(":", 1)
-        except ValueError:
-            raise ValueError(f"object_ref must be Type:pk, got {object_ref!r}")
+        except ValueError as exc:
+            raise ValueError(f"object_ref must be Type:pk, got {object_ref!r}") from exc
         if not self.ontology.get(t, pk):
             raise ValueError(f"Decision object {object_ref} not in ontology (grounding failed)")
         # Idempotent upsert: stable_id reuses existing decision (tech sound)
@@ -105,9 +107,9 @@ class WorkshopApp:
             self.decisions[d.id] = d
         return d
 
-    def build_from_search(self, object_type: str, where: Dict[str, Any],
+    def build_from_search(self, object_type: str, where: dict[str, Any],
                           title_fn, severity: str = "medium",
-                          action_fn=None, source: str = "search") -> List[Decision]:
+                          action_fn=None, source: str = "search") -> builtins.list[Decision]:
         """Generic builder: ontology search -> decisions. Used by all highlights."""
         out = []
         for obj in self.ontology.search(object_type, where=where):
@@ -121,7 +123,7 @@ class WorkshopApp:
             out.append(self.add_decision(title, ref, severity, evidence, proposed, source))
         return out
 
-    def build_seller_queue(self, briefing: Dict[str, Any]) -> List[Decision]:
+    def build_seller_queue(self, briefing: dict[str, Any]) -> builtins.list[Decision]:
         """Seller OS highlight -> Workshop queue (methodology demo). Requires Seller ontology loaded."""
         out = []
         # Stockout risks
@@ -157,7 +159,7 @@ class WorkshopApp:
             ))
         return out
 
-    def _find_product_ref(self, product_name: Optional[str]) -> Optional[str]:
+    def _find_product_ref(self, product_name: str | None) -> str | None:
         if not product_name or "Product" not in self.ontology.objects:
             return None
         # Exact then fuzzy
@@ -224,7 +226,7 @@ class WorkshopApp:
         d.history.append({"op": "rejected", "by": actor, "reason": reason, "at": datetime.now().isoformat()})
         return d
 
-    def _resolve_action_target(self, d: Decision, target_type: str) -> Optional[str]:
+    def _resolve_action_target(self, d: Decision, target_type: str) -> str | None:
         # One-hop link resolution: decision object -> linked target_type
         try:
             t, pk = d.object_ref.split(":", 1)
@@ -244,7 +246,7 @@ class WorkshopApp:
             raise KeyError(decision_id)
         return self.decisions[decision_id]
 
-    def list(self, status: Optional[str] = None, severity: Optional[str] = None) -> List[Decision]:
+    def list(self, status: str | None = None, severity: str | None = None) -> builtins.list[Decision]:
         out = list(self.decisions.values())
         if status:
             out = [d for d in out if d.status == status]
@@ -254,7 +256,7 @@ class WorkshopApp:
         order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
         return sorted(out, key=lambda d: order.get(d.severity, 9))
 
-    def stats(self) -> Dict[str, Any]:
+    def stats(self) -> dict[str, Any]:
         from collections import Counter as _C
         return {
             "app": self.name,
@@ -264,7 +266,7 @@ class WorkshopApp:
             "ontology_hash": self.ontology.lineage_hash(),
         }
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         with self._lock:
             return {"app": self.name, "decisions": {k: v.to_dict() for k, v in self.decisions.items()}}
 
@@ -279,7 +281,7 @@ class WorkshopApp:
             store.workshop_save({k: v.to_dict() for k, v in self.decisions.items()})
             return getattr(store, "backend", "unknown")
         except Exception as e:
-            raise RuntimeError(f"workshop persist failed: {e}")
+            raise RuntimeError(f"workshop persist failed: {e}") from e
 
     def load_from_store(self, store=None) -> int:
         try:

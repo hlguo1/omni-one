@@ -1,9 +1,10 @@
+from typing import Any
+
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
-from typing import Dict, Any, List
-import numpy as np
+
 
 class PredictiveAnalytics:
     def __init__(self):
@@ -11,7 +12,7 @@ class PredictiveAnalytics:
         self.label_encoders = {}
         self.features = ['email_sentiment', 'interaction_frequency', 'contract_value', 'days_since_last_contact']
 
-    def train_model(self, historical_data: List[Dict[str, Any]]):
+    def train_model(self, historical_data: list[dict[str, Any]]):
         """Train predictive model on historical client data."""
         if not historical_data:
             return
@@ -26,7 +27,7 @@ class PredictiveAnalytics:
                 self.label_encoders[feature] = le
 
         # Prepare features and target
-        X = df[self.features + [f + '_encoded' for f in self.label_encoders.keys()]]
+        X = df[self.features + [f + '_encoded' for f in self.label_encoders]]
         y = df['churned']  # Target: whether client churned
 
         # Handle missing values
@@ -42,7 +43,7 @@ class PredictiveAnalytics:
         accuracy = self.model.score(X_test, y_test)
         print(f"Model trained with accuracy: {accuracy:.2f}")
 
-    def predict_churn_risk(self, client_data: Dict[str, Any]) -> Dict[str, Any]:
+    def predict_churn_risk(self, client_data: dict[str, Any]) -> dict[str, Any]:
         """Predict churn risk for a client."""
         if not self.model:
             return {'risk': 'unknown', 'confidence': 0.0}
@@ -53,7 +54,7 @@ class PredictiveAnalytics:
             features.append(client_data.get(feature, 0))
 
         # Encode categorical
-        for cat_feature in self.label_encoders.keys():
+        for cat_feature in self.label_encoders:
             encoded = self.label_encoders[cat_feature].transform([client_data.get(cat_feature, 'unknown')])[0]
             features.append(encoded)
 
@@ -70,10 +71,10 @@ class PredictiveAnalytics:
             'probability_churn': probability[1] if len(probability) > 1 else 0.0
         }
 
-    def get_feature_importance(self) -> Dict[str, float]:
+    def get_feature_importance(self) -> dict[str, float]:
         """Get feature importance from the model."""
         if not self.model:
             return {}
 
         importance = self.model.feature_importances_
-        return dict(zip(self.features + list(self.label_encoders.keys()), importance))
+        return dict(zip(self.features + list(self.label_encoders.keys()), importance, strict=False))

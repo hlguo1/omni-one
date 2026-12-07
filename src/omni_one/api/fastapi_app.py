@@ -10,26 +10,21 @@ Demonstrates best practices for:
 - Type safety and documentation
 """
 
+import contextlib
 import os
 from pathlib import Path
-from typing import Optional
-from uuid import UUID
+from typing import Annotated
 
-from fastapi import FastAPI, Depends, Query, Body, status, File, UploadFile, Form, Header, HTTPException
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile, status
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-import base64 as _b64
 
-from ..infra.fastapi_factory import create_app
+from ..core.exceptions import InvalidFieldError, ModelInferenceError, ValidationError
+from ..core.types import AIRequest, AIResponse, ProcessingMetrics
 from ..infra.di_container import get_container
-from ..infra.logging_config import get_logger, OperationTimer, set_request_context
-from ..infra.settings import get_settings, Settings
-from ..core.types import AIRequest, AIResponse, ProcessingMetrics, UserTier, TaskType
-from ..core.exceptions import (
-    ValidationError, InvalidFieldError, ModelInferenceError,
-    format_exception
-)
-
+from ..infra.fastapi_factory import create_app
+from ..infra.logging_config import OperationTimer, get_logger, set_request_context
+from ..infra.settings import Settings, get_settings
 
 logger = get_logger(__name__)
 container = get_container()
@@ -43,17 +38,15 @@ def _bump(op: str) -> None:
             from omni_one.api.ops import bump as _b  # type: ignore
         except Exception:
             return
-    try:
+    with contextlib.suppress(Exception):
         _b(op)
-    except Exception:
-        pass
 
 
 # ============================================================================
 # DEPENDENCY INJECTION
 # ============================================================================
 
-def get_current_user(authorization: Optional[str] = None) -> Optional[str]:
+def get_current_user(authorization: str | None = None) -> str | None:
     """Extract user from authorization header."""
     if authorization and authorization.startswith("Bearer "):
         return authorization[7:]
@@ -75,9 +68,9 @@ def _get_api_keys(settings) -> list[str]:
 
 
 def require_admin_key(
-    authorization: Optional[str] = Header(default=None),
-    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
-    settings: Settings = Depends(get_settings),
+    settings: Annotated[Settings, Depends(get_settings)],
+    authorization: Annotated[str | None, Header()] = None,
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
 ) -> str:
     """Enforce API key on /admin/* (fail closed). Accepts Bearer or X-API-Key."""
     candidate = None
@@ -97,7 +90,7 @@ def require_admin_key(
 
 def setup_ai_routes(app: FastAPI):
     """Setup AI inference routes."""
-    
+
     @app.post(
         "/api/v1/synthesize",
         response_model=AIResponse,
@@ -113,20 +106,20 @@ def setup_ai_routes(app: FastAPI):
     )
     async def synthesize(
         request: AIRequest,
-        settings: Settings = Depends(get_settings),
-        current_user: Optional[str] = Depends(get_current_user),
+        settings: Annotated[Settings, Depends(get_settings)],
+        current_user: Annotated[str | None, Depends(get_current_user)],
     ) -> AIResponse:
         """
         Generate AI synthesis for complex data.
-        
+
         Combines multiple data sources and AI models to produce actionable insights.
-        
+
         **Features:**
         - Multi-modal data processing
         - Retrieval-Augmented Generation (RAG)
         - Model routing based on complexity
         - Response caching and quality validation
-        
+
         **Request Body:**
         - `query`: The synthesis prompt (required)
         - `context`: List of context strings to augment the query
@@ -134,7 +127,7 @@ def setup_ai_routes(app: FastAPI):
         - `user_tier`: User subscription tier
         - `temperature`: Generation temperature (0.0-2.0)
         - `max_tokens`: Maximum tokens to generate
-        
+
         **Response:**
         - `response`: Generated synthesis text
         - `quality_score`: Quality assessment (0-1)
@@ -142,10 +135,10 @@ def setup_ai_routes(app: FastAPI):
         - `latency_ms`: Response time in milliseconds
         - `citations`: Sources used for RAG-augmented response
         """
-        
+
         # Set request context for logging
         set_request_context(request_id=str(request.request_id), user_id=current_user)
-        
+
         with OperationTimer("synthesis_operation", logger) as timer:
             try:
                 if not request.query or len(request.query.strip()) == 0:
@@ -154,10 +147,10 @@ def setup_ai_routes(app: FastAPI):
                     raise InvalidFieldError(field_name="max_tokens", value=request.max_tokens, reason="Must be between 100 and 4096")
 
                 # --- Real pipeline integration (deterministic-first) ---
-                from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
+
                 from ..core.cache import SemanticCache  # type: ignore
+                from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
                 from ..core.model_router import ModelRouter  # type: ignore
-                import time as _time
                 # Try DI, fallback to memory
                 try:
                     cache = container.try_get_service(SemanticCache) or SemanticCache()
@@ -186,6 +179,7 @@ def setup_ai_routes(app: FastAPI):
                         quality_score=cached_resp.get("quality_score", 0.85),
                         cached=True,
                         latency_ms=int(timer.duration_ms or 0),
+                        reasoning_chain=cached_resp.get("reasoning_chain"),
                         citations=cached_resp.get("citations", []),
                         metadata={**cached_resp.get("metadata", {}), "cache": "hit"},
                     )
@@ -201,7 +195,8 @@ def setup_ai_routes(app: FastAPI):
                 pipeline = MultiLayerDataPipeline(model_router=router, cache=cache)
                 # Budget-aware: tie user tier to per-record budget
                 tier_budget = {"free": 0.0008, "pro": 0.004, "enterprise": 0.02}
-                pipeline.llm_gate.per_record_budget_usd = tier_budget.get(request.user_tier.value, 0.0008)
+                if pipeline.llm_gate is not None:
+                    pipeline.llm_gate.per_record_budget_usd = tier_budget.get(request.user_tier.value, 0.0008)
 
                 results, _ = pipeline.process_batch(events)
                 # Aggregate evidence
@@ -213,51 +208,59 @@ def setup_ai_routes(app: FastAPI):
                     if getattr(r, "layer4_llm_response", None) and not llm_response:
                         llm_response = r.layer4_llm_response
                 # Fallback LLM synthesis if pipeline didn't invoke LLM (e.g., low priority) but user expects synthesis
+                selected_model: str | None = None
                 if not llm_response:
                     # Budget-checked synthesis via router select()
                     sel = router.select(query_complexity="medium" if len(request.query) < 500 else "high", estimated_input_tokens=len(request.query)//4, budget_usd=tier_budget.get(request.user_tier.value, 0.002))
+                    selected_model = sel.primary_model
                     prompt = f"Task: {request.task_type.value}\nQuery: {request.query}\nContext: {' | '.join(request.context[:3])}\nProvide concise, cited answer. Cite [Internal Data] where relevant."
                     try:
                         llm_response = router.generate(prompt, model=sel.primary_model, temperature=request.temperature, max_tokens=request.max_tokens)
                     except Exception as e:
-                        raise ModelInferenceError(model=sel.primary_model, reason=str(e))
+                        raise ModelInferenceError(model=sel.primary_model, reason=str(e)) from e
 
                 # Cost and citations from evidence
                 citations = [{"text": s.get("citation",""), "layer": s.get("layer",""), "signal": s.get("signal","")} for s in evidence_steps[:8]]
                 quality = 0.92 if any("anomaly" in s.get("signal","").lower() for s in evidence_steps) else 0.85
                 # Cache the response
-                try:
-                    cache.set(cache_key, {"response": llm_response, "model_used": sel.primary_model if 'sel' in locals() else "pipeline", "quality_score": quality, "citations": citations, "metadata": {"evidence_steps": len(evidence_steps)}})
-                except Exception:
-                    pass
+                with contextlib.suppress(Exception):
+                    cache.set(cache_key, {"response": llm_response, "model_used": selected_model or "pipeline", "quality_score": quality, "citations": citations, "metadata": {"evidence_steps": len(evidence_steps)}})
+
+                if selected_model is not None:
+                    model_used = selected_model
+                elif pipeline.model_router is not None and hasattr(pipeline.model_router, "registry"):
+                    model_used = pipeline.model_router.registry.get("balanced", {}).get("model", "balanced")
+                else:
+                    model_used = "pipeline"
 
                 return AIResponse(
                     request_id=request.request_id,
                     response=llm_response,
-                    model_used=sel.primary_model if 'sel' in locals() else (pipeline.model_router.registry.get("balanced", {}).get("model","balanced") if hasattr(pipeline.model_router,"registry") else "pipeline"),
+                    model_used=model_used,
                     quality_score=quality,
                     cached=False,
                     latency_ms=int(timer.duration_ms or 0),
+                    reasoning_chain=None,
                     citations=citations,
                     metadata={
                         "processing_layers": ["layer_1_ingestion","layer_2_statistical","layer_3_ml_features","layer_4_llm_gated"],
                         "user_tier": request.user_tier.value,
                         "task_type": request.task_type.value,
                         "evidence_steps": len(evidence_steps),
-                        "llm_bypassed": not bool(llm_response and "pipeline" not in (sel.primary_model if 'sel' in locals() else "")),
+                        "llm_bypassed": not bool(llm_response and "pipeline" not in (selected_model or "")),
                         "budget_usd": tier_budget.get(request.user_tier.value),
                     },
                 )
-            
+
             except (ValidationError, InvalidFieldError) as e:
                 logger.warning("request_validation_failed", error=str(e))
                 raise
-            
+
             except ModelInferenceError as e:
                 logger.error("model_inference_failed", error=str(e))
                 raise
-    
-    
+
+
     @app.post(
         "/api/v1/analyze",
         response_model=dict,
@@ -266,21 +269,21 @@ def setup_ai_routes(app: FastAPI):
         tags=["Data"],
     )
     async def analyze(
-        data: dict = Body(..., example={"records": [{"id": 1, "value": 100}]}),
-        settings: Settings = Depends(get_settings),
+        data: Annotated[dict, Body(examples=[{"records": [{"id": 1, "value": 100}]}])],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> dict:
         """
         Analyze structured data using multi-layer pipeline.
-        
+
         **Layers:**
         1. **Layer 1**: Fast ingestion and validation (<1ms)
         2. **Layer 2**: Statistical anomaly detection (<10ms)
         3. **Layer 3**: ML feature engineering (<100ms)
         4. **Layer 4**: LLM synthesis (gated, only if needed)
-        
+
         This approach dramatically reduces LLM calls while maintaining quality.
         """
-        
+
         with OperationTimer("data_analysis", logger):
             _bump("analyzes_total")
             if not isinstance(data, dict) or "records" not in data:
@@ -289,8 +292,8 @@ def setup_ai_routes(app: FastAPI):
             if not isinstance(records, list):
                 raise ValidationError("records must be a list")
 
-            from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
             from ..core.cache import SemanticCache  # type: ignore
+            from ..core.data_processing_pipeline import MultiLayerDataPipeline  # type: ignore
             from ..core.model_router import ModelRouter  # type: ignore
             try:
                 cache = container.try_get_service(SemanticCache) or SemanticCache()
@@ -321,8 +324,8 @@ def setup_ai_routes(app: FastAPI):
                 "metrics": summary,
                 "records_sample": sample,
             }
-    
-    
+
+
     @app.post(
         "/api/v1/revenue/health",
         response_model=dict,
@@ -331,8 +334,8 @@ def setup_ai_routes(app: FastAPI):
         tags=["Verticals"],
     )
     async def revenue_health(
-        data: dict = Body(..., example={"accounts": 20, "seed": 42}),
-        settings: Settings = Depends(get_settings),
+        data: Annotated[dict, Body(examples=[{"accounts": 20, "seed": 42}])],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> dict:
         """
         Run Revenue Ops Health Pack: generate synthetic accounts, score via
@@ -359,13 +362,13 @@ def setup_ai_routes(app: FastAPI):
     async def list_models() -> list[dict]:
         """
         List available AI models with costs and performance metrics.
-        
+
         **Model Tiers:**
         - **Fast**: Low latency, lower quality (good for high volume)
         - **Balanced**: Good latency-quality tradeoff
         - **Premium**: Higher quality (good for complex tasks)
         """
-        
+
         return [
             {
                 "name": "gemini-2.5-flash",
@@ -386,8 +389,8 @@ def setup_ai_routes(app: FastAPI):
                 "latency_p95_ms": 400,
             },
         ]
-    
-    
+
+
     @app.post(
         "/api/v1/vision/analyze",
         response_model=dict,
@@ -396,10 +399,10 @@ def setup_ai_routes(app: FastAPI):
         tags=["Vision"],
     )
     async def vision_analyze(
-        file: UploadFile = File(..., description="Image file (jpg/png/pdf) — receipt, chart, or photo"),
-        lang: str = Form(default="eng", description="OCR language (eng, spa, etc.)"),
-        generate_chart: bool = Form(default=True, description="Auto-generate chart PNG from extracted data"),
-        settings: Settings = Depends(get_settings),
+        file: Annotated[UploadFile, File(description="Image file (jpg/png/pdf) — receipt, chart, or photo")],
+        settings: Annotated[Settings, Depends(get_settings)],
+        lang: Annotated[str, Form(description="OCR language (eng, spa, etc.)")] = "eng",
+        generate_chart: Annotated[bool, Form(description="Auto-generate chart PNG from extracted data")] = True,
     ) -> dict:
         """
         Upload a photo and get everything for free, locally:
@@ -421,14 +424,15 @@ def setup_ai_routes(app: FastAPI):
             except Exception:
                 max_mb = 5
             try:
-                from ..infra.security import check_upload as _check_upload, get_rate_limiter as _limiter
+                from ..infra.security import check_upload as _check_upload
+                from ..infra.security import get_rate_limiter as _limiter
                 _check_upload(file.filename or "upload.jpg", data, file.content_type, max_mb=max_mb)
                 if not _limiter().allow("vision_analyze"):
                     raise HTTPException(status_code=429, detail="Rate limited (60/min). Try again shortly.")
             except HTTPException:
                 raise
             except ValueError as e:
-                raise ValidationError(str(e))
+                raise ValidationError(str(e)) from e
             if len(data) > 10 * 1024 * 1024:
                 raise ValidationError("File too large (max 10MB)")
             # Detect pdf vs image
@@ -440,9 +444,8 @@ def setup_ai_routes(app: FastAPI):
                 from omni_one.core.vision import analyze_photo  # type: ignore
             result = analyze_photo(data, filename=filename, run_pipeline=True)
             # Optionally omit large base64 if not requested to keep response small
-            if not generate_chart:
-                if result.get("chart"):
-                    result["chart"]["generated_chart_base64"] = None
+            if not generate_chart and result.get("chart"):
+                result["chart"]["generated_chart_base64"] = None
             # Trim for JSON size: limit ocr text preview if huge
             if len(result.get("ocr", {}).get("text", "")) > 5000:
                 result["ocr"]["text"] = result["ocr"]["text"][:5000] + " …[truncated]"
@@ -463,15 +466,15 @@ def setup_ai_routes(app: FastAPI):
         """
         with OperationTimer("vision_demo", logger):
             try:
-                from ..core.vision import analyze_photo, _parse_numbers_from_text, data_to_chart_base64  # type: ignore
+                from ..core.vision import analyze_photo  # type: ignore
             except ImportError:
                 from omni_one.core.vision import analyze_photo  # type: ignore
             # Generate synthetic chart image via matplotlib then re-analyze via OCR path
             import io
             try:
                 from PIL import Image, ImageDraw, ImageFont  # type: ignore
-            except ImportError:
-                raise ValidationError("Pillow not installed: pip install pillow (free)")
+            except ImportError as e:
+                raise ValidationError("Pillow not installed: pip install pillow (free)") from e
             # Create a simple receipt-like image with text
             img = Image.new("RGB", (800, 400), "white")
             draw = ImageDraw.Draw(img)
@@ -490,7 +493,7 @@ def setup_ai_routes(app: FastAPI):
             bar_x = [100, 300]
             bar_vals = [112, 48]
             bar_labels = ["Tacos", "Birria"]
-            for i, (x, val) in enumerate(zip(bar_x, bar_vals)):
+            for i, (x, val) in enumerate(zip(bar_x, bar_vals, strict=True)):
                 h = int(val)  # scale
                 draw.rectangle([x, 300 - h, x + 80, 300], fill="#4F46E5", outline="black")
                 draw.text((x + 10, 310), bar_labels[i], fill="black", font=font)
@@ -510,8 +513,8 @@ def setup_ai_routes(app: FastAPI):
         tags=["Seller OS"],
     )
     async def seller_briefing(
-        data: dict = Body(..., example={"folder": "/tmp/seller_demo", "demo": True}),
-        settings: Settings = Depends(get_settings),
+        data: Annotated[dict, Body(examples=[{"folder": "/tmp/seller_demo", "demo": True}])],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> dict:
         """
         **THE focused outstanding product.** Drop a messy seller folder:
@@ -529,8 +532,13 @@ def setup_ai_routes(app: FastAPI):
             folder = data.get("folder")
             use_demo = data.get("demo", False) or not folder
             if use_demo:
-                from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing  # type: ignore
                 import tempfile
+
+                from ..packs.seller_os import (  # type: ignore
+                    build_seller_briefing,
+                    ingest_seller_folder,
+                    make_seller_demo_folder,
+                )
                 with tempfile.TemporaryDirectory() as tmp:
                     demo_folder = make_seller_demo_folder(Path(tmp) / "seller_demo", seed=int(data.get("seed", 42)))
                     events, report = ingest_seller_folder(demo_folder)
@@ -545,8 +553,8 @@ def setup_ai_routes(app: FastAPI):
             try:
                 p = _resolve(str(folder))
             except ValueError as e:
-                raise ValidationError(str(e))
-            from ..packs.seller_os import ingest_seller_folder, build_seller_briefing  # type: ignore
+                raise ValidationError(str(e)) from e
+            from ..packs.seller_os import build_seller_briefing, ingest_seller_folder  # type: ignore
             events, report = ingest_seller_folder(p)
             if data.get("events") and isinstance(data["events"], list):
                 events.extend(data["events"])
@@ -562,9 +570,9 @@ def setup_ai_routes(app: FastAPI):
         tags=["Seller OS"],
     )
     async def seller_photo(
-        file: UploadFile = File(..., description="Supplier invoice / product photo (jpg/png)"),
-        lang: str = Form(default="eng"),
-        settings: Settings = Depends(get_settings),
+        file: Annotated[UploadFile, File(description="Supplier invoice / product photo (jpg/png)")],
+        settings: Annotated[Settings, Depends(get_settings)],
+        lang: Annotated[str, Form()] = "eng",
     ) -> dict:
         """
         Seller-specific photo upload. Reuses free vision stack but seller-tuned:
@@ -579,9 +587,11 @@ def setup_ai_routes(app: FastAPI):
             except Exception:
                 max_mb = 5
             try:
-                from ..infra.security import check_upload as _check2, get_rate_limiter as _lim2
+                from ..infra.security import check_upload as _check2
+                from ..infra.security import get_rate_limiter as _lim2
             except ImportError:
-                from omni_one.infra.security import check_upload as _check2, get_rate_limiter as _lim2  # type: ignore
+                from omni_one.infra.security import check_upload as _check2  # type: ignore
+                from omni_one.infra.security import get_rate_limiter as _lim2
             try:
                 _check2(file.filename or "upload.jpg", data, file.content_type, max_mb=max_mb)
                 if not _lim2().allow("seller_photo"):
@@ -589,14 +599,12 @@ def setup_ai_routes(app: FastAPI):
             except HTTPException:
                 raise
             except ValueError as e:
-                raise ValidationError(str(e))
+                raise ValidationError(str(e)) from e
             filename = file.filename or "upload.jpg"
             try:
                 from ..core.vision import analyze_photo  # type: ignore
-                from ..packs.seller_os import build_seller_briefing  # type: ignore
             except ImportError:
                 from omni_one.core.vision import analyze_photo  # type: ignore
-                from omni_one.packs.seller_os import build_seller_briefing  # type: ignore
             vision_result = analyze_photo(data, filename=filename, run_pipeline=True)
             # Also build seller briefing from this single photo's events for seller context
             # Re-use vision events if needed; for now just attach vision result
@@ -610,8 +618,8 @@ def setup_ai_routes(app: FastAPI):
         tags=["Seller OS"],
     )
     async def seller_operations(
-        data: dict = Body(..., example={"demo": True}),
-        settings: Settings = Depends(get_settings),
+        data: Annotated[dict, Body(examples=[{"demo": True}])],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> dict:
         """
         Full operations loop for the highlight, offline:
@@ -620,13 +628,14 @@ def setup_ai_routes(app: FastAPI):
         """
         with OperationTimer("seller_operations", logger):
             _bump("operations_total")
-            from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder, build_seller_briefing  # type: ignore
-            from ..engine.ontology import Ontology, ObjectTypeDef, PropertyDef, ActionDef  # type: ignore
-            from ..engine.workshop import WorkshopApp  # type: ignore
-            from ..engine.governance import AuditLog, ingest_workshop, ingest_ontology_edits  # type: ignore
-            from ..engine.aip import AIPLogic  # type: ignore
-            from pathlib import Path as _P
             import tempfile
+            from pathlib import Path as _P
+
+            from ..engine.aip import AIPLogic  # type: ignore
+            from ..engine.governance import AuditLog, ingest_ontology_edits, ingest_workshop  # type: ignore
+            from ..engine.ontology import ActionDef, ObjectTypeDef, Ontology, PropertyDef  # type: ignore
+            from ..engine.workshop import WorkshopApp  # type: ignore
+            from ..packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder  # type: ignore
             with tempfile.TemporaryDirectory() as tmp:
                 demo_folder = make_seller_demo_folder(_P(tmp) / "seller_demo", seed=int(data.get("seed", 42)))
                 events, report = ingest_seller_folder(demo_folder)
@@ -648,10 +657,8 @@ def setup_ai_routes(app: FastAPI):
                     sold = next((b["qty"] for b in [briefing["kpis"]["best_seller"]] if b["product"] == prod), 1)
                     from ..engine.ontology import ObjectInstance as _OI  # type: ignore
                     sku = "".join(c if c.isalnum() else "" for c in prod)[:8] or f"P{len(seen)}"
-                    try:
+                    with contextlib.suppress(Exception):
                         onto.create_object(_OI(object_type="Product", primary_key=sku, properties={"sku": sku, "name": prod, "on_hand": int(on_hand), "sold_7d": int(sold)}), lineage="seller_os:briefing")
-                    except Exception:
-                        pass
                 # Workshop queue FROM ontology via 12-scenario library (sharp, idempotent)
                 app = WorkshopApp(onto, "seller-daily")
                 try:
@@ -659,10 +666,8 @@ def setup_ai_routes(app: FastAPI):
                     scen = run_all_scenarios(events)
                     made = scenarios_to_workshop(scen, app)
                     # keep scen for response
-                    try:
+                    with contextlib.suppress(Exception):
                         briefing["scenarios"] = {"by_scenario": scen["by_scenario"], "total": scen["total"]}
-                    except Exception:
-                        pass
                 except Exception:
                     try:
                         made = app.build_seller_queue(briefing)
@@ -708,9 +713,9 @@ def setup_ai_routes(app: FastAPI):
     async def seller_scenarios_list() -> dict:
         """Static registry: id + what triggers it + Workshop action. No fees."""
         try:
-            from ..packs.seller_scenarios import SCENARIOS, SCENARIO_THRESHOLDS  # type: ignore
+            from ..packs.seller_scenarios import SCENARIO_THRESHOLDS, SCENARIOS  # type: ignore
         except ImportError:
-            from omni_one.packs.seller_scenarios import SCENARIOS, SCENARIO_THRESHOLDS  # type: ignore
+            from omni_one.packs.seller_scenarios import SCENARIO_THRESHOLDS, SCENARIOS  # type: ignore
         return {"scenarios": [{"id": s["id"], "desc": s["desc"]} for s in SCENARIOS],
                 "thresholds": SCENARIO_THRESHOLDS, "total": len(SCENARIOS), "free": True}
 
@@ -722,26 +727,31 @@ def setup_ai_routes(app: FastAPI):
         tags=["Seller OS"],
     )
     async def seller_scenarios_run(
-        data: dict = Body(..., example={"demo": True}),
-        settings: Settings = Depends(get_settings),
+        data: Annotated[dict, Body(examples=[{"demo": True}])],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> dict:
         """Deterministic, idempotent, O(n). Returns decisions sorted critical→low with stable IDs."""
         with OperationTimer("seller_scenarios_run", logger):
             _bump("scenarios_runs_total")
-            from pathlib import Path as _P
             import tempfile
+            from pathlib import Path as _P
             try:
-                from ..packs.seller_os import make_seller_demo_folder, ingest_seller_folder  # type: ignore
-                from ..packs.seller_scenarios import run_all_scenarios, scenarios_to_workshop  # type: ignore
-                from ..engine.ontology import Ontology, ObjectTypeDef, PropertyDef, ActionDef, ObjectInstance  # type: ignore
-                from ..engine.workshop import WorkshopApp  # type: ignore
                 from ..engine.governance import AuditLog, ingest_workshop  # type: ignore
+                from ..engine.ontology import ObjectInstance, ObjectTypeDef, Ontology, PropertyDef  # type: ignore
+                from ..engine.workshop import WorkshopApp  # type: ignore
+                from ..packs.seller_os import ingest_seller_folder, make_seller_demo_folder  # type: ignore
+                from ..packs.seller_scenarios import run_all_scenarios, scenarios_to_workshop  # type: ignore
             except ImportError:
-                from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder  # type: ignore
-                from omni_one.packs.seller_scenarios import run_all_scenarios, scenarios_to_workshop  # type: ignore
-                from omni_one.engine.ontology import Ontology, ObjectTypeDef, PropertyDef, ActionDef, ObjectInstance  # type: ignore
-                from omni_one.engine.workshop import WorkshopApp  # type: ignore
                 from omni_one.engine.governance import AuditLog, ingest_workshop  # type: ignore
+                from omni_one.engine.ontology import (  # type: ignore
+                    ObjectInstance,
+                    ObjectTypeDef,
+                    Ontology,
+                    PropertyDef,
+                )
+                from omni_one.engine.workshop import WorkshopApp  # type: ignore
+                from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder  # type: ignore
+                from omni_one.packs.seller_scenarios import run_all_scenarios, scenarios_to_workshop  # type: ignore
             folder = data.get("folder")
             use_demo = data.get("demo", False) or not folder
             if use_demo:
@@ -759,14 +769,12 @@ def setup_ai_routes(app: FastAPI):
                         if prod and prod not in seen:
                             seen.add(prod)
                             sku = "".join(c if c.isalnum() else "" for c in prod)[:10] or f"P{len(seen)}"
-                            try:
+                            with contextlib.suppress(Exception):
                                 onto.create_object(ObjectInstance(object_type="Product", primary_key=sku, properties={"sku": sku, "name": prod}))
-                            except Exception:
-                                pass
                     if not seen:
                         onto.create_object(ObjectInstance(object_type="Product", primary_key="GEN", properties={"sku": "GEN", "name": "General"}))
                     app = WorkshopApp(onto, "seller-scen")
-                    made = scenarios_to_workshop(scen, app)
+                    scenarios_to_workshop(scen, app)
                     audit = AuditLog("seller-scen")
                     ingest_workshop(audit, app)
                     return {"by_scenario": scen["by_scenario"], "total": scen["total"],
@@ -780,7 +788,7 @@ def setup_ai_routes(app: FastAPI):
                     from omni_one.infra.security import resolve_seller_folder as _resolve2  # type: ignore
                 p = _resolve2(str(folder))
             except ValueError as e:
-                raise ValidationError(str(e))
+                raise ValidationError(str(e)) from e
             from ..packs.seller_os import ingest_seller_folder as _ing  # type: ignore
             events, report = _ing(p)
             from ..packs.seller_scenarios import run_all_scenarios as _run  # type: ignore
@@ -796,8 +804,8 @@ def setup_ai_routes(app: FastAPI):
         tags=["Verticals"],
     )
     async def micro_briefing(
-        data: dict = Body(..., example={"folder": "/tmp/maya_tacos", "demo": True}),
-        settings: Settings = Depends(get_settings),
+        data: Annotated[dict, Body(examples=[{"folder": "/tmp/maya_tacos", "demo": True}])],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> dict:
         """
         The smallest-business endpoint. Accepts:
@@ -815,8 +823,9 @@ def setup_ai_routes(app: FastAPI):
             use_demo = data.get("demo", False) or not folder
             if use_demo:
                 # Generate ephemeral demo folder
-                from ..packs.micro_biz import make_demo_folder, ingest_folder, build_briefing  # type: ignore
                 import tempfile
+
+                from ..packs.micro_biz import build_briefing, ingest_folder, make_demo_folder  # type: ignore
                 with tempfile.TemporaryDirectory() as tmp:
                     demo_folder = make_demo_folder(Path(tmp) / "maya_tacos", seed=int(data.get("seed", 42)))
                     events, report = ingest_folder(demo_folder)
@@ -824,8 +833,8 @@ def setup_ai_routes(app: FastAPI):
                     briefing["ingest_report"]["demo"] = True
                     return briefing
             # Real folder path (guarded: inbox or /tmp demo)
-            from ..packs.micro_biz import ingest_folder, build_briefing  # type: ignore
-            from pathlib import Path as _P
+
+            from ..packs.micro_biz import build_briefing, ingest_folder  # type: ignore
             try:
                 try:
                     from ..infra.security import resolve_seller_folder as _resolve3
@@ -833,7 +842,7 @@ def setup_ai_routes(app: FastAPI):
                     from omni_one.infra.security import resolve_seller_folder as _resolve3  # type: ignore
                 p = _resolve3(str(folder))
             except ValueError as e:
-                raise ValidationError(str(e))
+                raise ValidationError(str(e)) from e
             events, report = ingest_folder(p)
             if data.get("events") and isinstance(data["events"], list):
                 # Also merge API-provided events
@@ -887,30 +896,30 @@ def setup_ai_routes(app: FastAPI):
 
 def setup_admin_routes(app: FastAPI):
     """Setup admin/internal routes (API key required — fail closed)."""
-    
+
     @app.get("/api/v1/admin/services", tags=["Admin"])
-    async def list_services(_key: str = Depends(require_admin_key)) -> dict:
+    async def list_services(_key: Annotated[str, Depends(require_admin_key)]) -> dict:
         """List all registered services in DI container."""
         services = container.get_registered_services()
-        
+
         service_info = {
             str(svc): container.get_service_info(svc)
             for svc in services
         }
-        
+
         return {
             "total_services": len(services),
             "services": service_info,
         }
-    
-    
+
+
     @app.post("/api/v1/admin/clear-cache", tags=["Admin"])
-    async def clear_cache(_key: str = Depends(require_admin_key)) -> dict:
+    async def clear_cache(_key: Annotated[str, Depends(require_admin_key)]) -> dict:
         """Clear request-scoped cache and reset DI container."""
         container.clear_request_scope()
-        
+
         logger.info("admin_cache_cleared")
-        
+
         return {
             "status": "success",
             "message": "Request scope cleared",
@@ -921,7 +930,7 @@ def setup_admin_routes(app: FastAPI):
 # APPLICATION FACTORY
 # ============================================================================
 
-def _resolve_web_dir() -> Optional[Path]:
+def _resolve_web_dir() -> Path | None:
     candidates = []
     env_dir = os.getenv("OMNI_WEB_DIR")
     if env_dir:
@@ -937,7 +946,7 @@ def _resolve_web_dir() -> Optional[Path]:
 def create_omni_one_app() -> FastAPI:
     """
     Create fully configured Omni-One FastAPI application.
-    
+
     Includes:
     - Dependency injection
     - Error handling
@@ -946,7 +955,7 @@ def create_omni_one_app() -> FastAPI:
     - Input validation
     - OpenAPI documentation
     """
-    
+
     def setup_routes(app: FastAPI):
         """Setup all application routes."""
         setup_ai_routes(app)
@@ -956,7 +965,7 @@ def create_omni_one_app() -> FastAPI:
         except ImportError:
             from omni_one.api.ops import setup_ops_routes as _ops  # type: ignore
         _ops(app)
-    
+
     app = create_app(setup_routes=setup_routes)
 
     web_dir = _resolve_web_dir()
@@ -978,9 +987,9 @@ def create_omni_one_app() -> FastAPI:
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     app = create_omni_one_app()
-    
+
     # Run with auto-reload in development
     uvicorn.run(
         app,

@@ -9,12 +9,13 @@ For high-velocity time series data (1000s events/sec), this layer must be
 extremely fast and efficient.
 """
 
+import contextlib
 import hashlib
-import logging
-from typing import Dict, Any, List, Optional, Tuple
-from datetime import datetime, timedelta
-from dataclasses import dataclass, field
 import json
+import logging
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ class ValidationError:
     """Represents a validation error."""
     code: str
     message: str
-    field: Optional[str] = None
+    field: str | None = None
     severity: str = "warning"  # "warning" or "error"
 
 
@@ -35,7 +36,7 @@ class IngestionMetrics:
     valid_records: int = 0
     invalid_records: int = 0
     duplicates_detected: int = 0
-    errors: List[ValidationError] = field(default_factory=list)
+    errors: list[ValidationError] = field(default_factory=list)
     ingestion_time_ms: float = 0.0
     validation_time_ms: float = 0.0
     dedup_time_ms: float = 0.0
@@ -43,10 +44,10 @@ class IngestionMetrics:
 
 class DataSchema:
     """Defines the schema for normalized data."""
-    
+
     # Required fields for all data
     REQUIRED_FIELDS = {"timestamp", "source", "entity_id"}
-    
+
     # Data types
     ALLOWED_TYPES = {
         "timestamp": (str, int, float),
@@ -56,9 +57,9 @@ class DataSchema:
         "metadata": dict,
         "tags": (list, dict)
     }
-    
+
     @staticmethod
-    def validate_field(field_name: str, value: Any, field_type) -> Optional[ValidationError]:
+    def validate_field(field_name: str, value: Any, field_type) -> ValidationError | None:
         """Validate a single field."""
         if not isinstance(value, field_type):
             return ValidationError(
@@ -78,19 +79,16 @@ class DuplicateDetector:
         from collections import OrderedDict
         self.max_cache_size = max_cache_size
         self.ttl_seconds = ttl_seconds
-        self.seen_hashes: Dict[str, datetime] = OrderedDict()  # type: ignore
+        self.seen_hashes: dict[str, datetime] = OrderedDict()  # type: ignore
         self._lock = threading.RLock()
         self._calls = 0
 
-    def compute_hash(self, record: Dict[str, Any]) -> str:
+    def compute_hash(self, record: dict[str, Any]) -> str:
         """Compute deterministic hash of record."""
         # Normalize timestamp to iso for stable hash (datetime vs string)
         ts = record.get("timestamp")
         try:
-            if isinstance(ts, datetime):
-                ts = ts.isoformat()
-            else:
-                ts = str(ts)
+            ts = ts.isoformat() if isinstance(ts, datetime) else str(ts)
         except Exception:
             ts = str(ts)
         canonical = json.dumps(
@@ -105,7 +103,7 @@ class DuplicateDetector:
         )
         return hashlib.md5(canonical.encode()).hexdigest()
 
-    def is_duplicate(self, record: Dict[str, Any]) -> bool:
+    def is_duplicate(self, record: dict[str, Any]) -> bool:
         """Check if record is a duplicate (O(1) lookup). Thread-safe."""
         record_hash = self.compute_hash(record)
         now = datetime.now()
@@ -117,10 +115,8 @@ class DuplicateDetector:
 
             if record_hash in self.seen_hashes:
                 # LRU bump
-                try:
+                with contextlib.suppress(Exception):
                     self.seen_hashes.move_to_end(record_hash)  # type: ignore
-                except Exception:
-                    pass
                 return True
 
             # Evict oldest if full (OrderedDict popitem)
@@ -146,10 +142,8 @@ class DuplicateDetector:
             if (now - v).total_seconds() > self.ttl_seconds
         ]
         for k in expired_keys:
-            try:
+            with contextlib.suppress(KeyError):
                 del self.seen_hashes[k]
-            except KeyError:
-                pass
 
     def clear(self):
         with self._lock:
@@ -164,22 +158,22 @@ class DuplicateDetector:
 class Layer1Ingestion:
     """
     Layer 1: Fast Data Ingestion & Validation
-    
+
     Responsibilities:
     - Schema validation
     - Data normalization
-    - Deduplication  
+    - Deduplication
     - Quality checks
     - Metrics collection
-    
+
     Target: <1ms per record
     """
-    
+
     def __init__(self):
         self.duplicate_detector = DuplicateDetector()
         self.metrics = IngestionMetrics()
         self.logger = logging.getLogger(f"{__name__}.Layer1")
-    
+
     def normalize_timestamp(self, timestamp: Any) -> datetime:
         """Convert various timestamp formats to datetime. Robust, free, deterministic."""
         # bool is subclass of int — reject explicitly
@@ -196,7 +190,7 @@ class Layer1Ingestion:
             try:
                 return datetime.fromtimestamp(ts)
             except (OverflowError, OSError, ValueError) as e:
-                raise ValueError(f"Timestamp out of range: {timestamp} ({e})")
+                raise ValueError(f"Timestamp out of range: {timestamp} ({e})") from e
         elif isinstance(timestamp, str):
             s = timestamp.strip()
             if not s:
@@ -239,17 +233,17 @@ class Layer1Ingestion:
             raise ValueError(f"Cannot parse timestamp: {timestamp!r} (supported: ISO8601, epoch sec/ms, YYYY-MM-DD)")
         else:
             raise ValueError(f"Unknown timestamp type: {type(timestamp).__name__} ({timestamp!r})")
-    
-    def normalize_record(self, record: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[ValidationError]]:
+
+    def normalize_record(self, record: dict[str, Any]) -> tuple[dict[str, Any] | None, list[ValidationError]]:
         """
         Normalize a record to standard format.
-        
+
         Returns:
             (normalized_record, errors)
         """
         errors = []
-        normalized = {}
-        
+        normalized: dict[str, Any] = {}
+
         # Check required fields
         for required_field in DataSchema.REQUIRED_FIELDS:
             if required_field not in record:
@@ -260,7 +254,7 @@ class Layer1Ingestion:
                     severity="error"
                 ))
                 return None, errors
-        
+
         # Normalize timestamp
         try:
             normalized["timestamp"] = self.normalize_timestamp(record["timestamp"])
@@ -272,14 +266,14 @@ class Layer1Ingestion:
                 severity="error"
             ))
             return None, errors
-        
+
         # Copy and validate other fields
         normalized["source"] = str(record.get("source", "")).strip()
         normalized["entity_id"] = str(record.get("entity_id", "")).strip()
         normalized["value"] = record.get("value")
         normalized["metadata"] = record.get("metadata", {}) if isinstance(record.get("metadata"), dict) else {}
         normalized["tags"] = record.get("tags", [])
-        
+
         # Validate required field formats
         if not normalized["source"]:
             errors.append(ValidationError(
@@ -289,7 +283,7 @@ class Layer1Ingestion:
                 severity="error"
             ))
             return None, errors
-        
+
         if not normalized["entity_id"]:
             errors.append(ValidationError(
                 code="EMPTY_ENTITY_ID",
@@ -298,21 +292,19 @@ class Layer1Ingestion:
                 severity="error"
             ))
             return None, errors
-        
+
         # Add ingestion timestamp
         normalized["_ingested_at"] = datetime.now()
-        
+
         return normalized, errors
-    
+
     def reset(self):
         """Reset metrics and dedup state (for tests / fresh streams)."""
         self.metrics = IngestionMetrics()
-        try:
+        with contextlib.suppress(Exception):
             self.duplicate_detector.clear()
-        except Exception:
-            pass
 
-    def ingest_batch(self, records: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], IngestionMetrics]:
+    def ingest_batch(self, records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], IngestionMetrics]:
         """
         Ingest and validate a batch of records (deterministic, fast).
 
@@ -322,8 +314,8 @@ class Layer1Ingestion:
         import time
         start_time = time.time()
 
-        valid_records = []
-        batch_errors: List[ValidationError] = []
+        valid_records: list[dict[str, Any]] = []
+        batch_errors: list[ValidationError] = []
         batch_invalid = 0
         batch_duplicates = 0
         batch_valid = 0
@@ -332,14 +324,14 @@ class Layer1Ingestion:
             # Normalize
             normalized, validation_errors = self.normalize_record(record)
 
-            if validation_errors:
+            if validation_errors or normalized is None:
                 batch_errors.extend(validation_errors)
                 batch_invalid += 1
                 continue
 
             # Check for duplicates (normalized includes datetime -> stable hash)
             try:
-                if self.duplicate_detector.is_duplicate(normalized):  # type: ignore
+                if self.duplicate_detector.is_duplicate(normalized):
                     batch_duplicates += 1
                     continue
             except Exception:
@@ -365,7 +357,7 @@ class Layer1Ingestion:
 # Example usage and testing
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    
+
     # Test data
     test_records = [
         {
@@ -391,10 +383,10 @@ if __name__ == "__main__":
             "metadata": {"currency": "USD", "type": "MRR"}
         }
     ]
-    
+
     layer1 = Layer1Ingestion()
     valid, metrics = layer1.ingest_batch(test_records)
-    
+
     print(f"Valid records: {metrics.valid_records}")
     print(f"Invalid records: {metrics.invalid_records}")
     print(f"Duplicates: {metrics.duplicates_detected}")

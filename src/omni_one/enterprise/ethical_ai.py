@@ -7,7 +7,7 @@ import hashlib
 import json
 from collections import deque
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 
 import numpy as np
 
@@ -31,9 +31,9 @@ class EthicalMonitor:
     def analyze_decision(
         self,
         model_output: Any,
-        input_data: Dict[str, Any],
+        input_data: dict[str, Any],
         decision_context: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Comprehensive ethical analysis of an AI decision."""
         bias_scores = {
             bias_type: detector(model_output, input_data)
@@ -68,19 +68,19 @@ class EthicalMonitor:
             "decision_id": decision_id,
         }
 
-    def _check_demographic_parity(self, model_output: Any, input_data: Dict[str, Any]) -> float:
+    def _check_demographic_parity(self, model_output: Any, input_data: dict[str, Any]) -> float:
         """Return deterministic bias risk from protected attribute dependence."""
         return self._protected_dependency_risk(model_output, input_data)
 
-    def _check_equal_opportunity(self, model_output: Any, input_data: Dict[str, Any]) -> float:
+    def _check_equal_opportunity(self, model_output: Any, input_data: dict[str, Any]) -> float:
         """Return deterministic opportunity risk from protected attribute dependence."""
         return self._protected_dependency_risk(model_output, input_data)
 
-    def _check_disparate_impact(self, model_output: Any, input_data: Dict[str, Any]) -> float:
+    def _check_disparate_impact(self, model_output: Any, input_data: dict[str, Any]) -> float:
         """Return deterministic disparate impact risk from protected attribute dependence."""
         return self._protected_dependency_risk(model_output, input_data)
 
-    def _calculate_fairness_metrics(self, model_output: Any, input_data: Dict[str, Any]) -> Dict[str, Any]:
+    def _calculate_fairness_metrics(self, model_output: Any, input_data: dict[str, Any]) -> dict[str, Any]:
         """Calculate deterministic fairness metrics."""
         explainability = self._generate_explanation(model_output, input_data)
         counterfactual = explainability["counterfactual_fairness"]
@@ -98,7 +98,7 @@ class EthicalMonitor:
             "legitimate_feature_count": len(explainability["legitimate_features"]),
         }
 
-    def _generate_explanation(self, model_output: Any, input_data: Dict[str, Any]) -> Dict[str, Any]:
+    def _generate_explanation(self, model_output: Any, input_data: dict[str, Any]) -> dict[str, Any]:
         """Generate a deterministic, data-derived explanation of the decision."""
         protected_attributes = sorted(
             attr for attr in self.PROTECTED_ATTRIBUTES
@@ -145,10 +145,10 @@ class EthicalMonitor:
 
     def _assess_ethical_compliance(
         self,
-        bias_scores: Dict[str, float],
-        fairness_metrics: Dict[str, Any],
+        bias_scores: dict[str, float],
+        fairness_metrics: dict[str, Any],
         context: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Assess overall ethical compliance."""
         thresholds = {
             "loan_approval": {"max_bias": 0.05, "min_fairness": 0.90},
@@ -178,9 +178,9 @@ class EthicalMonitor:
 
     def _generate_recommendations(
         self,
-        bias_scores: Dict[str, float],
-        fairness_metrics: Dict[str, Any],
-    ) -> List[str]:
+        bias_scores: dict[str, float],
+        fairness_metrics: dict[str, Any],
+    ) -> list[str]:
         """Generate recommendations for improving ethical performance."""
         recommendations = []
 
@@ -201,7 +201,7 @@ class EthicalMonitor:
 
         return recommendations
 
-    def get_ethical_report(self, time_range: str = "24h") -> Dict[str, Any]:
+    def get_ethical_report(self, time_range: str = "24h") -> dict[str, Any]:
         """Generate comprehensive ethical performance report."""
         recent_decisions = list(self.decision_log)[-100:]
 
@@ -243,7 +243,7 @@ class EthicalMonitor:
             "recommendations": self._generate_system_recommendations(compliance_rate, avg_bias),
         }
 
-    def _generate_system_recommendations(self, compliance_rate: float, avg_bias: float) -> List[str]:
+    def _generate_system_recommendations(self, compliance_rate: float, avg_bias: float) -> list[str]:
         """Generate system-level recommendations."""
         recommendations = []
 
@@ -260,7 +260,7 @@ class EthicalMonitor:
 
         return recommendations
 
-    def _protected_dependency_risk(self, model_output: Any, input_data: Dict[str, Any]) -> float:
+    def _protected_dependency_risk(self, model_output: Any, input_data: dict[str, Any]) -> float:
         protected_attributes = [
             attr for attr in self.PROTECTED_ATTRIBUTES
             if attr in input_data
@@ -274,7 +274,7 @@ class EthicalMonitor:
         )
         return dependent_count / len(protected_attributes)
 
-    def _extract_declared_factors(self, model_output: Any) -> List[str]:
+    def _extract_declared_factors(self, model_output: Any) -> list[str]:
         if not isinstance(model_output, dict):
             return []
 
@@ -285,7 +285,7 @@ class EthicalMonitor:
             "depends_on",
             "reason_codes",
         ]
-        factors = []
+        factors: list[str] = []
         for key in factor_keys:
             raw_factors = model_output.get(key, [])
             if isinstance(raw_factors, str):
@@ -313,8 +313,8 @@ class EthicalMonitor:
 
     def _build_explanation_summary(
         self,
-        primary_factors: List[str],
-        protected_dependencies: List[str],
+        primary_factors: list[str],
+        protected_dependencies: list[str],
     ) -> str:
         if protected_dependencies:
             return (
@@ -328,7 +328,7 @@ class EthicalMonitor:
     def _make_decision_id(
         self,
         model_output: Any,
-        input_data: Dict[str, Any],
+        input_data: dict[str, Any],
         decision_context: str,
     ) -> str:
         payload = {

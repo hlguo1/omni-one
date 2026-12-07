@@ -6,23 +6,20 @@ Enterprise-grade task processing system with multiple queues, priority handling,
 scheduled tasks, and complex workflow orchestration.
 """
 
-import os
-import time
-import threading
-import logging
-from typing import Dict, List, Optional, Callable, Any, Union
-from dataclasses import dataclass, field
-from enum import Enum
-from datetime import datetime, timedelta
 import json
+import logging
+import threading
+import time
 import uuid
-import heapq
-import asyncio
-from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
-import redis
-from celery import Celery
-import schedule
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from enum import Enum
+from typing import Any
+
 import pytz
+import redis
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -55,21 +52,21 @@ class Task:
     """Represents a task in the system."""
     task_id: str
     task_type: str
-    payload: Dict[str, Any]
+    payload: dict[str, Any]
     priority: TaskPriority = TaskPriority.NORMAL
     status: TaskStatus = TaskStatus.PENDING
     created_at: datetime = field(default_factory=datetime.now)
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
     retry_count: int = 0
     max_retries: int = 3
     timeout: int = 300  # 5 minutes
-    dependencies: List[str] = field(default_factory=list)
+    dependencies: list[str] = field(default_factory=list)
     result: Any = None
-    error: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         return {
             "task_id": self.task_id,
             "task_type": self.task_type,
@@ -93,24 +90,24 @@ class WorkflowStep:
     """Represents a step in a workflow."""
     step_id: str
     task_type: str
-    payload: Dict[str, Any]
-    dependencies: List[str] = field(default_factory=list)
+    payload: dict[str, Any]
+    dependencies: list[str] = field(default_factory=list)
     timeout: int = 300
-    retry_policy: Dict = field(default_factory=lambda: {"max_retries": 3, "backoff": 60})
+    retry_policy: dict = field(default_factory=lambda: {"max_retries": 3, "backoff": 60})
 
 @dataclass
 class Workflow:
     """Represents a complex workflow with multiple steps."""
     workflow_id: str
     name: str
-    steps: List[WorkflowStep]
+    steps: list[WorkflowStep]
     status: WorkflowStatus = WorkflowStatus.CREATED
     created_at: datetime = field(default_factory=datetime.now)
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    current_step: Optional[str] = None
-    results: Dict[str, Any] = field(default_factory=dict)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    current_step: str | None = None
+    results: dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 class TaskQueue:
     """Priority queue for tasks with Redis backend."""
@@ -133,7 +130,7 @@ class TaskQueue:
             logger.error(f"Failed to enqueue task {task.task_id}: {e}")
             return False
 
-    def dequeue(self) -> Optional[Task]:
+    def dequeue(self) -> Task | None:
         """Get highest priority task from queue."""
         try:
             # Get the task with lowest score (highest priority)
@@ -165,7 +162,7 @@ class TaskQueue:
         """Mark task as completed and clean up."""
         self.redis.delete(f"{self.processing_key}:{task.task_id}")
 
-    def get_queue_stats(self) -> Dict:
+    def get_queue_stats(self) -> dict:
         """Get queue statistics."""
         return {
             "queued": self.redis.zcard(self.queue_name),
@@ -179,11 +176,11 @@ class WorkerPool:
     def __init__(self, redis_url: str = "redis://localhost:6379", pool_size: int = 4):
         self.redis = redis.from_url(redis_url)
         self.pool_size = pool_size
-        self.queues: Dict[str, TaskQueue] = {}
-        self.task_handlers: Dict[str, Callable] = {}
+        self.queues: dict[str, TaskQueue] = {}
+        self.task_handlers: dict[str, Callable] = {}
         self.executor = ThreadPoolExecutor(max_workers=pool_size)
         self.running = False
-        self.workers: List[threading.Thread] = []
+        self.workers: list[threading.Thread] = []
 
     def add_queue(self, queue_name: str, priority: int = 1):
         """Add a task queue to process."""
@@ -217,7 +214,7 @@ class WorkerPool:
             task = None
             try:
                 # Try to get task from queues (priority order)
-                for queue_name, queue in self.queues.items():
+                for _queue_name, queue in self.queues.items():
                     task = queue.dequeue()
                     if task:
                         break
@@ -276,14 +273,15 @@ class AdvancedScheduler:
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.scheduled_jobs: Dict[str, Dict] = {}
-        self.event_listeners: Dict[str, List[Callable]] = {}
+        self.scheduled_jobs: dict[str, dict] = {}
+        self.event_listeners: dict[str, list[Callable]] = {}
+        self.executor = ThreadPoolExecutor(max_workers=4)
         self.timezone = pytz.UTC
         self.running = False
         self.scheduler_thread = None
 
     def schedule_task(self, task: Task, schedule_time: datetime,
-                     recurring: bool = False, interval: timedelta = None) -> str:
+                     recurring: bool = False, interval: timedelta | None = None) -> str:
         """Schedule a task for execution."""
         job_id = f"scheduled_{task.task_id}_{int(time.time())}"
 
@@ -329,7 +327,7 @@ class AdvancedScheduler:
             self.event_listeners[event_type] = []
         self.event_listeners[event_type].append(callback)
 
-    def trigger_event(self, event_type: str, event_data: Dict):
+    def trigger_event(self, event_type: str, event_data: dict):
         """Trigger an event and notify all listeners."""
         if event_type in self.event_listeners:
             for callback in self.event_listeners[event_type]:
@@ -380,7 +378,7 @@ class AdvancedScheduler:
 
             time.sleep(10)  # Check every 10 seconds
 
-    def _execute_scheduled_job(self, job_data: Dict):
+    def _execute_scheduled_job(self, job_data: dict):
         """Execute a scheduled job."""
         try:
             task_data = job_data["task"]
@@ -400,10 +398,10 @@ class WorkflowEngine:
 
     def __init__(self, worker_pool: WorkerPool):
         self.worker_pool = worker_pool
-        self.workflows: Dict[str, Workflow] = {}
-        self.workflow_results: Dict[str, Dict] = {}
+        self.workflows: dict[str, Workflow] = {}
+        self.workflow_results: dict[str, dict] = {}
 
-    def create_workflow(self, name: str, steps: List[WorkflowStep]) -> str:
+    def create_workflow(self, name: str, steps: list[WorkflowStep]) -> str:
         """Create a new workflow."""
         workflow_id = f"workflow_{uuid.uuid4().hex}"
         workflow = Workflow(
@@ -458,8 +456,11 @@ class WorkflowEngine:
                         timeout=step.timeout
                     )
                     # Submit to worker pool
+                    handler = self.worker_pool.task_handlers.get(step.task_type)
+                    if handler is None:
+                        raise RuntimeError(f"No handler registered for task type: {step.task_type}")
                     future = self.worker_pool.executor.submit(
-                        self.worker_pool.task_handlers.get(step.task_type),
+                        handler,
                         task.payload
                     )
                     futures.append((step.step_id, future))
@@ -489,8 +490,8 @@ class EventDrivenProcessor:
 
     def __init__(self, redis_client: redis.Redis):
         self.redis = redis_client
-        self.event_handlers: Dict[str, List[Callable]] = {}
-        self.stream_consumers: Dict[str, threading.Thread] = {}
+        self.event_handlers: dict[str, list[Callable]] = {}
+        self.stream_consumers: dict[str, threading.Thread] = {}
         self.running = False
 
     def register_event_handler(self, event_type: str, handler: Callable):
@@ -512,7 +513,7 @@ class EventDrivenProcessor:
         consumer.start()
         self.stream_consumers[stream_name] = consumer
 
-    def publish_event(self, event_type: str, event_data: Dict):
+    def publish_event(self, event_type: str, event_data: dict):
         """Publish event to Redis stream."""
         stream_name = f"events:{event_type}"
         self.redis.xadd(stream_name, {"data": json.dumps(event_data), "timestamp": datetime.now().isoformat()})
@@ -527,7 +528,7 @@ class EventDrivenProcessor:
                 # Read from stream
                 messages = self.redis.xread({stream_name: last_id}, block=1000)
                 if messages:
-                    for stream, entries in messages:
+                    for _stream, entries in messages:
                         for entry_id, entry_data in entries:
                             last_id = entry_id
                             try:
@@ -539,7 +540,7 @@ class EventDrivenProcessor:
                 logger.error(f"Stream processing error: {e}")
                 time.sleep(1)
 
-    def _handle_event(self, event_type: str, event_data: Dict):
+    def _handle_event(self, event_type: str, event_data: dict):
         """Handle incoming event."""
         if event_type in self.event_handlers:
             for handler in self.event_handlers[event_type]:
@@ -563,10 +564,10 @@ def initialize_enterprise_workers():
     worker_pool.add_queue("background", priority=3)
 
     # Register task handlers
-    from proactive_agents.engine import ProactiveEngine
     from data_connectors.ingestion import DataIngestionService
-    from integrations.slack.webhook import SlackIntegration
     from integrations.outlook.webhook import OutlookIntegration
+    from integrations.slack.webhook import SlackIntegration
+    from proactive_agents.engine import ProactiveEngine
 
     # Initialize services
     proactive_engine = ProactiveEngine(None, None)  # Will be set up properly
@@ -593,10 +594,9 @@ def initialize_enterprise_workers():
 
     logger.info("Enterprise worker system initialized")
 
-def handle_client_activity_event(event_data: Dict):
+def handle_client_activity_event(event_data: dict):
     """Handle client activity events."""
     client_name = event_data.get("client_name")
-    activity_type = event_data.get("activity_type")
 
     # Trigger proactive analysis
     task = Task(
@@ -607,7 +607,7 @@ def handle_client_activity_event(event_data: Dict):
     )
     worker_pool.queues["high"].enqueue(task)
 
-def handle_data_change_event(event_data: Dict):
+def handle_data_change_event(event_data: dict):
     """Handle data change events."""
     connector_id = event_data.get("connector_id")
 

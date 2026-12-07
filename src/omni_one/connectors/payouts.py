@@ -1,14 +1,15 @@
 """Payout reconciliation: match payout rows to order GMVs."""
 from __future__ import annotations
-from typing import Dict, List, Any
+
+from typing import Any
 
 try:
-    from ._common import parse_money_abs, norm_header
+    from ._common import norm_header, parse_money_abs
 except Exception:
-    from omni_one.connectors._common import parse_money_abs, norm_header  # type: ignore
+    from omni_one.connectors._common import norm_header, parse_money_abs  # type: ignore
 
 
-def _order_id_of(ev: Dict[str, Any]) -> str:
+def _order_id_of(ev: dict[str, Any]) -> str:
     try:
         md = ev.get("metadata") or {}
         oid = str(md.get("order_id") or "").strip()
@@ -25,7 +26,7 @@ def _order_id_of(ev: Dict[str, Any]) -> str:
         return ""
 
 
-def _gmv_of(ev: Dict[str, Any]) -> float:
+def _gmv_of(ev: dict[str, Any]) -> float:
     try:
         if "metadata" in ev and isinstance(ev.get("metadata"), dict):
             md = ev["metadata"]
@@ -54,7 +55,7 @@ def _gmv_of(ev: Dict[str, Any]) -> float:
         return 0.0
 
 
-def _fees_of(ev: Dict[str, Any]) -> float:
+def _fees_of(ev: dict[str, Any]) -> float:
     try:
         if "metadata" in ev and isinstance(ev.get("metadata"), dict):
             f = ev["metadata"].get("fees", 0)
@@ -70,7 +71,7 @@ def _fees_of(ev: Dict[str, Any]) -> float:
         return 0.0
 
 
-def _payout_id_of(row: Dict[str, Any]) -> str:
+def _payout_id_of(row: dict[str, Any]) -> str:
     try:
         if "metadata" in row and isinstance(row.get("metadata"), dict):
             return _order_id_of(row)
@@ -92,7 +93,7 @@ def _payout_id_of(row: Dict[str, Any]) -> str:
         return ""
 
 
-def reconcile(orders: List[Dict[str, Any]], payouts: List[Dict[str, Any]]) -> Dict[str, Any]:
+def reconcile(orders: list[dict[str, Any]], payouts: list[dict[str, Any]]) -> dict[str, Any]:
     """Match payout rows to order GMVs.
 
     orders: canonical order events (with metadata gmv/fees/order_id)
@@ -103,8 +104,8 @@ def reconcile(orders: List[Dict[str, Any]], payouts: List[Dict[str, Any]]) -> Di
         orders = list(orders or [])
         payouts = list(payouts or [])
         # index payouts by order id
-        payout_by_id: Dict[str, Dict[str, Any]] = {}
-        payout_amounts: List[float] = []
+        payout_by_id: dict[str, dict[str, Any]] = {}
+        payout_amounts: list[float] = []
         for p in payouts:
             try:
                 pid = _payout_id_of(p) if isinstance(p, dict) else ""
@@ -113,8 +114,8 @@ def reconcile(orders: List[Dict[str, Any]], payouts: List[Dict[str, Any]]) -> Di
                 payout_amounts.append(_gmv_of(p) if isinstance(p, dict) else 0.0)
             except Exception:
                 continue
-        matched: List[str] = []
-        unmatched: List[str] = []
+        matched: list[str] = []
+        unmatched: list[str] = []
         order_total = 0.0
         order_fees = 0.0
         for o in orders:

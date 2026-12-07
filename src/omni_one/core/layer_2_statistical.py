@@ -9,13 +9,15 @@ Target: <10ms per batch
 No LLM calls - pure mathematical/statistical detection.
 """
 
-import numpy as np
-import logging
-from typing import Dict, Any, List, Optional, Tuple
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from collections import deque
+import contextlib
 import json
+import logging
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +31,7 @@ class AnomalyResult:
     confidence: float  # 0.0 to 1.0
     score: float  # 0.0 to 1.0
     explanation: str  # Human-readable explanation
-    metrics: Dict[str, Any] = field(default_factory=dict)  # Raw metrics for Layer 3/4
+    metrics: dict[str, Any] = field(default_factory=dict)  # Raw metrics for Layer 3/4
 
 
 class StatisticalAnomalyDetector:
@@ -37,7 +39,7 @@ class StatisticalAnomalyDetector:
     Statistical anomaly detection using Z-score and moving statistics.
     Fast, interpretable, no ML training needed.
     """
-    
+
     def __init__(self, window_size: int = 50, z_threshold: float = 3.0):
         """
         Args:
@@ -47,7 +49,7 @@ class StatisticalAnomalyDetector:
         import threading
         self.window_size = window_size
         self.z_threshold = z_threshold
-        self.data_windows: Dict[str, deque] = {}  # Per entity/metric windows
+        self.data_windows: dict[str, deque] = {}  # Per entity/metric windows
         self._lock = threading.RLock()
 
     def reset(self):
@@ -55,7 +57,7 @@ class StatisticalAnomalyDetector:
         with self._lock:
             self.data_windows.clear()
 
-    def _ensure_numeric(self, value: Any) -> Optional[float]:
+    def _ensure_numeric(self, value: Any) -> float | None:
         """Convert value to numeric or None. Excludes bool (subclass of int)."""
         if isinstance(value, bool):
             return None
@@ -77,7 +79,7 @@ class StatisticalAnomalyDetector:
             except ValueError:
                 return None
         return None
-    
+
     def detect_outlier(self, entity_id: str, current_value: float) -> AnomalyResult:
         """
         Detect if current value is a statistical outlier using Z-score. Thread-safe.
@@ -166,14 +168,14 @@ class StatisticalAnomalyDetector:
 
 class ThresholdAnomalyDetector:
     """Rule-based threshold violation detection."""
-    
-    def __init__(self):
-        self.thresholds: Dict[str, Dict[str, float]] = {}
-    
-    def set_threshold(self, metric_name: str, lower: Optional[float] = None, upper: Optional[float] = None):
+
+    def __init__(self) -> None:
+        self.thresholds: dict[str, dict[str, float | None]] = {}
+
+    def set_threshold(self, metric_name: str, lower: float | None = None, upper: float | None = None):
         """Set threshold for a metric."""
         self.thresholds[metric_name] = {"lower": lower, "upper": upper}
-    
+
     def detect_threshold_breach(self, metric_name: str, value: float) -> AnomalyResult:
         """Check if value violates thresholds."""
         if metric_name not in self.thresholds:
@@ -185,14 +187,14 @@ class ThresholdAnomalyDetector:
                 score=0.0,
                 explanation=f"No threshold defined for {metric_name}"
             )
-        
+
         thresholds = self.thresholds[metric_name]
         lower = thresholds.get("lower")
         upper = thresholds.get("upper")
-        
+
         breach_lower = lower is not None and value < lower
         breach_upper = upper is not None and value > upper
-        
+
         if breach_lower or breach_upper:
             if breach_lower:
                 explanation = f"Value {value} below lower threshold {lower}"
@@ -200,7 +202,7 @@ class ThresholdAnomalyDetector:
             else:
                 explanation = f"Value {value} above upper threshold {upper}"
                 severity = "high"
-            
+
             return AnomalyResult(
                 is_anomaly=True,
                 anomaly_type="threshold_breach",
@@ -210,7 +212,7 @@ class ThresholdAnomalyDetector:
                 explanation=explanation,
                 metrics={"value": value, "lower_threshold": lower, "upper_threshold": upper}
             )
-        
+
         return AnomalyResult(
             is_anomaly=False,
             anomaly_type="within_threshold",
@@ -223,26 +225,26 @@ class ThresholdAnomalyDetector:
 
 class TrendAnomalyDetector:
     """Detect sudden trend changes using moving averages."""
-    
+
     def __init__(self, short_window: int = 5, long_window: int = 20):
         self.short_window = short_window
         self.long_window = long_window
-        self.data_windows: Dict[str, deque] = {}
-    
-    def _get_moving_average(self, values: List[float], window: int) -> Optional[float]:
+        self.data_windows: dict[str, deque] = {}
+
+    def _get_moving_average(self, values: list[float], window: int) -> float | None:
         """Compute moving average."""
         if len(values) < window:
             return None
-        return np.mean(values[-window:])
-    
+        return float(np.mean(values[-window:]))
+
     def detect_trend_change(self, entity_id: str, current_value: float) -> AnomalyResult:
         """Detect sudden changes in trend."""
         if entity_id not in self.data_windows:
             self.data_windows[entity_id] = deque(maxlen=self.long_window)
-        
+
         window = self.data_windows[entity_id]
         window.append(current_value)
-        
+
         # Need enough data for moving averages
         if len(window) < self.long_window:
             return AnomalyResult(
@@ -253,11 +255,11 @@ class TrendAnomalyDetector:
                 score=0.0,
                 explanation="Insufficient data for trend detection"
             )
-        
+
         values = list(window)
         short_ma = self._get_moving_average(values, self.short_window)
         long_ma = self._get_moving_average(values, self.long_window)
-        
+
         if short_ma is None or long_ma is None:
             return AnomalyResult(
                 is_anomaly=False,
@@ -267,13 +269,13 @@ class TrendAnomalyDetector:
                 score=0.0,
                 explanation="Cannot compute moving averages"
             )
-        
+
         # Calculate % change
         pct_change = ((short_ma - long_ma) / abs(long_ma)) * 100 if long_ma != 0 else 0
-        
+
         # Significant trend change if >15% deviation
         is_anomaly = abs(pct_change) > 15
-        
+
         return AnomalyResult(
             is_anomaly=is_anomaly,
             anomaly_type="trend_change",
@@ -311,15 +313,11 @@ class Layer2StatisticalProcessing:
 
     def reset(self):
         """Clear all detector history (for tests / fresh streams)."""
-        try:
+        with contextlib.suppress(Exception):
             self.z_detector.reset()
-        except Exception:
-            pass
         # Trend detector has no reset — clear manually
-        try:
+        with contextlib.suppress(Exception):
             self.trend_detector.data_windows.clear()
-        except Exception:
-            pass
 
     def _setup_default_thresholds(self):
         """Setup sensible default thresholds."""
@@ -331,11 +329,11 @@ class Layer2StatisticalProcessing:
         self.threshold_detector.set_threshold("on_hand", lower=0.0)
         self.threshold_detector.set_threshold("margin_pct", lower=-100.0, upper=100.0)
 
-    def set_metric_threshold(self, metric_name: str, lower: Optional[float] = None, upper: Optional[float] = None):
+    def set_metric_threshold(self, metric_name: str, lower: float | None = None, upper: float | None = None):
         """Allow dynamic threshold configuration."""
         self.threshold_detector.set_threshold(metric_name, lower, upper)
 
-    def _bucket_key(self, record: Dict[str, Any]) -> str:
+    def _bucket_key(self, record: dict[str, Any]) -> str:
         """Stable bucket for high-cardinality entity_ids: prefer source:signal, fallback entity."""
         source = str(record.get("source", "unknown"))
         meta = record.get("metadata") if isinstance(record.get("metadata"), dict) else {}
@@ -345,7 +343,7 @@ class Layer2StatisticalProcessing:
             return f"{source}:{signal}"
         return entity_id
 
-    def _threshold_keys(self, record: Dict[str, Any]) -> List[str]:
+    def _threshold_keys(self, record: dict[str, Any]) -> list[str]:
         """All keys to try for threshold lookup (fixes single-key miss)."""
         source = str(record.get("source", "unknown"))
         entity_id = str(record.get("entity_id", "unknown"))
@@ -360,7 +358,7 @@ class Layer2StatisticalProcessing:
         ]
         return [k for k in keys if k]
 
-    def process_record(self, record: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[AnomalyResult]]:
+    def process_record(self, record: dict[str, Any]) -> tuple[dict[str, Any], list[AnomalyResult]]:
         """
         Process a single normalized record through Layer 2.
 
@@ -405,7 +403,7 @@ class Layer2StatisticalProcessing:
                         break  # one threshold hit is enough
                 except Exception:
                     continue
-        
+
         # Enrich record with Layer 2 results
         enriched = record.copy()
         enriched["_layer2_results"] = {
@@ -423,38 +421,38 @@ class Layer2StatisticalProcessing:
             ],
             "requires_llm": any(a.severity in ["high", "critical"] for a in anomalies)
         }
-        
+
         return enriched, anomalies
-    
-    def process_batch(self, records: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+
+    def process_batch(self, records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """
         Process batch of records through Layer 2.
-        
+
         Returns:
             (enriched_records, summary)
         """
         import time
         start = time.time()
-        
-        enriched_records = []
+
+        enriched_records: list[dict[str, Any]] = []
         all_anomalies = []
         critical_count = 0
         high_count = 0
-        
+
         for record in records:
             enriched, anomalies = self.process_record(record)
             enriched_records.append(enriched)
             all_anomalies.extend(anomalies)
-            
+
             for anom in anomalies:
                 if anom.severity == "critical":
                     critical_count += 1
                 elif anom.severity == "high":
                     high_count += 1
-        
+
         elapsed_ms = (time.time() - start) * 1000
-        
-        summary = {
+
+        summary: dict[str, Any] = {
             "total_records": len(records),
             "records_with_anomalies": len([r for r in enriched_records if r["_layer2_results"]["anomaly_detected"]]),
             "total_anomalies": len(all_anomalies),
@@ -463,16 +461,16 @@ class Layer2StatisticalProcessing:
             "processing_time_ms": elapsed_ms,
             "records_requiring_llm": len([r for r in enriched_records if r["_layer2_results"]["requires_llm"]])
         }
-        
+
         return enriched_records, summary
 
 
 # Example usage
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    
+
     layer2 = Layer2StatisticalProcessing()
-    
+
     # Simulate stream of records
     test_records = [
         {
@@ -499,11 +497,11 @@ if __name__ == "__main__":
             "_ingested_at": datetime.now()
         },
     ]
-    
+
     enriched, summary = layer2.process_batch(test_records)
-    print(f"\n=== Layer 2 Processing Summary ===")
+    print("\n=== Layer 2 Processing Summary ===")
     print(json.dumps(summary, indent=2))
-    print(f"\nAnomaly Details:")
+    print("\nAnomaly Details:")
     for i, record in enumerate(enriched):
         if record["_layer2_results"]["anomaly_detected"]:
             print(f"Record {i}: {record['_layer2_results']}")

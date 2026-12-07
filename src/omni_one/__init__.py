@@ -1,35 +1,26 @@
+"""Omni-One: Deterministic-first local intelligence platform.
+
+Combines a four-layer deterministic data-processing pipeline, verifiable
+cryptographic proof chains, ontology modeling, and gated AI synthesis.
 """
-Omni-One Enterprise AI Platform
-A revolutionary enterprise proactive AI platform with multi-modal capabilities,
-ethical AI governance, quantum-inspired optimization, and federated learning.
-"""
+
+from __future__ import annotations
+
+import importlib
+from typing import Any
 
 __version__ = "1.0.0"
 __author__ = "Omni-One Team"
-__description__ = "Enterprise Proactive AI Platform"
+__description__ = "Deterministic-first local intelligence platform"
 
-try:
-    from .server import app  # type: ignore
-except Exception:
-    app = None  # type: ignore
-try:
-    from .core.model_router import ModelRouter  # type: ignore
-except Exception:
-    ModelRouter = None  # type: ignore
-try:
-    from .core.rag_engine import RAGEngine  # type: ignore
-except Exception:
-    RAGEngine = None  # type: ignore
-try:
-    from .core.cache import SemanticCache as CacheManager  # type: ignore
-    from .core.cache import SemanticCache  # type: ignore
-except Exception:
-    CacheManager = None  # type: ignore
-    SemanticCache = None  # type: ignore
-try:
-    from .core.async_tasks import app as TaskManager  # type: ignore
-except Exception:
-    TaskManager = None  # type: ignore
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "app": (".server", "app"),
+    "ModelRouter": (".core.model_router", "ModelRouter"),
+    "RAGEngine": (".core.rag_engine", "RAGEngine"),
+    "CacheManager": (".core.cache", "SemanticCache"),
+    "SemanticCache": (".core.cache", "SemanticCache"),
+    "TaskManager": (".core.async_tasks", "app"),
+}
 
 __all__ = [
     "app",
@@ -37,5 +28,25 @@ __all__ = [
     "RAGEngine",
     "CacheManager",
     "SemanticCache",
-    "TaskManager"
+    "TaskManager",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily resolve top-level package exports (PEP 562)."""
+    if name in _LAZY_EXPORTS:
+        module_name, attr_name = _LAZY_EXPORTS[name]
+        try:
+            module = importlib.import_module(module_name, __name__)
+            value = getattr(module, attr_name)
+        except Exception:
+            value = None
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Include lazy exports in dir(omni_one) for interactive discovery."""
+    return sorted(set(globals()) | set(__all__))
+

@@ -4,24 +4,25 @@ Kept for enterprise labs. All heavy imports are lazy so `pip install -r requirem
 works offline without torch/weaviate/langchain.
 """
 import os
+from typing import Any
 
 
 class RAGEngine:
     """Lazy RAG. Raises helpful error if optional deps missing (seller path never calls this)."""
 
-    def __init__(self):
-        self.client = None
-        self.embedder = None
-        self.text_splitter = None
+    def __init__(self) -> None:
+        self.client: Any = None
+        self.embedder: Any = None
+        self.text_splitter: Any = None
         self.collection_name = "EnterpriseKnowledge"
         self.connected = False
         self._error: str | None = None
 
         try:
             import weaviate  # type: ignore
-            from weaviate.classes.config import Configure  # type: ignore
-            from langchain_community.embeddings import SentenceTransformerEmbeddings  # type: ignore
             from langchain.text_splitter import RecursiveCharacterTextSplitter  # type: ignore
+            from langchain_community.embeddings import SentenceTransformerEmbeddings  # type: ignore
+            from weaviate.classes.config import Configure  # type: ignore
             # Try to connect to Weaviate
             self.client = weaviate.connect_to_local()
             self.connected = True
@@ -71,6 +72,7 @@ class RAGEngine:
                     })
 
             # Add to Weaviate
+            from langchain_community.vectorstores import Weaviate  # type: ignore
             vectorstore = Weaviate(
                 client=self.client,
                 index_name=self.collection_name,
@@ -110,7 +112,7 @@ class RAGEngine:
         try:
             import litellm  # type: ignore
         except ImportError as e:
-            raise RuntimeError(f"litellm not installed (enterprise extra): {e}")
+            raise RuntimeError(f"litellm not installed (enterprise extra): {e}") from e
         litellm.api_key = os.getenv('GOOGLE_API_KEY')  # or set appropriately
 
         prompt = f"Context:\n{context}\n\nQuery: {query}\n\nAnswer based on the context:"

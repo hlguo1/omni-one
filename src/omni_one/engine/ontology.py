@@ -14,13 +14,15 @@ Storage: in-memory dict + optional Parquet backing via Foundry.
 Graph: adjacency dict. Queries are plain Python.
 """
 from __future__ import annotations
-from typing import Dict, Any, List, Optional, Set
-from datetime import datetime
-from dataclasses import dataclass, field
-from pydantic import BaseModel, Field
+
+import contextlib
 import hashlib
 import json
 import threading
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field
 
 
 def _coerce_value(ptype: str, value: Any) -> Any:
@@ -70,7 +72,7 @@ def _coerce_value(ptype: str, value: Any) -> Any:
     except ValueError:
         raise
     except Exception as e:
-        raise ValueError(f"coerce {value!r} to {ptype}: {e}")
+        raise ValueError(f"coerce {value!r} to {ptype}: {e}") from e
     return value
 
 
@@ -78,18 +80,18 @@ class PropertyDef(BaseModel):
     name: str
     type: str = "string"  # string, double, integer, timestamp, boolean
     required: bool = False
-    lineage: Optional[str] = None  # e.g., "foundry://suppliers.csv:column"
+    lineage: str | None = None  # e.g., "foundry://suppliers.csv:column"
 
 class ObjectTypeDef(BaseModel):
     api_name: str  # e.g., "Supplier"
     display_name: str
     primary_key: str
-    properties: List[PropertyDef] = Field(default_factory=list)
+    properties: list[PropertyDef] = Field(default_factory=list)
     icon: str = "cube"
     # Title property for display
-    title_property: Optional[str] = None
+    title_property: str | None = None
     # Governance: default markings for objects of this type
-    default_markings: List[str] = Field(default_factory=lambda: ["internal"])
+    default_markings: list[str] = Field(default_factory=lambda: ["internal"])
 
 class LinkTypeDef(BaseModel):
     api_name: str  # e.g., "SUPPLIES"
@@ -101,18 +103,18 @@ class LinkTypeDef(BaseModel):
 class ObjectInstance(BaseModel):
     object_type: str
     primary_key: str
-    properties: Dict[str, Any] = Field(default_factory=dict)
+    properties: dict[str, Any] = Field(default_factory=dict)
     # Internal ontology edges
-    links: Dict[str, List[str]] = Field(default_factory=dict)  # linkType -> [targetPk ...]
+    links: dict[str, list[str]] = Field(default_factory=dict)  # linkType -> [targetPk ...]
     updated_at: str = Field(default_factory=lambda: datetime.now().isoformat())
-    lineage: Optional[str] = None  # which dataset/build produced it
+    lineage: str | None = None  # which dataset/build produced it
     # Version + markings + validity tracking
     version: int = 1
-    markings: List[str] = Field(default_factory=lambda: ["internal"])
-    valid_from: Optional[str] = None
-    valid_to: Optional[str] = None
+    markings: list[str] = Field(default_factory=lambda: ["internal"])
+    valid_from: str | None = None
+    valid_to: str | None = None
 
-    def title(self, type_def: Optional[ObjectTypeDef] = None) -> str:
+    def title(self, type_def: ObjectTypeDef | None = None) -> str:
         if type_def and type_def.title_property and type_def.title_property in self.properties:
             return str(self.properties[type_def.title_property])
         # Fallback to name/title property if present
@@ -126,12 +128,12 @@ class ActionDef(BaseModel):
     display_name: str
     object_type: str
     # What properties it changes, with checks
-    parameters: List[PropertyDef] = Field(default_factory=list)
+    parameters: list[PropertyDef] = Field(default_factory=list)
     # Simple checks: e.g., {"field": "status", "allowed": ["SHIPPED","DELAYED"]}
-    checks: List[Dict[str, Any]] = Field(default_factory=list)
+    checks: list[dict[str, Any]] = Field(default_factory=list)
     # Approval workflow (propose + approve with review)
     requires_approval: bool = False
-    allowed_approvers: List[str] = Field(default_factory=list)
+    allowed_approvers: list[str] = Field(default_factory=list)
 
 
 class Ontology:
@@ -142,13 +144,13 @@ class Ontology:
     def __init__(self, name: str = "free-ontology"):
         self.name = name
         self._lock = threading.RLock()
-        self.object_types: Dict[str, ObjectTypeDef] = {}
-        self.link_types: Dict[str, LinkTypeDef] = {}
-        self.actions: Dict[str, ActionDef] = {}
-        self.objects: Dict[str, Dict[str, ObjectInstance]] = {}  # type -> pk -> obj
-        self._edits: List[Dict[str, Any]] = []  # Edit log
-        self._history: Dict[str, List[Dict[str, Any]]] = {}  # "Type:pk" -> [snapshots]
-        self._proposals: Dict[str, Dict[str, Any]] = {}  # proposal_id -> {action, pk, params, status}
+        self.object_types: dict[str, ObjectTypeDef] = {}
+        self.link_types: dict[str, LinkTypeDef] = {}
+        self.actions: dict[str, ActionDef] = {}
+        self.objects: dict[str, dict[str, ObjectInstance]] = {}  # type -> pk -> obj
+        self._edits: list[dict[str, Any]] = []  # Edit log
+        self._history: dict[str, list[dict[str, Any]]] = {}  # "Type:pk" -> [snapshots]
+        self._proposals: dict[str, dict[str, Any]] = {}  # proposal_id -> {action, pk, params, status}
         self._proposal_seq = 0
         self.created_at = datetime.now().isoformat()
 
@@ -163,7 +165,7 @@ class Ontology:
         with self._lock:
             self._history.setdefault(key, []).append(snap)
 
-    def history(self, object_type: str, pk: str) -> List[Dict[str, Any]]:
+    def history(self, object_type: str, pk: str) -> list[dict[str, Any]]:
         return list(self._history.get(f"{object_type}:{pk}", []))
 
     # --- DDL ---
@@ -182,11 +184,11 @@ class Ontology:
         self.actions[a.api_name] = a
 
     # --- DML (typed, versioned, cardinality-aware) ---
-    def create_object(self, obj: ObjectInstance, lineage: Optional[str] = None):
+    def create_object(self, obj: ObjectInstance, lineage: str | None = None):
         assert obj.object_type in self.object_types, f"unknown type {obj.object_type}"
         tdef = self.object_types[obj.object_type]
         # Coerce + validate properties against type defs
-        coerced: Dict[str, Any] = {}
+        coerced: dict[str, Any] = {}
         prop_defs = {p.name: p for p in tdef.properties}
         for prop in tdef.properties:
             if prop.required and prop.name not in obj.properties:
@@ -196,7 +198,7 @@ class Ontology:
                 try:
                     coerced[k] = _coerce_value(prop_defs[k].type, v)
                 except ValueError as e:
-                    raise ValueError(f"{obj.object_type}.{k}: {e}")
+                    raise ValueError(f"{obj.object_type}.{k}: {e}") from e
             else:
                 coerced[k] = v  # undeclared props allowed (flexible)
         obj.properties = coerced
@@ -215,7 +217,7 @@ class Ontology:
             self._edits.append({"op": "create", "type": obj.object_type, "pk": obj.primary_key, "at": obj.updated_at, "lineage": obj.lineage})
         self._snapshot(obj, "create")
 
-    def bulk_create(self, objs: List[ObjectInstance], lineage: str):
+    def bulk_create(self, objs: list[ObjectInstance], lineage: str):
         for o in objs:
             self.create_object(o, lineage=lineage)
 
@@ -257,7 +259,7 @@ class Ontology:
             self._edits.append({"op": "link", "from": f"{from_type}:{from_pk}", "link": link_type, "to": to_pk, "at": from_obj.updated_at})
         self._snapshot(from_obj, f"link:{link_type}")
 
-    def _validate_action_params(self, adef: ActionDef, parameters: Dict[str, Any]):
+    def _validate_action_params(self, adef: ActionDef, parameters: dict[str, Any]):
         # Coerce declared params
         pdefs = {p.name: p for p in adef.parameters}
         for k, v in parameters.items():
@@ -265,26 +267,26 @@ class Ontology:
                 try:
                     parameters[k] = _coerce_value(pdefs[k].type, v)
                 except ValueError as e:
-                    raise ValueError(f"Action {adef.api_name} param {k}: {e}")
+                    raise ValueError(f"Action {adef.api_name} param {k}: {e}") from e
         for chk in adef.checks:
-            field = chk.get("field")
+            field_name = chk.get("field")
             allowed = chk.get("allowed")
-            if field and allowed is not None and parameters.get(field) not in allowed:
-                raise ValueError(f"Action {adef.api_name} check failed: {field} must be in {allowed}")
+            if field_name and allowed is not None and parameters.get(field_name) not in allowed:
+                raise ValueError(f"Action {adef.api_name} check failed: {field_name} must be in {allowed}")
             # Range check: {"field": "x", "min": 0, "max": 100}
-            if field and ("min" in chk or "max" in chk) and field in parameters:
+            if field_name and ("min" in chk or "max" in chk) and field_name in parameters:
                 try:
-                    vv = float(parameters[field])
+                    vv = float(parameters[field_name])
                     if "min" in chk and vv < float(chk["min"]):
-                        raise ValueError(f"Action {adef.api_name} check failed: {field} < min {chk['min']}")
+                        raise ValueError(f"Action {adef.api_name} check failed: {field_name} < min {chk['min']}")
                     if "max" in chk and vv > float(chk["max"]):
-                        raise ValueError(f"Action {adef.api_name} check failed: {field} > max {chk['max']}")
+                        raise ValueError(f"Action {adef.api_name} check failed: {field_name} > max {chk['max']}")
                 except ValueError:
                     raise
                 except Exception:
                     pass
 
-    def apply_action(self, action_api: str, pk: str, parameters: Dict[str, Any], actor: str = "system") -> ObjectInstance:
+    def apply_action(self, action_api: str, pk: str, parameters: dict[str, Any], actor: str = "system") -> ObjectInstance:
         assert action_api in self.actions, f"unknown action {action_api}"
         adef = self.actions[action_api]
         if adef.requires_approval:
@@ -304,7 +306,7 @@ class Ontology:
         return obj
 
     # --- Approval workflow (human-in-the-loop) ---
-    def propose_action(self, action_api: str, pk: str, parameters: Dict[str, Any], proposer: str = "user") -> str:
+    def propose_action(self, action_api: str, pk: str, parameters: dict[str, Any], proposer: str = "user") -> str:
         assert action_api in self.actions, f"unknown action {action_api}"
         adef = self.actions[action_api]
         params = dict(parameters)
@@ -364,7 +366,7 @@ class Ontology:
         self._edits.append({"op": "reject", "id": proposal_id, "by": approver})
 
     # --- Queries (free, no Spark) ---
-    def search(self, object_type: str, where: Optional[Dict[str, Any]] = None, allowed_markings: Optional[List[str]] = None) -> List[ObjectInstance]:
+    def search(self, object_type: str, where: dict[str, Any] | None = None, allowed_markings: list[str] | None = None) -> list[ObjectInstance]:
         """where: {"status": "DELAYED"} exact match + operators {"delay_hours": {">": 24}}. Markings-filtered."""
         all_objs = list(self.objects.get(object_type, {}).values())
         if allowed_markings is not None:
@@ -382,19 +384,26 @@ class Ontology:
                     for op, ov in v.items():
                         try:
                             if op == ">":
-                                if not (pv is not None and float(pv) > float(ov)): ok = False
+                                if not (pv is not None and float(pv) > float(ov)):
+                                    ok = False
                             elif op == ">=":
-                                if not (pv is not None and float(pv) >= float(ov)): ok = False
+                                if not (pv is not None and float(pv) >= float(ov)):
+                                    ok = False
                             elif op == "<":
-                                if not (pv is not None and float(pv) < float(ov)): ok = False
+                                if not (pv is not None and float(pv) < float(ov)):
+                                    ok = False
                             elif op == "<=":
-                                if not (pv is not None and float(pv) <= float(ov)): ok = False
+                                if not (pv is not None and float(pv) <= float(ov)):
+                                    ok = False
                             elif op in ("in", "IN"):
-                                if pv not in ov: ok = False
+                                if pv not in ov:
+                                    ok = False
                             elif op in ("contains",):
-                                if str(ov).lower() not in str(pv or "").lower(): ok = False
+                                if str(ov).lower() not in str(pv or "").lower():
+                                    ok = False
                             else:
-                                if pv != ov: ok = False
+                                if pv != ov:
+                                    ok = False
                         except Exception:
                             ok = False
                         if not ok:
@@ -408,7 +417,7 @@ class Ontology:
                 out.append(o)
         return out
 
-    def get(self, object_type: str, pk: str, allowed_markings: Optional[List[str]] = None) -> Optional[ObjectInstance]:
+    def get(self, object_type: str, pk: str, allowed_markings: list[str] | None = None) -> ObjectInstance | None:
         obj = self.objects.get(object_type, {}).get(pk)
         if obj is None or allowed_markings is None:
             return obj
@@ -416,13 +425,13 @@ class Ontology:
             return obj
         return None  # hidden by markings
 
-    def traverse(self, start_type: str, start_pk: str, link_type: str, depth: int = 1) -> List[ObjectInstance]:
+    def traverse(self, start_type: str, start_pk: str, link_type: str, depth: int = 1) -> list[ObjectInstance]:
         """BFS traverse links, like Gotham graph expansion. Free."""
         assert link_type in self.link_types
         lt = self.link_types[link_type]
-        visited: Set[str] = set()
+        visited: set[str] = set()
         frontier = [(start_type, start_pk, 0)]
-        result: List[ObjectInstance] = []
+        result: list[ObjectInstance] = []
         while frontier:
             cur_type, cur_pk, d = frontier.pop(0)
             key = f"{cur_type}:{cur_pk}"
@@ -439,7 +448,7 @@ class Ontology:
                     frontier.append((lt.to_type, tgt_pk, d + 1))
         return result
 
-    def stats(self) -> Dict[str, Any]:
+    def stats(self) -> dict[str, Any]:
         return {
             "ontology": self.name,
             "object_types": list(self.object_types.keys()),
@@ -451,7 +460,7 @@ class Ontology:
             "history_entries": sum(len(v) for v in self._history.values()),
         }
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "object_types": {k: v.model_dump() for k, v in self.object_types.items()},
@@ -490,7 +499,8 @@ class Ontology:
             if _atomic is not None:
                 _atomic(fp, text)
             else:
-                import os as _os, tempfile as _tf
+                import os as _os
+                import tempfile as _tf
                 fd, tmp = _tf.mkstemp(dir=str(p), prefix=name + ".tmp.")
                 try:
                     with _os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -535,7 +545,7 @@ class Ontology:
             store.ontology_save(blob)
             return getattr(store, "backend", "unknown")
         except Exception as e:
-            raise RuntimeError(f"persist_to_store failed: {e}")
+            raise RuntimeError(f"persist_to_store failed: {e}") from e
 
     def load_from_store(self, store=None) -> int:
         """Load objects from LocalStore into this ontology. Returns count."""
@@ -563,19 +573,17 @@ class Ontology:
         return n
 
     @classmethod
-    def load(cls, path) -> "Ontology":
+    def load(cls, path) -> Ontology:
         from pathlib import Path as _P
         p = _P(path)
         meta = json.loads((p / "meta.json").read_text())
         onto = cls(name=meta.get("name", "free-ontology"))
-        for k, v in json.loads((p / "types.json").read_text()).items():
+        for _k, v in json.loads((p / "types.json").read_text()).items():
             onto.define_object_type(ObjectTypeDef(**v))
         if (p / "links.json").exists():
-            for k, v in json.loads((p / "links.json").read_text()).items():
-                try:
+            for _k, v in json.loads((p / "links.json").read_text()).items():
+                with contextlib.suppress(Exception):
                     onto.define_link_type(LinkTypeDef(**v))
-                except Exception:
-                    pass
         if (p / "actions.json").exists():
             for k, v in json.loads((p / "actions.json").read_text()).items():
                 onto.actions[k] = ActionDef(**v)
