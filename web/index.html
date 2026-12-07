@@ -1,666 +1,594 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omni-One v2.1 — Merchant &amp; Developer Start Portal ($0, Offline, Cited)</title>
-  <style>
-    :root {
-      --bg: #f8fafc;
-      --bg-soft: #f1f5f9;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --ink-soft: #475569;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --brand: #4f46e5;
-      --brand-soft: #eef2ff;
-      --emerald: #059669;
-      --emerald-soft: #ecfdf5;
-      --amber: #d97706;
-      --amber-soft: #fffbeb;
-      --slate-code: #0f172a;
-      --code-ink: #e2e8f0;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
-      --radius: 14px;
-      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    [data-theme="dark"] {
-      --bg: #0b1120;
-      --bg-soft: #111827;
-      --card: #151e31;
-      --ink: #f8fafc;
-      --ink-soft: #cbd5e1;
-      --muted: #94a3b8;
-      --border: #243247;
-      --border-strong: #334155;
-      --brand: #818cf8;
-      --brand-soft: rgba(99, 102, 241, 0.16);
-      --emerald: #34d399;
-      --emerald-soft: rgba(16, 185, 129, 0.15);
-      --amber: #fbbf24;
-      --amber-soft: rgba(245, 158, 11, 0.15);
-      --slate-code: #090e1a;
-      --code-ink: #e2e8f0;
-      --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--sans);
-      line-height: 1.55;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: var(--brand); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .wrap {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 1.25rem;
-    }
-    /* Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.75rem 0;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-    }
-    .brand-title {
-      font-size: 1.05rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .brand-sub {
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-    .top-pills {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      flex-wrap: wrap;
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      color: var(--ink-soft);
-    }
-    .pill-ok {
-      background: var(--emerald-soft);
-      border-color: transparent;
-      color: var(--emerald);
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-      padding: 0.52rem 0.95rem;
-      border-radius: 9px;
-      border: 1px solid var(--border-strong);
-      background: var(--card);
-      color: var(--ink);
-      font-family: var(--sans);
-      font-size: 0.86rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
-    }
-    .btn:hover {
-      text-decoration: none;
-      border-color: var(--brand);
-      transform: translateY(-1px);
-    }
-    .btn-primary {
-      background: var(--brand);
-      border-color: var(--brand);
-      color: #ffffff;
-    }
-    .btn-primary:hover {
-      background: #4338ca;
-      border-color: #4338ca;
-      color: #ffffff;
-    }
-    .btn-emerald {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #ffffff;
-    }
-    .btn-emerald:hover {
-      filter: brightness(0.95);
-      color: #ffffff;
-    }
-    /* Hero */
-    .hero {
-      padding: 2.4rem 0 1.4rem;
-    }
-    .hero-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.78rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--brand);
-      background: var(--brand-soft);
-      padding: 0.28rem 0.75rem;
-      border-radius: 999px;
-      margin-bottom: 0.9rem;
-    }
-    .hero h1 {
-      margin: 0;
-      font-size: clamp(1.85rem, 4vw, 2.75rem);
-      font-weight: 900;
-      line-height: 1.12;
-      letter-spacing: -0.03em;
-      max-width: 24ch;
-    }
-    .hero p.lead {
-      margin: 0.85rem 0 1.35rem;
-      max-width: 66ch;
-      font-size: 1.03rem;
-      color: var(--ink-soft);
-    }
-    /* Golden Walk Strip */
-    .walk-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1rem 1.15rem;
-      box-shadow: var(--shadow);
-      margin-bottom: 1.75rem;
-    }
-    .walk-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 0.7rem;
-    }
-    .walk-head strong {
-      font-size: 0.86rem;
-    }
-    .walk-head span {
-      font-size: 0.76rem;
-      color: var(--muted);
-      font-family: var(--mono);
-    }
-    .walk-steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
-      gap: 0.5rem;
-    }
-    .wstep {
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.55rem 0.7rem;
-    }
-    .wstep-lbl {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .wstep-val {
-      display: block;
-      font-size: 1.05rem;
-      font-weight: 800;
-      margin-top: 0.15rem;
-    }
-    .wstep-profit {
-      border-color: var(--brand);
-      background: var(--brand-soft);
-    }
-    .wstep-safe {
-      border-color: var(--emerald);
-      border-width: 2px;
-      background: var(--emerald-soft);
-    }
-    .wstep-safe .wstep-val { color: var(--emerald); }
-    .wstep-neg .wstep-val { color: var(--amber); }
-    /* 3 Doors */
-    .section-title {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.015em;
-      margin: 0 0 0.35rem;
-    }
-    .section-sub {
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin: 0 0 1rem;
-    }
-    .doors {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1.1rem;
-      margin-bottom: 2rem;
-    }
-    .door {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.35rem;
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 1rem;
-      transition: border-color 0.15s ease, transform 0.15s ease;
-    }
-    .door:hover {
-      border-color: var(--brand);
-      transform: translateY(-2px);
-    }
-    .door-badge {
-      display: inline-block;
-      font-size: 0.72rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 0.2rem 0.55rem;
-      border-radius: 6px;
-      margin-bottom: 0.65rem;
-    }
-    .badge-owner { background: var(--emerald-soft); color: var(--emerald); }
-    .badge-cpa { background: var(--brand-soft); color: var(--brand); }
-    .badge-guide { background: var(--amber-soft); color: var(--amber); }
-    .door h2 {
-      margin: 0 0 0.4rem;
-      font-size: 1.22rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .door p {
-      margin: 0 0 0.75rem;
-      font-size: 0.89rem;
-      color: var(--ink-soft);
-    }
-    .door ul {
-      margin: 0;
-      padding-left: 1.1rem;
-      font-size: 0.83rem;
-      color: var(--muted);
-    }
-    .door ul li { margin-bottom: 0.28rem; }
-    .door-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.55rem;
-      padding-top: 0.5rem;
-      border-top: 1px solid var(--border);
-    }
-    /* Copy-paste 1-liners */
-    .cmd-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1rem;
-      margin-bottom: 2rem;
-    }
-    .cmd-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.05rem 1.15rem;
-      box-shadow: var(--shadow);
-    }
-    .cmd-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.45rem;
-    }
-    .cmd-head strong { font-size: 0.9rem; }
-    .cmd-head span { font-size: 0.74rem; color: var(--muted); }
-    .cmd-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      background: var(--slate-code);
-      color: var(--code-ink);
-      border-radius: 9px;
-      padding: 0.65rem 0.8rem;
-      font-family: var(--mono);
-      font-size: 0.8rem;
-      overflow-x: auto;
-    }
-    .cmd-box code {
-      white-space: nowrap;
-    }
-    .copy-btn {
-      flex-shrink: 0;
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 6px;
-      padding: 0.28rem 0.58rem;
-      font-family: var(--sans);
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
-    .cmd-note {
-      margin: 0.5rem 0 0;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-    /* Footer */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 1.4rem 0 2.4rem;
-      color: var(--muted);
-      font-size: 0.82rem;
-    }
-    .foot-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0.75rem;
-      align-items: center;
-    }
-    .foot-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.9rem;
-    }
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 1.25rem;
-      transform: translateX(-50%);
-      background: var(--ink);
-      color: var(--bg);
-      padding: 0.55rem 1.05rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.18s ease;
-      z-index: 99;
-    }
-    .toast.show { opacity: 1; }
-  </style>
+  <title>Omni-One — Verifiable Autonomous Close OS for Modern Commerce</title>
+  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Deterministic omnichannel P&amp;L, Safe-to-Spend Tax Vault, 24-tool MCP v2.1 server, and RFC-6962 SHA-256 Merkle proofs with zero LLM arithmetic.">
+  <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS">
+  <meta property="og:description" content="42,600+ lines of deterministic financial engineering, 1,612 passing tests, 12 autonomous close engines, and offline RFC-6962 cryptographic receipts.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f4ee'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%2396723b' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/showcase.css">
 </head>
 <body>
-  <header class="topbar" role="banner">
-    <div class="wrap topbar-inner">
-      <div class="brand">
-        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <rect width="36" height="36" rx="10" fill="#4f46e5"/>
-          <circle cx="18" cy="18" r="9.5" stroke="#ffffff" stroke-width="2.6"/>
-          <path d="M13.5 18.2l3 3.1 6.2-6.6" stroke="#34d399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- =====================================================================
+       Masthead
+       ===================================================================== -->
+  <header class="masthead" role="banner">
+    <div class="wrap masthead-inner">
+      <a class="brand-mark" href="#top" aria-label="Omni-One home">
+        <svg class="brand-seal" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="34" height="34" rx="7" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2"/>
+          <circle cx="18" cy="18" r="10.5" stroke="var(--emerald)" stroke-width="1.8"/>
+          <path d="M18 7.5V28.5M7.5 18H28.5" stroke="var(--brass)" stroke-width="1" stroke-opacity="0.7"/>
+          <circle cx="18" cy="18" r="3.2" fill="var(--emerald)"/>
         </svg>
-        <div>
-          <div class="brand-title">Omni-One <span style="color:var(--brand)">v2.1</span></div>
-          <div class="brand-sub">Verifiable Daily Close OS · $0 · Offline-First · Zero CDN</div>
-        </div>
-      </div>
-      <div class="top-pills">
-        <span class="pill pill-ok">✓ Zero LLM Math</span>
-        <span class="pill">RFC-6962 VCP Proof</span>
-        <span class="pill">10 Channels</span>
-        <button id="themeBtn" class="btn" type="button" aria-label="Toggle light or dark theme" style="padding:0.32rem 0.65rem;font-size:0.8rem">◐ Theme</button>
+        <span class="brand-wordmark">
+          <span class="brand-name">Omni-One</span>
+          <span class="brand-edition">Edition 2.1 · Apache-2.0</span>
+        </span>
+      </a>
+
+      <nav id="primaryNavLinks" class="nav-links" aria-label="Primary navigation">
+        <a href="#proof-lab">Live Proof</a>
+        <a href="#cash-studio">Safe-to-Spend</a>
+        <a href="#architecture">Codebase Atlas</a>
+        <a href="#mcp-theater">MCP &amp; CLI</a>
+        <a href="#launch-doors">Launch Apps</a>
+      </nav>
+
+      <div class="masthead-actions">
+        <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to Obsidian Vault dark mode">☾</button>
+        <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Open Daily Close →</a>
+        <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
       </div>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero">
-      <div class="hero-eyebrow">Merchant &amp; Developer Start Portal</div>
-      <h1>Close your shop in 5 minutes. Prove every dollar offline.</h1>
-      <p class="lead">
-        Drop messy Shopify, Etsy, Amazon, TikTok, Stripe, DM, or supplier-invoice files — no integrations, no cloud lock-in,
-        $0 default. Get exact <strong>True Profit</strong>, your <strong>Safe-to-Spend Tax Vault</strong>, urgent reorders,
-        copy-paste customer replies, and a cryptographic <strong>SHA-256 Merkle receipt</strong> any CPA or lender can verify with WiFi off.
-      </p>
+  <main id="top">
+    <!-- ===================================================================
+         Chapter I — Editorial Hero Spread
+         =================================================================== -->
+    <section class="hero" aria-labelledby="heroHeadline">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="editorial-index">Edition 2.1 · Verifiable Autonomous Close OS</div>
+          <h1 id="heroHeadline" class="hero-title">
+            Close your shop in five minutes. Prove <em>every dollar</em> offline.
+          </h1>
+          <p class="hero-deck">
+            Drop messy exports from Shopify, Etsy, Amazon, TikTok, Stripe, customer DMs, and supplier invoice photos.
+            Omni-One computes exact True Profit, locks your Safe-to-Spend Tax Vault, and seals a cryptographic
+            SHA-256 Merkle receipt any CPA or lender can verify with Wi-Fi switched off — with zero LLM arithmetic and
+            $0 default cost.
+          </p>
 
-      <div class="walk-card" aria-label="Golden Demo Money Walk">
-        <div class="walk-head">
-          <strong>Live Golden Demo Money Walk (seed 42 · 8 orders · 100% deterministic)</strong>
-          <span>every dollar cites [file:line] · VCP v1 verified</span>
+          <div class="hero-actions">
+            <a id="heroPrimaryCta" class="btn btn-primary" href="./close/index.html?demo=1">Launch Golden Demo →</a>
+            <a id="heroProofCta" class="btn btn-ghost" href="#proof-lab">Tamper-Test Live Proof ↓</a>
+          </div>
+
+          <div class="hero-cli-bar" aria-label="Quick start command">
+            <span class="prompt-sign">$</span>
+            <code id="heroQuickCmd">omni-one onboard</code>
+            <button id="heroCopyCmdBtn" class="copy-mini" type="button" data-copy="omni-one onboard">Copy</button>
+          </div>
         </div>
-        <div class="walk-steps">
-          <div class="wstep"><span class="wstep-lbl">Gross Sales (GMV)</span><span class="wstep-val">$274.00</span></div>
-          <div class="wstep wstep-neg"><span class="wstep-lbl">− Platform Fees</span><span class="wstep-val">−$16.71</span></div>
-          <div class="wstep wstep-neg"><span class="wstep-lbl">− Shipping</span><span class="wstep-val">−$24.00</span></div>
-          <div class="wstep wstep-neg"><span class="wstep-lbl">− Supplier COGS</span><span class="wstep-val">−$64.20</span></div>
-          <div class="wstep wstep-profit"><span class="wstep-lbl">= True Profit (61.7%)</span><span class="wstep-val">$169.09</span></div>
-          <div class="wstep wstep-neg"><span class="wstep-lbl">− Tax Vault (25%)</span><span class="wstep-val">−$42.27</span></div>
-          <div class="wstep wstep-neg"><span class="wstep-lbl">− Urgent Restock</span><span class="wstep-val">−$40.00</span></div>
-          <div class="wstep wstep-safe"><span class="wstep-lbl">= Safe to Spend</span><span class="wstep-val">$86.82</span></div>
+
+        <figure class="hero-plate">
+          <div class="plate-frame">
+            <div class="plate-image-wrap">
+              <img src="./assets/hero-vault.jpg" alt="Sculptural ledger waterfall carved in honed alabaster stone, brushed brass calipers, and deep forest-emerald precision blocks on sunlit linen" width="1200" height="896">
+            </div>
+            <figcaption class="plate-caption">
+              <span><strong>Plate 01</strong> — Deterministic Cash Waterfall</span>
+              <span>seed 42 · 8 orders · [file:line] cited</span>
+            </figcaption>
+          </div>
+
+          <div class="specimen-strip" aria-label="Golden demo financial summary">
+            <div class="specimen-cell">
+              <span class="specimen-k">Gross Sales</span>
+              <span class="specimen-v tabular">$274.00</span>
+              <span class="specimen-note">10-channel unified</span>
+            </div>
+            <div class="specimen-cell">
+              <span class="specimen-k">True Profit</span>
+              <span class="specimen-v tabular">$169.09</span>
+              <span class="specimen-note">61.7% landed margin</span>
+            </div>
+            <div class="specimen-cell">
+              <span class="specimen-k">Safe to Spend</span>
+              <span class="specimen-v tabular">$86.82</span>
+              <span class="specimen-note">after tax &amp; restock</span>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Chapter II — Engineering Craft Ledger (Verified Repo Metrics)
+         =================================================================== -->
+    <section class="craft-ledger" aria-label="Codebase engineering metrics">
+      <div class="wrap ledger-grid">
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">42,633</div>
+          <div class="ledger-label">Lines of Python</div>
+          <div class="ledger-sub">119 typed modules</div>
+        </div>
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">1,612</div>
+          <div class="ledger-label">Tests Passing</div>
+          <div class="ledger-sub">62 suites · 0 net calls</div>
+        </div>
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">12</div>
+          <div class="ledger-label">Close Engines</div>
+          <div class="ledger-sub">25 modular domain packs</div>
+        </div>
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">24</div>
+          <div class="ledger-label">MCP v2.1 Tools</div>
+          <div class="ledger-sub">6 resources · 4 prompts</div>
+        </div>
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">10</div>
+          <div class="ledger-label">Channel Parsers</div>
+          <div class="ledger-sub">Shopify → TikTok → OCR</div>
+        </div>
+        <div class="ledger-stat">
+          <div class="ledger-num tabular">$0.00</div>
+          <div class="ledger-label">Default LLM Spend</div>
+          <div class="ledger-sub">pure deterministic math</div>
         </div>
       </div>
     </section>
 
-    <section aria-labelledby="doorsHeading">
-      <h2 id="doorsHeading" class="section-title">Choose your door</h2>
-      <p class="section-sub">Every app below is 100% self-contained with zero external CDNs — works on localhost, Render, or offline.</p>
-
-      <div class="doors">
-        <!-- Door 1: Daily Close PWA -->
-        <article class="door">
+    <!-- ===================================================================
+         Chapter III — Interactive Live Cryptographic Proof Lab
+         =================================================================== -->
+    <section id="proof-lab" class="chapter chapter-dark" aria-labelledby="proofLabTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
           <div>
-            <span class="door-badge badge-owner">1 · Shop Owners</span>
-            <h2>Daily Close App</h2>
-            <p>
-              Your 5-minute morning ritual. Drop real CSVs, DMs, and invoice photos (zero-retention ephemeral upload)
-              or explore the built-in Golden Demo immediately.
-            </p>
-            <ul>
-              <li><strong>Simple / CFO View</strong> toggle (start with 5 clean tabs, unlock all 9 when needed)</li>
-              <li><strong>Safe-to-Spend Tax &amp; Restock Vault</strong> right inside Today</li>
-              <li>1-click copy-paste customer replies, supplier POs &amp; What-If profit simulator</li>
-              <li>Export <code>close.csv</code>, <code>proof.json</code>, or Selective-Disclosure Certs</li>
-            </ul>
+            <div class="chapter-num">01 · Verifiable Close Protocol (VCP v1)</div>
+            <h2 id="proofLabTitle" class="chapter-title">
+              Try forging one dollar. Watch the math catch you live.
+            </h2>
           </div>
-          <div class="door-actions">
-            <a class="btn btn-emerald" href="./close/index.html">☀ Open Daily Close App</a>
-            <a class="btn" href="./close/index.html?demo=1">▶ Golden Demo</a>
-          </div>
-        </article>
+          <p class="chapter-lead">
+            Below is a real selective-disclosure certificate from Omni-One's golden close, running genuine pure-JS
+            FIPS 180-4 SHA-256 right inside your browser with bit-exact RFC-6962 &amp; RFC-8785 parity against Python
+            <code>core/proof.py</code>. Prove a single metric to a lender or landlord while keeping customer names,
+            DMs, and supplier costs strictly redacted.
+          </p>
+        </header>
 
-        <!-- Door 2: Accountant & Proof Verifier -->
-        <article class="door">
-          <div>
-            <span class="door-badge badge-cpa">2 · CPAs, Lenders &amp; Auditors</span>
-            <h2>Accountant &amp; Proof Verifier</h2>
-            <p>
-              Independently verify full closes (<code>proof.json</code>) or privacy-preserving
-              <code>disclosure_proof.json</code> certificates 100% offline — even over <code>file://</code>.
-            </p>
-            <ul>
-              <li>Web Crypto <code>SHA-256</code> + automatic pure-JS FIPS 180-4 fallback</li>
-              <li>Verify a single KPI (e.g. <code>kpi:true_profit = $169.09</code>) while PII stays redacted</li>
-              <li>Visual P&amp;L walk, 5-marketplace fee benchmark table &amp; 6-step sign-off checklist</li>
-              <li>Print-ready PDF layout with zero cloud upload</li>
-            </ul>
-          </div>
-          <div class="door-actions">
-            <a class="btn btn-primary" href="./accountant/index.html">🔐 Open Verifier PWA</a>
-            <a class="btn" href="./accountant/index.html?demo=1">▶ Load Demo CSV</a>
-          </div>
-        </article>
+        <div class="proof-lab reveal">
+          <div class="proof-panel">
+            <div id="proofClaimTabs" class="claim-tabs" role="tablist" aria-label="Select claim to verify">
+              <button class="claim-tab active" type="button" data-claim="kpi:true_profit">kpi:true_profit</button>
+              <button class="claim-tab" type="button" data-claim="kpi:gmv">kpi:gmv</button>
+              <button class="claim-tab" type="button" data-claim="kpi:margin_pct">kpi:margin_pct</button>
+              <button class="claim-tab" type="button" data-claim="kpi:orders">kpi:orders</button>
+            </div>
 
-        <!-- Door 3: Visual 3-Minute Start Guide -->
-        <article class="door">
-          <div>
-            <span class="door-badge badge-guide">3 · First-Time &amp; AI Builders</span>
-            <h2>Visual 3-Minute Start Guide</h2>
+            <div class="tamper-control">
+              <div class="tamper-label">
+                <label for="proofClaimInput" id="proofMetricLabel">True Profit (kpi:true_profit)</label>
+                <span id="proofLeafIdxLabel" class="mono">Leaf #10 of 42 · Depth 6</span>
+              </div>
+              <div class="tamper-input-row">
+                <input id="proofClaimInput" class="tamper-input tabular" type="number" step="0.01" value="169.09" aria-label="Claimed numeric value to verify">
+              </div>
+              <div class="preset-row">
+                <button id="presetAuthenticBtn" class="preset-btn" type="button">Authentic ($169.09)</button>
+                <button id="presetSmallTamperBtn" class="preset-btn danger" type="button">Tamper +$1</button>
+                <button id="presetLargeTamperBtn" class="preset-btn danger" type="button">Tamper +$50</button>
+              </div>
+            </div>
+
+            <div id="proofVerdictSeal" class="verdict-seal" role="status" aria-live="polite">
+              <div>
+                <div id="proofVerdictTitle" class="verdict-title">VERIFIED — BIT-EXACT RFC-6962 MATCH</div>
+                <div id="proofVerdictSub" class="verdict-sub">Recomputed SHA-256 root matches the sealed close digest across all 6 levels.</div>
+              </div>
+              <span id="proofVerdictBadge" class="verdict-badge">PASS</span>
+            </div>
+
+            <div class="hash-compare">
+              <div>
+                <div class="hash-row-label">
+                  <span>Anchored Close Evidence Root</span>
+                  <span>Sealed in proof.json</span>
+                </div>
+                <div id="proofAnchoredRoot" class="hash-value">f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d</div>
+              </div>
+              <div>
+                <div class="hash-row-label">
+                  <span>Live Recomputed Root (Browser SHA-256)</span>
+                  <span>0x00 Leaf · 0x01 Node</span>
+                </div>
+                <div id="proofComputedRoot" class="hash-value match">f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d</div>
+              </div>
+            </div>
+
+            <div class="redacted-list">
+              <div class="redacted-head">Zero-PII Redacted Fields (Never Shared With Verifier)</div>
+              <div class="redacted-tags">
+                <span class="redacted-tag">customer_names</span>
+                <span class="redacted-tag">customer_dms</span>
+                <span class="redacted-tag">reviews</span>
+                <span class="redacted-tag">supplier_pricing</span>
+                <span class="redacted-tag">order_line_items</span>
+                <span class="redacted-tag">other_claims</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="merkle-visual-wrap">
+            <div class="merkle-head">
+              <h3>Live 6-Level RFC-6962 Merkle Ascent</h3>
+              <span>O(log N) inclusion path · 42 leaves</span>
+            </div>
+            <div id="merkleLadder" class="merkle-ladder" aria-label="Merkle tree hash ascent steps"></div>
+          </div>
+        </div>
+
+        <figure class="merkle-craft-plate reveal">
+          <img src="./assets/merkle-craft.jpg" alt="Precision-machined cryptographic horological seal and faceted emerald crystal prism atop matte basalt inlaid with brass binary tree geometry" width="1376" height="768" loading="lazy">
+          <figcaption class="merkle-craft-copy">
+            <div class="chapter-num" style="margin:0">Plate 02 · Cryptographic Horology</div>
+            <h3>Built to audit without a cloud server.</h3>
             <p>
-              Zero-jargon interactive walkthrough with inline architecture diagrams, a live Safe-to-Spend calculator,
-              marketplace export cheat-sheet, and MCP AI copilot recipes.
+              Most financial dashboards ask you to trust a database hosted on someone else's computer. Omni-One
+              anchors every source CSV byte, every <code>[file:line]</code> claim, and every historical close in a
+              longitudinal hash chain verifiable offline — even on a <code>file://</code> page with Web Crypto absent.
             </p>
-            <ul>
-              <li>Dedicated tabs for <strong>Shop Owner</strong>, <strong>Accountant/Lender</strong> &amp; <strong>Developer/MCP</strong></li>
-              <li>Interactive <strong>Safe-to-Spend &amp; Tax Vault Calculator</strong></li>
-              <li>2-click export instructions for Shopify, Etsy, Amazon, TikTok, Square &amp; Stripe</li>
-              <li>Single-file offline HTML — works via <code>file://</code> anywhere</li>
-            </ul>
-          </div>
-          <div class="door-actions">
-            <a class="btn" href="./guide/index.html" style="border-color:var(--amber);color:var(--amber)">📖 Open 3-Min Visual Guide</a>
-          </div>
-        </article>
+            <div class="merkle-craft-specs">
+              <span>RFC-6962 Domain Prefixing</span>
+              <span>RFC-8785 JCS Parity</span>
+              <span>FIPS 180-4 Pure-JS Fallback</span>
+            </div>
+          </figcaption>
+        </figure>
       </div>
     </section>
 
-    <section aria-labelledby="cliHeading">
-      <h2 id="cliHeading" class="section-title">Copy-paste 1-liners (CLI &amp; AI Copilot)</h2>
-      <p class="section-sub">Install once (`pip install -r requirements-seller.txt &amp;&amp; pip install -e .`), then run completely offline.</p>
+    <!-- ===================================================================
+         Chapter IV — Interactive Safe-to-Spend Cash Studio
+         =================================================================== -->
+    <section id="cash-studio" class="chapter" aria-labelledby="cashStudioTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">02 · Pure-Sidecar Cash Discipline</div>
+            <h2 id="cashStudioTitle" class="chapter-title">
+              Accrual profit lies to founders. Safe-to-Spend doesn't.
+            </h2>
+          </div>
+          <p class="chapter-lead">
+            Seeing profit on a spreadsheet tempts owners to spend money already owed to the IRS or next week's
+            restock purchase order. Our <code>packs/tax_cash_reserve.py</code> sidecar slices landed profit into exact
+            daily transfers without ever touching the core close contract.
+          </p>
+        </header>
 
-      <div class="cmd-grid">
-        <div class="cmd-card">
-          <div class="cmd-head">
-            <strong>1. Guided 60-Second Setup</strong>
-            <span>Shop Owner CLI</span>
+        <div class="studio-grid reveal">
+          <div class="waterfall-stage">
+            <div class="waterfall-top">
+              <h3>Live Gross-to-Safe-to-Spend Waterfall</h3>
+              <button id="resetVaultBtn" class="copy-mini" type="button">Reset Golden Demo</button>
+            </div>
+            <div class="waterfall-svg-wrap">
+              <svg id="waterfallSvg" class="waterfall-svg" viewBox="0 0 640 290" role="img" aria-label="Interactive cash waterfall from Gross Sales to Safe to Spend"></svg>
+            </div>
           </div>
-          <div class="cmd-box">
-            <code id="cmdOnboard">omni-one onboard</code>
-            <button class="copy-btn" type="button" data-copy="omni-one onboard">Copy</button>
+
+          <div class="controls-panel">
+            <div id="directiveBanner" class="directive-banner tight">
+              <div class="directive-kicker">
+                <span>Daily Owner Transfer Directive</span>
+                <span id="directiveStatus">TIGHT</span>
+              </div>
+              <div id="directiveText" class="directive-main">Move $42.27 to Tax Sub-Account today · Safe owner draw: $86.82</div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-row">
+                <label for="sliderGmv">
+                  <span>Weekly Gross Sales (GMV)</span>
+                  <output id="outGmv" class="tabular" for="sliderGmv">$274.00</output>
+                </label>
+                <input id="sliderGmv" type="range" min="100" max="5000" step="1" value="274">
+              </div>
+
+              <div class="slider-row">
+                <label for="sliderIncomeTax">
+                  <span>Income Tax Vault Rate</span>
+                  <output id="outIncomeTax" class="tabular" for="sliderIncomeTax">25%</output>
+                </label>
+                <input id="sliderIncomeTax" type="range" min="0" max="40" step="1" value="25">
+              </div>
+
+              <div class="slider-row">
+                <label for="sliderSalesTax">
+                  <span>Sales Tax Escrow Rate</span>
+                  <output id="outSalesTax" class="tabular" for="sliderSalesTax">0.0%</output>
+                </label>
+                <input id="sliderSalesTax" type="range" min="0" max="12" step="0.5" value="0">
+              </div>
+
+              <div class="slider-row">
+                <label for="sliderRestock">
+                  <span>Urgent Restock PO Reserve</span>
+                  <output id="outRestock" class="tabular" for="sliderRestock">$40.00</output>
+                </label>
+                <input id="sliderRestock" type="range" min="0" max="1500" step="5" value="40">
+              </div>
+            </div>
+
+            <div class="vault-metrics">
+              <div class="vmetric">
+                <div class="vmetric-k">True Profit</div>
+                <div id="metricTrueProfit" class="vmetric-v tabular">$169.09</div>
+              </div>
+              <div class="vmetric">
+                <div class="vmetric-k">Tax Vault Reserve</div>
+                <div id="metricTaxVault" class="vmetric-v tabular warn">$42.27</div>
+              </div>
+              <div class="vmetric">
+                <div class="vmetric-k">Safe to Spend</div>
+                <div id="metricSafeSpend" class="vmetric-v tabular safe">$86.82</div>
+              </div>
+              <div class="vmetric">
+                <div class="vmetric-k">Quarterly IRS Est.</div>
+                <div id="metricQuarterly" class="vmetric-v tabular">$551.02</div>
+              </div>
+            </div>
           </div>
-          <p class="cmd-note">Creates your shop inbox folder, runs your first verified close, and opens <code>morning_brief.html</code>.</p>
         </div>
+      </div>
+    </section>
 
-        <div class="cmd-card">
-          <div class="cmd-head">
-            <strong>2. Connect Claude / Cursor / Windsurf</strong>
-            <span>MCP v2.1 · 24 Tools</span>
+    <!-- ===================================================================
+         Chapter V — Codebase Architecture Atlas
+         =================================================================== -->
+    <section id="architecture" class="chapter chapter-sunken" aria-labelledby="atlasTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">03 · Engineering Craftsmanship</div>
+            <h2 id="atlasTitle" class="chapter-title">
+              Four layers of disciplined, zero-fluff architecture.
+            </h2>
           </div>
-          <div class="cmd-box">
-            <code id="cmdMcp">omni-one mcp install --client claude</code>
-            <button class="copy-btn" type="button" data-copy="omni-one mcp install --client claude">Copy</button>
+          <p class="chapter-lead">
+            Every design choice in <code>src/omni_one/</code> enforces determinism, privacy, and multi-process safety:
+            pure sidecars never break golden KPIs, lock-free atomic JSON eliminates DuckDB contention, and generated
+            Python + TypeScript SDK contracts stay frozen in CI.
+          </p>
+        </header>
+
+        <div class="atlas-layout reveal">
+          <div id="atlasLayerStack" class="layer-stack" role="tablist" aria-label="Architecture layers">
+            <button class="layer-btn active" type="button" role="tab" aria-selected="true" data-layer="ingest">
+              <span class="layer-idx">01</span>
+              <span>
+                <span class="layer-name">Deterministic Ingestion &amp; Parsers</span>
+                <span class="layer-summary">10 channels, fuzzy headers, local Tesseract OCR &amp; [file:line] citations.</span>
+              </span>
+              <span class="layer-count">10 parsers</span>
+            </button>
+
+            <button class="layer-btn" type="button" role="tab" aria-selected="false" data-layer="engines">
+              <span class="layer-idx">02</span>
+              <span>
+                <span class="layer-name">12 Close Engines &amp; Pure Sidecars</span>
+                <span class="layer-summary">Daily P&amp;L, unit economics, Tax Vault, morning_brief.html &amp; Done-list.</span>
+              </span>
+              <span class="layer-count">25 packs</span>
+            </button>
+
+            <button class="layer-btn" type="button" role="tab" aria-selected="false" data-layer="vcp">
+              <span class="layer-idx">03</span>
+              <span>
+                <span class="layer-name">VCP v1 Cryptography &amp; Storage</span>
+                <span class="layer-summary">RFC-6962 Merkle proofs, selective disclosure &amp; lock-free atomic snapshots.</span>
+              </span>
+              <span class="layer-count">RFC-6962</span>
+            </button>
+
+            <button class="layer-btn" type="button" role="tab" aria-selected="false" data-layer="surfaces">
+              <span class="layer-idx">04</span>
+              <span>
+                <span class="layer-name">Zero-Friction Adoption Surfaces</span>
+                <span class="layer-summary">MCP v2.1 server, CLI watcher, FastAPI OpenAPI, Py/TS SDKs &amp; offline PWAs.</span>
+              </span>
+              <span class="layer-count">4 surfaces</span>
+            </button>
           </div>
-          <p class="cmd-note">Add <code>--dry-run</code> to preview first. Also supports <code>--client cursor</code> and <code>--client windsurf</code>.</p>
+
+          <div id="atlasDetailPanel" class="atlas-detail" role="tabpanel" aria-live="polite"></div>
         </div>
+      </div>
+    </section>
 
-        <div class="cmd-card">
-          <div class="cmd-head">
-            <strong>3. Prove Profit Privately</strong>
-            <span>Selective Disclosure</span>
+    <!-- ===================================================================
+         Chapter VI — MCP v2.1 & CLI Command Theater
+         =================================================================== -->
+    <section id="mcp-theater" class="chapter" aria-labelledby="mcpTheaterTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">04 · AI-Native Adoption &amp; CLI Ergonomics</div>
+            <h2 id="mcpTheaterTitle" class="chapter-title">
+              Connect Claude or Cursor in one command. Never let an LLM do math.
+            </h2>
           </div>
-          <div class="cmd-box">
-            <code id="cmdProve">omni-one prove ./close_today --claim kpi:true_profit</code>
-            <button class="copy-btn" type="button" data-copy="omni-one prove ./close_today --claim kpi:true_profit">Copy</button>
+          <p class="chapter-lead">
+            Omni-One's MCP v2.1 server exposes 24 schema-complete tools, 6 live resources and URI templates, and 4
+            grounded prompts over isolated stdio. Your AI copilot reads deterministic verified figures — never
+            hallucinating a single cent.
+          </p>
+        </header>
+
+        <div class="theater-grid reveal">
+          <div class="terminal-frame">
+            <div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="CLI and MCP workflows">
+              <button class="term-tab active" type="button" data-session="onboard">01 · onboard</button>
+              <button class="term-tab" type="button" data-session="mcp">02 · mcp install</button>
+              <button class="term-tab" type="button" data-session="prove">03 · prove</button>
+              <button class="term-tab" type="button" data-session="watch">04 · watch</button>
+            </div>
+            <div class="terminal-body">
+              <div class="term-cmd-bar">
+                <code id="terminalCmdCode">omni-one onboard</code>
+                <button id="terminalCopyBtn" class="term-copy" type="button" data-copy="omni-one onboard">Copy</button>
+              </div>
+              <pre id="terminalOutput" class="term-output"></pre>
+            </div>
           </div>
-          <p class="cmd-note">Exports an O(log N) Merkle cert proving ONLY profit — customer DMs &amp; supplier costs stay hidden.</p>
+
+          <div class="mcp-catalog">
+            <div class="mcp-head">
+              <h3>MCP v2.1 Surface Inventory</h3>
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">24 Tools · 6 URIs · 4 Prompts</span>
+            </div>
+
+            <div id="mcpFilterBar" class="mcp-filters" role="group" aria-label="Filter MCP tools by category">
+              <button class="filter-btn active" type="button" data-filter="all">All (24)</button>
+              <button class="filter-btn" type="button" data-filter="core">Core (6)</button>
+              <button class="filter-btn" type="button" data-filter="proof">Proof (3)</button>
+              <button class="filter-btn" type="button" data-filter="sidecar">Sidecars (3)</button>
+              <button class="filter-btn" type="button" data-filter="domain">Domain (12)</button>
+            </div>
+
+            <div id="mcpToolList" class="tool-list"></div>
+
+            <div class="mcp-uri-block">
+              <div><strong>Live Resources &amp; Templates</strong></div>
+              <div><code>omni://shop/latest</code> · <code>omni://shop/tax-reserve</code></div>
+              <div><code>omni://shop/checklist</code> · <code>omni://vcp/spec</code></div>
+              <div><code>omni://shop/{shop}/history</code> · <code>omni://shop/{shop}/claim/{claim_id}</code></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Chapter VII — Three Doors to Launch
+         =================================================================== -->
+    <section id="launch-doors" class="chapter chapter-sunken" aria-labelledby="launchDoorsTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">05 · Ready to Run</div>
+            <h2 id="launchDoorsTitle" class="chapter-title">
+              Three zero-CDN doors into the same verifiable engine.
+            </h2>
+          </div>
+          <p class="chapter-lead">
+            Every interactive application below runs locally, over Render or Docker, or straight off disk with zero
+            cloud lock-in and zero tracking scripts.
+          </p>
+        </header>
+
+        <div class="doors-grid reveal">
+          <article class="door-col">
+            <div>
+              <div class="door-num">Door 01 · Shop Owners</div>
+              <h3>Daily Close PWA</h3>
+              <p>
+                Your five-minute morning ritual. Drop real CSVs, customer DMs, and supplier invoice photos — or inspect
+                the built-in Golden Demo right now.
+              </p>
+              <ul class="door-points">
+                <li>Simple / CFO View toggle (5 clean tabs or all 9 deep ledgers)</li>
+                <li>Built-in Safe-to-Spend Tax &amp; Restock Vault strip</li>
+                <li>One-click customer reply drafts, supplier POs &amp; What-If simulator</li>
+                <li>Export <code>close.csv</code>, <code>proof.json</code> &amp; selective-disclosure certs</li>
+              </ul>
+            </div>
+            <div class="door-cta-row">
+              <a class="btn btn-primary" href="./close/index.html">Open Daily Close →</a>
+              <a class="btn btn-ghost" href="./close/index.html?demo=1">Golden Demo</a>
+            </div>
+          </article>
+
+          <article class="door-col">
+            <div>
+              <div class="door-num">Door 02 · CPAs &amp; Lenders</div>
+              <h3>Accountant Verifier</h3>
+              <p>
+                Independently verify full closes (<code>proof.json</code>) or zero-PII
+                <code>disclosure_proof.json</code> cards completely offline — even on <code>file://</code>.
+              </p>
+              <ul class="door-points">
+                <li>Web Crypto SHA-256 + automatic pure-JS FIPS 180-4 fallback</li>
+                <li>Verify single metrics like <code>kpi:true_profit = $169.09</code> privately</li>
+                <li>Visual P&amp;L walk, 5-marketplace fee benchmark &amp; 6-step CPA checklist</li>
+                <li>Print-ready audit packet with zero file upload</li>
+              </ul>
+            </div>
+            <div class="door-cta-row">
+              <a class="btn btn-primary" href="./accountant/index.html">Open Verifier →</a>
+              <a class="btn btn-ghost" href="./accountant/index.html?demo=1">Load Demo CSV</a>
+            </div>
+          </article>
+
+          <article class="door-col">
+            <div>
+              <div class="door-num">Door 03 · Onboarding &amp; Builders</div>
+              <h3>Visual 3-Min Guide</h3>
+              <p>
+                Zero-jargon interactive handbook pairing inline architecture diagrams, marketplace export cheat-sheets,
+                and ready-to-paste MCP copilot recipes.
+              </p>
+              <ul class="door-points">
+                <li>Dedicated paths for Shop Owners, CPAs/Lenders &amp; AI Developers</li>
+                <li>2-click CSV export guides for Shopify, Etsy, Amazon, TikTok &amp; Stripe</li>
+                <li>Full 8-page dual-audience wiki in <code>docs/wiki/</code></li>
+                <li>Single-file offline HTML — works anywhere with Wi-Fi off</li>
+              </ul>
+            </div>
+            <div class="door-cta-row">
+              <a class="btn btn-primary" href="./guide/index.html">Open Visual Guide →</a>
+              <a class="btn btn-ghost" href="./seller.html">Classic Seller OS</a>
+            </div>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap foot-row">
-      <div>
-        <strong>Omni-One v2.1</strong> · Apache-2.0 · Zero CDN · Offline-First · Every dollar cites <code>[file:line]</code>.
+  <!-- =====================================================================
+       Colophon Footer
+       ===================================================================== -->
+  <footer class="colophon" role="contentinfo">
+    <div class="wrap colophon-grid">
+      <div class="colophon-brand">
+        <strong>Omni-One v2.1</strong> · Apache-2.0 · 1,612 Tests Passing · Python 3.10–3.12 · Docker · Every dollar cites <code>[file:line]</code>.
       </div>
-      <div class="foot-links">
-        <a href="./close/index.html">Close PWA</a>
+      <nav class="colophon-links" aria-label="Footer links">
+        <a href="./close/index.html">Daily Close PWA</a>
         <a href="./accountant/index.html">Accountant PWA</a>
         <a href="./guide/index.html">Visual Guide</a>
         <a href="./seller.html">Classic Seller OS</a>
         <a href="./assets/close-sample.json">Sample JSON</a>
         <a href="/api/docs">OpenAPI Docs</a>
-      </div>
+      </nav>
     </div>
   </footer>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="showcaseToast" class="toast" role="status" aria-live="polite"></div>
 
-  <script>
-    (function () {
-      "use strict";
-      var root = document.documentElement;
-      try {
-        var saved = localStorage.getItem("omni_portal_theme");
-        if (saved === "dark" || saved === "light") {
-          root.setAttribute("data-theme", saved);
-        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-          root.setAttribute("data-theme", "dark");
-        }
-      } catch (e) { /* ignore */ }
-
-      var tBtn = document.getElementById("themeBtn");
-      if (tBtn) {
-        tBtn.addEventListener("click", function () {
-          var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          root.setAttribute("data-theme", next);
-          try { localStorage.setItem("omni_portal_theme", next); } catch (e) { /* ignore */ }
-        });
-      }
-
-      var toastEl = document.getElementById("toast");
-      var toastTimer = null;
-      function showToast(msg) {
-        if (!toastEl) { return; }
-        toastEl.textContent = msg;
-        toastEl.classList.add("show");
-        if (toastTimer) { clearTimeout(toastTimer); }
-        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
-      }
-
-      function copyCmd(text) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () {
-            showToast("Copied: " + text);
-          }).catch(function () { fallbackCopy(text); });
-        } else {
-          fallbackCopy(text);
-        }
-      }
-      function fallbackCopy(text) {
-        var ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand("copy"); showToast("Copied: " + text); }
-        catch (e) { showToast("Select and copy: " + text); }
-        document.body.removeChild(ta);
-      }
-
-      var btns = document.querySelectorAll("[data-copy]");
-      for (var i = 0; i < btns.length; i++) {
-        (function (btn) {
-          btn.addEventListener("click", function () {
-            copyCmd(btn.getAttribute("data-copy") || "");
-          });
-        })(btns[i]);
-      }
-    })();
-  </script>
+  <script src="./assets/showcase.js"></script>
 </body>
 </html>

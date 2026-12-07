@@ -30,3 +30,22 @@ def test_api_still_responds_with_web_mount():
     client = _client()
     assert client.get("/health").status_code == 200
     assert client.get("/api/v1/openapi-tags").status_code == 200
+
+
+def test_flagship_showcase_and_assets_served():
+    client = _client()
+    showcase = client.get("/index.html")
+    assert showcase.status_code == 200
+    assert "Verifiable Autonomous Close OS" in showcase.text
+    assert "./assets/showcase.css" in showcase.text
+    assert "./assets/showcase.js" in showcase.text
+
+    alias = client.get("/showcase/")
+    assert alias.status_code == 200
+    assert "../index.html" in alias.text
+
+    assert client.get("/assets/showcase.css").status_code == 200
+    assert client.get("/assets/showcase.js").status_code == 200
+    assert client.get("/assets/hero-vault.jpg").status_code == 200
+    assert client.get("/assets/merkle-craft.jpg").status_code == 200
+
