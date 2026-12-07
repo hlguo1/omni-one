@@ -1477,6 +1477,115 @@ def nexus_command(
         typer.echo(render_nexus_terminal(report), nl=False)
 
 
+def payouts_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Reconcile built-in 4-processor demo settlement & bank-deposit dataset",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"batches": [...], "bank_deposits": [...]} or batch list) or CSV',
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """PAYOUTS: exact integer-cent multi-processor settlement & bank-deposit reconciliation ($0)."""
+    from omni_one.packs.payout_reconciler import (
+        make_demo_payout_dataset,
+        reconcile_payouts,
+        render_payouts_markdown,
+        render_payouts_terminal,
+    )
+
+    try:
+        data: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            data = _load_records_file(file, kind="Payouts")
+        elif demo:
+            data = make_demo_payout_dataset(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to reconcile processor payouts."
+            )
+        report = reconcile_payouts(data, shop=shop)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_payouts_markdown(report), nl=False)
+    else:
+        typer.echo(render_payouts_terminal(report), nl=False)
+
+
+def chargebacks_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 350-order Visa VAMP / Mastercard ECP & return-fraud demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help="Path to JSON or CSV file containing order, return, and chargeback events",
+    ),
+    dispute_fee: float = typer.Option(
+        15.0,
+        "--dispute-fee",
+        help="Non-refundable card-network dispute fee per chargeback in USD (>= 0)",
+    ),
+    salt: str = typer.Option(
+        "omni-one-v32",
+        "--salt",
+        help="Salt for salted SHA-256 customer PII pseudonymization",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """CHARGEBACKS: Visa VAMP / Mastercard ECP chargeback & privacy-safe return-fraud shield ($0)."""
+    from omni_one.packs.chargeback_shield import (
+        audit_chargeback_shield,
+        make_demo_chargeback_events,
+        render_chargeback_markdown,
+        render_chargeback_terminal,
+    )
+
+    try:
+        events: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            events = _load_records_file(file, kind="Chargeback events")
+        elif demo:
+            events = make_demo_chargeback_events(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit chargebacks and return fraud."
+            )
+        report = audit_chargeback_shield(
+            events,
+            dispute_fee_usd=dispute_fee,
+            salt=salt,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_chargeback_markdown(report), nl=False)
+    else:
+        typer.echo(render_chargeback_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1499,12 +1608,15 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="cfo")(cfo_command)
     app.command(name="subscriptions")(subscriptions_command)
     app.command(name="nexus")(nexus_command)
+    app.command(name="payouts")(payouts_command)
+    app.command(name="chargebacks")(chargebacks_command)
 
 
 __all__ = [
     "ad_roas_command",
     "audit_packet",
     "cfo_command",
+    "chargebacks_command",
     "cohorts_command",
     "dead_stock_command",
     "diff",
@@ -1515,6 +1627,7 @@ __all__ = [
     "ledger",
     "nexus_command",
     "notify_command",
+    "payouts_command",
     "portfolio_command",
     "pricing_command",
     "prove",

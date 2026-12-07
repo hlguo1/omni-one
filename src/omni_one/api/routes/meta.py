@@ -195,6 +195,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "browser_cfo_studio_v3_1_interactive_workbench",
                 "typescript_sdk_v3_1_subscriptions_and_nexus_parity",
             ],
+            "v3_2_capabilities": [
+                "multi_processor_payout_reconciliation_and_clearing_journal",
+                "visa_vamp_mastercard_ecp_chargeback_and_return_fraud_shield",
+                "browser_ad_poas_stop_loss_reallocator_studio_v3_2",
+                "typescript_sdk_v3_2_payouts_and_chargebacks_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

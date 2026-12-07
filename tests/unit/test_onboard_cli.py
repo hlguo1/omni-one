@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.1.0" in p_insp.stdout
-    assert "42 tools" in p_insp.stdout
-    assert "19 concrete resources" in p_insp.stdout
+    assert "server=3.2.0" in p_insp.stdout
+    assert "44 tools" in p_insp.stdout
+    assert "21 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -608,17 +608,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.1.0" in lines[0]
-    assert "42 tools" in lines[0]
+    assert "3.2.0" in lines[0]
+    assert "44 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.1.0"
-    assert v["mcp_version"] == "3.1.0"
-    assert v["mcp_tools"] == 42
-    assert v["mcp_resources"] == 21
+    assert v["edition"] == "3.2.0"
+    assert v["mcp_version"] == "3.2.0"
+    assert v["mcp_tools"] == 44
+    assert v["mcp_resources"] == 23
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -635,7 +635,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.1.0"
+    assert d["edition"] == "3.2.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -1311,3 +1311,188 @@ def test_cli_nexus_demo_file_registered_flags_markdown_json_and_errors(tmp_path:
     assert _run_cli(["nexus", "--demo", "--approaching", "0"], env).returncode == 1
     assert _run_cli(["nexus", "--demo", "--approaching", "100"], env).returncode == 1
     assert _run_cli(["nexus", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_payouts_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one payouts supports --demo, --file (JSON wrapper & list), --shop, --markdown, --json & error exits."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["payouts", "--demo", "--shop", "CLI Payouts Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE MULTI-PROCESSOR PAYOUT & BANK SETTLEMENT RECONCILER" in p_term.stdout
+    assert "CLI Payouts Shop" in p_term.stdout
+    assert "VERIFIED (0c drift)" in p_term.stdout
+
+    # 2) Demo --json
+    p_json = _run_cli(["payouts", "--demo", "--seed", "42", "--shop", "JSON Payouts Shop", "--json"], env)
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "payouts-1.0"
+    assert obj["shop"] == "JSON Payouts Shop"
+    assert obj["status"] == "DISCREPANCY_FOUND"
+    assert obj["batch_count"] == 5
+    assert obj["deposit_count"] == 5
+    assert obj["total_expected_payout_usd"] == 19595.56
+    assert obj["reconciliation_conservation_verified"] is True
+    assert obj["clearing_journal_balanced"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["payouts", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Multi-Processor Payout & Bank Settlement Reconciler" in p_md.stdout
+    assert "### 5. Balanced CPA Clearing-Account Journal Tie-Out" in p_md.stdout
+
+    # 4) Custom --file (JSON wrapper dict {"batches":..., "bank_deposits":...} and plain list)
+    wrapper_json = tmp_path / "payouts_wrapper.json"
+    wrapper_json.write_text(
+        json.dumps(
+            {
+                "batches": [
+                    {
+                        "payout_id": "PAY-CLI-1",
+                        "processor": "shopify_payments",
+                        "gross_sales_usd": 1200.0,
+                        "processor_fees_usd": 38.4,
+                        "citation": "[payouts.json:1]",
+                    }
+                ],
+                "bank_deposits": [
+                    {
+                        "deposit_id": "DEP-CLI-1",
+                        "payout_id": "PAY-CLI-1",
+                        "processor": "shopify_payments",
+                        "amount_usd": 1161.6,
+                        "citation": "[bank.json:1]",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_wrap = _run_cli(["payouts", "--file", str(wrapper_json), "--json"], env)
+    assert p_wrap.returncode == 0, p_wrap.stderr + p_wrap.stdout
+    wobj = json.loads(p_wrap.stdout)
+    assert wobj["status"] == "RECONCILED"
+    assert wobj["net_variance_cents"] == 0
+    assert wobj["reconciliation_conservation_verified"] is True
+    assert wobj["clearing_journal_balanced"] is True
+
+    list_json = tmp_path / "payouts_list.json"
+    list_json.write_text(
+        json.dumps(
+            [
+                {
+                    "payout_id": "PAY-CLI-2",
+                    "processor": "stripe",
+                    "gross_sales_usd": 500.0,
+                    "processor_fees_usd": 15.0,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    p_list = _run_cli(["payouts", "--file", str(list_json), "--json"], env)
+    assert p_list.returncode == 0, p_list.stderr + p_list.stdout
+    lobj = json.loads(p_list.stdout)
+    assert lobj["status"] == "IN_TRANSIT_ONLY"
+    assert lobj["total_in_transit_usd"] == 485.0
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["payouts", "--no-demo"], env).returncode == 1
+    assert _run_cli(["payouts", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_chargebacks_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one chargebacks supports --demo, --file (JSON & CSV), --dispute-fee, --salt, --shop, --markdown, --json & error exits."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output (zero raw PII)
+    p_term = _run_cli(["chargebacks", "--demo", "--shop", "CLI Shield Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE CHARGEBACK VAMP/ECP & RETURN-FRAUD SHIELD" in p_term.stdout
+    assert "CLI Shield Shop" in p_term.stdout
+    assert "PII REDACTED" in p_term.stdout
+    assert "serial.buyer@example.com" not in p_term.stdout
+
+    # 2) Demo --json with custom --dispute-fee and --salt
+    p_json = _run_cli(
+        [
+            "chargebacks",
+            "--demo",
+            "--dispute-fee",
+            "25.0",
+            "--salt",
+            "cli-custom-salt",
+            "--shop",
+            "JSON Shield Shop",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "chargeback-1.0"
+    assert obj["shop"] == "JSON Shield Shop"
+    assert obj["overall_status"] == "NETWORK_BREACH"
+    assert obj["visa_vamp_status"] == "BREACH"
+    assert obj["mastercard_ecp_status"] == "BREACH"
+    assert obj["dispute_fee_usd"] == 25.0
+    assert obj["loss_conservation_verified"] is True
+    assert obj["pii_redacted"] is True
+    assert "serial.buyer@example.com" not in p_json.stdout
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["chargebacks", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Chargeback VAMP/ECP & Return-Fraud Defense Shield" in p_md.stdout
+    assert "### Evidence-Grounded Representment Queue" in p_md.stdout
+    assert "serial.buyer@example.com" not in p_md.stdout
+
+    # 4) Custom --file (JSON & CSV)
+    cb_json = tmp_path / "chargebacks.json"
+    cb_json.write_text(
+        json.dumps(
+            [
+                {"event_id": "O-1", "event_type": "ORDER", "order_count": 100, "amount_usd": 5000.0, "sku": "SKU-1"},
+                {
+                    "event_id": "CB-1",
+                    "event_type": "CHARGEBACK",
+                    "amount_usd": 80.0,
+                    "sku": "SKU-1",
+                    "customer_email": "cli.secret@private.example",
+                    "reason_code": "product_not_received",
+                    "dispute_status": "OPEN",
+                    "has_delivery_proof": True,
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["chargebacks", "--file", str(cb_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["loss_conservation_verified"] is True
+    assert fobj["pii_redacted"] is True
+    assert fobj["dispute_rate_bps"] == 100
+    assert fobj["mastercard_ecp_status"] == "BREACH"
+    assert "cli.secret@private.example" not in p_file.stdout
+
+    cb_csv = tmp_path / "chargebacks.csv"
+    cb_csv.write_text(
+        "event_id,event_type,order_count,amount_usd,sku,customer_email,reason_code,dispute_status\n"
+        "O-1,ORDER,200,10000.00,SKU-2,,,\n"
+        "CB-1,CHARGEBACK,1,75.00,SKU-2,csv.secret@private.example,fraudulent,OPEN\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["chargebacks", "--file", str(cb_csv), "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["visa_vamp_status"] == "COMPLIANT"
+    assert cobj["pii_redacted"] is True
+    assert "csv.secret@private.example" not in p_csv.stdout
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["chargebacks", "--no-demo"], env).returncode == 1
+    assert _run_cli(["chargebacks", "--demo", "--dispute-fee", "-5"], env).returncode == 1
+    assert _run_cli(["chargebacks", "--file", str(tmp_path / "missing.json")], env).returncode == 1

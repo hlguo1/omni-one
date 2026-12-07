@@ -360,20 +360,20 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.1 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.2 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.1.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.1.0");
+await ok("package.json bumped to 3.2.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.2.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.1.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.1\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.2.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.2\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -430,6 +430,11 @@ const V31_ENDPOINTS = {
   sellerNexus: "/api/v1/seller/nexus",
 };
 
+const V32_ENDPOINTS = {
+  sellerPayouts: "/api/v1/seller/payouts",
+  sellerChargebacks: "/api/v1/seller/chargebacks",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -439,6 +444,7 @@ const ALL_ENDPOINTS = {
   ...V28_ENDPOINTS,
   ...V30_ENDPOINTS,
   ...V31_ENDPOINTS,
+  ...V32_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -461,6 +467,24 @@ await ok("close.ts re-exports ENDPOINTS, SDK_VERSION and all v3.1 types", async 
     "NexusRegistrationItem",
     "NexusAuditReport",
   ]) {
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
+await ok("close.ts re-exports all 10 v3.2 payout reconciliation & chargeback shield types", async () => {
+  for (const sym of [
+    "PayoutReconcileRequest",
+    "PayoutBatchResult",
+    "PayoutExceptionItem",
+    "PayoutProcessorSummary",
+    "PayoutReconcileReport",
+    "ChargebackAuditRequest",
+    "ChargebackRepresentmentItem",
+    "SkuDefectRow",
+    "CustomerRiskRow",
+    "ChargebackShieldReport",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
     assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
   }
 });
@@ -520,6 +544,13 @@ const V31_INTERFACES = [
   "SubscriptionMetricsReport",
   "NexusAuditRequest",
   "NexusAuditReport",
+];
+
+const V32_INTERFACES = [
+  "PayoutReconcileRequest",
+  "PayoutReconcileReport",
+  "ChargebackAuditRequest",
+  "ChargebackShieldReport",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -590,11 +621,25 @@ const V31_SUB_INTERFACES = {
   ],
 };
 
+const V32_SUB_INTERFACES = {
+  PayoutReconcileReport: [
+    "PayoutBatchResult",
+    "PayoutExceptionItem",
+    "PayoutProcessorSummary",
+  ],
+  ChargebackShieldReport: [
+    "ChargebackRepresentmentItem",
+    "SkuDefectRow",
+    "CustomerRiskRow",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
   ...V30_SUB_INTERFACES,
   ...V31_SUB_INTERFACES,
+  ...V32_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -605,6 +650,7 @@ for (const iface of [
   ...V28_INTERFACES,
   ...V30_INTERFACES,
   ...V31_INTERFACES,
+  ...V32_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -661,6 +707,11 @@ const V31_METHODS = [
   "auditNexus",
 ];
 
+const V32_METHODS = [
+  "reconcilePayouts",
+  "auditChargebacks",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -669,6 +720,7 @@ for (const method of [
   ...V28_METHODS,
   ...V30_METHODS,
   ...V31_METHODS,
+  ...V32_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -863,21 +915,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerNexus, body, req);
     }
+    reconcilePayouts(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerPayouts, body, req);
+    }
+    auditChargebacks(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerChargebacks, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.1.0",
+    SDK_VERSION: "3.2.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.1.0" and all 29 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.1.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 29);
+await ok(`runtime SDK_VERSION === "3.2.0" and all 31 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.2.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 31);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -890,8 +950,19 @@ await ok(`runtime SDK_VERSION === "3.1.0" and all 29 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerCfo, "/api/v1/seller/cfo");
   assert.equal(sdk.ENDPOINTS.sellerSubscriptions, "/api/v1/seller/subscriptions");
   assert.equal(sdk.ENDPOINTS.sellerNexus, "/api/v1/seller/nexus");
+  assert.equal(sdk.ENDPOINTS.sellerPayouts, "/api/v1/seller/payouts");
+  assert.equal(sdk.ENDPOINTS.sellerChargebacks, "/api/v1/seller/chargebacks");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes reconcilePayouts() and auditChargebacks()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.reconcilePayouts, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditChargebacks, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
   }
 });
 
@@ -3872,6 +3943,1216 @@ await ok("sidecar roundtrip: auditNexus fails fast on 400 (1 attempt)", async ()
     /400/,
   );
   assert.equal(requests.length, 1, "400 on auditNexus must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 6. v3.2 Parity: reconcilePayouts & auditChargebacks roundtrips + invariants
+// ---------------------------------------------------------------------------
+
+function goldenPayoutReconcilePayload() {
+  return {
+    schema_version: "payouts-1.0",
+    shop: "our shop",
+    status: "DISCREPANCY_FOUND",
+    batch_count: 5,
+    deposit_count: 5,
+    total_order_count: 231,
+    matched_count: 3,
+    short_paid_count: 1,
+    over_paid_count: 0,
+    in_transit_count: 1,
+    unmatched_deposit_count: 1,
+    reserve_holdback_batch_count: 1,
+    total_gross_sales_cents: 2277000,
+    total_gross_sales_usd: 22770.0,
+    total_refunds_cents: 60500,
+    total_refunds_usd: 605.0,
+    total_processor_fees_cents: 136916,
+    total_processor_fees_usd: 1369.16,
+    total_chargebacks_cents: 3500,
+    total_chargebacks_usd: 35.0,
+    total_shipping_labels_cents: 75528,
+    total_shipping_labels_usd: 755.28,
+    total_reserve_held_cents: 62000,
+    total_reserve_held_usd: 620.0,
+    total_reserve_released_cents: 21000,
+    total_reserve_released_usd: 210.0,
+    total_reserve_net_held_cents: 41000,
+    total_reserve_net_held_usd: 410.0,
+    total_expected_payout_cents: 1959556,
+    total_expected_payout_usd: 19595.56,
+    matched_bank_deposited_cents: 1636766,
+    matched_bank_deposited_usd: 16367.66,
+    unmatched_deposits_cents: 18425,
+    unmatched_deposits_usd: 184.25,
+    total_bank_deposited_cents: 1655191,
+    total_bank_deposited_usd: 16551.91,
+    total_in_transit_cents: 318040,
+    total_in_transit_usd: 3180.4,
+    short_paid_cents: 4750,
+    short_paid_usd: 47.5,
+    over_paid_cents: 0,
+    over_paid_usd: 0.0,
+    net_variance_cents: -304365,
+    net_variance_usd: -3043.65,
+    reconciliation_rate_pct: 60.0,
+    effective_fee_rate_pct: 6.01,
+    reconciliation_conservation_verified: true,
+    clearing_journal_balanced: true,
+    batches: [
+      {
+        payout_id: "PAY-SHP-001",
+        processor: "shopify_payments",
+        settlement_date: "2026-11-18",
+        order_count: 68,
+        gross_sales_cents: 642000,
+        gross_sales_usd: 6420.0,
+        refunds_cents: 18500,
+        refunds_usd: 185.0,
+        processor_fees_cents: 20658,
+        processor_fees_usd: 206.58,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 31240,
+        shipping_labels_usd: 312.4,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        has_reserve_holdback: false,
+        expected_payout_cents: 571602,
+        expected_payout_usd: 5716.02,
+        bank_deposited_cents: 571602,
+        bank_deposited_usd: 5716.02,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        variance_cents: 0,
+        variance_usd: 0.0,
+        status: "MATCHED",
+        match_method: "EXACT_PAYOUT_ID",
+        matched_deposit_ids: ["DEP-SHP-001"],
+        matched_deposit_citations: ["[bank:2]"],
+        citation: "[payout:2]",
+      },
+      {
+        payout_id: "PAY-STR-002",
+        processor: "stripe",
+        settlement_date: "2026-11-19",
+        order_count: 44,
+        gross_sales_cents: 489000,
+        gross_sales_usd: 4890.0,
+        refunds_cents: 12000,
+        refunds_usd: 120.0,
+        processor_fees_cents: 15501,
+        processor_fees_usd: 155.01,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 0,
+        shipping_labels_usd: 0.0,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        has_reserve_holdback: false,
+        expected_payout_cents: 461499,
+        expected_payout_usd: 4614.99,
+        bank_deposited_cents: 461499,
+        bank_deposited_usd: 4614.99,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        variance_cents: 0,
+        variance_usd: 0.0,
+        status: "MATCHED",
+        match_method: "PROCESSOR_AMOUNT",
+        matched_deposit_ids: ["DEP-STR-002"],
+        matched_deposit_citations: ["[bank:3]"],
+        citation: "[payout:3]",
+      },
+      {
+        payout_id: "PAY-PPL-003",
+        processor: "paypal",
+        settlement_date: "2026-11-20",
+        order_count: 29,
+        gross_sales_cents: 264000,
+        gross_sales_usd: 2640.0,
+        refunds_cents: 6500,
+        refunds_usd: 65.0,
+        processor_fees_cents: 10635,
+        processor_fees_usd: 106.35,
+        chargebacks_cents: 3500,
+        chargebacks_usd: 35.0,
+        shipping_labels_cents: 0,
+        shipping_labels_usd: 0.0,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        has_reserve_holdback: false,
+        expected_payout_cents: 243365,
+        expected_payout_usd: 2433.65,
+        bank_deposited_cents: 238615,
+        bank_deposited_usd: 2386.15,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        variance_cents: -4750,
+        variance_usd: -47.5,
+        status: "SHORT_PAID",
+        match_method: "EXACT_PAYOUT_ID",
+        matched_deposit_ids: ["DEP-PPL-003"],
+        matched_deposit_citations: ["[bank:4]"],
+        citation: "[payout:4]",
+      },
+      {
+        payout_id: "PAY-SHP-004",
+        processor: "shopify_payments",
+        settlement_date: "2026-11-23",
+        order_count: 38,
+        gross_sales_cents: 358000,
+        gross_sales_usd: 3580.0,
+        refunds_cents: 9000,
+        refunds_usd: 90.0,
+        processor_fees_cents: 11522,
+        processor_fees_usd: 115.22,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 19438,
+        shipping_labels_usd: 194.38,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        has_reserve_holdback: false,
+        expected_payout_cents: 318040,
+        expected_payout_usd: 3180.4,
+        bank_deposited_cents: 0,
+        bank_deposited_usd: 0.0,
+        in_transit_cents: 318040,
+        in_transit_usd: 3180.4,
+        variance_cents: -318040,
+        variance_usd: -3180.4,
+        status: "IN_TRANSIT",
+        match_method: "UNMATCHED",
+        matched_deposit_ids: [],
+        matched_deposit_citations: [],
+        citation: "[payout:5]",
+      },
+      {
+        payout_id: "PAY-AMZ-005",
+        processor: "amazon_seller",
+        settlement_date: "2026-11-21",
+        order_count: 52,
+        gross_sales_cents: 524000,
+        gross_sales_usd: 5240.0,
+        refunds_cents: 14500,
+        refunds_usd: 145.0,
+        processor_fees_cents: 78600,
+        processor_fees_usd: 786.0,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 24850,
+        shipping_labels_usd: 248.5,
+        reserve_held_cents: 62000,
+        reserve_held_usd: 620.0,
+        reserve_released_cents: 21000,
+        reserve_released_usd: 210.0,
+        reserve_net_held_cents: 41000,
+        reserve_net_held_usd: 410.0,
+        has_reserve_holdback: true,
+        expected_payout_cents: 365050,
+        expected_payout_usd: 3650.5,
+        bank_deposited_cents: 365050,
+        bank_deposited_usd: 3650.5,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        variance_cents: 0,
+        variance_usd: 0.0,
+        status: "MATCHED",
+        match_method: "EXACT_PAYOUT_ID",
+        matched_deposit_ids: ["DEP-AMZ-005"],
+        matched_deposit_citations: ["[bank:5]"],
+        citation: "[payout:6]",
+      },
+    ],
+    unmatched_deposits: [
+      {
+        deposit_id: "DEP-UNK-901",
+        payout_id: null,
+        processor: "stripe",
+        deposit_date: "2026-11-22",
+        amount_cents: 18425,
+        amount_usd: 184.25,
+        bank_account: "Mercury Operating ****4410",
+        status: "UNMATCHED_DEPOSIT",
+        citation: "[bank:6]",
+      },
+    ],
+    by_processor: [
+      {
+        processor: "shopify_payments",
+        batch_count: 2,
+        order_count: 106,
+        matched_count: 1,
+        short_paid_count: 0,
+        over_paid_count: 0,
+        in_transit_count: 1,
+        unmatched_deposit_count: 0,
+        gross_sales_cents: 1000000,
+        gross_sales_usd: 10000.0,
+        refunds_cents: 27500,
+        refunds_usd: 275.0,
+        processor_fees_cents: 32180,
+        processor_fees_usd: 321.8,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 50678,
+        shipping_labels_usd: 506.78,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        expected_payout_cents: 889642,
+        expected_payout_usd: 8896.42,
+        bank_deposited_cents: 571602,
+        bank_deposited_usd: 5716.02,
+        in_transit_cents: 318040,
+        in_transit_usd: 3180.4,
+        unmatched_deposits_cents: 0,
+        unmatched_deposits_usd: 0.0,
+        variance_cents: -318040,
+        variance_usd: -3180.4,
+        effective_fee_rate_pct: 3.22,
+      },
+      {
+        processor: "amazon_seller",
+        batch_count: 1,
+        order_count: 52,
+        matched_count: 1,
+        short_paid_count: 0,
+        over_paid_count: 0,
+        in_transit_count: 0,
+        unmatched_deposit_count: 0,
+        gross_sales_cents: 524000,
+        gross_sales_usd: 5240.0,
+        refunds_cents: 14500,
+        refunds_usd: 145.0,
+        processor_fees_cents: 78600,
+        processor_fees_usd: 786.0,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 24850,
+        shipping_labels_usd: 248.5,
+        reserve_held_cents: 62000,
+        reserve_held_usd: 620.0,
+        reserve_released_cents: 21000,
+        reserve_released_usd: 210.0,
+        reserve_net_held_cents: 41000,
+        reserve_net_held_usd: 410.0,
+        expected_payout_cents: 365050,
+        expected_payout_usd: 3650.5,
+        bank_deposited_cents: 365050,
+        bank_deposited_usd: 3650.5,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        unmatched_deposits_cents: 0,
+        unmatched_deposits_usd: 0.0,
+        variance_cents: 0,
+        variance_usd: 0.0,
+        effective_fee_rate_pct: 15.0,
+      },
+      {
+        processor: "stripe",
+        batch_count: 1,
+        order_count: 44,
+        matched_count: 1,
+        short_paid_count: 0,
+        over_paid_count: 0,
+        in_transit_count: 0,
+        unmatched_deposit_count: 1,
+        gross_sales_cents: 489000,
+        gross_sales_usd: 4890.0,
+        refunds_cents: 12000,
+        refunds_usd: 120.0,
+        processor_fees_cents: 15501,
+        processor_fees_usd: 155.01,
+        chargebacks_cents: 0,
+        chargebacks_usd: 0.0,
+        shipping_labels_cents: 0,
+        shipping_labels_usd: 0.0,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        expected_payout_cents: 461499,
+        expected_payout_usd: 4614.99,
+        bank_deposited_cents: 479924,
+        bank_deposited_usd: 4799.24,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        unmatched_deposits_cents: 18425,
+        unmatched_deposits_usd: 184.25,
+        variance_cents: 18425,
+        variance_usd: 184.25,
+        effective_fee_rate_pct: 3.17,
+      },
+      {
+        processor: "paypal",
+        batch_count: 1,
+        order_count: 29,
+        matched_count: 0,
+        short_paid_count: 1,
+        over_paid_count: 0,
+        in_transit_count: 0,
+        unmatched_deposit_count: 0,
+        gross_sales_cents: 264000,
+        gross_sales_usd: 2640.0,
+        refunds_cents: 6500,
+        refunds_usd: 65.0,
+        processor_fees_cents: 10635,
+        processor_fees_usd: 106.35,
+        chargebacks_cents: 3500,
+        chargebacks_usd: 35.0,
+        shipping_labels_cents: 0,
+        shipping_labels_usd: 0.0,
+        reserve_held_cents: 0,
+        reserve_held_usd: 0.0,
+        reserve_released_cents: 0,
+        reserve_released_usd: 0.0,
+        reserve_net_held_cents: 0,
+        reserve_net_held_usd: 0.0,
+        expected_payout_cents: 243365,
+        expected_payout_usd: 2433.65,
+        bank_deposited_cents: 238615,
+        bank_deposited_usd: 2386.15,
+        in_transit_cents: 0,
+        in_transit_usd: 0.0,
+        unmatched_deposits_cents: 0,
+        unmatched_deposits_usd: 0.0,
+        variance_cents: -4750,
+        variance_usd: -47.5,
+        effective_fee_rate_pct: 4.03,
+      },
+    ],
+    exception_queue: [
+      {
+        priority: 1,
+        exception_type: "SHORT_PAID",
+        severity: "CRITICAL",
+        processor: "paypal",
+        reference_id: "PAY-PPL-003",
+        amount_cents: 4750,
+        amount_usd: 47.5,
+        variance_cents: -4750,
+        variance_usd: -47.5,
+        detail: "Expected $2,433.65 vs bank deposit $2,386.15 (-$47.50 short)",
+        action:
+          "Audit paypal settlement PAY-PPL-003 for unrecorded chargebacks, fee holdbacks, or reserve deductions totaling $47.50 and file processor dispute if unsubstantiated",
+        citation: "[payout:4]",
+        citations: ["[payout:4]", "[bank:4]"],
+      },
+      {
+        priority: 2,
+        exception_type: "UNMATCHED_DEPOSIT",
+        severity: "HIGH",
+        processor: "stripe",
+        reference_id: "DEP-UNK-901",
+        amount_cents: 18425,
+        amount_usd: 184.25,
+        variance_cents: 18425,
+        variance_usd: 184.25,
+        detail:
+          "Orphaned bank deposit $184.25 in Mercury Operating ****4410 (2026-11-22) with no matching settlement batch",
+        action:
+          "Trace Mercury Operating ****4410 remittance descriptor for DEP-UNK-901 ($184.25), import missing stripe settlement batch, or reclassify out of 1090 Suspense",
+        citation: "[bank:6]",
+        citations: ["[bank:6]"],
+      },
+      {
+        priority: 3,
+        exception_type: "IN_TRANSIT",
+        severity: "MEDIUM",
+        processor: "shopify_payments",
+        reference_id: "PAY-SHP-004",
+        amount_cents: 318040,
+        amount_usd: 3180.4,
+        variance_cents: -318040,
+        variance_usd: -3180.4,
+        detail: "Settlement PAY-SHP-004 (2026-11-23) for $3,180.40 has no matching bank deposit yet",
+        action:
+          "Monitor operating bank feed for $3,180.40 shopify_payments ACH/wire clearing within 1-3 business days; escalate if aged > 5 business days",
+        citation: "[payout:5]",
+        citations: ["[payout:5]"],
+      },
+      {
+        priority: 4,
+        exception_type: "RESERVE_HELD",
+        severity: "LOW",
+        processor: "amazon_seller",
+        reference_id: "PAY-AMZ-005",
+        amount_cents: 41000,
+        amount_usd: 410.0,
+        variance_cents: 0,
+        variance_usd: 0.0,
+        detail: "Rolling reserve held $620.00 less released $210.00 = $410.00 net cash retained",
+        action:
+          "Track amazon_seller rolling reserve schedule for $410.00 net held on PAY-AMZ-005 and verify release credits on future statements",
+        citation: "[payout:6]",
+        citations: ["[payout:6]"],
+      },
+    ],
+    clearing_journal: {
+      balanced: true,
+      debits_cents: 2316425,
+      credits_cents: 2316425,
+      debits_usd: 23164.25,
+      credits_usd: 23164.25,
+      total_debits_cents: 2316425,
+      total_credits_cents: 2316425,
+      total_debits_usd: 23164.25,
+      total_credits_usd: 23164.25,
+      imbalance_cents: 0,
+      entry_count: 10,
+      entries: [
+        {
+          account_code: "1000",
+          account_name: "Assets:OperatingCash",
+          account_type: "Asset",
+          debit_cents: 1655191,
+          credit_cents: 0,
+          debit_usd: 16551.91,
+          credit_usd: 0.0,
+          memo: "Bank settlement deposits received in operating account",
+          citation: "[bank:deposits]",
+        },
+        {
+          account_code: "1050",
+          account_name: "Assets:InTransitClearingReceivable",
+          account_type: "Asset",
+          debit_cents: 318040,
+          credit_cents: 0,
+          debit_usd: 3180.4,
+          credit_usd: 0.0,
+          memo: "Settled processor payouts in transit awaiting bank clearing",
+          citation: "[payout:in_transit]",
+        },
+        {
+          account_code: "1060",
+          account_name: "Assets:ProcessorRollingReserve",
+          account_type: "Asset",
+          debit_cents: 62000,
+          credit_cents: 0,
+          debit_usd: 620.0,
+          credit_usd: 0.0,
+          memo: "Rolling reserve held by payment processors",
+          citation: "[payout:reserve_held]",
+        },
+        {
+          account_code: "1060",
+          account_name: "Assets:ProcessorRollingReserve",
+          account_type: "Asset",
+          debit_cents: 0,
+          credit_cents: 21000,
+          debit_usd: 0.0,
+          credit_usd: 210.0,
+          memo: "Prior processor rolling reserve released into settlement",
+          citation: "[payout:reserve_released]",
+        },
+        {
+          account_code: "5110",
+          account_name: "Expenses:PaymentProcessingFees",
+          account_type: "Expense",
+          debit_cents: 136916,
+          credit_cents: 0,
+          debit_usd: 1369.16,
+          credit_usd: 0.0,
+          memo: "Payment processor transaction and referral fees",
+          citation: "[payout:fees]",
+        },
+        {
+          account_code: "4100",
+          account_name: "ContraIncome:RefundsAndChargebacks",
+          account_type: "ContraIncome",
+          debit_cents: 64000,
+          credit_cents: 0,
+          debit_usd: 640.0,
+          credit_usd: 0.0,
+          memo: "Customer refunds and payment chargebacks deducted at settlement",
+          citation: "[payout:refunds_chargebacks]",
+        },
+        {
+          account_code: "5120",
+          account_name: "Expenses:ShippingLabels",
+          account_type: "Expense",
+          debit_cents: 75528,
+          credit_cents: 0,
+          debit_usd: 755.28,
+          credit_usd: 0.0,
+          memo: "Outbound shipping labels deducted from processor settlements",
+          citation: "[payout:shipping_labels]",
+        },
+        {
+          account_code: "1090",
+          account_name: "Assets:PayoutDiscrepancySuspense",
+          account_type: "Asset",
+          debit_cents: 4750,
+          credit_cents: 0,
+          debit_usd: 47.5,
+          credit_usd: 0.0,
+          memo: "Short-paid settlement variance receivable awaiting processor dispute",
+          citation: "[reconcile:short_paid]",
+        },
+        {
+          account_code: "1090",
+          account_name: "Assets:PayoutDiscrepancySuspense",
+          account_type: "Asset",
+          debit_cents: 0,
+          credit_cents: 18425,
+          debit_usd: 0.0,
+          credit_usd: 184.25,
+          memo: "Unmatched bank deposits held in suspense pending batch identification",
+          citation: "[bank:unmatched]",
+        },
+        {
+          account_code: "4000",
+          account_name: "Income:GrossMerchandiseSales",
+          account_type: "Income",
+          debit_cents: 0,
+          credit_cents: 2277000,
+          debit_usd: 0.0,
+          credit_usd: 22770.0,
+          memo: "Gross merchandise sales across settled payment processor batches",
+          citation: "[payout:gross_sales]",
+        },
+      ],
+    },
+    summary:
+      "our shop (DISCREPANCY_FOUND): 3/5 batches matched | Gross $22,770.00 | Expected $19,595.56 | Bank $16,551.91 | Net Variance -$3,043.65 (Short $47.50, Over $0.00, In-Transit $3,180.40, Unmatched $184.25, Net Reserve $410.00)",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+function goldenChargebackBreachPayload() {
+  return {
+    schema_version: "chargeback-1.0",
+    shop: "our shop",
+    overall_status: "NETWORK_BREACH",
+    visa_vamp_status: "BREACH",
+    mastercard_ecp_status: "BREACH",
+    network_thresholds: {
+      visa_early_warning_bps: 65,
+      visa_vamp_breach_bps: 90,
+      mastercard_ecp_breach_bps: 100,
+      excessive_breach_bps: 180,
+    },
+    total_orders: 350,
+    gross_sales_cents: 3611000,
+    gross_sales_usd: 36110.0,
+    return_count: 9,
+    return_amount_cents: 96500,
+    return_amount_usd: 965.0,
+    return_rate_bps: 257,
+    return_rate_pct: 2.57,
+    chargeback_count: 4,
+    open_chargeback_count: 3,
+    won_chargeback_count: 0,
+    lost_chargeback_count: 1,
+    dispute_fee_cents: 1500,
+    dispute_fee_usd: 15.0,
+    chargeback_principal_cents: 55900,
+    chargeback_principal_usd: 559.0,
+    chargeback_fee_cents: 6000,
+    chargeback_fee_usd: 60.0,
+    total_chargeback_loss_cents: 61900,
+    total_chargeback_loss_usd: 619.0,
+    total_combined_loss_cents: 158400,
+    total_combined_loss_usd: 1584.0,
+    loss_conservation_verified: true,
+    recoverable_open_cents: 54000,
+    recoverable_open_usd: 540.0,
+    dispute_rate_bps: 114,
+    dispute_rate_pct: 1.14,
+    disputes_until_visa_breach: 0,
+    disputes_until_mastercard_breach: 0,
+    flagged_customer_count: 1,
+    flagged_customers: [
+      {
+        customer_hash: "cust_8dcb96ac487d",
+        order_count: 5,
+        gross_sales_cents: 58900,
+        gross_sales_usd: 589.0,
+        return_count: 4,
+        return_amount_cents: 46100,
+        return_amount_usd: 461.0,
+        return_rate_pct: 80.0,
+        chargeback_count: 0,
+        chargeback_principal_cents: 0,
+        chargeback_principal_usd: 0.0,
+        chargeback_fee_cents: 0,
+        chargeback_fee_usd: 0.0,
+        total_loss_cents: 46100,
+        total_loss_usd: 461.0,
+        risk_level: "HIGH",
+        risk_flags: ["SERIAL_RETURNER", "HIGH_RETURN_RATE"],
+        recommended_action:
+          "Restrict instant/returnless refunds, require warehouse inspection, and switch to store credit",
+        citations: ["[orders:25]", "[orders:26]", "[orders:27]", "[orders:28]"],
+      },
+    ],
+    defect_alert_sku_count: 1,
+    sku_defect_radar: [
+      {
+        sku: "SKU-CERAMIC-LAMP",
+        status: "DEFECT_ALERT",
+        order_count: 30,
+        gross_sales_cents: 282000,
+        gross_sales_usd: 2820.0,
+        return_count: 6,
+        return_amount_cents: 56400,
+        return_amount_usd: 564.0,
+        return_rate_pct: 20.0,
+        chargeback_count: 1,
+        chargeback_principal_cents: 9400,
+        chargeback_principal_usd: 94.0,
+        chargeback_fee_cents: 1500,
+        chargeback_fee_usd: 15.0,
+        total_chargeback_loss_cents: 10900,
+        total_chargeback_loss_usd: 109.0,
+        combined_loss_cents: 67300,
+        combined_loss_usd: 673.0,
+        top_reason_code: "defective",
+        recommended_action:
+          "URGENT: Pause ad spend, audit supplier QC batch, and inspect protective packaging",
+        citations: [
+          "[disputes:3]",
+          "[orders:26]",
+          "[orders:27]",
+          "[orders:30]",
+          "[orders:31]",
+          "[orders:32]",
+          "[orders:33]",
+        ],
+      },
+      {
+        sku: "SKU-LINEN-THROW",
+        status: "WATCH",
+        order_count: 124,
+        gross_sales_cents: 1600000,
+        gross_sales_usd: 16000.0,
+        return_count: 2,
+        return_amount_cents: 25600,
+        return_amount_usd: 256.0,
+        return_rate_pct: 1.61,
+        chargeback_count: 1,
+        chargeback_principal_cents: 25600,
+        chargeback_principal_usd: 256.0,
+        chargeback_fee_cents: 1500,
+        chargeback_fee_usd: 15.0,
+        total_chargeback_loss_cents: 27100,
+        total_chargeback_loss_usd: 271.0,
+        combined_loss_cents: 52700,
+        combined_loss_usd: 527.0,
+        top_reason_code: "sizing_fit",
+        recommended_action:
+          "Monitor return/dispute trend and verify PDP expectations and carrier scan rates",
+        citations: ["[disputes:1]", "[orders:25]", "[orders:29]"],
+      },
+      {
+        sku: "SKU-TRAVEL-TOTE",
+        status: "WATCH",
+        order_count: 66,
+        gross_sales_cents: 957000,
+        gross_sales_usd: 9570.0,
+        return_count: 1,
+        return_amount_cents: 14500,
+        return_amount_usd: 145.0,
+        return_rate_pct: 1.52,
+        chargeback_count: 1,
+        chargeback_principal_cents: 14500,
+        chargeback_principal_usd: 145.0,
+        chargeback_fee_cents: 1500,
+        chargeback_fee_usd: 15.0,
+        total_chargeback_loss_cents: 16000,
+        total_chargeback_loss_usd: 160.0,
+        combined_loss_cents: 30500,
+        combined_loss_usd: 305.0,
+        top_reason_code: "product_not_received",
+        recommended_action:
+          "Monitor return/dispute trend and verify PDP expectations and carrier scan rates",
+        citations: ["[disputes:2]", "[orders:28]"],
+      },
+      {
+        sku: "SKU-ESPRESSO-SUB",
+        status: "WATCH",
+        order_count: 80,
+        gross_sales_cents: 512000,
+        gross_sales_usd: 5120.0,
+        return_count: 0,
+        return_amount_cents: 0,
+        return_amount_usd: 0.0,
+        return_rate_pct: 0.0,
+        chargeback_count: 1,
+        chargeback_principal_cents: 6400,
+        chargeback_principal_usd: 64.0,
+        chargeback_fee_cents: 1500,
+        chargeback_fee_usd: 15.0,
+        total_chargeback_loss_cents: 7900,
+        total_chargeback_loss_usd: 79.0,
+        combined_loss_cents: 7900,
+        combined_loss_usd: 79.0,
+        top_reason_code: "subscription_canceled",
+        recommended_action:
+          "Monitor return/dispute trend and verify PDP expectations and carrier scan rates",
+        citations: ["[disputes:4]"],
+      },
+      {
+        sku: "SKU-GLASS-CARAFE",
+        status: "HEALTHY",
+        order_count: 50,
+        gross_sales_cents: 260000,
+        gross_sales_usd: 2600.0,
+        return_count: 0,
+        return_amount_cents: 0,
+        return_amount_usd: 0.0,
+        return_rate_pct: 0.0,
+        chargeback_count: 0,
+        chargeback_principal_cents: 0,
+        chargeback_principal_usd: 0.0,
+        chargeback_fee_cents: 0,
+        chargeback_fee_usd: 0.0,
+        total_chargeback_loss_cents: 0,
+        total_chargeback_loss_usd: 0.0,
+        combined_loss_cents: 0,
+        combined_loss_usd: 0.0,
+        top_reason_code: "",
+        recommended_action: "Maintain standard QA and carrier tracking monitoring",
+        citations: [],
+      },
+    ],
+    representment_queue: [
+      {
+        event_id: "CB-3001",
+        customer_hash: "cust_e3ebf3fba8d0",
+        sku: "SKU-LINEN-THROW",
+        reason_code: "fraudulent",
+        dispute_status: "OPEN",
+        principal_cents: 25600,
+        principal_usd: 256.0,
+        fee_cents: 1500,
+        fee_usd: 15.0,
+        recoverable_cents: 27100,
+        recoverable_usd: 271.0,
+        has_avs_match: true,
+        has_delivery_proof: true,
+        win_probability_tier: "HIGH",
+        evidence_checklist: [
+          "AVS/CVV match confirmation log (VERIFIED)",
+          "Carrier signed POD & GPS delivery scan (VERIFIED)",
+          "Device fingerprint, IP geolocation & customer account login history (Visa CE 3.0)",
+          "Prior undisputed transaction history for matching pseudonymized buyer account",
+        ],
+        citation: "[disputes:1]",
+      },
+      {
+        event_id: "CB-3002",
+        customer_hash: "cust_6774ff518ff0",
+        sku: "SKU-TRAVEL-TOTE",
+        reason_code: "product_not_received",
+        dispute_status: "OPEN",
+        principal_cents: 14500,
+        principal_usd: 145.0,
+        fee_cents: 1500,
+        fee_usd: 15.0,
+        recoverable_cents: 16000,
+        recoverable_usd: 160.0,
+        has_avs_match: true,
+        has_delivery_proof: true,
+        win_probability_tier: "HIGH",
+        evidence_checklist: [
+          "Carrier signed POD with matching delivery address & timestamp (VERIFIED)",
+          "Full carrier tracking scan log from warehouse handoff through final delivery",
+          "AVS/CVV match and billing-to-shipping address alignment (VERIFIED)",
+          "Order confirmation & shipment notification delivery timestamps",
+        ],
+        citation: "[disputes:2]",
+      },
+      {
+        event_id: "CB-3003",
+        customer_hash: "cust_e37d56aa99c9",
+        sku: "SKU-CERAMIC-LAMP",
+        reason_code: "product_unacceptable",
+        dispute_status: "OPEN",
+        principal_cents: 9400,
+        principal_usd: 94.0,
+        fee_cents: 1500,
+        fee_usd: 15.0,
+        recoverable_cents: 10900,
+        recoverable_usd: 109.0,
+        has_avs_match: true,
+        has_delivery_proof: true,
+        win_probability_tier: "MEDIUM",
+        evidence_checklist: [
+          "Published return policy & checkout acknowledgment screenshot",
+          "Product listing description, SKU photography & pre-shipment QC inspection log",
+          "Carrier signed POD confirming intact on-time delivery (VERIFIED)",
+          "Customer support transcript showing no return request or proactive remedy offered",
+        ],
+        citation: "[disputes:3]",
+      },
+    ],
+    reason_code_breakdown: [
+      {
+        reason_code: "defective",
+        return_count: 6,
+        return_amount_cents: 56400,
+        return_amount_usd: 564.0,
+        chargeback_count: 0,
+        chargeback_loss_cents: 0,
+        chargeback_loss_usd: 0.0,
+        combined_loss_cents: 56400,
+        combined_loss_usd: 564.0,
+      },
+      {
+        reason_code: "sizing_fit",
+        return_count: 3,
+        return_amount_cents: 40100,
+        return_amount_usd: 401.0,
+        chargeback_count: 0,
+        chargeback_loss_cents: 0,
+        chargeback_loss_usd: 0.0,
+        combined_loss_cents: 40100,
+        combined_loss_usd: 401.0,
+      },
+      {
+        reason_code: "fraudulent",
+        return_count: 0,
+        return_amount_cents: 0,
+        return_amount_usd: 0.0,
+        chargeback_count: 1,
+        chargeback_loss_cents: 27100,
+        chargeback_loss_usd: 271.0,
+        combined_loss_cents: 27100,
+        combined_loss_usd: 271.0,
+      },
+      {
+        reason_code: "product_not_received",
+        return_count: 0,
+        return_amount_cents: 0,
+        return_amount_usd: 0.0,
+        chargeback_count: 1,
+        chargeback_loss_cents: 16000,
+        chargeback_loss_usd: 160.0,
+        combined_loss_cents: 16000,
+        combined_loss_usd: 160.0,
+      },
+      {
+        reason_code: "product_unacceptable",
+        return_count: 0,
+        return_amount_cents: 0,
+        return_amount_usd: 0.0,
+        chargeback_count: 1,
+        chargeback_loss_cents: 10900,
+        chargeback_loss_usd: 109.0,
+        combined_loss_cents: 10900,
+        combined_loss_usd: 109.0,
+      },
+      {
+        reason_code: "subscription_canceled",
+        return_count: 0,
+        return_amount_cents: 0,
+        return_amount_usd: 0.0,
+        chargeback_count: 1,
+        chargeback_loss_cents: 7900,
+        chargeback_loss_usd: 79.0,
+        combined_loss_cents: 7900,
+        combined_loss_usd: 79.0,
+      },
+    ],
+    summary:
+      "our shop [NETWORK_BREACH]: 4 disputes across 350 orders (114 bps / 1.14%) | Visa VAMP BREACH (headroom 0), Mastercard ECP BREACH (headroom 0) | Combined loss $1,584.00 ($540.00 recoverable across 3 open disputes) | 1 serial returner(s), 1 defect SKU(s).",
+    pii_redacted: true,
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+await ok("sidecar roundtrip: reconcilePayouts default arg sends { demo: true } to POST /api/v1/seller/payouts", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenPayoutReconcilePayload()));
+  const res = await client.reconcilePayouts();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/payouts");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "payouts-1.0");
+  assert.equal(res.reconciliation_conservation_verified, true);
+  assert.equal(res.clearing_journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: reconcilePayouts enforces exact integer-cent penny conservation & transport option isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenPayoutReconcilePayload()));
+  const res = await client.reconcilePayouts({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    timeoutMs: 9000,
+    apiKey: "payouts-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/payouts");
+  assert.equal(requests[0].headers["X-API-Key"], "payouts-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into payouts JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into payouts JSON body");
+  assert.equal(requests[0].body.seed, 42);
+  assert.equal(requests[0].body.shop, "our shop");
+
+  // Per-batch settlement waterfall conservation (payouts-1.0 exact integer cents)
+  for (const b of res.batches) {
+    const calcExpected =
+      b.gross_sales_cents -
+      b.refunds_cents -
+      b.processor_fees_cents -
+      b.chargebacks_cents -
+      b.shipping_labels_cents -
+      b.reserve_held_cents +
+      b.reserve_released_cents;
+    assert.equal(calcExpected, b.expected_payout_cents, `batch ${b.payout_id} expected_payout_cents drift`);
+    assert.equal(b.expected_payout_usd, b.expected_payout_cents / 100);
+    assert.equal(b.bank_deposited_cents - b.expected_payout_cents, b.variance_cents);
+  }
+
+  // Exact 4 conservation identities asserted by payout_reconciler.py (0c tolerance)
+  assert.equal(res.reconciliation_conservation_verified, true);
+  const sumBatchExpected = res.batches.reduce((acc, b) => acc + b.expected_payout_cents, 0);
+  const sumBatchDeposited = res.batches.reduce((acc, b) => acc + b.bank_deposited_cents, 0);
+  const sumBatchVariance = res.batches.reduce((acc, b) => acc + b.variance_cents, 0);
+  assert.equal(sumBatchExpected, res.total_expected_payout_cents);
+  assert.equal(sumBatchDeposited + res.unmatched_deposits_cents, res.total_bank_deposited_cents);
+  assert.equal(res.total_bank_deposited_cents - res.total_expected_payout_cents, res.net_variance_cents);
+  assert.equal(sumBatchVariance + res.unmatched_deposits_cents, res.net_variance_cents);
+
+  // Per-processor rollup conservation
+  const sumProcExpected = res.by_processor.reduce((acc, p) => acc + p.expected_payout_cents, 0);
+  const sumProcBank = res.by_processor.reduce((acc, p) => acc + p.bank_deposited_cents, 0);
+  assert.equal(sumProcExpected, res.total_expected_payout_cents);
+  assert.equal(sumProcBank, res.total_bank_deposited_cents);
+
+  // Verbatim citations preserved
+  assert.equal(res.batches[0].citation, "[payout:2]");
+  assert.deepEqual(res.batches[0].matched_deposit_citations, ["[bank:2]"]);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: reconcilePayouts clearing-account journal tie-out invariant (debits === credits)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenPayoutReconcilePayload()));
+  const res = await client.reconcilePayouts({ demo: true });
+  const j = res.clearing_journal;
+  assert.equal(res.clearing_journal_balanced, true);
+  assert.equal(j.balanced, true);
+  assert.equal(j.imbalance_cents, 0);
+  assert.equal(j.debits_cents, j.credits_cents);
+  assert.equal(j.total_debits_cents, j.total_credits_cents);
+  assert.equal(j.debits_usd, j.credits_usd);
+  assert.equal(j.debits_usd, j.debits_cents / 100);
+  const sumDebits = j.entries.reduce((acc, e) => acc + (e.debit_cents ?? 0), 0);
+  const sumCredits = j.entries.reduce((acc, e) => acc + (e.credit_cents ?? 0), 0);
+  assert.equal(sumDebits, j.debits_cents);
+  assert.equal(sumCredits, j.credits_cents);
+  assert.equal(j.entries.length, j.entry_count);
+  assert.ok(j.entries.every((e) => typeof e.citation === "string" && e.citation.startsWith("[")));
+});
+
+await ok("sidecar roundtrip: reconcilePayouts prioritizes exception_queue (SHORT_PAID -> UNMATCHED_DEPOSIT -> IN_TRANSIT -> RESERVE_HELD) with verbatim citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenPayoutReconcilePayload()));
+  const res = await client.reconcilePayouts({ demo: true });
+  assert.equal(res.status, "DISCREPANCY_FOUND");
+  assert.equal(res.exception_queue.length, 4);
+  assert.deepEqual(
+    res.exception_queue.map((e) => e.exception_type),
+    ["SHORT_PAID", "UNMATCHED_DEPOSIT", "IN_TRANSIT", "RESERVE_HELD"],
+  );
+  assert.equal(res.exception_queue[0].priority, 1);
+  assert.equal(res.exception_queue[0].severity, "CRITICAL");
+  assert.equal(res.exception_queue[0].amount_cents, res.short_paid_cents);
+  assert.equal(res.exception_queue[0].citation, "[payout:4]");
+  assert.equal(res.exception_queue[1].citation, "[bank:6]");
+});
+
+await ok("sidecar roundtrip: reconcilePayouts retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenPayoutReconcilePayload());
+  });
+  const res = await client.reconcilePayouts({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on reconcilePayouts");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/payouts");
+  assert.equal(res.reconciliation_conservation_verified, true);
+  assert.equal(res.clearing_journal.balanced, true);
+});
+
+await ok("sidecar roundtrip: reconcilePayouts fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide payout batches or set demo=true." }),
+  );
+  await assert.rejects(client.reconcilePayouts({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on reconcilePayouts must not retry");
+});
+
+await ok("sidecar roundtrip: auditChargebacks default arg sends { demo: true } to POST /api/v1/seller/chargebacks", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenChargebackBreachPayload()));
+  const res = await client.auditChargebacks();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/chargebacks");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "chargeback-1.0");
+  assert.equal(res.pii_redacted, true);
+  assert.equal(res.loss_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditChargebacks enforces Visa VAMP (0.65%/0.90%) & Mastercard ECP (1.00%) breach thresholds in exact bps", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenChargebackBreachPayload()));
+  const res = await client.auditChargebacks({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    dispute_fee_usd: 15.0,
+    timeoutMs: 8500,
+    apiKey: "chargebacks-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/chargebacks");
+  assert.equal(requests[0].headers["X-API-Key"], "chargebacks-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into chargebacks JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into chargebacks JSON body");
+  assert.equal(requests[0].body.dispute_fee_usd, 15.0);
+
+  // Exact basis-point tracking & Visa VAMP / Mastercard ECP breach thresholds
+  assert.equal(res.network_thresholds.visa_early_warning_bps, 65);
+  assert.equal(res.network_thresholds.visa_vamp_breach_bps, 90);
+  assert.equal(res.network_thresholds.mastercard_ecp_breach_bps, 100);
+  assert.equal(res.network_thresholds.excessive_breach_bps, 180);
+  assert.equal(res.dispute_rate_bps, 114);
+  assert.equal(res.dispute_rate_pct, 1.14);
+  assert.ok(res.dispute_rate_bps >= res.network_thresholds.visa_vamp_breach_bps);
+  assert.ok(res.dispute_rate_bps >= res.network_thresholds.mastercard_ecp_breach_bps);
+  assert.equal(res.visa_vamp_status, "BREACH");
+  assert.equal(res.mastercard_ecp_status, "BREACH");
+  assert.equal(res.disputes_until_visa_breach, 0);
+  assert.equal(res.disputes_until_mastercard_breach, 0);
+  assert.equal(res.overall_status, "NETWORK_BREACH");
+});
+
+await ok("sidecar roundtrip: auditChargebacks Visa VAMP EARLY_WARNING (65 <= bps < 90) vs Mastercard ECP COMPLIANT (< 100 bps)", async () => {
+  const watchPayload = {
+    ...goldenChargebackBreachPayload(),
+    total_orders: 400,
+    chargeback_count: 3,
+    dispute_rate_bps: 75,
+    dispute_rate_pct: 0.75,
+    visa_vamp_status: "EARLY_WARNING",
+    mastercard_ecp_status: "COMPLIANT",
+    disputes_until_visa_breach: 1,
+    disputes_until_mastercard_breach: 1,
+    overall_status: "EARLY_WARNING",
+  };
+  const { client } = makeMockClient(() => mockResponse(200, watchPayload));
+  const res = await client.auditChargebacks({ demo: true });
+  assert.ok(res.dispute_rate_bps >= 65 && res.dispute_rate_bps < 90);
+  assert.equal(res.visa_vamp_status, "EARLY_WARNING");
+  assert.equal(res.mastercard_ecp_status, "COMPLIANT");
+  assert.ok(res.disputes_until_visa_breach >= 0);
+  assert.ok(res.disputes_until_mastercard_breach >= 0);
+  assert.equal(res.overall_status, "EARLY_WARNING");
+});
+
+await ok("sidecar roundtrip: auditChargebacks exact combined-loss conservation, SKU defect radar & representment ordering", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenChargebackBreachPayload()));
+  const res = await client.auditChargebacks({ demo: true });
+  assert.equal(res.loss_conservation_verified, true);
+  assert.equal(
+    res.chargeback_principal_cents + res.chargeback_fee_cents,
+    res.total_chargeback_loss_cents,
+  );
+  assert.equal(
+    res.return_amount_cents + res.chargeback_principal_cents + res.chargeback_fee_cents,
+    res.total_combined_loss_cents,
+  );
+  assert.equal(res.total_combined_loss_usd, res.total_combined_loss_cents / 100);
+
+  // Per-SKU combined loss conservation across sku_defect_radar
+  let skuSum = 0;
+  for (const row of res.sku_defect_radar) {
+    assert.equal(
+      row.chargeback_principal_cents + row.chargeback_fee_cents,
+      row.total_chargeback_loss_cents,
+    );
+    assert.equal(row.return_amount_cents + row.total_chargeback_loss_cents, row.combined_loss_cents);
+    assert.equal(row.combined_loss_usd, row.combined_loss_cents / 100);
+    skuSum += row.combined_loss_cents;
+  }
+  assert.equal(skuSum, res.total_combined_loss_cents);
+
+  // Representment queue descending recoverable_cents + open recoverable sum
+  const sumRecoverable = res.representment_queue.reduce((acc, r) => acc + r.recoverable_cents, 0);
+  assert.equal(sumRecoverable, res.recoverable_open_cents);
+  assert.ok(
+    res.representment_queue[0].recoverable_cents >= res.representment_queue[1].recoverable_cents,
+  );
+  assert.equal(res.representment_queue[0].citation, "[disputes:1]");
+  assert.ok(res.sku_defect_radar[0].citations.includes("[disputes:3]"));
+});
+
+await ok("sidecar roundtrip: auditChargebacks enforces salted SHA-256 PII redaction (pii_redacted === true, zero emails)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenChargebackBreachPayload()));
+  const res = await client.auditChargebacks({ demo: true });
+  assert.equal(res.pii_redacted, true);
+  const serialized = JSON.stringify(res);
+  assert.ok(!serialized.includes("@"), "raw email address leaked into ChargebackShieldReport");
+  for (const item of res.representment_queue) {
+    assert.match(item.customer_hash, /^cust_[0-9a-f]{12}$/);
+  }
+  for (const risk of res.flagged_customers) {
+    assert.match(risk.customer_hash, /^cust_[0-9a-f]{12}$/);
+    assert.ok(risk.citations.length > 0 && risk.citations[0].startsWith("["));
+  }
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditChargebacks retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenChargebackBreachPayload());
+  });
+  const res = await client.auditChargebacks({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditChargebacks");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/chargebacks");
+  assert.equal(res.pii_redacted, true);
+  assert.equal(res.loss_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditChargebacks fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide order/dispute events or set demo=true." }),
+  );
+  await assert.rejects(client.auditChargebacks({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditChargebacks must not retry");
 });
 
 // ---------------------------------------------------------------------------

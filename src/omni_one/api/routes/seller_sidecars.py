@@ -2144,6 +2144,199 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/payouts",
+        tags=["Seller OS"],
+        summary="MULTI-PROCESSOR PAYOUT RECONCILER: exact integer-cent settlement tie-out, clearing journal & exception queue ($0)",
+    )
+    async def seller_payouts(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Reconcile multi-processor settlement batches against bank deposits to the exact penny."""
+        from omni_one.packs.payout_reconciler import (
+            make_demo_payout_dataset,
+            reconcile_payouts,
+            render_payouts_markdown,
+            render_payouts_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported payouts format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+
+        has_deposits = False
+        deposits_data: list[dict[str, Any]] | None = None
+        for dep_key in ("bank_deposits", "deposits"):
+            if dep_key in payload and payload[dep_key] is not None:
+                raw_deps = payload[dep_key]
+                if not isinstance(raw_deps, list) or not all(isinstance(it, dict) for it in raw_deps):
+                    raise HTTPException(
+                        status_code=400, detail=f"{dep_key} must be a list of deposit dicts"
+                    )
+                deposits_data = raw_deps
+                has_deposits = True
+                break
+
+        batches_data: list[dict[str, Any]] | dict[str, Any]
+        batch_key_found: str | None = None
+        for b_key in ("batches", "payouts", "settlements"):
+            if b_key in payload and payload[b_key] is not None:
+                batch_key_found = b_key
+                break
+
+        if batch_key_found is not None:
+            raw_batches = payload[batch_key_found]
+            if isinstance(raw_batches, list):
+                if not all(isinstance(it, dict) for it in raw_batches):
+                    raise HTTPException(
+                        status_code=400, detail=f"{batch_key_found} must be a list of settlement dicts"
+                    )
+                batches_data = raw_batches
+            elif isinstance(raw_batches, dict):
+                batches_data = raw_batches
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"{batch_key_found} must be a list of settlement dicts or a JSON object",
+                )
+        elif has_deposits:
+            batches_data = []
+        elif payload.get("demo", True):
+            batches_data = make_demo_payout_dataset(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide batches/bank_deposits or set demo=true."
+            )
+
+        try:
+            res = reconcile_payouts(batches_data, deposits_data, shop=shop)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_payouts_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_payouts_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/chargebacks",
+        tags=["Seller OS"],
+        summary="CHARGEBACK VAMP/ECP & RETURN-FRAUD SHIELD: Visa VAMP, Mastercard ECP, zero-PII risk clustering & representment ($0)",
+    )
+    async def seller_chargebacks(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit chargebacks and returns against Visa VAMP / Mastercard ECP with salted SHA-256 PII redaction."""
+        from omni_one.packs.chargeback_shield import (
+            audit_chargeback_shield,
+            make_demo_chargeback_events,
+            render_chargeback_markdown,
+            render_chargeback_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported chargebacks format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        dispute_fee_usd = (
+            payload["dispute_fee_usd"] if payload.get("dispute_fee_usd") is not None else 15.0
+        )
+        raw_salt = payload.get("salt")
+        if raw_salt is None:
+            salt = "omni-one-v32"
+        elif isinstance(raw_salt, str):
+            salt = raw_salt
+        else:
+            raise HTTPException(status_code=400, detail="salt must be a string")
+
+        events_data: list[dict[str, Any]] | dict[str, Any]
+        if "events" in payload and payload["events"] is not None:
+            raw_events = payload["events"]
+            if isinstance(raw_events, list):
+                if not all(isinstance(it, dict) for it in raw_events):
+                    raise HTTPException(
+                        status_code=400, detail="events must be a list of event dicts"
+                    )
+                events_data = raw_events
+            elif isinstance(raw_events, dict):
+                events_data = raw_events
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="events must be a list of event dicts or a JSON object",
+                )
+        elif "orders" in payload and payload["orders"] is not None:
+            raw_orders = payload["orders"]
+            if isinstance(raw_orders, list):
+                if not all(isinstance(it, dict) for it in raw_orders):
+                    raise HTTPException(
+                        status_code=400, detail="orders must be a list of event dicts"
+                    )
+                events_data = raw_orders
+            elif isinstance(raw_orders, dict):
+                events_data = raw_orders
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="orders must be a list of event dicts or a JSON object",
+                )
+        elif payload.get("demo", True):
+            events_data = make_demo_chargeback_events(seed=seed, shop=shop)
+        else:
+            raise HTTPException(status_code=400, detail="Provide events or set demo=true.")
+
+        try:
+            res = audit_chargeback_shield(
+                events_data,
+                dispute_fee_usd=dispute_fee_usd,
+                salt=salt,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_chargeback_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_chargeback_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],

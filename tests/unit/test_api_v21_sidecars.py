@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 42 MCP tools + 21 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 44 MCP tools + 23 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.1.0"
-    assert data["mcp"]["tools"] == 42
-    assert data["mcp"]["resources"] == 21
+    assert data["mcp"]["version"] == "3.2.0"
+    assert data["mcp"]["tools"] == 44
+    assert data["mcp"]["resources"] == 23
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -67,6 +67,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v3_1_capabilities" in data
     assert "subscription_recurring_revenue_mrr_arr_waterfall_and_dunning_recovery" in data["v3_1_capabilities"]
     assert "us_51_jurisdiction_wayfair_economic_sales_tax_nexus_monitor" in data["v3_1_capabilities"]
+    assert "v3_2_capabilities" in data
+    assert "multi_processor_payout_reconciliation_and_clearing_journal" in data["v3_2_capabilities"]
+    assert "visa_vamp_mastercard_ecp_chargeback_and_return_fraud_shield" in data["v3_2_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -2229,3 +2232,247 @@ def test_sdk_v31_subscriptions_and_nexus_local_and_http_parity(
         n_htt = http_sdk.audit_nexus(demo=True, seed=42, format=fmt)
         assert n_loc == n_htt
         assert marker in n_loc["rendered"]
+
+
+def test_api_seller_payouts_demo_custom_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/payouts supports demo, custom batches+deposits, formats & 400 validation."""
+    # 1) Default demo -> 5 batches, 5 deposits, 0c conservation, balanced clearing journal
+    r_demo = api_client.post(
+        "/api/v1/seller/payouts",
+        json={"demo": True, "seed": 42, "shop": "Payouts API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "payouts-1.0"
+    assert d["shop"] == "Payouts API Shop"
+    assert d["status"] == "DISCREPANCY_FOUND"
+    assert d["batch_count"] == 5
+    assert d["deposit_count"] == 5
+    assert d["matched_count"] == 3
+    assert d["short_paid_count"] == 1
+    assert d["in_transit_count"] == 1
+    assert d["unmatched_deposit_count"] == 1
+    assert d["total_expected_payout_usd"] == 19595.56
+    assert d["total_bank_deposited_usd"] == 16551.91
+    assert d["net_variance_usd"] == -3043.65
+    assert d["reconciliation_conservation_verified"] is True
+    assert d["clearing_journal_balanced"] is True
+    assert d["clearing_journal"]["debits_cents"] == d["clearing_journal"]["credits_cents"]
+
+    # 2) Custom batches + bank_deposits -> exact RECONCILED
+    r_custom = api_client.post(
+        "/api/v1/seller/payouts",
+        json={
+            "batches": [
+                {
+                    "payout_id": "PAY-101",
+                    "processor": "stripe",
+                    "settlement_date": "2026-11-24",
+                    "order_count": 12,
+                    "gross_sales_usd": 1000.00,
+                    "refunds_usd": 50.00,
+                    "processor_fees_usd": 32.00,
+                    "citation": "[payouts.csv:2]",
+                },
+            ],
+            "bank_deposits": [
+                {
+                    "deposit_id": "DEP-101",
+                    "payout_id": "PAY-101",
+                    "processor": "stripe",
+                    "deposit_date": "2026-11-25",
+                    "amount_usd": 918.00,
+                    "citation": "[bank.csv:2]",
+                },
+            ],
+            "shop": "Custom Payouts Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom Payouts Shop"
+    assert rc["status"] == "RECONCILED"
+    assert rc["net_variance_cents"] == 0
+    assert rc["reconciliation_conservation_verified"] is True
+    assert rc["clearing_journal_balanced"] is True
+    assert rc["batches"][0]["citation"] == "[payouts.csv:2]"
+
+    # 3) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/payouts", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Multi-Processor Payout & Bank Settlement Reconciler" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/payouts", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE MULTI-PROCESSOR PAYOUT & BANK SETTLEMENT RECONCILER" in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/payouts", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/payouts", json={"batches": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/payouts", json={"batches": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/payouts", json={"bank_deposits": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/payouts", json={"batches": [{"gross_sales_usd": -10}]}).status_code == 400
+    assert api_client.post("/api/v1/seller/payouts", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/payouts", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_chargebacks_demo_custom_pii_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/chargebacks supports demo, custom events, dispute_fee_usd/salt, zero-PII, formats & 400 errors."""
+    # 1) Default demo -> Visa VAMP & Mastercard ECP breach, PII redacted, exact loss conservation
+    r_demo = api_client.post(
+        "/api/v1/seller/chargebacks",
+        json={"demo": True, "seed": 42, "shop": "Chargebacks API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "chargeback-1.0"
+    assert d["shop"] == "Chargebacks API Shop"
+    assert d["overall_status"] == "NETWORK_BREACH"
+    assert d["visa_vamp_status"] == "BREACH"
+    assert d["mastercard_ecp_status"] == "BREACH"
+    assert d["total_orders"] == 350
+    assert d["chargeback_count"] == 4
+    assert d["dispute_rate_bps"] == 114
+    assert d["loss_conservation_verified"] is True
+    assert d["pii_redacted"] is True
+    assert d["flagged_customer_count"] == 1
+    assert d["defect_alert_sku_count"] == 1
+    assert len(d["representment_queue"]) == 3
+    assert "serial.buyer@example.com" not in r_demo.text
+
+    # 2) Custom events with custom dispute_fee_usd & salt (zero PII leakage)
+    r_custom = api_client.post(
+        "/api/v1/seller/chargebacks",
+        json={
+            "events": [
+                {"event_id": "O-1", "event_type": "ORDER", "order_count": 200, "amount_usd": 10000.0, "sku": "SKU-A"},
+                {
+                    "event_id": "CB-1",
+                    "event_type": "CHARGEBACK",
+                    "amount_usd": 120.0,
+                    "sku": "SKU-A",
+                    "customer_email": "secret.customer@private.test",
+                    "reason_code": "fraudulent",
+                    "dispute_status": "OPEN",
+                    "has_avs_match": True,
+                    "has_delivery_proof": True,
+                    "citation": "[disputes.csv:2]",
+                },
+            ],
+            "dispute_fee_usd": 25.0,
+            "salt": "custom-api-salt",
+            "shop": "Custom Shield Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom Shield Shop"
+    assert rc["visa_vamp_status"] == "COMPLIANT"
+    assert rc["mastercard_ecp_status"] == "COMPLIANT"
+    assert rc["dispute_fee_usd"] == 25.0
+    assert rc["recoverable_open_usd"] == 145.0
+    assert rc["loss_conservation_verified"] is True
+    assert rc["pii_redacted"] is True
+    assert rc["representment_queue"][0]["citation"] == "[disputes.csv:2]"
+    assert rc["representment_queue"][0]["customer_hash"].startswith("cust_")
+    assert "secret.customer@private.test" not in r_custom.text
+
+    # 3) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/chargebacks", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Chargeback VAMP/ECP & Return-Fraud Defense Shield" in r_md.json()["rendered"]
+    assert "serial.buyer@example.com" not in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/chargebacks", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE CHARGEBACK VAMP/ECP & RETURN-FRAUD SHIELD" in r_term.json()["rendered"]
+    assert "serial.buyer@example.com" not in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"events": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"events": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"demo": True, "dispute_fee_usd": -5}).status_code == 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"demo": True, "salt": 123}).status_code == 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/chargebacks", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v32_payouts_and_chargebacks_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient reconcile_payouts and audit_chargebacks achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Payouts parity (demo + custom + markdown + terminal)
+    po_local = local_sdk.reconcile_payouts(demo=True, seed=42, shop="SDK Payouts Shop")
+    po_http = http_sdk.reconcile_payouts(demo=True, seed=42, shop="SDK Payouts Shop")
+    assert po_local == po_http
+    assert po_local["reconciliation_conservation_verified"] is True
+    assert po_local["clearing_journal_balanced"] is True
+    assert po_local["batch_count"] == 5
+
+    custom_batches = [
+        {"payout_id": "P-1", "processor": "stripe", "gross_sales_usd": 500.0, "processor_fees_usd": 15.0}
+    ]
+    custom_deposits = [
+        {"deposit_id": "D-1", "payout_id": "P-1", "processor": "stripe", "amount_usd": 485.0}
+    ]
+    assert local_sdk.reconcile_payouts(
+        batches=custom_batches, bank_deposits=custom_deposits, demo=False, shop="Custom SDK"
+    ) == http_sdk.reconcile_payouts(
+        batches=custom_batches, bank_deposits=custom_deposits, demo=False, shop="Custom SDK"
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Processor Payout & Bank Settlement Reconciler"),
+        ("terminal", "OMNI-ONE MULTI-PROCESSOR PAYOUT & BANK SETTLEMENT RECONCILER"),
+    ):
+        p_loc = local_sdk.reconcile_payouts(demo=True, seed=42, format=fmt)
+        p_htt = http_sdk.reconcile_payouts(demo=True, seed=42, format=fmt)
+        assert p_loc == p_htt
+        assert marker in p_loc["rendered"]
+
+    # Chargebacks parity (demo + overrides + markdown + terminal)
+    cb_local = local_sdk.audit_chargebacks(
+        demo=True,
+        seed=42,
+        dispute_fee_usd=20.0,
+        salt="sdk-parity-salt",
+        shop="SDK Chargebacks Shop",
+    )
+    cb_http = http_sdk.audit_chargebacks(
+        demo=True,
+        seed=42,
+        dispute_fee_usd=20.0,
+        salt="sdk-parity-salt",
+        shop="SDK Chargebacks Shop",
+    )
+    assert cb_local == cb_http
+    assert cb_local["loss_conservation_verified"] is True
+    assert cb_local["pii_redacted"] is True
+    assert cb_local["dispute_fee_usd"] == 20.0
+    assert cb_local["visa_vamp_status"] == "BREACH"
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Chargeback VAMP/ECP & Return-Fraud Defense Shield"),
+        ("terminal", "OMNI-ONE CHARGEBACK VAMP/ECP & RETURN-FRAUD SHIELD"),
+    ):
+        c_loc = local_sdk.audit_chargebacks(demo=True, seed=42, format=fmt)
+        c_htt = http_sdk.audit_chargebacks(demo=True, seed=42, format=fmt)
+        assert c_loc == c_htt
+        assert marker in c_loc["rendered"]

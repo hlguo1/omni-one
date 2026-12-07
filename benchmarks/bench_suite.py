@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Omni-One deterministic performance benchmark suite (v3.1 — 24 platform workloads).
+"""Omni-One deterministic performance benchmark suite (v3.2 — 26 platform workloads).
 
 Zero-external-dependency benchmark harness measuring real wall-clock latency
-(median, p95, min) and throughput across 24 genuine Omni-One v2.0–v3.1 engines:
+(median, p95, min) and throughput across 26 genuine Omni-One v2.0–v3.2 engines:
 
    1. ``cold_import_ms`` — subprocess cold ``import omni_one`` latency.
    2. ``omnichannel_ingest_rows_per_sec`` — synthetic Shopify + Etsy + Stripe
@@ -67,11 +67,20 @@ Zero-external-dependency benchmark harness measuring real wall-clock latency
       ``audit_economic_nexus()`` + ``render_nexus_terminal()`` verifying
       ``sales_conservation_verified is True``, ``jurisdiction_count == 51``,
       ``triggered_count == 2``, and ``total_estimated_exposure_cents == 1479168``.
+  25. ``payout_reconciler`` — ``make_demo_payout_dataset(seed=42, shop="Bench Studio")`` +
+      ``reconcile_payouts()`` + ``render_payouts_terminal()`` verifying
+      ``reconciliation_conservation_verified is True``, ``clearing_journal_balanced is True``,
+      ``total_expected_payout_cents == 1959556``, and ``total_bank_deposited_cents == 1655191``.
+  26. ``chargeback_shield`` — ``make_demo_chargeback_events(seed=42, shop="Bench Studio")`` +
+      ``audit_chargeback_shield()`` + ``render_chargeback_terminal()`` verifying
+      ``loss_conservation_verified is True``, ``pii_redacted is True``,
+      ``dispute_rate_bps == 114``, ``total_combined_loss_cents == 158400``,
+      and ``visa_vamp_status == "BREACH"``.
 
 Usage:
   PYTHONPATH=src python3 benchmarks/bench_suite.py
   PYTHONPATH=src python3 benchmarks/bench_suite.py --quick
-  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter subscription_metrics,nexus_monitor
+  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter payout_reconciler,chargeback_shield
   PYTHONPATH=src python3 benchmarks/bench_suite.py --json /tmp/bench.json --markdown docs/BENCHMARKS.md
 """
 from __future__ import annotations
@@ -126,6 +135,8 @@ BENCHMARK_IDS: tuple[str, ...] = (
     "cfo_orchestrator",
     "subscription_metrics",
     "nexus_monitor",
+    "payout_reconciler",
+    "chargeback_shield",
 )
 
 _SOURCE_MODULES: dict[str, str] = {
@@ -213,6 +224,14 @@ _SOURCE_MODULES: dict[str, str] = {
     "nexus_monitor": (
         "`src/omni_one/packs/nexus_monitor.py` (`make_demo_nexus_orders`, "
         "`audit_economic_nexus`, `render_nexus_terminal`)"
+    ),
+    "payout_reconciler": (
+        "`src/omni_one/packs/payout_reconciler.py` (`make_demo_payout_dataset`, "
+        "`reconcile_payouts`, `render_payouts_terminal`)"
+    ),
+    "chargeback_shield": (
+        "`src/omni_one/packs/chargeback_shield.py` (`make_demo_chargeback_events`, "
+        "`audit_chargeback_shield`, `render_chargeback_terminal`)"
     ),
 }
 
@@ -583,7 +602,7 @@ def _build_shared_demo_bundle(tmp_dir: Path) -> _SharedDemoBundle:
 
 
 # ---------------------------------------------------------------------------
-# Twenty-four genuine Omni-One v2.0–v3.1 platform benchmarks
+# Twenty-six genuine Omni-One v2.0–v3.2 platform benchmarks
 # ---------------------------------------------------------------------------
 
 
@@ -2001,6 +2020,190 @@ def _bench_nexus_monitor(*, quick: bool) -> BenchmarkResult:
     )
 
 
+def _bench_payout_reconciler(*, quick: bool) -> BenchmarkResult:
+    """25. Multi-processor payout <-> bank settlement reconciliation, clearing journal & terminal render."""
+    from omni_one.packs.payout_reconciler import (
+        make_demo_payout_dataset,
+        reconcile_payouts,
+        render_payouts_terminal,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    batch_count = 0
+    processor_count = 0
+    journal_entries = 0
+    exception_count = 0
+    terminal_bytes = 0
+
+    def _run_once() -> None:
+        nonlocal batch_count, processor_count, journal_entries, exception_count, terminal_bytes
+        dataset = make_demo_payout_dataset(seed=42, shop="Bench Studio")
+        report = reconcile_payouts(dataset, shop="Bench Studio")
+        if report.get("reconciliation_conservation_verified") is not True:
+            raise RuntimeError("Payout reconciliation_conservation_verified was not True")
+        if report.get("clearing_journal_balanced") is not True:
+            raise RuntimeError("Payout clearing_journal_balanced was not True")
+        expected_cents = int(report.get("total_expected_payout_cents", -1))
+        if expected_cents != 1959556:
+            raise RuntimeError(f"Unexpected total_expected_payout_cents: {expected_cents} != 1959556")
+        deposited_cents = int(report.get("total_bank_deposited_cents", -1))
+        if deposited_cents != 1655191:
+            raise RuntimeError(f"Unexpected total_bank_deposited_cents: {deposited_cents} != 1655191")
+        net_variance_cents = int(report.get("net_variance_cents", 0))
+        if net_variance_cents != deposited_cents - expected_cents or net_variance_cents != -304365:
+            raise RuntimeError(f"Unexpected net_variance_cents: {net_variance_cents} != -304365")
+        if report.get("status") != "DISCREPANCY_FOUND":
+            raise RuntimeError(f"Unexpected payout status: {report.get('status')}")
+        journal = report.get("clearing_journal", {})
+        if (
+            journal.get("balanced") is not True
+            or int(journal.get("imbalance_cents", -1)) != 0
+            or int(journal.get("debits_cents", -1)) != int(journal.get("credits_cents", -2))
+        ):
+            raise RuntimeError("Payout clearing journal balance invariant failed")
+        batch_count = int(report.get("batch_count", 0))
+        processor_count = len(report.get("by_processor", []))
+        journal_entries = int(journal.get("entry_count", 0))
+        exception_count = len(report.get("exception_queue", []))
+        if (
+            batch_count != 5
+            or processor_count != 4
+            or int(report.get("matched_count", -1)) != 3
+            or int(report.get("short_paid_count", -1)) != 1
+            or int(report.get("in_transit_count", -1)) != 1
+            or int(report.get("unmatched_deposit_count", -1)) != 1
+            or exception_count != 4
+        ):
+            raise RuntimeError(
+                f"Unexpected payout demo counts: batches={batch_count} procs={processor_count} "
+                f"exceptions={exception_count}"
+            )
+        terminal = render_payouts_terminal(report)
+        terminal_bytes = len(terminal.encode("utf-8"))
+        if (
+            "OMNI-ONE MULTI-PROCESSOR PAYOUT & BANK SETTLEMENT RECONCILER" not in terminal
+            or "VERIFIED (0c drift)" not in terminal
+            or "BALANCED" not in terminal
+            or "$19,595.56" not in terminal
+            or "$16,551.91" not in terminal
+        ):
+            raise RuntimeError(f"Payout terminal render violated contract (bytes={terminal_bytes})")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="payout_reconciler",
+        description="Multi-processor payout <-> bank settlement reconciliation & balanced clearing journal",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="reconciliations/sec",
+        notes=(
+            f"{batch_count} batches ({processor_count} processors), 0c drift "
+            f"($19,595.56 expected / $16,551.91 bank), balanced journal ({journal_entries} lines), "
+            f"{exception_count} exceptions, terminal ({terminal_bytes:,} B)"
+        ),
+    )
+
+
+def _bench_chargeback_shield(*, quick: bool) -> BenchmarkResult:
+    """26. Visa VAMP / Mastercard ECP chargeback & privacy-safe return-fraud defense + terminal render."""
+    from omni_one.packs.chargeback_shield import (
+        audit_chargeback_shield,
+        make_demo_chargeback_events,
+        render_chargeback_terminal,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    total_orders = 0
+    chargeback_count = 0
+    return_count = 0
+    dispute_rate_bps = 0
+    visa_status = ""
+    mc_status = ""
+    terminal_bytes = 0
+
+    def _run_once() -> None:
+        nonlocal total_orders, chargeback_count, return_count
+        nonlocal dispute_rate_bps, visa_status, mc_status, terminal_bytes
+        events = make_demo_chargeback_events(seed=42, shop="Bench Studio")
+        report = audit_chargeback_shield(events, shop="Bench Studio")
+        if report.get("loss_conservation_verified") is not True:
+            raise RuntimeError("Chargeback loss_conservation_verified was not True")
+        if report.get("pii_redacted") is not True:
+            raise RuntimeError("Chargeback pii_redacted was not True")
+        dispute_rate_bps = int(report.get("dispute_rate_bps", -1))
+        if dispute_rate_bps != 114:
+            raise RuntimeError(f"Unexpected dispute_rate_bps: {dispute_rate_bps} != 114")
+        total_combined_loss_cents = int(report.get("total_combined_loss_cents", -1))
+        if total_combined_loss_cents != 158400:
+            raise RuntimeError(
+                f"Unexpected total_combined_loss_cents: {total_combined_loss_cents} != 158400"
+            )
+        visa_status = str(report.get("visa_vamp_status", ""))
+        if visa_status != "BREACH":
+            raise RuntimeError(f"Unexpected visa_vamp_status: {visa_status!r} != 'BREACH'")
+        mc_status = str(report.get("mastercard_ecp_status", ""))
+        if mc_status != "BREACH" or report.get("overall_status") != "NETWORK_BREACH":
+            raise RuntimeError(
+                f"Unexpected network statuses: mc={mc_status!r} overall={report.get('overall_status')!r}"
+            )
+        conserved_cents = (
+            int(report.get("return_amount_cents", 0))
+            + int(report.get("chargeback_principal_cents", 0))
+            + int(report.get("chargeback_fee_cents", 0))
+        )
+        if conserved_cents != total_combined_loss_cents:
+            raise RuntimeError(
+                f"Chargeback loss conservation failed: {conserved_cents} != {total_combined_loss_cents}"
+            )
+        total_orders = int(report.get("total_orders", 0))
+        chargeback_count = int(report.get("chargeback_count", 0))
+        return_count = int(report.get("return_count", 0))
+        if (
+            total_orders != 350
+            or chargeback_count != 4
+            or return_count != 9
+            or int(report.get("open_chargeback_count", -1)) != 3
+            or int(report.get("recoverable_open_cents", -1)) != 54000
+        ):
+            raise RuntimeError(
+                f"Unexpected chargeback demo counts: orders={total_orders} "
+                f"chargebacks={chargeback_count} returns={return_count}"
+            )
+        terminal = render_chargeback_terminal(report)
+        terminal_bytes = len(terminal.encode("utf-8"))
+        if (
+            "OMNI-ONE CHARGEBACK VAMP/ECP & RETURN-FRAUD SHIELD" not in terminal
+            or "VERIFIED (0c drift)" not in terminal
+            or "PII REDACTED (SHA-256)" not in terminal
+            or "$1,584.00" not in terminal
+            or "114 bps" not in terminal
+            or "@" in terminal
+        ):
+            raise RuntimeError(f"Chargeback terminal render violated contract (bytes={terminal_bytes})")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="chargeback_shield",
+        description="Visa VAMP / Mastercard ECP chargeback compliance & privacy-safe return-fraud shield",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="audits/sec",
+        notes=(
+            f"{total_orders} orders / {chargeback_count} disputes ({dispute_rate_bps} bps) / {return_count} returns, "
+            f"Visa VAMP {visa_status} / MC ECP {mc_status}, 0c loss drift ($1,584.00), PII redacted, "
+            f"terminal ({terminal_bytes:,} B)"
+        ),
+    )
+
+
 def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
     """Filter `BENCHMARK_IDS` by optional comma-separated case-insensitive substrings."""
     if not filter_pattern or not filter_pattern.strip():
@@ -2016,7 +2219,7 @@ def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
 
 
 def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) -> BenchmarkReport:
-    """Execute Omni-One v3.1 platform benchmarks in an isolated environment."""
+    """Execute Omni-One v3.2 platform benchmarks in an isolated environment."""
     selected = _select_benchmarks(filter_pattern)
     t_start = time.perf_counter()
     env_info = _collect_environment()
@@ -2091,6 +2294,10 @@ def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) ->
                     results.append(_bench_subscription_metrics(quick=quick))
                 elif bid == "nexus_monitor":
                     results.append(_bench_nexus_monitor(quick=quick))
+                elif bid == "payout_reconciler":
+                    results.append(_bench_payout_reconciler(quick=quick))
+                elif bid == "chargeback_shield":
+                    results.append(_bench_chargeback_shield(quick=quick))
                 else:  # pragma: no cover
                     raise ValueError(f"Unknown benchmark ID: {bid}")
     elapsed = time.perf_counter() - t_start
@@ -2195,7 +2402,7 @@ def render_markdown(report: BenchmarkReport) -> str:
         [
             "# Omni-One Performance Benchmarks",
             "",
-            "> **Measured, reproducible, offline wall-clock benchmarks across all 24 Omni-One v2.0–v3.1 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, privacy-safe cohort retention & RFM/LTV, IRS Form 1099-K / Schedule C tax-season reconciliation, unit-economics SKU pricing & bundle optimization, Hamilton exact landed-cost apportionment & tariff margin shield, inventory dead-stock carrying-bleed & liquidation planner, multi-channel ad-spend POAS & zero-sum Hamilton stop-loss reallocation, 10-engine RFC-6962 Merkle-sealed Autonomous CFO Decision Brief orchestration, recurring-revenue MRR/ARR waterfall & dunning recovery, and 51-jurisdiction US Wayfair economic sales-tax nexus monitoring.**",
+            "> **Measured, reproducible, offline wall-clock benchmarks across all 26 Omni-One v2.0–v3.2 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, privacy-safe cohort retention & RFM/LTV, IRS Form 1099-K / Schedule C tax-season reconciliation, unit-economics SKU pricing & bundle optimization, Hamilton exact landed-cost apportionment & tariff margin shield, inventory dead-stock carrying-bleed & liquidation planner, multi-channel ad-spend POAS & zero-sum Hamilton stop-loss reallocation, 10-engine RFC-6962 Merkle-sealed Autonomous CFO Decision Brief orchestration, recurring-revenue MRR/ARR waterfall & dunning recovery, 51-jurisdiction US Wayfair economic sales-tax nexus monitoring, multi-processor payout & bank-settlement reconciliation, and Visa VAMP / Mastercard ECP chargeback & privacy-safe return-fraud defense.**",
             "",
             "All measurements below are captured directly by [`benchmarks/bench_suite.py`](../benchmarks/bench_suite.py) with `SELLER_LLM=mock` and `SELLER_MAX_LLM_USD=0.0` (zero network I/O, zero LLM token spend, zero third-party benchmark libraries).",
             "",
@@ -2242,29 +2449,29 @@ def render_markdown(report: BenchmarkReport) -> str:
             "1. **Monotonic Wall-Clock Timing:** Every measured sample uses `time.perf_counter()` (highest-resolution monotonic clock available on the host OS). For `cold_import_ms`, timing happens inside a fresh Python subprocess so module import caches (`sys.modules`) start completely cold on every sample.",
             "2. **Isolated Warmups & GC Hygiene:** Each in-process workload executes explicit warmup passes before recording timed rounds and invokes `gc.collect()` between measured rounds to avoid cross-sample garbage-collection jitter.",
             "3. **Percentile Calculation:** `Median` is exact `statistics.median`; `p95` uses linear interpolation (`R-7`) across sorted sample latencies. Throughput is computed from the median latency (`work_units / (median_ms / 1000)`).",
-            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, 4-month multi-channel customer cohort histories, 12-close annual 1099-K tax-season inputs, golden 4-SKU unit-economics closes, 4-SKU multi-category import shipments, 6-SKU multi-class inventory aging snapshots, 6-campaign multi-channel ad-spend fixtures, full 10-engine Autonomous CFO brief demo packs, 15-account DTC subscription ledgers, and trailing-12-month US multi-state order datasets are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
-            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation, `reconciliation_verified is True` + `0`-cent Schedule C residual + exact 4-quarter Form 1040-ES cent conservation + CPA CSV export, 4-SKU break-even/floor/target ordering + constant-elasticity Lerner non-regression + shipping-amortized 2-pack/3-pack bundle savings, `apportionment_verified is True` + `0`-cent Hamilton apportionment residual + 4-point tariff stress monotonicity + 4-SKU `cost_catalog_patch`, `capital_conservation_verified is True` + all 5 aging classifications + carrying-cost bleed + 5-tier cash-positive liquidation markdown ladders, `budget_conservation_verified is True` + all 4 POAS verdicts + zero-sum Hamilton reallocation + positive 30-day profit lift, 10-engine `cfo_orchestrator` `cfo_brief_merkle_root` + 10/10 RFC-6962 inclusion proofs + `impact_conservation_verified is True` + strict-CSP zero-CDN HTML rendering, `subscription_metrics` `mrr_conservation_verified is True` + `ending_mrr_cents == 106600` + `arr_cents == 1279200` + NRR/GRR bounds + terminal report rendering, and `nexus_monitor` `sales_conservation_verified is True` + `jurisdiction_count == 51` + `triggered_count == 2` + `total_estimated_exposure_cents == 1479168` + terminal report rendering) so fast failures cannot masquerade as fast performance.",
+            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, 4-month multi-channel customer cohort histories, 12-close annual 1099-K tax-season inputs, golden 4-SKU unit-economics closes, 4-SKU multi-category import shipments, 6-SKU multi-class inventory aging snapshots, 6-campaign multi-channel ad-spend fixtures, full 10-engine Autonomous CFO brief demo packs, 15-account DTC subscription ledgers, trailing-12-month US multi-state order datasets, multi-processor payout & bank settlement datasets, and 350-order Visa VAMP / Mastercard ECP chargeback & return event streams are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
+            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation, `reconciliation_verified is True` + `0`-cent Schedule C residual + exact 4-quarter Form 1040-ES cent conservation + CPA CSV export, 4-SKU break-even/floor/target ordering + constant-elasticity Lerner non-regression + shipping-amortized 2-pack/3-pack bundle savings, `apportionment_verified is True` + `0`-cent Hamilton apportionment residual + 4-point tariff stress monotonicity + 4-SKU `cost_catalog_patch`, `capital_conservation_verified is True` + all 5 aging classifications + carrying-cost bleed + 5-tier cash-positive liquidation markdown ladders, `budget_conservation_verified is True` + all 4 POAS verdicts + zero-sum Hamilton reallocation + positive 30-day profit lift, 10-engine `cfo_orchestrator` `cfo_brief_merkle_root` + 10/10 RFC-6962 inclusion proofs + `impact_conservation_verified is True` + strict-CSP zero-CDN HTML rendering, `subscription_metrics` `mrr_conservation_verified is True` + `ending_mrr_cents == 106600` + `arr_cents == 1279200` + NRR/GRR bounds + terminal report rendering, `nexus_monitor` `sales_conservation_verified is True` + `jurisdiction_count == 51` + `triggered_count == 2` + `total_estimated_exposure_cents == 1479168` + terminal report rendering, `payout_reconciler` `reconciliation_conservation_verified is True` + `clearing_journal_balanced is True` + `total_expected_payout_cents == 1959556` + `total_bank_deposited_cents == 1655191` + terminal report rendering, and `chargeback_shield` `loss_conservation_verified is True` + `pii_redacted is True` + `dispute_rate_bps == 114` + `total_combined_loss_cents == 158400` + `visa_vamp_status == 'BREACH'` + terminal report rendering) so fast failures cannot masquerade as fast performance.",
             "",
             "### Design Drivers",
             "",
             "- **Sub-20 ms cold start & Quad-Facade modular architecture:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports paired with thin MCP, CLI, REST API, and Python SDK entrypoint facades ([`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md), [`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
             "- **End-to-end daily close & 10-engine Autonomous CFO orchestration timing:** `daily_close_with_vcp_ms` measures the complete default close path (4-layer pipeline, matplotlib summary chart, scenario engine, SKU P&L, profit playbooks, and RFC-6962 VCP sealing), while `cfo_orchestrator` measures the full fan-out/fan-in orchestration of all 10 deterministic engines, RFC-6962 `cfo_brief_merkle_root` + 10/10 inclusion proofs, strict-CSP zero-CDN executive HTML rendering, and independent `verify_cfo_brief()` tamper verification ([`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)).",
-            "- **Pure-Python integer/Decimal accounting, Hamilton apportionment & cryptographic verification:** All v2.2–v3.1 sidecar engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`, `tax_season`, `pricing_optimizer`, `landed_cost`, `dead_stock`, `ad_roas`, `cfo_orchestrator`, `subscription_metrics`, `nexus_monitor`) execute in pure Python stdlib with exact `Decimal` / `Fraction` integer minor-unit arithmetic ([`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md)) and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
-            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0012`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md), [`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md), and [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md).",
+            "- **Pure-Python integer/Decimal accounting, Hamilton apportionment & cryptographic verification:** All v2.2–v3.2 sidecar engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`, `tax_season`, `pricing_optimizer`, `landed_cost`, `dead_stock`, `ad_roas`, `cfo_orchestrator`, `subscription_metrics`, `nexus_monitor`, `payout_reconciler`, `chargeback_shield`) execute in pure Python stdlib with exact `Decimal` / `Fraction` integer minor-unit arithmetic ([`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md), [`ADR-0013`](./adr/0013-payout-reconciliation-and-chargeback-shield.md)) and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
+            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0013`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md), [`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md), and [`ADR-0013`](./adr/0013-payout-reconciliation-and-chargeback-shield.md).",
             "",
             "---",
             "",
             "## Reproduce Locally",
             "",
             "```bash",
-            "# Run the full 24-benchmark suite and print the ASCII summary table",
+            "# Run the full 26-benchmark suite and print the ASCII summary table",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py",
             "",
-            "# Fast CI smoke run (<16s on 2 vCPU across all 24 benchmarks)",
+            "# Fast CI smoke run (<16s on 2 vCPU across all 26 benchmarks)",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick",
             "",
             "# Run a filtered subset of benchmarks (comma-separated substrings)",
-            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter subscription_metrics,nexus_monitor",
+            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter payout_reconciler,chargeback_shield",
             "",
             "# List all registered benchmark IDs",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --list",
@@ -2282,7 +2489,7 @@ def render_markdown(report: BenchmarkReport) -> str:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run Omni-One deterministic performance benchmarks (24 platform workloads).",
+        description="Run Omni-One deterministic performance benchmarks (26 platform workloads).",
     )
     parser.add_argument(
         "--quick",
@@ -2300,7 +2507,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--list",
         dest="list_only",
         action="store_true",
-        help="List all 24 registered benchmark IDs and exit.",
+        help="List all 26 registered benchmark IDs and exit.",
     )
     parser.add_argument(
         "--json",

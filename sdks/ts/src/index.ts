@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.1.0";
+export const SDK_VERSION = "3.2.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.1 Sidecar Response Interfaces
+// v2.0–v3.2 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -2858,6 +2858,401 @@ export interface NexusAuditReport {
   [extra: string]: unknown;
 }
 
+/**
+ * One reconciled multi-processor settlement batch matched against bank deposits
+ * inside `PayoutReconcileReport.batches` (`payouts-1.0`).
+ * Enforces exact integer-cent settlement waterfall:
+ * `expected_payout_cents = gross_sales_cents - refunds_cents - processor_fees_cents
+ * - chargebacks_cents - shipping_labels_cents - reserve_held_cents + reserve_released_cents`
+ * and preserves verbatim `[payout:row]` / `[bank:row]` citations.
+ */
+export interface PayoutBatchResult {
+  payout_id: string;
+  processor:
+    | "shopify_payments"
+    | "stripe"
+    | "amazon_seller"
+    | "paypal"
+    | "square"
+    | "etsy"
+    | "tiktok_shop"
+    | string;
+  settlement_date: string;
+  order_count: number;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  refunds_cents: number;
+  refunds_usd: number;
+  processor_fees_cents: number;
+  processor_fees_usd: number;
+  chargebacks_cents: number;
+  chargebacks_usd: number;
+  shipping_labels_cents: number;
+  shipping_labels_usd: number;
+  reserve_held_cents: number;
+  reserve_held_usd: number;
+  reserve_released_cents: number;
+  reserve_released_usd: number;
+  reserve_net_held_cents: number;
+  reserve_net_held_usd: number;
+  has_reserve_holdback: boolean;
+  expected_payout_cents: number;
+  expected_payout_usd: number;
+  bank_deposited_cents: number;
+  bank_deposited_usd: number;
+  in_transit_cents: number;
+  in_transit_usd: number;
+  variance_cents: number;
+  variance_usd: number;
+  status: "MATCHED" | "SHORT_PAID" | "OVER_PAID" | "IN_TRANSIT" | string;
+  match_method?: string;
+  matched_deposit_ids: string[];
+  /** Verbatim [bank:row] citations for matched bank deposits — never stripped. */
+  matched_deposit_citations: string[];
+  /** Verbatim [payout:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Deterministically prioritized payout or bank-settlement reconciliation exception
+ * inside `PayoutReconcileReport.exception_queue` (citation verbatim).
+ */
+export interface PayoutExceptionItem {
+  priority: number;
+  exception_type:
+    | "SHORT_PAID"
+    | "UNMATCHED_DEPOSIT"
+    | "OVER_PAID"
+    | "IN_TRANSIT"
+    | "RESERVE_HELD"
+    | string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | string;
+  processor: string;
+  reference_id: string;
+  amount_cents: number;
+  amount_usd: number;
+  variance_cents: number;
+  variance_usd: number;
+  detail: string;
+  action: string;
+  /** Verbatim primary [payout:row] / [bank:row] citation — never stripped. */
+  citation: string;
+  /** Verbatim list of corroborating citations — never stripped. */
+  citations?: string[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-processor settlement rollup summary inside `PayoutReconcileReport.by_processor`
+ * (Shopify Payments, Stripe, Amazon Seller, PayPal, Square, Etsy, TikTok Shop).
+ */
+export interface PayoutProcessorSummary {
+  processor: string;
+  batch_count: number;
+  order_count: number;
+  matched_count: number;
+  short_paid_count: number;
+  over_paid_count: number;
+  in_transit_count: number;
+  unmatched_deposit_count: number;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  refunds_cents: number;
+  refunds_usd: number;
+  processor_fees_cents: number;
+  processor_fees_usd: number;
+  chargebacks_cents: number;
+  chargebacks_usd: number;
+  shipping_labels_cents: number;
+  shipping_labels_usd: number;
+  reserve_held_cents: number;
+  reserve_held_usd: number;
+  reserve_released_cents: number;
+  reserve_released_usd: number;
+  reserve_net_held_cents: number;
+  reserve_net_held_usd: number;
+  expected_payout_cents: number;
+  expected_payout_usd: number;
+  bank_deposited_cents: number;
+  bank_deposited_usd: number;
+  in_transit_cents: number;
+  in_transit_usd: number;
+  unmatched_deposits_cents: number;
+  unmatched_deposits_usd: number;
+  variance_cents: number;
+  variance_usd: number;
+  effective_fee_rate_pct: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-Processor Payout ↔ Bank Settlement Reconciliation report (`payouts-1.0`,
+ * POST /api/v1/seller/payouts).
+ * Enforces exact integer-cent penny conservation (`reconciliation_conservation_verified`),
+ * emits balanced CPA clearing-account double-entry journal tie-outs
+ * (`clearing_journal_balanced === true`, `debits_cents === credits_cents`, `imbalance_cents === 0`),
+ * and preserves verbatim `[payout:row]` / `[bank:row]` citations.
+ */
+export interface PayoutReconcileReport {
+  schema_version: string;
+  shop: string;
+  status: "NO_DATA" | "RECONCILED" | "IN_TRANSIT_ONLY" | "DISCREPANCY_FOUND" | string;
+  batch_count: number;
+  deposit_count: number;
+  total_order_count: number;
+  matched_count: number;
+  short_paid_count: number;
+  over_paid_count: number;
+  in_transit_count: number;
+  unmatched_deposit_count: number;
+  reserve_holdback_batch_count: number;
+  total_gross_sales_cents: number;
+  total_gross_sales_usd: number;
+  total_refunds_cents: number;
+  total_refunds_usd: number;
+  total_processor_fees_cents: number;
+  total_processor_fees_usd: number;
+  total_chargebacks_cents: number;
+  total_chargebacks_usd: number;
+  total_shipping_labels_cents: number;
+  total_shipping_labels_usd: number;
+  total_reserve_held_cents: number;
+  total_reserve_held_usd: number;
+  total_reserve_released_cents: number;
+  total_reserve_released_usd: number;
+  total_reserve_net_held_cents: number;
+  total_reserve_net_held_usd: number;
+  total_expected_payout_cents: number;
+  total_expected_payout_usd: number;
+  matched_bank_deposited_cents: number;
+  matched_bank_deposited_usd: number;
+  unmatched_deposits_cents: number;
+  unmatched_deposits_usd: number;
+  total_bank_deposited_cents: number;
+  total_bank_deposited_usd: number;
+  total_in_transit_cents: number;
+  total_in_transit_usd: number;
+  short_paid_cents: number;
+  short_paid_usd: number;
+  over_paid_cents: number;
+  over_paid_usd: number;
+  net_variance_cents: number;
+  net_variance_usd: number;
+  reconciliation_rate_pct: number;
+  effective_fee_rate_pct: number;
+  /**
+   * True iff exact integer-cent batch expected payouts, matched + unmatched bank
+   * deposits, and net variance identities hold with 0c drift.
+   */
+  reconciliation_conservation_verified: boolean;
+  /** True iff `clearing_journal.debits_cents === clearing_journal.credits_cents` (0c drift). */
+  clearing_journal_balanced: boolean;
+  /** Per-batch reconciliation rows with verbatim citations. */
+  batches: PayoutBatchResult[];
+  /** Orphaned bank deposits with no matching settlement batch. */
+  unmatched_deposits: Array<Record<string, unknown>>;
+  /** Per-processor settlement rollup summaries. */
+  by_processor: PayoutProcessorSummary[];
+  /** Deterministically prioritized payout/bank exception queue with verbatim citations. */
+  exception_queue: PayoutExceptionItem[];
+  /** Balanced CPA clearing-account double-entry journal tie-out (`debits === credits`). */
+  clearing_journal: {
+    balanced: boolean;
+    debits_cents: number;
+    credits_cents: number;
+    debits_usd: number;
+    credits_usd: number;
+    total_debits_cents: number;
+    total_credits_cents: number;
+    total_debits_usd: number;
+    total_credits_usd: number;
+    imbalance_cents: number;
+    entry_count: number;
+    entries: LedgerEntry[];
+    [extra: string]: unknown;
+  };
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Prioritized open-dispute representment dossier item inside
+ * `ChargebackShieldReport.representment_queue` (`chargeback-1.0`, citation verbatim).
+ */
+export interface ChargebackRepresentmentItem {
+  event_id: string;
+  /** Salted SHA-256 pseudonymized customer token (`cust_<12hex>`, zero raw PII). */
+  customer_hash: string;
+  sku: string;
+  reason_code: string;
+  dispute_status: "OPEN" | "WON" | "LOST" | string;
+  principal_cents: number;
+  principal_usd: number;
+  fee_cents: number;
+  fee_usd: number;
+  recoverable_cents: number;
+  recoverable_usd: number;
+  has_avs_match: boolean;
+  has_delivery_proof: boolean;
+  win_probability_tier: "HIGH" | "MEDIUM" | "LOW" | string;
+  evidence_checklist: string[];
+  /** Verbatim [disputes:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-SKU defect, return, and chargeback loss attribution row inside
+ * `ChargebackShieldReport.sku_defect_radar`.
+ */
+export interface SkuDefectRow {
+  sku: string;
+  status: "DEFECT_ALERT" | "WATCH" | "HEALTHY" | string;
+  order_count: number;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  return_count: number;
+  return_amount_cents: number;
+  return_amount_usd: number;
+  return_rate_pct: number;
+  chargeback_count: number;
+  chargeback_principal_cents: number;
+  chargeback_principal_usd: number;
+  chargeback_fee_cents: number;
+  chargeback_fee_usd: number;
+  total_chargeback_loss_cents: number;
+  total_chargeback_loss_usd: number;
+  combined_loss_cents: number;
+  combined_loss_usd: number;
+  top_reason_code: string;
+  recommended_action: string;
+  /** Verbatim [disputes:row] / [orders:row] citations — never stripped. */
+  citations: string[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Privacy-safe pseudonymized customer return-fraud / friendly-fraud risk row inside
+ * `ChargebackShieldReport.flagged_customers` (`pii_redacted: true`).
+ */
+export interface CustomerRiskRow {
+  /** Salted SHA-256 pseudonymized customer token (`cust_<12hex>`). */
+  customer_hash: string;
+  order_count: number;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  return_count: number;
+  return_amount_cents: number;
+  return_amount_usd: number;
+  return_rate_pct: number;
+  chargeback_count: number;
+  chargeback_principal_cents: number;
+  chargeback_principal_usd: number;
+  chargeback_fee_cents: number;
+  chargeback_fee_usd: number;
+  total_loss_cents: number;
+  total_loss_usd: number;
+  risk_level: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | string;
+  risk_flags: string[];
+  recommended_action: string;
+  /** Verbatim [orders:row] / [disputes:row] citations — never stripped. */
+  citations: string[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Visa VAMP (`0.65%` watch / `0.90%` breach) & Mastercard ECP (`1.00%` breach)
+ * Chargeback & Return-Fraud Defense report (`chargeback-1.0`,
+ * POST /api/v1/seller/chargebacks).
+ * Enforces exact basis-point ratio tracking (`dispute_rate_bps`, `return_rate_bps`),
+ * salted SHA-256 PII redaction (`pii_redacted === true`, `cust_<12hex>`), exact
+ * combined-loss integer-cent conservation (`return_amount_cents +
+ * chargeback_principal_cents + chargeback_fee_cents === total_combined_loss_cents`,
+ * `loss_conservation_verified === true`), and verbatim evidence citations.
+ */
+export interface ChargebackShieldReport {
+  schema_version: string;
+  shop: string;
+  overall_status:
+    | "NO_DATA"
+    | "HEALTHY"
+    | "RETURN_ABUSE_ALERT"
+    | "EARLY_WARNING"
+    | "NETWORK_BREACH"
+    | string;
+  visa_vamp_status: "NO_DATA" | "COMPLIANT" | "EARLY_WARNING" | "BREACH" | "EXCESSIVE" | string;
+  mastercard_ecp_status: "NO_DATA" | "COMPLIANT" | "BREACH" | "EXCESSIVE" | string;
+  /** Canonical card-network thresholds in basis points (65 / 90 / 100 / 180 bps). */
+  network_thresholds: {
+    visa_early_warning_bps: number;
+    visa_vamp_breach_bps: number;
+    mastercard_ecp_breach_bps: number;
+    excessive_breach_bps: number;
+    [extra: string]: unknown;
+  };
+  total_orders: number;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  return_count: number;
+  return_amount_cents: number;
+  return_amount_usd: number;
+  return_rate_bps: number;
+  return_rate_pct: number;
+  chargeback_count: number;
+  open_chargeback_count: number;
+  won_chargeback_count: number;
+  lost_chargeback_count: number;
+  dispute_fee_cents: number;
+  dispute_fee_usd: number;
+  chargeback_principal_cents: number;
+  chargeback_principal_usd: number;
+  chargeback_fee_cents: number;
+  chargeback_fee_usd: number;
+  total_chargeback_loss_cents: number;
+  total_chargeback_loss_usd: number;
+  total_combined_loss_cents: number;
+  total_combined_loss_usd: number;
+  /**
+   * True iff `return_amount_cents + chargeback_principal_cents + chargeback_fee_cents
+   * === total_combined_loss_cents` (exact 0c drift).
+   */
+  loss_conservation_verified: boolean;
+  recoverable_open_cents: number;
+  recoverable_open_usd: number;
+  /** Exact integer basis points (`round_half_up(chargeback_count * 10000 / total_orders)`). */
+  dispute_rate_bps: number;
+  dispute_rate_pct: number;
+  /** Exact non-negative dispute headroom before crossing Visa VAMP 90 bps breach. */
+  disputes_until_visa_breach: number;
+  /** Exact non-negative dispute headroom before crossing Mastercard ECP 100 bps breach. */
+  disputes_until_mastercard_breach: number;
+  flagged_customer_count: number;
+  /** Salted SHA-256 pseudonymized repeat-returner / friendly-fraud customer risk rows. */
+  flagged_customers: CustomerRiskRow[];
+  defect_alert_sku_count: number;
+  /** Per-SKU defect & combined-loss attribution radar with verbatim citations. */
+  sku_defect_radar: SkuDefectRow[];
+  /** Prioritized open-dispute representment queue with verbatim citations. */
+  representment_queue: ChargebackRepresentmentItem[];
+  /** Per-reason-code return & chargeback loss breakdown. */
+  reason_code_breakdown: Array<Record<string, unknown>>;
+  summary: string;
+  /** Privacy-by-design guarantee: all raw emails/names/card PANs hashed/scrubbed. */
+  pii_redacted: boolean;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -3377,6 +3772,37 @@ export interface NexusAuditRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for reconcilePayouts (POST /api/v1/seller/payouts).
+ */
+export interface PayoutReconcileRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  batches?: Array<Record<string, unknown>>;
+  bank_deposits?: Array<Record<string, unknown>>;
+  payouts?: Array<Record<string, unknown>>;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditChargebacks (POST /api/v1/seller/chargebacks).
+ */
+export interface ChargebackAuditRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  events?: Array<Record<string, unknown>>;
+  orders?: Array<Record<string, unknown>>;
+  dispute_fee_usd?: number;
+  salt?: string;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -3679,10 +4105,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.1):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.2):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.1 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.2 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -3690,7 +4116,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        reconcileTaxSeason, optimizePricing,
  *        computeLandedCosts, analyzeDeadStock,
  *        analyzeAdRoas, cfoBrief,
- *        analyzeSubscriptions, auditNexus.
+ *        analyzeSubscriptions, auditNexus,
+ *        reconcilePayouts, auditChargebacks.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -4294,6 +4721,37 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<NexusAuditReport>(ENDPOINTS.sellerNexus, body, transportOpts);
   }
+
+  // -- v3.2 Sidecar Engines (Payout Reconciliation & Chargeback Shield) -----
+
+  /**
+   * Reconcile multi-processor payouts (Shopify Payments, Stripe, PayPal, Etsy,
+   * Amazon) against bank settlement deposits (`payouts-1.0`) with exact integer-cent
+   * penny conservation (`reconciliation_conservation_verified`), balanced
+   * clearing-account journal tie-outs (`debits === credits`), and verbatim citations.
+   * POST /api/v1/seller/payouts.
+   */
+  async reconcilePayouts(
+    req: PayoutReconcileRequest = { demo: true },
+  ): Promise<PayoutReconcileReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<PayoutReconcileReport>(ENDPOINTS.sellerPayouts, body, transportOpts);
+  }
+
+  /**
+   * Audit chargeback & return-fraud exposure against Visa VAMP (`0.65%` watch /
+   * `0.90%` breach) and Mastercard ECP (`1.00%` breach) thresholds (`chargeback-1.0`)
+   * with exact basis-point ratio tracking, salted SHA-256 PII redaction
+   * (`pii_redacted: true`), exact combined-loss conservation
+   * (`loss_conservation_verified`), and verbatim evidence citations.
+   * POST /api/v1/seller/chargebacks.
+   */
+  async auditChargebacks(
+    req: ChargebackAuditRequest = { demo: true },
+  ): Promise<ChargebackShieldReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<ChargebackShieldReport>(ENDPOINTS.sellerChargebacks, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -4314,7 +4772,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.1 parity — 29 endpoints)
+ * ENDPOINT MAP (v3.2 parity — 31 endpoints)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -4344,6 +4802,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/cfo            { demo | close | folder }     -> CfoBriefResult
  *  POST /api/v1/seller/subscriptions  { demo | events | folder }    -> SubscriptionMetricsReport
  *  POST /api/v1/seller/nexus          { demo | orders | folder }    -> NexusAuditReport
+ *  POST /api/v1/seller/payouts        { demo | payouts | deposits } -> PayoutReconcileReport
+ *  POST /api/v1/seller/chargebacks    { demo | orders | disputes }  -> ChargebackShieldReport
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -4382,6 +4842,8 @@ export const ENDPOINTS = {
   sellerCfo: "/api/v1/seller/cfo",
   sellerSubscriptions: "/api/v1/seller/subscriptions",
   sellerNexus: "/api/v1/seller/nexus",
+  sellerPayouts: "/api/v1/seller/payouts",
+  sellerChargebacks: "/api/v1/seller/chargebacks",
 } as const;
 
 /** Endpoint path union type. */
