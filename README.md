@@ -10,7 +10,7 @@
 
 > **New to Omni-One? Start here:**
 > - **Visual Wiki Portal (3 tracks — Shop Owner · CPA/Lender · Developer/MCP):** [`docs/wiki/README.md`](docs/wiki/README.md)
-> - **Interactive Offline Quick-Start Portal & 3-Min Visual Guide:** [`web/index.html`](web/index.html) · [`web/guide/index.html`](web/guide/index.html)
+> - **Flagship Interactive Showcase (Live SHA-256 Proof Lab, Safe-to-Spend Studio & Codebase Atlas):** [`web/index.html`](web/index.html) (`/showcase/` on `omni-one serve`) · [`web/guide/index.html`](web/guide/index.html)
 
 **Sellers don't live in dashboards. They close the day.** Omni-One's **Daily Close** answers the 6
 questions a 1–5 person Shopify/Etsy/Amazon shop asks every morning — in one command, offline, $0:
