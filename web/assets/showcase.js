@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.5 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v2.6 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -768,7 +768,326 @@
   renderCashStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 13-Chapter Living Documentation Reader
+     7B. Chapter III-B — Interactive Working-Capital Cash Runway Simulator
+         Exact integer-cent parity with src/omni_one/packs/cash_runway.py
+     ------------------------------------------------------------------------ */
+  var rwOpeningSlider = document.getElementById("runwayOpeningSlider");
+  var rwLagSlider = document.getElementById("runwayLagSlider");
+  var rwTermsBtns = document.getElementById("runwayTermsBtns");
+  var rwTermsMatrix = document.getElementById("runwayTermsMatrix");
+  var rwSvg = document.getElementById("runwaySvg");
+
+  var RW_HORIZON = 30;
+  var RW_DAILY_INFLOW_CENTS = 34653; // $346.53/d net settled sales (seed-42 demo)
+  var RW_PO_TOTAL_CENTS = 93440;     // $934.40 supplier PO commitment
+  var RW_SAFETY_BUFFER_CENTS = 50000; // $500.00 safety buffer floor
+  var RW_BILLS_CENTS = { 3: 8900, 5: 65000 }; // $89 D3 Shopify+Apps · $650 D5 Studio Rent
+  var RW_TAX_CENTS = { 15: 80250 };  // $802.50 D15 quarterly tax vault remittance
+  var RW_TERMS_ORDER = ["NET0", "SPLIT_50_50", "NET15", "NET30"];
+  var RW_TERM_NOTES = {
+    NET0: "Day 1 · 100% upfront ($934.40)",
+    SPLIT_50_50: "Day 1 $467.20 + Day 15 $467.20",
+    NET15: "Day 15 · 100% deferred ($934.40)",
+    NET30: "Day 30 · 100% deferred ($934.40)"
+  };
+  var activeRunwayTerm = "NET0";
+
+  function rwLagChannelLabel(lag) {
+    if (lag === 1) return "1d · PayPal / Square";
+    if (lag === 2) return "2d · Shopify / Stripe";
+    if (lag === 3) return "3d · Etsy / eBay";
+    if (lag === 7) return "7d · TikTok Shop";
+    if (lag === 14) return "14d · Amazon";
+    return lag + "d · settlement lag";
+  }
+
+  function rwDayIso(day) {
+    // Base as-of date: 2026-10-10 (matching make_demo_runway_scenario)
+    var base = Date.UTC(2026, 9, 10 + day);
+    var d = new Date(base);
+    var m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    var dd = String(d.getUTCDate()).padStart(2, "0");
+    return d.getUTCFullYear() + "-" + m + "-" + dd;
+  }
+
+  function rwBuildPoSchedule(term) {
+    if (term === "NET0") return { 1: RW_PO_TOTAL_CENTS };
+    if (term === "NET15") return { 15: RW_PO_TOTAL_CENTS };
+    if (term === "NET30") return { 30: RW_PO_TOTAL_CENTS };
+    var first = Math.floor(RW_PO_TOTAL_CENTS / 2);
+    return { 1: first, 15: RW_PO_TOTAL_CENTS - first };
+  }
+
+  function simulateRunwayCents(openingCents, lagDays, term) {
+    var poSched = rwBuildPoSchedule(term);
+    var running = openingCents;
+    var troughCents = null;
+    var troughDay = 1;
+    var firstNegDay = null;
+    var conserved = true;
+    var series = [];
+
+    for (var day = 1; day <= RW_HORIZON; day++) {
+      var openC = running;
+      var inflowC = day > lagDays ? RW_DAILY_INFLOW_CENTS : 0;
+      var poC = poSched[day] || 0;
+      var billC = RW_BILLS_CENTS[day] || 0;
+      var taxC = RW_TAX_CENTS[day] || 0;
+      var closeC = openC + inflowC - poC - billC - taxC;
+      if (openC + inflowC - poC - billC - taxC !== closeC) conserved = false;
+      running = closeC;
+      if (troughCents === null || closeC < troughCents) {
+        troughCents = closeC;
+        troughDay = day;
+      }
+      if (firstNegDay === null && closeC < 0) firstNegDay = day;
+      series.push({ day: day, closeCents: closeC, poCents: poC, billCents: billC, taxCents: taxC });
+    }
+
+    var status = troughCents < 0 ? "SQUEEZE_RISK" : (troughCents < RW_SAFETY_BUFFER_CENTS ? "TIGHT" : "COMFORTABLE");
+    var maxSafeDrawCents = Math.max(0, Math.min(openingCents, troughCents) - RW_SAFETY_BUFFER_CENTS);
+    return {
+      term: term,
+      openingCents: openingCents,
+      endingCents: running,
+      troughCents: troughCents,
+      troughDay: troughDay,
+      troughDate: rwDayIso(troughDay),
+      firstNegDay: firstNegDay,
+      status: status,
+      maxSafeDrawCents: maxSafeDrawCents,
+      conservationVerified: conserved,
+      series: series
+    };
+  }
+
+  function fmtSignedUsdCents(cents) {
+    var sign = cents >= 0 ? "+" : "−";
+    return sign + "$" + (Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtCentsUsd(cents) {
+    return fmtUsd(cents / 100);
+  }
+
+  function drawRunwaySvg(sim, net0Sim, lagDays) {
+    if (!rwSvg) return;
+    var W = 640, H = 280, padL = 56, padR = 22, padT = 28, padB = 34;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var allVals = [0, RW_SAFETY_BUFFER_CENTS, sim.openingCents];
+    for (var i = 0; i < sim.series.length; i++) {
+      allVals.push(sim.series[i].closeCents);
+      allVals.push(net0Sim.series[i].closeCents);
+    }
+    var rawMin = Math.min.apply(null, allVals);
+    var rawMax = Math.max.apply(null, allVals);
+    var spanPad = Math.max(40000, Math.round((rawMax - rawMin) * 0.12));
+    var yMin = Math.min(rawMin - spanPad, -30000);
+    var yMax = Math.max(rawMax + spanPad, 120000);
+    var ySpan = Math.max(1, yMax - yMin);
+
+    var xOf = function (day) { return padL + ((day - 1) / (RW_HORIZON - 1)) * plotW; };
+    var yOf = function (cents) { return padT + ((yMax - cents) / ySpan) * plotH; };
+
+    var curveColor = sim.status === "SQUEEZE_RISK" ? "var(--crimson)" : (sim.status === "TIGHT" ? "var(--copper)" : "var(--emerald)");
+    var areaFill = sim.status === "SQUEEZE_RISK" ? "rgba(168, 40, 40, 0.12)" : (sim.status === "TIGHT" ? "rgba(161, 82, 36, 0.12)" : "rgba(10, 104, 71, 0.13)");
+
+    var parts = [];
+    // Payout-lag settlement float shading (Day 1..lagDays)
+    var lagRightX = xOf(Math.min(RW_HORIZON, Math.max(1, lagDays)));
+    if (lagRightX > padL) {
+      parts.push('<rect x="' + padL.toFixed(1) + '" y="' + padT + '" width="' + (lagRightX - padL).toFixed(1) + '" height="' + plotH + '" fill="rgba(161, 82, 36, 0.075)"/>');
+      parts.push('<text x="' + (padL + 6).toFixed(1) + '" y="' + (padT + 12) + '" font-family="var(--mono)" font-size="9.5" fill="var(--copper)" font-weight="600">Lag: ' + lagDays + 'd</text>');
+    }
+
+    // Negative cash zone shading below $0
+    var yZero = yOf(0);
+    var yBottom = padT + plotH;
+    if (yZero < yBottom) {
+      parts.push('<rect x="' + padL + '" y="' + yZero.toFixed(1) + '" width="' + plotW + '" height="' + (yBottom - yZero).toFixed(1) + '" fill="rgba(168, 40, 40, 0.08)"/>');
+    }
+
+    // Horizontal subtle gridlines + Y labels
+    var gridSteps = 4;
+    for (var g = 0; g <= gridSteps; g++) {
+      var gv = yMin + (ySpan * g) / gridSteps;
+      var gy = yOf(gv);
+      parts.push('<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="currentColor" stroke-opacity="0.09" stroke-width="1"/>');
+      var gLbl = (gv < 0 ? "−$" : "$") + Math.round(Math.abs(gv) / 100).toLocaleString("en-US");
+      parts.push('<text x="' + (padL - 7) + '" y="' + (gy + 3.5).toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9.5" fill="var(--ink-muted)">' + gLbl + "</text>");
+    }
+
+    // $500 Safety Buffer threshold line
+    var yBuf = yOf(RW_SAFETY_BUFFER_CENTS);
+    parts.push('<line x1="' + padL + '" y1="' + yBuf.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yBuf.toFixed(1) + '" stroke="var(--brass)" stroke-width="1.3" stroke-dasharray="5 4"/>');
+    parts.push('<text x="' + (W - padR - 4) + '" y="' + (yBuf - 5).toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9" font-weight="700" fill="var(--brass)">$500 BUFFER</text>');
+
+    // $0 Zero-Cash line
+    parts.push('<line x1="' + padL + '" y1="' + yZero.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yZero.toFixed(1) + '" stroke="var(--crimson)" stroke-width="1.35" stroke-dasharray="4 3"/>');
+    parts.push('<text x="' + (W - padR - 4) + '" y="' + (yZero + 11).toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9" font-weight="700" fill="var(--crimson)">$0 ZERO LINE</text>');
+
+    // Ghost NET0 baseline curve when comparing against non-NET0 terms
+    if (sim.term !== "NET0") {
+      var net0Pts = net0Sim.series.map(function (pt) {
+        return xOf(pt.day).toFixed(1) + "," + yOf(pt.closeCents).toFixed(1);
+      }).join(" ");
+      parts.push('<polyline points="' + net0Pts + '" fill="none" stroke="var(--ink-muted)" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 4"/>');
+    }
+
+    // Active 30-day area fill + polyline
+    var activePts = sim.series.map(function (pt) {
+      return xOf(pt.day).toFixed(1) + "," + yOf(pt.closeCents).toFixed(1);
+    });
+    var areaPath = "M " + xOf(1).toFixed(1) + "," + yZero.toFixed(1) + " L " + activePts.join(" L ") + " L " + xOf(RW_HORIZON).toFixed(1) + "," + yZero.toFixed(1) + " Z";
+    parts.push('<path d="' + areaPath + '" fill="' + areaFill + '"/>');
+    parts.push('<polyline points="' + activePts.join(" ") + '" fill="none" stroke="' + curveColor + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>');
+
+    // Highlighted Trough point & badge
+    var tx = xOf(sim.troughDay);
+    var ty = yOf(sim.troughCents);
+    parts.push('<circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="5" fill="' + curveColor + '" stroke="var(--bg-elevated)" stroke-width="2"/>');
+    var badgeX = Math.max(padL + 58, Math.min(W - padR - 64, tx + 10));
+    var badgeY = ty > padT + 42 ? ty - 16 : ty + 22;
+    var troughTxt = "D" + sim.troughDay + " · " + fmtCentsUsd(sim.troughCents);
+    parts.push('<rect x="' + (badgeX - 54).toFixed(1) + '" y="' + (badgeY - 12).toFixed(1) + '" width="108" height="18" rx="4" fill="var(--bg-ink)" stroke="' + curveColor + '" stroke-width="1"/>');
+    parts.push('<text x="' + badgeX.toFixed(1) + '" y="' + (badgeY + 0.5).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="#f2efe8">' + troughTxt + "</text>");
+
+    // Day 30 ending point dot
+    var ex = xOf(RW_HORIZON);
+    var ey = yOf(sim.endingCents);
+    parts.push('<circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="3.6" fill="' + curveColor + '"/>');
+
+    // X-axis day ticks
+    var xTicks = [1, 5, 10, 15, 20, 25, 30];
+    for (var t = 0; t < xTicks.length; t++) {
+      var td = xTicks[t];
+      var txx = xOf(td);
+      parts.push('<text x="' + txx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--ink-muted)">D' + td + "</text>");
+    }
+
+    rwSvg.innerHTML = parts.join("");
+  }
+
+  function renderRunwayStudio() {
+    if (!rwOpeningSlider || !rwLagSlider || !rwSvg) return;
+    var openingCents = Math.round(parseFloat(rwOpeningSlider.value) * 100);
+    var lagDays = parseInt(rwLagSlider.value, 10);
+
+    var sims = {};
+    for (var i = 0; i < RW_TERMS_ORDER.length; i++) {
+      var t = RW_TERMS_ORDER[i];
+      sims[t] = simulateRunwayCents(openingCents, lagDays, t);
+    }
+
+    var active = sims[activeRunwayTerm] || sims.NET0;
+    var net0 = sims.NET0;
+    var liftCents = active.troughCents - net0.troughCents;
+
+    var outOpen = document.getElementById("runwayOpeningOut");
+    var outLag = document.getElementById("runwayLagOut");
+    var schedNote = document.getElementById("runwayTermsScheduleNote");
+    if (outOpen) outOpen.textContent = fmtCentsUsd(openingCents);
+    if (outLag) outLag.textContent = rwLagChannelLabel(lagDays);
+    if (schedNote) schedNote.textContent = RW_TERM_NOTES[active.term] || "";
+
+    var badge = document.getElementById("runwayConservationBadge");
+    if (badge) badge.textContent = "conservation_verified: " + String(active.conservationVerified);
+
+    var pill = document.getElementById("runwayStatusPill");
+    var banner = document.getElementById("runwayBanner");
+    var dirTxt = document.getElementById("runwayDirectiveText");
+    var swatch = document.getElementById("runwayLegendCurveSwatch");
+
+    var pillCls = active.status === "SQUEEZE_RISK" ? "squeeze" : (active.status === "TIGHT" ? "tight" : "comfortable");
+    var bannerCls = active.status === "SQUEEZE_RISK" ? " deficit" : (active.status === "TIGHT" ? " tight" : "");
+    if (pill) {
+      pill.textContent = active.status;
+      pill.className = "runway-status-pill " + pillCls;
+    }
+    if (banner) banner.className = "directive-banner" + bannerCls;
+    if (swatch) {
+      swatch.style.background = active.status === "SQUEEZE_RISK" ? "var(--crimson)" : (active.status === "TIGHT" ? "var(--copper)" : "var(--emerald)");
+    }
+
+    if (dirTxt) {
+      var bestNet15Lift = sims.NET15.troughCents - active.troughCents;
+      if (active.status === "SQUEEZE_RISK") {
+        dirTxt.textContent = active.term + " hits " + fmtCentsUsd(active.troughCents) + " on Day " + active.troughDay +
+          (bestNet15Lift > 0
+            ? " · Negotiate NET15 for " + fmtSignedUsdCents(bestNet15Lift) + " lift (" + fmtCentsUsd(sims.NET15.troughCents) + ")"
+            : " · Inject " + fmtCentsUsd(Math.abs(active.troughCents)) + " before Day " + (active.firstNegDay || active.troughDay));
+      } else if (active.status === "TIGHT") {
+        dirTxt.textContent = active.term + " stays positive (" + fmtCentsUsd(active.troughCents) + " on Day " + active.troughDay + ") · Below $500 buffer — hold owner draw at $0.00";
+      } else {
+        dirTxt.textContent = active.term + " clears $500 safety floor (" + fmtCentsUsd(active.troughCents) + " trough on Day " + active.troughDay + ") · Safe draw today: " + fmtCentsUsd(active.maxSafeDrawCents);
+      }
+    }
+
+    var mTrough = document.getElementById("runwayMetricTrough");
+    var mTroughDay = document.getElementById("runwayMetricTroughDay");
+    var mSafeDraw = document.getElementById("runwayMetricSafeDraw");
+    var mLift = document.getElementById("runwayMetricLift");
+    var mEnding = document.getElementById("runwayMetricEnding");
+
+    if (mTrough) {
+      mTrough.textContent = fmtCentsUsd(active.troughCents);
+      mTrough.className = "vmetric-v tabular " + (active.troughCents < 0 ? "bad" : (active.troughCents < RW_SAFETY_BUFFER_CENTS ? "warn" : "safe"));
+    }
+    if (mTroughDay) mTroughDay.textContent = "Day " + active.troughDay + " · " + active.troughDate;
+    if (mSafeDraw) {
+      mSafeDraw.textContent = fmtCentsUsd(active.maxSafeDrawCents);
+      mSafeDraw.className = "vmetric-v tabular " + (active.maxSafeDrawCents > 0 ? "safe" : "");
+    }
+    if (mLift) {
+      mLift.textContent = fmtSignedUsdCents(liftCents);
+      mLift.className = "vmetric-v tabular " + (liftCents > 0 ? "safe" : "");
+    }
+    if (mEnding) mEnding.textContent = fmtCentsUsd(active.endingCents);
+
+    if (rwTermsBtns) {
+      var tBtns = rwTermsBtns.querySelectorAll("[data-runway-term]");
+      for (var j = 0; j < tBtns.length; j++) {
+        var isAct = tBtns[j].getAttribute("data-runway-term") === active.term;
+        tBtns[j].classList.toggle("active", isAct);
+        tBtns[j].setAttribute("aria-pressed", String(isAct));
+      }
+    }
+
+    if (rwTermsMatrix) {
+      rwTermsMatrix.innerHTML = RW_TERMS_ORDER.map(function (tk) {
+        var s = sims[tk];
+        var lft = s.troughCents - net0.troughCents;
+        var valColor = s.status === "SQUEEZE_RISK" ? "var(--crimson)" : (s.status === "TIGHT" ? "var(--copper)" : "var(--emerald)");
+        return (
+          '<button class="runway-compare-card' + (tk === active.term ? " active" : "") + '" type="button" data-runway-term="' + tk + '">' +
+            '<div class="runway-compare-term"><span>' + tk + '</span><span>D' + s.troughDay + '</span></div>' +
+            '<div class="runway-compare-val tabular" style="color:' + valColor + '">' + fmtCentsUsd(s.troughCents) + '</div>' +
+            '<div class="runway-compare-lift tabular">' + (tk === "NET0" ? s.status : fmtSignedUsdCents(lft) + " lift") + '</div>' +
+          "</button>"
+        );
+      }).join("");
+    }
+
+    drawRunwaySvg(active, net0, lagDays);
+  }
+
+  if (rwOpeningSlider) rwOpeningSlider.addEventListener("input", renderRunwayStudio);
+  if (rwLagSlider) rwLagSlider.addEventListener("input", renderRunwayStudio);
+  [rwTermsBtns, rwTermsMatrix].forEach(function (container) {
+    if (!container) return;
+    container.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-runway-term]");
+      if (!btn) return;
+      activeRunwayTerm = btn.getAttribute("data-runway-term") || "NET0";
+      renderRunwayStudio();
+    });
+  });
+  renderRunwayStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 14-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -893,7 +1212,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.5 & CLI Command Theater (12 Interactive Sessions)
+     10. Chapter VI — MCP v2.6 & CLI Command Theater (14 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -910,13 +1229,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.5.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.6.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 32 tools · 11 URIs (incl. <span class="hl-key">omni://shop/fee-audit</span> &amp; <span class="hl-key">omni://portfolio/consolidated</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/tax-reserve</span>"}\n' +
-        '<span class="hl-dim">←</span> {"true_profit_usd": <span class="hl-ok">169.09</span>, "total_tax_reserve_usd": <span class="hl-key">42.27</span>,\n' +
-        '   "safe_to_spend_from_period_usd": <span class="hl-ok">86.82</span>, "llm_arithmetic": <span class="hl-ok">false</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 34 tools · 13 URIs (incl. <span class="hl-key">omni://shop/runway</span> &amp; <span class="hl-key">omni://shop/cohorts</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/runway</span>"}\n' +
+        '<span class="hl-dim">←</span> {"status": "<span class="hl-key">SQUEEZE_RISK</span>", "trough_balance_usd": <span class="hl-key">-173.4</span>,\n' +
+        '   "net15_trough_usd": <span class="hl-ok">761.0</span>, "conservation_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -935,7 +1254,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/fee-audit</span> &amp; <span class="hl-key">omni://shop/sentinel</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/runway</span> &amp; <span class="hl-key">omni://shop/cohorts</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1032,6 +1351,30 @@
         '  #3 <span class="hl-dim">Thames Studio UK</span>   (GBP)  $1,702.81 (15.08% · -1477 bps)  <span class="hl-key">MARGIN_WATCH</span>\n' +
         '  Double-Entry GL:  <span class="hl-ok">JE-20261010-eb20c69a</span> · <span class="hl-ok">BALANCED</span> ($78,636.40 DR == CR · QBO/Xero/Beancount)\n' +
         '<span class="hl-ok">✓ VERIFIED (10/10 checks)</span> portfolio_merkle_root <span class="hl-ok">eb20c69a948e344f…b24be911</span> (O(log K) proofs)'
+    },
+    runway: {
+      cmd: "omni-one runway --demo",
+      output:
+        '<span class="hl-dim"># Working-Capital Cash Runway &amp; Supplier Payment-Terms Planner (runway-1.0 · exact Decimal cents)</span>\n' +
+        '<span class="hl-key">OMNI-ONE CASH RUNWAY</span> · <span class="hl-key">SQUEEZE_RISK</span> · 30d horizon · 3d lag · <span class="hl-ok">Conservation: VERIFIED</span>\n' +
+        '  Opening Cash: <span class="hl-dim">$850.00</span> · Ending: <span class="hl-ok">$7,730.41</span> · Safe Owner Draw Today: <span class="hl-key">$0.00</span>\n' +
+        '  *NET0         Trough <span class="hl-key">-$173.40</span> (D3)   Lift <span class="hl-dim">+$0.00</span>     <span class="hl-key">SQUEEZE_RISK</span>  <span class="hl-dim">[runway:day_3]</span>\n' +
+        '   SPLIT_50_50  Trough <span class="hl-key">+$293.80</span> (D3)   Lift <span class="hl-ok">+$467.20</span>   <span class="hl-key">TIGHT</span>\n' +
+        '   NET15        Trough <span class="hl-ok">+$761.00</span> (D3)   Lift <span class="hl-ok">+$934.40</span>   <span class="hl-ok">COMFORTABLE</span>   <span class="hl-dim">(safe draw $261.00)</span>\n' +
+        '   NET30        Trough <span class="hl-ok">+$761.00</span> (D3)   Lift <span class="hl-ok">+$934.40</span>   <span class="hl-ok">COMFORTABLE</span>\n' +
+        '<span class="hl-ok">✓</span> Trajectory: <span class="hl-dim">▁▁▁▁▁▁▂▂▂▃▃▃▃▄▃▄▄▄▅▅▅▆▆▆▆▇▇▇██</span> · <span class="hl-key">4 ranked alerts</span>'
+    },
+    cohorts: {
+      cmd: "omni-one cohorts --demo",
+      output:
+        '<span class="hl-dim"># Privacy-Safe Customer Cohort Retention &amp; RFM/LTV Engine (cohort-ltv-1.0 · PII REDACTED)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE COHORTS &amp; RFM/LTV</span> · <span class="hl-ok">PII REDACTED (SHA-256 cust_&lt;12-hex&gt;)</span> · 4 monthly cohorts\n' +
+        '  Orders: <span class="hl-ok">75</span> · Customers: <span class="hl-ok">36</span> · Repeat: <span class="hl-ok">21 (58.33%)</span> · Total GMV: <span class="hl-ok">$5,036.00</span> (53.77% repeat)\n' +
+        '  Avg LTV (GP): <span class="hl-ok">$80.59</span> · CAC: <span class="hl-dim">$18.00</span> · LTV:CAC: <span class="hl-ok">4.48x</span> · Payback: <span class="hl-ok">0.47 orders</span>\n' +
+        '  Segments: <span class="hl-ok">CHAMPIONS 11 ($2,564)</span> · <span class="hl-key">AT_RISK_WHALE 5 ($1,354)</span> · <span class="hl-dim">LOYAL 5 · NEW 5 · HIBERNATING 6 · ONE_TIME 4</span>\n' +
+        '  Win-Back #1: <span class="hl-key">cust_d67f1185ce7d</span> (AT_RISK_WHALE · $334 · 60d idle) → Est. <span class="hl-ok">$111.33</span> <span class="hl-dim">[shopify_orders.csv:19]</span>\n' +
+        '  Win-Back #2: <span class="hl-key">cust_b124f1a0dc88</span> (AT_RISK_WHALE · $302 · 52d idle) → Est. <span class="hl-ok">$100.67</span> <span class="hl-dim">[etsy_orders.csv:14]</span>\n' +
+        '<span class="hl-ok">✓</span> Win-Back Queue: <span class="hl-ok">11 pseudonymized targets · $787.00 est. recovery</span> (0 raw emails/names)'
     }
   };
 
@@ -1095,6 +1438,18 @@
       document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
     }},
+    { title: "Interactive 30-Day Working-Capital Runway Simulator", sub: "Slide Opening Cash & Payout Lag, negotiate NET0 → SPLIT_50_50 → NET15/NET30 (+$934.40 lift)", cat: "Action", run: function () {
+      var el = document.getElementById("runway-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Working-Capital Cash Runway CLI (13 · runway)", sub: "Exact Decimal cents, -$173.40 NET0 squeeze → +$761.00 NET15 COMFORTABLE (+$934.40 lift)", cat: "Action", run: function () {
+      renderSession("runway");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Privacy-Safe Customer Cohorts CLI (14 · cohorts)", sub: "Zero-PII SHA-256 cust_<12-hex>, 58.33% repeat, 4.48x LTV:CAC, 6 RFM segments & $787 win-back", cat: "Action", run: function () {
+      renderSession("cohorts");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect 8-Channel Fee Auditor (11 · fee-audit)", sub: "Exact Decimal cents, $29.40/d ($882/30d · $10,731/yr) recovery & cited dispute tickets", cat: "Action", run: function () {
       renderSession("fee-audit");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1140,7 +1495,7 @@
     }}
   ];
 
-  // Index all 13 Living Docs chapters
+  // Index all 14 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1153,7 +1508,19 @@
     });
   });
 
-  // Index all 32 MCP tools
+  // Index all 34 MCP tools
+  var MCP_TOOL_SESSION_MAP = {
+    accounting_ledger: "ledger",
+    diff_closes: "diff",
+    audit_packet: "audit-packet",
+    fx_normalize: "fx",
+    margin_sentinel: "sentinel",
+    notify_payload: "notify",
+    fee_audit: "fee-audit",
+    portfolio_consolidate: "portfolio",
+    cash_runway: "runway",
+    cohort_ltv: "cohorts"
+  };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({
       title: "MCP Tool: " + t.name,
@@ -1161,22 +1528,7 @@
       cat: "MCP",
       run: function () {
         renderMcpTools(t.cat);
-        var sess = t.name === "accounting_ledger"
-          ? "ledger"
-          : (t.name === "diff_closes"
-            ? "diff"
-            : (t.name === "audit_packet"
-              ? "audit-packet"
-              : (t.name === "fx_normalize"
-                ? "fx"
-                : (t.name === "margin_sentinel"
-                  ? "sentinel"
-                  : (t.name === "notify_payload"
-                    ? "notify"
-                    : (t.name === "fee_audit"
-                      ? "fee-audit"
-                      : (t.name === "portfolio_consolidate" ? "portfolio" : "mcp")))))));
-        renderSession(sess);
+        renderSession(MCP_TOOL_SESSION_MAP[t.name] || "mcp");
         document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
       }
     });

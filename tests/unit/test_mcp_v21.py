@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.5."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.6."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_32_tools_and_explicit_schemas():
-    """All 32 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 32
+def test_mcp_34_tools_and_explicit_schemas():
+    """All 34 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 34
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 32
+    assert len(tools) == 34
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -48,6 +48,8 @@ def test_mcp_32_tools_and_explicit_schemas():
         "notify_payload",
         "fee_audit",
         "portfolio_consolidate",
+        "cash_runway",
+        "cohort_ltv",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -66,7 +68,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.5.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.6.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -297,11 +299,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (9), resources/templates/list (2), resources/read for all 11 + -32002 unknown URI."""
+    """resources/list (11), resources/templates/list (2), resources/read for all 13 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 9
+    assert len(resources) == 11
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -312,6 +314,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/sentinel",
         "omni://shop/fee-audit",
         "omni://portfolio/consolidated",
+        "omni://shop/runway",
+        "omni://shop/cohorts",
         "omni://vcp/spec",
     ]
 
@@ -319,13 +323,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 11
+    assert len(resources) + len(templates) == 13
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 9 concrete resources
+    # Read all 11 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -416,6 +420,34 @@ def test_mcp_resources_list_templates_and_read():
     assert len(port_obj["portfolio_merkle_root"]) == 64
     assert port_obj["consolidated_ledger"]["balanced"] is True
     assert port_obj["verification"]["verified"] is True
+
+    # Read omni://shop/runway (30-day working-capital cash runway)
+    r_runway = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 346, "method": "resources/read", "params": {"uri": "omni://shop/runway"}}
+    )
+    assert r_runway is not None
+    runway_content = r_runway["result"]["contents"][0]
+    assert runway_content["mimeType"] == "application/json"
+    runway_obj = json.loads(runway_content["text"])
+    assert runway_obj["schema_version"] == "runway-1.0"
+    assert runway_obj["conservation_verified"] is True
+    assert runway_obj["status"] == "SQUEEZE_RISK"
+    assert set(runway_obj["what_if_terms"]) == {"NET0", "SPLIT_50_50", "NET15", "NET30"}
+
+    # Read omni://shop/cohorts (privacy-safe zero-PII customer cohorts & LTV)
+    r_cohorts = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 347, "method": "resources/read", "params": {"uri": "omni://shop/cohorts"}}
+    )
+    assert r_cohorts is not None
+    cohorts_content = r_cohorts["result"]["contents"][0]
+    assert cohorts_content["mimeType"] == "application/json"
+    assert "@example.com" not in cohorts_content["text"]
+    cohorts_obj = json.loads(cohorts_content["text"])
+    assert cohorts_obj["schema_version"] == "cohort-ltv-1.0"
+    assert cohorts_obj["pii_redacted"] is True
+    assert cohorts_obj["total_customers"] == 36
+    assert cohorts_obj["total_orders"] == 75
+    assert len(cohorts_obj["segments"]) == 6
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -922,7 +954,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.5.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.6.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -936,17 +968,21 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp.tool_fee_audit is mcp_tools.tool_fee_audit
     assert mcp.tool_portfolio_consolidate is mcp_tools.tool_portfolio_consolidate
+    assert mcp.tool_cash_runway is mcp_tools.tool_cash_runway
+    assert mcp.tool_cohort_ltv is mcp_tools.tool_cohort_ltv
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
     assert mcp_pkg.tool_portfolio_consolidate is mcp_tools.tool_portfolio_consolidate
-    assert len(mcp_tools.list_mcp_tools()) == 32
+    assert mcp_pkg.tool_cash_runway is mcp_tools.tool_cash_runway
+    assert mcp_pkg.tool_cohort_ltv is mcp_tools.tool_cohort_ltv
+    assert len(mcp_tools.list_mcp_tools()) == 34
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 9
+    assert len(mcp_resources.list_mcp_resources()) == 11
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -1349,6 +1385,269 @@ def test_mcp_v25_portfolio_consolidate_tool():
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "portfolio_consolidate", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v26_cash_runway_tool(tmp_path: Path):
+    """cash_runway MCP tool supports demo scenario + overrides, explicit close, folder (with path guard), formats & errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> SQUEEZE_RISK on NET0 with supplier terms lift
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 290,
+            "method": "tools/call",
+            "params": {"name": "cash_runway", "arguments": {"demo": True, "seed": 42, "shop": "MCP Runway Shop"}},
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    rw = r_demo["result"]["structuredContent"]
+    assert rw["schema_version"] == "runway-1.0"
+    assert rw["shop"] == "MCP Runway Shop"
+    assert rw["conservation_verified"] is True
+    assert rw["status"] == "SQUEEZE_RISK"
+    assert rw["trough_balance_usd"] < 0
+    assert rw["what_if_terms"]["SPLIT_50_50"]["trough_lift_vs_net0_usd"] > 0
+    assert rw["what_if_terms"]["NET15"]["status"] == "COMFORTABLE"
+
+    # 2) Demo overridden to NET15 + quarterly_tax_day=None
+    r_net15 = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 291,
+            "method": "tools/call",
+            "params": {
+                "name": "cash_runway",
+                "arguments": {"demo": True, "supplier_terms": "NET15", "horizon_days": 45, "quarterly_tax_day": None},
+            },
+        }
+    )
+    assert r_net15 is not None and r_net15["result"]["isError"] is False
+    rw15 = r_net15["result"]["structuredContent"]
+    assert rw15["conservation_verified"] is True
+    assert rw15["status"] == "COMFORTABLE"
+    assert rw15["horizon_days"] == 45
+    assert rw15["totals"]["total_tax_outflows_usd"] == 0.0
+
+    # 3) Explicit close dict + fixed bills
+    c_demo, _ = mcp._build_demo_close_and_proof(seed=42, shop="Close Runway Shop")
+    r_cls = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 292,
+            "method": "tools/call",
+            "params": {
+                "name": "cash_runway",
+                "arguments": {
+                    "close": c_demo,
+                    "opening_cash_usd": 1500.0,
+                    "payout_lag_days": 7,
+                    "fixed_bills": [{"name": "Rent", "amount_usd": 500.0, "day": 5}],
+                },
+            },
+        }
+    )
+    assert r_cls is not None and r_cls["result"]["isError"] is False
+    rc = r_cls["result"]["structuredContent"]
+    assert rc["shop"] == "Close Runway Shop"
+    assert rc["conservation_verified"] is True
+    assert rc["totals"]["total_bills_outflows_usd"] == 500.0
+
+    # 4) Safe folder inside /tmp works; path traversal rejected
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_runway_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 293,
+            "method": "tools/call",
+            "params": {"name": "cash_runway", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["conservation_verified"] is True
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 294,
+            "method": "tools/call",
+            "params": {"name": "cash_runway", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 5) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Working-Capital Cash Runway"),
+        ("terminal", "OMNI-ONE WORKING-CAPITAL CASH RUNWAY"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 295,
+                "method": "tools/call",
+                "params": {"name": "cash_runway", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+
+    # 6) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (296, {"demo": False}),
+        (297, {"demo": True, "supplier_terms": "NET99"}),
+        (298, {"demo": True, "horizon_days": 0}),
+        (299, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "cash_runway", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v26_cohort_ltv_tool(tmp_path: Path):
+    """cohort_ltv MCP tool enforces zero-PII pseudonymization across demo, events, folder (with path guard), formats & errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Demo stream -> 36 customers, 75 orders, 6 RFM segments, zero PII leakage
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 300,
+            "method": "tools/call",
+            "params": {"name": "cohort_ltv", "arguments": {"demo": True, "seed": 42, "shop": "MCP Cohort Shop"}},
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    assert "@example.com" not in r_demo["result"]["content"][0]["text"]
+    ch = r_demo["result"]["structuredContent"]
+    assert ch["schema_version"] == "cohort-ltv-1.0"
+    assert ch["shop"] == "MCP Cohort Shop"
+    assert ch["pii_redacted"] is True
+    assert ch["total_customers"] == 36
+    assert ch["total_orders"] == 75
+    assert len(ch["cohorts"]) == 4
+    assert len(ch["segments"]) == 6
+    assert ch["ltv_to_cac_ratio"] > 0
+
+    # 2) Explicit raw events with sensitive emails -> zero PII in response
+    raw_events = [
+        {
+            "timestamp": "2026-08-01T12:00:00Z",
+            "source": "orders",
+            "value": 80.0,
+            "metadata": {
+                "customer_email": "alice.secret@private.example",
+                "product": "Linen Throw",
+                "gmv": 80.0,
+                "fees": 2.5,
+                "shipping": 4.0,
+                "citation": "[shopify_orders.csv:2]",
+            },
+        },
+        {
+            "timestamp": "2026-08-18T12:00:00Z",
+            "source": "orders",
+            "value": 90.0,
+            "metadata": {
+                "customer_email": "alice.secret@private.example",
+                "product": "Linen Throw",
+                "gmv": 90.0,
+                "fees": 3.0,
+                "shipping": 4.0,
+                "citation": "[shopify_orders.csv:3]",
+            },
+        },
+    ]
+    r_ev = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 301,
+            "method": "tools/call",
+            "params": {
+                "name": "cohort_ltv",
+                "arguments": {
+                    "events": raw_events,
+                    "cac_usd": 15.0,
+                    "reference_date": "2026-10-30",
+                    "cogs_fallback_pct": 25.0,
+                },
+            },
+        }
+    )
+    assert r_ev is not None and r_ev["result"]["isError"] is False
+    assert "alice.secret@private.example" not in r_ev["result"]["content"][0]["text"]
+    ev_sc = r_ev["result"]["structuredContent"]
+    assert ev_sc["pii_redacted"] is True
+    assert ev_sc["total_customers"] == 1
+    assert ev_sc["repeat_customers"] == 1
+    assert ev_sc["winback_targets"][0]["citation"] == "[shopify_orders.csv:3]"
+
+    # 3) Safe folder inside /tmp works; path traversal rejected
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_cohort_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 302,
+            "method": "tools/call",
+            "params": {"name": "cohort_ltv", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["pii_redacted"] is True
+    assert r_dir["result"]["structuredContent"]["total_orders"] > 0
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 303,
+            "method": "tools/call",
+            "params": {"name": "cohort_ltv", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 4) Markdown & terminal formats (zero PII)
+    for fmt, marker in (
+        ("markdown", "## Omni-One Cohort Retention & RFM/LTV Report"),
+        ("terminal", "OMNI-ONE COHORT RETENTION & RFM/LTV ENGINE"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 304,
+                "method": "tools/call",
+                "params": {"name": "cohort_ltv", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+        assert "@example.com" not in sc["content"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (305, {"demo": False}),
+        (306, {"events": "not-a-list"}),
+        (307, {"demo": True, "cac_usd": -10}),
+        (308, {"demo": True, "cogs_fallback_pct": 150}),
+        (309, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "cohort_ltv", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args

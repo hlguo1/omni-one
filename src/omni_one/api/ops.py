@@ -253,6 +253,12 @@ def setup_ops_routes(app: FastAPI) -> None:
                 "dynamic_shell_completions_bash_zsh_fish",
                 "cli_dx_version_and_doctor_json",
             ],
+            "v2_6_capabilities": [
+                "working_capital_cash_runway_and_supplier_terms_planner",
+                "privacy_safe_customer_cohort_retention_and_rfm_ltv",
+                "modular_cli_commands_facade_architecture",
+                "typescript_sdk_v2_6_runway_and_cohorts_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "tools": len(_mcp.TOOLS),
@@ -1205,6 +1211,199 @@ def setup_ops_routes(app: FastAPI) -> None:
             return PlainTextResponse(content=render_portfolio_markdown(res))
         if fmt == "terminal":
             return PlainTextResponse(content=render_portfolio_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/runway",
+        tags=["Seller OS"],
+        summary="WORKING-CAPITAL CASH RUNWAY: exact integer-cent cash-flow simulation, payout lag & supplier terms what-if ($0)",
+    )
+    async def seller_runway(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Simulate working-capital cash runway, safe owner draw, and supplier payment-terms lift."""
+        from ..packs.cash_runway import (
+            make_demo_runway_scenario,
+            render_runway_markdown,
+            render_runway_terminal,
+            simulate_cash_runway,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported runway format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        is_demo_scenario = False
+        scenario: dict[str, Any] = {}
+
+        if "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            close_obj = raw_close
+        elif payload.get("close_dir") or payload.get("folder"):
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        elif payload.get("demo", True):
+            scenario = make_demo_runway_scenario(seed=seed, shop=shop_override or "our shop")
+            close_obj = scenario["close"]
+            is_demo_scenario = True
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide close, close_dir, folder, or set demo=true.",
+            )
+
+        opening_cash_usd = (
+            payload["opening_cash_usd"]
+            if payload.get("opening_cash_usd") is not None
+            else (scenario["opening_cash_usd"] if is_demo_scenario else 2500.0)
+        )
+        horizon_days = payload["horizon_days"] if payload.get("horizon_days") is not None else 30
+        payout_lag_days = (
+            payload["payout_lag_days"]
+            if payload.get("payout_lag_days") is not None
+            else (scenario["payout_lag_days"] if is_demo_scenario else 2)
+        )
+        supplier_terms = (
+            payload["supplier_terms"] if payload.get("supplier_terms") is not None else "NET0"
+        )
+        fixed_bills = (
+            payload["fixed_bills"]
+            if payload.get("fixed_bills") is not None
+            else (scenario["fixed_bills"] if is_demo_scenario else None)
+        )
+        tax_reserve = payload.get("tax_reserve")
+        quarterly_tax_day = payload.get("quarterly_tax_day", 15)
+        safety_buffer_usd = (
+            payload["safety_buffer_usd"] if payload.get("safety_buffer_usd") is not None else 500.0
+        )
+
+        try:
+            res = simulate_cash_runway(
+                close_obj,
+                opening_cash_usd=opening_cash_usd,
+                horizon_days=horizon_days,
+                payout_lag_days=payout_lag_days,
+                supplier_terms=supplier_terms,
+                fixed_bills=fixed_bills,
+                tax_reserve=tax_reserve,
+                quarterly_tax_day=quarterly_tax_day,
+                safety_buffer_usd=safety_buffer_usd,
+                shop=shop_override,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_runway_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_runway_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/cohorts",
+        tags=["Seller OS"],
+        summary="CUSTOMER COHORTS & LTV: zero-PII SHA-256 retention cohorts, 6-segment RFM, LTV:CAC & win-back queue ($0)",
+    )
+    async def seller_cohorts(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze privacy-safe customer cohort retention, RFM segmentation, LTV:CAC, and win-back targets."""
+        import math
+
+        from ..packs.cohort_ltv import (
+            analyze_customer_cohorts,
+            make_demo_cohort_events,
+            render_cohort_markdown,
+            render_cohort_terminal,
+        )
+        from ..packs.seller_os import ingest_seller_folder
+
+        shop = str(payload.get("shop") or "our shop")
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        raw_cac = payload.get("cac_usd", 18.0)
+        if isinstance(raw_cac, bool):
+            raise HTTPException(status_code=400, detail="cac_usd must be a non-negative finite number")
+        try:
+            cac_usd = float(raw_cac) if raw_cac is not None else 18.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid cac_usd: {raw_cac!r}") from exc
+        if not math.isfinite(cac_usd) or cac_usd < 0:
+            raise HTTPException(status_code=400, detail="cac_usd must be a non-negative finite number")
+
+        raw_cogs_pct = payload.get("cogs_fallback_pct", 30.0)
+        if isinstance(raw_cogs_pct, bool):
+            raise HTTPException(status_code=400, detail="cogs_fallback_pct must be between 0 and 100")
+        try:
+            cogs_fallback_pct = float(raw_cogs_pct) if raw_cogs_pct is not None else 30.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400, detail=f"Invalid cogs_fallback_pct: {raw_cogs_pct!r}"
+            ) from exc
+        if not math.isfinite(cogs_fallback_pct) or not (0.0 <= cogs_fallback_pct <= 100.0):
+            raise HTTPException(status_code=400, detail="cogs_fallback_pct must be between 0 and 100")
+
+        raw_ref_date = payload.get("reference_date")
+        if raw_ref_date is not None and not isinstance(raw_ref_date, str):
+            raise HTTPException(status_code=400, detail="reference_date must be an ISO date string or null")
+        reference_date: str | None = (
+            raw_ref_date.strip() if isinstance(raw_ref_date, str) and raw_ref_date.strip() else None
+        )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported cohorts format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        events: list[dict[str, Any]]
+        if "events" in payload and payload["events"] is not None:
+            raw_events = payload["events"]
+            if not isinstance(raw_events, list) or not all(isinstance(item, dict) for item in raw_events):
+                raise HTTPException(status_code=400, detail="events must be a list of event JSON objects")
+            events = raw_events
+        elif payload.get("folder"):
+            p = _resolve_folder_or_400(str(payload["folder"]))
+            events, _ = ingest_seller_folder(p)
+        elif payload.get("demo", True):
+            events = make_demo_cohort_events(seed=seed, shop=shop)
+        else:
+            raise HTTPException(status_code=400, detail="Provide events, folder, or set demo=true.")
+
+        try:
+            res = analyze_customer_cohorts(
+                events,
+                cac_usd=cac_usd,
+                reference_date=reference_date,
+                cogs_fallback_pct=cogs_fallback_pct,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_cohort_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_cohort_terminal(res))
         return res
 
     @app.get(

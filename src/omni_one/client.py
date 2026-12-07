@@ -1263,3 +1263,181 @@ class OmniOneClient:
         if intercompany_eliminations is not None:
             payload["intercompany_eliminations"] = intercompany_eliminations
         return self._post("/api/v1/seller/portfolio", payload)
+
+    # ---- v2.6 Working-Capital Cash Runway & Customer Cohort / LTV (Local + HTTP Parity) ----
+
+    def simulate_cash_runway(
+        self,
+        *,
+        close: dict[str, Any] | None = None,
+        folder: str | Path | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        opening_cash_usd: float | None = None,
+        horizon_days: int = 30,
+        payout_lag_days: int | None = None,
+        supplier_terms: str = "NET0",
+        fixed_bills: list[dict[str, Any]] | None = None,
+        tax_reserve: dict[str, Any] | None = None,
+        quarterly_tax_day: int | None = 15,
+        safety_buffer_usd: float = 500.0,
+    ) -> dict[str, Any]:
+        """Simulate working-capital cash runway, payout lags, safe owner draw & supplier terms. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if close is not None and not isinstance(close, dict):
+            raise ValueError("close must be a dict")
+
+        shop_arg = shop if (close is None or shop != "our shop") else None
+
+        if self.is_local:
+            from omni_one.packs.cash_runway import (
+                make_demo_runway_scenario,
+            )
+            from omni_one.packs.cash_runway import (
+                simulate_cash_runway as _simulate_cash_runway,
+            )
+
+            is_demo_scenario = False
+            scenario: dict[str, Any] = {}
+            if close is not None:
+                close_obj = close
+            elif folder is not None:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=False,
+                    folder=folder,
+                    seed=seed,
+                    shop=shop,
+                )
+            elif demo:
+                scenario = make_demo_runway_scenario(seed=seed, shop=shop)
+                close_obj = scenario["close"]
+                is_demo_scenario = True
+            else:
+                raise ValueError("Provide close, folder, or set demo=True.")
+
+            resolved_opening = (
+                opening_cash_usd
+                if opening_cash_usd is not None
+                else (float(scenario["opening_cash_usd"]) if is_demo_scenario else 2500.0)
+            )
+            resolved_lag = (
+                payout_lag_days
+                if payout_lag_days is not None
+                else (int(scenario["payout_lag_days"]) if is_demo_scenario else 2)
+            )
+            resolved_bills = (
+                fixed_bills
+                if fixed_bills is not None
+                else (scenario["fixed_bills"] if is_demo_scenario else None)
+            )
+
+            return _simulate_cash_runway(
+                close_obj,
+                opening_cash_usd=resolved_opening,
+                horizon_days=horizon_days,
+                payout_lag_days=resolved_lag,
+                supplier_terms=supplier_terms,
+                fixed_bills=resolved_bills,
+                tax_reserve=tax_reserve,
+                quarterly_tax_day=quarterly_tax_day,
+                safety_buffer_usd=safety_buffer_usd,
+                shop=shop_arg,
+            )
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "horizon_days": horizon_days,
+            "supplier_terms": supplier_terms,
+            "quarterly_tax_day": quarterly_tax_day,
+            "safety_buffer_usd": safety_buffer_usd,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if close is not None:
+            payload["close"] = close
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if opening_cash_usd is not None:
+            payload["opening_cash_usd"] = opening_cash_usd
+        if payout_lag_days is not None:
+            payload["payout_lag_days"] = payout_lag_days
+        if fixed_bills is not None:
+            payload["fixed_bills"] = fixed_bills
+        if tax_reserve is not None:
+            payload["tax_reserve"] = tax_reserve
+        return self._post("/api/v1/seller/runway", payload)
+
+    def analyze_cohorts(
+        self,
+        *,
+        events: list[dict[str, Any]] | None = None,
+        folder: str | Path | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        cac_usd: float = 18.0,
+        reference_date: str | None = None,
+        cogs_fallback_pct: float = 30.0,
+    ) -> dict[str, Any]:
+        """Run privacy-safe (zero-PII) customer cohort retention, 6-segment RFM & LTV:CAC analysis. Local or HTTP."""
+        import math
+
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if isinstance(cac_usd, bool) or not math.isfinite(cac_usd) or cac_usd < 0:
+            raise ValueError("cac_usd must be a non-negative finite number")
+        if (
+            isinstance(cogs_fallback_pct, bool)
+            or not math.isfinite(cogs_fallback_pct)
+            or not (0.0 <= cogs_fallback_pct <= 100.0)
+        ):
+            raise ValueError("cogs_fallback_pct must be between 0 and 100")
+        if reference_date is not None and not isinstance(reference_date, str):
+            raise ValueError("reference_date must be an ISO date string or None")
+        if events is not None and (
+            not isinstance(events, list) or not all(isinstance(item, dict) for item in events)
+        ):
+            raise ValueError("events must be a list of event dicts")
+
+        if self.is_local:
+            from omni_one.packs.cohort_ltv import (
+                analyze_customer_cohorts,
+                make_demo_cohort_events,
+            )
+            from omni_one.packs.seller_os import ingest_seller_folder
+
+            target_events: list[dict[str, Any]]
+            if events is not None:
+                target_events = events
+            elif folder is not None:
+                target_events, _ = ingest_seller_folder(Path(str(folder)).expanduser())
+            elif demo:
+                target_events = make_demo_cohort_events(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide events, folder, or set demo=True.")
+
+            return analyze_customer_cohorts(
+                target_events,
+                cac_usd=cac_usd,
+                reference_date=reference_date,
+                cogs_fallback_pct=cogs_fallback_pct,
+                shop=shop,
+            )
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "cac_usd": cac_usd,
+            "cogs_fallback_pct": cogs_fallback_pct,
+        }
+        if events is not None:
+            payload["events"] = events
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if reference_date is not None:
+            payload["reference_date"] = reference_date
+        return self._post("/api/v1/seller/cohorts", payload)

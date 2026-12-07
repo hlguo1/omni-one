@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "2.5.0";
+export const SDK_VERSION = "2.6.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v2.5 Sidecar Response Interfaces
+// v2.0–v2.6 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -1268,6 +1268,253 @@ export interface PortfolioConsolidationResult {
   [extra: string]: unknown;
 }
 
+/** Single recurring or scheduled fixed bill input for Cash Runway simulation. */
+export interface CashRunwayBillItem {
+  name?: string;
+  day?: number;
+  due_day?: number;
+  amount_usd?: number;
+  amount?: number;
+  [extra: string]: unknown;
+}
+
+/** Single day row in the exact integer-cent daily cash runway ledger (citation verbatim). */
+export interface CashRunwayDailyEntry {
+  day: number;
+  date: string;
+  /** Verbatim [runway:day_N] citation — never stripped. */
+  citation: string;
+  opening_usd: number;
+  opening_cents?: number;
+  inflows_usd: number;
+  inflows_cents?: number;
+  po_outflows_usd: number;
+  po_outflows_cents?: number;
+  bills_outflows_usd: number;
+  bills_outflows_cents?: number;
+  tax_outflows_usd: number;
+  tax_outflows_cents?: number;
+  total_outflows_usd: number;
+  total_outflows_cents?: number;
+  net_flow_usd: number;
+  net_flow_cents?: number;
+  closing_usd: number;
+  closing_cents?: number;
+  payout_settled?: boolean;
+  events?: string[];
+  [extra: string]: unknown;
+}
+
+/** Ranked working-capital runway alert (citation preserved verbatim). */
+export interface CashRunwayAlert {
+  code: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "WATCH" | string;
+  day: number;
+  date: string;
+  /** Verbatim [runway:day_N] citation — never stripped. */
+  citation: string;
+  amount_usd: number;
+  title: string;
+  detail?: string;
+  action: string;
+  [extra: string]: unknown;
+}
+
+/** Supplier payment-terms counterfactual scenario inside a Cash Runway report. */
+export interface CashRunwayWhatIfTerm {
+  supplier_terms: "NET0" | "SPLIT_50_50" | "NET15" | "NET30" | string;
+  trough_balance_usd: number;
+  trough_balance_cents?: number;
+  trough_day: number;
+  trough_date: string;
+  ending_balance_usd: number;
+  trough_lift_vs_net0_usd: number;
+  trough_lift_vs_net0_cents?: number;
+  cash_positive_all_days: boolean;
+  first_negative_day: number | null;
+  status: "SQUEEZE_RISK" | "TIGHT" | "COMFORTABLE" | string;
+  [extra: string]: unknown;
+}
+
+/** Aggregate horizon cash-flow totals (exact integer-cent accounting). */
+export interface CashRunwayTotals {
+  total_inflows_usd: number;
+  total_po_outflows_usd: number;
+  total_bills_outflows_usd: number;
+  total_tax_outflows_usd: number;
+  total_outflows_usd: number;
+  net_cash_change_usd: number;
+  total_inflows_cents?: number;
+  total_po_outflows_cents?: number;
+  total_bills_outflows_cents?: number;
+  total_tax_outflows_cents?: number;
+  total_outflows_cents?: number;
+  net_cash_change_cents?: number;
+  [extra: string]: unknown;
+}
+
+/** Extracted driver assumptions used in the cash runway forecast. */
+export interface CashRunwayAssumptions {
+  daily_net_inflow_usd: number;
+  po_commitment_usd: number;
+  daily_tax_reserve_usd: number;
+  quarterly_tax_day: number | null;
+  fixed_bills_scheduled_count: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Working-Capital Cash-Flow Runway & Supplier Payment-Terms Planner result
+ * (POST /api/v1/seller/runway).
+ * Projects day-by-day cash balances with exact integer-cent conservation
+ * (`conservation_verified`), computes `trough_balance_usd` and
+ * `max_safe_owner_draw_today_usd`, evaluates `NET0`/`SPLIT_50_50`/`NET15`/`NET30`
+ * what-if terms, and preserves verbatim `[runway:day_N]` citations.
+ */
+export interface CashRunwayResult {
+  schema_version?: string;
+  shop: string;
+  as_of_date: string;
+  horizon_days: number;
+  payout_lag_days: number;
+  supplier_terms: "NET0" | "SPLIT_50_50" | "NET15" | "NET30" | string;
+  opening_cash_usd: number;
+  opening_cash_cents?: number;
+  ending_balance_usd: number;
+  ending_balance_cents?: number;
+  trough_balance_usd: number;
+  trough_balance_cents?: number;
+  trough_day: number;
+  trough_date: string;
+  cash_positive_all_days: boolean;
+  first_negative_day: number | null;
+  safety_buffer_usd: number;
+  safety_buffer_cents?: number;
+  max_safe_owner_draw_today_usd: number;
+  max_safe_owner_draw_today_cents?: number;
+  days_of_runway: number | null;
+  status: "SQUEEZE_RISK" | "TIGHT" | "COMFORTABLE" | string;
+  summary?: string;
+  totals: CashRunwayTotals;
+  what_if_terms?: Record<string, CashRunwayWhatIfTerm>;
+  /** Verbatim-cited runway alerts (`[runway:day_N]`) — citations never stripped. */
+  alerts: CashRunwayAlert[];
+  /** Day-by-day exact-cent cash ledger (`[runway:day_N]`) — citations never stripped. */
+  daily_ledger: CashRunwayDailyEntry[];
+  assumptions?: CashRunwayAssumptions;
+  /** True iff every day & horizon total passes exact integer-cent conservation. */
+  conservation_verified: boolean;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Monthly acquisition cohort retention & LTV row. */
+export interface CohortRetentionRow {
+  cohort_month: string;
+  cohort_size: number;
+  total_orders: number;
+  repeat_customers: number;
+  total_gmv_usd: number;
+  total_gmv_cents?: number;
+  avg_ltv_usd: number;
+  avg_ltv_gross_profit_usd?: number;
+  repeat_rate_pct: number;
+  retention_by_month_offset: Record<string, number>;
+  [extra: string]: unknown;
+}
+
+/** Single RFM customer segment breakdown. */
+export interface CohortRfmSegment {
+  segment:
+    | "CHAMPIONS"
+    | "LOYAL"
+    | "AT_RISK_WHALE"
+    | "NEW_PROMISING"
+    | "ONE_TIME_BUYER"
+    | "HIBERNATING"
+    | string;
+  label?: string;
+  customer_count: number;
+  customer_share_pct: number;
+  total_orders: number;
+  gmv_usd: number;
+  gmv_cents?: number;
+  gmv_share_pct: number;
+  avg_orders?: number;
+  avg_spend_usd?: number;
+  avg_recency_days?: number;
+  [extra: string]: unknown;
+}
+
+/** Pseudonymized win-back priority target (citation preserved verbatim, zero PII). */
+export interface CohortWinbackTarget {
+  /** Irreversible SHA-256 pseudonym (`cust_<12hex>`) — never raw PII. */
+  customer_hash: string;
+  segment: "AT_RISK_WHALE" | "HIBERNATING" | string;
+  order_count: number;
+  historical_gmv_usd: number;
+  days_since_last_order: number;
+  favorite_product?: string;
+  estimated_winback_usd: number;
+  /** Verbatim [file:line] order evidence citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Privacy-Safe Customer Cohort Retention & RFM/LTV Engine result
+ * (POST /api/v1/seller/cohorts).
+ * Pseudonymizes every buyer (`pii_redacted: true`), computes monthly retention
+ * matrices, 6-segment RFM distributions, exact LTV:CAC unit economics
+ * (`ltv_to_cac_ratio`), and prioritized `winback_targets` anchored to
+ * verbatim `[file:line]` citations.
+ */
+export interface CohortLtvResult {
+  schema_version?: string;
+  shop: string;
+  reference_date: string;
+  /** Privacy-by-design guarantee: all raw customer PII pseudonymized to `cust_<hash>`. */
+  pii_redacted: boolean;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  total_orders: number;
+  skipped_events?: number;
+  total_customers: number;
+  repeat_customers: number;
+  repeat_orders?: number;
+  repeat_purchase_rate_pct: number;
+  orders_per_customer?: number;
+  total_gmv_usd: number;
+  first_order_gmv_usd?: number;
+  repeat_gmv_usd?: number;
+  revenue_from_repeat_pct?: number;
+  avg_order_value_usd?: number;
+  total_fees_usd?: number;
+  total_shipping_usd?: number;
+  total_cogs_usd?: number;
+  total_gross_profit_usd?: number;
+  gross_margin_pct?: number;
+  cogs_fallback_pct?: number;
+  median_customer_spend_usd?: number;
+  avg_ltv_revenue_usd: number;
+  avg_ltv_gross_profit_usd: number;
+  cac_usd: number;
+  ltv_to_cac_ratio: number;
+  revenue_ltv_to_cac_ratio?: number;
+  payback_orders?: number;
+  cohorts: CohortRetentionRow[];
+  segments: Record<string, CohortRfmSegment>;
+  segments_ranked?: CohortRfmSegment[];
+  /** Pseudonymized win-back queue with verbatim [file:line] citations — never stripped. */
+  winback_targets: CohortWinbackTarget[];
+  total_winback_opportunity_usd: number;
+  summary?: string;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -1590,6 +1837,44 @@ export interface PortfolioConsolidationRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for simulateCashRunway (POST /api/v1/seller/runway).
+ */
+export interface CashRunwayRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  opening_cash_usd?: number;
+  horizon_days?: number;
+  payout_lag_days?: number;
+  supplier_terms?: "NET0" | "SPLIT_50_50" | "NET15" | "NET30" | string;
+  fixed_bills?: CashRunwayBillItem[];
+  tax_reserve?: TaxCashReserveResult | Record<string, unknown>;
+  quarterly_tax_day?: number | null;
+  safety_buffer_usd?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for analyzeCohorts (POST /api/v1/seller/cohorts).
+ */
+export interface CohortLtvRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  events?: Array<Record<string, unknown>>;
+  cac_usd?: number;
+  reference_date?: string | null;
+  cogs_fallback_pct?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -1892,13 +2177,14 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.5):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.6):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v2.5 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v2.6 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
- *        notifyPayload, auditFees, consolidatePortfolio.
+ *        notifyPayload, auditFees, consolidatePortfolio,
+ *        simulateCashRunway, analyzeCohorts.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -2364,6 +2650,31 @@ export class OmniOneClient {
     const { req, payload: body } = splitRequestOptions(payload);
     return this.post<PortfolioConsolidationResult>(ENDPOINTS.sellerPortfolio, body, req);
   }
+
+  // -- v2.6 Sidecar Engines (Cash Runway & Customer Cohort / LTV) -----------
+
+  /**
+   * Simulate day-by-day working-capital cash runway, trough balance, safe owner
+   * draw today, and supplier payment-terms (`NET0`/`SPLIT_50_50`/`NET15`/`NET30`)
+   * what-if scenarios with exact integer-cent conservation and verbatim
+   * `[runway:day_N]` citations.
+   * POST /api/v1/seller/runway.
+   */
+  async simulateCashRunway(payload: CashRunwayRequest = {}): Promise<CashRunwayResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<CashRunwayResult>(ENDPOINTS.sellerRunway, body, req);
+  }
+
+  /**
+   * Analyze customer cohort retention, 6-segment RFM distributions, LTV:CAC unit
+   * economics, and prioritized win-back targets with privacy-by-design PII
+   * pseudonymization (`pii_redacted: true`) and verbatim `[file:line]` citations.
+   * POST /api/v1/seller/cohorts.
+   */
+  async analyzeCohorts(payload: CohortLtvRequest = {}): Promise<CohortLtvResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<CohortLtvResult>(ENDPOINTS.sellerCohorts, body, req);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2384,7 +2695,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v2.5 parity)
+ * ENDPOINT MAP (v2.6 parity)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -2404,6 +2715,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/notify         { demo | close, channel }     -> NotifyPayloadResult
  *  POST /api/v1/seller/fee-audit      { demo | folder | close }     -> FeeAuditResult
  *  POST /api/v1/seller/portfolio      { demo | shops | closes }     -> PortfolioConsolidationResult
+ *  POST /api/v1/seller/runway         { demo | close, horizon_days } -> CashRunwayResult
+ *  POST /api/v1/seller/cohorts        { demo | events | folder }    -> CohortLtvResult
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -2432,6 +2745,8 @@ export const ENDPOINTS = {
   sellerNotify: "/api/v1/seller/notify",
   sellerFeeAudit: "/api/v1/seller/fee-audit",
   sellerPortfolio: "/api/v1/seller/portfolio",
+  sellerRunway: "/api/v1/seller/runway",
+  sellerCohorts: "/api/v1/seller/cohorts",
 } as const;
 
 /** Endpoint path union type. */

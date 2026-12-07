@@ -360,19 +360,19 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v2.5 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v2.6 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 2.5.0 with hlguo1/omni-one repo URL", async () => {
-  assert.equal(pkg.version, "2.5.0");
+await ok("package.json bumped to 2.6.0 with hlguo1/omni-one repo URL", async () => {
+  assert.equal(pkg.version, "2.6.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
 });
 
-await ok('index.ts sets SDK_VERSION = "2.5.0"', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.5\.0"/);
+await ok('index.ts sets SDK_VERSION = "2.6.0"', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.6\.0"/);
 });
 
 const EXISTING_ENDPOINTS = {
@@ -403,7 +403,17 @@ const V25_ENDPOINTS = {
   sellerPortfolio: "/api/v1/seller/portfolio",
 };
 
-const ALL_ENDPOINTS = { ...EXISTING_ENDPOINTS, ...V24_ENDPOINTS, ...V25_ENDPOINTS };
+const V26_ENDPOINTS = {
+  sellerRunway: "/api/v1/seller/runway",
+  sellerCohorts: "/api/v1/seller/cohorts",
+};
+
+const ALL_ENDPOINTS = {
+  ...EXISTING_ENDPOINTS,
+  ...V24_ENDPOINTS,
+  ...V25_ENDPOINTS,
+  ...V26_ENDPOINTS,
+};
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
   await ok(`ENDPOINTS.${key} === "${path}" in index.ts`, async () => {
@@ -434,7 +444,14 @@ const V25_INTERFACES = [
   "PortfolioConsolidationResult",
 ];
 
-for (const iface of [...V24_INTERFACES, ...V25_INTERFACES]) {
+const V26_INTERFACES = [
+  "CashRunwayRequest",
+  "CashRunwayResult",
+  "CohortLtvRequest",
+  "CohortLtvResult",
+];
+
+for (const iface of [...V24_INTERFACES, ...V25_INTERFACES, ...V26_INTERFACES]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
     assert.match(closeSrc, new RegExp(`\\b${iface}\\b`), `close.ts missing ${iface}`);
@@ -461,7 +478,12 @@ const V25_METHODS = [
   "consolidatePortfolio",
 ];
 
-for (const method of [...V24_METHODS, ...V25_METHODS]) {
+const V26_METHODS = [
+  "simulateCashRunway",
+  "analyzeCohorts",
+];
+
+for (const method of [...V24_METHODS, ...V25_METHODS, ...V26_METHODS]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
   });
@@ -615,22 +637,33 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerPortfolio, body, req);
     }
+    simulateCashRunway(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerRunway, body, req);
+    }
+    analyzeCohorts(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerCohorts, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "2.5.0",
+    SDK_VERSION: "2.6.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "2.5.0" and all 19 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "2.5.0");
+await ok(`runtime SDK_VERSION === "2.6.0" and all 21 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "2.6.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 21);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
+  assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
+  assert.equal(sdk.ENDPOINTS.sellerCohorts, "/api/v1/seller/cohorts");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1350,6 +1383,351 @@ await ok("sidecar roundtrip: consolidatePortfolio fails fast on 400 (1 attempt)"
     /400/,
   );
   assert.equal(requests.length, 1, "400 on consolidatePortfolio must not retry");
+});
+
+await ok("sidecar roundtrip: simulateCashRunway (POST /api/v1/seller/runway + conservation, trough, safe draw & [runway:day_N] citation)", async () => {
+  const day1Citation = "[runway:day_1]";
+  const day2Citation = "[runway:day_2]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "runway-1.0",
+      shop: "our shop",
+      as_of_date: "2026-10-11",
+      horizon_days: 30,
+      payout_lag_days: 2,
+      supplier_terms: "NET0",
+      opening_cash_usd: 2500.0,
+      opening_cash_cents: 250000,
+      ending_balance_usd: 5420.12,
+      ending_balance_cents: 542012,
+      trough_balance_usd: 280.0,
+      trough_balance_cents: 28000,
+      trough_day: 2,
+      trough_date: "2026-10-13",
+      cash_positive_all_days: true,
+      first_negative_day: null,
+      safety_buffer_usd: 500.0,
+      safety_buffer_cents: 50000,
+      max_safe_owner_draw_today_usd: 0.0,
+      max_safe_owner_draw_today_cents: 0,
+      days_of_runway: null,
+      status: "TIGHT",
+      summary: "TIGHT: $280.00 trough on Day 2 (2026-10-13) · safe draw today $0.00 · 30+ days runway",
+      totals: {
+        total_inflows_usd: 6943.44,
+        total_po_outflows_usd: 1800.0,
+        total_bills_outflows_usd: 1420.0,
+        total_tax_outflows_usd: 803.32,
+        total_outflows_usd: 4023.32,
+        net_cash_change_usd: 2920.12,
+      },
+      what_if_terms: {
+        NET0: {
+          supplier_terms: "NET0",
+          trough_balance_usd: 280.0,
+          trough_day: 2,
+          trough_date: "2026-10-13",
+          ending_balance_usd: 5420.12,
+          trough_lift_vs_net0_usd: 0.0,
+          cash_positive_all_days: true,
+          first_negative_day: null,
+          status: "TIGHT",
+        },
+        NET30: {
+          supplier_terms: "NET30",
+          trough_balance_usd: 2080.0,
+          trough_day: 2,
+          trough_date: "2026-10-13",
+          ending_balance_usd: 5420.12,
+          trough_lift_vs_net0_usd: 1800.0,
+          cash_positive_all_days: true,
+          first_negative_day: null,
+          status: "COMFORTABLE",
+        },
+      },
+      alerts: [
+        {
+          code: "SAFETY_BUFFER_BREACH",
+          severity: "HIGH",
+          day: 2,
+          date: "2026-10-13",
+          citation: day2Citation,
+          amount_usd: 220.0,
+          title: "Cash falls $220.00 below $500.00 safety buffer on Day 2",
+          action: "Hold owner draw at $0.00 and move PO from NET0 to NET30 (+$1,800.00 trough lift).",
+        },
+      ],
+      daily_ledger: [
+        {
+          day: 1,
+          date: "2026-10-12",
+          citation: day1Citation,
+          opening_usd: 2500.0,
+          opening_cents: 250000,
+          inflows_usd: 0.0,
+          inflows_cents: 0,
+          po_outflows_usd: 1800.0,
+          po_outflows_cents: 180000,
+          bills_outflows_usd: 0.0,
+          bills_outflows_cents: 0,
+          tax_outflows_usd: 0.0,
+          tax_outflows_cents: 0,
+          total_outflows_usd: 1800.0,
+          total_outflows_cents: 180000,
+          net_flow_usd: -1800.0,
+          net_flow_cents: -180000,
+          closing_usd: 700.0,
+          closing_cents: 70000,
+          payout_settled: false,
+          events: ["Supplier PO (NET0): -$1,800.00"],
+        },
+        {
+          day: 2,
+          date: "2026-10-13",
+          citation: day2Citation,
+          opening_usd: 700.0,
+          opening_cents: 70000,
+          inflows_usd: 0.0,
+          inflows_cents: 0,
+          po_outflows_usd: 0.0,
+          po_outflows_cents: 0,
+          bills_outflows_usd: 420.0,
+          bills_outflows_cents: 42000,
+          tax_outflows_usd: 0.0,
+          tax_outflows_cents: 0,
+          total_outflows_usd: 420.0,
+          total_outflows_cents: 42000,
+          net_flow_usd: -420.0,
+          net_flow_cents: -42000,
+          closing_usd: 280.0,
+          closing_cents: 28000,
+          payout_settled: false,
+          events: ["Bill (Studio Rent): -$420.00"],
+        },
+      ],
+      assumptions: {
+        daily_net_inflow_usd: 247.98,
+        po_commitment_usd: 1800.0,
+        daily_tax_reserve_usd: 53.55,
+        quarterly_tax_day: 15,
+        fixed_bills_scheduled_count: 2,
+      },
+      conservation_verified: true,
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.simulateCashRunway({
+    demo: true,
+    opening_cash_usd: 2500.0,
+    horizon_days: 30,
+    payout_lag_days: 2,
+    supplier_terms: "NET0",
+    safety_buffer_usd: 500.0,
+    timeoutMs: 7000,
+    apiKey: "runway-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/runway");
+  assert.equal(requests[0].headers["X-API-Key"], "runway-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into runway JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into runway JSON body");
+  assert.equal(requests[0].body.horizon_days, 30);
+  assert.equal(requests[0].body.supplier_terms, "NET0");
+  assert.equal(res.conservation_verified, true);
+  assert.equal(res.trough_balance_usd, 280.0);
+  assert.equal(res.max_safe_owner_draw_today_usd, 0.0);
+  assert.equal(res.what_if_terms.NET30.trough_lift_vs_net0_usd, 1800.0);
+  assert.equal(res.alerts[0].citation, day2Citation);
+  assert.match(res.alerts[0].citation, /^\[runway:day_\d+\]$/);
+  assert.equal(res.daily_ledger[0].citation, day1Citation);
+  assert.equal(res.daily_ledger[1].citation, day2Citation);
+});
+
+await ok("sidecar roundtrip: simulateCashRunway retries 429 then succeeds with safe draw > 0", async () => {
+  const day1Citation = "[runway:day_1]";
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      schema_version: "runway-1.0",
+      shop: "our shop",
+      as_of_date: "2026-10-11",
+      horizon_days: 30,
+      payout_lag_days: 2,
+      supplier_terms: "NET30",
+      opening_cash_usd: 3000.0,
+      ending_balance_usd: 5200.0,
+      trough_balance_usd: 1850.0,
+      trough_day: 1,
+      trough_date: "2026-10-12",
+      cash_positive_all_days: true,
+      first_negative_day: null,
+      safety_buffer_usd: 500.0,
+      max_safe_owner_draw_today_usd: 1350.0,
+      days_of_runway: null,
+      status: "COMFORTABLE",
+      totals: {
+        total_inflows_usd: 4000.0,
+        total_po_outflows_usd: 1800.0,
+        total_bills_outflows_usd: 0.0,
+        total_tax_outflows_usd: 0.0,
+        total_outflows_usd: 1800.0,
+        net_cash_change_usd: 2200.0,
+      },
+      alerts: [],
+      daily_ledger: [
+        {
+          day: 1,
+          date: "2026-10-12",
+          citation: day1Citation,
+          opening_usd: 3000.0,
+          inflows_usd: 0.0,
+          po_outflows_usd: 0.0,
+          bills_outflows_usd: 0.0,
+          tax_outflows_usd: 0.0,
+          total_outflows_usd: 0.0,
+          net_flow_usd: 0.0,
+          closing_usd: 3000.0,
+        },
+      ],
+      conservation_verified: true,
+    });
+  });
+  const res = await client.simulateCashRunway({ demo: true, supplier_terms: "NET30" });
+  assert.equal(requests.length, 2, "expected 429 retry on simulateCashRunway");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/runway");
+  assert.equal(res.conservation_verified, true);
+  assert.equal(res.trough_balance_usd, 1850.0);
+  assert.equal(res.max_safe_owner_draw_today_usd, 1350.0);
+  assert.equal(res.daily_ledger[0].citation, day1Citation);
+});
+
+await ok("sidecar roundtrip: analyzeCohorts (POST /api/v1/seller/cohorts + PII redaction, LTV:CAC, win-back & [file:line] citation)", async () => {
+  const whaleCitation = "[shopify_orders.csv:14]";
+  const dormantCitation = "[etsy_settlement.csv:27]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "cohort-ltv-1.0",
+      shop: "our shop",
+      reference_date: "2026-10-15",
+      pii_redacted: true,
+      deterministic: true,
+      free: true,
+      offline: true,
+      total_orders: 64,
+      skipped_events: 0,
+      total_customers: 24,
+      repeat_customers: 13,
+      repeat_orders: 40,
+      repeat_purchase_rate_pct: 54.17,
+      orders_per_customer: 2.67,
+      total_gmv_usd: 2688.0,
+      first_order_gmv_usd: 1008.0,
+      repeat_gmv_usd: 1680.0,
+      revenue_from_repeat_pct: 62.5,
+      avg_order_value_usd: 42.0,
+      total_gross_profit_usd: 1779.84,
+      gross_margin_pct: 66.21,
+      avg_ltv_revenue_usd: 112.0,
+      avg_ltv_gross_profit_usd: 74.16,
+      cac_usd: 18.0,
+      ltv_to_cac_ratio: 4.12,
+      revenue_ltv_to_cac_ratio: 6.22,
+      payback_orders: 0.65,
+      cohorts: [
+        {
+          cohort_month: "2026-07",
+          cohort_size: 8,
+          total_orders: 26,
+          repeat_customers: 5,
+          total_gmv_usd: 1092.0,
+          avg_ltv_usd: 136.5,
+          avg_ltv_gross_profit_usd: 90.38,
+          repeat_rate_pct: 62.5,
+          retention_by_month_offset: { m0: 100.0, m1: 50.0, m2: 37.5, m3: 25.0 },
+        },
+      ],
+      segments: {
+        CHAMPIONS: {
+          segment: "CHAMPIONS",
+          customer_count: 5,
+          customer_share_pct: 20.83,
+          total_orders: 20,
+          gmv_usd: 880.0,
+          gmv_share_pct: 32.74,
+        },
+        AT_RISK_WHALE: {
+          segment: "AT_RISK_WHALE",
+          customer_count: 3,
+          customer_share_pct: 12.5,
+          total_orders: 11,
+          gmv_usd: 540.0,
+          gmv_share_pct: 20.09,
+        },
+      },
+      winback_targets: [
+        {
+          customer_hash: "cust_a1b2c3d4e5f6",
+          segment: "AT_RISK_WHALE",
+          order_count: 4,
+          historical_gmv_usd: 312.5,
+          days_since_last_order: 54,
+          favorite_product: "Tote Bag Handmade",
+          estimated_winback_usd: 78.13,
+          citation: whaleCitation,
+        },
+        {
+          customer_hash: "cust_0f9e8d7c6b5a",
+          segment: "HIBERNATING",
+          order_count: 2,
+          historical_gmv_usd: 96.0,
+          days_since_last_order: 73,
+          favorite_product: "Ceramic Mug",
+          estimated_winback_usd: 48.0,
+          citation: dormantCitation,
+        },
+      ],
+      total_winback_opportunity_usd: 126.13,
+      summary: "our shop: 64 orders across 24 pseudonymized customers ($2,688.00 GMV, 54.2% repeat rate, LTV:CAC 4.12x)",
+    }),
+  );
+  const res = await client.analyzeCohorts({
+    demo: true,
+    cac_usd: 18.0,
+    cogs_fallback_pct: 30.0,
+    reference_date: "2026-10-15",
+    shop: "our shop",
+    timeoutMs: 8500,
+    apiKey: "cohorts-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/cohorts");
+  assert.equal(requests[0].headers["X-API-Key"], "cohorts-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into cohorts JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into cohorts JSON body");
+  assert.equal(requests[0].body.cac_usd, 18.0);
+  assert.equal(requests[0].body.reference_date, "2026-10-15");
+  assert.equal(res.pii_redacted, true);
+  assert.equal(res.ltv_to_cac_ratio, 4.12);
+  assert.equal(res.winback_targets.length, 2);
+  assert.match(res.winback_targets[0].customer_hash, /^cust_[0-9a-f]{12}$/);
+  assert.equal(res.winback_targets[0].citation, whaleCitation);
+  assert.equal(res.winback_targets[1].citation, dormantCitation);
+  assert.match(res.winback_targets[0].citation, /^\[[^[\]]+:\d+\]$/);
+  assert.ok(!JSON.stringify(res.winback_targets).includes("@"), "raw email PII leaked into winback_targets");
+  assert.equal(res.cohorts[0].retention_by_month_offset.m0, 100.0);
+});
+
+await ok("sidecar roundtrip: analyzeCohorts fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "cac_usd must be >= 0" }),
+  );
+  await assert.rejects(
+    client.analyzeCohorts({ demo: true, cac_usd: -5 }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on analyzeCohorts must not retry");
 });
 
 // ---------------------------------------------------------------------------

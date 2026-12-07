@@ -2,6 +2,27 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.6.0] - 2026-12-07
+
+### Added
+- **Working-Capital Cash Runway & Supplier Terms Planner** `src/omni_one/packs/cash_runway.py`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "runway-1.0"`) translating any Daily Close, Tax Reserve Vault snapshot, and recurring bills into an exact `decimal.Decimal` integer-cent 30/60/90-day (1..365d) cash trajectory (`conservation_verified: True` verified on every simulated day).
+  - Models **8-channel payout settlement lags** (`paypal`/`square` 1d, `shopify`/`stripe` 2d, `etsy`/`ebay` 3d, `tiktok` 7d, `amazon` 14d), fixed recurring bills & quarterly tax remittance, exact trough balance/date, `max_safe_owner_draw_today_usd`, ranked alerts with `[runway:day_N]` citations, and **4-term supplier payment what-if negotiation lift** (`NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` `TIGHT` `+$467.20` lift → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift on the built-in demo).
+  - Wired end-to-end across CLI (`omni-one runway --demo`), REST API (`POST /api/v1/seller/runway`), MCP (`cash_runway` tool + `omni://shop/runway` resource), Python SDK (`OmniOneClient.simulate_cash_runway()`), and TypeScript SDK (`client.simulateCashRunway()`).
+- **Privacy-Safe Customer Cohort Retention & RFM/LTV Engine** `src/omni_one/packs/cohort_ltv.py`:
+  - Pure deterministic, zero-PII sidecar (`schema_version: "cohort-ltv-1.0"`) pseudonymizing every raw buyer identifier via SHA-256 (`pseudonymize_customer() -> cust_<12-hex>`, `pii_redacted: True`) while preserving verbatim `[file:line]` order citations.
+  - Computes monthly acquisition retention cohorts (`m0..m3`), exact repeat-purchase rate (`58.33%` on demo), gross-profit LTV:CAC (`4.48x` at `$18.00` CAC) & payback orders (`0.47` orders), deterministic **6-segment RFM partitioning** (`CHAMPIONS`, `LOYAL`, `AT_RISK_WHALE`, `NEW_PROMISING`, `ONE_TIME_BUYER`, `HIBERNATING`), and a ranked win-back priority queue (`11` targets · `5` at-risk whales · `$787.00` est. recovery).
+  - Wired end-to-end across CLI (`omni-one cohorts --demo`), REST API (`POST /api/v1/seller/cohorts`), MCP (`cohort_ltv` tool + `omni://shop/cohorts` resource), Python SDK (`OmniOneClient.analyze_cohorts()`), and TypeScript SDK (`client.analyzeCohorts()`).
+- **Modular `src/omni_one/cli_commands/` Facade (`ADR-0008`)** `src/omni_one/cli.py` + `src/omni_one/cli_commands/` + `docs/adr/0008-modular-cli-and-mcp-facades.md`:
+  - Decomposed the monolithic 2,056-LOC `cli.py` into a ~145-LOC 100% backward-compatible facade delegating to 5 cohesive domain modules (`common.py`, `core_ops.py`, `sidecars.py`, `mcp_cli.py`, `closes.py`) — `6.6 ms` cold import, 0 warnings, lossless Typer introspection for dynamic `bash`/`zsh`/`fish` shell completions.
+- **Modular MCP v2.6** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"2.6.0"` and expanded to **34 tools** (adding `cash_runway` and `cohort_ltv`), **13 resource URIs** (11 concrete resources — adding `omni://shop/runway` and `omni://shop/cohorts` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v2.6 (`@omni-one/sdk-ts` v2.6.0)** `sdks/ts/`:
+  - Expanded zero-dependency Fetch client (Node 18+ & browsers) to **21 typed endpoints** and **119/119 offline checks passing**, adding `simulateCashRunway()` (`POST /api/v1/seller/runway`) and `analyzeCohorts()` (`POST /api/v1/seller/cohorts`) with verbatim `[runway:day_N]` and `[file:line]` citation passthrough.
+- **16-Engine Reproducible Benchmarks & Flagship Showcase Edition 2.6**:
+  - Expanded `benchmarks/bench_suite.py` and `docs/BENCHMARKS.md` to **16 deterministic engines** and accepted `ADR-0008` (8 total ADRs: `ADR-0001`–`ADR-0008`).
+  - Upgraded `web/index.html`, `web/assets/docs-data.js`, and `web/assets/showcase.js` to **Edition 2.6** with a live pure-JS integer-cent **Interactive Working-Capital Runway Simulator** (`#runway-studio` with Opening Cash slider, Payout Lag slider, `NET0`/`SPLIT_50_50`/`NET15`/`NET30` term pills & inline SVG 30-day cash curve), **14 interactive CLI Workbench tabs** (adding `13 · runway` & `14 · cohorts`), **14 Living Docs chapters** (adding `Doc 14 · Cash Runway, Privacy-Safe Cohorts & Modular CLI` + `ADR-0008` in `Doc 10`), and **34-tool / 13-URI MCP v2.6** filterable catalog (`All (34)` · `Core (6)` · `Proof (5)` · `Sidecars (11)` · `Domain (12)`).
+
 ## [2.5.0] - 2026-12-07
 
 ### Added

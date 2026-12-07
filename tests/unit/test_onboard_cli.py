@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=2.5.0" in p_insp.stdout
-    assert "32 tools" in p_insp.stdout
-    assert "9 concrete resources" in p_insp.stdout
+    assert "server=2.6.0" in p_insp.stdout
+    assert "34 tools" in p_insp.stdout
+    assert "11 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -578,6 +578,8 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert marker in p.stdout
         assert "fee-audit" in p.stdout
         assert "portfolio" in p.stdout
+        assert "runway" in p.stdout
+        assert "cohorts" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -590,7 +592,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.5 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.6 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -598,17 +600,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "2.5.0" in lines[0]
-    assert "32 tools" in lines[0]
+    assert "2.6.0" in lines[0]
+    assert "34 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "2.5.0"
-    assert v["mcp_version"] == "2.5.0"
-    assert v["mcp_tools"] == 32
-    assert v["mcp_resources"] == 11
+    assert v["edition"] == "2.6.0"
+    assert v["mcp_version"] == "2.6.0"
+    assert v["mcp_tools"] == 34
+    assert v["mcp_resources"] == 13
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -625,9 +627,114 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "2.5.0"
+    assert d["edition"] == "2.6.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
     assert d["pipeline_smoke"]["llm_bypassed"] is True
     assert isinstance(d["checks"], list) and len(d["checks"]) >= 6
+
+
+def test_cli_runway_demo_terms_folder_markdown_json_and_errors(tmp_path: Path):
+    """omni-one runway supports --demo, --terms, --folder, --markdown, --json, and exits 1 on invalid terms/horizon."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["runway", "--demo", "--shop", "CLI Runway Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE WORKING-CAPITAL CASH RUNWAY" in p_term.stdout
+    assert "CLI Runway Shop" in p_term.stdout
+    assert "SQUEEZE_RISK" in p_term.stdout
+
+    # 2) Demo --terms NET15 --json -> COMFORTABLE & conservation_verified
+    p_json = _run_cli(
+        [
+            "runway",
+            "--demo",
+            "--terms",
+            "NET15",
+            "--horizon",
+            "45",
+            "--payout-lag",
+            "3",
+            "--safety-buffer",
+            "500",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "runway-1.0"
+    assert obj["conservation_verified"] is True
+    assert obj["supplier_terms"] == "NET15"
+    assert obj["horizon_days"] == 45
+    assert obj["status"] == "COMFORTABLE"
+    assert obj["max_safe_owner_draw_today_usd"] > 0
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["runway", "--demo", "--terms", "SPLIT_50_50", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Working-Capital Cash Runway" in p_md.stdout
+    assert "SPLIT_50_50" in p_md.stdout
+
+    # 4) Real --folder mode (defaults to opening_cash=$2500)
+    shop_dir = make_seller_demo_folder(tmp_path / "runway_cli_shop", seed=42)
+    p_dir = _run_cli(["runway", "--folder", str(shop_dir), "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    dir_obj = json.loads(p_dir.stdout)
+    assert dir_obj["conservation_verified"] is True
+    assert dir_obj["opening_cash_usd"] == 2500.0
+
+    # 5) Invalid --terms and invalid --horizon -> exit 1 with friendly error
+    assert _run_cli(["runway", "--demo", "--terms", "NET99"], env).returncode == 1
+    assert _run_cli(["runway", "--demo", "--horizon", "0"], env).returncode == 1
+    assert _run_cli(["runway", "--demo", "--horizon", "999"], env).returncode == 1
+    assert _run_cli(["runway", "--demo", "--payout-lag", "-1"], env).returncode == 1
+
+
+def test_cli_cohorts_demo_folder_pii_markdown_json_and_errors(tmp_path: Path):
+    """omni-one cohorts supports --demo, --folder, --cac, --markdown, --json, guarantees zero PII, and exits 1 on bad flags."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output (zero PII)
+    p_term = _run_cli(["cohorts", "--demo", "--shop", "CLI Cohort Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE COHORT RETENTION & RFM/LTV ENGINE" in p_term.stdout
+    assert "CLI Cohort Shop" in p_term.stdout
+    assert "PII REDACTED" in p_term.stdout
+    assert "@example.com" not in p_term.stdout
+
+    # 2) Demo --json with custom --cac and --cogs-fallback-pct
+    p_json = _run_cli(
+        ["cohorts", "--demo", "--cac", "20.0", "--cogs-fallback-pct", "28.0", "--json"],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    assert "@example.com" not in p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "cohort-ltv-1.0"
+    assert obj["pii_redacted"] is True
+    assert obj["total_customers"] == 36
+    assert obj["total_orders"] == 75
+    assert obj["cac_usd"] == 20.0
+    assert obj["cogs_fallback_pct"] == 28.0
+    assert len(obj["segments"]) == 6
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["cohorts", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Cohort Retention & RFM/LTV Report" in p_md.stdout
+    assert "@example.com" not in p_md.stdout
+
+    # 4) Real --folder mode
+    shop_dir = make_seller_demo_folder(tmp_path / "cohorts_cli_shop", seed=42)
+    p_dir = _run_cli(["cohorts", "--folder", str(shop_dir), "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    dir_obj = json.loads(p_dir.stdout)
+    assert dir_obj["pii_redacted"] is True
+    assert dir_obj["total_orders"] > 0
+
+    # 5) Invalid --cac and --cogs-fallback-pct -> exit 1
+    assert _run_cli(["cohorts", "--demo", "--cac", "-1"], env).returncode == 1
+    assert _run_cli(["cohorts", "--demo", "--cogs-fallback-pct", "150"], env).returncode == 1

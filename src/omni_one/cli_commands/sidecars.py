@@ -1,0 +1,920 @@
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`)."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import typer
+from rich.table import Table
+
+from omni_one.cli_commands.common import (
+    _build_demo_close_bundle_mem,
+    _load_close_and_proof,
+    _load_close_json_cli,
+    _load_or_demo_close,
+    _print_table,
+    _resolve_folder,
+    _seller_mods,
+    console,
+)
+
+
+def prove(
+    close_dir: str | None = typer.Argument(None, help="Close bundle directory containing proof.json"),
+    claim: str = typer.Option("kpi:true_profit", "--claim", help="Claim ID to disclose (e.g. kpi:true_profit, kpi:gmv)"),
+    demo: bool = typer.Option(False, "--demo", help="Generate proof from deterministic demo close"),
+    seed: int = typer.Option(42, "--seed"),
+    list_claims: bool = typer.Option(False, "--list-claims", help="List all available claim IDs in the proof"),
+    out: str = typer.Option("./proof_cert", "--out", help="Output prefix (writes <out>.json + <out>.html)"),
+    html: bool = typer.Option(True, "--html/--no-html", help="Also write standalone offline-verifying HTML certificate card"),
+    recipient: str = typer.Option("", "--recipient", help="Optional recipient label (lender, landlord, CPA)"),
+    verify_path: str | None = typer.Option(None, "--verify", help="Verify an existing selective-disclosure claim JSON file"),
+):
+    """PROVE: issue or offline-verify a zero-PII VCP selective-disclosure proof certificate."""
+    from omni_one.core.proof import build_close_proof, verify_claim_disclosure
+    from omni_one.infra.store import atomic_write_json, atomic_write_text
+    from omni_one.packs.proof_card import (
+        build_selective_disclosure,
+        list_available_claims,
+        render_proof_certificate_html,
+    )
+
+    if verify_path:
+        vp = Path(verify_path).expanduser()
+        if not vp.exists():
+            console.print(f"[red]Disclosure file not found: {vp}[/red]")
+            raise typer.Exit(2)
+        try:
+            disclosure = json.loads(vp.read_text(encoding="utf-8"))
+        except Exception as exc:
+            console.print(f"[red]Invalid disclosure JSON: {exc}[/red]")
+            raise typer.Exit(1) from exc
+        res = verify_claim_disclosure(disclosure)
+        if res["verified"]:
+            console.print(
+                f"[bold green]VERIFIED[/bold green] claim={res.get('claim_id')} · "
+                f"leaf_ok={res['leaf_hash_ok']} · merkle_ok={res['merkle_inclusion_ok']} · "
+                f"root={str(res.get('evidence_root') or '')[:16]}"
+            )
+            return
+        console.print(
+            f"[bold red]TAMPERED / FAILED[/bold red] claim={res.get('claim_id')} · "
+            f"leaf_ok={res['leaf_hash_ok']} · merkle_ok={res['merkle_inclusion_ok']}"
+        )
+        raise typer.Exit(1)
+
+    if close_dir and not demo:
+        cdir = Path(close_dir).expanduser()
+        p_file = cdir / "proof.json"
+        c_file = cdir / "close.json"
+        if p_file.exists():
+            proof_obj = json.loads(p_file.read_text(encoding="utf-8"))
+        elif c_file.exists():
+            proof_obj = build_close_proof(json.loads(c_file.read_text(encoding="utf-8")))
+        else:
+            console.print(f"[red]Neither proof.json nor close.json found in {cdir}[/red]")
+            raise typer.Exit(2)
+    else:
+        _, proof_obj = _build_demo_close_bundle_mem(seed=seed)
+
+    if list_claims:
+        claims = list_available_claims(proof_obj)
+        t = Table()
+        t.add_column("claim_id", no_wrap=True, overflow="ignore")
+        t.add_column("kind", no_wrap=True)
+        t.add_column("metric")
+        t.add_column("value")
+        t.add_column("citation")
+        for c_item in claims:
+            t.add_row(
+                c_item["claim_id"],
+                c_item["kind"],
+                c_item["metric"],
+                str(c_item["value"])[:40],
+                c_item["citation"][:40],
+            )
+        console.print(t)
+        console.print(f"[bold]{len(claims)} claims[/bold] · evidence_root={str(proof_obj.get('evidence_root', ''))[:16]}")
+        return
+
+    try:
+        disclosure = build_selective_disclosure(proof_obj, claim, recipient=recipient)
+    except KeyError as exc:
+        avail = [c_item["claim_id"] for c_item in list_available_claims(proof_obj)[:10]]
+        console.print(f"[red]{exc}[/red] (sample claims: {', '.join(avail)})")
+        raise typer.Exit(2) from exc
+
+    out_p = Path(out).expanduser()
+    if out_p.suffix.lower() == ".json":
+        json_path = out_p
+        html_path = out_p.with_suffix(".html")
+    elif out_p.suffix.lower() == ".html":
+        html_path = out_p
+        json_path = out_p.with_suffix(".json")
+    else:
+        json_path = Path(f"{out_p}.json")
+        html_path = Path(f"{out_p}.html")
+
+    atomic_write_json(json_path, disclosure)
+    written = [str(json_path)]
+    if html:
+        cert_html = render_proof_certificate_html(disclosure)
+        atomic_write_text(html_path, cert_html)
+        written.append(str(html_path))
+
+    console.print(
+        f"[bold green]PROOF ISSUED[/bold green] claim=[cyan]{claim}[/cyan] · "
+        f"value={disclosure['claim'].get('value')} · verified={disclosure['verified']} · "
+        f"merkle_depth={len(disclosure['merkle_path'])}"
+    )
+    console.print(f"[green]wrote {', '.join(written)}[/green]")
+
+
+def digest(
+    close_dir: str | None = typer.Option(None, "--close-dir", help="Existing close bundle directory"),
+    folder: str | None = typer.Option(None, "--folder", help="Shop folder to close and render"),
+    demo: bool = typer.Option(False, "--demo", help="Render Morning Brief from deterministic demo close"),
+    seed: int = typer.Option(42, "--seed"),
+    shop: str = typer.Option("our shop", "--shop"),
+    locale: str = typer.Option("en", "--locale"),
+    sales_tax: float = typer.Option(0.0, "--sales-tax", help="Sales tax escrow rate % (0..25)"),
+    income_tax: float = typer.Option(25.0, "--income-tax", help="Income tax reserve rate % (0..60)"),
+    cash_on_hand: float | None = typer.Option(None, "--cash-on-hand", help="Current bank cash balance (USD)"),
+    out: str = typer.Option("./morning_brief.html", "--out", help="Output HTML file path"),
+):
+    """DIGEST: render a zero-CDN, print-ready Morning Brief HTML with inline SVG charts & Tax Vault."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.action_checklist import ActionChecklist
+    from omni_one.packs.digest_html import render_morning_brief_html
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    proof_obj: dict[str, Any] | None = None
+    if close_dir:
+        cdir = Path(close_dir).expanduser()
+        c_file = cdir / "close.json"
+        if not c_file.exists():
+            console.print(f"[red]close.json not found in {cdir}[/red]")
+            raise typer.Exit(2)
+        c = json.loads(c_file.read_text(encoding="utf-8"))
+        p_file = cdir / "proof.json"
+        if p_file.exists():
+            proof_obj = json.loads(p_file.read_text(encoding="utf-8"))
+    else:
+        c, proof_obj = _load_close_and_proof(
+            folder=folder,
+            demo=demo,
+            seed=seed,
+            shop=shop,
+            locale=locale,
+        )
+
+    shop_name = str(c.get("shop") or shop)
+    tax_res = compute_tax_cash_reserve(
+        c,
+        sales_tax_rate_pct=sales_tax,
+        income_tax_rate_pct=income_tax,
+        cash_on_hand_usd=cash_on_hand,
+    )
+    ck = ActionChecklist().list_items(shop_name)
+    html_str = render_morning_brief_html(
+        c,
+        tax_reserve=tax_res,
+        checklist=ck if ck.get("items") else None,
+        proof=proof_obj,
+    )
+    out_path = atomic_write_text(Path(out).expanduser(), html_str)
+    console.print(
+        f"[bold green]MORNING BRIEF[/bold green] {shop_name} · {c.get('headline', '')}\n"
+        f"  Safe to Spend: ${tax_res['safe_to_spend_from_period_usd']:.2f} · "
+        f"Tax Vault: ${tax_res['total_tax_reserve_usd']:.2f} ({tax_res['status']}) · "
+        f"{len(html_str.encode('utf-8'))} bytes -> {out_path}"
+    )
+
+
+def ledger(
+    close_path: str | None = typer.Argument(
+        None, help="Close bundle directory (containing close.json) or close.json file path"
+    ),
+    demo: bool = typer.Option(False, "--demo", help="Build journal from deterministic golden demo close"),
+    fmt: str = typer.Option(
+        "summary", "--format", help="Output format: summary|qbo|xero|beancount|json|all"
+    ),
+    income_tax: float = typer.Option(25.0, "--income-tax", help="Estimated income tax reserve % (0..60)"),
+    sales_tax: float = typer.Option(0.0, "--sales-tax", help="Sales tax escrow rate % (0..25)"),
+    no_tax: bool = typer.Option(False, "--no-tax", help="Omit Tax Reserve Vault double-entry lines"),
+    out: str | None = typer.Option(
+        None, "--out", help="Output directory to write all 4 files (JSON, QBO CSV, Xero CSV, Beancount)"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Seed for deterministic demo close"),
+    shop: str | None = typer.Option(None, "--shop", help="Optional shop display name override"),
+):
+    """LEDGER: penny-exact balanced double-entry general ledger & CPA exports (QBO, Xero, Beancount)."""
+    from omni_one.packs.accounting_ledger import (
+        build_double_entry_journal,
+        journal_to_beancount,
+        journal_to_qbo_csv,
+        journal_to_xero_csv,
+        write_ledger_exports,
+    )
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    fmt_norm = (fmt or "summary").strip().lower()
+    if fmt_norm not in {"summary", "qbo", "xero", "beancount", "json", "all"}:
+        console.print(
+            f"[red]Unsupported --format {fmt!r}. Use summary|qbo|xero|beancount|json|all.[/red]"
+        )
+        raise typer.Exit(2)
+
+    if close_path and not demo:
+        close_obj = _load_close_json_cli(close_path)
+    else:
+        close_obj, _ = _build_demo_close_bundle_mem(seed=seed, shop=shop or "our shop")
+
+    include_tax = not no_tax
+    tax_res = (
+        compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax,
+            income_tax_rate_pct=income_tax,
+        )
+        if include_tax
+        else None
+    )
+    journal = build_double_entry_journal(
+        close_obj,
+        tax_reserve=tax_res,
+        shop=shop or "",
+        include_tax_entries=include_tax,
+    )
+
+    if out or fmt_norm == "all":
+        target_dir = Path(out).expanduser() if out else Path("./ledger_exports")
+        written = write_ledger_exports(journal, target_dir)
+        console.print(
+            f"[bold green]DOUBLE-ENTRY LEDGER[/bold green] {journal['journal_id']} · "
+            f"{journal['shop']} ({journal['date']}) · balanced={journal['balanced']} · "
+            f"debits=${journal['total_debits_usd']:,.2f} · credits=${journal['total_credits_usd']:,.2f} · "
+            f"{journal['entry_count']} entries"
+        )
+        console.print(f"[green]wrote {len(written)} files -> {target_dir}[/green] {written}")
+        return
+
+    if fmt_norm == "qbo":
+        typer.echo(journal_to_qbo_csv(journal), nl=False)
+        return
+    if fmt_norm == "xero":
+        typer.echo(journal_to_xero_csv(journal), nl=False)
+        return
+    if fmt_norm == "beancount":
+        typer.echo(journal_to_beancount(journal), nl=False)
+        return
+    if fmt_norm == "json":
+        typer.echo(json.dumps(journal, indent=2, default=str))
+        return
+
+    anchor = journal.get("vcp_anchor") or {}
+    console.print(
+        f"[bold]DOUBLE-ENTRY LEDGER[/bold] {journal['journal_id']} · {journal['shop']} ({journal['date']}) · "
+        f"[bold green]BALANCED={journal['balanced']}[/bold green] · "
+        f"Debits=${journal['total_debits_usd']:,.2f} · Credits=${journal['total_credits_usd']:,.2f}"
+    )
+    rows = []
+    for entry in journal.get("entries") or []:
+        deb = f"${entry['debit_usd']:,.2f}" if entry.get("debit_cents", 0) else ""
+        cred = f"${entry['credit_usd']:,.2f}" if entry.get("credit_cents", 0) else ""
+        rows.append(
+            (
+                str(entry.get("account_code") or ""),
+                str(entry.get("account_name") or ""),
+                deb,
+                cred,
+                str(entry.get("memo") or "")[:52],
+                str(entry.get("citation") or ""),
+            )
+        )
+    _print_table(("code", "account", "debit", "credit", "memo", "citation"), rows)
+    console.print(
+        f"  VCP Anchor: digest=[cyan]{str(anchor.get('close_digest') or '')[:16]}[/cyan] · "
+        f"root=[cyan]{str(anchor.get('evidence_root') or '')[:16]}[/cyan] · "
+        f"tax_entries={journal['tax_entries_included']}"
+    )
+
+
+def diff(
+    close_a: str | None = typer.Argument(None, help="Baseline close directory or close.json path"),
+    close_b: str | None = typer.Argument(None, help="Comparison close directory or close.json path"),
+    demo: bool = typer.Option(False, "--demo", help="Diff deterministic 2-day VCP-chained demo close pair"),
+    fmt: str = typer.Option("terminal", "--format", help="Output format: terminal|markdown|json"),
+    out: str | None = typer.Option(None, "--out", help="Optional output file path"),
+):
+    """DIFF: cryptographic close diff — exact profit variance bridge, SKU movers & VCP chain audit."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.close_diff import (
+        diff_closes,
+        make_demo_diff_pair,
+        render_diff_markdown,
+        render_diff_terminal,
+    )
+
+    fmt_norm = (fmt or "terminal").strip().lower()
+    if fmt_norm not in {"terminal", "markdown", "json"}:
+        console.print(f"[red]Unsupported --format {fmt!r}. Use terminal|markdown|json.[/red]")
+        raise typer.Exit(2)
+
+    if demo or (close_a is None and close_b is None):
+        ca, cb = make_demo_diff_pair()
+    elif close_a is not None and close_b is not None:
+        ca = _load_close_json_cli(close_a)
+        cb = _load_close_json_cli(close_b)
+    else:
+        console.print("[red]Provide both close_a and close_b, or pass --demo.[/red]")
+        raise typer.Exit(2)
+
+    diff_res = diff_closes(ca, cb)
+    if fmt_norm == "terminal":
+        rendered = render_diff_terminal(diff_res)
+    elif fmt_norm == "markdown":
+        rendered = render_diff_markdown(diff_res)
+    else:
+        rendered = json.dumps(diff_res, indent=2, default=str) + "\n"
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        console.print(f"[green]wrote {out_path}[/green] · {diff_res['headline']}")
+        return
+    typer.echo(rendered, nl=False)
+
+
+def audit_packet(
+    folder: str | None = typer.Option(None, help="Seller data folder"),
+    demo: bool = typer.Option(False, "--demo", help="Run on the golden demo shop"),
+    seed: int = typer.Option(42, help="Demo seed"),
+    shop: str = typer.Option("our shop", help="Shop name"),
+    out: str | None = typer.Option(None, "--out", help="Output directory for extracted packet"),
+    zip_out: str | None = typer.Option(None, "--zip", help="Output path for deterministic .zip packet"),
+    claim: str = typer.Option("kpi:true_profit", "--claim", help="Selective-disclosure claim_id"),
+    income_tax_rate: float = typer.Option(25.0, "--tax-rate", help="Estimated income tax reserve %"),
+    verify: str | None = typer.Option(None, "--verify", help="Verify an existing audit packet folder or .zip"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """AUDIT PACKET: build or offline-verify a self-verifying CPA & SBA-lender audit packet."""
+    from omni_one.packs.audit_packet import (
+        build_audit_packet,
+        render_audit_packet_terminal,
+        verify_audit_packet,
+    )
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    if verify:
+        res = verify_audit_packet(Path(verify).expanduser())
+        if json_out:
+            typer.echo(json.dumps(res, indent=2, sort_keys=True, default=str))
+        else:
+            typer.echo(render_audit_packet_terminal(res), nl=False)
+        if not res.get("verified"):
+            raise typer.Exit(code=1)
+        return
+
+    c, fp = _load_close_and_proof(folder=folder, demo=demo, seed=seed, shop=shop)
+
+    tax_res = compute_tax_cash_reserve(c, income_tax_rate_pct=income_tax_rate)
+    out_path = Path(out).expanduser() if out else None
+    zip_path = Path(zip_out).expanduser() if zip_out else None
+    res = build_audit_packet(
+        c,
+        fp,
+        tax_reserve=tax_res,
+        disclosure_claim_id=claim,
+        shop=shop,
+        out_dir=out_path,
+        write_zip=bool(zip_path),
+        zip_path=zip_path,
+    )
+    if json_out:
+        typer.echo(json.dumps(res, indent=2, sort_keys=True, default=str))
+    else:
+        typer.echo(render_audit_packet_terminal(res), nl=False)
+
+
+def fx_command(
+    folder: str | None = typer.Option(None, help="Seller data folder"),
+    demo: bool = typer.Option(False, "--demo", help="Run on the golden demo shop"),
+    seed: int = typer.Option(42, help="Demo seed"),
+    shop: str = typer.Option("our shop", help="Shop name"),
+    base: str = typer.Option("USD", "--base", help="Target reporting currency (e.g. USD, EUR, GBP, JPY)"),
+    source: str = typer.Option("USD", "--from", help="Source currency for uniform close conversion"),
+    components: str | None = typer.Option(
+        None,
+        "--components",
+        help="Per-component currencies, e.g. gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY",
+    ),
+    rates_file: str | None = typer.Option(None, "--rates-file", help="Offline JSON or CSV FX rates file"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """FX: multi-currency P&L normalization, cross-border exposure & sensitivity matrix ($0, exact Decimal)."""
+    from omni_one.packs.fx_normalize import (
+        load_fx_rates_file,
+        normalize_close_currency,
+        render_fx_markdown,
+        render_fx_terminal,
+    )
+
+    component_currencies: dict[str, str] | None = None
+    if components is not None and components.strip():
+        parsed_components: dict[str, str] = {}
+        for raw_pair in components.split(","):
+            pair = raw_pair.strip()
+            if not pair:
+                continue
+            if "=" not in pair:
+                console.print(
+                    f"[red]Invalid --components entry {pair!r}. Expected key=CCY (e.g. gmv=EUR,cogs=CNY).[/red]"
+                )
+                raise typer.Exit(code=1)
+            k, v = pair.split("=", 1)
+            k_clean = k.strip().lower()
+            v_clean = v.strip().upper()
+            if not k_clean or not v_clean:
+                console.print(
+                    f"[red]Invalid --components entry {pair!r}. Expected key=CCY (e.g. gmv=EUR,cogs=CNY).[/red]"
+                )
+                raise typer.Exit(code=1)
+            parsed_components[k_clean] = v_clean
+        component_currencies = parsed_components or None
+
+    rates_override: dict[str, str] | None = None
+    rates_source = "default_static_table"
+    if rates_file:
+        rf_path = Path(rates_file).expanduser()
+        if not rf_path.exists() or not rf_path.is_file():
+            console.print(f"[red]FX rates file not found: {rf_path}[/red]")
+            raise typer.Exit(code=1)
+        try:
+            rates_override = load_fx_rates_file(rf_path)
+        except (OSError, ValueError) as exc:
+            console.print(f"[red]Invalid FX rates file {rf_path}: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+        rates_source = f"file:{rf_path.name}"
+
+    c = _load_or_demo_close(folder=folder, demo=demo, seed=seed, shop=shop)
+
+    try:
+        report = normalize_close_currency(
+            c,
+            base_currency=base,
+            source_currency=source,
+            component_currencies=component_currencies,
+            rates=rates_override,
+            rates_source=rates_source,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_fx_markdown(report), nl=False)
+    else:
+        typer.echo(render_fx_terminal(report), nl=False)
+
+
+def sentinel_command(
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    demo: bool = typer.Option(False, "--demo", help="Analyze deterministic VCP-chained demo close series"),
+    days: int = typer.Option(14, "--days", help="Number of demo days to generate when using --demo"),
+    seed: int = typer.Option(42, "--seed", help="Deterministic seed for demo series"),
+    no_drift: bool = typer.Option(
+        False, "--no-drift", help="Disable injected late-period fee/COGS drift in demo series"
+    ),
+    series_json: str | None = typer.Option(
+        None, "--series-json", help="Path to JSON file containing a list of close/history dicts"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """SENTINEL: longitudinal MAD/IQR/OLS margin-drift early warning & VCP chain audit ($0)."""
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.margin_sentinel import (
+        analyze_margin_sentinel,
+        make_demo_sentinel_series,
+        render_sentinel_markdown,
+        render_sentinel_terminal,
+    )
+
+    if days < 1:
+        console.print("[red]--days must be >= 1[/red]")
+        raise typer.Exit(code=1)
+
+    series: list[dict[str, Any]]
+    if series_json:
+        sp = Path(series_json).expanduser()
+        if not sp.exists() or not sp.is_file():
+            console.print(f"[red]Series JSON file not found: {sp}[/red]")
+            raise typer.Exit(code=1)
+        try:
+            raw_obj = json.loads(sp.read_text(encoding="utf-8"))
+        except Exception as exc:
+            console.print(f"[red]Invalid series JSON {sp}: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+        if isinstance(raw_obj, dict) and isinstance(raw_obj.get("series"), list):
+            raw_list = raw_obj["series"]
+        elif isinstance(raw_obj, list):
+            raw_list = raw_obj
+        else:
+            console.print(f"[red]Series JSON must be a list of close/history objects: {sp}[/red]")
+            raise typer.Exit(code=1)
+        if not all(isinstance(item, dict) for item in raw_list):
+            console.print(f"[red]Every entry in series JSON must be an object: {sp}[/red]")
+            raise typer.Exit(code=1)
+        series = raw_list
+    elif demo:
+        series = make_demo_sentinel_series(
+            seed=seed,
+            days=days,
+            shop=shop,
+            inject_drift=not no_drift,
+        )
+    else:
+        series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+
+    report = analyze_margin_sentinel(series, shop=shop)
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_sentinel_markdown(report), nl=False)
+    else:
+        typer.echo(render_sentinel_terminal(report), nl=False)
+
+
+def notify_command(
+    folder: str | None = typer.Option(None, "--folder", help="Seller data folder"),
+    demo: bool = typer.Option(False, "--demo", help="Build notification from deterministic golden demo shop"),
+    seed: int = typer.Option(42, "--seed", help="Demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    channel: str = typer.Option(
+        "slack", "--channel", help="Notification channel: slack|discord|teams|email"
+    ),
+    tax_rate: float = typer.Option(25.0, "--tax-rate", help="Estimated income tax reserve % (default 25.0)"),
+    include_sentinel: bool = typer.Option(
+        False, "--include-sentinel", help="Attach Margin Sentinel early-warning alerts"
+    ),
+    out: str | None = typer.Option(None, "--out", help="Optional output file path"),
+    html_only: bool = typer.Option(
+        False, "--html-only", help="For --channel email, emit raw inline-CSS HTML instead of JSON"
+    ),
+) -> None:
+    """NOTIFY: format a Daily Close into Slack, Discord, MS Teams, or Email payloads ($0, offline)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.margin_sentinel import (
+        analyze_margin_sentinel,
+        make_demo_sentinel_series,
+    )
+    from omni_one.packs.notify_formats import SUPPORTED_CHANNELS, build_notification_payload
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    norm_channel = (channel or "").strip().lower()
+    if norm_channel not in SUPPORTED_CHANNELS:
+        supported = ", ".join(SUPPORTED_CHANNELS)
+        console.print(
+            f"[red]Unsupported notification channel {channel!r}. Supported channels: {supported}[/red]"
+        )
+        raise typer.Exit(code=1)
+
+    if html_only and norm_channel != "email":
+        console.print("[red]--html-only is only supported with --channel email[/red]")
+        raise typer.Exit(code=1)
+
+    c, fp = _load_close_and_proof(folder=folder, demo=demo, seed=seed, shop=shop)
+
+    tax_res = compute_tax_cash_reserve(c, income_tax_rate_pct=tax_rate)
+
+    sentinel_report: dict[str, Any] | None = None
+    if include_sentinel:
+        if folder and not demo:
+            hist_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+            sentinel_report = analyze_margin_sentinel(hist_series or [c], shop=shop)
+        else:
+            sentinel_report = analyze_margin_sentinel(
+                make_demo_sentinel_series(seed=seed, days=14, shop=shop, inject_drift=True),
+                shop=shop,
+            )
+
+    try:
+        payload = build_notification_payload(
+            c,
+            channel=norm_channel,
+            tax_reserve=tax_res,
+            proof=fp,
+            sentinel=sentinel_report,
+            shop=shop,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    rendered = (
+        str(payload.get("html_body") or "")
+        if html_only
+        else json.dumps(payload, indent=2, default=str) + "\n"
+    )
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        console.print(f"[green]wrote {norm_channel} notification payload -> {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
+def fee_audit_command(
+    folder: str | None = typer.Option(None, "--folder", help="Seller data folder with order/payout CSVs"),
+    demo: bool = typer.Option(False, "--demo", help="Audit deterministic multi-channel demo fee stream"),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    period_days: int = typer.Option(
+        1, "--period-days", help="Period length in days for 30-day and annual recovery projections"
+    ),
+    tolerance_usd: float = typer.Option(
+        0.05, "--tolerance-usd", help="Minimum USD overcharge tolerance per order"
+    ),
+    tolerance_bps: int = typer.Option(
+        25, "--tolerance-bps", help="Minimum excess basis-points tolerance"
+    ),
+    tickets: bool = typer.Option(False, "--tickets", help="Print copy-paste platform dispute tickets"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """FEE-AUDIT: 8-platform exact Decimal marketplace fee overcharge audit & dispute ticket generator ($0)."""
+    from omni_one.packs.fee_auditor import (
+        audit_marketplace_fees,
+        make_demo_fee_audit_events,
+        render_fee_audit_markdown,
+        render_fee_audit_terminal,
+    )
+
+    if period_days < 1:
+        console.print("[red]--period-days must be >= 1[/red]")
+        raise typer.Exit(code=1)
+    if tolerance_usd < 0:
+        console.print("[red]--tolerance-usd must be >= 0[/red]")
+        raise typer.Exit(code=1)
+    if tolerance_bps < 0:
+        console.print("[red]--tolerance-bps must be >= 0[/red]")
+        raise typer.Exit(code=1)
+
+    if folder and not demo:
+        ingest, _, _ = _seller_mods()
+        p = _resolve_folder(folder, False, seed)
+        events, _ = ingest(p)
+    else:
+        events = make_demo_fee_audit_events(seed=seed, shop=shop)
+
+    report = audit_marketplace_fees(
+        events,
+        tolerance_usd=tolerance_usd,
+        tolerance_bps=tolerance_bps,
+        period_days=period_days,
+        shop=shop,
+    )
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif tickets:
+        dispute_tickets = report.get("dispute_tickets") or {}
+        if not dispute_tickets:
+            typer.echo("No dispute tickets generated (no fee overcharges above tolerance).")
+            return
+        blocks = [
+            f"=== {ch.upper()} DISPUTE TICKET ===\n{dispute_tickets[ch]}"
+            for ch in sorted(dispute_tickets.keys())
+        ]
+        typer.echo("\n\n".join(blocks))
+    elif markdown:
+        typer.echo(render_fee_audit_markdown(report), nl=False)
+    else:
+        typer.echo(render_fee_audit_terminal(report), nl=False)
+
+
+def portfolio_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Consolidate deterministic 3-shop cross-border demo portfolio (USD/EUR/GBP)",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    base: str = typer.Option("USD", "--base", help="Target reporting base currency (e.g. USD, EUR, GBP, JPY)"),
+    name: str = typer.Option("Consolidated Portfolio", "--name", help="Portfolio display name"),
+    no_ledger: bool = typer.Option(False, "--no-ledger", help="Omit consolidated double-entry ledger"),
+    verify: bool = typer.Option(
+        False,
+        "--verify",
+        help="Verify RFC-6962 portfolio Merkle root, P&L identity & ledger (exits 1 if tampered)",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """PORTFOLIO: multi-shop multi-currency consolidation with RFC-6962 portfolio Merkle root & ledger ($0)."""
+    from omni_one.packs.portfolio_consolidator import (
+        consolidate_portfolio,
+        make_demo_portfolio,
+        render_portfolio_markdown,
+        render_portfolio_terminal,
+        verify_portfolio_rollup,
+    )
+
+    shops = make_demo_portfolio(seed=seed) if demo else []
+    try:
+        report = consolidate_portfolio(
+            shops,
+            base_currency=base,
+            include_ledger=not no_ledger,
+            portfolio_name=name,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    verification: dict[str, Any] | None = None
+    if verify:
+        verification = verify_portfolio_rollup(report)
+
+    if json_out:
+        out_payload: dict[str, Any] = dict(report)
+        if verification is not None:
+            out_payload["verification"] = verification
+        typer.echo(json.dumps(out_payload, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_portfolio_markdown(report), nl=False)
+        if verification is not None:
+            typer.echo(f"\n> **Verification**: `{verification['summary']}`\n", nl=False)
+    else:
+        typer.echo(render_portfolio_terminal(report), nl=False)
+        if verification is not None:
+            typer.echo(f"VERIFICATION: {verification['summary']}")
+
+    if verification is not None and not verification.get("verified"):
+        raise typer.Exit(code=1)
+
+
+def runway_command(
+    folder: str | None = typer.Option(
+        None, "--folder", help="Seller data folder to simulate cash runway for"
+    ),
+    demo: bool = typer.Option(
+        False, "--demo", help="Run built-in working-capital squeeze demo scenario"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    opening_cash: float | None = typer.Option(
+        None,
+        "--opening-cash",
+        help="Opening bank cash in USD (defaults to $850 on demo, $2500 on folder)",
+    ),
+    horizon: int = typer.Option(30, "--horizon", help="Forecast horizon in days (1..365)"),
+    payout_lag: int | None = typer.Option(
+        None,
+        "--payout-lag",
+        help="Marketplace payout settlement lag in days (defaults to 3d on demo, 2d on folder)",
+    ),
+    terms: str = typer.Option(
+        "NET0", "--terms", help="Supplier payment terms: NET0|SPLIT_50_50|NET15|NET30"
+    ),
+    safety_buffer: float = typer.Option(
+        500.0, "--safety-buffer", help="Minimum operating cash safety floor in USD"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """RUNWAY: working-capital cash-flow runway, payout lag & supplier terms what-if planner ($0)."""
+    from omni_one.packs.cash_runway import (
+        make_demo_runway_scenario,
+        render_runway_markdown,
+        render_runway_terminal,
+        simulate_cash_runway,
+    )
+
+    try:
+        if folder and not demo:
+            close_obj = _load_or_demo_close(folder=folder, demo=False, seed=seed, shop=shop)
+            report = simulate_cash_runway(
+                close_obj,
+                opening_cash_usd=2500.0 if opening_cash is None else opening_cash,
+                horizon_days=horizon,
+                payout_lag_days=2 if payout_lag is None else payout_lag,
+                supplier_terms=terms,
+                safety_buffer_usd=safety_buffer,
+                shop=shop,
+            )
+        else:
+            scenario = make_demo_runway_scenario(seed=seed, shop=shop)
+            if opening_cash is not None:
+                scenario["opening_cash_usd"] = opening_cash
+            scenario["horizon_days"] = horizon
+            if payout_lag is not None:
+                scenario["payout_lag_days"] = payout_lag
+            scenario["supplier_terms"] = terms
+            scenario["safety_buffer_usd"] = safety_buffer
+            report = simulate_cash_runway(**scenario)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_runway_markdown(report), nl=False)
+    else:
+        typer.echo(render_runway_terminal(report), nl=False)
+
+
+def cohorts_command(
+    folder: str | None = typer.Option(
+        None, "--folder", help="Seller data folder with order CSVs"
+    ),
+    demo: bool = typer.Option(
+        False, "--demo", help="Run built-in 4-month multi-channel demo cohort stream"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    cac: float = typer.Option(
+        18.0, "--cac", help="Customer Acquisition Cost (USD) for LTV:CAC & payback"
+    ),
+    cogs_fallback_pct: float = typer.Option(
+        30.0,
+        "--cogs-fallback-pct",
+        help="Fallback COGS % of GMV when order rows omit unit cost (0..100)",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """COHORTS: privacy-safe (zero-PII) customer cohort retention, RFM segmentation & LTV:CAC engine ($0)."""
+    from omni_one.packs.cohort_ltv import (
+        analyze_customer_cohorts,
+        make_demo_cohort_events,
+        render_cohort_markdown,
+        render_cohort_terminal,
+    )
+
+    if not math.isfinite(cac) or cac < 0:
+        console.print("[red]--cac must be a finite number >= 0[/red]")
+        raise typer.Exit(code=1)
+    if not math.isfinite(cogs_fallback_pct) or not (0.0 <= cogs_fallback_pct <= 100.0):
+        console.print("[red]--cogs-fallback-pct must be between 0 and 100[/red]")
+        raise typer.Exit(code=1)
+
+    if folder and not demo:
+        ingest, _, _ = _seller_mods()
+        p = _resolve_folder(folder, False, seed)
+        events, _ = ingest(p)
+    else:
+        events = make_demo_cohort_events(seed=seed, shop=shop)
+
+    report = analyze_customer_cohorts(
+        events,
+        cac_usd=cac,
+        cogs_fallback_pct=cogs_fallback_pct,
+        shop=shop,
+    )
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_cohort_markdown(report), nl=False)
+    else:
+        typer.echo(render_cohort_terminal(report), nl=False)
+
+
+def register_sidecars(app: typer.Typer) -> None:
+    """Register pure-sidecar CLI commands onto `app`."""
+    app.command()(prove)
+    app.command()(digest)
+    app.command()(ledger)
+    app.command()(diff)
+    app.command(name="audit-packet")(audit_packet)
+    app.command(name="fx")(fx_command)
+    app.command(name="sentinel")(sentinel_command)
+    app.command(name="notify")(notify_command)
+    app.command(name="fee-audit")(fee_audit_command)
+    app.command(name="portfolio")(portfolio_command)
+    app.command(name="runway")(runway_command)
+    app.command(name="cohorts")(cohorts_command)
+
+
+__all__ = [
+    "audit_packet",
+    "cohorts_command",
+    "diff",
+    "digest",
+    "fee_audit_command",
+    "fx_command",
+    "ledger",
+    "notify_command",
+    "portfolio_command",
+    "prove",
+    "register_sidecars",
+    "runway_command",
+    "sentinel_command",
+]

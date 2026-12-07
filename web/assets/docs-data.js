@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.5 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * Omni-One v2.6 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
  * ============================================================================
  * Zero external JSON fetches needed: works seamlessly over https://, localhost,
  * and offline file:// with instant search and zero layout shift.
@@ -89,13 +89,13 @@
       id: "unix",
       label: "macOS / Linux",
       time: "~60 seconds",
-      summary: "Install once in a clean virtualenv, run guided setup, audit 8-channel marketplace fees, consolidate multi-shop portfolios, and enable shell completions.",
+      summary: "Install once in a clean virtualenv, run guided setup, simulate 30/60/90d cash runway & privacy-safe buyer cohorts, and enable shell completions.",
       steps: [
         {
           num: "01",
           title: "Clone & install offline core ($0 dependencies)",
           cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
-          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0 and 0 DeprecationWarnings."
+          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, modular cli_commands/ (6.6 ms cold import) & 0 DeprecationWarnings."
         },
         {
           num: "02",
@@ -105,9 +105,9 @@
         },
         {
           num: "03",
-          title: "Audit marketplace fees & consolidate multi-shop portfolios",
-          cmd: "omni-one fee-audit --demo --tickets && omni-one portfolio --demo --base USD --verify",
-          note: "8-channel exact Decimal fee overcharge detection ($882/30d demo) + hierarchical RFC-6962 portfolio_merkle_root (ADR-0007)."
+          title: "Plan cash runway & privacy-safe retention cohorts",
+          cmd: "omni-one runway --demo && omni-one cohorts --demo",
+          note: "Exact-cent 30d cash runway (-$173.40 NET0 -> +$761.00 NET15 · +$934.40 lift) + zero-PII SHA-256 cohorts (4.48x LTV:CAC · $787 win-back queue)."
         }
       ]
     },
@@ -115,7 +115,7 @@
       id: "mcp",
       label: "Claude / Cursor MCP",
       time: "~30 seconds",
-      summary: "Attach all 32 tools, 11 live resource URIs (9 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v2.5.0) with atomic config backups.",
+      summary: "Attach all 34 tools, 13 live resource URIs (11 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v2.6.0) with atomic config backups.",
       steps: [
         {
           num: "01",
@@ -125,15 +125,15 @@
         },
         {
           num: "02",
-          title: "Verify all stdio protocol invariants (MCP v2.5)",
+          title: "Verify all stdio protocol invariants (MCP v2.6)",
           cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 32/32 tool schemas (incl. fee_audit & portfolio_consolidate), 11 resource URIs (incl. omni://shop/fee-audit & omni://portfolio/consolidated), and 4 prompts."
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 34/34 tool schemas (incl. cash_runway & cohort_ltv), 13 resource URIs (incl. omni://shop/runway & omni://shop/cohorts), and 4 prompts."
         },
         {
           num: "03",
           title: "Ask Claude grounded questions (zero LLM math)",
-          cmd: "\"Read omni://shop/fee-audit and omni://portfolio/consolidated, then export Etsy dispute tickets verbatim.\"",
-          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, Z-score, or FX rate."
+          cmd: "\"Read omni://shop/runway and omni://shop/cohorts, then summarize NET15 trough lift and at-risk whale win-back citations verbatim.\"",
+          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, Z-score, or customer hash."
         }
       ]
     },
@@ -189,9 +189,9 @@
         },
         {
           num: "03",
-          title: "Call Fee Auditor, Portfolio, Sentinel or FX REST APIs",
-          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/fee-audit -H 'Content-Type: application/json' -d '{\"demo\": true}'",
-          note: "1-to-1 parity with Python OmniOneClient and @omni-one/sdk-ts v2.5.0 (107 offline checks across 19 typed endpoints)."
+          title: "Call Runway, Cohorts, Fee Auditor or Portfolio REST APIs",
+          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/runway -H 'Content-Type: application/json' -d '{\"demo\": true}'",
+          note: "1-to-1 parity with Python OmniOneClient and @omni-one/sdk-ts v2.6.0 (119/119 offline checks across 21 typed endpoints)."
         }
       ]
     },
@@ -223,7 +223,7 @@
     }
   };
 
-  /** 13 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  /** 14 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
   var DOCS_CHAPTERS = [
     {
       id: "quickstart",
@@ -339,31 +339,31 @@
       id: "mcp-copilot",
       num: "Doc 05",
       track: "Developer & AI",
-      title: "Modular MCP v2.5 Copilot Guide (Claude · Cursor · Windsurf)",
+      title: "Modular MCP v2.6 Copilot Guide (Claude · Cursor · Windsurf)",
       readTime: "4 min read",
       sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md · src/omni_one/mcp/",
-      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules exposing 32 schema-complete tools, 11 resource URIs (9 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules exposing 34 schema-complete tools, 13 resource URIs (11 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
       diagram: "./assets/diagrams/03-mcp-architecture.svg",
-      diagramCaption: "Modular MCP v2.5 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      diagramCaption: "Modular MCP v2.6 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
       sections: [
         {
-          heading: "Modular src/omni_one/mcp/ Architecture (100% Backward-Compatible)",
-          body: "Omni-One v2.5 (SERVER_INFO.version == '2.5.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a 100% backward-compatible src/omni_one/mcp_server.py facade. Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
+          heading: "Modular src/omni_one/mcp/ Architecture (100% Backward-Compatible · ADR-0008)",
+          body: "Omni-One v2.6 (SERVER_INFO.version == '2.6.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a 100% backward-compatible src/omni_one/mcp_server.py facade. Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
         },
         {
-          heading: "Protocol Negotiation & Live Resources (32 Tools · 11 URIs · 4 Prompts)",
+          heading: "Protocol Negotiation & Live Resources (34 Tools · 13 URIs · 4 Prompts)",
           bullets: [
             "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
-            "32 Tools: adds fee_audit (8-channel fee auditor & dispute tickets) and portfolio_consolidate (multi-shop FX Merkle consolidation) alongside margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
-            "9 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/checklist, omni://vcp/spec",
+            "34 Tools: adds cash_runway (30/60/90d working-capital runway & supplier terms planner) and cohort_ltv (zero-PII SHA-256 retention cohorts & RFM/LTV) alongside fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
+            "11 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/checklist, omni://vcp/spec",
             "2 URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
             "4 Grounded Prompts: morning_close_briefing, draft_customer_replies, draft_supplier_po, audit_and_prove_claim"
           ]
         }
       ],
-      codeTitle: "Install, inspect, and serve Modular MCP v2.5",
+      codeTitle: "Install, inspect, and serve Modular MCP v2.6",
       codeLang: "bash",
-      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (2.5.0), tools/list (32), resources/list (9), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (2.6.0), tools/list (34), resources/list (11), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
     },
     {
       id: "architecture",
@@ -371,50 +371,50 @@
       track: "Developer & AI",
       title: "4-Layer Architecture, Pure Sidecars & 760+ Property Proofs",
       readTime: "5 min read",
-      sourcePath: "docs/wiki/06-architecture-and-sidecars.md",
-      summary: "How 134+ typed Python modules (PEP 561 py.typed) maintain 1,900+ passing offline tests, 760+ algebraic property proofs, zero-warning multilingual rendering, 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
+      sourcePath: "docs/wiki/06-architecture-and-sidecars.md · ADR-0008",
+      summary: "How 140+ typed Python modules (PEP 561 py.typed) maintain 2,000+ passing offline tests, 760+ algebraic property proofs, modular cli_commands/ & mcp/ facades (ADR-0008, 6.6 ms cold import), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
       sections: [
         {
-          heading: "The Pure-Sidecar Rule (ADR-0002, ADR-0005, ADR-0006 & ADR-0007)",
-          body: "Every v2.1–v2.5 capability — 8-Channel Marketplace Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger, Cryptographic Close Diff, Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer — is engineered as a pure additive sidecar that consumes close.json without altering build_daily_close() or close_accounting_payload()."
+          heading: "The Pure-Sidecar Rule & Thin Modular Facades (ADR-0002..ADR-0008)",
+          body: "Every v2.1–v2.6 capability — Working-Capital Cash Runway Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV, 8-Channel Marketplace Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger, Cryptographic Close Diff, Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer — is engineered as a pure additive sidecar behind thin backward-compatible CLI (~145-LOC cli.py -> cli_commands/) and MCP (mcp_server.py -> mcp/) facades."
         },
         {
           heading: "Algebraic Property Proofs, Zero DeprecationWarnings & Docs Link Gate",
           bullets: [
             "tests/unit/test_property_invariants.py runs 760+ randomized algebraic proofs across RFC-6962 tamper sensitivity, RFC-8785 JCS idempotence, double-entry balance, and profit-bridge antisymmetry",
-            "Eliminated all 12 deprecated datetime.utcnow() calls across src/ in favor of timezone-aware datetime.now(timezone.utc) (0 Omni-One DeprecationWarnings on Python 3.10–3.12)",
-            "core/vision.py isolates CJK/emoji glyphs cleanly so multilingual eval shops emit zero Matplotlib UserWarnings",
-            "scripts/check_docs_links.py & make check-docs verify 165+ internal Markdown links in CI with 0 broken links",
+            "ADR-0008 modularized 2,056-LOC cli.py into ~145-LOC facade + 5 cohesive modules (common, core_ops, sidecars, mcp_cli, closes) with 6.6 ms cold import and lossless Typer completion introspection",
+            "Eliminated all deprecated datetime.utcnow() calls across src/ in favor of timezone-aware datetime.now(timezone.utc) (0 Omni-One DeprecationWarnings on Python 3.10–3.12)",
+            "scripts/check_docs_links.py & make check-docs verify 170+ internal Markdown links in CI with 0 broken links",
             "Lock-free atomic JSON snapshots under data/latest/<slug>/ coexist safely with DuckDB WAL lock-retry backoff (ADR-0004)"
           ]
         }
       ],
-      codeTitle: "Verify the entire v2.5 architecture & docs gates in one command",
+      codeTitle: "Verify the entire v2.6 architecture & docs gates in one command",
       codeLang: "bash",
-      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q\nmake lint && make typecheck && make check-docs # -> 0 ruff · 0 mypy · 0 broken links\nnode sdks/ts/tests/run.mjs                     # -> 107/107 @omni-one/sdk-ts v2.5 checks PASS\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
+      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q\nmake lint && make typecheck && make check-docs # -> 0 ruff · 0 mypy · 0 broken links\nnode sdks/ts/tests/run.mjs                     # -> 119/119 @omni-one/sdk-ts v2.6 checks PASS\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
     },
     {
       id: "cli-api-sdk",
       num: "Doc 07",
       track: "Developer & AI",
-      title: "CLI, REST OpenAPI & Python / TypeScript SDK v2.5 Reference",
+      title: "CLI, REST OpenAPI & Python / TypeScript SDK v2.6 Reference",
       readTime: "4 min read",
       sourcePath: "docs/wiki/07-cli-api-sdk-reference.md · docs/API.md · sdks/ts/",
-      summary: "One consistent contract across CLI commands (plus bash/zsh/fish completions & JSON diagnostics), FastAPI close & sidecar routes (including /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed local/HTTP Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v2.5.0.",
+      summary: "One consistent contract across modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), FastAPI close & sidecar routes (including /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed local/HTTP Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v2.6.0.",
       sections: [
         {
           heading: "Core Endpoints & Full Python / TypeScript SDK Parity",
           bullets: [
             "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
-            "12 v2.1–v2.5 Pure-Sidecar Routes: POST /api/v1/seller/{fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
-            "Python SDK (OmniOneClient): transparent local vs. HTTP parity incl. .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
-            "TypeScript SDK (@omni-one/sdk-ts v2.5.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 107 offline checks passing across 19 typed endpoints (verifyClose, simulateProfit, closeHistory, taxCashReserve, proveClaim, accountingLedger, diffCloses, auditPacket, auditPacketZip, fxNormalize, marginSentinel, notifyPayload, auditFees, consolidatePortfolio)"
+            "14 v2.1–v2.6 Pure-Sidecar Routes: POST /api/v1/seller/{runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
+            "Python SDK (OmniOneClient): transparent local vs. HTTP parity incl. .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
+            "TypeScript SDK (@omni-one/sdk-ts v2.6.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 119/119 offline checks passing across 21 typed endpoints (adding simulateCashRunway and analyzeCohorts)"
           ]
         }
       ],
-      codeTitle: "Local Python SDK & @omni-one/sdk-ts v2.5 parity",
+      codeTitle: "Local Python SDK & @omni-one/sdk-ts v2.6 parity",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Python SDK (zero HTTP server required)\nlocal = OmniOneClient.local()\nfees = local.fee_audit(demo=True)\nportfolio = local.consolidate_portfolio(demo=True, base_currency=\"USD\")\nassert fees[\"estimated_30d_recoverable_usd\"] == 882.0 and portfolio[\"identity_verified\"] is True\n\n# TypeScript SDK (@omni-one/sdk-ts v2.5.0) mirrors every method 1-to-1:\n# const fees = await client.auditFees({ demo: true });\n# const pf   = await client.consolidatePortfolio({ demo: true, base_currency: \"USD\" });"
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Python SDK (zero HTTP server required)\nlocal = OmniOneClient.local()\nrunway = local.simulate_cash_runway(demo=True, supplier_terms=\"NET15\")\ncohorts = local.analyze_cohorts(demo=True, cac_usd=18.0)\nassert runway[\"conservation_verified\"] is True and cohorts[\"pii_redacted\"] is True\n\n# TypeScript SDK (@omni-one/sdk-ts v2.6.0) mirrors every method 1-to-1:\n# const runway  = await client.simulateCashRunway({ demo: true, supplier_terms: \"NET15\" });\n# const cohorts = await client.analyzeCohorts({ demo: true, cac_usd: 18.0 });"
     },
     {
       id: "omnichannel",
@@ -473,25 +473,25 @@
       id: "benchmarks-adrs",
       num: "Doc 10",
       track: "Developer & AI",
-      title: "Reproducible 14-Engine Benchmarks & 7 Accepted ADRs (docs/adr/)",
+      title: "Reproducible 16-Engine Benchmarks & 8 Accepted ADRs (docs/adr/)",
       readTime: "4 min read",
       sourcePath: "docs/BENCHMARKS.md · docs/adr/README.md",
-      summary: "Verified offline wall-clock telemetry across 14 deterministic engines captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside seven Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, MAD/IQR/OLS Margin Sentinel, and Hierarchical Portfolio Merkle Consolidation.",
+      summary: "Verified offline wall-clock telemetry across 16 deterministic engines captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside eight Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, MAD/IQR/OLS Margin Sentinel, Hierarchical Portfolio Merkle Consolidation, and Modular CLI & MCP Facades.",
       sections: [
         {
-          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 14 Engines)",
+          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 16 Engines)",
           bullets: [
-            "cold_import_ms: 16.05 ms median (p95 17.86 ms · 62.3 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
+            "cold_import_ms: 16.05 ms median (6.6 ms modular CLI facade · p95 17.86 ms · 62.3 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
             "omnichannel_ingest_rows_per_sec: 9,096 rows/sec (164.9 ms median) — 1,500 mixed Shopify + Etsy + Stripe CSV rows",
             "daily_close_with_vcp_ms: 205.0 ms median (4.9 closes/sec) — seed-42 briefing, scenarios, SKU P&L, playbooks & VCP sealing",
             "vcp_merkle_tree_500_claims_ms: 9.67 ms median (103.4 trees/sec) — 500 JCS leaf hashes + 9-level RFC-6962 SHA-256 tree",
             "vcp_selective_disclosure_verify_per_sec: 923.1 roundtrips/sec (1.08 ms median) — prove_claim + verify_merkle_proof on depth-9 tree",
             "morning_brief_html_ms: 0.636 ms median (1,571 renders/sec) — single-file 26,885-byte strict-CSP zero-CDN HTML with 3 inline SVGs",
-            "Expanded in v2.5 to 14 deterministic engines covering Ledger, Close Diff, Audit Packets, FX, Margin Sentinel, Notify Formatters, Fee Auditor, and Multi-Shop Portfolio Consolidator"
+            "Expanded in v2.6 to 16 deterministic engines covering Ledger, Close Diff, Audit Packets, FX, Margin Sentinel, Notify Formatters, Fee Auditor, Multi-Shop Portfolio Consolidator, Cash Runway Planner & Privacy-Safe Cohort LTV Engine"
           ]
         },
         {
-          heading: "Seven Accepted ADRs (docs/adr/) & Static Quality Gates",
+          heading: "Eight Accepted ADRs (docs/adr/) & Static Quality Gates",
           bullets: [
             "ADR-0001 — Zero-LLM Arithmetic & $0.0 Default Budget Gate (docs/adr/0001-zero-llm-arithmetic.md)",
             "ADR-0002 — Pure-Sidecar Isolation & Golden Contract Stability (docs/adr/0002-pure-sidecar-contract-stability.md)",
@@ -500,13 +500,14 @@
             "ADR-0005 — Self-Verifying Audit Packets & Zero-Dependency Standalone verify.py (docs/adr/0005-self-verifying-audit-packets.md)",
             "ADR-0006 — Robust MAD / IQR / OLS Margin Sentinel Over VCP Hash-Chained Closes (docs/adr/0006-robust-mad-iqr-margin-sentinel.md)",
             "ADR-0007 — Hierarchical RFC-6962 Portfolio Merkle Consolidation, Minor-Unit FX Aggregation & Intercompany Elimination (docs/adr/0007-portfolio-merkle-consolidation.md)",
+            "ADR-0008 — Modular Facade + Domain-Package Pattern for CLI & MCP Entrypoints (docs/adr/0008-modular-cli-and-mcp-facades.md)",
             "Static Gates: 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 760+ property proofs · make check-docs (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Reproduce 14-engine benchmarks & static quality gates locally",
+      codeTitle: "Reproduce 16-engine benchmarks & static quality gates locally",
       codeLang: "bash",
-      code: "# Run full 14-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs, docs links & property proofs\nmake lint && make typecheck && make check-docs\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py -q"
+      code: "# Run full 16-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs, docs links & property proofs\nmake lint && make typecheck && make check-docs\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py -q"
     },
     {
       id: "audit-packet-fx",
@@ -556,7 +557,7 @@
             "Discord Embeds (channel: 'discord'): health-colored embed (#059669 healthy / #D97706 watch / #DC2626 critical) within Discord's 6,000-char limit",
             "Microsoft Teams Adaptive Cards v1.4 (channel: 'teams'): schema-valid application/vnd.microsoft.card.adaptive payload with TextBlock header, FactSet KPIs, and verbatim [file:line] citations",
             "Email Digests (channel: 'email'): inline-CSS HTML (zero <script> or external URLs, 100% html.escape(..., quote=True) XSS safety, CR/LF-stripped headers) paired with clean plain-text body",
-            "Full Surface Parity: CLI (omni-one sentinel / omni-one notify), REST (POST /api/v1/seller/sentinel & /notify), MCP (margin_sentinel, notify_payload & omni://shop/sentinel), Python OmniOneClient, and @omni-one/sdk-ts v2.5.0"
+            "Full Surface Parity: CLI (omni-one sentinel / omni-one notify), REST (POST /api/v1/seller/sentinel & /notify), MCP (margin_sentinel, notify_payload & omni://shop/sentinel), Python OmniOneClient, and @omni-one/sdk-ts v2.6.0"
           ]
         }
       ],
@@ -584,13 +585,40 @@
             "Symmetric Intercompany Eliminations: deducts internal transfers equally from GMV and COGS (net_profit_impact_minor == 0) while restoring true external revenue margins",
             "Hierarchical RFC-6962 Portfolio Merkle Root: seals sorted child VCP commitments into portfolio_merkle_root with per-shop O(log K) inclusion proofs, 10-check verify_portfolio_rollup(), capital-allocation rankings (SCALE_WINNER / CORE_PERFORMER / MARGIN_WATCH / CAPITAL_PROTECT), and a balanced Consolidated Double-Entry GL (QBO/Xero/Beancount)",
             "CLI Developer Ergonomics: zero-dependency dynamic completions (omni-one completion bash|zsh|fish) plus machine-readable omni-one version --json and omni-one doctor --json",
-            "Full Surface Parity: CLI (fee-audit / portfolio / completion), REST (POST /api/v1/seller/fee-audit & /portfolio), MCP v2.5 (fee_audit, portfolio_consolidate, omni://shop/fee-audit, omni://portfolio/consolidated), Python SDK & @omni-one/sdk-ts v2.5.0 (107 offline checks)"
+            "Full Surface Parity: CLI (fee-audit / portfolio / completion), REST (POST /api/v1/seller/fee-audit & /portfolio), MCP v2.6 (fee_audit, portfolio_consolidate, omni://shop/fee-audit, omni://portfolio/consolidated), Python SDK & @omni-one/sdk-ts v2.6.0 (119/119 offline checks)"
           ]
         }
       ],
       codeTitle: "Audit 8-channel fees, consolidate multi-shop portfolios & enable completions",
       codeLang: "bash",
       code: "# 1. Audit marketplace & processor fees + print copy-paste dispute tickets\nomni-one fee-audit --demo --tickets\n# -> OVERCHARGED (4/10 orders) · $29.40/day · $882.00/30d · $10,731.00/yr · 2 tickets\n\n# 2. Multi-shop cross-border consolidation (USD+EUR+GBP -> USD) + Merkle verify\nomni-one portfolio --demo --base USD --verify\n# -> GMV $47,615.33 · True Profit $14,215.32 (29.85%) · VERIFIED (10/10 checks)\n\n# 3. Dynamic zero-dependency shell completions & JSON diagnostics\neval \"$(omni-one completion zsh)\" && omni-one version --json && omni-one doctor --json"
+    },
+    {
+      id: "runway-cohorts-cli",
+      num: "Doc 14",
+      track: "Treasury & Retention",
+      title: "14 · Cash Runway, Privacy-Safe Cohorts & Modular CLI",
+      readTime: "5 min read",
+      sourcePath: "packs/cash_runway.py · cohort_ltv.py · cli_commands/ · ADR-0008",
+      summary: "Model exact integer-cent 30/60/90-day working-capital cash trajectories and 4-term supplier negotiation lift, run zero-PII SHA-256 customer cohort retention & RFM/LTV win-back queues, and build on Omni-One's ~145-LOC modular CLI facade (ADR-0008).",
+      sections: [
+        {
+          heading: "Working-Capital Cash Runway & Supplier Terms Planner (runway-1.0)",
+          body: "Implemented as an exact-Decimal pure sidecar in src/omni_one/packs/cash_runway.py, Omni-One projects daily cash balances over 1..365 days with exact per-day conservation (conservation_verified: True). It models 8-channel marketplace payout lags (PayPal/Square 1d, Shopify/Stripe 2d, Etsy/eBay 3d, TikTok 7d, Amazon 14d), recurring fixed bills, and quarterly tax vault remittances — computing exact trough balance & date, max_safe_owner_draw_today_usd, ranked [runway:day_N] alerts, and 4-term supplier negotiation lift (NET0 -$173.40 SQUEEZE_RISK -> SPLIT_50_50 +$293.80 [+$467.20 lift] -> NET15/NET30 +$761.00 COMFORTABLE [+$934.40 lift] on demo)."
+        },
+        {
+          heading: "Privacy-Safe Customer Cohorts & RFM/LTV (cohort-ltv-1.0) + Modular CLI Facade (ADR-0008)",
+          bullets: [
+            "Zero-PII Pseudonymization (pii_redacted: True): every raw buyer identifier is immediately hashed via SHA-256 (cust_<12-hex>) while preserving verbatim [file:line] order citations ([shopify_orders.csv:19], [etsy_orders.csv:14])",
+            "Monthly Retention Cohorts, LTV:CAC & 6 RFM Segments: demo spans 75 orders across 36 pseudonymized buyers ($5,036.00 GMV, 58.33% repeat rate, 4.48x gross-profit LTV:CAC at $18.00 CAC, 0.47 orders payback) partitioned cleanly across CHAMPIONS, LOYAL, AT_RISK_WHALE, NEW_PROMISING, ONE_TIME_BUYER, and HIBERNATING with 11 win-back targets ($787.00 est. recovery)",
+            "Modular CLI Facade (ADR-0008): decomposed 2,056-LOC cli.py into ~145-LOC backward-compatible facade + 5 cohesive domain modules under src/omni_one/cli_commands/ (common.py, core_ops.py, sidecars.py, mcp_cli.py, closes.py) — 6.6 ms cold import, 0 warnings, lossless Typer completion introspection",
+            "Full v2.6 Surface Parity: CLI (omni-one runway / cohorts), REST (POST /api/v1/seller/runway & /cohorts), MCP v2.6 (34 tools · 13 URIs incl. cash_runway, cohort_ltv, omni://shop/runway, omni://shop/cohorts), Python SDK & @omni-one/sdk-ts v2.6.0 (119/119 offline checks across 21 endpoints)"
+          ]
+        }
+      ],
+      codeTitle: "Run Working-Capital Runway & Privacy-Safe Cohorts from CLI",
+      codeLang: "bash",
+      code: "# 1. Working-Capital Cash Runway & 4-term supplier negotiation lift (exact Decimal cents)\nomni-one runway --demo\n# -> SQUEEZE_RISK -$173.40 (NET0 D3) | SPLIT_50_50 +$293.80 (+$467.20) | NET15/30 +$761.00 (+$934.40)\n\n# 2. Zero-PII SHA-256 Customer Cohorts, 6 RFM Segments & Cited Win-Back Queue\nomni-one cohorts --demo\n# -> PII REDACTED · 75 orders · 36 customers · 58.33% repeat · 4.48x LTV:CAC · $787.00 win-back"
     }
   ];
 
@@ -626,11 +654,11 @@
     {
       id: "mcp",
       file: "src/omni_one/mcp/ (facade: mcp_server.py)",
-      lines: "Modular MCP v2.5",
-      badge: "6 Modules · 32 Tools · 11 URIs",
+      lines: "Modular MCP v2.6",
+      badge: "6 Modules · 34 Tools · 13 URIs",
       title: "Modular MCP Stdio Guard & Grounded Resources",
-      why: "Decomposed into 6 cohesive modules (common, tools, resources, prompts, protocol, __init__) behind a 100% backward-compatible mcp_server.py facade. Redirects stdout to stderr during tool dispatch and serves sub-millisecond snapshots from omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/sentinel, omni://shop/audit-manifest, and omni://shop/ledger.",
-      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v2.5 Resource URI Dispatcher (9 concrete + 2 templates = 11 URIs)\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute totals, fees, Z-scores, FX rates, margins, or tax transfers inside the LLM."
+      why: "Decomposed into 6 cohesive modules (common, tools, resources, prompts, protocol, __init__) behind a 100% backward-compatible mcp_server.py facade (mirroring cli_commands/ in ADR-0008). Redirects stdout to stderr during tool dispatch and serves sub-millisecond snapshots from omni://shop/runway, omni://shop/cohorts, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/sentinel, omni://shop/audit-manifest, and omni://shop/ledger.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v2.6 Resource URI Dispatcher (11 concrete + 2 templates = 13 URIs)\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute totals, runway troughs, cohorts, fees, Z-scores, or FX rates inside the LLM."
     }
   ];
 
@@ -653,6 +681,8 @@
     { name: "notify_payload", cat: "sidecar", desc: "Zero-network Slack, Discord, MS Teams v1.4 & Email digests" },
     { name: "fee_audit", cat: "sidecar", desc: "8-channel exact Decimal fee schedule auditor & cited dispute tickets" },
     { name: "portfolio_consolidate", cat: "sidecar", desc: "Multi-shop cross-border FX consolidation, intercompany eliminations & RFC-6962 Merkle root" },
+    { name: "cash_runway", cat: "sidecar", desc: "Exact-cent 30/60/90d working-capital runway, payout lags & 4-term supplier lift" },
+    { name: "cohort_ltv", cat: "sidecar", desc: "Zero-PII SHA-256 customer cohort retention, 6 RFM segments, LTV:CAC & win-back queue" },
     { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
     { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
     { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },
