@@ -1,8 +1,12 @@
 """
-Omni-One MCP server v3.1 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v3.2 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, Subscription & Recurring Revenue (exact integer-cent MRR/ARR
-waterfall, NRR/GRR, Quick Ratio & prioritized dunning recovery), US 50-State
+Exposes Seller OS, Multi-Processor Payout & Bank-Settlement Reconciliation Engine
+(exact integer-cent penny conservation, balanced CPA clearing-account journal &
+prioritized exception queue), Visa VAMP / Mastercard ECP Chargeback & Privacy-Safe
+Return-Fraud Defense Shield (salted SHA-256 zero-PII clustering, SKU defect radar &
+open representment queue), Subscription & Recurring Revenue (exact integer-cent
+MRR/ARR waterfall, NRR/GRR, Quick Ratio & prioritized dunning recovery), US 50-State
 (+ DC) Economic Sales-Tax Nexus Monitor (South Dakota v. Wayfair shield with
 51-jurisdiction registry & back-tax exposure), Unified Autonomous CFO Decision
 Brief Orchestrator (10-engine RFC-6962 Merkle-sealed executive plan), Multi-Channel
@@ -25,9 +29,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (42 tools, full JSON Schema per tool)
+       - tools/list               (44 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (19 concrete omni:// resources)
+       - resources/list           (21 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -89,6 +93,7 @@ from omni_one.mcp.tools import (
     tool_cash_runway,
     tool_cashflow_close,
     tool_cfo_brief,
+    tool_chargebacks,
     tool_close_history,
     tool_cohort_ltv,
     tool_dead_stock,
@@ -103,6 +108,7 @@ from omni_one.mcp.tools import (
     tool_nexus,
     tool_notify_payload,
     tool_ops_close,
+    tool_payouts,
     tool_pipeline_analyze,
     tool_pipeline_close,
     tool_portfolio_consolidate,
@@ -166,6 +172,7 @@ __all__ = [
     "tool_cash_runway",
     "tool_cashflow_close",
     "tool_cfo_brief",
+    "tool_chargebacks",
     "tool_close_history",
     "tool_cohort_ltv",
     "tool_dead_stock",
@@ -180,6 +187,7 @@ __all__ = [
     "tool_nexus",
     "tool_notify_payload",
     "tool_ops_close",
+    "tool_payouts",
     "tool_pipeline_analyze",
     "tool_pipeline_close",
     "tool_portfolio_consolidate",

@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_42_tools_and_explicit_schemas():
-    """All 42 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 42
+def test_mcp_44_tools_and_explicit_schemas():
+    """All 44 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 44
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 42
+    assert len(tools) == 44
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -58,6 +58,8 @@ def test_mcp_42_tools_and_explicit_schemas():
         "cfo_brief",
         "subscriptions",
         "nexus",
+        "payouts",
+        "chargebacks",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -76,7 +78,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.1.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.2.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -307,11 +309,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (19), resources/templates/list (2), resources/read for all 21 + -32002 unknown URI."""
+    """resources/list (21), resources/templates/list (2), resources/read for all 23 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 19
+    assert len(resources) == 21
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -332,6 +334,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/cfo-brief",
         "omni://shop/subscriptions",
         "omni://shop/nexus",
+        "omni://shop/payouts",
+        "omni://shop/chargebacks",
         "omni://vcp/spec",
     ]
 
@@ -339,13 +343,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 21
+    assert len(resources) + len(templates) == 23
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 19 concrete resources
+    # Read all 21 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -575,6 +579,35 @@ def test_mcp_resources_list_templates_and_read():
     assert nexus_obj["sales_conservation_verified"] is True
     assert nexus_obj["triggered_states"] == ["FL", "GA"]
     assert nexus_obj["approaching_states"] == ["WA", "PA"]
+
+    # Read omni://shop/payouts (Multi-Processor Payout Reconciliation)
+    r_payouts = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 356, "method": "resources/read", "params": {"uri": "omni://shop/payouts"}}
+    )
+    assert r_payouts is not None
+    payouts_content = r_payouts["result"]["contents"][0]
+    assert payouts_content["mimeType"] == "application/json"
+    payouts_obj = json.loads(payouts_content["text"])
+    assert payouts_obj["schema_version"] == "payouts-1.0"
+    assert payouts_obj["reconciliation_conservation_verified"] is True
+    assert payouts_obj["clearing_journal_balanced"] is True
+    assert payouts_obj["batch_count"] == 5
+    assert payouts_obj["total_expected_payout_usd"] == 19595.56
+
+    # Read omni://shop/chargebacks (Chargeback VAMP/ECP & Return-Fraud Shield)
+    r_cb = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 357, "method": "resources/read", "params": {"uri": "omni://shop/chargebacks"}}
+    )
+    assert r_cb is not None
+    cb_content = r_cb["result"]["contents"][0]
+    assert cb_content["mimeType"] == "application/json"
+    cb_obj = json.loads(cb_content["text"])
+    assert cb_obj["schema_version"] == "chargeback-1.0"
+    assert cb_obj["loss_conservation_verified"] is True
+    assert cb_obj["pii_redacted"] is True
+    assert cb_obj["visa_vamp_status"] == "BREACH"
+    assert cb_obj["mastercard_ecp_status"] == "BREACH"
+    assert "serial.buyer@example.com" not in cb_content["text"]
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1081,7 +1114,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.1.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.2.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1105,6 +1138,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_cfo_brief is mcp_tools.tool_cfo_brief
     assert mcp.tool_subscriptions is mcp_tools.tool_subscriptions
     assert mcp.tool_nexus is mcp_tools.tool_nexus
+    assert mcp.tool_payouts is mcp_tools.tool_payouts
+    assert mcp.tool_chargebacks is mcp_tools.tool_chargebacks
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1119,13 +1154,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_cfo_brief is mcp_tools.tool_cfo_brief
     assert mcp_pkg.tool_subscriptions is mcp_tools.tool_subscriptions
     assert mcp_pkg.tool_nexus is mcp_tools.tool_nexus
-    assert len(mcp_tools.list_mcp_tools()) == 42
+    assert mcp_pkg.tool_payouts is mcp_tools.tool_payouts
+    assert mcp_pkg.tool_chargebacks is mcp_tools.tool_chargebacks
+    assert len(mcp_tools.list_mcp_tools()) == 44
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 19
+    assert len(mcp_resources.list_mcp_resources()) == 21
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -2810,6 +2847,223 @@ def test_mcp_v31_nexus_tool():
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "nexus", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v32_payouts_tool():
+    """payouts MCP tool reconciles multi-processor batches, verifies 0c conservation & clearing journal, supports formats & rejects invalid args."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 460,
+            "method": "tools/call",
+            "params": {
+                "name": "payouts",
+                "arguments": {"demo": True, "seed": 42, "shop": "MCP Payouts Shop"},
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    po = r_demo["result"]["structuredContent"]
+    assert po["schema_version"] == "payouts-1.0"
+    assert po["shop"] == "MCP Payouts Shop"
+    assert po["status"] == "DISCREPANCY_FOUND"
+    assert po["batch_count"] == 5
+    assert po["deposit_count"] == 5
+    assert po["total_expected_payout_usd"] == 19595.56
+    assert po["total_bank_deposited_usd"] == 16551.91
+    assert po["net_variance_usd"] == -3043.65
+    assert po["reconciliation_conservation_verified"] is True
+    assert po["clearing_journal_balanced"] is True
+
+    # 2) Explicit batches + bank_deposits
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 461,
+            "method": "tools/call",
+            "params": {
+                "name": "payouts",
+                "arguments": {
+                    "batches": [
+                        {
+                            "payout_id": "PAY-MCP-1",
+                            "processor": "stripe",
+                            "gross_sales_usd": 1000.0,
+                            "refunds_usd": 40.0,
+                            "processor_fees_usd": 30.0,
+                            "citation": "[payout.csv:2]",
+                        }
+                    ],
+                    "bank_deposits": [
+                        {
+                            "deposit_id": "DEP-MCP-1",
+                            "payout_id": "PAY-MCP-1",
+                            "processor": "stripe",
+                            "amount_usd": 930.0,
+                            "citation": "[bank.csv:2]",
+                        }
+                    ],
+                    "shop": "Custom MCP Payouts",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Payouts"
+    assert rc["status"] == "RECONCILED"
+    assert rc["net_variance_cents"] == 0
+    assert rc["reconciliation_conservation_verified"] is True
+    assert rc["clearing_journal_balanced"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Processor Payout & Bank Settlement Reconciler"),
+        ("terminal", "OMNI-ONE MULTI-PROCESSOR PAYOUT & BANK SETTLEMENT RECONCILER"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 462,
+                "method": "tools/call",
+                "params": {"name": "payouts", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (463, {"demo": False}),
+        (464, {"batches": "not-a-list"}),
+        (465, {"batches": [123]}),
+        (466, {"bank_deposits": "bad"}),
+        (467, {"batches": [{"gross_sales_usd": -5}]}),
+        (468, {"demo": True, "seed": True}),
+        (469, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "payouts", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v32_chargebacks_tool():
+    """chargebacks MCP tool audits Visa VAMP / Mastercard ECP, redacts PII, supports formats & rejects invalid args."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 470,
+            "method": "tools/call",
+            "params": {
+                "name": "chargebacks",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "dispute_fee_usd": 15.0,
+                    "salt": "omni-one-v32",
+                    "shop": "MCP Shield Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    cb = r_demo["result"]["structuredContent"]
+    assert cb["schema_version"] == "chargeback-1.0"
+    assert cb["shop"] == "MCP Shield Shop"
+    assert cb["overall_status"] == "NETWORK_BREACH"
+    assert cb["visa_vamp_status"] == "BREACH"
+    assert cb["mastercard_ecp_status"] == "BREACH"
+    assert cb["total_orders"] == 350
+    assert cb["chargeback_count"] == 4
+    assert cb["loss_conservation_verified"] is True
+    assert cb["pii_redacted"] is True
+    assert "serial.buyer@example.com" not in r_demo["result"]["content"][0]["text"]
+
+    # 2) Explicit events + custom dispute_fee_usd & salt
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 471,
+            "method": "tools/call",
+            "params": {
+                "name": "chargebacks",
+                "arguments": {
+                    "events": [
+                        {"event_id": "O-1", "event_type": "ORDER", "order_count": 200, "amount_usd": 9000.0, "sku": "SKU-X"},
+                        {
+                            "event_id": "CB-1",
+                            "event_type": "CHARGEBACK",
+                            "amount_usd": 110.0,
+                            "sku": "SKU-X",
+                            "customer_email": "mcp.secret@private.example",
+                            "reason_code": "fraudulent",
+                            "dispute_status": "OPEN",
+                            "has_avs_match": True,
+                            "has_delivery_proof": True,
+                        },
+                    ],
+                    "dispute_fee_usd": 20.0,
+                    "salt": "mcp-custom-salt",
+                    "shop": "Custom MCP Shield",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Shield"
+    assert rc["visa_vamp_status"] == "COMPLIANT"
+    assert rc["dispute_fee_usd"] == 20.0
+    assert rc["recoverable_open_usd"] == 130.0
+    assert rc["loss_conservation_verified"] is True
+    assert rc["pii_redacted"] is True
+    assert "mcp.secret@private.example" not in r_custom["result"]["content"][0]["text"]
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Chargeback VAMP/ECP & Return-Fraud Defense Shield"),
+        ("terminal", "OMNI-ONE CHARGEBACK VAMP/ECP & RETURN-FRAUD SHIELD"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 472,
+                "method": "tools/call",
+                "params": {"name": "chargebacks", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (473, {"demo": False}),
+        (474, {"events": "not-a-list"}),
+        (475, {"events": [123]}),
+        (476, {"demo": True, "dispute_fee_usd": -1}),
+        (477, {"demo": True, "salt": 999}),
+        (478, {"demo": True, "seed": True}),
+        (479, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "chargebacks", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args

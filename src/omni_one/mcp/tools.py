@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.1 (42 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.2 (44 tools)."""
 from __future__ import annotations
 
 import base64
@@ -1858,6 +1858,154 @@ def tool_nexus(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_payouts(args: dict[str, Any]) -> dict[str, Any]:
+    """Reconcile multi-processor settlement batches against bank deposits to the exact penny."""
+    from omni_one.packs.payout_reconciler import (
+        make_demo_payout_dataset,
+        reconcile_payouts,
+        render_payouts_markdown,
+        render_payouts_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported payouts format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+
+    has_deposits = False
+    deposits_data: list[dict[str, Any]] | None = None
+    for dep_key in ("bank_deposits", "deposits"):
+        if dep_key in args and args[dep_key] is not None:
+            raw_deps = args[dep_key]
+            if not isinstance(raw_deps, list) or not all(isinstance(it, dict) for it in raw_deps):
+                raise ValueError(f"{dep_key} must be a list of bank deposit dicts")
+            deposits_data = raw_deps
+            has_deposits = True
+            break
+
+    batches_data: list[dict[str, Any]] | dict[str, Any]
+    batch_key_found: str | None = None
+    for b_key in ("batches", "payouts", "settlements"):
+        if b_key in args and args[b_key] is not None:
+            batch_key_found = b_key
+            break
+
+    if batch_key_found is not None:
+        raw_batches = args[batch_key_found]
+        if isinstance(raw_batches, list):
+            if not all(isinstance(it, dict) for it in raw_batches):
+                raise ValueError(f"{batch_key_found} must be a list of settlement dicts")
+            batches_data = raw_batches
+        elif isinstance(raw_batches, dict):
+            batches_data = raw_batches
+        else:
+            raise ValueError(
+                f"{batch_key_found} must be a list of settlement dicts or a wrapper dict"
+            )
+    elif has_deposits:
+        batches_data = []
+    elif args.get("demo", True):
+        batches_data = make_demo_payout_dataset(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide batches/bank_deposits or set demo=True.")
+
+    report = reconcile_payouts(batches_data, deposits_data, shop=shop)
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_payouts_markdown(report) if fmt == "markdown" else render_payouts_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_chargebacks(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit Visa VAMP / Mastercard ECP chargeback compliance, return fraud, SKU defects & open representment."""
+    from omni_one.packs.chargeback_shield import (
+        audit_chargeback_shield,
+        make_demo_chargeback_events,
+        render_chargeback_markdown,
+        render_chargeback_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported chargebacks format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    dispute_fee_usd = (
+        args["dispute_fee_usd"] if args.get("dispute_fee_usd") is not None else 15.0
+    )
+    raw_salt = args.get("salt")
+    if raw_salt is None:
+        salt = "omni-one-v32"
+    elif isinstance(raw_salt, str):
+        salt = raw_salt
+    else:
+        raise ValueError("salt must be a string")
+
+    events_data: list[dict[str, Any]] | dict[str, Any]
+    if "events" in args and args["events"] is not None:
+        raw_events = args["events"]
+        if isinstance(raw_events, list):
+            if not all(isinstance(it, dict) for it in raw_events):
+                raise ValueError("events must be a list of event dicts")
+            events_data = raw_events
+        elif isinstance(raw_events, dict):
+            events_data = raw_events
+        else:
+            raise ValueError("events must be a list of event dicts or a wrapper dict")
+    elif "orders" in args and args["orders"] is not None:
+        raw_orders = args["orders"]
+        if isinstance(raw_orders, list):
+            if not all(isinstance(it, dict) for it in raw_orders):
+                raise ValueError("orders must be a list of event dicts")
+            events_data = raw_orders
+        elif isinstance(raw_orders, dict):
+            events_data = raw_orders
+        else:
+            raise ValueError("orders must be a list of event dicts or a wrapper dict")
+    elif args.get("demo", True):
+        events_data = make_demo_chargeback_events(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide events or set demo=True.")
+
+    report = audit_chargeback_shield(
+        events_data,
+        dispute_fee_usd=dispute_fee_usd,
+        salt=salt,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_chargeback_markdown(report)
+        if fmt == "markdown"
+        else render_chargeback_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -2035,6 +2183,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "cfo_brief": tool_cfo_brief,
     "subscriptions": tool_subscriptions,
     "nexus": tool_nexus,
+    "payouts": tool_payouts,
+    "chargebacks": tool_chargebacks,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -3138,6 +3288,63 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "payouts": {
+        "description": "Reconcile multi-processor payment settlements (Shopify Payments, Stripe, Amazon Seller, PayPal, Square, Etsy, TikTok Shop) against bank deposits to the exact penny (reconciliation_conservation_verified, 0c drift), emit a balanced CPA double-entry clearing-account journal (debits == credits), and prioritize SHORT_PAID, UNMATCHED_DEPOSIT, OVER_PAID, IN_TRANSIT, and RESERVE_HELD exceptions with verbatim [payout:row]/[bank:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "batches": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of processor settlement batch dicts ([{payout_id?, processor, settlement_date?, order_count?, gross_sales_usd, refunds_usd?, processor_fees_usd?, chargebacks_usd?, shipping_labels_usd?, reserve_held_usd?, reserve_released_usd?, citation?}])",
+                },
+                "bank_deposits": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of bank deposit dicts ([{deposit_id?, payout_id?, processor, deposit_date?, amount_usd, bank_account?, citation?}])",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "chargebacks": {
+        "description": "Audit e-commerce orders, returns, and chargebacks against Visa VAMP (65 bps warn / 90 bps breach / 180 bps excessive) and Mastercard ECP (100 bps breach / 180 bps excessive) thresholds with exact integer-cent loss conservation (loss_conservation_verified), salted SHA-256 zero-PII customer risk clustering (pii_redacted: true), high-defect SKU radar, and prioritized open representment queue with verbatim [orders:row]/[disputes:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "events": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of order/return/chargeback event dicts ([{event_id?, event_type: ORDER|RETURN|CHARGEBACK, order_count?, amount_usd, sku?, customer_email?, reason_code?, dispute_status?: OPEN|WON|LOST, has_avs_match?, has_delivery_proof?, citation?}])",
+                },
+                "dispute_fee_usd": {
+                    "type": "number",
+                    "default": 15.0,
+                    "description": "Non-refundable card-network dispute fee per chargeback in USD (>= 0)",
+                },
+                "salt": {
+                    "type": "string",
+                    "default": "omni-one-v32",
+                    "description": "Salt for salted SHA-256 customer PII pseudonymization (cust_<12hex>)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -3168,6 +3375,7 @@ __all__ = [
     "tool_cash_runway",
     "tool_cashflow_close",
     "tool_cfo_brief",
+    "tool_chargebacks",
     "tool_close_history",
     "tool_cohort_ltv",
     "tool_dead_stock",
@@ -3182,6 +3390,7 @@ __all__ = [
     "tool_nexus",
     "tool_notify_payload",
     "tool_ops_close",
+    "tool_payouts",
     "tool_pipeline_analyze",
     "tool_pipeline_close",
     "tool_portfolio_consolidate",

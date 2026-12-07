@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.1)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.2)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.1.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.2.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.1 sidecars (29 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.2 sidecars (31 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.1 Sidecar Examples
+## v2.0–v3.2 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -355,7 +355,42 @@ console.log(
 );
 ```
 
-## API Surface (29 Endpoints)
+### Multi-Processor Payout Reconciliation & Chargeback / Return-Fraud Shield (`reconcilePayouts`, `auditChargebacks`)
+
+```ts
+// Multi-processor payout <-> bank settlement reconciliation with exact penny conservation & balanced clearing journal
+const payouts = await client.reconcilePayouts({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+});
+console.log(
+  payouts.reconciliation_conservation_verified, // true (0c drift across batches, deposits & net variance)
+  payouts.clearing_journal_balanced, // true (debits_cents === credits_cents, imbalance_cents === 0)
+  payouts.total_expected_payout_usd, // 19595.56 (golden demo)
+  payouts.total_bank_deposited_usd, // 16551.91
+  payouts.net_variance_usd, // -3043.65
+  payouts.exception_queue[0]?.citation, // verbatim "[payout:4]" citation
+);
+
+// Visa VAMP (0.65% watch / 0.90% breach) & Mastercard ECP (1.00% breach) chargeback & return-fraud defense
+const shield = await client.auditChargebacks({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  dispute_fee_usd: 15.0,
+});
+console.log(
+  shield.pii_redacted, // true (salted SHA-256 cust_<12hex> tokens, zero raw emails/names/card PANs)
+  shield.loss_conservation_verified, // true (return_amount + principal + fee === total_combined_loss, 0c drift)
+  shield.dispute_rate_bps, // 114 bps (1.14% golden demo)
+  shield.visa_vamp_status, // "COMPLIANT" | "EARLY_WARNING" | "BREACH" | "EXCESSIVE"
+  shield.mastercard_ecp_status, // "COMPLIANT" | "BREACH" | "EXCESSIVE"
+  shield.representment_queue[0]?.citation, // verbatim "[disputes:1]" citation
+);
+```
+
+## API Surface (31 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -371,7 +406,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.1 Sidecars (23 Endpoints)
+### v2.0–v3.2 Sidecars (25 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -399,8 +434,10 @@ console.log(
 | `cfoBrief(payload)` | `POST /api/v1/seller/cfo` | `CfoBriefResult` |
 | `analyzeSubscriptions(req)` | `POST /api/v1/seller/subscriptions` | `SubscriptionMetricsReport` |
 | `auditNexus(req)` | `POST /api/v1/seller/nexus` | `NexusAuditReport` |
+| `reconcilePayouts(req)` | `POST /api/v1/seller/payouts` | `PayoutReconcileReport` |
+| `auditChargebacks(req)` | `POST /api/v1/seller/chargebacks` | `ChargebackShieldReport` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -408,10 +445,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  SubscriptionMetricsRequest,
-  SubscriptionMetricsReport,
-  NexusAuditRequest,
-  NexusAuditReport,
+  PayoutReconcileRequest,
+  PayoutReconcileReport,
+  ChargebackAuditRequest,
+  ChargebackShieldReport,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -434,8 +471,9 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, all 29 v3.1 endpoints,
-# sidecar mock-HTTP roundtrips, MRR/nexus conservation invariants, citation preservation, and retry logic
+# spins local expectations only; asserts method shapes, all 31 v3.2 endpoints,
+# sidecar mock-HTTP roundtrips, payout penny-conservation & clearing-journal balance,
+# Visa VAMP/Mastercard ECP breach & salted SHA-256 PII redaction, citation preservation, and retry logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

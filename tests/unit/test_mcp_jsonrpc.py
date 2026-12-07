@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.1.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.2.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 42
-    assert len(TOOLS) == 42
+    assert len(tools) == 44
+    assert len(TOOLS) == 44
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -65,16 +65,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "cfo_brief",
         "subscriptions",
         "nexus",
+        "payouts",
+        "chargebacks",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 42
+    assert len(list_mcp_tools()) == 44
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 19
+    assert len(rl["result"]["resources"]) == 21
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -91,6 +93,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/cfo-brief" in res_uris
     assert "omni://shop/subscriptions" in res_uris
     assert "omni://shop/nexus" in res_uris
+    assert "omni://shop/payouts" in res_uris
+    assert "omni://shop/chargebacks" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -388,7 +392,36 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert nx_data["triggered_states"] == ["FL", "GA"]
     assert nx_data["registered_states"] == ["NY"]
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.1 resources)
+    # 7g) v3.2 payouts & chargebacks via JSON-RPC
+    po_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 47,
+        "method": "tools/call",
+        "params": {"name": "payouts", "arguments": {"demo": True, "shop": "JSON-RPC Payouts"}},
+    })
+    assert po_resp is not None and po_resp["result"]["isError"] is False
+    po_data = po_resp["result"]["structuredContent"]
+    assert po_data["schema_version"] == "payouts-1.0"
+    assert po_data["reconciliation_conservation_verified"] is True
+    assert po_data["clearing_journal_balanced"] is True
+    assert po_data["batch_count"] == 5
+    assert po_data["total_expected_payout_usd"] == 19595.56
+
+    cb_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 48,
+        "method": "tools/call",
+        "params": {"name": "chargebacks", "arguments": {"demo": True, "dispute_fee_usd": 15.0}},
+    })
+    assert cb_resp is not None and cb_resp["result"]["isError"] is False
+    cb_data = cb_resp["result"]["structuredContent"]
+    assert cb_data["schema_version"] == "chargeback-1.0"
+    assert cb_data["loss_conservation_verified"] is True
+    assert cb_data["pii_redacted"] is True
+    assert cb_data["visa_vamp_status"] == "BREACH"
+    assert cb_data["mastercard_ecp_status"] == "BREACH"
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.2 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -560,6 +593,32 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert nx_res_payload["sales_conservation_verified"] is True
     assert nx_res_payload["triggered_count"] == 2
 
+    rpo = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 49,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/payouts"},
+    })
+    assert rpo is not None and "result" in rpo
+    po_res_payload = json.loads(rpo["result"]["contents"][0]["text"])
+    assert po_res_payload["schema_version"] == "payouts-1.0"
+    assert po_res_payload["reconciliation_conservation_verified"] is True
+    assert po_res_payload["clearing_journal_balanced"] is True
+    assert po_res_payload["batch_count"] == 5
+
+    rcb = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 50,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/chargebacks"},
+    })
+    assert rcb is not None and "result" in rcb
+    cb_res_payload = json.loads(rcb["result"]["contents"][0]["text"])
+    assert cb_res_payload["schema_version"] == "chargeback-1.0"
+    assert cb_res_payload["loss_conservation_verified"] is True
+    assert cb_res_payload["pii_redacted"] is True
+    assert cb_res_payload["visa_vamp_status"] == "BREACH"
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -592,6 +651,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "3.1.0"
-    assert len(lines[1]["result"]["tools"]) == 42
+    assert lines[0]["result"]["serverInfo"]["version"] == "3.2.0"
+    assert len(lines[1]["result"]["tools"]) == 44
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

@@ -1,13 +1,15 @@
-# CLI Reference (Omni-One v3.1)
+# CLI Reference (Omni-One v3.2)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md), [ADR-0009](./adr/0009-triple-facade-api-modularization.md), [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md) & [ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (24 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0012`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md), [ADR-0009](./adr/0009-triple-facade-api-modularization.md), [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md), [ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md) & [ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 modernized handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (26 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0013`).
 
-## Core Daily Adoption Commands (v3.1)
+## Core Daily Adoption Commands (v3.2)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
+| `omni-one payouts --demo [--file PATH] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Multi-Processor Payout & Bank Settlement Reconciler (`payouts-1.0`)** ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)): exact integer-cent `Decimal` 2-pass tie-out across 7 processors (`shopify_payments`, `stripe`, `amazon_seller`, `paypal`, `square`, `etsy`, `tiktok_shop`); demo Gross `$22,770.00` → Expected `$19,595.56` → Bank `$16,551.91` → Variance `-$3,043.65` (`3/5` matched, `PAY-PPL-003` `-$47.50` short-paid, `PAY-SHP-004` `$3,180.40` in-transit, `DEP-UNK-901` `+$184.25` unmatched deposit, `PAY-AMZ-005` `$410.00` net rolling reserve, `reconciliation_conservation_verified: True` `0c` drift, balanced `$23,164.25` CPA clearing journal) |
+| `omni-one chargebacks --demo [--file PATH] [--dispute-fee 15.0] [--salt omni-one-v32] [--shop "our shop"] [--markdown\|--json]` | **Visa VAMP / Mastercard ECP Chargeback & Return-Fraud Defense Shield (`chargeback-1.0`)** ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)): exact integer `bps` card-network thresholds (`65 bps` Visa watch, `90 bps` Visa breach, `100 bps` Mastercard breach, `180 bps` excessive), salted SHA-256 PII redaction (`pii_redacted: True`, `cust_<12hex>`), and exact combined-loss conservation (`loss_conservation_verified: True`, `0c` drift); demo `350` orders (`$36,110.00` gross), `9` returns (`$965.00`, `2.57%`) + `4` chargebacks (`114 bps` / `1.14%` → `BREACH` on both networks, `0` headroom), **`$1,584.00`** combined loss, **`$540.00`** open recovery across 3 disputes (`CB-3001`/`CB-3002`/`CB-3003`), `1` serial returner (`cust_8dcb96ac487d`), and `1` defect SKU (`SKU-CERAMIC-LAMP` `20.00%`) |
 | `omni-one subscriptions --demo [--file PATH] [--gross-margin 65.0] [--period 2026-11] [--shop "our shop"] [--markdown\|--json]` | **Subscription & Recurring Revenue Engine (`MRR/ARR Waterfall & Dunning`)** ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)): exact integer-cent `Decimal` MRR/ARR waterfall (`Starting $858.00 + New $88.00 + Exp $120.00 + React $59.00 - Contr $30.00 - Churn $29.00 == Ending $1,066.00`, `Net +$208.00`, `ARR $12,792.00`, `mrr_conservation_verified: True`), `NRR 113.99%`, `GRR 93.12%`, `Quick Ratio 4.53x`, `ARPU $76.14`, `Implied LTV $719.35`, `Status: HYPERGROWTH`, plus prioritized dunning queue (`$237.00/mo` / `$2,844.00/yr` across 3 failed-payment accounts: `SUB-1013`, `SUB-1014`, `SUB-1015`) |
 | `omni-one nexus --demo [--file PATH] [--registered NY,CA] [--approaching 80.0] [--shop "our shop"] [--markdown\|--json]` | **US 50-State (+ DC) Economic Sales-Tax Nexus Monitor (*Wayfair* Shield)** ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)): complete **51-jurisdiction** statutory registry (`50 states + DC`: 5 NOMAD, 1 NY `SALES_AND_TXNS` `$500k AND 100 txns`, 19 `SALES_OR_TXNS`, 26 `SALES_ONLY`) with exact cross-state sales conservation (`$945,400.00` across 9 active states / 2,126 orders, `sales_conservation_verified: True`), **2 TRIGGERED** (`FL` `$118,450.00` / `118.45%` est. `$8,016.84`; `GA` `236` orders / `118.00%` est. `$6,774.84`), **2 APPROACHING** (`WA` `86.42%`, `PA` `82.15%`), total est. exposure **`$14,791.68`** |
 | `omni-one cfo --demo --verify [--html-out ./cfo_brief.html] [--opening-cash 850] [--income-tax 25] [--markdown\|--json]` | **Unified Autonomous CFO Decision Brief Orchestrator** ([ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)): composes **10 core deterministic engines** (`daily_close` + VCP proof, `tax_cash_reserve`, `accounting_ledger`, `cash_runway`, `margin_sentinel`, `fee_auditor`, `pricing_optimizer`, `dead_stock`, `cohort_ltv`, `landed_cost`) into ONE globally ranked Priority Action Plan (`$6,526.90/30d` across 10 actions on demo, `impact_conservation_verified: True`), 5-pillar CFO Health Score (`0–100` + executive grade), **RFC-6962 `cfo_brief_merkle_root`** + 8-check `verify_cfo_brief()`, and zero-CDN strict-CSP printable `cfo_brief.html` (also live in `/close/` Browser CFO Studio `#cfoStudio`) |
@@ -38,6 +40,42 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md),
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## Multi-Processor Payout & Bank Settlement Reconciler (`omni-one payouts`)
+
+Reconcile payment processor settlement batches (`shopify_payments`, `stripe`, `amazon_seller`, `paypal`, `square`, `etsy`, `tiktok_shop`) against operating bank deposits in exact integer-cent `Decimal` arithmetic (`reconciliation_conservation_verified: True`, `0c` drift), emit a strictly balanced 8-account CPA clearing-account double-entry journal (`debits == credits`, `clearing_journal_balanced: True`, explicit `1090 Assets:PayoutDiscrepancySuspense`), and rank short-paid, unmatched, in-transit, and rolling-reserve exceptions with verbatim `[payout:row]` / `[bank:row]` citations:
+
+```bash
+# 1. Run built-in 5-batch / 5-deposit multi-processor reconciliation demo (seed=42)
+#    (Gross $22,770.00 -> Expected $19,595.56 -> Bank $16,551.91 -> Variance -$3,043.65 | 3/5 matched)
+#    (Short-Paid PAY-PPL-003 -$47.50 | In-Transit PAY-SHP-004 $3,180.40 | Unmatched DEP-UNK-901 +$184.25)
+#    (Reserve Held PAY-AMZ-005 $410.00 net | Clearing Journal BALANCED $23,164.25 == $23,164.25 | 0c drift)
+omni-one payouts --demo
+
+# 2. Emit Markdown or JSON report for CPA month-end close or custom settlement files
+omni-one payouts --demo --markdown
+omni-one payouts --demo --json
+```
+
+See [ADR-0013: Multi-Processor Payout Reconciliation & Visa VAMP / Mastercard ECP Chargeback Shield Architecture](./adr/0013-payout-reconciliation-and-chargeback-shield.md).
+
+## Visa VAMP / Mastercard ECP Chargeback & Return-Fraud Shield (`omni-one chargebacks`)
+
+Monitor exact integer basis-point dispute ratios against **Visa VAMP** (`65 bps` early warning / `90 bps` breach) and **Mastercard ECP** (`100 bps` breach / `180 bps` excessive) with non-negative dispute headroom, conserve every cent of return + dispute principal + dispute fee loss (`loss_conservation_verified: True`, `0c` drift), rank open representment opportunities (`HIGH`/`MEDIUM`/`LOW` win tiers + Visa CE 3.0 / carrier POD checklists), flag high-defect SKUs, and isolate serial returners under strict salted SHA-256 PII redaction (`pii_redacted: True`, `cust_<12hex>` — zero raw emails, names, or card numbers):
+
+```bash
+# 1. Run built-in 350-order chargeback & return-fraud defense demo (seed=42, $36,110.00 gross)
+#    (9 returns $965.00 [2.57%] + 4 CBs [114 bps / 1.14%] -> Visa VAMP BREACH & Mastercard ECP BREACH, 0 headroom)
+#    (Combined Loss $1,584.00 = $965 returns + $559 principal + $60 fees | $540.00 open recovery across 3 CBs)
+#    (PII REDACTED: 1 serial returner cust_8dcb96ac487d [80.00% / $461] | 1 defect SKU SKU-CERAMIC-LAMP [20.00% / $673])
+omni-one chargebacks --demo
+
+# 2. Customize dispute fee or salt, or emit Markdown / JSON defense reports
+omni-one chargebacks --demo --dispute-fee 20.0 --markdown
+omni-one chargebacks --demo --json
+```
+
+See [ADR-0013: Multi-Processor Payout Reconciliation & Visa VAMP / Mastercard ECP Chargeback Shield Architecture](./adr/0013-payout-reconciliation-and-chargeback-shield.md).
 
 ## Subscription & Recurring Revenue Engine (`omni-one subscriptions`)
 
@@ -232,7 +270,7 @@ See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-
 
 ## Shell Completions, Quad-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-Omni-One v3.1 runs on the **Quad-Facade Modular Architecture** across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)) and v3.1 recurring-revenue & 51-jurisdiction nexus sidecars ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
+Omni-One v3.2 runs on the **Quad-Facade Modular Architecture** across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)), v3.1 recurring-revenue & 51-jurisdiction nexus sidecars ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)), and v3.2 multi-processor payout reconciliation & Visa VAMP / Mastercard ECP chargeback shield ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -314,10 +352,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **42 tools** incl. `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **21 resource URIs** — 19 concrete incl. `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **44 tools** incl. `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **23 resource URIs** — 21 concrete incl. `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.1 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.1.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.2 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.2.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -334,7 +372,7 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
 | `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 24-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 26-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 2,180+ algebraic property proofs + zero `DeprecationWarning`s).
+`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 2,464+ algebraic property proofs + zero `DeprecationWarning`s).

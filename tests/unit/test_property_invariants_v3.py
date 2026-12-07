@@ -1,9 +1,10 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.1).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.2).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-624 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
-and multi-state tax compliance invariants across ALL Omni-One v2.8–v3.1 engines in < 8s
-(pushing Omni-One's total mathematical proof suite past 2,200+ trials):
+884 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+multi-state tax compliance, multi-processor payout reconciliation, and chargeback-defense
+invariants across ALL Omni-One v2.8–v3.2 engines in < 8s (pushing Omni-One's combined
+platform mathematical proof suite past 2,464+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -67,10 +68,34 @@ and multi-state tax compliance invariants across ALL Omni-One v2.8–v3.1 engine
      - New York `SALES_AND_TXNS` conjunction: `$600k` / `99` orders and `$400k` / `500` orders
        stay non-triggered, while `$500k` / `100` orders triggers `TRIGGERED`.
    - Strict non-mutation of inputs.
+7. **Multi-Processor Payout Reconciliation & CPA Clearing Journal Tie-Out** (130 trials):
+   - Across randomized 1–12 multi-processor settlement batches spanning all 7
+     `SUPPORTED_PROCESSORS` with matched, short-paid, over-paid, missing/in-transit, and
+     orphaned bank deposits (both dict-wrapper and two-arg call conventions, including
+     Pass-2 processor+amount matching without explicit `payout_id`):
+     - All 4 exact penny conservation identities (`reconciliation_conservation_verified is True`,
+       `0c` drift).
+     - Exact balanced CPA clearing-account double-entry journal
+       (`clearing_journal_balanced is True`, `debits_cents == credits_cents`, `imbalance_cents == 0`).
+     - Exact per-processor `by_processor` rollup conservation across all monetary & count totals.
+     - Strict `copy.deepcopy` non-mutation of input `batches` and `bank_deposits`.
+8. **Visa VAMP / Mastercard ECP Chargeback Shield, Loss Conservation & Zero-PII Proof** (130 trials):
+   - Across randomized order/return/chargeback event streams (10–600 orders, 0–25 returns,
+     0–12 chargebacks across all `REASON_CODES` & `DISPUTE_STATUSES`, randomized
+     `dispute_fee_usd` in `[0, 35]`) with injected synthetic PII emails and names:
+     - Exact integer-cent combined-loss conservation (`loss_conservation_verified is True`,
+       `return_amount_cents + chargeback_principal_cents + chargeback_fee_cents == total_combined_loss_cents`).
+     - Zero-PII-Leak cryptographic invariant (`pii_redacted is True`, zero synthetic PII leakage
+       in `json.dumps(report)` across 130/130 trials plus sampled terminal & Markdown renders).
+     - Visa VAMP / Mastercard ECP monotonicity under +1 OPEN chargeback injection (`dispute_rate_bps`
+       monotonically non-decreasing; `disputes_until_visa_breach` and
+       `disputes_until_mastercard_breach` monotonically non-increasing and `>= 0`).
+     - Strict `copy.deepcopy` non-mutation of input `events`.
 """
 from __future__ import annotations
 
 import copy
+import json
 import math
 import random
 from decimal import ROUND_HALF_UP, Decimal
@@ -91,6 +116,16 @@ from omni_one.packs.cfo_orchestrator import (
     build_cfo_brief,
     verify_cfo_brief,
 )
+from omni_one.packs.chargeback_shield import (
+    DISPUTE_STATUSES,
+    MASTERCARD_ECP_STATUSES,
+    OVERALL_STATUSES,
+    REASON_CODES,
+    VISA_VAMP_STATUSES,
+    audit_chargeback_shield,
+    render_chargeback_markdown,
+    render_chargeback_terminal,
+)
 from omni_one.packs.dead_stock import (
     STOCK_CLASSIFICATIONS,
     analyze_dead_stock,
@@ -103,6 +138,13 @@ from omni_one.packs.landed_cost import (
 from omni_one.packs.nexus_monitor import (
     STATE_NEXUS_THRESHOLDS,
     audit_economic_nexus,
+)
+from omni_one.packs.payout_reconciler import (
+    BATCH_STATUSES,
+    CLEARING_CHART_OF_ACCOUNTS,
+    RECONCILIATION_STATUSES,
+    SUPPORTED_PROCESSORS,
+    reconcile_payouts,
 )
 from omni_one.packs.subscription_metrics import (
     HEALTH_STATUSES,
@@ -148,6 +190,27 @@ _SUB_PLANS: tuple[str, ...] = (
     "Studio Wholesale ($149/mo)",
     "Enterprise Club ($299/mo)",
 )
+_CHARGEBACK_SKUS: tuple[str, ...] = (
+    "SKU-LINEN-THROW",
+    "SKU-CERAMIC-LAMP",
+    "SKU-ESPRESSO-SUB",
+    "SKU-TRAVEL-TOTE",
+    "SKU-GLASS-CARAFE",
+    "SKU-WOOL-BLANKET",
+)
+_VISA_STATUS_RANK: dict[str, int] = {
+    "NO_DATA": -1,
+    "COMPLIANT": 0,
+    "EARLY_WARNING": 1,
+    "BREACH": 2,
+    "EXCESSIVE": 3,
+}
+_MC_STATUS_RANK: dict[str, int] = {
+    "NO_DATA": -1,
+    "COMPLIANT": 0,
+    "BREACH": 1,
+    "EXCESSIVE": 2,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -1613,3 +1676,794 @@ def test_nexus_monitor_nomad_invariance_and_ny_conjunction_30_trials() -> None:
         assert rep3_reg["sales_conservation_verified"] is True
         assert rep3_reg["states"][0]["status"] == "REGISTERED"
         assert int(rep3_reg["total_estimated_exposure_cents"]) == 0
+
+
+# ---------------------------------------------------------------------------
+# 7. Multi-Processor Payout Reconciliation & CPA Clearing Journal (130 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_payout_reconciler_penny_conservation_and_clearing_journal_130_trials() -> None:
+    rng = random.Random(20260908)
+    assert len(SUPPORTED_PROCESSORS) == 7
+
+    seen_processors: set[str] = set()
+    seen_batch_statuses: set[str] = set()
+    seen_match_methods: set[str] = set()
+    seen_reconcil_statuses: set[str] = set()
+    dict_wrapper_trials = 0
+    two_arg_trials = 0
+    pass2_matches = 0
+    unmatched_deposit_trials = 0
+    negative_expected_payout_batches = 0
+
+    for trial in range(130):
+        if trial == 0:
+            # All 7 processors present, all batches cleanly matched (Pass-1 + Pass-2), 0 orphans.
+            n_batches = len(SUPPORTED_PROCESSORS)
+        elif trial == 1:
+            # All batches in transit (empty bank_deposits) -> IN_TRANSIT_ONLY.
+            n_batches = 4
+        elif trial == 2:
+            # Explicit negative expected payouts, split-wire deposit, cents-key batch, short-paid & orphan.
+            n_batches = 5
+        else:
+            n_batches = rng.randint(1, 12)
+
+        batches: list[dict[str, Any]] = []
+        bank_deposits: list[dict[str, Any]] = []
+        dep_seq = 0
+
+        for b_idx in range(n_batches):
+            proc = SUPPORTED_PROCESSORS[(trial + b_idx) % len(SUPPORTED_PROCESSORS)]
+            payout_id = f"PAY-T{trial:03d}-{b_idx:02d}"
+            settlement_date = f"2026-{(trial % 12) + 1:02d}-{(b_idx % 28) + 1:02d}"
+            order_count = rng.randint(0, 250)
+
+            if trial == 0:
+                gross_c = rng.randint(80_000, 950_000)
+                refunds_c = rng.randint(0, gross_c // 10)
+                fees_c = rng.randint(100, gross_c // 12)
+                cb_c = rng.choice([0, rng.randint(0, gross_c // 25)])
+                ship_c = rng.randint(0, gross_c // 15)
+                res_held_c = rng.choice([0, rng.randint(100, gross_c // 15)])
+                res_rel_c = rng.choice([0, rng.randint(100, gross_c // 20)])
+            elif trial == 2 and b_idx in (0, 1):
+                # Force strictly negative expected_payout_cents to verify clearing-journal balance.
+                gross_c = rng.randint(5_000, 20_000)
+                refunds_c = gross_c + rng.randint(2_500, 15_000)
+                fees_c = rng.randint(500, 3_000)
+                cb_c = rng.randint(1_000, 8_000)
+                ship_c = rng.randint(0, 2_000)
+                res_held_c = rng.randint(1_000, 6_000)
+                res_rel_c = 0
+            else:
+                gross_c = rng.choice([0, 1, 999, rng.randint(5_000, 1_500_000)])
+                refunds_c = rng.choice([0, rng.randint(0, max(1, gross_c // 4))])
+                fees_c = rng.choice([0, rng.randint(0, max(1, gross_c // 5))])
+                cb_c = rng.choice([0, 0, rng.randint(0, max(1, gross_c // 6))])
+                ship_c = rng.choice([0, rng.randint(0, max(1, gross_c // 8))])
+                res_held_c = rng.choice([0, 0, rng.randint(100, max(101, gross_c // 5))])
+                res_rel_c = rng.choice([0, 0, rng.randint(100, max(101, gross_c // 6))])
+
+            exp_c = gross_c - refunds_c - fees_c - cb_c - ship_c - res_held_c + res_rel_c
+            if exp_c < 0:
+                negative_expected_payout_batches += 1
+
+            use_cents_keys = (trial == 2 and b_idx == 2) or (trial == 9)
+            batch_row: dict[str, Any] = {
+                "payout_id": payout_id,
+                "processor": proc,
+                "settlement_date": settlement_date,
+                "order_count": order_count,
+                "citation": f"[payout_{trial}:{b_idx + 2}]",
+            }
+            if use_cents_keys:
+                batch_row["gross_sales_cents"] = gross_c
+                batch_row["refunds_cents"] = refunds_c
+                batch_row["processor_fees_cents"] = fees_c
+                batch_row["chargebacks_cents"] = cb_c
+                batch_row["shipping_labels_cents"] = ship_c
+                batch_row["reserve_held_cents"] = res_held_c
+                batch_row["reserve_released_cents"] = res_rel_c
+            else:
+                batch_row["gross_sales_usd"] = _cents_to_usd(gross_c)
+                batch_row["refunds_usd"] = _cents_to_usd(refunds_c)
+                batch_row["processor_fees_usd"] = _cents_to_usd(fees_c)
+                batch_row["chargebacks_usd"] = _cents_to_usd(cb_c)
+                batch_row["shipping_labels_usd"] = _cents_to_usd(ship_c)
+                batch_row["reserve_held_usd"] = _cents_to_usd(res_held_c)
+                batch_row["reserve_released_usd"] = _cents_to_usd(res_rel_c)
+            batches.append(batch_row)
+
+            # Synthesize bank deposit scenario for this batch.
+            dep_date = f"2026-{(trial % 12) + 1:02d}-{min(28, (b_idx % 26) + 2):02d}"
+            if trial == 0:
+                mode = "pass1_matched" if b_idx % 2 == 0 else "pass2_matched"
+            elif trial == 1:
+                mode = "missing"
+            elif trial == 2:
+                if b_idx == 0:
+                    mode = "missing"
+                elif b_idx == 1:
+                    mode = "over_paid"
+                elif b_idx == 2:
+                    mode = "split_wire"
+                elif b_idx == 3:
+                    mode = "short_paid"
+                else:
+                    mode = "pass2_matched"
+            else:
+                mode = rng.choice(["pass1_matched", "pass2_matched", "short_paid", "over_paid", "missing"])
+
+            # Bank deposit amounts must be non-negative; clamp negative/zero expected modes safely.
+            if exp_c < 0 and mode in ("pass1_matched", "pass2_matched", "short_paid", "split_wire"):
+                mode = "missing" if b_idx % 2 == 0 else "over_paid"
+            elif exp_c == 0 and mode == "short_paid":
+                mode = "pass1_matched"
+
+            if mode == "pass1_matched":
+                dep_seq += 1
+                bank_deposits.append(
+                    {
+                        "deposit_id": f"DEP-T{trial:03d}-{dep_seq:02d}",
+                        "payout_id": payout_id,
+                        "processor": proc,
+                        "deposit_date": dep_date,
+                        "amount_usd": _cents_to_usd(exp_c),
+                        "bank_account": "Mercury Operating ****4410",
+                        "citation": f"[bank_{trial}:{dep_seq + 1}]",
+                    }
+                )
+            elif mode == "pass2_matched":
+                dep_seq += 1
+                dep_row: dict[str, Any] = {
+                    "deposit_id": f"DEP-T{trial:03d}-{dep_seq:02d}",
+                    "processor": proc,
+                    "deposit_date": dep_date,
+                    "amount_usd": _cents_to_usd(exp_c),
+                    "bank_account": "Mercury Operating ****4410",
+                    "citation": f"[bank_{trial}:{dep_seq + 1}]",
+                }
+                if (trial + b_idx) % 2 == 0:
+                    dep_row["payout_id"] = None
+                bank_deposits.append(dep_row)
+            elif mode == "split_wire" and exp_c >= 2:
+                part1 = exp_c // 2
+                part2 = exp_c - part1
+                for part_c in (part1, part2):
+                    dep_seq += 1
+                    bank_deposits.append(
+                        {
+                            "deposit_id": f"DEP-T{trial:03d}-{dep_seq:02d}",
+                            "payout_id": payout_id,
+                            "processor": proc,
+                            "deposit_date": dep_date,
+                            "amount_cents": part_c,
+                            "bank_account": "Mercury Operating ****4410",
+                            "citation": f"[bank_{trial}:{dep_seq + 1}]",
+                        }
+                    )
+            elif mode == "short_paid" and exp_c > 0:
+                dep_seq += 1
+                short_delta = rng.randint(1, exp_c)
+                bank_deposits.append(
+                    {
+                        "deposit_id": f"DEP-T{trial:03d}-{dep_seq:02d}",
+                        "payout_id": payout_id,
+                        "processor": proc,
+                        "deposit_date": dep_date,
+                        "amount_usd": _cents_to_usd(exp_c - short_delta),
+                        "bank_account": "Mercury Operating ****4410",
+                        "citation": f"[bank_{trial}:{dep_seq + 1}]",
+                    }
+                )
+            elif mode == "over_paid":
+                dep_seq += 1
+                dep_c = 0 if (trial == 2 and b_idx == 1) else max(0, exp_c) + rng.randint(1, 50_000)
+                bank_deposits.append(
+                    {
+                        "deposit_id": f"DEP-T{trial:03d}-{dep_seq:02d}",
+                        "payout_id": payout_id,
+                        "processor": proc,
+                        "deposit_date": dep_date,
+                        "amount_usd": _cents_to_usd(dep_c),
+                        "bank_account": "Mercury Operating ****4410",
+                        "citation": f"[bank_{trial}:{dep_seq + 1}]",
+                    }
+                )
+
+        # Inject 0..3 orphaned bank deposits on trials >= 2.
+        if trial >= 2:
+            n_orphans = 2 if trial == 2 else rng.randint(0, 3)
+            for o_i in range(n_orphans):
+                dep_seq += 1
+                orphan_proc = rng.choice(SUPPORTED_PROCESSORS)
+                orphan_amt_c = rng.randint(501, 250_003)
+                orphan_row: dict[str, Any] = {
+                    "deposit_id": f"DEP-ORPH-{trial:03d}-{o_i:02d}",
+                    "payout_id": None if o_i % 2 == 0 else f"PAY-UNKNOWN-{trial:03d}-{o_i}",
+                    "processor": orphan_proc,
+                    "deposit_date": f"2026-{(trial % 12) + 1:02d}-{(o_i % 27) + 1:02d}",
+                    "amount_usd": _cents_to_usd(orphan_amt_c),
+                    "bank_account": "Mercury Operating ****4410",
+                    "citation": f"[bank_orphan_{trial}:{o_i + 1}]",
+                }
+                bank_deposits.append(orphan_row)
+
+        # Shuffle deposit feed on odd trials to test order-resilience of matching.
+        if trial % 2 == 1 and len(bank_deposits) > 1:
+            rng.shuffle(bank_deposits)
+
+        batches_snap = copy.deepcopy(batches)
+        deposits_snap = copy.deepcopy(bank_deposits)
+
+        # Exercise both two-arg and dict-wrapper call conventions (50% / 50%).
+        if trial % 2 == 0:
+            two_arg_trials += 1
+            report = reconcile_payouts(
+                batches,
+                bank_deposits,
+                shop=f"Payout Shop #{trial}",
+            )
+            assert batches == batches_snap
+            assert bank_deposits == deposits_snap
+        else:
+            dict_wrapper_trials += 1
+            if trial % 6 == 1:
+                wrapper: dict[str, Any] = {
+                    "shop": f"Payout Shop #{trial}",
+                    "settlements": batches,
+                    "deposits": bank_deposits,
+                }
+            else:
+                wrapper = {
+                    "shop": f"Payout Shop #{trial}",
+                    "batches": batches,
+                    "bank_deposits": bank_deposits,
+                }
+            wrapper_snap = copy.deepcopy(wrapper)
+            report = reconcile_payouts(wrapper)
+            assert wrapper == wrapper_snap
+            assert batches == batches_snap
+            assert bank_deposits == deposits_snap
+
+        # Track statuses & coverage.
+        assert report["status"] in RECONCILIATION_STATUSES
+        seen_reconcil_statuses.add(str(report["status"]))
+        if trial == 0:
+            assert report["status"] == "RECONCILED"
+        elif trial == 1:
+            assert report["status"] == "IN_TRANSIT_ONLY"
+
+        out_batches = report["batches"]
+        out_unmatched = report["unmatched_deposits"]
+        assert int(report["batch_count"]) == n_batches == len(out_batches)
+        assert int(report["deposit_count"]) == len(bank_deposits)
+        assert int(report["unmatched_deposit_count"]) == len(out_unmatched)
+        if out_unmatched:
+            unmatched_deposit_trials += 1
+
+        assert (
+            int(report["matched_count"])
+            + int(report["short_paid_count"])
+            + int(report["over_paid_count"])
+            + int(report["in_transit_count"])
+            == n_batches
+        )
+
+        # Per-batch exact settlement equation & telemetry tracking.
+        for b in out_batches:
+            assert b["status"] in BATCH_STATUSES
+            seen_processors.add(str(b["processor"]))
+            seen_batch_statuses.add(str(b["status"]))
+            seen_match_methods.add(str(b["match_method"]))
+            if b["match_method"] == "PROCESSOR_AMOUNT":
+                pass2_matches += 1
+            assert int(b["expected_payout_cents"]) == (
+                int(b["gross_sales_cents"])
+                - int(b["refunds_cents"])
+                - int(b["processor_fees_cents"])
+                - int(b["chargebacks_cents"])
+                - int(b["shipping_labels_cents"])
+                - int(b["reserve_held_cents"])
+                + int(b["reserve_released_cents"])
+            )
+            assert int(b["variance_cents"]) == (
+                int(b["bank_deposited_cents"]) - int(b["expected_payout_cents"])
+            )
+            assert int(b["reserve_net_held_cents"]) == (
+                int(b["reserve_held_cents"]) - int(b["reserve_released_cents"])
+            )
+
+        # 1) All 4 penny conservation identities (0c drift).
+        assert report["reconciliation_conservation_verified"] is True
+        sum_batch_expected_c = sum(int(b["expected_payout_cents"]) for b in out_batches)
+        sum_batch_deposited_c = sum(int(b["bank_deposited_cents"]) for b in out_batches)
+        sum_batch_variance_c = sum(int(b["variance_cents"]) for b in out_batches)
+        sum_unmatched_c = sum(int(u["amount_cents"]) for u in out_unmatched)
+
+        assert sum_unmatched_c == int(report["unmatched_deposits_cents"])
+        assert sum_batch_deposited_c == int(report["matched_bank_deposited_cents"])
+        assert sum_batch_expected_c == int(report["total_expected_payout_cents"])
+        assert sum_batch_deposited_c + int(report["unmatched_deposits_cents"]) == int(
+            report["total_bank_deposited_cents"]
+        )
+        assert int(report["total_bank_deposited_cents"]) - int(
+            report["total_expected_payout_cents"]
+        ) == int(report["net_variance_cents"])
+        assert sum_batch_variance_c + int(report["unmatched_deposits_cents"]) == int(
+            report["net_variance_cents"]
+        )
+        assert int(report["total_expected_payout_cents"]) == (
+            int(report["total_gross_sales_cents"])
+            - int(report["total_refunds_cents"])
+            - int(report["total_processor_fees_cents"])
+            - int(report["total_chargebacks_cents"])
+            - int(report["total_shipping_labels_cents"])
+            - int(report["total_reserve_held_cents"])
+            + int(report["total_reserve_released_cents"])
+        )
+
+        # 2) Exact balanced CPA clearing-account double-entry journal.
+        assert report["clearing_journal_balanced"] is True
+        journal = report["clearing_journal"]
+        assert journal["balanced"] is True
+        assert int(journal["imbalance_cents"]) == 0
+        assert int(journal["debits_cents"]) == int(journal["credits_cents"])
+        assert int(journal["total_debits_cents"]) == int(journal["debits_cents"])
+        assert int(journal["total_credits_cents"]) == int(journal["credits_cents"])
+
+        entries = journal["entries"]
+        assert len(entries) == int(journal["entry_count"])
+        assert sum(int(e["debit_cents"]) for e in entries) == int(journal["debits_cents"])
+        assert sum(int(e["credit_cents"]) for e in entries) == int(journal["credits_cents"])
+        for entry in entries:
+            assert entry["account_code"] in CLEARING_CHART_OF_ACCOUNTS
+            dr_c = int(entry["debit_cents"])
+            cr_c = int(entry["credit_cents"])
+            assert dr_c >= 0 and cr_c >= 0
+            assert (dr_c > 0) != (cr_c > 0)
+
+        # 3) Exact per-processor `by_processor` rollup conservation.
+        by_proc = report["by_processor"]
+        assert sum(int(p["gross_sales_cents"]) for p in by_proc) == int(
+            report["total_gross_sales_cents"]
+        )
+        assert sum(int(p["expected_payout_cents"]) for p in by_proc) == int(
+            report["total_expected_payout_cents"]
+        )
+        assert sum(int(p["bank_deposited_cents"]) for p in by_proc) == int(
+            report["total_bank_deposited_cents"]
+        )
+        assert sum(int(p["in_transit_cents"]) for p in by_proc) == int(
+            report["total_in_transit_cents"]
+        )
+        assert sum(int(p["unmatched_deposits_cents"]) for p in by_proc) == int(
+            report["unmatched_deposits_cents"]
+        )
+        assert sum(int(p["variance_cents"]) for p in by_proc) == int(report["net_variance_cents"])
+        assert sum(int(p["refunds_cents"]) for p in by_proc) == int(report["total_refunds_cents"])
+        assert sum(int(p["processor_fees_cents"]) for p in by_proc) == int(
+            report["total_processor_fees_cents"]
+        )
+        assert sum(int(p["chargebacks_cents"]) for p in by_proc) == int(
+            report["total_chargebacks_cents"]
+        )
+        assert sum(int(p["shipping_labels_cents"]) for p in by_proc) == int(
+            report["total_shipping_labels_cents"]
+        )
+        assert sum(int(p["reserve_held_cents"]) for p in by_proc) == int(
+            report["total_reserve_held_cents"]
+        )
+        assert sum(int(p["reserve_released_cents"]) for p in by_proc) == int(
+            report["total_reserve_released_cents"]
+        )
+        assert sum(int(p["reserve_net_held_cents"]) for p in by_proc) == int(
+            report["total_reserve_net_held_cents"]
+        )
+        assert sum(int(p["batch_count"]) for p in by_proc) == int(report["batch_count"])
+        assert sum(int(p["order_count"]) for p in by_proc) == int(report["total_order_count"])
+        assert sum(int(p["unmatched_deposit_count"]) for p in by_proc) == int(
+            report["unmatched_deposit_count"]
+        )
+
+    assert seen_processors == set(SUPPORTED_PROCESSORS)
+    assert seen_batch_statuses == set(BATCH_STATUSES)
+    assert {"EXACT_PAYOUT_ID", "PROCESSOR_AMOUNT", "UNMATCHED"} <= seen_match_methods
+    assert {"RECONCILED", "IN_TRANSIT_ONLY", "DISCREPANCY_FOUND"} <= seen_reconcil_statuses
+    assert dict_wrapper_trials == 65
+    assert two_arg_trials == 65
+    assert pass2_matches >= 30
+    assert unmatched_deposit_trials >= 60
+    assert negative_expected_payout_batches >= 2
+
+
+# ---------------------------------------------------------------------------
+# 8. Chargeback Shield: Loss Conservation, Zero-PII & VAMP/ECP Monotonicity (130 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_chargeback_shield_loss_conservation_pii_and_vamp_monotonicity_130_trials() -> None:
+    rng = random.Random(20260909)
+
+    seen_reason_codes: set[str] = set()
+    seen_dispute_statuses: set[str] = set()
+    seen_visa_statuses: set[str] = set()
+    seen_mc_statuses: set[str] = set()
+    seen_overall_statuses: set[str] = set()
+    render_samples_checked = 0
+    wrapper_trials = 0
+    flagged_customers_seen = 0
+    strict_bps_increases = 0
+    strict_visa_headroom_drops = 0
+    strict_mc_headroom_drops = 0
+
+    for trial in range(130):
+        # Cover exact boundaries on trials 0..2 and full randomized space on trials 3..129.
+        if trial == 0:
+            target_orders = 10
+            n_returns = 0
+            n_chargebacks = 0
+            dispute_fee_usd = 0.0
+        elif trial == 1:
+            target_orders = 600
+            n_returns = 12
+            n_chargebacks = 4  # 4/600 = 67 bps -> Visa EARLY_WARNING, Mastercard COMPLIANT
+            dispute_fee_usd = 35.0
+        elif trial == 2:
+            target_orders = 100
+            n_returns = 8
+            n_chargebacks = 0  # Serial returner -> RETURN_ABUSE_ALERT
+            dispute_fee_usd = 15.0
+        else:
+            target_orders = rng.randint(10, 600)
+            n_returns = rng.randint(0, 25)
+            n_chargebacks = rng.randint(0, 12)
+            dispute_fee_usd = _cents_to_usd(rng.randint(0, 3500))
+
+        # Build synthetic customer PII pool with distinctive canary domain & names.
+        n_customers = rng.randint(4, 10)
+        customers: list[tuple[str, str]] = [
+            (f"customer_{trial}_{j}@pii-canary.example", f"PiiCanary Buyer {trial}-{j}")
+            for j in range(n_customers)
+        ]
+        injected_pii: list[str] = []
+        for email, cname in customers:
+            injected_pii.append(email)
+            injected_pii.append(cname)
+
+        events: list[dict[str, Any]] = []
+
+        # 1) Emit itemized + bulk ORDER events summing to exact target_orders in [10, 600].
+        itemized_orders = min(target_orders, rng.randint(4, min(target_orders, 12)))
+        for o_i in range(itemized_orders):
+            c_email, c_name = customers[o_i % n_customers]
+            sku = _CHARGEBACK_SKUS[(trial + o_i) % len(_CHARGEBACK_SKUS)]
+            amt_c = rng.randint(1_500, 35_000)
+            events.append(
+                {
+                    "event_id": f"ORD-{trial:03d}-{o_i:02d}",
+                    "event_type": "ORDER",
+                    "order_count": 1,
+                    "amount_usd": _cents_to_usd(amt_c),
+                    "sku": sku,
+                    "customer_email": c_email,
+                    "customer_name": c_name,
+                    "reason_code": "",
+                    "dispute_status": "",
+                    "has_avs_match": True,
+                    "has_delivery_proof": True,
+                    "citation": f"[orders_{trial}:{o_i + 1}]",
+                }
+            )
+
+        rem_orders = target_orders - itemized_orders
+        if rem_orders > 0:
+            n_bulk = rng.randint(1, min(4, rem_orders))
+            for b_i in range(n_bulk):
+                chunk = rem_orders if b_i == n_bulk - 1 else rng.randint(1, rem_orders - (n_bulk - 1 - b_i))
+                rem_orders -= chunk
+                sku = _CHARGEBACK_SKUS[(trial + b_i) % len(_CHARGEBACK_SKUS)]
+                unit_c = rng.randint(2_000, 18_000)
+                bulk_email, bulk_name = customers[0] if b_i == 0 else ("", "")
+                events.append(
+                    {
+                        "event_id": f"ORD-BULK-{trial:03d}-{b_i:02d}",
+                        "event_type": "ORDER",
+                        "order_count": chunk,
+                        "amount_usd": _cents_to_usd(unit_c * chunk),
+                        "sku": sku,
+                        "customer_email": bulk_email,
+                        "customer_name": bulk_name,
+                        "reason_code": "",
+                        "dispute_status": "",
+                        "has_avs_match": True,
+                        "has_delivery_proof": True,
+                        "citation": f"[orders_bulk_{trial}:{b_i + 1}]",
+                    }
+                )
+
+        # 2) Emit RETURN events (0..25) across all REASON_CODES with injected PII.
+        for r_i in range(n_returns):
+            # Bias serial returns onto customer 0 on trial 2 and even trials to trigger risk clusters.
+            if trial == 2 or (trial % 2 == 0 and r_i < 4):
+                c_email, c_name = customers[0]
+            else:
+                c_email, c_name = customers[rng.randrange(n_customers)]
+            reason = REASON_CODES[(trial + r_i) % len(REASON_CODES)]
+            seen_reason_codes.add(reason)
+            sku = _CHARGEBACK_SKUS[(trial + r_i) % len(_CHARGEBACK_SKUS)]
+            ret_amt_c = rng.randint(500, 25_000)
+            cite = (
+                f"[orders_{trial}:{c_email}:{r_i + 1}]"
+                if (trial % 15 == 0 and r_i == 0)
+                else f"[returns_{trial}:{r_i + 1}]"
+            )
+            ret_row: dict[str, Any] = {
+                "event_id": f"RET-{trial:03d}-{r_i:02d}",
+                "event_type": "RETURN",
+                "order_count": 1,
+                "amount_usd": _cents_to_usd(ret_amt_c),
+                "sku": sku,
+                "customer_email": c_email,
+                "customer_name": c_name,
+                "reason_code": reason,
+                "dispute_status": "",
+                "has_avs_match": True,
+                "has_delivery_proof": True,
+                "citation": cite,
+            }
+            if trial % 15 == 0 and r_i == 0:
+                ret_row["metadata"] = {"buyer_email": c_email, "cardholder_name": c_name}
+            events.append(ret_row)
+
+        # 3) Emit CHARGEBACK events (0..12) across all REASON_CODES & OPEN/WON/LOST statuses.
+        for c_i in range(n_chargebacks):
+            c_email, c_name = customers[(c_i + 1) % n_customers]
+            reason = (
+                REASON_CODES[(trial + c_i) % len(REASON_CODES)]
+                if c_i < 2
+                else rng.choice(REASON_CODES)
+            )
+            d_status = (
+                DISPUTE_STATUSES[(trial + c_i) % len(DISPUTE_STATUSES)]
+                if c_i < 2
+                else rng.choice(DISPUTE_STATUSES)
+            )
+            seen_reason_codes.add(reason)
+            seen_dispute_statuses.add(d_status)
+            cb_amt_c = rng.randint(500, 45_000)
+            cb_row: dict[str, Any] = {
+                "event_id": f"CB-{trial:03d}-{c_i:02d}",
+                "event_type": "CHARGEBACK",
+                "order_count": 1,
+                "sku": _CHARGEBACK_SKUS[(trial + c_i) % len(_CHARGEBACK_SKUS)],
+                "customer_email": c_email,
+                "customer_name": c_name,
+                "reason_code": reason,
+                "dispute_status": d_status,
+                "has_avs_match": bool(rng.getrandbits(1)),
+                "has_delivery_proof": bool(rng.getrandbits(1)),
+                "citation": f"[disputes_{trial}:{c_i + 1}]",
+            }
+            if trial == 7:
+                cb_row["amount_cents"] = cb_amt_c
+            else:
+                cb_row["amount_usd"] = _cents_to_usd(cb_amt_c)
+            events.append(cb_row)
+
+        use_wrapper = trial % 4 == 0
+        payload: list[dict[str, Any]] | dict[str, Any]
+        if use_wrapper:
+            wrapper_trials += 1
+            payload = {"shop": f"Shield Shop #{trial}", "events": events}
+        else:
+            payload = events
+
+        payload_snap = copy.deepcopy(payload)
+        events_snap = copy.deepcopy(events)
+        salt = f"omni-salt-{trial % 7}"
+
+        report = audit_chargeback_shield(
+            payload,
+            dispute_fee_usd=dispute_fee_usd,
+            salt=salt,
+            shop=f"Shield Shop #{trial}",
+        )
+
+        # 1) Exact copy.deepcopy non-mutation of input events.
+        assert payload == payload_snap
+        assert events == events_snap
+
+        # Track status coverage.
+        assert report["visa_vamp_status"] in VISA_VAMP_STATUSES
+        assert report["mastercard_ecp_status"] in MASTERCARD_ECP_STATUSES
+        assert report["overall_status"] in OVERALL_STATUSES
+        seen_visa_statuses.add(str(report["visa_vamp_status"]))
+        seen_mc_statuses.add(str(report["mastercard_ecp_status"]))
+        seen_overall_statuses.add(str(report["overall_status"]))
+        if int(report["flagged_customer_count"]) > 0:
+            flagged_customers_seen += 1
+
+        # 2) Exact integer-cent combined-loss conservation.
+        assert report["loss_conservation_verified"] is True
+        assert int(report["total_orders"]) == target_orders
+        assert int(report["return_count"]) == n_returns
+        assert int(report["chargeback_count"]) == n_chargebacks
+        assert (
+            int(report["open_chargeback_count"])
+            + int(report["won_chargeback_count"])
+            + int(report["lost_chargeback_count"])
+            == n_chargebacks
+        )
+        assert int(report["chargeback_fee_cents"]) == (
+            int(report["chargeback_count"]) * int(report["dispute_fee_cents"])
+        )
+        assert int(report["total_chargeback_loss_cents"]) == (
+            int(report["chargeback_principal_cents"]) + int(report["chargeback_fee_cents"])
+        )
+        assert (
+            int(report["return_amount_cents"])
+            + int(report["chargeback_principal_cents"])
+            + int(report["chargeback_fee_cents"])
+            == int(report["total_combined_loss_cents"])
+        )
+        assert len(report["representment_queue"]) == int(report["open_chargeback_count"])
+        assert sum(int(q["recoverable_cents"]) for q in report["representment_queue"]) == int(
+            report["recoverable_open_cents"]
+        )
+
+        # Exact SKU radar & reason-code breakdown conservation.
+        assert sum(int(s["order_count"]) for s in report["sku_defect_radar"]) == target_orders
+        assert sum(int(s["gross_sales_cents"]) for s in report["sku_defect_radar"]) == int(
+            report["gross_sales_cents"]
+        )
+        assert sum(int(s["return_amount_cents"]) for s in report["sku_defect_radar"]) == int(
+            report["return_amount_cents"]
+        )
+        assert sum(int(s["combined_loss_cents"]) for s in report["sku_defect_radar"]) == int(
+            report["total_combined_loss_cents"]
+        )
+        assert sum(int(r["combined_loss_cents"]) for r in report["reason_code_breakdown"]) == int(
+            report["total_combined_loss_cents"]
+        )
+
+        assert int(report["disputes_until_visa_breach"]) >= 0
+        assert int(report["disputes_until_mastercard_breach"]) >= 0
+
+        # 3) Zero-PII-Leak Cryptographic Invariant across JSON + sampled Terminal/Markdown outputs.
+        assert report["pii_redacted"] is True
+        report_json = json.dumps(report, sort_keys=True)
+        report_json_lower = report_json.lower()
+        assert "pii-canary.example" not in report_json_lower
+        assert "piicanary" not in report_json_lower
+        for pii_tok in injected_pii:
+            assert pii_tok.lower() not in report_json_lower
+
+        for item in (*report["representment_queue"], *report["flagged_customers"]):
+            chash = str(item["customer_hash"])
+            assert chash.startswith("cust_")
+            assert len(chash) == 17
+            assert set(chash[5:]) <= _HEX_CHARS
+
+        if trial % 10 == 0:
+            render_samples_checked += 1
+            report_snap = copy.deepcopy(report)
+            term_out = render_chargeback_terminal(report)
+            md_out = render_chargeback_markdown(report)
+            assert report == report_snap
+
+            term_lower = term_out.lower()
+            md_lower = md_out.lower()
+            assert "pii-canary.example" not in term_lower
+            assert "piicanary" not in term_lower
+            assert "pii-canary.example" not in md_lower
+            assert "piicanary" not in md_lower
+            for pii_tok in injected_pii:
+                assert pii_tok.lower() not in term_lower
+                assert pii_tok.lower() not in md_lower
+
+        # 4) Visa VAMP / Mastercard ECP Monotonicity under +1 OPEN chargeback injection.
+        extra_email = f"customer_{trial}_extra@pii-canary.example"
+        extra_name = f"PiiCanary Extra {trial}"
+        extra_cb_c = rng.randint(1_000, 35_000)
+        extra_cb: dict[str, Any] = {
+            "event_id": f"CB-EXTRA-{trial:03d}",
+            "event_type": "CHARGEBACK",
+            "order_count": 1,
+            "amount_usd": _cents_to_usd(extra_cb_c),
+            "sku": _CHARGEBACK_SKUS[trial % len(_CHARGEBACK_SKUS)],
+            "customer_email": extra_email,
+            "customer_name": extra_name,
+            "reason_code": REASON_CODES[trial % len(REASON_CODES)],
+            "dispute_status": "OPEN",
+            "has_avs_match": True,
+            "has_delivery_proof": bool(trial % 2 == 0),
+            "citation": f"[disputes_extra_{trial}:1]",
+        }
+        augmented_events = [*copy.deepcopy(events), extra_cb]
+        augmented_payload: list[dict[str, Any]] | dict[str, Any] = (
+            {"shop": f"Shield Shop #{trial}", "events": augmented_events}
+            if use_wrapper
+            else augmented_events
+        )
+        augmented_snap = copy.deepcopy(augmented_payload)
+
+        after = audit_chargeback_shield(
+            augmented_payload,
+            dispute_fee_usd=dispute_fee_usd,
+            salt=salt,
+            shop=f"Shield Shop #{trial}",
+        )
+        assert augmented_payload == augmented_snap
+        assert after["loss_conservation_verified"] is True
+        assert after["pii_redacted"] is True
+
+        after_json_lower = json.dumps(after, sort_keys=True).lower()
+        assert "pii-canary.example" not in after_json_lower
+        assert "piicanary" not in after_json_lower
+        assert extra_email.lower() not in after_json_lower
+        assert extra_name.lower() not in after_json_lower
+
+        assert int(after["total_orders"]) == int(report["total_orders"])
+        assert int(after["chargeback_count"]) == int(report["chargeback_count"]) + 1
+        assert int(after["open_chargeback_count"]) == int(report["open_chargeback_count"]) + 1
+
+        # Dispute rate monotonically increases or preserves; headroom monotonically decreases or preserves (>= 0).
+        assert int(after["dispute_rate_bps"]) >= int(report["dispute_rate_bps"])
+        assert float(after["dispute_rate_pct"]) >= float(report["dispute_rate_pct"])
+        assert 0 <= int(after["disputes_until_visa_breach"]) <= int(
+            report["disputes_until_visa_breach"]
+        )
+        assert 0 <= int(after["disputes_until_mastercard_breach"]) <= int(
+            report["disputes_until_mastercard_breach"]
+        )
+        assert int(after["disputes_until_visa_breach"]) == max(
+            0, int(report["disputes_until_visa_breach"]) - 1
+        )
+        assert int(after["disputes_until_mastercard_breach"]) == max(
+            0, int(report["disputes_until_mastercard_breach"]) - 1
+        )
+        assert (
+            _VISA_STATUS_RANK[str(after["visa_vamp_status"])]
+            >= _VISA_STATUS_RANK[str(report["visa_vamp_status"])]
+        )
+        assert (
+            _MC_STATUS_RANK[str(after["mastercard_ecp_status"])]
+            >= _MC_STATUS_RANK[str(report["mastercard_ecp_status"])]
+        )
+
+        # Exact integer-cent loss & open-recoverable increment under +1 OPEN chargeback.
+        expected_delta_c = extra_cb_c + int(report["dispute_fee_cents"])
+        assert (
+            int(after["total_combined_loss_cents"]) - int(report["total_combined_loss_cents"])
+            == expected_delta_c
+        )
+        assert (
+            int(after["recoverable_open_cents"]) - int(report["recoverable_open_cents"])
+            == expected_delta_c
+        )
+
+        if int(after["dispute_rate_bps"]) > int(report["dispute_rate_bps"]):
+            strict_bps_increases += 1
+        if int(after["disputes_until_visa_breach"]) < int(report["disputes_until_visa_breach"]):
+            strict_visa_headroom_drops += 1
+        if int(after["disputes_until_mastercard_breach"]) < int(
+            report["disputes_until_mastercard_breach"]
+        ):
+            strict_mc_headroom_drops += 1
+
+    assert seen_reason_codes == set(REASON_CODES)
+    assert seen_dispute_statuses == set(DISPUTE_STATUSES)
+    assert {"COMPLIANT", "EARLY_WARNING", "BREACH", "EXCESSIVE"} <= seen_visa_statuses
+    assert {"COMPLIANT", "BREACH", "EXCESSIVE"} <= seen_mc_statuses
+    assert {"HEALTHY", "RETURN_ABUSE_ALERT", "EARLY_WARNING", "NETWORK_BREACH"} <= (
+        seen_overall_statuses
+    )
+    assert render_samples_checked == 13
+    assert wrapper_trials >= 30
+    assert flagged_customers_seen >= 20
+    assert strict_bps_increases == 130
+    assert strict_visa_headroom_drops >= 20
+    assert strict_mc_headroom_drops >= 20

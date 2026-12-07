@@ -1,4 +1,4 @@
-"""Omni-One Python SDK v2.4-v3.1 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions & US economic nexus sidecars mixin."""
+"""Omni-One Python SDK v2.4-v3.2 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation & chargeback shield sidecars mixin."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from omni_one.sdk.transport import OmniOneTransportBase
 
 
 class OpsSidecarsMixin(OmniOneTransportBase):
-    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions & US economic nexus."""
+    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation & chargeback shield."""
 
     # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
 
@@ -1348,6 +1348,159 @@ class OpsSidecarsMixin(OmniOneTransportBase):
         if registered_states is not None:
             payload["registered_states"] = list(registered_states)
         return self._post("/api/v1/seller/nexus", payload)
+
+    # ---- v3.2 Multi-Processor Payout Reconciliation & Chargeback VAMP/ECP Shield (Local + HTTP Parity) ----
+
+    def reconcile_payouts(
+        self,
+        *,
+        batches: list[dict[str, Any]] | dict[str, Any] | None = None,
+        bank_deposits: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Reconcile multi-processor settlement batches against bank deposits to the exact penny. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if batches is not None:
+            if isinstance(batches, list):
+                if not all(isinstance(it, dict) for it in batches):
+                    raise ValueError("batches must be a list of settlement dicts")
+            elif not isinstance(batches, dict):
+                raise ValueError("batches must be a list of settlement dicts or a wrapper dict")
+        if bank_deposits is not None and (
+            not isinstance(bank_deposits, list)
+            or not all(isinstance(it, dict) for it in bank_deposits)
+        ):
+            raise ValueError("bank_deposits must be a list of deposit dicts")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported payouts format {fmt!r}. Use json|markdown|terminal.")
+
+        if self.is_local:
+            from omni_one.packs.payout_reconciler import (
+                make_demo_payout_dataset,
+                render_payouts_markdown,
+                render_payouts_terminal,
+            )
+            from omni_one.packs.payout_reconciler import (
+                reconcile_payouts as _reconcile_payouts,
+            )
+
+            target_batches: list[dict[str, Any]] | dict[str, Any]
+            target_deposits: list[dict[str, Any]] | None = bank_deposits
+            if batches is not None:
+                target_batches = batches
+            elif bank_deposits is not None:
+                target_batches = []
+            elif demo:
+                target_batches = make_demo_payout_dataset(seed=seed, shop=shop)
+                target_deposits = None
+            else:
+                raise ValueError("Provide batches/bank_deposits or set demo=True.")
+
+            res = _reconcile_payouts(target_batches, target_deposits, shop=shop)
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_payouts_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_payouts_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "format": fmt,
+        }
+        if batches is not None:
+            payload["batches"] = batches
+        if bank_deposits is not None:
+            payload["bank_deposits"] = bank_deposits
+        return self._post("/api/v1/seller/payouts", payload)
+
+    def audit_chargebacks(
+        self,
+        *,
+        events: list[dict[str, Any]] | dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        dispute_fee_usd: float = 15.0,
+        salt: str = "omni-one-v32",
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit chargebacks and returns against Visa VAMP / Mastercard ECP with salted SHA-256 PII redaction. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if not isinstance(salt, str):
+            raise ValueError("salt must be a string")
+        if events is not None:
+            if isinstance(events, list):
+                if not all(isinstance(it, dict) for it in events):
+                    raise ValueError("events must be a list of event dicts")
+            elif not isinstance(events, dict):
+                raise ValueError("events must be a list of event dicts or a wrapper dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported chargebacks format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.chargeback_shield import (
+                audit_chargeback_shield,
+                make_demo_chargeback_events,
+                render_chargeback_markdown,
+                render_chargeback_terminal,
+            )
+
+            target_events: list[dict[str, Any]] | dict[str, Any]
+            if events is not None:
+                target_events = events
+            elif demo:
+                target_events = make_demo_chargeback_events(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide events or set demo=True.")
+
+            res = audit_chargeback_shield(
+                target_events,
+                dispute_fee_usd=dispute_fee_usd,
+                salt=salt,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_chargeback_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_chargeback_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "dispute_fee_usd": dispute_fee_usd,
+            "salt": salt,
+            "shop": shop,
+            "format": fmt,
+        }
+        if events is not None:
+            payload["events"] = events
+        return self._post("/api/v1/seller/chargebacks", payload)
 
 
 __all__ = [
