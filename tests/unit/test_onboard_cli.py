@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.5.0" in p_insp.stdout
-    assert "50 tools" in p_insp.stdout
-    assert "27 concrete resources" in p_insp.stdout
+    assert "server=3.6.0" in p_insp.stdout
+    assert "52 tools" in p_insp.stdout
+    assert "29 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -604,7 +604,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.5 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.6 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -612,17 +612,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.5.0" in lines[0]
-    assert "50 tools" in lines[0]
+    assert "3.6.0" in lines[0]
+    assert "52 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.5.0"
-    assert v["mcp_version"] == "3.5.0"
-    assert v["mcp_tools"] == 50
-    assert v["mcp_resources"] == 29
+    assert v["edition"] == "3.6.0"
+    assert v["mcp_version"] == "3.6.0"
+    assert v["mcp_tools"] == 52
+    assert v["mcp_resources"] == 31
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -639,7 +639,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.5.0"
+    assert d["edition"] == "3.6.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -2151,5 +2151,210 @@ def test_cli_suppliers_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
     assert _run_cli(["suppliers", "--demo", "--otif-floor", "120"], env).returncode == 1
     assert _run_cli(["suppliers", "--demo", "--defect-ceiling", "-1"], env).returncode == 1
     assert _run_cli(["suppliers", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_payroll_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one payroll supports --demo, --file (JSON & CSV), --net-revenue, --gross-profit, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.payroll_command is cli_cmds.payroll_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["payroll", "--demo", "--shop", "CLI Payroll Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE EMPLOYER PAYROLL BURDEN, COMMISSIONS & LER ENGINE" in p_term.stdout
+    assert "CLI Payroll Co" in p_term.stdout
+    assert "LABOR_RATIO_ALERT" in p_term.stdout
+
+    # 2) Demo --json with custom --net-revenue & --gross-profit
+    p_json = _run_cli(
+        [
+            "payroll",
+            "--demo",
+            "--seed",
+            "42",
+            "--net-revenue",
+            "250000",
+            "--gross-profit",
+            "150000",
+            "--shop",
+            "JSON Payroll Co",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "payroll-1.0"
+    assert obj["shop"] == "JSON Payroll Co"
+    assert obj["status"] == "HEALTHY"
+    assert obj["employee_count"] == 6
+    assert obj["net_revenue_usd"] == 250000.0
+    assert obj["gross_profit_usd"] == 150000.0
+    assert obj["total_fully_loaded_usd"] == 42543.86
+    assert obj["payroll_conservation_verified"] is True
+    assert obj["journal_balanced"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["payroll", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Employer Payroll Burden, Tiered Commissions & LER Engine" in p_md.stdout
+
+    # 4) Custom --file JSON & CSV
+    pay_json = tmp_path / "payroll_roster.json"
+    pay_json.write_text(
+        json.dumps(
+            {
+                "shop": "File Payroll Co",
+                "period_label": "2026-12",
+                "net_revenue_usd": 100000.0,
+                "gross_profit_usd": 62000.0,
+                "employees": [
+                    {
+                        "employee_id": "EMP-F1",
+                        "name": "Dana Fox",
+                        "department": "FULFILLMENT",
+                        "fte": 1.0,
+                        "is_direct_labor": True,
+                        "base_pay_usd": 4000.0,
+                        "overtime_pay_usd": 500.0,
+                        "benefits_match_usd": 300.0,
+                        "ytd_wages_prior_usd": 20000.0,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["payroll", "--file", str(pay_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File Payroll Co"
+    assert fobj["employee_count"] == 1
+    assert fobj["direct_labor_headcount"] == 1
+    assert fobj["payroll_conservation_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    pay_csv = tmp_path / "payroll_roster.csv"
+    pay_csv.write_text(
+        "employee_id,name,role,department,fte,is_direct_labor,base_pay_usd,overtime_pay_usd,gross_sales_usd,refund_clawback_usd,benefits_match_usd,ytd_wages_prior_usd\n"
+        "EMP-C1,Samira Cho,Packer,FULFILLMENT,1.0,true,3500.00,200.00,,,250.00,15000.00\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(
+        ["payroll", "--file", str(pay_csv), "--net-revenue", "50000", "--gross-profit", "30000", "--json"],
+        env,
+    )
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["employee_count"] == 1
+    assert cobj["direct_labor_headcount"] == 1
+    assert cobj["payroll_conservation_verified"] is True
+    assert cobj["journal_balanced"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["payroll", "--no-demo"], env).returncode == 1
+    assert _run_cli(["payroll", "--demo", "--net-revenue", "-100"], env).returncode == 1
+    assert _run_cli(["payroll", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_shipping_audit_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one shipping-audit supports --demo, --file (JSON & CSV), --dim-divisor, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.shipping_audit_command is cli_cmds.shipping_audit_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["shipping-audit", "--demo", "--shop", "CLI Shipping Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE SHIPPING CARRIER, DIM-WEIGHT & GSR AUDITOR" in p_term.stdout
+    assert "CLI Shipping Co" in p_term.stdout
+    assert "RECOVERY_ALERT" in p_term.stdout
+
+    # 2) Demo --json with custom --dim-divisor
+    p_json = _run_cli(
+        [
+            "shipping-audit",
+            "--demo",
+            "--seed",
+            "42",
+            "--dim-divisor",
+            "166",
+            "--shop",
+            "JSON Shipping Co",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "shipping-1.0"
+    assert obj["shop"] == "JSON Shipping Co"
+    assert obj["dim_divisor"] == 166
+    assert obj["shipment_count"] == 16
+    assert obj["carrier_count"] == 4
+    assert obj["total_billed_usd"] == 537.0
+    assert obj["shipping_conservation_verified"] is True
+    assert obj["shipping_conservation_residual_cents"] == 0
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["shipping-audit", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Shipping Carrier Invoice, DIM-Weight & GSR Auditor" in p_md.stdout
+
+    # 4) Custom --file JSON & CSV
+    ship_json = tmp_path / "shipments.json"
+    ship_json.write_text(
+        json.dumps(
+            {
+                "shop": "File Shipping Co",
+                "shipments": [
+                    {
+                        "shipment_id": "SHP-F1",
+                        "tracking_number": "1ZFILE001",
+                        "carrier": "UPS",
+                        "service": "UPS Next Day Air",
+                        "actual_weight_lbs": 2.0,
+                        "length_in": 12,
+                        "width_in": 10,
+                        "height_in": 6,
+                        "billed_usd": 48.0,
+                        "is_guaranteed_service": True,
+                        "delivered_late_minutes": 90,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["shipping-audit", "--file", str(ship_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File Shipping Co"
+    assert fobj["shipment_count"] == 1
+    assert fobj["total_claimable_refund_usd"] == 48.0
+    assert fobj["shipping_conservation_verified"] is True
+
+    ship_csv = tmp_path / "shipments.csv"
+    ship_csv.write_text(
+        "shipment_id,tracking_number,carrier,service,actual_weight_lbs,length_in,width_in,height_in,billed_usd,is_guaranteed_service,delivered_late_minutes,is_duplicate_charge,rightsized_cost_usd\n"
+        "SHP-C1,1ZCSV0001,UPS,UPS Ground,2.0,18,14,6,20.00,false,0,false,11.00\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["shipping-audit", "--file", str(ship_csv), "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["shipment_count"] == 1
+    assert cobj["total_optimization_savings_usd"] == 9.0
+    assert cobj["shipping_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["shipping-audit", "--no-demo"], env).returncode == 1
+    assert _run_cli(["shipping-audit", "--demo", "--dim-divisor", "0"], env).returncode == 1
+    assert _run_cli(["shipping-audit", "--file", str(tmp_path / "missing.json")], env).returncode == 1
 
 

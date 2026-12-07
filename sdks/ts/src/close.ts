@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v3.5 sidecar response types
+  // v2.0–v3.6 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -163,6 +163,11 @@ export type {
   SupplierScoreRow,
   SupplierActionItem,
   SupplierScorecardReport,
+  EmployeePayrollRow,
+  PayrollBurdenReport,
+  ShippingClaimTicket,
+  ShippingCarrierSummary,
+  ShippingAuditReport,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -198,6 +203,8 @@ export type {
   PromoAuditRequest,
   BudgetVarianceRequest,
   SupplierScorecardRequest,
+  PayrollBurdenRequest,
+  ShippingAuditRequest,
   EndpointPath,
 } from "./index.js";
 

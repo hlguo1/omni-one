@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 50 MCP tools + 29 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 52 MCP tools + 31 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.5.0"
-    assert data["mcp"]["tools"] == 50
-    assert data["mcp"]["resources"] == 29
+    assert data["mcp"]["version"] == "3.6.0"
+    assert data["mcp"]["tools"] == 52
+    assert data["mcp"]["resources"] == 31
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -80,6 +80,10 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "fpa_operating_budget_vs_actuals_price_volume_and_fy_reforecast" in data["v3_5_capabilities"]
     assert "supplier_otif_scorecard_and_unit_cost_creep_auditor" in data["v3_5_capabilities"]
     assert "mcp_50_tools_milestone_and_typescript_sdk_v3_5_parity" in data["v3_5_capabilities"]
+    assert "v3_6_capabilities" in data
+    assert "employer_payroll_burden_tiered_commissions_ler_and_accrual_journal" in data["v3_6_capabilities"]
+    assert "parcel_shipping_carrier_dim_weight_and_gsr_refund_auditor" in data["v3_6_capabilities"]
+    assert "mcp_52_tools_and_typescript_sdk_v3_6_parity" in data["v3_6_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -3533,5 +3537,393 @@ def test_sdk_v35_budget_variance_and_suppliers_local_and_http_parity(
         s_htt = http_sdk.audit_suppliers(demo=True, seed=42, format=fmt)
         assert s_loc == s_htt
         assert marker in s_loc["rendered"]
+
+
+def test_api_seller_payroll_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/payroll supports demo, custom roster_data/employees, overrides, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/payroll",
+        json={"demo": True, "seed": 42, "shop": "API Payroll Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    py = r_demo.json()
+    assert py["schema_version"] == "payroll-1.0"
+    assert py["shop"] == "API Payroll Shop"
+    assert py["period_label"] == "2026-11"
+    assert py["status"] == "LABOR_RATIO_ALERT"
+    assert py["employee_count"] == 6
+    assert py["direct_labor_headcount"] == 2
+    assert py["total_fte"] == 5.5
+    assert py["total_gross_pay_usd"] == 36552.0
+    assert py["total_employer_burden_usd"] == 5991.86
+    assert py["total_fully_loaded_usd"] == 42543.86
+    assert py["total_net_commission_usd"] == 5500.0
+    assert py["total_clawback_saved_commission_usd"] == 440.0
+    assert py["payroll_conservation_verified"] is True
+    assert py["journal_balanced"] is True
+    assert py["accrual_journal"]["balanced"] is True
+    assert py["accrual_journal"]["debits_usd"] == 42543.86
+    assert py["accrual_journal"]["credits_usd"] == 42543.86
+
+    # 2) Explicit employees + net_revenue_usd & gross_profit_usd overrides
+    r_custom = api_client.post(
+        "/api/v1/seller/payroll",
+        json={
+            "employees": [
+                {
+                    "employee_id": "E-1",
+                    "name": "Alex Rivera",
+                    "role": "Fulfillment Lead",
+                    "department": "FULFILLMENT",
+                    "fte": 1.0,
+                    "is_direct_labor": True,
+                    "base_pay_usd": 4000.0,
+                    "overtime_pay_usd": 500.0,
+                    "benefits_match_usd": 300.0,
+                    "ytd_wages_prior_usd": 20000.0,
+                    "citation": "[payroll:2]",
+                },
+                {
+                    "employee_id": "E-2",
+                    "name": "Sam Patel",
+                    "role": "Account Exec",
+                    "department": "SALES",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 5000.0,
+                    "gross_sales_usd": 30000.0,
+                    "refund_clawback_usd": 2000.0,
+                    "benefits_match_usd": 400.0,
+                    "ytd_wages_prior_usd": 50000.0,
+                    "citation": "[payroll:3]",
+                },
+            ],
+            "net_revenue_usd": 100000.0,
+            "gross_profit_usd": 60000.0,
+            "shop": "Custom API Payroll",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom API Payroll"
+    assert rc["status"] == "HEALTHY"
+    assert rc["employee_count"] == 2
+    assert rc["direct_labor_headcount"] == 1
+    assert rc["net_revenue_usd"] == 100000.0
+    assert rc["gross_profit_usd"] == 60000.0
+    assert rc["total_net_commission_usd"] == 1490.0
+    assert rc["total_clawback_saved_commission_usd"] == 160.0
+    assert rc["payroll_conservation_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) roster_data preserves embedded shop when top-level shop omitted
+    r_rd = api_client.post(
+        "/api/v1/seller/payroll",
+        json={
+            "roster_data": {
+                "shop": "Embedded Roster Shop",
+                "period_label": "2026-12",
+                "net_revenue_usd": 50000.0,
+                "gross_profit_usd": 30000.0,
+                "employees": [
+                    {
+                        "employee_id": "E-10",
+                        "name": "Morgan Lee",
+                        "department": "OPS",
+                        "base_pay_usd": 5000.0,
+                        "ytd_wages_prior_usd": 10000.0,
+                    }
+                ],
+            }
+        },
+    )
+    assert r_rd.status_code == 200, r_rd.text
+    rd_obj = r_rd.json()
+    assert rd_obj["shop"] == "Embedded Roster Shop"
+    assert rd_obj["period_label"] == "2026-12"
+    assert rd_obj["payroll_conservation_verified"] is True
+    assert rd_obj["journal_balanced"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Employer Payroll Burden, Tiered Commissions & LER Engine"),
+        ("terminal", "OMNI-ONE EMPLOYER PAYROLL BURDEN, COMMISSIONS & LER ENGINE"),
+    ):
+        r_fmt = api_client.post("/api/v1/seller/payroll", json={"demo": True, "format": fmt})
+        assert r_fmt.status_code == 200, r_fmt.text
+        fobj = r_fmt.json()
+        assert fobj["format"] == fmt
+        assert marker in fobj["rendered"]
+
+    # 5) Invalid inputs -> HTTP 400
+    for bad_payload in (
+        {"demo": False},
+        {"seed": True},
+        {"seed": "not-an-int"},
+        {"demo": True, "format": "xml"},
+        {"roster_data": "not-a-dict-or-list"},
+        {"roster_data": [123]},
+        {"employees": "not-a-list"},
+        {"employees": [123]},
+        {"demo": True, "net_revenue_usd": -100.0},
+        {"demo": True, "gross_profit_usd": True},
+        {"employees": [{"name": "Bad", "base_pay_usd": -1.0}]},
+    ):
+        r_bad = api_client.post("/api/v1/seller/payroll", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+
+def test_api_seller_shipping_audit_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/shipping-audit supports demo, shipments/invoices, dim_divisor, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/shipping-audit",
+        json={"demo": True, "seed": 42, "shop": "API Shipping Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    sa = r_demo.json()
+    assert sa["schema_version"] == "shipping-1.0"
+    assert sa["shop"] == "API Shipping Shop"
+    assert sa["status"] == "RECOVERY_ALERT"
+    assert sa["dim_divisor"] == 139
+    assert sa["shipment_count"] == 16
+    assert sa["carrier_count"] == 4
+    assert sa["total_billed_usd"] == 537.0
+    assert sa["total_claimable_refund_usd"] == 149.6
+    assert sa["total_optimization_savings_usd"] == 55.5
+    assert sa["total_recoverable_usd"] == 205.1
+    assert sa["net_optimized_spend_usd"] == 331.9
+    assert sa["claim_ticket_count"] == 5
+    assert sa["packaging_rate_action_count"] == 5
+    assert sa["shipping_conservation_verified"] is True
+    assert sa["shipping_conservation_residual_cents"] == 0
+
+    # 2) Explicit invoices alias + custom dim_divisor
+    r_custom = api_client.post(
+        "/api/v1/seller/shipping-audit",
+        json={
+            "invoices": [
+                {
+                    "shipment_id": "SHP-API-1",
+                    "tracking_number": "1ZAPI0001",
+                    "carrier": "UPS",
+                    "service": "UPS Next Day Air",
+                    "actual_weight_lbs": 2.0,
+                    "length_in": 12,
+                    "width_in": 10,
+                    "height_in": 6,
+                    "billed_usd": 45.0,
+                    "is_guaranteed_service": True,
+                    "delivered_late_minutes": 60,
+                    "citation": "[ship:1]",
+                },
+                {
+                    "shipment_id": "SHP-API-2",
+                    "tracking_number": "1ZAPI0002",
+                    "carrier": "FedEx",
+                    "service": "FedEx Ground",
+                    "actual_weight_lbs": 2.0,
+                    "length_in": 18,
+                    "width_in": 14,
+                    "height_in": 6,
+                    "billed_usd": 20.0,
+                    "rightsized_cost_usd": 11.0,
+                    "citation": "[ship:2]",
+                },
+            ],
+            "dim_divisor": 166,
+            "shop": "Custom API Shipping",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom API Shipping"
+    assert rc["dim_divisor"] == 166
+    assert rc["shipment_count"] == 2
+    assert rc["total_billed_usd"] == 65.0
+    assert rc["total_claimable_refund_usd"] == 45.0
+    assert rc["total_optimization_savings_usd"] == 9.0
+    assert rc["total_recoverable_usd"] == 54.0
+    assert rc["shipping_conservation_verified"] is True
+    assert rc["shipping_conservation_residual_cents"] == 0
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Shipping Carrier Invoice, DIM-Weight & GSR Auditor"),
+        ("terminal", "OMNI-ONE SHIPPING CARRIER, DIM-WEIGHT & GSR AUDITOR"),
+    ):
+        r_fmt = api_client.post(
+            "/api/v1/seller/shipping-audit",
+            json={"demo": True, "format": fmt},
+        )
+        assert r_fmt.status_code == 200, r_fmt.text
+        fobj = r_fmt.json()
+        assert fobj["format"] == fmt
+        assert marker in fobj["rendered"]
+
+    # 4) Invalid inputs -> HTTP 400
+    for bad_payload in (
+        {"demo": False},
+        {"seed": True},
+        {"seed": "bad"},
+        {"demo": True, "format": "xml"},
+        {"shipments": "not-a-list"},
+        {"shipments": [123]},
+        {"invoices": "not-a-list"},
+        {"invoices": [123]},
+        {"demo": True, "dim_divisor": 0},
+        {"demo": True, "dim_divisor": -10},
+        {"demo": True, "dim_divisor": True},
+        {"shipments": [{"carrier": "UPS", "billed_usd": -5.0}]},
+    ):
+        r_bad = api_client.post("/api/v1/seller/shipping-audit", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+
+def test_sdk_v36_payroll_and_shipping_audit_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient audit_payroll_burden and audit_shipping_invoices achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient(base_url="http://testserver")
+
+    def _http_post(path: str, payload: dict):
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # 1) Payroll burden parity (demo + overrides + embedded roster_data + employees + markdown + terminal)
+    py_local = local_sdk.audit_payroll_burden(
+        demo=True,
+        seed=42,
+        net_revenue_usd=160000.0,
+        gross_profit_usd=100000.0,
+        shop="SDK Payroll Shop",
+    )
+    py_http = http_sdk.audit_payroll_burden(
+        demo=True,
+        seed=42,
+        net_revenue_usd=160000.0,
+        gross_profit_usd=100000.0,
+        shop="SDK Payroll Shop",
+    )
+    assert py_local == py_http
+    assert py_local["payroll_conservation_verified"] is True
+    assert py_local["journal_balanced"] is True
+    assert py_local["net_revenue_usd"] == 160000.0
+    assert py_local["gross_profit_usd"] == 100000.0
+
+    custom_roster = {
+        "shop": "Embedded SDK Payroll",
+        "period_label": "2026-12",
+        "net_revenue_usd": 80000.0,
+        "gross_profit_usd": 50000.0,
+        "employees": [
+            {
+                "employee_id": "EMP-S1",
+                "name": "Taylor Swift",
+                "department": "FULFILLMENT",
+                "is_direct_labor": True,
+                "base_pay_usd": 4200.0,
+                "overtime_pay_usd": 300.0,
+                "benefits_match_usd": 250.0,
+                "ytd_wages_prior_usd": 30000.0,
+            }
+        ],
+    }
+    assert local_sdk.audit_payroll_burden(
+        roster_data=custom_roster, demo=False
+    ) == http_sdk.audit_payroll_burden(
+        roster_data=custom_roster, demo=False
+    )
+
+    custom_emps = [
+        {
+            "employee_id": "EMP-S2",
+            "name": "Casey Jones",
+            "department": "SALES",
+            "base_pay_usd": 4500.0,
+            "gross_sales_usd": 40000.0,
+            "refund_clawback_usd": 5000.0,
+            "ytd_wages_prior_usd": 60000.0,
+        }
+    ]
+    assert local_sdk.audit_payroll_burden(
+        employees=custom_emps,
+        demo=False,
+        net_revenue_usd=90000.0,
+        gross_profit_usd=55000.0,
+        shop="Employees SDK Shop",
+    ) == http_sdk.audit_payroll_burden(
+        employees=custom_emps,
+        demo=False,
+        net_revenue_usd=90000.0,
+        gross_profit_usd=55000.0,
+        shop="Employees SDK Shop",
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Employer Payroll Burden, Tiered Commissions & LER Engine"),
+        ("terminal", "OMNI-ONE EMPLOYER PAYROLL BURDEN, COMMISSIONS & LER ENGINE"),
+    ):
+        p_loc = local_sdk.audit_payroll_burden(demo=True, seed=42, format=fmt)
+        p_htt = http_sdk.audit_payroll_burden(demo=True, seed=42, format=fmt)
+        assert p_loc == p_htt
+        assert marker in p_loc["rendered"]
+
+    # 2) Shipping audit parity (demo + dim_divisor + shipments + invoices + markdown + terminal)
+    sa_local = local_sdk.audit_shipping_invoices(
+        demo=True,
+        seed=42,
+        dim_divisor=166,
+        shop="SDK Shipping Shop",
+    )
+    sa_http = http_sdk.audit_shipping_invoices(
+        demo=True,
+        seed=42,
+        dim_divisor=166,
+        shop="SDK Shipping Shop",
+    )
+    assert sa_local == sa_http
+    assert sa_local["shipping_conservation_verified"] is True
+    assert sa_local["shipping_conservation_residual_cents"] == 0
+    assert sa_local["dim_divisor"] == 166
+
+    custom_ships = [
+        {
+            "shipment_id": "SHP-SDK-1",
+            "tracking_number": "1ZSDK001",
+            "carrier": "UPS",
+            "service": "UPS Ground",
+            "actual_weight_lbs": 1.5,
+            "length_in": 18,
+            "width_in": 12,
+            "height_in": 6,
+            "billed_usd": 18.5,
+            "rightsized_cost_usd": 9.75,
+        }
+    ]
+    assert local_sdk.audit_shipping_invoices(
+        shipments=custom_ships, demo=False, shop="Custom SDK Shipping"
+    ) == http_sdk.audit_shipping_invoices(
+        shipments=custom_ships, demo=False, shop="Custom SDK Shipping"
+    )
+    assert local_sdk.audit_shipping_invoices(
+        invoices=custom_ships, demo=False, shop="Custom SDK Invoices"
+    ) == http_sdk.audit_shipping_invoices(
+        invoices=custom_ships, demo=False, shop="Custom SDK Invoices"
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Shipping Carrier Invoice, DIM-Weight & GSR Auditor"),
+        ("terminal", "OMNI-ONE SHIPPING CARRIER, DIM-WEIGHT & GSR AUDITOR"),
+    ):
+        sh_loc = local_sdk.audit_shipping_invoices(demo=True, seed=42, format=fmt)
+        sh_htt = http_sdk.audit_shipping_invoices(demo=True, seed=42, format=fmt)
+        assert sh_loc == sh_htt
+        assert marker in sh_loc["rendered"]
 
 

@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`, `budget-variance`, `suppliers`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`, `budget-variance`, `suppliers`, `payroll`, `shipping-audit`)."""
 from __future__ import annotations
 
 import csv
@@ -2047,6 +2047,170 @@ def suppliers_command(
         typer.echo(render_supplier_terminal(report), nl=False)
 
 
+def _normalize_bool_csv_cell(value: Any) -> Any:
+    """Convert standard CSV boolean strings (`true`/`false`/`1`/`0`/`yes`/`no`) without masking invalid strings."""
+    if not isinstance(value, str):
+        return value
+    low = value.strip().lower()
+    if low in {"true", "1", "yes"}:
+        return True
+    if low in {"false", "0", "no"}:
+        return False
+    return value
+
+
+def _normalize_payroll_csv_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert CSV string flags (`is_direct_labor`) to booleans without masking invalid inputs."""
+    normalized: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        if "is_direct_labor" in item and item["is_direct_labor"] is not None:
+            item["is_direct_labor"] = _normalize_bool_csv_cell(item["is_direct_labor"])
+        normalized.append(item)
+    return normalized
+
+
+def payroll_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 6-employee monthly payroll burden, commissions & LER demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"employees": [...]} or employee list) or CSV of employees',
+    ),
+    net_revenue: float | None = typer.Option(
+        None,
+        "--net-revenue",
+        help="Optional period net revenue (USD >= 0) for Payroll % of Revenue & Rev/FTE",
+    ),
+    gross_profit: float | None = typer.Option(
+        None,
+        "--gross-profit",
+        help="Optional period gross profit (USD) for Labor Efficiency Ratio (LER)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """PAYROLL: employer payroll burden, wage-capped taxes, marginal commissions, LER & accrual journal ($0)."""
+    from omni_one.packs.payroll_burden import (
+        audit_payroll_burden,
+        make_demo_payroll_roster,
+        render_payroll_markdown,
+        render_payroll_terminal,
+    )
+
+    try:
+        roster_data: dict[str, Any] | list[dict[str, Any]]
+        shop_arg: str | None
+        if file:
+            loaded = _load_records_file(file, kind="Payroll roster")
+            if isinstance(loaded, list) and Path(file).expanduser().suffix.lower() == ".csv":
+                roster_data = _normalize_payroll_csv_rows(loaded)
+            else:
+                roster_data = loaded
+            shop_arg = shop if shop != "our shop" else None
+        elif demo:
+            roster_data = make_demo_payroll_roster(seed=seed, shop=shop)
+            shop_arg = shop
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit employer payroll burden and commissions."
+            )
+        report = audit_payroll_burden(
+            roster_data,
+            net_revenue_usd=net_revenue,
+            gross_profit_usd=gross_profit,
+            shop=shop_arg,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_payroll_markdown(report), nl=False)
+    else:
+        typer.echo(render_payroll_terminal(report), nl=False)
+
+
+def _normalize_shipping_csv_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert CSV string flags (`is_guaranteed_service`, `is_duplicate_charge`) to booleans cleanly."""
+    normalized: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        for flag_key in ("is_guaranteed_service", "is_duplicate_charge"):
+            if flag_key in item and item[flag_key] is not None:
+                item[flag_key] = _normalize_bool_csv_cell(item[flag_key])
+        normalized.append(item)
+    return normalized
+
+
+def shipping_audit_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 16-shipment, 4-carrier (UPS/FedEx/USPS/DHL) DIM & GSR demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"shipments": [...]} or shipment list) or CSV of parcel invoices',
+    ),
+    dim_divisor: int = typer.Option(
+        139,
+        "--dim-divisor",
+        help="Carrier DIM-weight divisor (integer > 0, default 139)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """SHIPPING-AUDIT: parcel carrier DIM-weight, GSR late-delivery, duplicate & rate-shop auditor ($0)."""
+    from omni_one.packs.shipping_auditor import (
+        audit_shipping_invoices,
+        make_demo_shipping_invoices,
+        render_shipping_markdown,
+        render_shipping_terminal,
+    )
+
+    try:
+        ship_data: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            loaded = _load_records_file(file, kind="Shipping invoices")
+            if isinstance(loaded, list) and Path(file).expanduser().suffix.lower() == ".csv":
+                ship_data = _normalize_shipping_csv_rows(loaded)
+            else:
+                ship_data = loaded
+        elif demo:
+            ship_data = make_demo_shipping_invoices(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit parcel carrier shipping invoices."
+            )
+        report = audit_shipping_invoices(
+            ship_data,
+            dim_divisor=dim_divisor,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_shipping_markdown(report), nl=False)
+    else:
+        typer.echo(render_shipping_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -2077,6 +2241,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="promo-audit")(promo_audit_command)
     app.command(name="budget-variance")(budget_variance_command)
     app.command(name="suppliers")(suppliers_command)
+    app.command(name="payroll")(payroll_command)
+    app.command(name="shipping-audit")(shipping_audit_command)
 
 
 __all__ = [
@@ -2097,6 +2263,7 @@ __all__ = [
     "nexus_command",
     "notify_command",
     "payouts_command",
+    "payroll_command",
     "portfolio_command",
     "pricing_command",
     "promo_audit_command",
@@ -2105,6 +2272,7 @@ __all__ = [
     "register_sidecars",
     "runway_command",
     "sentinel_command",
+    "shipping_audit_command",
     "statements_command",
     "subscriptions_command",
     "suppliers_command",

@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.5 (27 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.6 (29 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -168,6 +168,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/suppliers",
         "name": "Supplier OTIF Scorecard & Unit Cost-Creep Audit",
         "description": "Deterministic 14-PO, 4-supplier 100-point weighted OTIF/fill-rate/quality/cost-discipline scorecard, unit cost-creep exposure, and prioritized procurement remediation queue with 0c conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/payroll",
+        "name": "Employer Payroll Burden, Tiered Commissions & LER Audit",
+        "description": "Deterministic 6-employee monthly payroll burden audit with exact wage-capped employer taxes (FICA SS $168.6k / FUTA $7k), zero-cliff marginal sales commissions, refund clawback savings, LER, and balanced double-entry accrual journal with 0c conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/shipping-audit",
+        "name": "Parcel Shipping Carrier DIM-Weight & GSR Refund Audit",
+        "description": "Deterministic 16-shipment, 4-carrier (UPS/FedEx/USPS/DHL) parcel invoice audit uncovering GSR late deliveries, duplicate charges, erroneous accessorial surcharges, ROUND_CEILING DIM-weight traps, and rate-shopping overpays with 0c conservation.",
         "mimeType": "application/json",
     },
     {
@@ -768,6 +780,46 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(suppliers_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/payroll":
+        from omni_one.packs.payroll_burden import (
+            audit_payroll_burden,
+            make_demo_payroll_roster,
+        )
+
+        payroll_report = audit_payroll_burden(
+            make_demo_payroll_roster(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(payroll_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/shipping-audit":
+        from omni_one.packs.shipping_auditor import (
+            audit_shipping_invoices,
+            make_demo_shipping_invoices,
+        )
+
+        shipping_report = audit_shipping_invoices(
+            make_demo_shipping_invoices(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(shipping_report, indent=2, default=str),
                 }
             ]
         }

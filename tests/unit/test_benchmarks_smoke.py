@@ -44,6 +44,8 @@ EXPECTED_BENCHMARKS = [
     "promo_auditor",
     "budget_variance",
     "supplier_scorecard",
+    "payroll_burden",
+    "shipping_auditor",
 ]
 
 
@@ -68,10 +70,10 @@ def quick_report(bench_mod: ModuleType):
     return bench_mod.run_benchmarks(quick=True)
 
 
-def test_run_benchmarks_quick_all_thirty_two_workloads(bench_mod: ModuleType, quick_report) -> None:
-    """All 32 genuine Omni-One v2.0-v3.5 workloads execute and return sane positive timings & throughput."""
+def test_run_benchmarks_quick_all_thirty_four_workloads(bench_mod: ModuleType, quick_report) -> None:
+    """All 34 genuine Omni-One v2.0-v3.6 workloads execute and return sane positive timings & throughput."""
     assert list(bench_mod.BENCHMARK_IDS) == EXPECTED_BENCHMARKS
-    assert len(EXPECTED_BENCHMARKS) == 32
+    assert len(EXPECTED_BENCHMARKS) == 34
     assert quick_report.suite == "omni-one-core-benchmarks"
     assert quick_report.mode == "quick"
     assert quick_report.total_elapsed_s > 0.0
@@ -96,6 +98,8 @@ def test_run_benchmarks_quick_all_thirty_two_workloads(bench_mod: ModuleType, qu
     assert by_name["promo_auditor"].throughput_unit == "audits/sec"
     assert by_name["budget_variance"].throughput_unit == "analyses/sec"
     assert by_name["supplier_scorecard"].throughput_unit == "audits/sec"
+    assert by_name["payroll_burden"].throughput_unit == "audits/sec"
+    assert by_name["shipping_auditor"].throughput_unit == "audits/sec"
 
     for res in quick_report.results:
         assert res.min_ms > 0.0, f"{res.name} min_ms must be > 0"
@@ -111,10 +115,10 @@ def test_run_benchmarks_quick_all_thirty_two_workloads(bench_mod: ModuleType, qu
 
 
 def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
-    """ASCII table, JSON payload, and Markdown document are well-formed and include all 32 benchmarks."""
+    """ASCII table, JSON payload, and Markdown document are well-formed and include all 34 benchmarks."""
     ascii_table = bench_mod.format_ascii_table(quick_report)
     assert "Omni-One Benchmark Suite" in ascii_table
-    assert "Completed 32 workloads" in ascii_table
+    assert "Completed 34 workloads" in ascii_table
     for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
         assert col in ascii_table
     for name in EXPECTED_BENCHMARKS:
@@ -123,7 +127,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     raw_json = bench_mod.render_json(quick_report)
     parsed = json.loads(raw_json)
     assert parsed["mode"] == "quick"
-    assert len(parsed["results"]) == 32
+    assert len(parsed["results"]) == 34
     assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
     assert parsed["environment"]["cpu_count"] >= 1
 
@@ -142,6 +146,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     assert "./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md" in md
     assert "./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md" in md
     assert "./adr/0016-fpa-budget-variance-and-supplier-scorecard.md" in md
+    assert "./adr/0017-payroll-burden-and-shipping-dim-auditor.md" in md
     assert ".jpg" not in md.lower()
     for name in EXPECTED_BENCHMARKS:
         assert f"`{name}`" in md
@@ -184,10 +189,12 @@ def test_cli_main_writes_json_and_markdown(
     assert "promo_auditor" in captured.out
     assert "budget_variance" in captured.out
     assert "supplier_scorecard" in captured.out
+    assert "payroll_burden" in captured.out
+    assert "shipping_auditor" in captured.out
 
     assert json_out.exists()
     loaded = json.loads(json_out.read_text(encoding="utf-8"))
-    assert len(loaded["results"]) == 32
+    assert len(loaded["results"]) == 34
 
     assert md_out.exists()
     md_text = md_out.read_text(encoding="utf-8")
@@ -212,6 +219,8 @@ def test_cli_main_writes_json_and_markdown(
     assert "promo_auditor" in md_text
     assert "budget_variance" in md_text
     assert "supplier_scorecard" in md_text
+    assert "payroll_burden" in md_text
+    assert "shipping_auditor" in md_text
     assert "./adr/0009-triple-facade-api-modularization.md" in md_text
     assert "./adr/0010-exact-apportionment-and-zero-penny-drift.md" in md_text
     assert "./adr/0011-quad-facade-sdk-and-cfo-orchestration.md" in md_text
@@ -220,6 +229,7 @@ def test_cli_main_writes_json_and_markdown(
     assert "./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md" in md_text
     assert "./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md" in md_text
     assert "./adr/0016-fpa-budget-variance-and-supplier-scorecard.md" in md_text
+    assert "./adr/0017-payroll-burden-and-shipping-dim-auditor.md" in md_text
 
 
 def test_cli_filter_and_list_flags(
@@ -232,9 +242,9 @@ def test_cli_filter_and_list_flags(
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_BENCHMARKS
 
-    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="budget_variance,supplier_scorecard")
-    assert [r.name for r in filtered.results] == ["budget_variance", "supplier_scorecard"]
-    assert filtered.results[0].throughput_unit == "analyses/sec"
+    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="payroll_burden,shipping_auditor")
+    assert [r.name for r in filtered.results] == ["payroll_burden", "shipping_auditor"]
+    assert filtered.results[0].throughput_unit == "audits/sec"
     assert filtered.results[1].throughput_unit == "audits/sec"
     for res in filtered.results:
         assert res.min_ms > 0.0

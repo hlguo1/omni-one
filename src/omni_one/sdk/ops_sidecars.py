@@ -2063,6 +2063,187 @@ class OpsSidecarsMixin(OmniOneTransportBase):
             payload["purchase_orders"] = purchase_orders
         return self._post("/api/v1/seller/suppliers", payload)
 
+    # ---- v3.6 Employer Payroll Burden & Shipping DIM/GSR Auditor (Local + HTTP Parity) ----
+
+    def audit_payroll_burden(
+        self,
+        *,
+        roster_data: dict[str, Any] | list[dict[str, Any]] | None = None,
+        employees: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        net_revenue_usd: float | None = None,
+        gross_profit_usd: float | None = None,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit employer payroll burden, wage-capped taxes, marginal commissions, LER & accrual journal. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if roster_data is not None:
+            if isinstance(roster_data, list):
+                if not all(isinstance(it, dict) for it in roster_data):
+                    raise ValueError("roster_data list must contain employee dicts")
+            elif not isinstance(roster_data, dict):
+                raise ValueError("roster_data must be a dict or a list of employee dicts")
+        if employees is not None and (
+            not isinstance(employees, list) or not all(isinstance(it, dict) for it in employees)
+        ):
+            raise ValueError("employees must be a list of employee dicts")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported payroll format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        has_explicit = roster_data is not None or employees is not None
+        shop_arg: str | None = shop if (not has_explicit or shop != "our shop") else None
+
+        if self.is_local:
+            from omni_one.packs.payroll_burden import (
+                audit_payroll_burden as _audit_payroll_burden,
+            )
+            from omni_one.packs.payroll_burden import (
+                make_demo_payroll_roster,
+                render_payroll_markdown,
+                render_payroll_terminal,
+            )
+
+            target_roster: dict[str, Any] | list[dict[str, Any]]
+            if roster_data is not None:
+                if isinstance(roster_data, dict):
+                    roster_dict = dict(roster_data)
+                    if employees is not None and "employees" not in roster_dict:
+                        roster_dict["employees"] = employees
+                    target_roster = roster_dict
+                else:
+                    target_roster = roster_data
+            elif employees is not None:
+                target_roster = {"employees": employees}
+            elif demo:
+                target_roster = make_demo_payroll_roster(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide roster_data, employees, or set demo=True.")
+
+            res = _audit_payroll_burden(
+                target_roster,
+                net_revenue_usd=net_revenue_usd,
+                gross_profit_usd=gross_profit_usd,
+                shop=shop_arg,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_payroll_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_payroll_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "format": fmt,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if roster_data is not None:
+            payload["roster_data"] = roster_data
+        if employees is not None:
+            payload["employees"] = employees
+        if net_revenue_usd is not None:
+            payload["net_revenue_usd"] = net_revenue_usd
+        if gross_profit_usd is not None:
+            payload["gross_profit_usd"] = gross_profit_usd
+        return self._post("/api/v1/seller/payroll", payload)
+
+    def audit_shipping_invoices(
+        self,
+        *,
+        shipments: list[dict[str, Any]] | dict[str, Any] | None = None,
+        invoices: list[dict[str, Any]] | dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        dim_divisor: int = 139,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit parcel shipping invoices for GSR late deliveries, duplicates, surcharges, DIM traps & rate-shop overpays. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if shipments is not None:
+            if isinstance(shipments, list):
+                if not all(isinstance(it, dict) for it in shipments):
+                    raise ValueError("shipments must be a list of shipment dicts")
+            elif not isinstance(shipments, dict):
+                raise ValueError("shipments must be a list of shipment dicts or a wrapper dict")
+        if invoices is not None:
+            if isinstance(invoices, list):
+                if not all(isinstance(it, dict) for it in invoices):
+                    raise ValueError("invoices must be a list of shipment dicts")
+            elif not isinstance(invoices, dict):
+                raise ValueError("invoices must be a list of shipment dicts or a wrapper dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported shipping-audit format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.shipping_auditor import (
+                audit_shipping_invoices as _audit_shipping_invoices,
+            )
+            from omni_one.packs.shipping_auditor import (
+                make_demo_shipping_invoices,
+                render_shipping_markdown,
+                render_shipping_terminal,
+            )
+
+            target_shipments: list[dict[str, Any]] | dict[str, Any]
+            if shipments is not None:
+                target_shipments = shipments
+            elif invoices is not None:
+                target_shipments = invoices
+            elif demo:
+                target_shipments = make_demo_shipping_invoices(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide shipments, invoices, or set demo=True.")
+
+            res = _audit_shipping_invoices(
+                target_shipments,
+                dim_divisor=dim_divisor,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_shipping_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_shipping_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "dim_divisor": dim_divisor,
+            "shop": shop,
+            "format": fmt,
+        }
+        if shipments is not None:
+            payload["shipments"] = shipments
+        if invoices is not None:
+            payload["invoices"] = invoices
+        return self._post("/api/v1/seller/shipping-audit", payload)
+
 
 __all__ = [
     "OpsSidecarsMixin",

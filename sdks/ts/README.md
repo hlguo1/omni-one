@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.5)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.6)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.5.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.6.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.5 sidecars (37 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.6 sidecars (39 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.5 Sidecar Examples
+## v2.0–v3.6 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -511,7 +511,45 @@ console.log(
 );
 ```
 
-## API Surface (37 Endpoints)
+### Employer Payroll Burden & Parcel Shipping DIM/GSR Auditor (`auditPayrollBurden`, `auditShippingInvoices`)
+
+```ts
+// Employer payroll burden, statutory wage-cap taxes ($168,600 SS / $7,000 FUTA+SUTA),
+// cliff-free marginal-bracket commissions with refund clawback & balanced accrual journal
+const payroll = await client.auditPayrollBurden({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  net_revenue_usd: 148000.0,
+  gross_profit_usd: 92500.0,
+});
+console.log(
+  payroll.payroll_conservation_verified, // true (0c drift across employees, departments & direct/indirect labor)
+  payroll.journal_balanced, // true (accrual_journal debits_cents === credits_cents === 4254386, imbalance_cents === 0)
+  payroll.total_gross_pay_usd, // 36552.0 (6 employees / 5.50 FTE; $5,500.00 net commissions, $440.00 clawback saved)
+  payroll.total_employer_burden_usd, // 5991.86 (16.39% effective burden: FICA SS/Med, FUTA/SUTA, WC & benefits)
+  payroll.total_fully_loaded_usd, // 42543.86 (28.75% of revenue; 9.33x Labor Efficiency Ratio)
+  payroll.employees[0]?.citation, // verbatim "[payroll:2]" citation
+);
+
+// Parcel shipping carrier DIM-weight (ROUND_CEILING L*W*H/139) & GSR late-delivery invoice auditor
+const shipping = await client.auditShippingInvoices({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  dim_divisor: 139,
+});
+console.log(
+  shipping.shipping_conservation_verified, // true (claimable_refund + optimization_savings <= billed, 0c drift)
+  shipping.total_claimable_refund_usd, // 149.6 (5 ready-to-file tickets: GSR late delivery, duplicate & surcharge)
+  shipping.total_optimization_savings_usd, // 55.5 (5 non-overlapping DIM carton rightsizing & rate-shop actions)
+  shipping.total_recoverable_usd, // 205.1 (38.19% of $537.00 billed -> $331.90 net optimized spend)
+  shipping.carrier_claim_tickets[0]?.dispute_copy, // copy-paste carrier claim with tracking # & verbatim citation
+  shipping.carrier_claim_tickets[0]?.citation, // verbatim "[ship:2]" citation
+);
+```
+
+## API Surface (39 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -527,7 +565,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.5 Sidecars (31 Endpoints)
+### v2.0–v3.6 Sidecars (33 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -563,8 +601,10 @@ console.log(
 | `auditPromoMargins(req)` | `POST /api/v1/seller/promo-audit` | `PromoAuditReport` |
 | `analyzeBudgetVariance(req)` | `POST /api/v1/seller/budget-variance` | `BudgetVarianceReport` |
 | `auditSuppliers(req)` | `POST /api/v1/seller/suppliers` | `SupplierScorecardReport` |
+| `auditPayrollBurden(req)` | `POST /api/v1/seller/payroll` | `PayrollBurdenReport` |
+| `auditShippingInvoices(req)` | `POST /api/v1/seller/shipping-audit` | `ShippingAuditReport` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -572,10 +612,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  BudgetVarianceRequest,
-  BudgetVarianceReport,
-  SupplierScorecardRequest,
-  SupplierScorecardReport,
+  PayrollBurdenRequest,
+  PayrollBurdenReport,
+  ShippingAuditRequest,
+  ShippingAuditReport,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -598,9 +638,10 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, all 37 v3.5 endpoints,
-# sidecar mock-HTTP roundtrips, 3-way FP&A budget variance / Price-Volume / rolling reforecast conservation,
-# 100-pt supplier OTIF score & unit cost-creep / defect-loss conservation, citation preservation, and retry logic
+# spins local expectations only; asserts method shapes, all 39 v3.6 endpoints,
+# sidecar mock-HTTP roundtrips, exact employer payroll burden / $168,600 SS & $7,000 FUTA wage-cap /
+# balanced accrual journal conservation, exact ROUND_CEILING DIM-weight & non-overlapping GSR shipping
+# recovery conservation, ready-to-file claim ticket citations, and retry logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

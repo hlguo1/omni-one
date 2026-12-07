@@ -1,12 +1,13 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.5).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.6).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-1,704 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+1,984 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
 promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
-and supplier OTIF scorecard & unit cost-creep invariants across ALL 14 Omni-One v2.8–v3.5
-engines in < 10s (pushing Omni-One's combined platform mathematical proof suite past 3,284+ trials):
+supplier OTIF scorecard & unit cost-creep, employer payroll burden & marginal-bracket commission,
+and parcel carrier DIM-weight & GSR recovery invariants across ALL 16 Omni-One v2.8–v3.6
+engines in < 11s (pushing Omni-One's combined platform mathematical proof suite past 3,564+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -181,6 +182,39 @@ engines in < 10s (pushing Omni-One's combined platform mathematical proof suite 
         `total_net_cost_creep_cents` by exactly `+received_qty * 100c`, and monotonically lowers
         or preserves that supplier's `cost_discipline_pts` & overall `score`.
       - Strict `copy.deepcopy` non-mutation of inputs.
+15. **Employer Payroll Burden, Wage Caps & Marginal-Bracket Commissions** (140 trials):
+    - Across 140 randomized payroll rosters (1–12 employees across departments, randomized
+      base pay, overtime, sales & refund clawbacks spanning all 3 marginal commission brackets
+      `$0`, `$25k`, `$75k`, `$120k+`, randomized `ytd_wages_prior` below/across/above `$7,000`
+      FUTA cap and `$168,600` FICA SS cap, direct vs indirect labor, zero-revenue edge cases,
+      and 70/70 dict-wrapper vs flat-list modes):
+      - Exact `0c` payroll conservation (`payroll_conservation_verified is True`,
+        `total_fully_loaded_cents == total_gross_pay_cents + total_employer_burden_cents`,
+        exact department & direct/indirect sums).
+      - Exact balanced double-entry accrual journal (`journal_balanced is True`,
+        `debits_cents == credits_cents == total_fully_loaded_cents`, `imbalance_cents == 0`).
+      - Exact wage-cap bounds for EVERY employee (`fica_ss_cents <= round_half_up(max(0, 16860000 - ytd_prior) * 6.2 / 100)`
+        and `futa_suta_cents <= round_half_up(max(0, 700000 - ytd_prior) * 3.4 / 100)`).
+      - Marginal Bracket Continuity & Clawback Monotonicity (sampled every 5th trial, 28/28
+        samples): increasing `gross_sales` by `+$1.00` monotonically increases or preserves
+        `net_commission_cents` with marginal jump `<= 12c` (zero cliff jumps!), and increasing
+        `refund_clawback` monotonically decreases or preserves `net_commission_cents`.
+      - Strict `copy.deepcopy` non-mutation of inputs.
+16. **Parcel Shipping Carrier, DIM-Weight Ceiling & Non-Overlapping Recovery Auditor** (140 trials):
+    - Across 140 randomized parcel invoice batches (1–25 shipments across all 4 carriers
+      `UPS`, `FedEx`, `USPS`, `DHL` with randomized dims `0..36 in`, actual weights `0.5..60 lb`,
+      billed amounts, GSR late minutes, duplicate flags, disputed surcharges, rightsized costs,
+      alternative carrier rates, simultaneous overlapping flags GSR + DIM + Rate-Shop on the
+      same shipment, and 70/70 list vs wrapper-dict inputs):
+      - Exact `0c` shipping conservation (`shipping_conservation_verified is True`,
+        `total_recoverable_cents == total_claimable_refund_cents + total_optimization_savings_cents`,
+        exact `by_carrier` billed/refund/optimization sums).
+      - Strict Non-Double-Counting Upper Bound for EVERY shipment AND globally
+        (`claimable_refund_cents + optimization_savings_cents <= billed_cents`).
+      - DIM Divisor Monotonicity (sampled every 5th trial, 28/28 samples): increasing
+        `dim_divisor` from `139` -> `166` monotonically decreases or preserves `dim_weight_lbs`
+        and `billable_weight_lbs` for EVERY shipment.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -189,7 +223,8 @@ import json
 import math
 import random
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from typing import Any
 
 from omni_one.core.proof import (
@@ -258,12 +293,29 @@ from omni_one.packs.payout_reconciler import (
     SUPPORTED_PROCESSORS,
     reconcile_payouts,
 )
+from omni_one.packs.payroll_burden import (
+    DEFAULT_COMMISSION_TIERS,
+    EMPLOYER_TAX_DEFAULTS,
+    PAYROLL_CHART_OF_ACCOUNTS,
+    PAYROLL_SCHEMA_VERSION,
+    PAYROLL_STATUSES,
+    audit_payroll_burden,
+    calculate_marginal_commission_cents,
+)
 from omni_one.packs.promo_auditor import (
     PROMO_ACTION_TYPES,
     PROMO_AUDIT_STATUSES,
     PROMO_SCHEMA_VERSION,
     PROMO_VERDICTS,
     audit_promo_margins,
+)
+from omni_one.packs.shipping_auditor import (
+    DEFAULT_DIM_DIVISOR,
+    SHIPPING_AUDIT_STATUSES,
+    SHIPPING_ISSUE_CATEGORIES,
+    SHIPPING_SCHEMA_VERSION,
+    SUPPORTED_CARRIERS,
+    audit_shipping_invoices,
 )
 from omni_one.packs.subscription_metrics import (
     HEALTH_STATUSES,
@@ -287,6 +339,7 @@ from omni_one.packs.warehouse_rebalancer import (
 )
 
 _HEX_CHARS = frozenset("0123456789abcdef")
+_ONE = Decimal(1)
 _CENT = Decimal("0.01")
 _HUNDRED = Decimal(100)
 _TARIFF_CATEGORIES: tuple[str, ...] = tuple(DEFAULT_TARIFF_SCHEDULES.keys())
@@ -421,6 +474,30 @@ _SUPPLIER_CATALOG: tuple[tuple[str, str], ...] = (
     ("SUP-CASCADE-MTL", "Cascade Metalworks LLC"),
     ("SUP-HARBOR-WOOD", "Harbor Timber Goods"),
 )
+_PAYROLL_DEPARTMENTS: tuple[str, ...] = (
+    "OPERATIONS",
+    "SALES",
+    "MARKETING",
+    "FULFILLMENT",
+    "SUPPORT",
+    "ENGINEERING",
+    "FINANCE",
+)
+_PAYROLL_ROLES: dict[str, str] = {
+    "OPERATIONS": "Operations Lead",
+    "SALES": "Wholesale Account Exec",
+    "MARKETING": "DTC Growth Lead",
+    "FULFILLMENT": "Warehouse Packer",
+    "SUPPORT": "CX Specialist",
+    "ENGINEERING": "Commerce Engineer",
+    "FINANCE": "Controller",
+}
+_CARRIER_SERVICES: dict[str, tuple[str, str]] = {
+    "UPS": ("UPS Ground", "UPS Next Day Air"),
+    "FedEx": ("FedEx Ground", "FedEx Priority Overnight"),
+    "USPS": ("USPS Ground Advantage", "USPS Priority Mail Express"),
+    "DHL": ("DHL eCommerce Ground", "DHL Express Worldwide"),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -6244,3 +6321,1582 @@ def test_supplier_scorecard_100pt_and_creep_conservation_140_trials() -> None:
     assert monotonicity_samples == 28
     assert strict_spend_increases == 28
     assert strict_score_drops >= 15
+
+
+# ---------------------------------------------------------------------------
+# 15. Employer Payroll Burden, Wage Caps & Marginal Commissions (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_payroll_burden_conservation_wage_caps_and_marginal_brackets_140_trials() -> None:
+    rng = random.Random(20260916)
+
+    ss_cap_c = int(EMPLOYER_TAX_DEFAULTS["fica_ss_wage_cap_cents"])
+    futa_cap_c = int(EMPLOYER_TAX_DEFAULTS["futa_suta_wage_cap_cents"])
+    ss_rate_pct = Decimal(EMPLOYER_TAX_DEFAULTS["fica_ss_rate_pct"])
+    medicare_rate_pct = Decimal(EMPLOYER_TAX_DEFAULTS["fica_medicare_rate_pct"])
+    futa_rate_pct = Decimal(EMPLOYER_TAX_DEFAULTS["futa_suta_rate_pct"])
+    wc_rate_pct = Decimal(EMPLOYER_TAX_DEFAULTS["workers_comp_rate_pct"])
+
+    assert ss_cap_c == 16_860_000
+    assert futa_cap_c == 700_000
+    assert ss_rate_pct == Decimal("6.2")
+    assert futa_rate_pct == Decimal("3.4")
+    assert len(DEFAULT_COMMISSION_TIERS) == 3
+
+    seen_statuses: set[str] = set()
+    seen_departments: set[str] = set()
+    wrapper_dict_trials = 0
+    list_mode_trials = 0
+    roster_key_trials = 0
+    cents_input_trials = 0
+    zero_revenue_trials = 0
+    zero_direct_labor_trials = 0
+    zero_fte_trials = 0
+
+    zero_sales_emps = 0
+    tier1_emps = 0
+    tier2_emps = 0
+    tier3_emps = 0
+    tier3_over_120k_emps = 0
+    clawback_exceeds_sales_emps = 0
+
+    below_futa_emps = 0
+    partial_futa_cap_emps = 0
+    over_futa_cap_emps = 0
+    partial_ss_cap_emps = 0
+    over_ss_cap_emps = 0
+
+    continuity_samples = 0
+    boundary_25k_samples = 0
+    boundary_75k_samples = 0
+    strict_comm_increases = 0
+    strict_clawback_decreases = 0
+
+    def _round_half_up_pct(amount_cents: int, rate_pct: Decimal) -> int:
+        if amount_cents <= 0 or rate_pct <= 0:
+            return 0
+        return int(((Decimal(amount_cents) * rate_pct) / _HUNDRED).quantize(_ONE, rounding=ROUND_HALF_UP))
+
+    for trial in range(140):
+        use_wrapper = trial % 2 == 0
+        wrapper_key = "roster" if trial % 4 == 2 else "employees"
+        use_cents_fields = trial == 3 or (trial >= 5 and trial % 11 == 3)
+        if use_cents_fields:
+            cents_input_trials += 1
+
+        emp_rows: list[dict[str, Any]] = []
+
+        if trial == 0:
+            # Edge showcase (also continuity sample #1): spans $0, Tier 1, exact $25k & $75k
+            # boundaries, Tier 3 ($125k), clawback > sales, partial/full FUTA & SS caps,
+            # exact ROUND_HALF_UP half-cent SS cap remainder (750c -> 46.5c -> 47c), direct/indirect.
+            net_rev_c = 25_000_000
+            gp_c = 15_500_000
+            emp_rows = [
+                {
+                    # Target for +$1.00 sales bump: $24,999.50 net -> crosses $25k boundary cleanly!
+                    "employee_id": "EMP-000-01",
+                    "name": "Boundary AE 25k",
+                    "role": "Wholesale Account Exec",
+                    "department": "SALES",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 4_800.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 25_999.50,
+                    "refund_clawback_usd": 1_000.00,
+                    "benefits_match_usd": 550.00,
+                    "ytd_wages_prior_usd": 82_000.00,
+                    "citation": "[pay_0:1]",
+                },
+                {
+                    # Exact $74,999.50 net sales right at Tier 2 -> Tier 3 boundary
+                    "employee_id": "EMP-000-02",
+                    "name": "Boundary AE 75k",
+                    "role": "Wholesale Account Exec",
+                    "department": "SALES",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 5_200.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 79_999.50,
+                    "refund_clawback_usd": 5_000.00,
+                    "benefits_match_usd": 600.00,
+                    "ytd_wages_prior_usd": 165_000.00,  # Partial SS cap!
+                    "citation": "[pay_0:2]",
+                },
+                {
+                    # Tier 3 > $120k sales + already above $168,600 SS cap
+                    "employee_id": "EMP-000-03",
+                    "name": "Enterprise Closer",
+                    "role": "Wholesale Account Exec",
+                    "department": "SALES",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 6_500.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 132_000.00,
+                    "refund_clawback_usd": 7_000.00,
+                    "benefits_match_usd": 750.00,
+                    "ytd_wages_prior_usd": 185_000.00,  # Fully exempt over SS cap
+                    "citation": "[pay_0:3]",
+                },
+                {
+                    # Tier 1 sales + clawback exceeds gross sales -> $0 net sales
+                    "employee_id": "EMP-000-04",
+                    "name": "Clawback Rep",
+                    "role": "DTC Growth Lead",
+                    "department": "MARKETING",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 4_500.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 12_000.00,
+                    "refund_clawback_usd": 15_500.00,
+                    "benefits_match_usd": 450.00,
+                    "ytd_wages_prior_usd": 6_200.00,  # Partial FUTA cap!
+                    "citation": "[pay_0:4]",
+                },
+                {
+                    # Exact half-cent SS cap remainder: 168,600.00 - 168,592.50 = 7.50 (750c * 6.2% = 46.5c -> 47c)
+                    "employee_id": "EMP-000-05",
+                    "name": "Half-Cent Cap Exec",
+                    "role": "Operations Lead",
+                    "department": "OPERATIONS",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 8_000.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 0.0,
+                    "refund_clawback_usd": 0.0,
+                    "benefits_match_usd": 800.00,
+                    "ytd_wages_prior_usd": 168_592.50,
+                    "citation": "[pay_0:5]",
+                },
+                {
+                    # Direct labor warehouse packer with OT + below FUTA cap
+                    "employee_id": "EMP-000-06",
+                    "name": "Packer One",
+                    "role": "Warehouse Packer",
+                    "department": "FULFILLMENT",
+                    "fte": 1.0,
+                    "is_direct_labor": True,
+                    "base_pay_usd": 3_400.00,
+                    "overtime_pay_usd": 650.00,
+                    "gross_sales_usd": 0.0,
+                    "refund_clawback_usd": 0.0,
+                    "benefits_match_usd": 350.00,
+                    "ytd_wages_prior_usd": 1_500.00,
+                    "citation": "[pay_0:6]",
+                },
+                {
+                    # Part-time support specialist, Tier 1 small referral sales
+                    "employee_id": "EMP-000-07",
+                    "name": "Support PT",
+                    "role": "CX Specialist",
+                    "department": "SUPPORT",
+                    "fte": 0.5,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 2_100.00,
+                    "overtime_pay_usd": 120.00,
+                    "gross_sales_usd": 14_500.00,
+                    "refund_clawback_usd": 500.00,
+                    "benefits_match_usd": 150.00,
+                    "ytd_wages_prior_usd": 0.0,
+                    "citation": "[pay_0:7]",
+                },
+            ]
+        elif trial == 1:
+            # Edge: zero revenue & zero direct labor (flat-list mode)
+            net_rev_c = 0
+            gp_c = 0
+            emp_rows = [
+                {
+                    "employee_id": "EMP-001-01",
+                    "name": "Ops Founder",
+                    "role": "Operations Lead",
+                    "department": "OPERATIONS",
+                    "fte": 1.0,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 7_500.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 0.0,
+                    "refund_clawback_usd": 0.0,
+                    "benefits_match_usd": 600.00,
+                    "ytd_wages_prior_usd": 45_000.00,
+                    "citation": "[pay_1:1]",
+                },
+                {
+                    "employee_id": "EMP-001-02",
+                    "name": "Finance Lead",
+                    "role": "Controller",
+                    "department": "FINANCE",
+                    "fte": 0.5,
+                    "is_direct_labor": False,
+                    "base_pay_usd": 4_200.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 0.0,
+                    "refund_clawback_usd": 0.0,
+                    "benefits_match_usd": 300.00,
+                    "ytd_wages_prior_usd": 5_000.00,
+                    "citation": "[pay_1:2]",
+                },
+            ]
+        elif trial == 2:
+            # Edge: LABOR_RATIO_ALERT (>25% rev), "roster" wrapper key, all-direct labor, negative GP
+            net_rev_c = 3_000_000
+            gp_c = -450_000
+            emp_rows = [
+                {
+                    "employee_id": "EMP-002-01",
+                    "name": "Direct Packer A",
+                    "role": "Warehouse Packer",
+                    "department": "FULFILLMENT",
+                    "fte": 1.0,
+                    "is_direct_labor": True,
+                    "base_pay_usd": 4_200.00,
+                    "overtime_pay_usd": 980.00,
+                    "gross_sales_usd": 0.0,
+                    "refund_clawback_usd": 0.0,
+                    "benefits_match_usd": 450.00,
+                    "ytd_wages_prior_usd": 38_000.00,
+                    "citation": "[pay_2:1]",
+                },
+                {
+                    "employee_id": "EMP-002-02",
+                    "name": "Direct Packer B",
+                    "role": "Warehouse Packer",
+                    "department": "FULFILLMENT",
+                    "fte": 1.0,
+                    "is_direct_labor": True,
+                    "base_pay_usd": 3_900.00,
+                    "overtime_pay_usd": 750.00,
+                    "gross_sales_usd": 0.0,
+                    "refund_clawback_usd": 0.0,
+                    "benefits_match_usd": 400.00,
+                    "ytd_wages_prior_usd": 6_500.00,
+                    "citation": "[pay_2:2]",
+                },
+            ]
+        elif trial == 3:
+            # Edge: 0.0 FTE + $0 pay employee + _cents input fields (flat-list mode)
+            net_rev_c = 8_000_000
+            gp_c = 4_800_000
+            emp_rows = [
+                {
+                    "employee_id": "EMP-003-01",
+                    "name": "Zero Pay Leave",
+                    "role": "Commerce Engineer",
+                    "department": "ENGINEERING",
+                    "fte": 0.0,
+                    "is_direct_labor": False,
+                    "base_pay_cents": 0,
+                    "overtime_pay_cents": 0,
+                    "gross_sales_cents": 0,
+                    "refund_clawback_cents": 0,
+                    "benefits_match_cents": 0,
+                    "ytd_wages_prior_cents": 0,
+                    "citation": "[pay_3:1]",
+                },
+                {
+                    "employee_id": "EMP-003-02",
+                    "name": "Commission Only",
+                    "role": "Wholesale Account Exec",
+                    "department": "SALES",
+                    "fte": 0.0,
+                    "is_direct_labor": False,
+                    "base_pay_cents": 0,
+                    "overtime_pay_cents": 0,
+                    "gross_sales_cents": 8_500_000,
+                    "refund_clawback_cents": 250_000,
+                    "benefits_match_cents": 0,
+                    "ytd_wages_prior_cents": 16_800_000,
+                    "citation": "[pay_3:2]",
+                },
+            ]
+        elif trial == 4:
+            # Edge: 1-employee minimal roster, HEALTHY, $125k Tier 3 sales
+            net_rev_c = 20_000_000
+            gp_c = 13_000_000
+            emp_rows = [
+                {
+                    "employee_id": "EMP-004-01",
+                    "name": "Solo Closer",
+                    "role": "Wholesale Account Exec",
+                    "department": "SALES",
+                    "fte": 1.0,
+                    "is_direct_labor": True,
+                    "base_pay_usd": 5_000.00,
+                    "overtime_pay_usd": 0.0,
+                    "gross_sales_usd": 125_000.00,
+                    "refund_clawback_usd": 2_500.00,
+                    "benefits_match_usd": 500.00,
+                    "ytd_wages_prior_usd": 110_000.00,
+                    "citation": "[pay_4:1]",
+                }
+            ]
+        else:
+            n_emps = rng.randint(1, 12)
+            est_loaded_c = 0
+            for e_idx in range(n_emps):
+                dept = rng.choice(_PAYROLL_DEPARTMENTS)
+                role = _PAYROLL_ROLES[dept]
+                fte = rng.choice([0.25, 0.5, 0.75, 1.0, 1.0, 1.0])
+                if trial % 17 == 1:
+                    is_direct = False
+                elif trial % 17 == 2:
+                    is_direct = True
+                else:
+                    is_direct = dept == "FULFILLMENT" or rng.random() < 0.28
+
+                base_c = rng.randint(150_000, 1_400_000)  # $1,500 .. $14,000
+                ot_c = rng.randint(0, 250_000) if rng.random() < 0.40 else 0
+                ben_c = rng.randint(0, 140_000)
+
+                # Commission sales & refund clawbacks spanning all 3 marginal brackets
+                if trial % 5 == 0 and e_idx == 0:
+                    # Guarantee active commissioned employee for continuity & clawback checks,
+                    # explicitly stressing $25k and $75k bracket boundaries!
+                    sample_slot = (trial // 5) % 4
+                    claw_c = rng.randint(0, 600_000)
+                    if sample_slot == 0:
+                        net_target_c = 2_499_950  # $24,999.50 -> +$1.00 crosses $25,000!
+                    elif sample_slot == 1:
+                        net_target_c = 7_499_950  # $74,999.50 -> +$1.00 crosses $75,000!
+                    elif sample_slot == 2:
+                        net_target_c = rng.randint(200_000, 7_000_000)
+                    else:
+                        net_target_c = rng.randint(8_000_000, 15_000_000)  # Tier 3 ($80k..$150k)
+                    sales_c = net_target_c + claw_c
+                else:
+                    sales_mode = (trial + e_idx) % 6
+                    if sales_mode == 0:
+                        sales_c = 0
+                        claw_c = 0
+                    elif sales_mode == 1:
+                        # Tier 1 ($0..$25k)
+                        sales_c = rng.randint(10_000, 2_500_000)
+                        claw_c = rng.randint(0, sales_c // 2) if rng.random() < 0.6 else 0
+                    elif sales_mode == 2:
+                        # Tier 2 ($25k..$75k)
+                        sales_c = rng.randint(2_500_100, 7_500_000)
+                        claw_c = rng.randint(0, sales_c // 3)
+                    elif sales_mode == 3:
+                        # Tier 3 ($75k..$160k, spanning $120k+)
+                        sales_c = rng.randint(7_500_100, 16_000_000)
+                        claw_c = rng.randint(0, 2_000_000)
+                    elif sales_mode == 4:
+                        # Refund clawback exceeds gross sales -> clamped to $0 net sales
+                        sales_c = rng.randint(50_000, 3_000_000)
+                        claw_c = sales_c + rng.randint(1, 500_000)
+                    else:
+                        # Near-boundary sales around $25k or $75k
+                        anchor = rng.choice([2_500_000, 7_500_000, 12_000_000])
+                        sales_c = max(0, anchor + rng.randint(-50_000, 50_000))
+                        claw_c = rng.randint(0, 100_000)
+
+                # Prior YTD wages spanning below/across/above $7,000 FUTA & $168,600 SS caps
+                cap_mode = (trial + e_idx) % 5
+                if cap_mode == 0:
+                    ytd_prior_c = rng.randint(0, 220_000)  # Below FUTA cap
+                    if not (trial % 5 == 0 and e_idx == 0):
+                        base_c = rng.randint(50_000, 300_000)  # $500 .. $3,000 early-year/PT
+                        ot_c = rng.randint(0, 50_000) if rng.random() < 0.30 else 0
+                elif cap_mode == 1:
+                    ytd_prior_c = rng.randint(500_000, 699_999)  # Straddling $7k FUTA cap
+                elif cap_mode == 2:
+                    ytd_prior_c = rng.randint(700_000, 15_000_000)  # Between FUTA and SS caps
+                elif cap_mode == 3:
+                    ytd_prior_c = rng.randint(16_000_000, 16_859_999)  # Straddling $168.6k SS cap
+                else:
+                    ytd_prior_c = rng.randint(16_860_000, 24_000_000)  # Above SS cap
+
+                est_loaded_c += int((base_c + ot_c + ben_c) * 1.15)
+
+                row: dict[str, Any] = {
+                    "employee_id": f"EMP-{trial:03d}-{e_idx + 1:02d}",
+                    "name": f"Staff {trial}-{e_idx + 1}",
+                    "role": role,
+                    "department": dept,
+                    "fte": fte,
+                    "is_direct_labor": is_direct,
+                    "citation": f"[pay_{trial}:{e_idx + 1}]",
+                }
+                if use_cents_fields:
+                    row["base_pay_cents"] = base_c
+                    row["overtime_pay_cents"] = ot_c
+                    row["gross_sales_cents"] = sales_c
+                    row["refund_clawback_cents"] = claw_c
+                    row["benefits_match_cents"] = ben_c
+                    row["ytd_wages_prior_cents"] = ytd_prior_c
+                else:
+                    row["base_pay_usd"] = _cents_to_usd(base_c)
+                    row["overtime_pay_usd"] = _cents_to_usd(ot_c)
+                    row["gross_sales_usd"] = _cents_to_usd(sales_c)
+                    row["refund_clawback_usd"] = _cents_to_usd(claw_c)
+                    row["benefits_match_usd"] = _cents_to_usd(ben_c)
+                    row["ytd_wages_prior_usd"] = _cents_to_usd(ytd_prior_c)
+                emp_rows.append(row)
+
+            # Vary revenue regimes: zero-revenue, HEALTHY, WATCH, LABOR_RATIO_ALERT
+            if trial % 13 == 1:
+                net_rev_c = 0
+                gp_c = 0
+            else:
+                rev_regime = trial % 3
+                if rev_regime == 0:
+                    # HEALTHY (<= 20% payroll/rev)
+                    net_rev_c = max(1_000_000, int(est_loaded_c * rng.uniform(5.8, 12.0)))
+                elif rev_regime == 1:
+                    # WATCH (~20%..25% payroll/rev)
+                    net_rev_c = max(1_000_000, int(est_loaded_c * rng.uniform(4.1, 4.9)))
+                else:
+                    # LABOR_RATIO_ALERT (> 25% payroll/rev)
+                    net_rev_c = max(500_000, int(est_loaded_c * rng.uniform(1.6, 3.4)))
+                gp_c = int(net_rev_c * rng.uniform(0.35, 0.72))
+
+        payload: dict[str, Any] | list[dict[str, Any]]
+        if use_wrapper:
+            wrapper_dict_trials += 1
+            if wrapper_key == "roster":
+                roster_key_trials += 1
+            payload = {
+                "shop": f"Payroll Shop #{trial}",
+                "period_label": f"2026-{(trial % 12) + 1:02d}",
+                "net_revenue_usd": _cents_to_usd(net_rev_c),
+                "gross_profit_usd": _cents_to_usd(gp_c),
+                wrapper_key: emp_rows,
+            }
+            payload_snap = copy.deepcopy(payload)
+            report = audit_payroll_burden(payload)
+        else:
+            list_mode_trials += 1
+            payload = emp_rows
+            payload_snap = copy.deepcopy(payload)
+            report = audit_payroll_burden(
+                payload,
+                net_revenue_usd=_cents_to_usd(net_rev_c),
+                gross_profit_usd=_cents_to_usd(gp_c),
+                shop=f"Payroll Shop #{trial}",
+            )
+
+        # 1) Exact copy.deepcopy non-mutation of inputs.
+        assert payload == payload_snap
+        assert report["schema_version"] == PAYROLL_SCHEMA_VERSION
+        assert report["status"] in PAYROLL_STATUSES
+        assert report["deterministic"] is True
+        assert report["offline"] is True
+        assert report["free"] is True
+        seen_statuses.add(str(report["status"]))
+
+        if trial == 1:
+            assert report["payroll_pct_of_revenue"] is None
+            assert report["labor_efficiency_ratio"] is None
+            assert report["status"] == "HEALTHY"
+        elif trial == 2:
+            assert report["status"] == "LABOR_RATIO_ALERT"
+            assert int(report["indirect_labor_cents"]) == 0
+        elif trial == 3:
+            assert report["revenue_per_fte_cents"] is None
+            assert report["payroll_cost_per_fte_cents"] is None
+
+        audited_emps = report["employees"]
+        by_dept = report["by_department"]
+        journal = report["accrual_journal"]
+        cap_events = report["tax_cap_events"]
+
+        assert int(report["employee_count"]) == len(audited_emps) == len(emp_rows)
+        assert int(report["net_revenue_cents"]) == net_rev_c
+        assert int(report["gross_profit_cents"]) == gp_c
+
+        if net_rev_c == 0:
+            zero_revenue_trials += 1
+            assert report["payroll_pct_of_revenue"] is None
+        else:
+            assert report["payroll_pct_of_revenue"] is not None
+            assert math.isfinite(float(report["payroll_pct_of_revenue"]))
+
+        if int(report["direct_labor_cents"]) == 0:
+            zero_direct_labor_trials += 1
+            assert report["labor_efficiency_ratio"] is None
+        else:
+            assert report["labor_efficiency_ratio"] is not None
+            assert math.isfinite(float(report["labor_efficiency_ratio"]))
+
+        if float(report["total_fte"]) == 0.0:
+            zero_fte_trials += 1
+            assert report["revenue_per_fte_cents"] is None
+            assert report["payroll_cost_per_fte_cents"] is None
+        else:
+            assert report["revenue_per_fte_cents"] is not None
+            assert report["payroll_cost_per_fte_cents"] is not None
+        assert math.isfinite(float(report["effective_burden_pct"]))
+
+        # 2) Exact 0c payroll conservation across employees, tax components, direct/indirect & departments.
+        assert report["payroll_conservation_verified"] is True
+
+        tot_base_c = int(report["total_base_pay_cents"])
+        tot_ot_c = int(report["total_overtime_pay_cents"])
+        tot_gross_comm_c = int(report["total_gross_commission_cents"])
+        tot_net_comm_c = int(report["total_net_commission_cents"])
+        tot_claw_saved_c = int(report["total_clawback_saved_commission_cents"])
+        tot_gross_pay_c = int(report["total_gross_pay_cents"])
+        tot_ss_c = int(report["total_fica_ss_cents"])
+        tot_med_c = int(report["total_fica_medicare_cents"])
+        tot_futa_c = int(report["total_futa_suta_cents"])
+        tot_wc_c = int(report["total_workers_comp_cents"])
+        tot_emp_tax_c = int(report["total_employer_taxes_cents"])
+        tot_ben_c = int(report["total_benefits_match_cents"])
+        tot_burden_c = int(report["total_employer_burden_cents"])
+        tot_loaded_c = int(report["total_fully_loaded_cents"])
+        dir_labor_c = int(report["direct_labor_cents"])
+        indir_labor_c = int(report["indirect_labor_cents"])
+
+        assert tot_gross_pay_c == tot_base_c + tot_ot_c + tot_net_comm_c
+        assert tot_claw_saved_c == tot_gross_comm_c - tot_net_comm_c
+        assert tot_emp_tax_c == tot_ss_c + tot_med_c + tot_futa_c + tot_wc_c
+        assert tot_burden_c == tot_emp_tax_c + tot_ben_c
+        assert tot_loaded_c == tot_gross_pay_c + tot_burden_c
+        assert dir_labor_c + indir_labor_c == tot_loaded_c
+
+        # 3) Per-employee exact arithmetic & Wage-Cap Bounds verification.
+        sum_base = sum_ot = sum_net_comm = sum_gross_pay = 0
+        sum_ss = sum_med = sum_futa = sum_wc = sum_ben = sum_burden = sum_loaded = 0
+        sum_direct = sum_indirect = 0
+        expected_cap_event_count = 0
+
+        for emp in audited_emps:
+            seen_departments.add(str(emp["department"]))
+            b_c = int(emp["base_pay_cents"])
+            o_c = int(emp["overtime_pay_cents"])
+            gs_c = int(emp["gross_sales_cents"])
+            cl_c = int(emp["refund_clawback_cents"])
+            net_s_c = int(emp["net_commissionable_sales_cents"])
+            gc_c = int(emp["gross_commission_cents"])
+            nc_c = int(emp["net_commission_cents"])
+            cs_c = int(emp["clawback_saved_commission_cents"])
+            gp_emp_c = int(emp["gross_pay_cents"])
+            ytd_p_c = int(emp["ytd_wages_prior_cents"])
+            ytd_a_c = int(emp["ytd_wages_after_cents"])
+            ss_taxable_c = int(emp["fica_ss_taxable_cents"])
+            ss_c = int(emp["fica_ss_cents"])
+            med_c = int(emp["fica_medicare_cents"])
+            futa_taxable_c = int(emp["futa_suta_taxable_cents"])
+            futa_c = int(emp["futa_suta_cents"])
+            wc_c = int(emp["workers_comp_cents"])
+            etax_c = int(emp["employer_taxes_cents"])
+            ben_emp_c = int(emp["benefits_match_cents"])
+            burd_c = int(emp["employer_burden_cents"])
+            load_c = int(emp["fully_loaded_cents"])
+
+            assert net_s_c == max(0, gs_c - cl_c)
+            assert nc_c == calculate_marginal_commission_cents(net_s_c)
+            assert gc_c == calculate_marginal_commission_cents(gs_c)
+            assert cs_c == gc_c - nc_c >= 0
+            assert gp_emp_c == b_c + o_c + nc_c
+            assert ytd_a_c == ytd_p_c + gp_emp_c
+
+            # Coverage counters across brackets
+            if gs_c == 0:
+                zero_sales_emps += 1
+            if cl_c > gs_c:
+                clawback_exceeds_sales_emps += 1
+                assert net_s_c == 0 and nc_c == 0
+            if 0 < net_s_c <= 2_500_000:
+                tier1_emps += 1
+            elif 2_500_000 < net_s_c <= 7_500_000:
+                tier2_emps += 1
+            elif net_s_c > 7_500_000:
+                tier3_emps += 1
+                if net_s_c >= 12_000_000:
+                    tier3_over_120k_emps += 1
+
+            # Strict Wage-Cap Bounds for EVERY employee:
+            #   fica_ss_cents <= round_half_up(max(0, 16860000 - ytd_prior) * 6.2 / 100)
+            #   futa_suta_cents <= round_half_up(max(0, 700000 - ytd_prior) * 3.4 / 100)
+            ss_rem_c = max(0, ss_cap_c - ytd_p_c)
+            futa_rem_c = max(0, futa_cap_c - ytd_p_c)
+            max_ss_c = _round_half_up_pct(ss_rem_c, ss_rate_pct)
+            max_futa_c = _round_half_up_pct(futa_rem_c, futa_rate_pct)
+
+            assert ss_taxable_c == min(gp_emp_c, ss_rem_c)
+            assert 0 <= ss_c <= max_ss_c
+            assert ss_c == _round_half_up_pct(ss_taxable_c, ss_rate_pct)
+            if ytd_p_c >= ss_cap_c:
+                assert ss_taxable_c == 0 and ss_c == 0
+                if gp_emp_c > 0:
+                    over_ss_cap_emps += 1
+            elif gp_emp_c > ss_rem_c > 0:
+                partial_ss_cap_emps += 1
+
+            assert futa_taxable_c == min(gp_emp_c, futa_rem_c)
+            assert 0 <= futa_c <= max_futa_c
+            assert futa_c == _round_half_up_pct(futa_taxable_c, futa_rate_pct)
+            if ytd_p_c >= futa_cap_c:
+                assert futa_taxable_c == 0 and futa_c == 0
+                if gp_emp_c > 0:
+                    over_futa_cap_emps += 1
+            elif gp_emp_c > futa_rem_c > 0:
+                partial_futa_cap_emps += 1
+            else:
+                below_futa_emps += 1
+
+            assert med_c == _round_half_up_pct(gp_emp_c, medicare_rate_pct)
+            assert wc_c == _round_half_up_pct(gp_emp_c, wc_rate_pct)
+            assert etax_c == ss_c + med_c + futa_c + wc_c
+            assert burd_c == etax_c + ben_emp_c
+            assert load_c == gp_emp_c + burd_c
+
+            if emp["fica_ss_capped"]:
+                expected_cap_event_count += 1
+            if emp["futa_suta_capped"]:
+                expected_cap_event_count += 1
+
+            sum_base += b_c
+            sum_ot += o_c
+            sum_net_comm += nc_c
+            sum_gross_pay += gp_emp_c
+            sum_ss += ss_c
+            sum_med += med_c
+            sum_futa += futa_c
+            sum_wc += wc_c
+            sum_ben += ben_emp_c
+            sum_burden += burd_c
+            sum_loaded += load_c
+            if emp["is_direct_labor"]:
+                sum_direct += load_c
+            else:
+                sum_indirect += load_c
+
+        assert sum_base == tot_base_c
+        assert sum_ot == tot_ot_c
+        assert sum_net_comm == tot_net_comm_c
+        assert sum_gross_pay == tot_gross_pay_c
+        assert sum_ss == tot_ss_c
+        assert sum_med == tot_med_c
+        assert sum_futa == tot_futa_c
+        assert sum_wc == tot_wc_c
+        assert sum_ben == tot_ben_c
+        assert sum_burden == tot_burden_c
+        assert sum_loaded == tot_loaded_c
+        assert sum_direct == dir_labor_c
+        assert sum_indirect == indir_labor_c
+        assert len(cap_events) == expected_cap_event_count
+
+        # Exact department rollup conservation & deterministic descending sort
+        assert sum(int(d["employee_count"]) for d in by_dept) == len(audited_emps)
+        assert sum(int(d["direct_labor_headcount"]) for d in by_dept) == int(
+            report["direct_labor_headcount"]
+        )
+        assert sum(int(d["base_pay_cents"]) for d in by_dept) == tot_base_c
+        assert sum(int(d["overtime_pay_cents"]) for d in by_dept) == tot_ot_c
+        assert sum(int(d["net_commission_cents"]) for d in by_dept) == tot_net_comm_c
+        assert sum(int(d["gross_pay_cents"]) for d in by_dept) == tot_gross_pay_c
+        assert sum(int(d["employer_taxes_cents"]) for d in by_dept) == tot_emp_tax_c
+        assert sum(int(d["benefits_match_cents"]) for d in by_dept) == tot_ben_c
+        assert sum(int(d["employer_burden_cents"]) for d in by_dept) == tot_burden_c
+        assert sum(int(d["fully_loaded_cents"]) for d in by_dept) == tot_loaded_c
+
+        prev_dept_key: tuple[int, str] | None = None
+        for d in by_dept:
+            cur_key = (-int(d["fully_loaded_cents"]), str(d["department"]))
+            if prev_dept_key is not None:
+                assert cur_key >= prev_dept_key
+            prev_dept_key = cur_key
+
+        # 4) Exact balanced double-entry accrual journal
+        assert report["journal_balanced"] is True
+        assert journal["balanced"] is True
+        assert int(journal["imbalance_cents"]) == 0
+        assert int(journal["debits_cents"]) == int(journal["credits_cents"]) == tot_loaded_c
+        assert int(journal["total_debits_cents"]) == int(journal["total_credits_cents"]) == tot_loaded_c
+        j_entries = journal["entries"]
+        assert len(j_entries) == int(journal["entry_count"])
+        assert sum(int(e["debit_cents"]) for e in j_entries) == tot_loaded_c
+        assert sum(int(e["credit_cents"]) for e in j_entries) == tot_loaded_c
+        for entry in j_entries:
+            assert str(entry["account_code"]) in PAYROLL_CHART_OF_ACCOUNTS
+            assert int(entry["debit_cents"]) >= 0
+            assert int(entry["credit_cents"]) >= 0
+
+        # 5) Marginal Bracket Continuity & Clawback Monotonicity (sampled every 5th trial, 28/28):
+        if trial % 5 == 0:
+            continuity_samples += 1
+            target_idx = 0
+            base_emp = audited_emps[target_idx]
+            base_sales_c = int(base_emp["gross_sales_cents"])
+            base_claw_c = int(base_emp["refund_clawback_cents"])
+            base_net_sales_c = int(base_emp["net_commissionable_sales_cents"])
+            base_comm_c = int(base_emp["net_commission_cents"])
+
+            if base_net_sales_c == 2_499_950:
+                boundary_25k_samples += 1
+            elif base_net_sales_c == 7_499_950:
+                boundary_75k_samples += 1
+
+            # 5a) +$1.00 gross_sales bump -> monotonically increases/preserves commission with jump <= 12c
+            sales_payload = copy.deepcopy(payload)
+            sales_rows = (
+                sales_payload[wrapper_key] if isinstance(sales_payload, dict) else sales_payload
+            )
+            sales_target = sales_rows[target_idx]
+            if "gross_sales_usd" in sales_target:
+                sales_target["gross_sales_usd"] = _cents_to_usd(base_sales_c + 100)
+            else:
+                sales_target["gross_sales_cents"] = base_sales_c + 100
+            sales_snap = copy.deepcopy(sales_payload)
+
+            if use_wrapper:
+                sales_rep = audit_payroll_burden(sales_payload)
+            else:
+                sales_rep = audit_payroll_burden(
+                    sales_payload,
+                    net_revenue_usd=_cents_to_usd(net_rev_c),
+                    gross_profit_usd=_cents_to_usd(gp_c),
+                    shop=f"Payroll Shop #{trial}",
+                )
+            assert sales_payload == sales_snap
+            assert sales_rep["payroll_conservation_verified"] is True
+            assert sales_rep["journal_balanced"] is True
+
+            sales_emp = sales_rep["employees"][target_idx]
+            delta_comm_c = int(sales_emp["net_commission_cents"]) - base_comm_c
+            assert 0 <= delta_comm_c <= 12
+            assert int(sales_emp["gross_pay_cents"]) == int(base_emp["gross_pay_cents"]) + delta_comm_c
+            assert int(sales_emp["fully_loaded_cents"]) >= int(base_emp["fully_loaded_cents"])
+            assert int(sales_rep["total_net_commission_cents"]) == tot_net_comm_c + delta_comm_c
+            assert int(sales_rep["total_gross_pay_cents"]) == tot_gross_pay_c + delta_comm_c
+            if delta_comm_c > 0:
+                strict_comm_increases += 1
+            for o_idx, (e_base, e_new) in enumerate(
+                zip(audited_emps, sales_rep["employees"], strict=True)
+            ):
+                if o_idx != target_idx:
+                    assert e_new == e_base
+
+            # 5b) +refund_clawback bump -> monotonically decreases/preserves net_commission_cents
+            claw_delta_c = rng.randint(10_000, 2_500_000)  # +$100 .. +$25,000
+            claw_payload = copy.deepcopy(payload)
+            claw_rows = (
+                claw_payload[wrapper_key] if isinstance(claw_payload, dict) else claw_payload
+            )
+            claw_target = claw_rows[target_idx]
+            if "refund_clawback_usd" in claw_target:
+                claw_target["refund_clawback_usd"] = _cents_to_usd(base_claw_c + claw_delta_c)
+            else:
+                claw_target["refund_clawback_cents"] = base_claw_c + claw_delta_c
+            claw_snap = copy.deepcopy(claw_payload)
+
+            if use_wrapper:
+                claw_rep = audit_payroll_burden(claw_payload)
+            else:
+                claw_rep = audit_payroll_burden(
+                    claw_payload,
+                    net_revenue_usd=_cents_to_usd(net_rev_c),
+                    gross_profit_usd=_cents_to_usd(gp_c),
+                    shop=f"Payroll Shop #{trial}",
+                )
+            assert claw_payload == claw_snap
+            assert claw_rep["payroll_conservation_verified"] is True
+            assert claw_rep["journal_balanced"] is True
+
+            claw_emp = claw_rep["employees"][target_idx]
+            assert int(claw_emp["net_commission_cents"]) <= base_comm_c
+            assert int(claw_emp["gross_pay_cents"]) <= int(base_emp["gross_pay_cents"])
+            assert int(claw_emp["fully_loaded_cents"]) <= int(base_emp["fully_loaded_cents"])
+            assert int(claw_rep["total_net_commission_cents"]) <= tot_net_comm_c
+            assert int(claw_rep["total_clawback_saved_commission_cents"]) >= tot_claw_saved_c
+            if int(claw_emp["net_commission_cents"]) < base_comm_c:
+                strict_clawback_decreases += 1
+            for o_idx, (e_base, e_new) in enumerate(
+                zip(audited_emps, claw_rep["employees"], strict=True)
+            ):
+                if o_idx != target_idx:
+                    assert e_new == e_base
+
+    assert {"HEALTHY", "WATCH", "LABOR_RATIO_ALERT"} <= seen_statuses
+    assert seen_departments == set(_PAYROLL_DEPARTMENTS)
+    assert wrapper_dict_trials == 70
+    assert list_mode_trials == 70
+    assert roster_key_trials >= 30
+    assert cents_input_trials >= 10
+    assert zero_revenue_trials >= 8
+    assert zero_direct_labor_trials >= 6
+    assert zero_fte_trials >= 1
+    assert zero_sales_emps >= 50
+    assert tier1_emps >= 50
+    assert tier2_emps >= 50
+    assert tier3_emps >= 50
+    assert tier3_over_120k_emps >= 25
+    assert clawback_exceeds_sales_emps >= 50
+    assert below_futa_emps >= 50
+    assert partial_futa_cap_emps >= 50
+    assert over_futa_cap_emps >= 100
+    assert partial_ss_cap_emps >= 50
+    assert over_ss_cap_emps >= 50
+    assert continuity_samples == 28
+    assert boundary_25k_samples >= 6
+    assert boundary_75k_samples >= 6
+    assert strict_comm_increases == 28
+    assert strict_clawback_decreases == 28
+
+
+# ---------------------------------------------------------------------------
+# 16. Parcel Carrier DIM Ceiling & Non-Overlapping Recovery (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_shipping_auditor_dim_ceiling_and_non_overlapping_recovery_140_trials() -> None:
+    rng = random.Random(20260917)
+
+    seen_carriers: set[str] = set()
+    seen_categories: set[str] = set()
+    seen_statuses: set[str] = set()
+    wrapper_dict_trials = 0
+    list_mode_trials = 0
+    invoices_key_trials = 0
+    cents_input_trials = 0
+    zero_dim_shipments = 0
+    zero_billed_shipments = 0
+    surcharge_capped_shipments = 0
+    gsr_dim_rate_overlap_shipments = 0
+    surcharge_dim_rate_overlap_shipments = 0
+    dup_all_overlap_shipments = 0
+    dim_rate_overlap_shipments = 0
+
+    dim_monotonicity_samples = 0
+    strict_dim_weight_drops = 0
+    strict_billable_weight_drops = 0
+
+    for trial in range(140):
+        use_wrapper = trial % 2 == 0
+        wrapper_key = "invoices" if trial % 4 == 2 else "shipments"
+        use_cents_fields = trial == 3 or (trial >= 5 and trial % 11 == 3)
+        if use_cents_fields:
+            cents_input_trials += 1
+
+        dim_divisor = (
+            DEFAULT_DIM_DIVISOR
+            if (trial % 5 == 0 or trial < 5)
+            else rng.choice([139, 139, 166, 194, 250])
+        )
+        ship_rows: list[dict[str, Any]] = []
+
+        if trial == 0:
+            # Edge showcase (also DIM monotonicity sample #1, dim_divisor=139):
+            # all 4 carriers, all 6 categories, combined overlapping flags simultaneously!
+            ship_rows = [
+                {
+                    # Combined GSR + DIM + Rate-Shop simultaneously -> 100% GSR refund, 0 opt savings
+                    "shipment_id": "SHP-000-01",
+                    "tracking_number": "1Z999000001",
+                    "carrier": "UPS",
+                    "service": "UPS Next Day Air",
+                    "actual_weight_lbs": 2.2,
+                    "length_in": 20,
+                    "width_in": 16,
+                    "height_in": 10,
+                    "billed_usd": 62.50,
+                    "is_guaranteed_service": True,
+                    "delivered_late_minutes": 85,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": 28.00,
+                    "optimal_alt_carrier": "USPS",
+                    "optimal_alt_cost_usd": 22.50,
+                    "citation": "[ship_0:1]",
+                },
+                {
+                    # Combined Duplicate + GSR + Surcharge + DIM + Rate-Shop -> 100% duplicate refund
+                    "shipment_id": "SHP-000-02",
+                    "tracking_number": "79460000002",
+                    "carrier": "FedEx",
+                    "service": "FedEx Priority Overnight",
+                    "actual_weight_lbs": 1.8,
+                    "length_in": 18,
+                    "width_in": 14,
+                    "height_in": 8,
+                    "billed_usd": 54.00,
+                    "is_guaranteed_service": True,
+                    "delivered_late_minutes": 110,
+                    "is_duplicate_charge": True,
+                    "disputed_surcharge_usd": 14.50,
+                    "rightsized_cost_usd": 18.00,
+                    "optimal_alt_carrier": "USPS",
+                    "optimal_alt_cost_usd": 12.00,
+                    "citation": "[ship_0:2]",
+                },
+                {
+                    # Combined Surcharge (partial refund) + DIM + Rate-Shop simultaneously!
+                    "shipment_id": "SHP-000-03",
+                    "tracking_number": "1Z999000003",
+                    "carrier": "UPS",
+                    "service": "UPS Ground",
+                    "actual_weight_lbs": 2.0,
+                    "length_in": 18,
+                    "width_in": 14,
+                    "height_in": 6,
+                    "billed_usd": 28.50,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 6.50,
+                    "disputed_surcharge_reason": "Commercial address billed residential surcharge",
+                    "rightsized_cost_usd": 12.00,
+                    "optimal_alt_carrier": "USPS",
+                    "optimal_alt_cost_usd": 14.00,
+                    "citation": "[ship_0:3]",
+                },
+                {
+                    # Surcharge > billed -> strictly capped at billed_cents
+                    "shipment_id": "SHP-000-04",
+                    "tracking_number": "48290000004",
+                    "carrier": "DHL",
+                    "service": "DHL Express Worldwide",
+                    "actual_weight_lbs": 5.5,
+                    "length_in": 14,
+                    "width_in": 10,
+                    "height_in": 6,
+                    "billed_usd": 19.25,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 35.00,
+                    "disputed_surcharge_reason": "Excess disputed surcharge exceeds invoice",
+                    "rightsized_cost_usd": 10.00,
+                    "optimal_alt_carrier": "USPS",
+                    "optimal_alt_cost_usd": 9.00,
+                    "citation": "[ship_0:4]",
+                },
+                {
+                    # Simultaneous DIM + Rate-Shop (0 refund) -> non-overlapping max lever
+                    "shipment_id": "SHP-000-05",
+                    "tracking_number": "79460000005",
+                    "carrier": "FedEx",
+                    "service": "FedEx Ground",
+                    "actual_weight_lbs": 1.5,
+                    "length_in": 16,
+                    "width_in": 12,
+                    "height_in": 8,
+                    "billed_usd": 24.80,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": 13.50,
+                    "optimal_alt_carrier": "USPS",
+                    "optimal_alt_cost_usd": 7.20,
+                    "citation": "[ship_0:5]",
+                },
+                {
+                    # Pure DIM_WEIGHT_TRAP
+                    "shipment_id": "SHP-000-06",
+                    "tracking_number": "48290000006",
+                    "carrier": "DHL",
+                    "service": "DHL Express Worldwide",
+                    "actual_weight_lbs": 3.0,
+                    "length_in": 22,
+                    "width_in": 14,
+                    "height_in": 8,
+                    "billed_usd": 64.00,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 45,  # Late non-guaranteed -> NOT GSR!
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": 41.00,
+                    "optimal_alt_carrier": "",
+                    "optimal_alt_cost_usd": None,
+                    "citation": "[ship_0:6]",
+                },
+                {
+                    # Clean OPTIMAL on-time guaranteed USPS parcel + 0-dim edge
+                    "shipment_id": "SHP-000-07",
+                    "tracking_number": "94700000007",
+                    "carrier": "USPS",
+                    "service": "USPS Priority Mail Express",
+                    "actual_weight_lbs": 1.2,
+                    "length_in": 0,
+                    "width_in": 10,
+                    "height_in": 4,
+                    "billed_usd": 29.95,
+                    "is_guaranteed_service": True,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": None,
+                    "optimal_alt_carrier": "",
+                    "optimal_alt_cost_usd": None,
+                    "citation": "[ship_0:7]",
+                },
+            ]
+        elif trial == 1:
+            # Edge: cleanly OPTIMAL across all 4 carriers (flat-list mode)
+            ship_rows = [
+                {
+                    "shipment_id": f"SHP-001-0{idx + 1}",
+                    "tracking_number": f"OPT-{idx + 1:06d}",
+                    "carrier": carrier,
+                    "service": _CARRIER_SERVICES[carrier][0],
+                    "actual_weight_lbs": 12.0 + idx,
+                    "length_in": 10,
+                    "width_in": 8,
+                    "height_in": 6,
+                    "billed_usd": 14.50 + idx,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": None,
+                    "optimal_alt_carrier": "",
+                    "optimal_alt_cost_usd": None,
+                    "citation": f"[ship_1:{idx + 1}]",
+                }
+                for idx, carrier in enumerate(SUPPORTED_CARRIERS)
+            ]
+        elif trial == 2:
+            # Edge: cleanly OPTIMIZATION_AVAILABLE ("invoices" wrapper key)
+            ship_rows = [
+                {
+                    "shipment_id": "SHP-002-01",
+                    "tracking_number": "1Z999002001",
+                    "carrier": "UPS",
+                    "service": "UPS Ground",
+                    "actual_weight_lbs": 1.5,
+                    "length_in": 18,
+                    "width_in": 14,
+                    "height_in": 6,
+                    "billed_usd": 19.45,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": 11.20,
+                    "optimal_alt_carrier": "",
+                    "optimal_alt_cost_usd": None,
+                    "citation": "[ship_2:1]",
+                },
+                {
+                    "shipment_id": "SHP-002-02",
+                    "tracking_number": "7946002002",
+                    "carrier": "FedEx",
+                    "service": "FedEx Ground",
+                    "actual_weight_lbs": 1.1,
+                    "length_in": 9,
+                    "width_in": 6,
+                    "height_in": 3,
+                    "billed_usd": 12.60,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": None,
+                    "optimal_alt_carrier": "USPS",
+                    "optimal_alt_cost_usd": 5.45,
+                    "citation": "[ship_2:2]",
+                },
+            ]
+        elif trial == 3:
+            # Edge: $0.00 billed shipment + exact DIM divisor boundary (139 vs 140 cu in) + _cents keys
+            ship_rows = [
+                {
+                    "shipment_id": "SHP-003-01",
+                    "tracking_number": "ZERO-001",
+                    "carrier": "USPS",
+                    "service": "USPS Ground Advantage",
+                    "actual_weight_lbs": 0.5,
+                    "length_in": 13.9,
+                    "width_in": 10.0,
+                    "height_in": 1.0,  # Exact 139.0 cu in / 139 -> 1 lb DIM
+                    "billed_cents": 0,
+                    "is_guaranteed_service": True,
+                    "delivered_late_minutes": 60,
+                    "is_duplicate_charge": True,
+                    "disputed_surcharge_cents": 500,
+                    "rightsized_cost_cents": 0,
+                    "optimal_alt_carrier": "UPS",
+                    "optimal_alt_cost_cents": 0,
+                    "citation": "[ship_3:1]",
+                },
+                {
+                    "shipment_id": "SHP-003-02",
+                    "tracking_number": "CEIL-002",
+                    "carrier": "UPS",
+                    "service": "UPS Ground",
+                    "actual_weight_lbs": 1.0,
+                    "length_in": 14.0,
+                    "width_in": 10.0,
+                    "height_in": 1.0,  # Exact 140.0 cu in / 139 -> 2 lb DIM!
+                    "billed_cents": 1_250,
+                    "is_guaranteed_service": False,
+                    "delivered_late_minutes": 0,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_cents": 0,
+                    "rightsized_cost_cents": 850,
+                    "optimal_alt_carrier": "",
+                    "optimal_alt_cost_cents": None,
+                    "citation": "[ship_3:2]",
+                },
+            ]
+        elif trial == 4:
+            # Edge: minimal 1-shipment RECOVERY_ALERT
+            ship_rows = [
+                {
+                    "shipment_id": "SHP-004-01",
+                    "tracking_number": "4829004001",
+                    "carrier": "DHL",
+                    "service": "DHL Express Worldwide",
+                    "actual_weight_lbs": 4.25,
+                    "length_in": 16.5,
+                    "width_in": 12.25,
+                    "height_in": 8.5,
+                    "billed_usd": 78.90,
+                    "is_guaranteed_service": True,
+                    "delivered_late_minutes": 180,
+                    "is_duplicate_charge": False,
+                    "disputed_surcharge_usd": 0.0,
+                    "rightsized_cost_usd": 52.00,
+                    "optimal_alt_carrier": "UPS",
+                    "optimal_alt_cost_usd": 49.00,
+                    "citation": "[ship_4:1]",
+                }
+            ]
+        else:
+            n_ships = rng.randint(1, 25)
+            for s_idx in range(n_ships):
+                carrier = (
+                    SUPPORTED_CARRIERS[s_idx % len(SUPPORTED_CARRIERS)]
+                    if (n_ships >= 4 and s_idx < 4)
+                    else rng.choice(SUPPORTED_CARRIERS)
+                )
+                ground_svc, express_svc = _CARRIER_SERVICES[carrier]
+
+                # Dimensions & actual weight
+                if trial % 5 == 0 and s_idx == 0:
+                    # Guarantee large oversized box & light actual weight so 139 -> 166
+                    # strictly lowers both dim_weight_lbs and billable_weight_lbs!
+                    length_in = float(rng.randint(18, 34))
+                    width_in = float(rng.randint(12, 24))
+                    height_in = float(rng.randint(8, 18))
+                    actual_wt = round(rng.uniform(0.5, 4.0), 2)
+                else:
+                    if rng.random() < 0.06:
+                        # Zero-dimension edge case
+                        dims = [
+                            round(rng.uniform(4.0, 24.0), 2),
+                            round(rng.uniform(4.0, 20.0), 2),
+                            round(rng.uniform(2.0, 14.0), 2),
+                        ]
+                        dims[rng.randrange(3)] = 0.0
+                        length_in, width_in, height_in = dims
+                    else:
+                        length_in = round(rng.uniform(1.0, 36.0), 2)
+                        width_in = round(rng.uniform(1.0, 36.0), 2)
+                        height_in = round(rng.uniform(1.0, 36.0), 2)
+                    actual_wt = round(rng.uniform(0.5, 60.0), 2)
+
+                billed_c = rng.randint(250, 22_000)  # $2.50 .. $220.00
+                alt_carrier = rng.choice([c for c in SUPPORTED_CARRIERS if c != carrier])
+
+                # Default clean shipment fields
+                service = ground_svc
+                is_guaranteed = False
+                late_mins = 0
+                is_duplicate = False
+                surcharge_c = 0
+                surcharge_reason = ""
+                rightsized_c: int | None = None
+                opt_alt_carrier = ""
+                opt_alt_cost_c: int | None = None
+
+                archetype = (trial + s_idx) % 8
+                if archetype == 0:
+                    # Simultaneous GSR + DIM + Rate-Shop on the same shipment!
+                    service = express_svc
+                    is_guaranteed = True
+                    late_mins = rng.randint(1, 360)
+                    if not (trial % 5 == 0 and s_idx == 0):
+                        length_in = float(rng.randint(18, 32))
+                        width_in = float(rng.randint(12, 22))
+                        height_in = float(rng.randint(8, 16))
+                        actual_wt = round(rng.uniform(0.5, 4.0), 2)
+                    rightsized_c = max(100, billed_c - rng.randint(100, max(150, billed_c // 2)))
+                    opt_alt_carrier = alt_carrier
+                    opt_alt_cost_c = max(100, billed_c - rng.randint(100, max(150, billed_c // 2)))
+                elif archetype == 1:
+                    # Simultaneous Surcharge (partial) + DIM + Rate-Shop on the same shipment!
+                    surcharge_c = rng.randint(100, max(150, int(billed_c * 0.55)))
+                    surcharge_reason = "Erroneous residential surcharge"
+                    if not (trial % 5 == 0 and s_idx == 0):
+                        length_in = float(rng.randint(18, 30))
+                        width_in = float(rng.randint(12, 20))
+                        height_in = float(rng.randint(8, 14))
+                        actual_wt = round(rng.uniform(0.5, 3.5), 2)
+                    rightsized_c = max(50, int(billed_c * rng.uniform(0.20, 0.70)))
+                    opt_alt_carrier = alt_carrier
+                    opt_alt_cost_c = max(50, int(billed_c * rng.uniform(0.20, 0.70)))
+                elif archetype == 2:
+                    # Simultaneous Duplicate + GSR + Surcharge + DIM + Rate-Shop!
+                    service = express_svc
+                    is_duplicate = True
+                    is_guaranteed = True
+                    late_mins = rng.randint(15, 240)
+                    surcharge_c = rng.randint(100, billed_c + 1_500)
+                    rightsized_c = max(50, billed_c // 2)
+                    opt_alt_carrier = alt_carrier
+                    opt_alt_cost_c = max(50, billed_c // 3)
+                elif archetype == 3:
+                    # Simultaneous DIM + Rate-Shop (0 refund -> non-overlapping max lever!)
+                    if not (trial % 5 == 0 and s_idx == 0):
+                        length_in = float(rng.randint(16, 30))
+                        width_in = float(rng.randint(12, 20))
+                        height_in = float(rng.randint(6, 14))
+                        actual_wt = round(rng.uniform(0.5, 3.0), 2)
+                    rightsized_c = max(50, int(billed_c * rng.uniform(0.35, 0.85)))
+                    opt_alt_carrier = alt_carrier
+                    opt_alt_cost_c = max(50, int(billed_c * rng.uniform(0.35, 0.85)))
+                elif archetype == 4:
+                    # GSR (late guaranteed vs on-time guaranteed vs late non-guaranteed)
+                    sub = (trial + s_idx) % 3
+                    if sub == 0:
+                        service = express_svc
+                        is_guaranteed = True
+                        late_mins = rng.randint(1, 480)
+                    elif sub == 1:
+                        service = express_svc
+                        is_guaranteed = True
+                        late_mins = 0
+                    else:
+                        is_guaranteed = False
+                        late_mins = rng.randint(10, 300)
+                elif archetype == 5:
+                    # Surcharge dispute (sometimes exceeding billed to test strict cap!)
+                    if rng.random() < 0.30:
+                        surcharge_c = billed_c + rng.randint(1, 2_500)
+                    else:
+                        surcharge_c = rng.randint(100, max(150, billed_c))
+                    surcharge_reason = "Erroneous address correction fee"
+                elif archetype == 6:
+                    # Single optimization lever (DIM or Rate-Shop, occasionally cost >= billed)
+                    if (trial + s_idx) % 2 == 0:
+                        rightsized_c = max(50, int(billed_c * rng.uniform(0.45, 1.15)))
+                    else:
+                        opt_alt_carrier = alt_carrier
+                        opt_alt_cost_c = max(50, int(billed_c * rng.uniform(0.40, 1.15)))
+                else:
+                    # Clean OPTIMAL shipment
+                    pass
+
+                row: dict[str, Any] = {
+                    "shipment_id": f"SHP-{trial:03d}-{s_idx + 1:02d}",
+                    "tracking_number": f"TRK-{trial:03d}-{s_idx + 1:04d}",
+                    "carrier": carrier,
+                    "service": service,
+                    "actual_weight_lbs": actual_wt,
+                    "length_in": length_in,
+                    "width_in": width_in,
+                    "height_in": height_in,
+                    "is_guaranteed_service": is_guaranteed,
+                    "delivered_late_minutes": late_mins,
+                    "is_duplicate_charge": is_duplicate,
+                    "disputed_surcharge_reason": surcharge_reason,
+                    "optimal_alt_carrier": opt_alt_carrier,
+                    "citation": f"[ship_{trial}:{s_idx + 1}]",
+                }
+                if use_cents_fields:
+                    row["billed_cents"] = billed_c
+                    row["disputed_surcharge_cents"] = surcharge_c
+                    row["rightsized_cost_cents"] = rightsized_c
+                    row["optimal_alt_cost_cents"] = opt_alt_cost_c
+                else:
+                    row["billed_usd"] = _cents_to_usd(billed_c)
+                    row["disputed_surcharge_usd"] = _cents_to_usd(surcharge_c)
+                    row["rightsized_cost_usd"] = (
+                        _cents_to_usd(rightsized_c) if rightsized_c is not None else None
+                    )
+                    row["optimal_alt_cost_usd"] = (
+                        _cents_to_usd(opt_alt_cost_c) if opt_alt_cost_c is not None else None
+                    )
+                ship_rows.append(row)
+
+        payload: dict[str, Any] | list[dict[str, Any]]
+        if use_wrapper:
+            wrapper_dict_trials += 1
+            if wrapper_key == "invoices":
+                invoices_key_trials += 1
+            payload = {
+                "shop": f"Shipping Shop #{trial}",
+                wrapper_key: ship_rows,
+            }
+        else:
+            list_mode_trials += 1
+            payload = ship_rows
+
+        payload_snap = copy.deepcopy(payload)
+        report = audit_shipping_invoices(
+            payload,
+            dim_divisor=dim_divisor,
+            shop=f"Shipping Shop #{trial}",
+        )
+
+        # 1) Exact copy.deepcopy non-mutation of inputs.
+        assert payload == payload_snap
+        assert report["schema_version"] == SHIPPING_SCHEMA_VERSION
+        assert report["status"] in SHIPPING_AUDIT_STATUSES
+        assert int(report["dim_divisor"]) == dim_divisor
+        assert report["deterministic"] is True
+        assert report["offline"] is True
+        assert report["free"] is True
+        seen_statuses.add(str(report["status"]))
+
+        if trial == 1:
+            assert report["status"] == "OPTIMAL"
+            assert int(report["total_recoverable_cents"]) == 0
+            assert int(report["claim_ticket_count"]) == 0
+            assert int(report["packaging_rate_action_count"]) == 0
+        elif trial == 2:
+            assert report["status"] == "OPTIMIZATION_AVAILABLE"
+            assert int(report["total_claimable_refund_cents"]) == 0
+            assert int(report["total_optimization_savings_cents"]) > 0
+        elif trial == 3:
+            assert int(report["audited_shipments"][0]["dim_weight_lbs"]) == 1
+            assert int(report["audited_shipments"][1]["dim_weight_lbs"]) == 2
+
+        audited_ships = report["audited_shipments"]
+        by_carrier = report["by_carrier"]
+        by_category = report["by_issue_category"]
+        tickets = report["carrier_claim_tickets"]
+        actions = report["packaging_rate_actions"]
+
+        assert int(report["shipment_count"]) == len(audited_ships) == len(ship_rows)
+        assert int(report["carrier_count"]) == len(by_carrier) >= 1
+        assert tuple(by_category.keys()) == SHIPPING_ISSUE_CATEGORIES
+
+        # 2) Exact 0c shipping conservation & global non-double-counting bound.
+        assert report["shipping_conservation_verified"] is True
+        assert int(report["shipping_conservation_residual_cents"]) == 0
+
+        tot_billed_c = int(report["total_billed_cents"])
+        tot_refund_c = int(report["total_claimable_refund_cents"])
+        tot_opt_c = int(report["total_optimization_savings_cents"])
+        tot_recov_c = int(report["total_recoverable_cents"])
+        tot_net_opt_c = int(report["net_optimized_spend_cents"])
+
+        assert tot_recov_c == tot_refund_c + tot_opt_c
+        assert tot_net_opt_c == tot_billed_c - tot_recov_c
+        assert 0 <= tot_refund_c <= tot_billed_c
+        assert 0 <= tot_opt_c <= tot_billed_c - tot_refund_c
+        assert tot_refund_c + tot_opt_c <= tot_billed_c
+        assert 0 <= tot_net_opt_c <= tot_billed_c
+        assert 0.0 <= float(report["effective_recovery_pct"]) <= 100.0
+        assert math.isfinite(float(report["effective_recovery_pct"]))
+
+        # 3) Per-shipment exact rational DIM ceiling & strict non-double-counting upper bound.
+        sum_billed = sum_refund = sum_opt = sum_recov = 0
+        sum_dim_traps = sum_dim_penalty = sum_optimal = 0
+
+        for raw_row, ship in zip(ship_rows, audited_ships, strict=True):
+            carrier = str(ship["carrier"])
+            seen_carriers.add(carrier)
+            seen_categories.add(str(ship["primary_issue"]))
+
+            # Independent exact rational DIM-weight ceiling verification
+            l_dec = Decimal(str(raw_row["length_in"]))
+            w_dec = Decimal(str(raw_row["width_in"]))
+            h_dec = Decimal(str(raw_row["height_in"]))
+            if l_dec == 0 or w_dec == 0 or h_dec == 0:
+                zero_dim_shipments += 1
+                expected_dim_wt = 0
+            else:
+                frac = Fraction(l_dec * w_dec * h_dec) / Fraction(dim_divisor)
+                expected_dim_wt = (frac.numerator + frac.denominator - 1) // frac.denominator
+
+            actual_dec = Decimal(str(raw_row["actual_weight_lbs"]))
+            expected_actual_ceil = (
+                0 if actual_dec <= 0 else int(actual_dec.to_integral_value(rounding=ROUND_CEILING))
+            )
+            expected_billable = max(expected_actual_ceil, expected_dim_wt)
+            expected_penalty = max(0, expected_dim_wt - expected_actual_ceil)
+
+            assert int(ship["dim_weight_lbs"]) == expected_dim_wt
+            assert int(ship["actual_weight_ceil_lbs"]) == expected_actual_ceil
+            assert int(ship["billable_weight_lbs"]) == expected_billable
+            assert int(ship["dim_penalty_lbs"]) == expected_penalty
+            assert bool(ship["dim_trapped"]) is (expected_penalty > 0)
+
+            s_billed_c = int(ship["billed_cents"])
+            s_refund_c = int(ship["claimable_refund_cents"])
+            s_opt_c = int(ship["optimization_savings_cents"])
+            s_recov_c = int(ship["recoverable_cents"])
+            s_net_after_c = int(ship["net_after_refund_cents"])
+
+            # Strict per-shipment non-double-counting upper bound
+            assert 0 <= s_refund_c <= s_billed_c
+            assert 0 <= s_opt_c <= s_billed_c - s_refund_c
+            assert s_recov_c == s_refund_c + s_opt_c
+            assert s_refund_c + s_opt_c <= s_billed_c
+            assert s_net_after_c == s_billed_c - s_refund_c
+
+            if s_billed_c == 0:
+                zero_billed_shipments += 1
+                assert s_refund_c == 0 and s_opt_c == 0 and s_recov_c == 0
+            if int(ship["disputed_surcharge_cents"]) > s_billed_c and s_billed_c > 0:
+                surcharge_capped_shipments += 1
+            if (
+                bool(ship["is_duplicate_charge"])
+                and bool(ship["is_guaranteed_service"])
+                and ship["rightsized_cost_cents"] is not None
+                and ship["optimal_alt_cost_cents"] is not None
+            ):
+                dup_all_overlap_shipments += 1
+                assert s_refund_c == s_billed_c and s_opt_c == 0
+            elif (
+                bool(ship["is_guaranteed_service"])
+                and float(ship["delivered_late_minutes"]) > 0
+                and bool(ship["dim_trapped"])
+                and ship["rightsized_cost_cents"] is not None
+                and ship["optimal_alt_cost_cents"] is not None
+                and s_billed_c > 0
+            ):
+                gsr_dim_rate_overlap_shipments += 1
+                assert s_refund_c == s_billed_c and s_opt_c == 0
+            elif (
+                int(ship["disputed_surcharge_cents"]) > 0
+                and s_net_after_c > 0
+                and int(ship["dim_savings_cents"]) > 0
+                and int(ship["rate_savings_cents"]) > 0
+            ):
+                surcharge_dim_rate_overlap_shipments += 1
+                assert s_opt_c == min(
+                    s_net_after_c,
+                    max(int(ship["dim_savings_cents"]), int(ship["rate_savings_cents"])),
+                )
+            elif (
+                s_refund_c == 0
+                and int(ship["dim_savings_cents"]) > 0
+                and int(ship["rate_savings_cents"]) > 0
+            ):
+                dim_rate_overlap_shipments += 1
+                assert s_opt_c == max(
+                    int(ship["dim_savings_cents"]), int(ship["rate_savings_cents"])
+                )
+
+            sum_billed += s_billed_c
+            sum_refund += s_refund_c
+            sum_opt += s_opt_c
+            sum_recov += s_recov_c
+            if ship["dim_trapped"]:
+                sum_dim_traps += 1
+                sum_dim_penalty += expected_penalty
+            if ship["primary_issue"] == "OPTIMAL":
+                sum_optimal += 1
+
+        assert sum_billed == tot_billed_c
+        assert sum_refund == tot_refund_c
+        assert sum_opt == tot_opt_c
+        assert sum_recov == tot_recov_c
+        assert sum_dim_traps == int(report["dim_trapped_count"])
+        assert sum_dim_penalty == int(report["total_dim_penalty_lbs"])
+        assert sum_optimal == int(report["optimal_shipment_count"])
+
+        # Exact by_carrier conservation & deterministic sort
+        assert sum(int(c["shipment_count"]) for c in by_carrier) == len(audited_ships)
+        assert sum(int(c["billed_cents"]) for c in by_carrier) == tot_billed_c
+        assert sum(int(c["claimable_refund_cents"]) for c in by_carrier) == tot_refund_c
+        assert sum(int(c["optimization_savings_cents"]) for c in by_carrier) == tot_opt_c
+        assert sum(int(c["recoverable_cents"]) for c in by_carrier) == tot_recov_c
+        assert sum(int(c["dim_trapped_count"]) for c in by_carrier) == int(
+            report["dim_trapped_count"]
+        )
+        assert sum(int(c["claim_ticket_count"]) for c in by_carrier) == len(tickets)
+        assert sum(int(c["optimization_action_count"]) for c in by_carrier) == len(actions)
+        assert sum(int(c["optimal_count"]) for c in by_carrier) == sum_optimal
+
+        prev_carrier_key: tuple[int, int, str] | None = None
+        for c in by_carrier:
+            assert int(c["recoverable_cents"]) == (
+                int(c["claimable_refund_cents"]) + int(c["optimization_savings_cents"])
+            )
+            assert int(c["recoverable_cents"]) <= int(c["billed_cents"])
+            cur_c_key = (-int(c["recoverable_cents"]), -int(c["billed_cents"]), str(c["carrier"]))
+            if prev_carrier_key is not None:
+                assert cur_c_key >= prev_carrier_key
+            prev_carrier_key = cur_c_key
+
+        # Exact by_issue_category, ticket & action queue conservation
+        assert sum(int(v["count"]) for v in by_category.values()) == len(audited_ships)
+        assert sum(int(v["billed_cents"]) for v in by_category.values()) == tot_billed_c
+        assert sum(int(v["claimable_refund_cents"]) for v in by_category.values()) == tot_refund_c
+        assert sum(int(v["optimization_savings_cents"]) for v in by_category.values()) == tot_opt_c
+        assert sum(int(v["recoverable_cents"]) for v in by_category.values()) == tot_recov_c
+
+        assert sum(int(t["claimable_refund_cents"]) for t in tickets) == tot_refund_c
+        assert sum(int(a["optimization_savings_cents"]) for a in actions) == tot_opt_c
+        for rank, ticket in enumerate(tickets, start=1):
+            assert int(ticket["priority"]) == rank
+        for rank, action in enumerate(actions, start=1):
+            assert int(action["priority"]) == rank
+
+        # 4) DIM Divisor Monotonicity (sampled every 5th trial, 28/28 samples):
+        #    increasing dim_divisor from 139 -> 166 monotonically decreases or preserves
+        #    dim_weight_lbs and billable_weight_lbs for EVERY shipment!
+        if trial % 5 == 0:
+            assert dim_divisor == 139
+            dim_monotonicity_samples += 1
+            payload_166 = copy.deepcopy(payload)
+            payload_166_snap = copy.deepcopy(payload_166)
+
+            rep_166 = audit_shipping_invoices(
+                payload_166,
+                dim_divisor=166,
+                shop=f"Shipping Shop #{trial}",
+            )
+            assert payload_166 == payload_166_snap
+            assert rep_166["shipping_conservation_verified"] is True
+            assert int(rep_166["shipping_conservation_residual_cents"]) == 0
+            assert int(rep_166["dim_divisor"]) == 166
+            assert int(rep_166["total_billed_cents"]) == tot_billed_c
+            assert int(rep_166["total_claimable_refund_cents"]) == tot_refund_c
+            assert int(rep_166["dim_trapped_count"]) <= int(report["dim_trapped_count"])
+            assert int(rep_166["total_dim_penalty_lbs"]) <= int(report["total_dim_penalty_lbs"])
+
+            saw_dim_drop = False
+            saw_billable_drop = False
+            for s139, s166 in zip(audited_ships, rep_166["audited_shipments"], strict=True):
+                assert int(s166["dim_weight_lbs"]) <= int(s139["dim_weight_lbs"])
+                assert int(s166["billable_weight_lbs"]) <= int(s139["billable_weight_lbs"])
+                assert int(s166["dim_penalty_lbs"]) <= int(s139["dim_penalty_lbs"])
+                assert int(s166["actual_weight_ceil_lbs"]) == int(s139["actual_weight_ceil_lbs"])
+                assert int(s166["claimable_refund_cents"]) == int(s139["claimable_refund_cents"])
+                assert int(s166["dim_savings_cents"]) <= int(s139["dim_savings_cents"])
+                assert (
+                    int(s166["claimable_refund_cents"]) + int(s166["optimization_savings_cents"])
+                    <= int(s166["billed_cents"])
+                )
+                if int(s166["dim_weight_lbs"]) < int(s139["dim_weight_lbs"]):
+                    saw_dim_drop = True
+                if int(s166["billable_weight_lbs"]) < int(s139["billable_weight_lbs"]):
+                    saw_billable_drop = True
+            if saw_dim_drop:
+                strict_dim_weight_drops += 1
+            if saw_billable_drop:
+                strict_billable_weight_drops += 1
+
+    assert seen_carriers == set(SUPPORTED_CARRIERS)
+    assert seen_categories == set(SHIPPING_ISSUE_CATEGORIES)
+    assert {"RECOVERY_ALERT", "OPTIMIZATION_AVAILABLE", "OPTIMAL"} <= seen_statuses
+    assert wrapper_dict_trials == 70
+    assert list_mode_trials == 70
+    assert invoices_key_trials >= 30
+    assert cents_input_trials >= 10
+    assert zero_dim_shipments >= 50
+    assert zero_billed_shipments >= 1
+    assert surcharge_capped_shipments >= 30
+    assert gsr_dim_rate_overlap_shipments >= 100
+    assert surcharge_dim_rate_overlap_shipments >= 25
+    assert dup_all_overlap_shipments >= 100
+    assert dim_rate_overlap_shipments >= 100
+    assert dim_monotonicity_samples == 28
+    assert strict_dim_weight_drops == 28
+    assert strict_billable_weight_drops == 28
+

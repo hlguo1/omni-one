@@ -1,13 +1,15 @@
-# CLI Reference (Omni-One v3.5)
+# CLI Reference (Omni-One v3.6)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture documented in [`ARCHITECTURE.md`](../ARCHITECTURE.md) and [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)–[ADR-0016](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (**32 deterministic engine workloads**), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0016`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture documented in [`ARCHITECTURE.md`](../ARCHITECTURE.md) and [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)–[ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (**34 deterministic engine workloads**), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0017`).
 
-## Core Daily Adoption Commands (v3.5)
+## Core Daily Adoption Commands (v3.6)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
+| `omni-one payroll --demo [--file PATH] [--period 2026-11] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Employer Payroll Burden, Marginal Commissions & Labor Efficiency Ratio (`LER`) Engine (`payroll-1.0`)** ([ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)): exact integer-cent YTD wage-cap FICA SS (`$168.6k`) & FUTA (`$7.0k`), marginal commission refund clawbacks, `LER`, and balanced CPA accrual journal; demo (`seed=42`, `2026-11`, `6` employees / `5.5` FTE): Base `$29,900.00` + Overtime `$1,152.00` + Net Commissions `$5,500.00` (`$440.00` saved via refund clawbacks) = Gross **`$36,552.00`** + Employer Burden **`$5,991.86`** (`16.39%` effective) = **Fully Loaded Total `$42,543.86`**, `Payroll % of Revenue 28.75%` (`LABOR_RATIO_ALERT`), **`LER = 9.33`**, Rev/FTE `$26,909.09`, balanced accrual journal Debits == Credits == **`$42,543.86`** (`payroll_conservation_verified=True`, `journal_balanced=True`, `0c` drift), verbatim `[payroll:row]` citations |
+| `omni-one shipping-audit --demo [--file PATH] [--dim-divisor 139] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Parcel Shipping Carrier DIM-Weight & GSR Invoice Auditor (`shipping-1.0`)** ([ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)): exact integer-cent GSR late-delivery claims, duplicate billing, residential/DAS surcharge disputes, exact `ROUND_CEILING` DIM-weight air traps & non-overlapping rate-shop optimization; demo (`seed=42`, `16` shipments across `UPS`, `FedEx`, `USPS`, `DHL`): Total Billed **`$537.00`** → Claimable Carrier Refunds **`$149.60`** (`5` claim tickets: `2` GSR late `$102.70`, `1` duplicate `$18.75`, `2` surcharge disputes `$28.15`) + Recurring Optimization Savings **`$55.50`** (`3` DIM traps `$42.00` / `+33 lb` billed air + `2` rate-shop switches `$13.50`) = **Total Recoverable `$205.10` (`38.19%`)**, `shipping_conservation_verified=True` (`0c` drift, `recoverable <= billed`), verbatim `[ship:row]` citations |
 | `omni-one budget-variance --demo [--file PATH] [--material-threshold 5.0] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **FP&A Operating Budget-vs-Actuals, Price/Volume Variance & Rolling Full-Year Reforecast (`budget-1.0`)** ([ADR-0016](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)): exact integer-cent BvA variance (`FAVORABLE`/`UNFAVORABLE`/`ON_BUDGET`), exact 2-factor SKU Price/Volume decomposition (`volume_variance + price_variance == total_variance`), rolling Full-Year Reforecast (`YTD Actual + Remaining Budget`), and ranked material drivers; demo (`seed=42`, FY2026 `2026-YTD-Q3`, 9 completed months): **YTD Revenue Budget `$1,200,000.00` vs Actual `$1,264,850.00`** (`+$64,850.00` `+5.40%` `FAVORABLE` = **Volume `+$123,000.00`** + **Price `-$58,150.00`**, `0c` drift), **YTD Net Income Budget `$116,280.00` vs Actual `$100,859.60`** (`-$15,420.40` / `-13.26%`, `BUDGET_OVERRUN_ALERT`, `6` material drivers led by Paid Marketing `-$44,460` & COGS `-$36,000`), **FY Budget NI `$170,392.00` → FY Reforecast NI `$154,971.60`** (`$100,859.60 + $54,112.00`), 3-way conservation verified (`variance_conservation_verified=True`, `pv_conservation_verified=True`, `reforecast_conservation_verified=True`), verbatim `[bva:row]` / `[pv:row]` citations |
 | `omni-one suppliers --demo [--file PATH] [--creep-alert-bps 300] [--otif-floor 90.0] [--defect-ceiling 2.0] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Supplier OTIF Scorecard & Unit Cost-Creep Auditor (`supplier-1.0`)** ([ADR-0016](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)): exact integer-cent PO receipt auditing & strictly conserved 100-point weighted vendor scorecard (`35` OTIF + `20` Fill Rate + `25` Quality + `20` Cost Discipline = `100` max); demo (`seed=42`, `14` POs across `4` suppliers, `SUPPLY_RISK_ALERT`): **Portfolio OTIF `78.57%`** (`11/14`), **Fill Rate `89.30%`**, **Defect Rate `1.70%`**, **Contract `$47,882.00` → Actual `$49,038.50` → Overcharge `$1,156.50` (`+242bps`) + Defect Loss `$988.90` = Total Recoverable `$2,145.40`**, grades `SUP-PACIFIC-TEXTILES` `100` (`A` `PREFERRED_PARTNER`), `SUP-NOVA-ROAST` `83` (`B` `AUDIT_QUALITY`), `SUP-APEX-CERAMICS` `82` (`B` `NEGOTIATE_REBATE`, `+856bps` creep), `SUP-VALLEY-PACK` `57` (`F` `DUAL_SOURCE_URGENT`, `0.0%` OTIF), `creep_conservation_verified=True` (`0c` drift) & `score_conservation_verified=True`, verbatim `[po:row]` citations |
 | `omni-one ar-aging --demo [--file PATH] [--as-of 2026-11-15] [--credit-sales 48000] [--period-days 30] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **B2B Wholesale AR Aging & ASC 326 CECL Credit Shield (`ar_aging-1.0`)** ([ADR-0015](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md)): exact integer-cent 5-bucket AR aging (`CURRENT`..`DAYS_OVER_90`), monotonic ASC 326 CECL reserve matrix (`0.5% / 2.0% / 8.0% / 25.0% / 65.0%`), DSO (`32.4d`), `2/10 NET 30` implied APR (`36.73%`), hard credit-shield holds (`CREDIT_HOLD` / `OVER_LIMIT` / `PAST_DUE_STOP`), and prioritized collections queue; demo (`seed=42`, `2026-11-15`, `6` wholesale accounts / `10` open invoices): Total Open AR **`$51,800.00`** (`$29,350.00` current + `$22,450.00` past due `43.34%`), CECL Allowance **`$4,852.75`** (`9.37%`) → Net Realizable AR **`$46,947.25`**, `3` blocked accounts (`ACC-METRO` @ 108d, `ACC-HARBOR` @ 115%, `ACC-SUMMIT` @ 75d), `5` prioritized collections actions, `ar_conservation_verified=True` & `allowance_conservation_verified=True` (`0c` drift), verbatim `[ar:row]` citations |
@@ -46,6 +48,42 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) 
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## Employer Payroll Burden, Marginal Commissions & LER (`omni-one payroll`)
+
+Audit fully loaded employer payroll cost in exact integer-cent `Decimal` arithmetic (`payroll-1.0`), capping employer **FICA Social Security (`$168,600`)** and **FUTA (`$7,000`)** against employee YTD wages, calculating tiered marginal commissions with refund clawbacks, splitting Direct vs. Indirect labor for **Labor Efficiency Ratio (`LER`)**, and emitting a strictly balanced 5-line CPA accrual journal (`payroll_conservation_verified=True`, `journal_balanced=True`, `0c` drift) preserving verbatim `[payroll:row]` citations:
+
+```bash
+# 1. Run built-in 6-employee (5.5 FTE) 2026-11 payroll burden & LER demo (seed=42, LABOR_RATIO_ALERT)
+#    (Base $29,900.00 + OT $1,152.00 + Net Comm $5,500.00 [$440.00 clawback saved] = Gross $36,552.00)
+#    (Employer Burden $5,991.86 [16.39% eff., FICA SS $168.6k & FUTA $7k caps] -> Loaded $42,543.86)
+#    (Payroll % Rev 28.75% | LER 9.33 | Rev/FTE $26,909.09 | Balanced Accrual GL Debits == Credits == $42,543.86 · 0c)
+omni-one payroll --demo
+
+# 2. Emit Markdown or JSON report for CPA payroll accrual close
+omni-one payroll --demo --markdown
+omni-one payroll --demo --json
+```
+
+See [ADR-0017: Employer Payroll Burden (LER) & Parcel Shipping Carrier DIM-Weight / GSR Auditor Architecture](./adr/0017-payroll-burden-and-shipping-dim-auditor.md).
+
+## Parcel Shipping Carrier DIM-Weight & GSR Auditor (`omni-one shipping-audit`)
+
+Audit multi-carrier parcel invoices (`UPS`, `FedEx`, `USPS`, `DHL`) in exact integer-cent `Decimal` arithmetic (`shipping-1.0`) to file Guaranteed Service Refund (`GSR`) late-delivery claims, recover duplicate tracking charges and invalid residential/DAS surcharges, catch exact `ROUND_CEILING` DIM-weight air traps, and size non-overlapping rate-shop savings (`shipping_conservation_verified=True`, `0c` drift, `recoverable <= billed`) preserving verbatim `[ship:row]` citations:
+
+```bash
+# 1. Run built-in 16-shipment (UPS/FedEx/USPS/DHL) shipping carrier audit demo (seed=42, RECOVERY_ALERT)
+#    (Total Billed $537.00 -> Claimable Refunds $149.60 [5 tickets: 2 GSR $102.70, 1 dup $18.75, 2 surcharges $28.15])
+#    (+ Recurring Optimization Savings $55.50 [3 DIM traps $42.00 / +33 lb billed air + 2 rate-shop switches $13.50])
+#    (= Total Recoverable $205.10 [38.19%] | shipping_conservation_verified=True · 0c drift · recoverable <= billed)
+omni-one shipping-audit --demo
+
+# 2. Customize DIM divisor or emit Markdown / JSON claim tickets
+omni-one shipping-audit --demo --dim-divisor 139 --markdown
+omni-one shipping-audit --demo --json
+```
+
+See [ADR-0017: Employer Payroll Burden (LER) & Parcel Shipping Carrier DIM-Weight / GSR Auditor Architecture](./adr/0017-payroll-burden-and-shipping-dim-auditor.md).
 
 ## FP&A Budget-vs-Actuals & Price/Volume Variance Engine (`omni-one budget-variance`)
 
@@ -386,7 +424,7 @@ See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-
 
 ## Shell Completions, Quad-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-Omni-One v3.5 runs on the **Quad-Facade Modular Architecture** (mapped end-to-end in [`ARCHITECTURE.md`](../ARCHITECTURE.md)) across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)), v3.1 recurring-revenue & 51-jurisdiction nexus sidecars ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)), v3.2 multi-processor payout reconciliation & Visa VAMP / Mastercard ECP chargeback shield ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)), v3.3 GAAP 3-statement exact-cent tie-out & multi-warehouse inventory rebalancing ([ADR-0014](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)), v3.4 B2B wholesale AR aging (ASC 326 CECL) & promo discount-stacking margin auditing ([ADR-0015](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md)), and v3.5 FP&A operating budget-vs-actuals / Price-Volume variance & supplier OTIF / cost-creep scorecards ([ADR-0016](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
+Omni-One v3.6 runs on the **Quad-Facade Modular Architecture** (mapped end-to-end in [`ARCHITECTURE.md`](../ARCHITECTURE.md)) across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)), v3.1 recurring-revenue & 51-jurisdiction nexus sidecars ([ADR-0012](./adr/0012-recurring-revenue-and-economic-nexus.md)), v3.2 multi-processor payout reconciliation & Visa VAMP / Mastercard ECP chargeback shield ([ADR-0013](./adr/0013-payout-reconciliation-and-chargeback-shield.md)), v3.3 GAAP 3-statement exact-cent tie-out & multi-warehouse inventory rebalancing ([ADR-0014](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)), v3.4 B2B wholesale AR aging (ASC 326 CECL) & promo discount-stacking margin auditing ([ADR-0015](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md)), v3.5 FP&A operating budget-vs-actuals / Price-Volume variance & supplier OTIF / cost-creep scorecards ([ADR-0016](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)), and v3.6 employer payroll burden (YTD wage caps, LER & balanced accrual journal) & parcel shipping carrier DIM-weight / GSR auditing ([ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -464,14 +502,14 @@ omni-one fx --demo --base EUR --components gmv=EUR,fees=EUR,shipping=GBP,cogs=CN
 omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 ```
 
-## MCP Server & IDE Wiring (`omni-one mcp ...` — 50 MCP Tools Milestone)
+## MCP Server & IDE Wiring (`omni-one mcp ...` — MCP v3.6)
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **50 tools** incl. `budget_variance`, `suppliers`, `ar_aging`, `promo_audit`, `statements`, `rebalance`, `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **29 resource URIs** — 27 concrete incl. `omni://shop/budget-variance`, `omni://shop/suppliers`, `omni://shop/ar-aging`, `omni://shop/promo-audit`, `omni://shop/statements`, `omni://shop/rebalance`, `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **52 tools** incl. `payroll`, `shipping_audit`, `budget_variance`, `suppliers`, `ar_aging`, `promo_audit`, `statements`, `rebalance`, `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **31 resource URIs** — 29 concrete incl. `omni://shop/payroll`, `omni://shop/shipping-audit`, `omni://shop/budget-variance`, `omni://shop/suppliers`, `omni://shop/ar-aging`, `omni://shop/promo-audit`, `omni://shop/statements`, `omni://shop/rebalance`, `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.5 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.5.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.6 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.6.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -486,9 +524,9 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one operations` | Full methodology loop: briefing → ontology → workshop → AIP → governance audit |
 | `omni-one export --demo --out briefing.csv` | Export briefing KPIs + actions to CSV |
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
-| `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/#cfoStudio`, GAAP 3-Statement Lender Pack Studio at `/accountant/#statementsStudio`, Showcase Edition 3.5 at `/showcase/`) |
+| `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/#cfoStudio`, GAAP 3-Statement Lender Pack Studio at `/accountant/#statementsStudio`, Showcase Edition 3.6 with 4 Live Studios `#runway-studio`/`#poas-studio`/`#nexus-studio`/`#vcp-studio` at `/showcase/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible **32-engine** offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible **34-engine** offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make verify|demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (`make verify` runs the complete offline OSS gate: strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + **3,284+ algebraic property proofs** + TS SDK v3.5 checks (`260/260`) + docs link check + zero `DeprecationWarning`s).
+`make verify|demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (`make verify` runs the complete offline OSS gate: strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + **3,564+ algebraic property proofs** + TS SDK v3.6 checks (`282/282`) + docs link check + zero `DeprecationWarning`s).
