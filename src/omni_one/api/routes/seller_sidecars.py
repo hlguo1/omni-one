@@ -2745,6 +2745,214 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/budget-variance",
+        tags=["Seller OS"],
+        summary="FP&A BUDGET-VS-ACTUALS & PRICE/VOLUME ENGINE: exact integer-cent BvA, SKU PV variance & FY reforecast ($0)",
+    )
+    async def seller_budget_variance(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze operating Budget-vs-Actuals, SKU Price/Volume variance & FY reforecast with 3-way 0c conservation."""
+        from omni_one.packs.budget_variance import (
+            analyze_budget_variance,
+            make_demo_budget_plan,
+            render_budget_markdown,
+            render_budget_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported budget-variance format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        explicit_shop = str(payload["shop"]) if payload.get("shop") is not None else None
+        material_threshold_pct = (
+            payload["material_threshold_pct"]
+            if payload.get("material_threshold_pct") is not None
+            else 5.0
+        )
+
+        lines_data: list[dict[str, Any]] | None = None
+        if "lines" in payload and payload["lines"] is not None:
+            raw_lines = payload["lines"]
+            if not isinstance(raw_lines, list) or not all(isinstance(it, dict) for it in raw_lines):
+                raise HTTPException(
+                    status_code=400, detail="lines must be a list of P&L budget line dicts"
+                )
+            lines_data = raw_lines
+
+        sku_pv_data: list[dict[str, Any]] | None = None
+        if "sku_pv" in payload and payload["sku_pv"] is not None:
+            raw_sku_pv = payload["sku_pv"]
+            if not isinstance(raw_sku_pv, list) or not all(
+                isinstance(it, dict) for it in raw_sku_pv
+            ):
+                raise HTTPException(
+                    status_code=400, detail="sku_pv must be a list of SKU price/volume dicts"
+                )
+            sku_pv_data = raw_sku_pv
+
+        plan_dict: dict[str, Any]
+        shop_arg: str | None
+        if "plan_data" in payload and payload["plan_data"] is not None:
+            raw_pd = payload["plan_data"]
+            if not isinstance(raw_pd, dict):
+                raise HTTPException(status_code=400, detail="plan_data must be a JSON object")
+            plan_dict = dict(raw_pd)
+            if lines_data is not None and "lines" not in plan_dict:
+                plan_dict["lines"] = lines_data
+            if sku_pv_data is not None and "sku_pv" not in plan_dict:
+                plan_dict["sku_pv"] = sku_pv_data
+            shop_arg = explicit_shop
+        elif lines_data is not None or sku_pv_data is not None:
+            plan_dict = {}
+            for meta_key in ("shop", "fiscal_year", "period_label", "completed_months"):
+                if meta_key in payload and payload[meta_key] is not None:
+                    plan_dict[meta_key] = payload[meta_key]
+            if lines_data is not None:
+                plan_dict["lines"] = lines_data
+            if sku_pv_data is not None:
+                plan_dict["sku_pv"] = sku_pv_data
+            shop_arg = explicit_shop
+        elif payload.get("demo", True):
+            plan_dict = make_demo_budget_plan(seed=seed, shop=shop)
+            shop_arg = shop
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide plan_data, lines/sku_pv, or set demo=true."
+            )
+
+        try:
+            res = analyze_budget_variance(
+                plan_dict,
+                material_threshold_pct=material_threshold_pct,
+                shop=shop_arg,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_budget_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_budget_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/suppliers",
+        tags=["Seller OS"],
+        summary="SUPPLIER OTIF SCORECARD & COST-CREEP AUDITOR: 100-pt weighted SLA scorecard, unit cost-creep & remediation ($0)",
+    )
+    async def seller_suppliers(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit supplier OTIF, fill rate, defects & unit cost creep with 100-pt scorecard and 0c conservation."""
+        from omni_one.packs.supplier_scorecard import (
+            audit_supplier_scorecards,
+            make_demo_supplier_pos,
+            render_supplier_markdown,
+            render_supplier_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported suppliers format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        creep_alert_bps = (
+            payload["creep_alert_bps"] if payload.get("creep_alert_bps") is not None else 300
+        )
+        otif_floor_pct = (
+            payload["otif_floor_pct"] if payload.get("otif_floor_pct") is not None else 90.0
+        )
+        defect_ceiling_pct = (
+            payload["defect_ceiling_pct"] if payload.get("defect_ceiling_pct") is not None else 2.0
+        )
+
+        pos_data: list[dict[str, Any]] | dict[str, Any]
+        if "pos" in payload and payload["pos"] is not None:
+            raw_pos = payload["pos"]
+            if isinstance(raw_pos, list):
+                if not all(isinstance(it, dict) for it in raw_pos):
+                    raise HTTPException(status_code=400, detail="pos must be a list of PO dicts")
+                pos_data = raw_pos
+            elif isinstance(raw_pos, dict):
+                pos_data = raw_pos
+            else:
+                raise HTTPException(
+                    status_code=400, detail="pos must be a list of PO dicts or a JSON object"
+                )
+        elif "purchase_orders" in payload and payload["purchase_orders"] is not None:
+            raw_po_list = payload["purchase_orders"]
+            if isinstance(raw_po_list, list):
+                if not all(isinstance(it, dict) for it in raw_po_list):
+                    raise HTTPException(
+                        status_code=400, detail="purchase_orders must be a list of PO dicts"
+                    )
+                pos_data = raw_po_list
+            elif isinstance(raw_po_list, dict):
+                pos_data = raw_po_list
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="purchase_orders must be a list of PO dicts or a JSON object",
+                )
+        elif payload.get("demo", True):
+            pos_data = make_demo_supplier_pos(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide pos, purchase_orders, or set demo=true."
+            )
+
+        try:
+            res = audit_supplier_scorecards(
+                pos_data,
+                creep_alert_bps=creep_alert_bps,
+                otif_floor_pct=otif_floor_pct,
+                defect_ceiling_pct=defect_ceiling_pct,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_supplier_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_supplier_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],

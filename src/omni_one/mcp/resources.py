@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.4 (25 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.5 (27 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -156,6 +156,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/promo-audit",
         "name": "Promo, Coupon & Discount-Stacking Margin Audit",
         "description": "Deterministic 19-order Q4 DTC promo and discount-stacking margin-erosion audit with exact rational Hamilton Largest-Remainder apportionment, leaked VIP code detection, and 0c conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/budget-variance",
+        "name": "FP&A Operating Budget-vs-Actuals & Price/Volume Variance",
+        "description": "Deterministic FY 2026 YTD Q3 operating budget-vs-actuals, 4-SKU price/volume variance decomposition, full-year reforecast bridge, and ranked CFO variance drivers with 3-way 0c conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/suppliers",
+        "name": "Supplier OTIF Scorecard & Unit Cost-Creep Audit",
+        "description": "Deterministic 14-PO, 4-supplier 100-point weighted OTIF/fill-rate/quality/cost-discipline scorecard, unit cost-creep exposure, and prioritized procurement remediation queue with 0c conservation.",
         "mimeType": "application/json",
     },
     {
@@ -716,6 +728,46 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(promo_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/budget-variance":
+        from omni_one.packs.budget_variance import (
+            analyze_budget_variance,
+            make_demo_budget_plan,
+        )
+
+        budget_report = analyze_budget_variance(
+            make_demo_budget_plan(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(budget_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/suppliers":
+        from omni_one.packs.supplier_scorecard import (
+            audit_supplier_scorecards,
+            make_demo_supplier_pos,
+        )
+
+        suppliers_report = audit_supplier_scorecards(
+            make_demo_supplier_pos(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(suppliers_report, indent=2, default=str),
                 }
             ]
         }

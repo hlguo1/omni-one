@@ -43,9 +43,19 @@ def test_flagship_showcase_and_assets_served():
     assert "./assets/docs-data.js" in showcase.text
     assert "./assets/showcase.js" in showcase.text
 
-    # Zero decorative .jpg/.jpeg pictures in the pure-engineering showcase
+    # Zero decorative .jpg/.jpeg pictures and zero external CDN <script>/<link> tags
+    import re
+
     assert ".jpg" not in showcase.text.lower()
     assert ".jpeg" not in showcase.text.lower()
+    assert (
+        re.search(
+            r"<(?:script|link)\b[^>]+(?:src|href)=[\"']https?://",
+            showcase.text,
+            re.IGNORECASE,
+        )
+        is None
+    )
     for removed in (
         "/assets/hero-vault.jpg",
         "/assets/merkle-craft.jpg",
@@ -55,7 +65,7 @@ def test_flagship_showcase_and_assets_served():
 
     # Key pure-product interactive artifacts and specifications are rendered
     for marker in (
-        "Edition 3.4",
+        "Edition 3.5",
         "Live Close Workbench",
         "inputs_root",
         "evidence_root",
@@ -64,10 +74,11 @@ def test_flagship_showcase_and_assets_served():
         "0 Ruff · 0 Mypy",
         "0 DeprecationWarnings",
         "4-Layer Engineering Contract",
-        "Handbook · 21 Chapters",
-        "48 Tools · 27 URIs · 4 Prompts",
-        "All (48)",
-        "Sidecars (25)",
+        "Handbook · 22 Chapters",
+        "50 Tools · 29 URIs · 4 Prompts",
+        "All (50)",
+        "Sidecars (27)",
+        "50 MCP Tools Milestone",
         "omni://shop/ledger",
         "omni://shop/audit-manifest",
         "omni://shop/sentinel",
@@ -89,6 +100,8 @@ def test_flagship_showcase_and_assets_served():
         "omni://shop/rebalance",
         "omni://shop/ar-aging",
         "omni://shop/promo-audit",
+        "omni://shop/budget-variance",
+        "omni://shop/suppliers",
         "05 · ledger",
         "06 · diff",
         "07 · audit-packet",
@@ -113,6 +126,8 @@ def test_flagship_showcase_and_assets_served():
         "26 · rebalance",
         "27 · ar-aging",
         "28 · promo-audit",
+        "29 · budget-variance",
+        "30 · suppliers",
         "runway-studio",
         "runwaySvg",
         "runwayOpeningSlider",
@@ -124,6 +139,11 @@ def test_flagship_showcase_and_assets_served():
         "poas-spend",
         "poas-rev",
         "data-poas-preset",
+        "nexus-studio",
+        "nexus-svg",
+        "data-nexus-scale",
+        "data-nexus-reg",
+        "$14,791.68",
         "8-Channel Fee Auditor",
         "Browser CFO Studio",
         "#cfoStudio",
@@ -138,20 +158,21 @@ def test_flagship_showcase_and_assets_served():
         "ADR-0013",
         "ADR-0014",
         "ADR-0015",
+        "ADR-0016",
         "ARCHITECTURE.md",
         "Quad-Facade",
-        "30-Engine Benchmarks",
-        "31 Pure Sidecars",
-        "3,004+ Property Proofs",
+        "32-Engine Benchmarks",
+        "33 Pure Sidecars",
+        "3,284+ Property Proofs",
         "ALL 7/7 Core Wiki Handbooks",
         "12-currency FX",
         "13-file Audit Packet",
         "@omni-one/sdk-ts",
-        "238/238",
-        "35 endpoints",
+        "260/260",
+        "37 endpoints",
         "6.0ms",
         "6.6ms",
-        "3,400+",
+        "3,600+",
     ):
         assert marker in showcase.text, marker
 
@@ -186,6 +207,7 @@ def test_flagship_showcase_and_assets_served():
         "Doc 19",
         "Doc 20",
         "Doc 21",
+        "Doc 22",
         "Audit Packets & Multi-Currency FX",
         "Margin Sentinel & Zero-Network Digests",
         "Fee Schedule Auditor, Portfolio Consolidation & Shell Completions",
@@ -197,6 +219,7 @@ def test_flagship_showcase_and_assets_served():
         "19 · Multi-Processor Payout Reconciliation & Visa/Mastercard Chargeback Shield",
         "20 · GAAP 3-Statement Financial Package & Multi-Warehouse Rebalancing",
         "21 · B2B Wholesale AR Aging (CECL) & Promo Discount-Stacking Auditor",
+        "22 · FP&A Budget-vs-Actuals, Supplier OTIF Scorecards & 50-Tool MCP Milestone",
         "audit_packet",
         "fx_normalize",
         "margin_sentinel",
@@ -219,6 +242,8 @@ def test_flagship_showcase_and_assets_served():
         "rebalance",
         "ar_aging",
         "promo_audit",
+        "budget_variance",
+        "suppliers",
         "omni://shop/audit-manifest",
         "omni://shop/sentinel",
         "omni://shop/fee-audit",
@@ -239,11 +264,13 @@ def test_flagship_showcase_and_assets_served():
         "omni://shop/rebalance",
         "omni://shop/ar-aging",
         "omni://shop/promo-audit",
+        "omni://shop/budget-variance",
+        "omni://shop/suppliers",
         "accounting_ledger",
         "diff_closes",
         "@omni-one/sdk-ts",
-        "238/238",
-        "3,004+",
+        "260/260",
+        "3,284+",
         "16.19 ms",
         "9,312 rows/sec",
         "9.59 ms",
@@ -269,9 +296,15 @@ def test_flagship_showcase_and_assets_served():
         "allowance_conservation_verified",
         "discount_conservation_verified",
         "profit_conservation_verified",
+        "variance_conservation_verified",
+        "pv_conservation_verified",
+        "reforecast_conservation_verified",
+        "creep_conservation_verified",
+        "score_conservation_verified",
         "omni-financial-statements.html",
         "#statementsStudio",
         "#poas-studio",
+        "#nexus-studio",
         "ARCHITECTURE.md",
         "make verify",
         "ADR-0001",
@@ -287,6 +320,7 @@ def test_flagship_showcase_and_assets_served():
         "ADR-0013",
         "ADR-0014",
         "ADR-0015",
+        "ADR-0016",
         "Quad-Facade",
     ):
         assert marker in docs_js, marker
@@ -368,6 +402,20 @@ def test_flagship_showcase_and_assets_served():
         "profit_conservation_verified",
         "VIP40",
         "BUNDLE20+WELCOME15",
+        "omni-one budget-variance --demo",
+        "budget-1.0",
+        "variance_conservation_verified",
+        "pv_conservation_verified",
+        "reforecast_conservation_verified",
+        "BUDGET_OVERRUN_ALERT",
+        "omni-one suppliers --demo",
+        "supplier-1.0",
+        "creep_conservation_verified",
+        "score_conservation_verified",
+        "SUP-PACIFIC-TEXTILES",
+        "SUP-NOVA-ROAST",
+        "SUP-APEX-CERAMICS",
+        "SUP-VALLEY-PACK",
         "schedule_c_to_csv",
         "simulateRunwayCents",
         "renderRunwayStudio",
@@ -376,6 +424,11 @@ def test_flagship_showcase_and_assets_served():
         "drawPoasSvg",
         "poas-studio",
         "poas-svg",
+        "computeNexusCents",
+        "renderNexusStudio",
+        "drawNexusSvg",
+        "nexus-studio",
+        "nexus-svg",
         "conservation_verified",
     ):
         assert marker in showcase_js, marker

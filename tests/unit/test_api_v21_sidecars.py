@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 48 MCP tools + 27 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 50 MCP tools + 29 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.4.0"
-    assert data["mcp"]["tools"] == 48
-    assert data["mcp"]["resources"] == 27
+    assert data["mcp"]["version"] == "3.5.0"
+    assert data["mcp"]["tools"] == 50
+    assert data["mcp"]["resources"] == 29
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -76,6 +76,10 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v3_4_capabilities" in data
     assert "b2b_wholesale_ar_aging_dso_cecl_and_credit_shield" in data["v3_4_capabilities"]
     assert "promo_coupon_and_discount_stacking_margin_erosion_auditor" in data["v3_4_capabilities"]
+    assert "v3_5_capabilities" in data
+    assert "fpa_operating_budget_vs_actuals_price_volume_and_fy_reforecast" in data["v3_5_capabilities"]
+    assert "supplier_otif_scorecard_and_unit_cost_creep_auditor" in data["v3_5_capabilities"]
+    assert "mcp_50_tools_milestone_and_typescript_sdk_v3_5_parity" in data["v3_5_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -3160,4 +3164,374 @@ def test_sdk_v34_ar_aging_and_promo_audit_local_and_http_parity(
         p_htt = http_sdk.audit_promo_margins(demo=True, seed=42, format=fmt)
         assert p_loc == p_htt
         assert marker in p_loc["rendered"]
+
+
+def test_api_seller_budget_variance_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/budget-variance supports demo, custom plan_data/lines+sku_pv, threshold, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/budget-variance",
+        json={"demo": True, "seed": 42, "shop": "API FP&A Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    bv = r_demo.json()
+    assert bv["schema_version"] == "budget-1.0"
+    assert bv["shop"] == "API FP&A Shop"
+    assert bv["fiscal_year"] == 2026
+    assert bv["period_label"] == "2026-YTD-Q3"
+    assert bv["status"] == "BUDGET_OVERRUN_ALERT"
+    assert bv["line_count"] == 8
+    assert bv["sku_count"] == 4
+    assert bv["ytd_budget_revenue_usd"] == 1200000.0
+    assert bv["ytd_actual_revenue_usd"] == 1264850.0
+    assert bv["net_income_variance_usd"] == -15420.4
+    assert bv["full_year_reforecast_net_income_usd"] == 154971.6
+    assert bv["total_volume_variance_usd"] == 123000.0
+    assert bv["total_price_variance_usd"] == -58150.0
+    assert bv["variance_conservation_verified"] is True
+    assert bv["pv_conservation_verified"] is True
+    assert bv["reforecast_conservation_verified"] is True
+
+    # 2) Explicit lines + sku_pv + material_threshold_pct
+    r_custom = api_client.post(
+        "/api/v1/seller/budget-variance",
+        json={
+            "lines": [
+                {
+                    "line_id": "REV-1",
+                    "name": "Direct Sales",
+                    "kind": "REVENUE",
+                    "category": "REVENUE",
+                    "ytd_budget_usd": 100000.0,
+                    "ytd_actual_usd": 115000.0,
+                    "remaining_budget_usd": 30000.0,
+                    "citation": "[bva:2]",
+                },
+                {
+                    "line_id": "EXP-1",
+                    "name": "COGS",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_usd": 40000.0,
+                    "ytd_actual_usd": 42000.0,
+                    "remaining_budget_usd": 12000.0,
+                    "citation": "[bva:3]",
+                },
+            ],
+            "sku_pv": [
+                {
+                    "sku": "SKU-A",
+                    "name": "Flagship Mug",
+                    "budget_units": 5000,
+                    "actual_units": 5750,
+                    "budget_price_usd": 20.0,
+                    "actual_price_usd": 20.0,
+                    "citation": "[pv:2]",
+                },
+            ],
+            "material_threshold_pct": 10.0,
+            "shop": "Custom FP&A Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom FP&A Shop"
+    assert rc["status"] == "BEATING_PLAN"
+    assert rc["net_income_variance_usd"] == 13000.0
+    assert rc["material_threshold_pct"] == 10.0
+    assert rc["material_driver_count"] == 1
+    assert rc["total_volume_variance_usd"] == 15000.0
+    assert rc["total_price_variance_usd"] == 0.0
+    assert rc["variance_conservation_verified"] is True
+    assert rc["pv_conservation_verified"] is True
+    assert rc["reforecast_conservation_verified"] is True
+
+    # 3) plan_data preserves embedded shop when top-level shop omitted
+    r_pd = api_client.post(
+        "/api/v1/seller/budget-variance",
+        json={
+            "plan_data": {
+                "shop": "Embedded Plan Shop",
+                "lines": [
+                    {
+                        "name": "Net Revenue",
+                        "kind": "REVENUE",
+                        "ytd_budget_usd": 50000.0,
+                        "ytd_actual_usd": 52000.0,
+                    }
+                ],
+            }
+        },
+    )
+    assert r_pd.status_code == 200, r_pd.text
+    assert r_pd.json()["shop"] == "Embedded Plan Shop"
+
+    # 4) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/budget-variance", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One FP&A Operating Budget-vs-Actuals & Price/Volume Variance" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/budget-variance", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE FP&A BUDGET-VS-ACTUALS & PRICE/VOLUME ENGINE" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"plan_data": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"lines": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"lines": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"sku_pv": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"demo": True, "material_threshold_pct": -1}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/budget-variance", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_suppliers_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/suppliers supports demo, pos/purchase_orders list/wrapper, guardrails, formats & 400 errors."""
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/suppliers",
+        json={"demo": True, "seed": 42, "shop": "API Procurement Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    sp = r_demo.json()
+    assert sp["schema_version"] == "supplier-1.0"
+    assert sp["shop"] == "API Procurement Shop"
+    assert sp["status"] == "SUPPLY_RISK_ALERT"
+    assert sp["po_count"] == 14
+    assert sp["supplier_count"] == 4
+    assert sp["total_contract_spend_usd"] == 47882.0
+    assert sp["total_actual_spend_usd"] == 49038.5
+    assert sp["total_overcharge_usd"] == 1156.5
+    assert sp["total_defect_loss_usd"] == 988.9
+    assert sp["total_recoverable_usd"] == 2145.4
+    assert sp["creep_conservation_verified"] is True
+    assert sp["creep_conservation_residual_cents"] == 0
+    assert sp["score_conservation_verified"] is True
+
+    # 2) Explicit purchase_orders alias + custom guardrails
+    r_custom = api_client.post(
+        "/api/v1/seller/suppliers",
+        json={
+            "purchase_orders": [
+                {
+                    "po_id": "PO-C1",
+                    "supplier_id": "SUP-GOOD",
+                    "supplier_name": "Good Supply Co.",
+                    "sku": "SKU-1",
+                    "ordered_qty": 100,
+                    "received_qty": 100,
+                    "defect_qty": 0,
+                    "promised_lead_days": 10,
+                    "actual_lead_days": 9,
+                    "contract_unit_cost_usd": 10.0,
+                    "actual_unit_cost_usd": 10.0,
+                    "citation": "[po:1]",
+                },
+                {
+                    "po_id": "PO-C2",
+                    "supplier_id": "SUP-CREEP",
+                    "supplier_name": "Creep Supply Co.",
+                    "sku": "SKU-2",
+                    "ordered_qty": 200,
+                    "received_qty": 200,
+                    "defect_qty": 0,
+                    "promised_lead_days": 10,
+                    "actual_lead_days": 10,
+                    "contract_unit_cost_usd": 10.0,
+                    "actual_unit_cost_usd": 10.5,
+                    "citation": "[po:2]",
+                },
+            ],
+            "creep_alert_bps": 250,
+            "otif_floor_pct": 95.0,
+            "defect_ceiling_pct": 1.5,
+            "shop": "Custom Supplier API",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom Supplier API"
+    assert rc["creep_alert_bps"] == 250
+    assert rc["otif_floor_pct"] == 95.0
+    assert rc["defect_ceiling_pct"] == 1.5
+    assert rc["total_overcharge_usd"] == 100.0
+    assert rc["creep_conservation_verified"] is True
+    assert rc["score_conservation_verified"] is True
+    sup_map = {s["supplier_id"]: s for s in rc["suppliers"]}
+    assert sup_map["SUP-GOOD"]["verdict"] == "PREFERRED_PARTNER"
+    assert sup_map["SUP-CREEP"]["verdict"] == "NEGOTIATE_REBATE"
+
+    # 3) Markdown & terminal formats
+    r_md = api_client.post("/api/v1/seller/suppliers", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Supplier OTIF Scorecard & Cost-Creep Auditor" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/suppliers", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE SUPPLIER OTIF SCORECARD & UNIT COST-CREEP AUDITOR" in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"pos": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"pos": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"purchase_orders": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"demo": True, "creep_alert_bps": -1}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"demo": True, "otif_floor_pct": 120}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"demo": True, "defect_ceiling_pct": -5}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/suppliers", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v35_budget_variance_and_suppliers_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient analyze_budget_variance and audit_suppliers achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # 1) Budget Variance parity (demo + threshold + custom plan_data + lines/sku_pv + markdown + terminal)
+    bv_local = local_sdk.analyze_budget_variance(
+        demo=True,
+        seed=42,
+        material_threshold_pct=8.0,
+        shop="SDK FP&A Shop",
+    )
+    bv_http = http_sdk.analyze_budget_variance(
+        demo=True,
+        seed=42,
+        material_threshold_pct=8.0,
+        shop="SDK FP&A Shop",
+    )
+    assert bv_local == bv_http
+    assert bv_local["variance_conservation_verified"] is True
+    assert bv_local["pv_conservation_verified"] is True
+    assert bv_local["reforecast_conservation_verified"] is True
+    assert bv_local["material_threshold_pct"] == 8.0
+
+    custom_plan = {
+        "shop": "Embedded SDK FP&A",
+        "fiscal_year": 2026,
+        "period_label": "2026-Q4",
+        "lines": [
+            {
+                "name": "Net Revenue",
+                "kind": "REVENUE",
+                "ytd_budget_usd": 80000.0,
+                "ytd_actual_usd": 88000.0,
+                "remaining_budget_usd": 20000.0,
+            },
+            {
+                "name": "COGS",
+                "kind": "EXPENSE",
+                "category": "COGS",
+                "ytd_budget_usd": 30000.0,
+                "ytd_actual_usd": 31000.0,
+                "remaining_budget_usd": 7500.0,
+            },
+        ],
+    }
+    assert local_sdk.analyze_budget_variance(
+        plan_data=custom_plan, demo=False
+    ) == http_sdk.analyze_budget_variance(
+        plan_data=custom_plan, demo=False
+    )
+
+    custom_lines = [
+        {"name": "Sales", "kind": "REVENUE", "ytd_budget_usd": 10000.0, "ytd_actual_usd": 12000.0}
+    ]
+    custom_pv = [
+        {
+            "sku": "SKU-1",
+            "budget_units": 500,
+            "actual_units": 600,
+            "budget_price_usd": 20.0,
+            "actual_price_usd": 20.0,
+        }
+    ]
+    assert local_sdk.analyze_budget_variance(
+        lines=custom_lines, sku_pv=custom_pv, demo=False, shop="Lines SDK Shop"
+    ) == http_sdk.analyze_budget_variance(
+        lines=custom_lines, sku_pv=custom_pv, demo=False, shop="Lines SDK Shop"
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One FP&A Operating Budget-vs-Actuals & Price/Volume Variance"),
+        ("terminal", "OMNI-ONE FP&A BUDGET-VS-ACTUALS & PRICE/VOLUME ENGINE"),
+    ):
+        b_loc = local_sdk.analyze_budget_variance(demo=True, seed=42, format=fmt)
+        b_htt = http_sdk.analyze_budget_variance(demo=True, seed=42, format=fmt)
+        assert b_loc == b_htt
+        assert marker in b_loc["rendered"]
+
+    # 2) Suppliers parity (demo + guardrails + custom pos/purchase_orders + markdown + terminal)
+    sp_local = local_sdk.audit_suppliers(
+        demo=True,
+        seed=42,
+        creep_alert_bps=250,
+        otif_floor_pct=92.0,
+        defect_ceiling_pct=1.5,
+        shop="SDK Procurement Shop",
+    )
+    sp_http = http_sdk.audit_suppliers(
+        demo=True,
+        seed=42,
+        creep_alert_bps=250,
+        otif_floor_pct=92.0,
+        defect_ceiling_pct=1.5,
+        shop="SDK Procurement Shop",
+    )
+    assert sp_local == sp_http
+    assert sp_local["creep_conservation_verified"] is True
+    assert sp_local["score_conservation_verified"] is True
+    assert sp_local["creep_alert_bps"] == 250
+
+    custom_pos = [
+        {
+            "po_id": "PO-SDK-1",
+            "supplier_id": "SUP-SDK",
+            "supplier_name": "SDK Vendor",
+            "sku": "SKU-9",
+            "ordered_qty": 100,
+            "received_qty": 95,
+            "defect_qty": 2,
+            "promised_lead_days": 10,
+            "actual_lead_days": 12,
+            "contract_unit_cost_usd": 5.0,
+            "actual_unit_cost_usd": 5.4,
+        }
+    ]
+    assert local_sdk.audit_suppliers(
+        pos=custom_pos, demo=False, shop="Custom SDK Suppliers"
+    ) == http_sdk.audit_suppliers(
+        pos=custom_pos, demo=False, shop="Custom SDK Suppliers"
+    )
+    assert local_sdk.audit_suppliers(
+        purchase_orders=custom_pos, demo=False, shop="Custom SDK POs"
+    ) == http_sdk.audit_suppliers(
+        purchase_orders=custom_pos, demo=False, shop="Custom SDK POs"
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Supplier OTIF Scorecard & Cost-Creep Auditor"),
+        ("terminal", "OMNI-ONE SUPPLIER OTIF SCORECARD & UNIT COST-CREEP AUDITOR"),
+    ):
+        s_loc = local_sdk.audit_suppliers(demo=True, seed=42, format=fmt)
+        s_htt = http_sdk.audit_suppliers(demo=True, seed=42, format=fmt)
+        assert s_loc == s_htt
+        assert marker in s_loc["rendered"]
+
 

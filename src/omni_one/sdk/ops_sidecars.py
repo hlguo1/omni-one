@@ -1,4 +1,4 @@
-"""Omni-One Python SDK v2.4-v3.4 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging & promo margin auditor sidecars mixin."""
+"""Omni-One Python SDK v2.4-v3.5 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging, promo margin auditor, FP&A budget variance & supplier OTIF scorecard sidecars mixin."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from omni_one.sdk.transport import OmniOneTransportBase
 
 
 class OpsSidecarsMixin(OmniOneTransportBase):
-    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging & promo margin auditor."""
+    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging, promo margin auditor, FP&A budget variance & supplier OTIF scorecard."""
 
     # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
 
@@ -1875,6 +1875,193 @@ class OpsSidecarsMixin(OmniOneTransportBase):
         if orders is not None:
             payload["orders"] = orders
         return self._post("/api/v1/seller/promo-audit", payload)
+
+    # ---- v3.5 FP&A Budget Variance & Supplier OTIF Scorecard (Local + HTTP Parity) ----
+
+    def analyze_budget_variance(
+        self,
+        *,
+        plan_data: dict[str, Any] | None = None,
+        lines: list[dict[str, Any]] | None = None,
+        sku_pv: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        material_threshold_pct: float = 5.0,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Analyze FP&A operating Budget-vs-Actuals, SKU Price/Volume & FY reforecast with 0c conservation. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if plan_data is not None and not isinstance(plan_data, dict):
+            raise ValueError("plan_data must be a dict")
+        if lines is not None and (
+            not isinstance(lines, list) or not all(isinstance(it, dict) for it in lines)
+        ):
+            raise ValueError("lines must be a list of P&L budget line dicts")
+        if sku_pv is not None and (
+            not isinstance(sku_pv, list) or not all(isinstance(it, dict) for it in sku_pv)
+        ):
+            raise ValueError("sku_pv must be a list of SKU price/volume dicts")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported budget-variance format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        has_explicit = plan_data is not None or lines is not None or sku_pv is not None
+        shop_arg: str | None = shop if (not has_explicit or shop != "our shop") else None
+
+        if self.is_local:
+            from omni_one.packs.budget_variance import (
+                analyze_budget_variance as _analyze_budget_variance,
+            )
+            from omni_one.packs.budget_variance import (
+                make_demo_budget_plan,
+                render_budget_markdown,
+                render_budget_terminal,
+            )
+
+            target_plan: dict[str, Any]
+            if plan_data is not None:
+                target_plan = dict(plan_data)
+                if lines is not None and "lines" not in target_plan:
+                    target_plan["lines"] = lines
+                if sku_pv is not None and "sku_pv" not in target_plan:
+                    target_plan["sku_pv"] = sku_pv
+            elif lines is not None or sku_pv is not None:
+                target_plan = {}
+                if lines is not None:
+                    target_plan["lines"] = lines
+                if sku_pv is not None:
+                    target_plan["sku_pv"] = sku_pv
+            elif demo:
+                target_plan = make_demo_budget_plan(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide plan_data, lines/sku_pv, or set demo=True.")
+
+            res = _analyze_budget_variance(
+                target_plan,
+                material_threshold_pct=material_threshold_pct,
+                shop=shop_arg,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_budget_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_budget_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "material_threshold_pct": material_threshold_pct,
+            "format": fmt,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if plan_data is not None:
+            payload["plan_data"] = plan_data
+        if lines is not None:
+            payload["lines"] = lines
+        if sku_pv is not None:
+            payload["sku_pv"] = sku_pv
+        return self._post("/api/v1/seller/budget-variance", payload)
+
+    def audit_suppliers(
+        self,
+        *,
+        pos: list[dict[str, Any]] | dict[str, Any] | None = None,
+        purchase_orders: list[dict[str, Any]] | dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        creep_alert_bps: int = 300,
+        otif_floor_pct: float = 90.0,
+        defect_ceiling_pct: float = 2.0,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit supplier OTIF scorecards, defect loss & unit cost creep with 0c conservation. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if pos is not None:
+            if isinstance(pos, list):
+                if not all(isinstance(it, dict) for it in pos):
+                    raise ValueError("pos must be a list of PO dicts")
+            elif not isinstance(pos, dict):
+                raise ValueError("pos must be a list of PO dicts or a wrapper dict")
+        if purchase_orders is not None:
+            if isinstance(purchase_orders, list):
+                if not all(isinstance(it, dict) for it in purchase_orders):
+                    raise ValueError("purchase_orders must be a list of PO dicts")
+            elif not isinstance(purchase_orders, dict):
+                raise ValueError("purchase_orders must be a list of PO dicts or a wrapper dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported suppliers format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.supplier_scorecard import (
+                audit_supplier_scorecards as _audit_supplier_scorecards,
+            )
+            from omni_one.packs.supplier_scorecard import (
+                make_demo_supplier_pos,
+                render_supplier_markdown,
+                render_supplier_terminal,
+            )
+
+            target_pos: list[dict[str, Any]] | dict[str, Any]
+            if pos is not None:
+                target_pos = pos
+            elif purchase_orders is not None:
+                target_pos = purchase_orders
+            elif demo:
+                target_pos = make_demo_supplier_pos(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide pos, purchase_orders, or set demo=True.")
+
+            res = _audit_supplier_scorecards(
+                target_pos,
+                creep_alert_bps=creep_alert_bps,
+                otif_floor_pct=otif_floor_pct,
+                defect_ceiling_pct=defect_ceiling_pct,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_supplier_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_supplier_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "creep_alert_bps": creep_alert_bps,
+            "otif_floor_pct": otif_floor_pct,
+            "defect_ceiling_pct": defect_ceiling_pct,
+            "shop": shop,
+            "format": fmt,
+        }
+        if pos is not None:
+            payload["pos"] = pos
+        if purchase_orders is not None:
+            payload["purchase_orders"] = purchase_orders
+        return self._post("/api/v1/seller/suppliers", payload)
 
 
 __all__ = [

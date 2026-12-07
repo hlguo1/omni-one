@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.1."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.5."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_48_tools_and_explicit_schemas():
-    """All 48 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 48
+def test_mcp_50_tools_and_explicit_schemas():
+    """All 50 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 50
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 48
+    assert len(tools) == 50
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -64,6 +64,8 @@ def test_mcp_48_tools_and_explicit_schemas():
         "rebalance",
         "ar_aging",
         "promo_audit",
+        "budget_variance",
+        "suppliers",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -82,7 +84,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.4.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.5.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -313,11 +315,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (25), resources/templates/list (2), resources/read for all 27 + -32002 unknown URI."""
+    """resources/list (27), resources/templates/list (2), resources/read for all 29 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 25
+    assert len(resources) == 27
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -344,6 +346,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/rebalance",
         "omni://shop/ar-aging",
         "omni://shop/promo-audit",
+        "omni://shop/budget-variance",
+        "omni://shop/suppliers",
         "omni://vcp/spec",
     ]
 
@@ -351,13 +355,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 27
+    assert len(resources) + len(templates) == 29
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 25 concrete resources
+    # Read all 27 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -679,6 +683,39 @@ def test_mcp_resources_list_templates_and_read():
     assert pa_obj["profit_conservation_residual_cents"] == 0
     assert pa_obj["total_orders"] == 19
     assert pa_obj["projected_30d_margin_saved_usd"] == 763.93
+
+    # Read omni://shop/budget-variance (FP&A Operating Budget-vs-Actuals & Price/Volume Variance)
+    r_bv = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 362, "method": "resources/read", "params": {"uri": "omni://shop/budget-variance"}}
+    )
+    assert r_bv is not None
+    bv_content = r_bv["result"]["contents"][0]
+    assert bv_content["mimeType"] == "application/json"
+    bv_obj = json.loads(bv_content["text"])
+    assert bv_obj["schema_version"] == "budget-1.0"
+    assert bv_obj["variance_conservation_verified"] is True
+    assert bv_obj["pv_conservation_verified"] is True
+    assert bv_obj["reforecast_conservation_verified"] is True
+    assert bv_obj["line_count"] == 8
+    assert bv_obj["sku_count"] == 4
+    assert bv_obj["net_income_variance_usd"] == -15420.4
+    assert bv_obj["full_year_reforecast_net_income_usd"] == 154971.6
+
+    # Read omni://shop/suppliers (Supplier OTIF Scorecard & Unit Cost-Creep Audit)
+    r_sp = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 363, "method": "resources/read", "params": {"uri": "omni://shop/suppliers"}}
+    )
+    assert r_sp is not None
+    sp_content = r_sp["result"]["contents"][0]
+    assert sp_content["mimeType"] == "application/json"
+    sp_obj = json.loads(sp_content["text"])
+    assert sp_obj["schema_version"] == "supplier-1.0"
+    assert sp_obj["creep_conservation_verified"] is True
+    assert sp_obj["creep_conservation_residual_cents"] == 0
+    assert sp_obj["score_conservation_verified"] is True
+    assert sp_obj["po_count"] == 14
+    assert sp_obj["supplier_count"] == 4
+    assert sp_obj["total_recoverable_usd"] == 2145.4
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1185,7 +1222,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.4.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.5.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1215,6 +1252,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_rebalance is mcp_tools.tool_rebalance
     assert mcp.tool_ar_aging is mcp_tools.tool_ar_aging
     assert mcp.tool_promo_audit is mcp_tools.tool_promo_audit
+    assert mcp.tool_budget_variance is mcp_tools.tool_budget_variance
+    assert mcp.tool_suppliers is mcp_tools.tool_suppliers
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1235,13 +1274,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_rebalance is mcp_tools.tool_rebalance
     assert mcp_pkg.tool_ar_aging is mcp_tools.tool_ar_aging
     assert mcp_pkg.tool_promo_audit is mcp_tools.tool_promo_audit
-    assert len(mcp_tools.list_mcp_tools()) == 48
+    assert mcp_pkg.tool_budget_variance is mcp_tools.tool_budget_variance
+    assert mcp_pkg.tool_suppliers is mcp_tools.tool_suppliers
+    assert len(mcp_tools.list_mcp_tools()) == 50
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 25
+    assert len(mcp_resources.list_mcp_resources()) == 27
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -3645,5 +3686,261 @@ def test_mcp_v34_promo_audit_tool():
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v35_budget_variance_tool():
+    """budget_variance MCP tool computes 3-way 0c conserved BvA, SKU PV & FY reforecast, supports custom inputs, formats & errors."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 550,
+            "method": "tools/call",
+            "params": {
+                "name": "budget_variance",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop": "MCP FP&A Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    bv = r_demo["result"]["structuredContent"]
+    assert bv["schema_version"] == "budget-1.0"
+    assert bv["shop"] == "MCP FP&A Shop"
+    assert bv["fiscal_year"] == 2026
+    assert bv["period_label"] == "2026-YTD-Q3"
+    assert bv["status"] == "BUDGET_OVERRUN_ALERT"
+    assert bv["line_count"] == 8
+    assert bv["sku_count"] == 4
+    assert bv["ytd_budget_revenue_usd"] == 1200000.0
+    assert bv["ytd_actual_revenue_usd"] == 1264850.0
+    assert bv["net_income_variance_usd"] == -15420.4
+    assert bv["full_year_reforecast_net_income_usd"] == 154971.6
+    assert bv["total_volume_variance_usd"] == 123000.0
+    assert bv["total_price_variance_usd"] == -58150.0
+    assert bv["variance_conservation_verified"] is True
+    assert bv["pv_conservation_verified"] is True
+    assert bv["reforecast_conservation_verified"] is True
+
+    # 2) Explicit lines + sku_pv + material_threshold_pct
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 551,
+            "method": "tools/call",
+            "params": {
+                "name": "budget_variance",
+                "arguments": {
+                    "lines": [
+                        {
+                            "line_id": "REV-1",
+                            "name": "Direct Sales",
+                            "kind": "REVENUE",
+                            "category": "REVENUE",
+                            "ytd_budget_usd": 100000.0,
+                            "ytd_actual_usd": 115000.0,
+                            "remaining_budget_usd": 30000.0,
+                            "citation": "[bva:2]",
+                        },
+                        {
+                            "line_id": "EXP-1",
+                            "name": "COGS",
+                            "kind": "EXPENSE",
+                            "category": "COGS",
+                            "ytd_budget_usd": 40000.0,
+                            "ytd_actual_usd": 42000.0,
+                            "remaining_budget_usd": 12000.0,
+                            "citation": "[bva:3]",
+                        },
+                    ],
+                    "sku_pv": [
+                        {
+                            "sku": "SKU-MUG",
+                            "name": "Mug",
+                            "budget_units": 5000,
+                            "actual_units": 5750,
+                            "budget_price_usd": 20.0,
+                            "actual_price_usd": 20.0,
+                            "citation": "[pv:2]",
+                        }
+                    ],
+                    "material_threshold_pct": 10.0,
+                    "shop": "Custom MCP FP&A",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP FP&A"
+    assert rc["status"] == "BEATING_PLAN"
+    assert rc["net_income_variance_usd"] == 13000.0
+    assert rc["material_threshold_pct"] == 10.0
+    assert rc["material_driver_count"] == 1
+    assert rc["variance_conservation_verified"] is True
+    assert rc["pv_conservation_verified"] is True
+    assert rc["reforecast_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One FP&A Operating Budget-vs-Actuals & Price/Volume Variance"),
+        ("terminal", "OMNI-ONE FP&A BUDGET-VS-ACTUALS & PRICE/VOLUME ENGINE"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 552,
+                "method": "tools/call",
+                "params": {"name": "budget_variance", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (553, {"demo": False}),
+        (554, {"plan_data": "not-a-dict"}),
+        (555, {"lines": "not-a-list"}),
+        (556, {"lines": [123]}),
+        (557, {"sku_pv": "not-a-list"}),
+        (558, {"demo": True, "material_threshold_pct": -5}),
+        (559, {"demo": True, "seed": True}),
+        (560, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "budget_variance", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v35_suppliers_tool():
+    """suppliers MCP tool scores supplier OTIF & unit cost creep with 0c conservation, formats & errors."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 570,
+            "method": "tools/call",
+            "params": {
+                "name": "suppliers",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop": "MCP Procurement Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    sp = r_demo["result"]["structuredContent"]
+    assert sp["schema_version"] == "supplier-1.0"
+    assert sp["shop"] == "MCP Procurement Shop"
+    assert sp["status"] == "SUPPLY_RISK_ALERT"
+    assert sp["po_count"] == 14
+    assert sp["supplier_count"] == 4
+    assert sp["total_contract_spend_usd"] == 47882.0
+    assert sp["total_actual_spend_usd"] == 49038.5
+    assert sp["total_overcharge_usd"] == 1156.5
+    assert sp["total_defect_loss_usd"] == 988.9
+    assert sp["total_recoverable_usd"] == 2145.4
+    assert sp["creep_conservation_verified"] is True
+    assert sp["creep_conservation_residual_cents"] == 0
+    assert sp["score_conservation_verified"] is True
+
+    # 2) Explicit purchase_orders + custom SLA thresholds
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 571,
+            "method": "tools/call",
+            "params": {
+                "name": "suppliers",
+                "arguments": {
+                    "purchase_orders": {
+                        "shop": "Custom MCP Procurement",
+                        "pos": [
+                            {
+                                "po_id": "PO-M1",
+                                "supplier_id": "SUP-APEX",
+                                "supplier_name": "Apex Factory",
+                                "sku": "SKU-MUG",
+                                "ordered_qty": 200,
+                                "received_qty": 200,
+                                "defect_qty": 0,
+                                "promised_lead_days": 14,
+                                "actual_lead_days": 13,
+                                "contract_unit_cost_usd": 10.0,
+                                "actual_unit_cost_usd": 10.6,
+                                "citation": "[po:1]",
+                            }
+                        ],
+                    },
+                    "creep_alert_bps": 250,
+                    "otif_floor_pct": 95.0,
+                    "defect_ceiling_pct": 1.0,
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Procurement"
+    assert rc["creep_alert_bps"] == 250
+    assert rc["otif_floor_pct"] == 95.0
+    assert rc["defect_ceiling_pct"] == 1.0
+    assert rc["total_overcharge_usd"] == 120.0
+    assert rc["suppliers"][0]["verdict"] == "NEGOTIATE_REBATE"
+    assert rc["creep_conservation_verified"] is True
+    assert rc["score_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Supplier OTIF Scorecard & Cost-Creep Auditor"),
+        ("terminal", "OMNI-ONE SUPPLIER OTIF SCORECARD & UNIT COST-CREEP AUDITOR"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 572,
+                "method": "tools/call",
+                "params": {"name": "suppliers", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (573, {"demo": False}),
+        (574, {"pos": "not-a-list"}),
+        (575, {"pos": [123]}),
+        (576, {"purchase_orders": "not-a-list"}),
+        (577, {"demo": True, "creep_alert_bps": -1}),
+        (578, {"demo": True, "otif_floor_pct": 150}),
+        (579, {"demo": True, "defect_ceiling_pct": -1}),
+        (580, {"demo": True, "seed": True}),
+        (581, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "suppliers", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
 
 

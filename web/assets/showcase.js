@@ -1355,7 +1355,339 @@
   renderPoasStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 19-Chapter Living Documentation Reader
+     7D. Chapter III-D — Interactive 50-State Economic Sales-Tax Nexus Radar
+         Exact integer-cent parity with src/omni_one/packs/nexus_monitor.py
+     ------------------------------------------------------------------------ */
+  var nexusScaleBtnsEl = document.getElementById("nexusScaleBtns");
+  var nexusRegPillsEl = document.getElementById("nexusRegPills");
+  var nexusSvg = document.getElementById("nexus-svg");
+
+  var NEXUS_SCALES = {
+    starter: { key: "starter", factor: 350000 / 945400, label: "$350k Starter" },
+    demo:    { key: "demo",    factor: 1.0,             label: "$945.4k Golden Demo" },
+    scaling: { key: "scaling", factor: 2200000 / 945400, label: "$2.2M Hypergrowth" }
+  };
+
+  var NEXUS_BASE_STATES = [
+    { code: "FL", name: "Florida",      rule: "SALES_ONLY",         salesThreshCents: 10000000, txnThresh: null, rateBps: 702, baseGrossCents: 11845000, baseTaxableCents: 11420000, baseOrders: 264, ruleShort: "$100k",         rateText: "7.02%" },
+    { code: "GA", name: "Georgia",      rule: "SALES_OR_TXNS",      salesThreshCents: 10000000, txnThresh: 200,  rateBps: 738, baseGrossCents: 9462000,  baseTaxableCents: 9180000,  baseOrders: 236, ruleShort: "$100k | 200",   rateText: "7.38%" },
+    { code: "WA", name: "Washington",   rule: "SALES_ONLY",         salesThreshCents: 10000000, txnThresh: null, rateBps: 938, baseGrossCents: 8642000,  baseTaxableCents: 8350000,  baseOrders: 192, ruleShort: "$100k",         rateText: "9.38%" },
+    { code: "PA", name: "Pennsylvania", rule: "SALES_ONLY",         salesThreshCents: 10000000, txnThresh: null, rateBps: 634, baseGrossCents: 8215000,  baseTaxableCents: 7940000,  baseOrders: 184, ruleShort: "$100k",         rateText: "6.34%" },
+    { code: "CO", name: "Colorado",     rule: "SALES_ONLY",         salesThreshCents: 10000000, txnThresh: null, rateBps: 781, baseGrossCents: 6234000,  baseTaxableCents: 6010000,  baseOrders: 138, ruleShort: "$100k",         rateText: "7.81%" },
+    { code: "NY", name: "New York",     rule: "SALES_AND_TXNS",     salesThreshCents: 50000000, txnThresh: 100,  rateBps: 853, baseGrossCents: 18520000, baseTaxableCents: 17960000, baseOrders: 412, ruleShort: "$500k & 100",   rateText: "8.53%" },
+    { code: "CA", name: "California",   rule: "SALES_ONLY",         salesThreshCents: 50000000, txnThresh: null, rateBps: 885, baseGrossCents: 14280000, baseTaxableCents: 13850000, baseOrders: 310, ruleShort: "$500k",         rateText: "8.85%" },
+    { code: "TX", name: "Texas",        rule: "SALES_ONLY",         salesThreshCents: 50000000, txnThresh: null, rateBps: 820, baseGrossCents: 12450000, baseTaxableCents: 12080000, baseOrders: 278, ruleShort: "$500k",         rateText: "8.20%" },
+    { code: "OR", name: "Oregon",       rule: "NO_STATE_SALES_TAX", salesThreshCents: 0,        txnThresh: null, rateBps: 0,   baseGrossCents: 4892000,  baseTaxableCents: 4892000,  baseOrders: 112, ruleShort: "0% NOMAD",      rateText: "0.00%" }
+  ];
+
+  var activeNexusScale = "demo";
+  var nexusRegistered = { CA: true, TX: true, NY: true };
+
+  function computeNexusCents(scaleKey, regMap) {
+    var scale = NEXUS_SCALES[scaleKey] || NEXUS_SCALES.demo;
+    var f = scale.factor;
+    var rows = [];
+    var totalGrossCents = 0;
+    var totalTaxableCents = 0;
+    var totalOrders = 0;
+    var totalExposureCents = 0;
+    var triggeredCount = 0;
+    var approachingCount = 0;
+    var registeredCount = 0;
+
+    for (var i = 0; i < NEXUS_BASE_STATES.length; i++) {
+      var st = NEXUS_BASE_STATES[i];
+      var grossCents = Math.round(st.baseGrossCents * f);
+      var taxableCents = Math.round(st.baseTaxableCents * f);
+      var orders = Math.max(1, Math.round(st.baseOrders * f));
+      var isExempt = st.rule === "NO_STATE_SALES_TAX";
+      var isReg = !isExempt && Boolean(regMap[st.code]);
+
+      var salesPct = (!isExempt && st.salesThreshCents > 0) ? (grossCents / st.salesThreshCents) * 100 : 0;
+      var txnPct = (!isExempt && st.txnThresh) ? (orders / st.txnThresh) * 100 : 0;
+      var effectivePct = 0;
+      var breached = false;
+
+      if (st.rule === "SALES_ONLY") {
+        effectivePct = salesPct;
+        breached = grossCents >= st.salesThreshCents;
+      } else if (st.rule === "SALES_OR_TXNS") {
+        effectivePct = Math.max(salesPct, txnPct);
+        breached = (grossCents >= st.salesThreshCents) || (orders >= st.txnThresh);
+      } else if (st.rule === "SALES_AND_TXNS") {
+        effectivePct = Math.min(salesPct, txnPct);
+        breached = (grossCents >= st.salesThreshCents) && (orders >= st.txnThresh);
+      }
+
+      var status = "MONITOR";
+      var exposureCents = 0;
+      if (isExempt) {
+        status = "EXEMPT";
+      } else if (isReg) {
+        status = "REGISTERED";
+        registeredCount += 1;
+      } else if (breached) {
+        status = "TRIGGERED";
+        triggeredCount += 1;
+        exposureCents = Math.round((taxableCents * st.rateBps) / 10000);
+      } else if (effectivePct >= 80) {
+        status = "APPROACHING";
+        approachingCount += 1;
+      }
+
+      totalGrossCents += grossCents;
+      totalTaxableCents += taxableCents;
+      totalOrders += orders;
+      totalExposureCents += exposureCents;
+
+      rows.push({
+        code: st.code,
+        name: st.name,
+        rule: st.rule,
+        ruleShort: st.ruleShort,
+        rateText: st.rateText,
+        grossCents: grossCents,
+        taxableCents: taxableCents,
+        orders: orders,
+        salesPct: salesPct,
+        txnPct: txnPct,
+        effectivePct: effectivePct,
+        status: status,
+        isExempt: isExempt,
+        isRegistered: isReg,
+        exposureCents: exposureCents
+      });
+    }
+
+    var sumCheckGross = rows.reduce(function (acc, r) { return acc + r.grossCents; }, 0);
+    var sumCheckExp = rows.reduce(function (acc, r) { return acc + r.exposureCents; }, 0);
+    return {
+      scaleKey: scale.key,
+      scaleLabel: scale.label,
+      rows: rows,
+      totalGrossCents: totalGrossCents,
+      totalTaxableCents: totalTaxableCents,
+      totalOrders: totalOrders,
+      totalExposureCents: totalExposureCents,
+      triggeredCount: triggeredCount,
+      approachingCount: approachingCount,
+      registeredCount: registeredCount,
+      conserved: (sumCheckGross === totalGrossCents) && (sumCheckExp === totalExposureCents)
+    };
+  }
+
+  function drawNexusSvg(model) {
+    if (!nexusSvg) return;
+    var W = 640, H = 316, padL = 114, padR = 138, padT = 30, padB = 18;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var n = model.rows.length;
+    var rowH = plotH / n;
+    var barH = Math.min(18, rowH * 0.62);
+
+    var maxPct = 120;
+    for (var i = 0; i < n; i++) {
+      if (model.rows[i].effectivePct > maxPct) maxPct = model.rows[i].effectivePct;
+    }
+    var xMax = Math.max(135, Math.ceil(maxPct / 20) * 20 + 15);
+    var xOf = function (pct) {
+      return padL + (Math.min(xMax, Math.max(0, pct)) / xMax) * plotW;
+    };
+
+    var parts = [];
+    // Subtle vertical gridlines at 0%, 50%, 80%, 100%
+    var ticks = [0, 50, 80, 100];
+    if (xMax >= 160) ticks.push(150);
+    if (xMax >= 220) ticks.push(200);
+    if (xMax >= 270) ticks.push(250);
+    for (var t = 0; t < ticks.length; t++) {
+      var tv = ticks[t];
+      var tx = xOf(tv);
+      if (tv === 80 || tv === 100) continue;
+      parts.push('<line x1="' + tx.toFixed(1) + '" y1="' + padT + '" x2="' + tx.toFixed(1) + '" y2="' + (H - padB) + '" stroke="currentColor" stroke-opacity="0.08" stroke-width="1"/>');
+      parts.push('<text x="' + tx.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--ink-muted)">' + tv + '%</text>');
+    }
+
+    // Danger zone shading right of 100% Trigger line
+    var x80 = xOf(80);
+    var x100 = xOf(100);
+    parts.push('<rect x="' + x100.toFixed(1) + '" y="' + padT + '" width="' + (padL + plotW - x100).toFixed(1) + '" height="' + plotH + '" fill="rgba(168, 40, 40, 0.065)"/>');
+
+    // Horizontal bars for all 9 active states
+    for (var r = 0; r < n; r++) {
+      var st = model.rows[r];
+      var cy = padT + r * rowH + rowH / 2;
+      var by = cy - barH / 2;
+
+      // Full-track background rail
+      parts.push('<rect x="' + padL + '" y="' + by.toFixed(1) + '" width="' + plotW + '" height="' + barH.toFixed(1) + '" rx="3.5" fill="currentColor" fill-opacity="0.06"/>');
+
+      var fill = "var(--brass)";
+      var textFill = "var(--ink-muted)";
+      var rightText = st.effectivePct.toFixed(1) + "% · MONITOR";
+
+      if (st.status === "TRIGGERED") {
+        fill = "var(--crimson)";
+        textFill = "var(--crimson)";
+        rightText = st.effectivePct.toFixed(1) + "% · " + fmtCentsUsd(st.exposureCents);
+      } else if (st.status === "APPROACHING") {
+        fill = "var(--copper)";
+        textFill = "var(--copper)";
+        rightText = st.effectivePct.toFixed(1) + "% · WATCH";
+      } else if (st.status === "REGISTERED") {
+        fill = "var(--emerald)";
+        textFill = "var(--emerald)";
+        rightText = "REG · " + st.effectivePct.toFixed(1) + "%";
+      } else if (st.status === "EXEMPT") {
+        fill = "var(--ink-muted)";
+        textFill = "var(--ink-muted)";
+        rightText = "EXEMPT · 0% NOMAD";
+      }
+
+      var bw = st.isExempt ? 6 : Math.max(4, xOf(st.effectivePct) - padL);
+      parts.push('<rect x="' + padL + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + barH.toFixed(1) + '" rx="3.5" fill="' + fill + '" fill-opacity="' + (st.isExempt ? "0.35" : "0.9") + '"/>');
+
+      // Left state code + statutory rule label
+      parts.push('<text x="' + (padL - 8) + '" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="10.2" font-weight="700" fill="var(--ink)">' + st.code + ' <tspan font-weight="500" font-size="8.6" fill="var(--ink-muted)">' + st.ruleShort + "</tspan></text>");
+
+      // Dedicated right-column status & exposure label (never overlaps bars)
+      parts.push('<text x="' + (padL + plotW + 8) + '" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="start" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + textFill + '">' + rightText + "</text>");
+    }
+
+    // 80% WATCH dashed vertical threshold line
+    parts.push('<line x1="' + x80.toFixed(1) + '" y1="' + (padT - 5) + '" x2="' + x80.toFixed(1) + '" y2="' + (H - padB) + '" stroke="var(--copper)" stroke-width="1.35" stroke-dasharray="4 3"/>');
+    parts.push('<text x="' + x80.toFixed(1) + '" y="' + (padT - 10) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.8" font-weight="700" fill="var(--copper)">80% WATCH</text>');
+
+    // 100% TRIGGER vertical threshold line
+    parts.push('<line x1="' + x100.toFixed(1) + '" y1="' + (padT - 5) + '" x2="' + x100.toFixed(1) + '" y2="' + (H - padB) + '" stroke="var(--crimson)" stroke-width="1.6"/>');
+    parts.push('<text x="' + (x100 + 2).toFixed(1) + '" y="' + (padT - 10) + '" text-anchor="start" font-family="var(--mono)" font-size="8.8" font-weight="700" fill="var(--crimson)">100% TRIGGER</text>');
+
+    nexusSvg.innerHTML = parts.join("");
+  }
+
+  function renderNexusStudio() {
+    if (!nexusSvg) return;
+    var model = computeNexusCents(activeNexusScale, nexusRegistered);
+
+    var badge = document.getElementById("nexusConservationBadge");
+    if (badge) {
+      badge.textContent = "sales_conservation_verified: " + String(model.conserved) + " (0c drift · " + fmtCentsUsd(model.totalGrossCents) + " US GMV)";
+    }
+
+    var pill = document.getElementById("nexusStatusPill");
+    var banner = document.getElementById("nexusBanner");
+    var dirTxt = document.getElementById("nexusDirectiveText");
+
+    var statusCode = model.triggeredCount > 0 ? "EXPOSURE_ALERT" : (model.approachingCount > 0 ? "WATCH_ACTIVE" : "COMPLIANT");
+    var pillCls = model.triggeredCount > 0 ? "triggered" : (model.approachingCount > 0 ? "approaching" : "compliant");
+    if (pill) {
+      pill.textContent = statusCode;
+      pill.className = "nexus-status-pill " + pillCls;
+    }
+    if (banner) {
+      banner.className = "directive-banner" + (model.triggeredCount > 0 ? " deficit" : (model.approachingCount > 0 ? " tight" : ""));
+    }
+    if (dirTxt) {
+      var trigList = model.rows.filter(function (r) { return r.status === "TRIGGERED"; }).map(function (r) { return r.code; });
+      var appList = model.rows.filter(function (r) { return r.status === "APPROACHING"; }).map(function (r) { return r.code; });
+      if (model.triggeredCount > 0) {
+        dirTxt.textContent = "Register in " + trigList.join(", ") + " immediately · " + fmtCentsUsd(model.totalExposureCents) + " est. uncollected back-tax exposure" + (appList.length ? " · Watch " + appList.join(", ") : "");
+      } else if (model.approachingCount > 0) {
+        dirTxt.textContent = "Zero triggered exposure ($0.00) · Monitor approaching states (" + appList.join(", ") + " ≥ 80% Wayfair threshold)";
+      } else {
+        dirTxt.textContent = "Fully compliant across all 9 active states (" + model.registeredCount + " registered · OR 0% NOMAD) · $0.00 exposure";
+      }
+    }
+
+    var elTrig = document.getElementById("nexusMetricTriggered");
+    var elApp = document.getElementById("nexusMetricApproaching");
+    var elReg = document.getElementById("nexusMetricRegistered");
+    var elExp = document.getElementById("nexusMetricExposure");
+
+    if (elTrig) {
+      elTrig.textContent = String(model.triggeredCount);
+      elTrig.className = "vmetric-v tabular " + (model.triggeredCount > 0 ? "bad" : "safe");
+    }
+    if (elApp) {
+      elApp.textContent = String(model.approachingCount);
+      elApp.className = "vmetric-v tabular " + (model.approachingCount > 0 ? "warn" : "");
+    }
+    if (elReg) {
+      elReg.textContent = String(model.registeredCount);
+      elReg.className = "vmetric-v tabular safe";
+    }
+    if (elExp) {
+      elExp.textContent = fmtCentsUsd(model.totalExposureCents);
+      elExp.className = "vmetric-v tabular " + (model.totalExposureCents > 0 ? "bad" : "safe");
+    }
+
+    if (nexusScaleBtnsEl) {
+      var sBtns = nexusScaleBtnsEl.querySelectorAll("[data-nexus-scale]");
+      for (var i = 0; i < sBtns.length; i++) {
+        var isAct = sBtns[i].getAttribute("data-nexus-scale") === activeNexusScale;
+        sBtns[i].classList.toggle("active", isAct);
+        sBtns[i].setAttribute("aria-pressed", String(isAct));
+      }
+    }
+
+    if (nexusRegPillsEl) {
+      var byCode = {};
+      for (var j = 0; j < model.rows.length; j++) byCode[model.rows[j].code] = model.rows[j];
+      var rPills = nexusRegPillsEl.querySelectorAll("[data-nexus-reg]");
+      for (var k = 0; k < rPills.length; k++) {
+        var code = rPills[k].getAttribute("data-nexus-reg");
+        var row = byCode[code];
+        if (!row) continue;
+        rPills[k].classList.remove("is-registered", "is-triggered", "is-approaching", "is-exempt");
+        if (row.isExempt) {
+          rPills[k].classList.add("is-exempt");
+          rPills[k].setAttribute("aria-pressed", "false");
+        } else if (row.isRegistered) {
+          rPills[k].classList.add("is-registered");
+          rPills[k].setAttribute("aria-pressed", "true");
+        } else if (row.status === "TRIGGERED") {
+          rPills[k].classList.add("is-triggered");
+          rPills[k].setAttribute("aria-pressed", "false");
+        } else if (row.status === "APPROACHING") {
+          rPills[k].classList.add("is-approaching");
+          rPills[k].setAttribute("aria-pressed", "false");
+        } else {
+          rPills[k].setAttribute("aria-pressed", "false");
+        }
+        var subSpan = rPills[k].querySelector(".nexus-pill-state");
+        if (subSpan) {
+          subSpan.textContent = row.isExempt ? "EXEMPT" : (row.isRegistered ? "REG" : (row.status === "TRIGGERED" ? "TRIG" : (row.status === "APPROACHING" ? "WATCH" : "SAFE")));
+        }
+      }
+    }
+
+    drawNexusSvg(model);
+  }
+
+  if (nexusScaleBtnsEl) {
+    nexusScaleBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-nexus-scale]");
+      if (!btn) return;
+      var k = btn.getAttribute("data-nexus-scale");
+      if (!NEXUS_SCALES[k]) return;
+      activeNexusScale = k;
+      renderNexusStudio();
+    });
+  }
+  if (nexusRegPillsEl) {
+    nexusRegPillsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-nexus-reg]");
+      if (!btn) return;
+      var code = btn.getAttribute("data-nexus-reg");
+      if (!code || code === "OR") return; // OR is strictly locked EXEMPT (0% NOMAD)
+      nexusRegistered[code] = !nexusRegistered[code];
+      renderNexusStudio();
+    });
+  }
+  renderNexusStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 22-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -1480,7 +1812,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.4 & CLI Command Theater (28 Interactive Sessions)
+     10. Chapter VI — MCP v3.5 (50-Tool Milestone) & CLI Command Theater (30 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1497,13 +1829,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.4.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.5.0 stdio handshake (50-Tool Milestone)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 48 tools · 27 URIs (incl. <span class="hl-key">omni://shop/ar-aging</span> &amp; <span class="hl-key">omni://shop/promo-audit</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/ar-aging</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">ar_aging-1.0</span>", "total_open_ar_usd": <span class="hl-ok">51800.00</span>, "cecl_allowance_usd": <span class="hl-ok">4852.75</span>,\n' +
-        '   "net_realizable_ar_usd": <span class="hl-ok">46947.25</span>, "dso_days": <span class="hl-ok">32.4</span>, "ar_conservation_verified": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 50 tools · 29 URIs (incl. <span class="hl-key">omni://shop/budget-variance</span> &amp; <span class="hl-key">omni://shop/suppliers</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/budget-variance</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">budget-1.0</span>", "ytd_rev_variance_usd": <span class="hl-ok">64850.00</span>, "volume_variance_usd": <span class="hl-ok">123000.00</span>,\n' +
+        '   "price_variance_usd": <span class="hl-key">-58150.00</span>, "fy_reforecast_ni_usd": <span class="hl-ok">154971.60</span>, "pv_conservation_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1522,7 +1854,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205.9ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/ar-aging</span>, <span class="hl-key">omni://shop/promo-audit</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/budget-variance</span>, <span class="hl-key">omni://shop/suppliers</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1808,6 +2140,30 @@
         '  #2 [DISABLE_STACKING]   <span class="hl-key">BUNDLE20+WELCOME15</span>  3 stacked · 35.0% · -$25.52 P/L → saves <span class="hl-ok">$156.43/30d</span> <span class="hl-dim">[orders:12]</span>\n' +
         '  #3 [CAP_DISCOUNT]       <span class="hl-key">SAVE20</span>              3 ord · 20.0% · 10.9% mgn (&lt;15%) → saves <span class="hl-ok">$50.91/30d</span> <span class="hl-dim">[orders:9]</span>\n' +
         '<span class="hl-ok">✓</span> Healthy Benchmark: <span class="hl-ok">FALL10</span> (3 ord · 10.0% disc · +$146.23 · 47.8% margin · HEALTHY_GROWTH)'
+    },
+    "budget-variance": {
+      cmd: "omni-one budget-variance --demo",
+      output:
+        '<span class="hl-dim"># FP&amp;A Budget-vs-Actuals, Price/Volume Decomposition &amp; Full-Year Reforecast (budget-1.0 · ADR-0016 · 0c drift)</span>\n' +
+        '<span class="hl-key">OMNI-ONE FP&amp;A BUDGET VARIANCE</span> · FY2026 2026-YTD-Q3 (9m) · <span class="hl-key">BUDGET_OVERRUN_ALERT</span>\n' +
+        '  3-Way Proof: <span class="hl-ok">variance_conservation_verified: TRUE</span> · <span class="hl-ok">pv_conservation_verified: TRUE</span> · <span class="hl-ok">reforecast_conservation_verified: TRUE</span>\n' +
+        '  YTD Revenue: Budget <span class="hl-dim">$1,200,000.00</span> vs Actual <span class="hl-ok">$1,264,850.00</span> (<span class="hl-ok">+$64,850.00 / +5.40% FAVORABLE</span>)\n' +
+        '  Price/Vol:   Volume <span class="hl-ok">+$123,000.00</span> + Price <span class="hl-key">-$58,150.00</span> = <span class="hl-ok">+$64,850.00</span> (0c drift · 4 SKUs)\n' +
+        '  YTD Net Inc: Budget <span class="hl-dim">$116,280.00</span> vs Actual <span class="hl-key">$100,859.60</span> (<span class="hl-key">-$15,420.40 / -13.26%</span> · 6 material drivers)\n' +
+        '  Top Drivers: Paid Marketing <span class="hl-key">-$44,460.00</span> <span class="hl-dim">[bva:5]</span> · COGS <span class="hl-key">-$36,000.00</span> <span class="hl-dim">[bva:3]</span> · Fulfillment <span class="hl-key">-$12,420.00</span> <span class="hl-dim">[bva:4]</span>\n' +
+        '<span class="hl-ok">✓</span> Full-Year Reforecast: FY Budget NI <span class="hl-dim">$170,392.00</span> → FY Reforecast NI <span class="hl-ok">$154,971.60</span> ($100,859.60 + $54,112.00)'
+    },
+    suppliers: {
+      cmd: "omni-one suppliers --demo",
+      output:
+        '<span class="hl-dim"># Supplier OTIF Scorecard &amp; Cost-Creep Auditor (supplier-1.0 · ADR-0016 · 14 POs across 4 vendors · 0c drift)</span>\n' +
+        '<span class="hl-key">OMNI-ONE SUPPLIER SCORECARD</span> · <span class="hl-key">SUPPLY_RISK_ALERT</span> · <span class="hl-ok">creep_conservation_verified: TRUE</span> · <span class="hl-ok">score_conservation_verified: TRUE</span>\n' +
+        '  Portfolio:   OTIF <span class="hl-key">78.57% (11/14)</span> · Fill Rate <span class="hl-ok">89.30%</span> · Defect Rate <span class="hl-key">1.70%</span>\n' +
+        '  Spend Audit: Contract <span class="hl-dim">$47,882.00</span> → Actual <span class="hl-key">$49,038.50</span> → Overcharge <span class="hl-key">$1,156.50 (+242bps)</span> + Defects <span class="hl-key">$988.90</span> = <span class="hl-ok">$2,145.40 Recoverable</span>\n' +
+        '  [A · 100] <span class="hl-ok">SUP-PACIFIC-TEXTILES</span>  PREFERRED_PARTNER   100.0% OTIF ·   0bps creep  <span class="hl-dim">[po:1]..[po:4]</span>\n' +
+        '  [B ·  83] <span class="hl-key">SUP-NOVA-ROAST</span>        AUDIT_QUALITY       100.0% OTIF · 6.65% defect ($825.80 recov) <span class="hl-dim">[po:12]..[po:14]</span>\n' +
+        '  [B ·  82] <span class="hl-key">SUP-APEX-CERAMICS</span>     NEGOTIATE_REBATE    100.0% OTIF · +856bps creep ($1,164.30 recov) <span class="hl-dim">[po:5]..[po:8]</span>\n' +
+        '  [F ·  57] <span class="hl-key">SUP-VALLEY-PACK</span>       DUAL_SOURCE_URGENT    0.0% OTIF · 81.0% fill ($138.60 recov) <span class="hl-dim">[po:9]..[po:11]</span>'
     }
   };
 
@@ -1867,6 +2223,18 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio)", sub: "Toggle FL/GA/WA/PA/CO/CA/TX/NY registrations & watch $14,791.68 → $6,774.84 → $0.00 exposure recompute live", cat: "Action", run: function () {
+      var el = document.getElementById("nexus-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect FP&A Budget-vs-Actuals & Price/Volume Variance (29 · budget-variance)", sub: "YTD Rev $1.2M → $1,264,850 (+$64,850 = Vol +$123k + Price -$58.15k) · NI $100,859.60 · FY Reforecast $154,971.60 (0c)", cat: "Action", run: function () {
+      renderSession("budget-variance");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Supplier OTIF Scorecard & Cost-Creep Auditor (30 · suppliers)", sub: "14 POs · 4 vendors · OTIF 78.57% · Overcharge $1,156.50 (+242bps) + Defects $988.90 = $2,145.40 Recoverable (0c)", cat: "Action", run: function () {
+      renderSession("suppliers");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect B2B Wholesale AR Aging & CECL Shield (27 · ar-aging)", sub: "$51,800 Open AR ($22,450 past due · 43.34%) · $4,852.75 CECL → $46,947.25 Net · 32.4d DSO · 3 blocked (0c drift)", cat: "Action", run: function () {
       renderSession("ar-aging");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1991,7 +2359,7 @@
     }}
   ];
 
-  // Index all 21 Living Docs chapters
+  // Index all 22 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -2004,7 +2372,7 @@
     });
   });
 
-  // Index all 48 MCP tools
+  // Index all 50 MCP tools (50-Tool Milestone)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -2029,7 +2397,9 @@
     statements: "statements",
     rebalance: "rebalance",
     ar_aging: "ar-aging",
-    promo_audit: "promo-audit"
+    promo_audit: "promo-audit",
+    budget_variance: "budget-variance",
+    suppliers: "suppliers"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({
