@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.0.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.1.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 40
-    assert len(TOOLS) == 40
+    assert len(tools) == 42
+    assert len(TOOLS) == 42
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -63,16 +63,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "dead_stock",
         "ad_roas",
         "cfo_brief",
+        "subscriptions",
+        "nexus",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 40
+    assert len(list_mcp_tools()) == 42
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 17
+    assert len(rl["result"]["resources"]) == 19
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -87,6 +89,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/dead-stock" in res_uris
     assert "omni://shop/ad-roas" in res_uris
     assert "omni://shop/cfo-brief" in res_uris
+    assert "omni://shop/subscriptions" in res_uris
+    assert "omni://shop/nexus" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -355,7 +359,36 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert len(cfo_data["cfo_brief_merkle_root"]) == 64
     assert cfo_data["verification"]["verified"] is True
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.0 resources)
+    # 7f) v3.1 subscriptions & nexus via JSON-RPC
+    sub_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 43,
+        "method": "tools/call",
+        "params": {"name": "subscriptions", "arguments": {"demo": True, "gross_margin_pct": 65.0}},
+    })
+    assert sub_resp is not None and sub_resp["result"]["isError"] is False
+    sub_data = sub_resp["result"]["structuredContent"]
+    assert sub_data["schema_version"] == "subscriptions-1.0"
+    assert sub_data["mrr_conservation_verified"] is True
+    assert sub_data["ending_mrr_usd"] == 1066.0
+    assert sub_data["arr_usd"] == 12792.0
+    assert len(sub_data["dunning_recovery_queue"]) == 3
+
+    nx_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 44,
+        "method": "tools/call",
+        "params": {"name": "nexus", "arguments": {"demo": True, "registered_states": ["NY"]}},
+    })
+    assert nx_resp is not None and nx_resp["result"]["isError"] is False
+    nx_data = nx_resp["result"]["structuredContent"]
+    assert nx_data["schema_version"] == "nexus-1.0"
+    assert nx_data["jurisdiction_count"] == 51
+    assert nx_data["sales_conservation_verified"] is True
+    assert nx_data["triggered_states"] == ["FL", "GA"]
+    assert nx_data["registered_states"] == ["NY"]
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.1 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -502,6 +535,31 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert len(cfo_res_payload["cfo_brief_merkle_root"]) == 64
     assert cfo_res_payload["verification"]["verified"] is True
 
+    rsub = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 45,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/subscriptions"},
+    })
+    assert rsub is not None and "result" in rsub
+    sub_res_payload = json.loads(rsub["result"]["contents"][0]["text"])
+    assert sub_res_payload["schema_version"] == "subscriptions-1.0"
+    assert sub_res_payload["mrr_conservation_verified"] is True
+    assert sub_res_payload["ending_mrr_usd"] == 1066.0
+
+    rnx = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 46,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/nexus"},
+    })
+    assert rnx is not None and "result" in rnx
+    nx_res_payload = json.loads(rnx["result"]["contents"][0]["text"])
+    assert nx_res_payload["schema_version"] == "nexus-1.0"
+    assert nx_res_payload["jurisdiction_count"] == 51
+    assert nx_res_payload["sales_conservation_verified"] is True
+    assert nx_res_payload["triggered_count"] == 2
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -534,6 +592,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "3.0.0"
-    assert len(lines[1]["result"]["tools"]) == 40
+    assert lines[0]["result"]["serverInfo"]["version"] == "3.1.0"
+    assert len(lines[1]["result"]["tools"]) == 42
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.0 (40 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.1 (42 tools)."""
 from __future__ import annotations
 
 import base64
@@ -1721,6 +1721,143 @@ def tool_cfo_brief(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_subscriptions(args: dict[str, Any]) -> dict[str, Any]:
+    """Analyze recurring revenue MRR/ARR waterfall, NRR/GRR, Quick Ratio, implied LTV & dunning recovery."""
+    from omni_one.packs.subscription_metrics import (
+        analyze_subscriptions,
+        make_demo_subscription_ledger,
+        render_subscriptions_markdown,
+        render_subscriptions_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported subscriptions format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    period_label = str(args.get("period_label") or "2026-11")
+    gross_margin_pct = (
+        args["gross_margin_pct"] if args.get("gross_margin_pct") is not None else 65.0
+    )
+
+    records_data: list[dict[str, Any]] | dict[str, Any]
+    if "records" in args and args["records"] is not None:
+        raw_records = args["records"]
+        if isinstance(raw_records, list):
+            if not all(isinstance(item, dict) for item in raw_records):
+                raise ValueError("records must be a list of subscription dicts")
+            records_data = raw_records
+        elif isinstance(raw_records, dict):
+            records_data = raw_records
+        else:
+            raise ValueError("records must be a list of subscription dicts or a wrapper dict")
+    elif "subscriptions" in args and args["subscriptions"] is not None:
+        raw_subs = args["subscriptions"]
+        if isinstance(raw_subs, list):
+            if not all(isinstance(item, dict) for item in raw_subs):
+                raise ValueError("subscriptions must be a list of subscription dicts")
+            records_data = raw_subs
+        elif isinstance(raw_subs, dict):
+            records_data = raw_subs
+        else:
+            raise ValueError("subscriptions must be a list of subscription dicts or a wrapper dict")
+    elif args.get("demo", True):
+        records_data = make_demo_subscription_ledger(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide records or set demo=True.")
+
+    report = analyze_subscriptions(
+        records_data,
+        gross_margin_pct=gross_margin_pct,
+        period_label=period_label,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_subscriptions_markdown(report)
+        if fmt == "markdown"
+        else render_subscriptions_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_nexus(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit trailing-12-month US multi-state orders across all 51 jurisdictions for Wayfair economic sales-tax nexus."""
+    from omni_one.packs.nexus_monitor import (
+        audit_economic_nexus,
+        make_demo_nexus_orders,
+        render_nexus_markdown,
+        render_nexus_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported nexus format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    registered_states = args.get("registered_states")
+    approaching_pct = args["approaching_pct"] if args.get("approaching_pct") is not None else 80.0
+
+    orders_data: list[dict[str, Any]] | dict[str, Any]
+    if "orders" in args and args["orders"] is not None:
+        raw_orders = args["orders"]
+        if isinstance(raw_orders, list):
+            if not all(isinstance(item, dict) for item in raw_orders):
+                raise ValueError("orders must be a list of order dicts")
+            orders_data = raw_orders
+        elif isinstance(raw_orders, dict):
+            orders_data = raw_orders
+        else:
+            raise ValueError("orders must be a list of order dicts or a wrapper dict")
+    elif "state_sales" in args and args["state_sales"] is not None:
+        raw_ss = args["state_sales"]
+        if not isinstance(raw_ss, dict):
+            raise ValueError("state_sales must be a dict mapping state codes to sales dicts or numbers")
+        normalized_states: dict[str, dict[str, Any]] = {}
+        for st_key, st_val in raw_ss.items():
+            if isinstance(st_val, dict):
+                normalized_states[str(st_key)] = dict(st_val)
+            else:
+                normalized_states[str(st_key)] = {"gross_sales_usd": st_val}
+        orders_data = {"states": normalized_states}
+    elif args.get("demo", True):
+        orders_data = make_demo_nexus_orders(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide orders or set demo=True.")
+
+    report = audit_economic_nexus(
+        orders_data,
+        registered_states=registered_states,
+        approaching_pct=approaching_pct,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = render_nexus_markdown(report) if fmt == "markdown" else render_nexus_terminal(report)
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -1896,6 +2033,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "dead_stock": tool_dead_stock,
     "ad_roas": tool_ad_roas,
     "cfo_brief": tool_cfo_brief,
+    "subscriptions": tool_subscriptions,
+    "nexus": tool_nexus,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -2937,6 +3076,68 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "subscriptions": {
+        "description": "Compute penny-exact integer-cent recurring-revenue MRR/ARR waterfall (starting + new + expansion + reactivation - contraction - churned == ending with mrr_conservation_verified), bounded GRR/NRR, Logo & Revenue Churn %, Quick Ratio, ARPU, Gross-Margin Implied LTV, plan breakdown, and prioritized failed-payment dunning recovery queue with verbatim [subs:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "records": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of subscriber period records ([{subscriber_id?, plan?, status?, prev_mrr_usd?, curr_mrr_usd?, failed_payment_attempts?, days_past_due?, months_active?, citation?}])",
+                },
+                "gross_margin_pct": {
+                    "type": "number",
+                    "default": 65.0,
+                    "description": "Gross margin % used for Implied LTV calculation (0 < gross_margin_pct <= 100)",
+                },
+                "period_label": {
+                    "type": "string",
+                    "default": "2026-11",
+                    "description": "Reporting period label (e.g. '2026-11')",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "nexus": {
+        "description": "Audit trailing-12-month US multi-state orders across all 51 jurisdictions (50 states + DC) against statutory South Dakota v. Wayfair economic sales-tax thresholds (SALES_ONLY, SALES_OR_TXNS, NY SALES_AND_TXNS, and AK/DE/MT/NH/OR NO_STATE_SALES_TAX) with exact cross-state gross sales conservation (sales_conservation_verified), conservative unregistered back-tax exposure, and prioritized state registration queue.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "orders": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of multi-state order or rollup dicts ([{order_id?, state, gross_sales_usd, taxable_sales_usd?, order_count?, citation?}])",
+                },
+                "registered_states": {
+                    "type": ["array", "null"],
+                    "items": {"type": "string"},
+                    "description": "Optional list of US state codes or names where the seller is already registered to collect & remit sales tax (e.g. ['NY', 'CA'])",
+                },
+                "approaching_pct": {
+                    "type": "number",
+                    "default": 80.0,
+                    "description": "Warning threshold % for APPROACHING status (0 < approaching_pct < 100)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -2978,6 +3179,7 @@ __all__ = [
     "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",
+    "tool_nexus",
     "tool_notify_payload",
     "tool_ops_close",
     "tool_pipeline_analyze",
@@ -2994,6 +3196,7 @@ __all__ = [
     "tool_seller_operations",
     "tool_seller_scenarios",
     "tool_simulate_profit",
+    "tool_subscriptions",
     "tool_tax_cash_reserve",
     "tool_tax_season",
     "tool_verify_close",

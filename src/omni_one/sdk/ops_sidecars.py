@@ -1,4 +1,4 @@
-"""Omni-One Python SDK v2.4-v3.0 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS & CFO orchestration sidecars mixin."""
+"""Omni-One Python SDK v2.4-v3.1 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions & US economic nexus sidecars mixin."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from omni_one.sdk.transport import OmniOneTransportBase
 
 
 class OpsSidecarsMixin(OmniOneTransportBase):
-    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS & autonomous CFO brief."""
+    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions & US economic nexus."""
 
     # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
 
@@ -1199,6 +1199,155 @@ class OpsSidecarsMixin(OmniOneTransportBase):
         if fmt == "html":
             return self._post_text("/api/v1/seller/cfo", payload)
         return self._post("/api/v1/seller/cfo", payload)
+
+    # ---- v3.1 Subscription Recurring Revenue & US 51-Jurisdiction Economic Nexus (Local + HTTP Parity) ----
+
+    def analyze_subscriptions(
+        self,
+        *,
+        records: list[dict[str, Any]] | dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        gross_margin_pct: float = 65.0,
+        period_label: str = "2026-11",
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Analyze recurring-revenue MRR/ARR waterfall, NRR/GRR, Quick Ratio, LTV & dunning recovery. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if records is not None:
+            if isinstance(records, list):
+                if not all(isinstance(it, dict) for it in records):
+                    raise ValueError("records must be a list of subscription dicts")
+            elif not isinstance(records, dict):
+                raise ValueError("records must be a list of subscription dicts or a wrapper dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported subscriptions format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.subscription_metrics import (
+                analyze_subscriptions as _analyze_subscriptions,
+            )
+            from omni_one.packs.subscription_metrics import (
+                make_demo_subscription_ledger,
+                render_subscriptions_markdown,
+                render_subscriptions_terminal,
+            )
+
+            target_records: list[dict[str, Any]] | dict[str, Any]
+            if records is not None:
+                target_records = records
+            elif demo:
+                target_records = make_demo_subscription_ledger(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide records or set demo=True.")
+
+            res = _analyze_subscriptions(
+                target_records,
+                gross_margin_pct=gross_margin_pct,
+                period_label=period_label,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_subscriptions_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_subscriptions_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "gross_margin_pct": gross_margin_pct,
+            "period_label": period_label,
+            "shop": shop,
+            "format": fmt,
+        }
+        if records is not None:
+            payload["records"] = records
+        return self._post("/api/v1/seller/subscriptions", payload)
+
+    def audit_nexus(
+        self,
+        *,
+        orders: list[dict[str, Any]] | dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        registered_states: list[str] | None = None,
+        approaching_pct: float = 80.0,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit trailing-12-month US multi-state orders across all 51 jurisdictions for Wayfair economic nexus. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if orders is not None:
+            if isinstance(orders, list):
+                if not all(isinstance(it, dict) for it in orders):
+                    raise ValueError("orders must be a list of order dicts")
+            elif not isinstance(orders, dict):
+                raise ValueError("orders must be a list of order dicts or a wrapper dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported nexus format {fmt!r}. Use json|markdown|terminal.")
+
+        if self.is_local:
+            from omni_one.packs.nexus_monitor import (
+                audit_economic_nexus,
+                make_demo_nexus_orders,
+                render_nexus_markdown,
+                render_nexus_terminal,
+            )
+
+            target_orders: list[dict[str, Any]] | dict[str, Any]
+            if orders is not None:
+                target_orders = orders
+            elif demo:
+                target_orders = make_demo_nexus_orders(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide orders or set demo=True.")
+
+            res = audit_economic_nexus(
+                target_orders,
+                registered_states=registered_states,
+                approaching_pct=approaching_pct,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_nexus_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_nexus_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "approaching_pct": approaching_pct,
+            "shop": shop,
+            "format": fmt,
+        }
+        if orders is not None:
+            payload["orders"] = orders
+        if registered_states is not None:
+            payload["registered_states"] = list(registered_states)
+        return self._post("/api/v1/seller/nexus", payload)
 
 
 __all__ = [

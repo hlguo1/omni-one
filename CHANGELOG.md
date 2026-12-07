@@ -2,6 +2,29 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [3.1.0] - 2026-12-07
+
+### Added
+- **Subscription & Recurring Revenue Engine (`MRR/ARR Waterfall & Dunning Recovery`)** `src/omni_one/packs/subscription_metrics.py` + `docs/adr/0012-recurring-revenue-and-economic-nexus.md`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "subscriptions-1.0"`) computing exact integer-cent `Decimal` (`ROUND_HALF_UP`) MRR/ARR waterfall conservation (`mrr_conservation_verified: True`, `0c` drift across monthly, quarterly, and annual billing intervals).
+  - On the built-in 15-account, 3-plan DTC demo (`seed=42`, `2026-11`): Starting MRR **`$858.00`** + New **`$88.00`** + Expansion **`$120.00`** + Reactivation **`$59.00`** − Contraction **`$30.00`** − Churn **`$29.00`** == Ending MRR **`$1,066.00`** (**`Net +$208.00`**, **`ARR $12,792.00`**), **`NRR 113.99%`**, **`GRR 93.12%`**, **`Quick Ratio 4.53x`**, **`ARPU $76.14`**, **`Implied LTV $719.35`** (`@ 65.0% GM`), `Status: HYPERGROWTH`, plus a revenue-prioritized **Dunning Recovery Queue** (**`$237.00/mo`** / **`$2,844.00/yr`** at risk across 3 failed-payment accounts: `SUB-1013` `$149/mo` 11d past due, `SUB-1014` `$59/mo`, `SUB-1015` `$29/mo`) preserving verbatim `[subs:line]` citations.
+  - Wired end-to-end across CLI (`omni-one subscriptions --demo`), REST API (`POST /api/v1/seller/subscriptions`), MCP (`subscriptions` tool + `omni://shop/subscriptions` resource), Python SDK (`OmniOneClient.analyze_subscriptions()`), and TypeScript SDK (`client.analyzeSubscriptions()`).
+- **US 50-State (+ DC) Economic Sales-Tax Nexus Monitor (*Wayfair* Shield)** `src/omni_one/packs/nexus_monitor.py` + `docs/adr/0012-recurring-revenue-and-economic-nexus.md`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "nexus-1.0"`) embedding a complete offline **51-jurisdiction** statutory threshold registry (`50 states + DC`: 5 NOMAD `NO_STATE_SALES_TAX`, 1 NY `SALES_AND_TXNS` `$500k AND 100 txns`, 19 `SALES_OR_TXNS`, 26 `SALES_ONLY`) with exact cross-state integer-cent gross-sales conservation (`sales_conservation_verified: True`, `0c` residual).
+  - On the built-in trailing-12-month demo (`seed=42`, 9 active states, `2,126` orders): **`$945,400.00`** total US gross sales, **2 TRIGGERED** (`FL` `$118,450.00` / `118.45%`, est. exposure `$8,016.84`; `GA` `236` orders / `118.00%`, est. exposure `$6,774.84`), **2 APPROACHING** (`WA` `86.42%`, `PA` `82.15%`), total estimated back-tax exposure **`$14,791.68`**, and prioritized registration queue preserving verbatim order citations.
+  - Wired end-to-end across CLI (`omni-one nexus --demo`), REST API (`POST /api/v1/seller/nexus`), MCP (`nexus` tool + `omni://shop/nexus` resource), Python SDK (`OmniOneClient.audit_nexus()`), and TypeScript SDK (`client.auditNexus()`).
+- **Interactive Autonomous CFO Brief Studio in Daily Close PWA (`/close/`)** `web/close/index.html` + `web/close/app.js`:
+  - Live `POST /api/v1/seller/cfo` executive studio panel (`#cfoStudio`) rendering 5-pillar CFO Health Score bars, globally ranked **`$6,526.90/30d`** priority actions, RFC-6962 `VERIFIED 8/8` badge, 1-click `omni-cfo-brief.html` download, and deterministic offline fallback.
+- **ADR-0012, 2,180+ Full-Platform Algebraic Property Proofs & 5 Modernized Core Wiki Handbooks** `docs/adr/0012-recurring-revenue-and-economic-nexus.md` + `tests/unit/test_property_invariants_v3.py` + `docs/wiki/`:
+  - Accepted **ADR-0012** (*Deterministic Recurring Revenue (MRR Waterfall / Dunning) & 51-Jurisdiction US Economic Nexus Architecture* — **12** total accepted ADRs: `ADR-0001`–`ADR-0012`), expanded algebraic property proofs to **2,180+** deterministic trials across `test_property_invariants.py`, `_v2.py`, and `_v3.py`, and modernized all **5** core wiki handbooks (`02`, `03`, `05`, `06`, `07`) to v3.1.
+- **Modular MCP v3.1** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"3.1.0"` and expanded to **42 tools** (adding `subscriptions` and `nexus`), **21 resource URIs** (19 concrete resources — adding `omni://shop/subscriptions` and `omni://shop/nexus` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v3.1 (`@omni-one/sdk-ts` v3.1.0)** `sdks/ts/`:
+  - Expanded zero-dependency Fetch client (Node 18+ & browsers) to **29 typed endpoints**, **172/172 offline checks passing**, **86/86 contract checks passing**, and `REGEN PASS`, adding `analyzeSubscriptions()` (`POST /api/v1/seller/subscriptions`) and `auditNexus()` (`POST /api/v1/seller/nexus`).
+- **24-Engine Reproducible Benchmarks & Flagship Showcase Edition 3.1**:
+  - Expanded `benchmarks/bench_suite.py` and `docs/BENCHMARKS.md` to **24 deterministic engines** (adding `subscription_metrics` `0.959 ms` / `1,043 analyses/sec` and `nexus_monitor` `1.06 ms` / `943.5 audits/sec`).
+  - Upgraded `web/index.html`, `web/assets/docs-data.js`, and `web/assets/showcase.js` to **Edition 3.1** (zero `.jpg` images, preserving live `#runway-studio`), expanding to **22 interactive CLI Workbench tabs** (adding `21 · subscriptions` & `22 · nexus`), **18 Living Docs chapters** (adding `Doc 18 · 18 · Recurring Revenue (MRR/NRR), 50-State Economic Nexus & Browser CFO Studio` + `ADR-0012` in `Doc 10`), and **42-tool / 21-URI MCP v3.1** filterable catalog (`All (42)` · `Core (6)` · `Proof (5)` · `Sidecars (19)` · `Domain (12)`).
+
 ## [3.0.0] - 2026-12-07
 
 ### Added

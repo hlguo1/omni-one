@@ -215,6 +215,7 @@ var API_SIMULATE = "/api/v1/seller/simulate";
 var API_HISTORY = "/api/v1/seller/history";
 var API_LEDGER = "/api/v1/seller/ledger";
 var API_AUDIT_PACKET = "/api/v1/seller/audit-packet";
+var API_CFO = "/api/v1/seller/cfo";
 
 /** Tab ids in order (keyboard 1..9). cite: [app.js:tabs] */
 var TAB_ORDER = ["today", "reorder", "replies", "leaks", "listings", "files", "sku", "simulate", "proof"];
@@ -470,6 +471,7 @@ var state = {
   },
   files: [],
   lastFetchAt: 0,
+  cfoBrief: null,
 };
 
 /**
@@ -4470,8 +4472,721 @@ function downloadAuditPacketZip() {
   });
 }
 
+/* --------------------------------------------------------------------- */
+/* 15c. v3.1 Autonomous CFO Decision Brief Studio                        */
+/*   - POST /api/v1/seller/cfo  (JSON + verify:true, or format:"html")   */
+/*   - 100% offline deterministic preview & HTML fallback                */
+/*   - 5-pillar score, ranked 30d action queue, RFC-6962 Merkle root     */
+/* cite: [app.js:v31-cfo-studio]                                         */
+/* --------------------------------------------------------------------- */
+
+var CFO_OFFLINE_LABEL = "OFFLINE PREVIEW (connect API for full 10-engine Merkle brief)";
+
+var CFO_PILLAR_DEFS = [
+  { key: "cash_solvency", label: "Cash Solvency" },
+  { key: "margin_integrity", label: "Margin Integrity" },
+  { key: "fee_cleanliness", label: "Fee Cleanliness" },
+  { key: "ledger_and_proof", label: "Ledger & Proof" },
+  { key: "inventory_velocity", label: "Inventory Velocity" },
+];
+
 /**
- * Wire v2/v2.1/v2.3 buttons, sliders, tax vault, view mode, and proof/CPA actions.
+ * Format USD with thousands separators and 2 decimals (e.g. $6,526.90, -$173.40).
+ * Pure JS, locale-independent and deterministic.
+ * @param {unknown} n Dollar amount.
+ * @returns {string}
+ * cite: [app.js:v31-cfo-studio]
+ */
+function fmtCfoUSD(n) {
+  var v = Number(n);
+  if (!isFinite(v)) {
+    return "—";
+  }
+  var neg = v < 0;
+  var fixed = Math.abs(v).toFixed(2);
+  var parts = fixed.split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return (neg ? "-$" : "$") + parts[0] + "." + parts[1];
+}
+
+function _cfoGradeForScore(score) {
+  var s = Number(score) || 0;
+  if (s >= 85) { return "A"; }
+  if (s >= 70) { return "B"; }
+  if (s >= 55) { return "C"; }
+  if (s >= 40) { return "D"; }
+  return "F";
+}
+
+function _cfoGradePillClass(grade) {
+  var g = String(grade || "").toUpperCase();
+  if (g === "A") { return "pill-ok"; }
+  if (g === "B") { return "pill-brand"; }
+  if (g === "C") { return "pill-warn"; }
+  return "pill-bad";
+}
+
+function _cfoPillarTone(val) {
+  var v = Number(val) || 0;
+  if (v >= 15) { return "tone-ok"; }
+  if (v >= 10) { return "tone-brand"; }
+  if (v >= 6) { return "tone-warn"; }
+  return "tone-bad";
+}
+
+function _cfoUrgencyBadgeClass(urg) {
+  var u = String(urg || "").toUpperCase();
+  if (u.indexOf("P0") === 0 || u === "ORDER TODAY" || u === "CRITICAL") {
+    return "badge-p0";
+  }
+  if (u.indexOf("P1") === 0 || u === "THIS WEEK") {
+    return "badge-p1";
+  }
+  return "badge-watch";
+}
+
+function _isCustomCloseLoaded() {
+  return !!(state.close && (state.source === "upload" || state.source === "live"));
+}
+
+function _buildCfoRequestPayload(opts) {
+  opts = opts || {};
+  var taxPct = getTaxVaultPct();
+  var payload;
+  if (!opts.forceDemo && _isCustomCloseLoaded()) {
+    payload = {
+      close: state.close,
+      proof: state.close.full_proof || state.close.proof || null,
+      shop: (state.close && state.close.shop) || getShop() || "our shop",
+      income_tax_rate_pct: taxPct,
+    };
+  } else {
+    payload = {
+      demo: true,
+      seed: getSeed(),
+      shop: getShop() || "our shop",
+      income_tax_rate_pct: taxPct,
+    };
+  }
+  if (opts.verify) {
+    payload.verify = true;
+  }
+  if (opts.format) {
+    payload.format = String(opts.format);
+  }
+  return payload;
+}
+
+/**
+ * Synthesize a deterministic offline CFO Brief preview from state.close (or golden demo KPIs)
+ * when the API is unreachable or running offline. Never fakes cryptographic Merkle roots.
+ * @param {Object|null} close Current close object (if any).
+ * @returns {Object}
+ * cite: [app.js:v31-cfo-studio]
+ */
+function _buildOfflineCfoBrief(close) {
+  var shop = (close && close.shop) || getShop() || "our shop";
+  var asOf = (close && close.date) || new Date().toISOString().slice(0, 10);
+  var k = (close && close.kpis) || {
+    gmv: 274.0,
+    true_profit: 169.09,
+    margin_pct: 61.7,
+    fees: 24.41,
+    shipping: 15.5,
+    cogs: 65.0,
+    money_at_risk_usd: 102.75,
+  };
+  var gmv = Number(k.gmv) || 0;
+  var profit = Number(k.true_profit) || 0;
+  var marginPct = k.margin_pct != null ? Number(k.margin_pct) : (gmv > 0 ? (profit / gmv) * 100 : 0);
+  var fees = Number(k.fees) || 0;
+  var feeRatePct = gmv > 0 ? (fees / gmv) * 100 : 0;
+  var riskUsd = Number(k.money_at_risk_usd) || 0;
+  var vault = close ? computeSafeToSpend(close, getTaxVaultPct()) : {
+    trueProfit: profit,
+    taxPct: getTaxVaultPct(),
+    taxVault: Math.round(Math.max(0, profit) * (getTaxVaultPct() / 100) * 100) / 100,
+    restockUsd: 40.0,
+    safeToSpend: Math.round((profit - Math.max(0, profit) * (getTaxVaultPct() / 100) - 40.0) * 100) / 100,
+  };
+  var journal = close ? buildLocalDoubleEntryJournal(close) : { balanced: true };
+  var ledgerBalanced = !!(journal && journal.balanced);
+  var replies = (close && Array.isArray(close.reply_queue)) ? close.reply_queue : [];
+  var reorders = (close && Array.isArray(close.reorder_sheet)) ? close.reorder_sheet : [];
+  var leaks = (close && Array.isArray(close.money_leaks)) ? close.money_leaks : [];
+  var urgentReorders = reorders.filter(function (r) { return r && r.urgency === "ORDER TODAY"; });
+
+  var cashPillar = vault.safeToSpend >= 150 ? 18 : (vault.safeToSpend >= 50 ? 14 : (vault.safeToSpend >= 0 ? 10 : 4));
+  var marginPillar = marginPct >= 50 ? 18 : (marginPct >= 35 ? 14 : (marginPct >= 20 ? 10 : 5));
+  var feePillar = feeRatePct <= 6 ? 18 : (feeRatePct <= 10 ? 14 : (feeRatePct <= 15 ? 10 : 6));
+  var ledgerPillar = ledgerBalanced ? 18 : 6;
+  var invPillar = urgentReorders.length === 0 ? 18 : (urgentReorders.length <= 2 ? 12 : 7);
+  var score = cashPillar + marginPillar + feePillar + ledgerPillar + invPillar;
+  var grade = _cfoGradeForScore(score);
+
+  var actions = [];
+  if (riskUsd > 0) {
+    var riskCents = Math.round(riskUsd * 100);
+    actions.push({
+      rank: 0,
+      engine: "daily_close",
+      category: "LEAKAGE_RECOVERY",
+      urgency: "P0_TODAY",
+      title: "Clear " + (replies.length || 3) + " at-risk customer message(s) (" + fmtCfoUSD(riskUsd) + " exposed)",
+      impact_30d_cents: riskCents,
+      impact_30d_usd: riskCents / 100,
+      action: "Send pre-drafted resolutions within 2 hours to protect " + fmtCfoUSD(riskUsd) + " in refunds and review health.",
+      citation: "[offline_preview:reply_queue]",
+    });
+  }
+  if (vault.taxVault > 0) {
+    var taxCents = Math.round(vault.taxVault * 100);
+    actions.push({
+      rank: 0,
+      engine: "tax_cash_reserve",
+      category: "CASH_SURVIVAL",
+      urgency: "P1_THIS_WEEK",
+      title: "Ring-fence " + fmtCfoUSD(vault.taxVault) + " into Tax Reserve Vault (" + vault.taxPct + "%)",
+      impact_30d_cents: taxCents,
+      impact_30d_usd: taxCents / 100,
+      action: "Transfer " + fmtCfoUSD(vault.taxVault) + " to dedicated tax reserve sub-account today.",
+      citation: "[offline_preview:safe_to_spend]",
+    });
+  }
+  if (vault.restockUsd > 0 || urgentReorders.length > 0) {
+    var restockCents = Math.round(Math.max(vault.restockUsd, 40) * 100);
+    actions.push({
+      rank: 0,
+      engine: "inventory_reorder",
+      category: "CAPITAL_LIBERATION",
+      urgency: "P0_TODAY",
+      title: "Fund urgent 14-day restock (" + (urgentReorders.length || 1) + " SKU(s), " + fmtCfoUSD(restockCents / 100) + ")",
+      impact_30d_cents: restockCents,
+      impact_30d_usd: restockCents / 100,
+      action: "Send supplier PO draft to prevent stockouts on fastest-moving SKUs.",
+      citation: "[offline_preview:reorder_sheet]",
+    });
+  }
+  if (leaks.length > 0 || feeRatePct > 8) {
+    var leakCents = Math.max(1500, Math.round(fees * 0.25 * 30 * 100));
+    actions.push({
+      rank: 0,
+      engine: "fee_auditor",
+      category: "LEAKAGE_RECOVERY",
+      urgency: "P1_THIS_WEEK",
+      title: "Audit marketplace & payment fee leakage (" + fmtNum(feeRatePct, 1) + "% of GMV)",
+      impact_30d_cents: leakCents,
+      impact_30d_usd: leakCents / 100,
+      action: "Connect live Omni-One API to run full 10-engine fee dispute, landed-cost, and dead-stock audit.",
+      citation: "[offline_preview:money_leaks]",
+    });
+  }
+
+  actions.sort(function (a, b) {
+    var uOrd = function (u) { return u === "P0_TODAY" ? 0 : (u === "P1_THIS_WEEK" ? 1 : 2); };
+    var d = uOrd(a.urgency) - uOrd(b.urgency);
+    if (d !== 0) { return d; }
+    return (b.impact_30d_cents || 0) - (a.impact_30d_cents || 0);
+  });
+  var totalCents = 0;
+  for (var i = 0; i < actions.length; i++) {
+    actions[i].rank = i + 1;
+    totalCents += Math.round(Number(actions[i].impact_30d_cents) || 0);
+  }
+
+  return {
+    schema_version: "cfo_brief_v1_offline_preview",
+    shop: shop,
+    as_of_date: asOf,
+    mode: "offline_preview",
+    offline_preview: true,
+    cfo_health_score: score,
+    executive_grade: grade,
+    pillars: {
+      cash_solvency: cashPillar,
+      margin_integrity: marginPillar,
+      fee_cleanliness: feePillar,
+      ledger_and_proof: ledgerPillar,
+      inventory_velocity: invPillar,
+    },
+    executive_kpis: {
+      gmv_usd: gmv,
+      true_profit_usd: profit,
+      margin_pct: marginPct,
+      safe_to_spend_usd: vault.safeToSpend,
+      tax_vault_usd: vault.taxVault,
+      cash_trough_usd: vault.safeToSpend,
+      cash_trough_day: 1,
+      ledger_balanced: ledgerBalanced,
+      opportunity_30d_usd: totalCents / 100,
+      opportunity_30d_cents: totalCents,
+      active_alerts_count: actions.length,
+    },
+    priority_actions: actions,
+    total_30d_impact_cents: totalCents,
+    total_30d_impact_usd: totalCents / 100,
+    impact_conservation_verified: true,
+    engine_count: 4,
+    cfo_brief_merkle_root: "",
+    summary: CFO_OFFLINE_LABEL + " · Preview Grade " + grade + " (" + score + "/100) · " +
+      actions.length + " action(s) · " + fmtCfoUSD(totalCents / 100) + "/30d",
+    verification: {
+      verified: false,
+      offline_preview: true,
+      summary: CFO_OFFLINE_LABEL,
+      checks: [],
+    },
+  };
+}
+
+/**
+ * Build a self-contained zero-CDN strict-CSP HTML CFO Brief when offline / server unreachable.
+ * @param {Object} brief CFO brief object.
+ * @returns {string}
+ * cite: [app.js:v31-cfo-studio]
+ */
+function _buildOfflineCfoBriefHtml(brief) {
+  var b = brief || _buildOfflineCfoBrief(state.close);
+  var shop = String(b.shop || getShop() || "our shop");
+  var asOf = String(b.as_of_date || new Date().toISOString().slice(0, 10));
+  var score = Number(b.cfo_health_score) || 0;
+  var grade = String(b.executive_grade || _cfoGradeForScore(score));
+  var pillars = b.pillars || {};
+  var actions = Array.isArray(b.priority_actions) ? b.priority_actions : [];
+  var totalUsd = b.total_30d_impact_cents != null
+    ? (Number(b.total_30d_impact_cents) / 100)
+    : Number(b.total_30d_impact_usd || 0);
+  var merkle = String(b.cfo_brief_merkle_root || "OFFLINE_PREVIEW_UNSEALED");
+  var verifSummary = (b.verification && b.verification.summary) || CFO_OFFLINE_LABEL;
+
+  var pillarHtml = CFO_PILLAR_DEFS.map(function (def) {
+    var val = Math.max(0, Math.min(20, Number(pillars[def.key]) || 0));
+    var pct = Math.round((val / 20) * 100);
+    return '<div class="p-row"><div class="p-head"><span>' + esc(def.label) + '</span><span>' +
+      esc(String(val)) + ' / 20</span></div><div class="p-track"><div class="p-fill" style="width:' +
+      pct + '%"></div></div></div>';
+  }).join("");
+
+  var rowsHtml = actions.map(function (act, idx) {
+    var rank = act.rank != null ? act.rank : (idx + 1);
+    var impUsd = act.impact_30d_cents != null ? (Number(act.impact_30d_cents) / 100) : Number(act.impact_30d_usd || 0);
+    return "<tr>" +
+      "<td><strong>#" + esc(String(rank)) + "</strong></td>" +
+      "<td><span class=\"badge\">" + esc(act.urgency || "P1_THIS_WEEK") + "</span></td>" +
+      "<td><code>" + esc(act.engine || "daily_close") + "</code></td>" +
+      "<td><strong>" + esc(act.title || "") + "</strong><div class=\"muted\">" + esc(act.action || "") + "</div></td>" +
+      "<td class=\"num\"><strong>" + esc(fmtCfoUSD(impUsd)) + "</strong></td>" +
+      "<td><code>" + esc(act.citation || "") + "</code></td>" +
+      "</tr>";
+  }).join("");
+
+  return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:;\">\n" +
+    "<title>Omni-One Autonomous CFO Brief — " + esc(shop) + " (" + esc(asOf) + ")</title>\n" +
+    "<style>" +
+    "body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.5}" +
+    ".wrap{max-width:1040px;margin:0 auto}.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:16px}" +
+    ".badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#eef2ff;color:#4f46e5}" +
+    ".muted{color:#475569;font-size:12.5px}.tbl-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}" +
+    "th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #e2e8f0;vertical-align:top}th.num,td.num{text-align:right;white-space:nowrap}" +
+    ".p-row{margin-bottom:8px}.p-head{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px}" +
+    ".p-track{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden}.p-fill{height:100%;background:#4f46e5}" +
+    "code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:11.5px}" +
+    "</style>\n</head>\n<body>\n<div class=\"wrap\">\n" +
+    "<div class=\"card\"><h1>Omni-One Autonomous CFO Decision Brief · " + esc(shop) + "</h1>" +
+    "<p class=\"muted\">As Of: " + esc(asOf) + " · Grade " + esc(grade) + " (" + esc(String(score)) + "/100) · " + esc(verifSummary) + "</p>" +
+    "<p><strong>" + esc(b.summary || "") + "</strong></p></div>\n" +
+    "<div class=\"card\"><h2>5-Pillar Health Breakdown (" + esc(String(score)) + "/100 · Grade " + esc(grade) + ")</h2>" + pillarHtml + "</div>\n" +
+    "<div class=\"card\"><h2>Ranked 30-Day Priority Action Queue (" + esc(fmtCfoUSD(totalUsd)) + ")</h2>" +
+    "<div class=\"tbl-wrap\"><table><thead><tr><th>#</th><th>Urgency</th><th>Engine</th><th>Action &amp; Rationale</th><th class=\"num\">30d Impact</th><th>Citation</th></tr></thead>" +
+    "<tbody>" + rowsHtml + "</tbody><tfoot><tr><td colspan=\"4\"><strong>Total 30-Day Opportunity &amp; Protected Value</strong></td>" +
+    "<td class=\"num\"><strong>" + esc(fmtCfoUSD(totalUsd)) + "</strong></td><td><code>" + esc(String(actions.length)) + " action(s)</code></td></tr></tfoot></table></div></div>\n" +
+    "<div class=\"card\"><h2>Cryptographic Seal</h2><p><code>cfo_brief_merkle_root</code>: <code>" + esc(merkle) + "</code></p></div>\n" +
+    "</div>\n</body>\n</html>\n";
+}
+
+/**
+ * Render an Autonomous CFO Decision Brief object into #cfoStudio.
+ * Handles live API briefs, offline previews, and empty/reset states cleanly.
+ * @param {Object|null} brief CFO Decision Brief payload from POST /api/v1/seller/cfo.
+ * cite: [app.js:v31-cfo-studio]
+ */
+function renderCfoBrief(brief) {
+  state.cfoBrief = brief || null;
+  var scoreEl = byId("cfoHealthScore");
+  var pillarsEl = byId("cfoPillars");
+  var actionsBody = byId("cfoActionsBody");
+  var badgeEl = byId("cfoMerkleBadge");
+  var rootEl = byId("cfoMerkleRoot");
+  var totalBadgeEl = byId("cfoImpactTotalBadge");
+  var summaryEl = byId("cfoSummaryLine");
+  var consMetaEl = byId("cfoConservationMeta");
+
+  if (!brief) {
+    if (badgeEl) {
+      badgeEl.className = "pill-brand";
+      badgeEl.textContent = "CFO Brief: ready";
+      badgeEl.title = "";
+    }
+    if (totalBadgeEl) {
+      totalBadgeEl.classList.add("hidden");
+    }
+    if (rootEl) {
+      rootEl.textContent = "cfo_brief_merkle_root: —";
+      rootEl.title = "";
+    }
+    if (summaryEl) {
+      summaryEl.innerHTML = 'Orchestrate 10 deterministic financial, treasury, pricing, landed-cost, fee-audit, cohort &amp; dead-stock engines into one RFC-6962 Merkle-sealed executive plan with exact 30-day dollar conservation. <span class="cite">[POST /api/v1/seller/cfo]</span>';
+    }
+    if (consMetaEl) {
+      consMetaEl.textContent = "Click “Run CFO Brief” to rank 30-day dollar actions with penny-exact conservation.";
+    }
+    if (actionsBody) {
+      actionsBody.innerHTML = '<tr><td colspan="6" class="muted">No CFO Brief run yet — click <b>▶ Run CFO Brief</b> above to orchestrate 10 engines via <code>POST /api/v1/seller/cfo</code>.</td></tr>';
+    }
+    return;
+  }
+
+  var isOffline = !!(brief.offline_preview || (brief.verification && brief.verification.offline_preview));
+  var score = Math.max(0, Math.min(100, Math.round(Number(brief.cfo_health_score) || 0)));
+  var grade = String(brief.executive_grade || _cfoGradeForScore(score)).toUpperCase();
+  var pillars = (brief.pillars && typeof brief.pillars === "object") ? brief.pillars : {};
+  var kpis = (brief.executive_kpis && typeof brief.executive_kpis === "object") ? brief.executive_kpis : {};
+  var actions = Array.isArray(brief.priority_actions) ? brief.priority_actions : [];
+  var engineCount = Number(brief.engine_count) || (Array.isArray(brief.engine_commitments) ? brief.engine_commitments.length : 10);
+  var merkleHex = String(brief.cfo_brief_merkle_root || "");
+  var verif = (brief.verification && typeof brief.verification === "object") ? brief.verification : null;
+
+  var computedCents = 0;
+  for (var i = 0; i < actions.length; i++) {
+    var a0 = actions[i] || {};
+    computedCents += a0.impact_30d_cents != null
+      ? Math.round(Number(a0.impact_30d_cents) || 0)
+      : Math.round((Number(a0.impact_30d_usd) || 0) * 100);
+  }
+  var totalCents = brief.total_30d_impact_cents != null
+    ? Math.round(Number(brief.total_30d_impact_cents) || 0)
+    : (brief.total_30d_impact_usd != null ? Math.round(Number(brief.total_30d_impact_usd) * 100) : computedCents);
+  var totalUsd = totalCents / 100;
+  var conserved = brief.impact_conservation_verified !== undefined
+    ? !!brief.impact_conservation_verified
+    : (totalCents === computedCents);
+
+  var p0Count = 0;
+  for (var j = 0; j < actions.length; j++) {
+    if (actions[j] && String(actions[j].urgency || "").toUpperCase().indexOf("P0") === 0) {
+      p0Count++;
+    }
+  }
+
+  // 1) Executive summary line
+  if (summaryEl) {
+    var sumTxt = String(brief.summary || "");
+    if (!sumTxt) {
+      sumTxt = "CFO Grade " + grade + " (" + score + "/100) · " + engineCount + " engines · " +
+        actions.length + " priority action(s) · " + fmtCfoUSD(totalUsd) + "/30d";
+    }
+    summaryEl.textContent = sumTxt;
+  }
+
+  // 2) Verification / Merkle badge + root snippet + conservation pill
+  if (badgeEl) {
+    if (isOffline) {
+      badgeEl.className = "pill-warn";
+      badgeEl.textContent = CFO_OFFLINE_LABEL;
+      badgeEl.title = CFO_OFFLINE_LABEL;
+    } else if (verif && verif.verified) {
+      var checks = Array.isArray(verif.checks) ? verif.checks : [];
+      var passed = 0;
+      for (var cIdx = 0; cIdx < checks.length; cIdx++) {
+        if (checks[cIdx] && checks[cIdx].ok) { passed++; }
+      }
+      var badgeLabel = checks.length
+        ? ("✓ VERIFIED " + passed + "/" + checks.length + " · " + engineCount + " engines")
+        : ("✓ " + String(verif.summary || "VERIFIED"));
+      badgeEl.className = "pill-ok";
+      badgeEl.textContent = badgeLabel;
+      badgeEl.title = String(verif.summary || badgeLabel);
+    } else if (verif && verif.verified === false) {
+      badgeEl.className = "pill-bad";
+      badgeEl.textContent = "✕ VERIFICATION FAILED: " + trunc(verif.summary || "tamper detected", 60);
+      badgeEl.title = String(verif.summary || "Verification failed");
+    } else {
+      badgeEl.className = "pill-brand";
+      badgeEl.textContent = "SEALED · " + engineCount + " engines";
+      badgeEl.title = "RFC-6962 sealed CFO brief";
+    }
+  }
+
+  if (totalBadgeEl) {
+    totalBadgeEl.classList.remove("hidden");
+    totalBadgeEl.className = conserved ? "pill-ok" : "pill-warn";
+    totalBadgeEl.textContent = "30d Impact: " + fmtCfoUSD(totalUsd) + (conserved ? " · CONSERVED ✓" : " · CHECK SUM");
+  }
+
+  if (rootEl) {
+    if (merkleHex) {
+      var shortRoot = merkleHex.length > 26
+        ? (merkleHex.slice(0, 16) + "…" + merkleHex.slice(-8))
+        : merkleHex;
+      rootEl.textContent = "cfo_brief_merkle_root: " + shortRoot;
+      rootEl.title = "RFC-6962 SHA-256 Merkle root: " + merkleHex;
+      rootEl.setAttribute("data-merkle-root", merkleHex);
+    } else if (isOffline) {
+      rootEl.textContent = "cfo_brief_merkle_root: unsealed (offline preview)";
+      rootEl.title = CFO_OFFLINE_LABEL;
+      rootEl.removeAttribute("data-merkle-root");
+    } else {
+      rootEl.textContent = "cfo_brief_merkle_root: —";
+      rootEl.title = "";
+      rootEl.removeAttribute("data-merkle-root");
+    }
+  }
+
+  // 3) CFO Health Score card (#cfoHealthScore)
+  if (scoreEl) {
+    var safeUsd = kpis.safe_to_spend_usd != null ? fmtCfoUSD(kpis.safe_to_spend_usd) : "—";
+    var troughUsd = kpis.cash_trough_usd != null ? fmtCfoUSD(kpis.cash_trough_usd) : "—";
+    var troughDay = kpis.cash_trough_day != null ? (" (Day " + kpis.cash_trough_day + ")") : "";
+    var ledgerTxt = kpis.ledger_balanced === false ? "CHECK" : "BALANCED ✓";
+    var sealedTxt = isOffline ? (engineCount + " preview") : (engineCount + " sealed");
+    scoreEl.innerHTML =
+      '<p class="cfo-pillars-title">CFO Health Score</p>' +
+      '<div class="cfo-score-top">' +
+        '<div class="cfo-score-big">' + esc(String(score)) + '<span class="cfo-score-denom">/100</span></div>' +
+        '<span class="cfo-grade-pill ' + _cfoGradePillClass(grade) + '">Grade ' + esc(grade) + '</span>' +
+      '</div>' +
+      '<p class="tiny muted" style="margin:0">' +
+        esc(String(brief.shop || getShop() || "our shop")) + " · " + esc(String(brief.as_of_date || "today")) +
+        (isOffline ? " · Offline Preview" : " · RFC-6962 Sealed") +
+      "</p>" +
+      '<div class="cfo-mini-kpis">' +
+        '<div class="cfo-mini-kpi"><span class="cfo-mini-kpi-lbl">Safe to Spend</span><span class="cfo-mini-kpi-val">' + esc(safeUsd) + '</span></div>' +
+        '<div class="cfo-mini-kpi"><span class="cfo-mini-kpi-lbl">Cash Trough</span><span class="cfo-mini-kpi-val">' + esc(troughUsd + troughDay) + '</span></div>' +
+        '<div class="cfo-mini-kpi"><span class="cfo-mini-kpi-lbl">Double-Entry</span><span class="cfo-mini-kpi-val">' + esc(ledgerTxt) + '</span></div>' +
+        '<div class="cfo-mini-kpi"><span class="cfo-mini-kpi-lbl">Engines</span><span class="cfo-mini-kpi-val">' + esc(sealedTxt) + '</span></div>' +
+      "</div>";
+  }
+
+  // 4) 5 Transparent 20-pt Pillar Progress Bars (#cfoPillars)
+  if (pillarsEl) {
+    var pRows = [];
+    for (var pIdx = 0; pIdx < CFO_PILLAR_DEFS.length; pIdx++) {
+      var def = CFO_PILLAR_DEFS[pIdx];
+      var pVal = Math.max(0, Math.min(20, Math.round(Number(pillars[def.key]) || 0)));
+      var pct = Math.round((pVal / 20) * 100);
+      var tone = _cfoPillarTone(pVal);
+      pRows.push(
+        '<div class="cfo-pillar-row">' +
+          '<div class="cfo-pillar-head">' +
+            '<span class="cfo-pillar-name">' + esc(def.label) + '</span>' +
+            '<span class="cfo-pillar-val">' + esc(String(pVal)) + ' / 20</span>' +
+          '</div>' +
+          '<div class="cfo-pillar-track" role="progressbar" aria-label="' + esc(def.label) +
+            '" aria-valuemin="0" aria-valuemax="20" aria-valuenow="' + esc(String(pVal)) + '">' +
+            '<div class="cfo-pillar-fill ' + tone + '" style="width:' + pct + '%"></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+    pillarsEl.innerHTML = pRows.join("");
+  }
+
+  // 5) Ranked 30-Day Priority Action Queue (#cfoActionsBody)
+  if (consMetaEl) {
+    consMetaEl.innerHTML =
+      esc(String(actions.length)) + " ranked action(s) (" + esc(String(p0Count)) + " P0 today) · Total 30d impact: <strong>" +
+      esc(fmtCfoUSD(totalUsd)) + "</strong> · " +
+      (conserved
+        ? '<span class="pill-ok">CONSERVED ✓</span>'
+        : '<span class="pill-warn">CHECK CONSERVATION</span>');
+  }
+
+  if (actionsBody) {
+    if (!actions.length) {
+      actionsBody.innerHTML =
+        '<tr><td colspan="6" class="muted">Zero open CFO priority actions — all monitored indicators healthy.</td></tr>' +
+        '<tr class="cfo-total-row">' +
+          '<td colspan="4">Total 30-Day Opportunity &amp; Protected Value <span class="pill-ok">CONSERVED ✓</span></td>' +
+          '<td class="num">' + esc(fmtCfoUSD(totalUsd)) + '</td>' +
+          '<td><span class="cite">[cfo_brief:' + esc(String(engineCount)) + '-engines]</span></td>' +
+        '</tr>';
+      return;
+    }
+    var rows = [];
+    for (var aIdx = 0; aIdx < actions.length; aIdx++) {
+      var act = actions[aIdx] || {};
+      var rank = act.rank != null ? act.rank : (aIdx + 1);
+      var urg = String(act.urgency || "P2_THIS_MONTH");
+      var eng = String(act.engine || "daily_close");
+      var title = String(act.title || "");
+      var rationale = String(act.action || act.rationale || "");
+      var impUsd = act.impact_30d_cents != null
+        ? (Number(act.impact_30d_cents) / 100)
+        : Number(act.impact_30d_usd || 0);
+      var cite = String(act.citation || "[cfo_brief]");
+      rows.push(
+        "<tr>" +
+          "<td><strong>#" + esc(String(rank)) + "</strong></td>" +
+          '<td><span class="badge ' + _cfoUrgencyBadgeClass(urg) + '">' + esc(urg) + "</span></td>" +
+          '<td class="cfo-engine-cell"><code>' + esc(eng) + "</code></td>" +
+          '<td><div class="cfo-action-title">' + esc(title) + "</div>" +
+            (rationale ? '<div class="cfo-action-rationale">' + esc(rationale) + "</div>" : "") +
+          "</td>" +
+          '<td class="num"><strong>' + esc(fmtCfoUSD(impUsd)) + "</strong></td>" +
+          '<td class="cfo-cite-cell"><span class="cite">' + esc(cite) + "</span></td>" +
+        "</tr>"
+      );
+    }
+    rows.push(
+      '<tr class="cfo-total-row">' +
+        '<td colspan="4">Total 30-Day Opportunity &amp; Protected Value ' +
+          '<span class="' + (conserved ? "pill-ok" : "pill-warn") + '">' +
+          (conserved ? "CONSERVED ✓" : "CHECK SUM") + "</span></td>" +
+        '<td class="num">' + esc(fmtCfoUSD(totalUsd)) + "</td>" +
+        '<td class="cfo-cite-cell"><span class="cite">' + esc(String(actions.length)) +
+          " actions · " + esc(String(engineCount)) + " engines</span></td>" +
+      "</tr>"
+    );
+    actionsBody.innerHTML = rows.join("");
+  }
+}
+
+/**
+ * Run the 10-engine Autonomous CFO Decision Brief via POST /api/v1/seller/cfo.
+ * Uses {demo: true, verify: true} by default (or {close: state.close, verify: true} when
+ * a custom uploaded/folder close is loaded). Falls back deterministically offline with zero errors.
+ * @param {Object} [opts] Optional overrides ({forceDemo: boolean}).
+ * @returns {Promise<Object>}
+ * cite: [app.js:v31-cfo-studio]
+ */
+function runCfoBrief(opts) {
+  var btn = byId("btnRunCfo");
+  var badge = byId("cfoMerkleBadge");
+  if (btn) { btn.disabled = true; }
+  if (badge) {
+    badge.className = "pill-brand";
+    badge.textContent = "⏳ Orchestrating 10 CFO engines…";
+  }
+
+  function finish(brief, msg) {
+    if (btn) { btn.disabled = false; }
+    renderCfoBrief(brief);
+    if (msg) { toast(msg); }
+    return brief;
+  }
+
+  var noServer = (!isOnline()) || (window.location && window.location.protocol === "file:" && !getApiBase());
+  if (noServer) {
+    var offlineBrief = _buildOfflineCfoBrief(state.close);
+    return Promise.resolve(finish(offlineBrief, CFO_OFFLINE_LABEL));
+  }
+
+  var payload = _buildCfoRequestPayload({
+    verify: true,
+    forceDemo: !!(opts && opts.forceDemo),
+  });
+
+  return _fetchWithTimeout(
+    apiURL(API_CFO),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: safeStringify(payload),
+    },
+    30000
+  ).then(function (r) {
+    if (!r.ok) {
+      throw new Error("HTTP " + r.status + " POST " + API_CFO);
+    }
+    return r.json();
+  }).then(function (brief) {
+    if (!brief || typeof brief !== "object") {
+      throw new Error("Invalid CFO brief payload");
+    }
+    var totalVal = brief.total_30d_impact_cents != null
+      ? (Number(brief.total_30d_impact_cents) / 100)
+      : Number(brief.total_30d_impact_usd || 0);
+    return finish(
+      brief,
+      "CFO Brief ready: Grade " + (brief.executive_grade || "?") + " (" + (brief.cfo_health_score || 0) +
+        "/100) · " + fmtCfoUSD(totalVal) + "/30d ✓"
+    );
+  }).catch(function () {
+    var fallback = _buildOfflineCfoBrief(state.close);
+    return finish(fallback, CFO_OFFLINE_LABEL);
+  });
+}
+
+/**
+ * Download self-contained zero-CDN strict-CSP CFO Decision Brief HTML (omni-cfo-brief.html)
+ * via POST /api/v1/seller/cfo with format:"html", with deterministic offline HTML fallback.
+ * @param {Object} [opts] Optional overrides ({forceDemo: boolean}).
+ * @returns {Promise<Object>}
+ * cite: [app.js:v31-cfo-studio]
+ */
+function downloadCfoHtml(opts) {
+  var filename = "omni-cfo-brief.html";
+  var btn = byId("btnDownloadCfoHtml");
+  if (btn) { btn.disabled = true; }
+
+  function completeHtml(htmlText, source) {
+    if (btn) { btn.disabled = false; }
+    saveTextFile(filename, htmlText, "text/html;charset=utf-8");
+    toast("Downloaded " + filename + " (" + Math.round(String(htmlText).length / 1024) + " KB) ✓");
+    return {
+      ok: true,
+      filename: filename,
+      bytes: String(htmlText).length,
+      source: source,
+    };
+  }
+
+  var noServer = (!isOnline()) || (window.location && window.location.protocol === "file:" && !getApiBase());
+  if (noServer) {
+    var offlineHtml = _buildOfflineCfoBriefHtml(state.cfoBrief || _buildOfflineCfoBrief(state.close));
+    return Promise.resolve(completeHtml(offlineHtml, "offline-fallback"));
+  }
+
+  var payload = _buildCfoRequestPayload({
+    format: "html",
+    verify: true,
+    forceDemo: !!(opts && opts.forceDemo),
+  });
+
+  return _fetchWithTimeout(
+    apiURL(API_CFO),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: safeStringify(payload),
+    },
+    30000
+  ).then(function (r) {
+    if (!r.ok) {
+      throw new Error("HTTP " + r.status + " POST " + API_CFO + " (html)");
+    }
+    var ct = String(r.headers.get("content-type") || "").toLowerCase();
+    return r.text().then(function (raw) {
+      var text = String(raw || "");
+      if (ct.indexOf("application/json") >= 0 && text.trim().charAt(0) === "{") {
+        var parsed = JSON.parse(text);
+        text = String(parsed.html_brief || parsed.rendered || parsed.html || "");
+      }
+      if (!text || text.length < 100) {
+        throw new Error("Empty CFO HTML response");
+      }
+      return completeHtml(text, "POST " + API_CFO);
+    });
+  }).catch(function () {
+    var fallbackHtml = _buildOfflineCfoBriefHtml(state.cfoBrief || _buildOfflineCfoBrief(state.close));
+    return completeHtml(fallbackHtml, "offline-fallback");
+  });
+}
+
+/**
+ * Wire v2/v2.1/v2.3/v3.1 buttons, sliders, tax vault, view mode, CFO studio, and proof/CPA actions.
  * cite: [app.js:v2-init]
  */
 function initV2Controls() {
@@ -4503,6 +5218,8 @@ function initV2Controls() {
     taxInp.addEventListener("input", onTaxChange);
     taxInp.addEventListener("change", onTaxChange);
   }
+  bindClick("btnRunCfo", function () { runCfoBrief(); });
+  bindClick("btnDownloadCfoHtml", function () { downloadCfoHtml(); });
   bindClick("btnVerifyTop", function () { switchTab("proof"); verifyCurrentClose(); });
   bindClick("btnDownloadProofTop", downloadProofJSON);
   bindClick("btnAuditPacketTop", downloadAuditPacketZip);
@@ -4681,6 +5398,9 @@ try {
     toggleViewMode: toggleViewMode,
     runWhatIfSimulation: runWhatIfSimulation,
     loadShopHistory: loadShopHistory,
+    runCfoBrief: runCfoBrief,
+    renderCfoBrief: renderCfoBrief,
+    downloadCfoHtml: downloadCfoHtml,
     switchTab: switchTab,
     saveCache: saveCache,
     loadCache: loadCache,

@@ -70,6 +70,7 @@ from omni_one.cli_commands.sidecars import (
     fx_command,
     landed_cost_command,
     ledger,
+    nexus_command,
     notify_command,
     portfolio_command,
     pricing_command,
@@ -77,6 +78,7 @@ from omni_one.cli_commands.sidecars import (
     register_sidecars,
     runway_command,
     sentinel_command,
+    subscriptions_command,
     tax_season_command,
 )
 
@@ -131,6 +133,7 @@ __all__ = [
     "mcp_serve",
     "mcp_uninstall",
     "micro_close",
+    "nexus_command",
     "notify_command",
     "onboard",
     "operations",
@@ -153,6 +156,7 @@ __all__ = [
     "sentinel_command",
     "serve",
     "simulate",
+    "subscriptions_command",
     "tax_season_command",
     "verify",
     "version_command",

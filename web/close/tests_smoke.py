@@ -151,6 +151,42 @@ def main() -> int:
     check("/api/v1/seller/close" in readme, "README API contract")
     check("print" in readme.lower(), "README print flow")
 
+    # 5e. Autonomous CFO Decision Brief Studio (v3.1) + strict zero-CDN / zero-.jpg gates.
+    for dom_id in (
+        "cfoStudio",
+        "btnRunCfo",
+        "btnDownloadCfoHtml",
+        "cfoHealthScore",
+        "cfoPillars",
+        "cfoActionsBody",
+        "cfoMerkleBadge",
+    ):
+        check(
+            re.search(r'id=["\']' + re.escape(dom_id) + r'["\']', html) is not None,
+            f"index.html has id=\"{dom_id}\"",
+        )
+    check("/api/v1/seller/cfo" in html, "index.html references POST /api/v1/seller/cfo")
+    check("/api/v1/seller/cfo" in js, "app.js calls POST /api/v1/seller/cfo")
+    for cfo_fn in ("runCfoBrief", "renderCfoBrief", "downloadCfoHtml"):
+        fn_pat = re.compile(
+            r"(async\s+)?function\s+" + re.escape(cfo_fn) + r"\b"
+        )
+        check(fn_pat.search(js) is not None, f"app.js defines {cfo_fn}()")
+        exp_pat = re.compile(re.escape(cfo_fn) + r"\s*:\s*" + re.escape(cfo_fn) + r"\b")
+        check(exp_pat.search(js) is not None, f"window.CloseApp exposes {cfo_fn}")
+    check("OFFLINE PREVIEW" in js, "app.js has offline CFO preview fallback")
+    check("omni-cfo-brief.html" in js, "app.js downloads omni-cfo-brief.html")
+    google_fonts = re.findall(r"fonts\.googleapis\.com|fonts\.gstatic\.com|@import\s+url\([\"']?https?://", html, re.IGNORECASE)
+    check(len(google_fonts) == 0, f"zero Google Fonts / external CSS @import in index.html (found {len(google_fonts)})")
+    jpg_imgs = re.findall(
+        r'<img[^>]+src=["\'][^"\']*\.jpe?g["\']|url\(["\']?[^)"\']*\.jpe?g["\']?\)',
+        html + "\n" + js,
+        re.IGNORECASE,
+    )
+    check(len(jpg_imgs) == 0, f"zero .jpg/.jpeg image embeds in index.html/app.js (found {len(jpg_imgs)})")
+    jpg_files = [p.name for p in CLOSE.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg"}]
+    check(len(jpg_files) == 0, f"zero .jpg/.jpeg image assets in web/close/ (found {len(jpg_files)})")
+
     # 6. Size report + line-count gates (~1200+ for index.html/app.js).
     print("\n-- size report (wc -l + bytes) --")
     total_lines = 0

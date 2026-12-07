@@ -777,7 +777,11 @@
       border: 1px solid var(--border);
       border-radius: 0.3rem;
       padding: 0.05rem 0.35rem;
-      white-space: nowrap;
+      display: inline-block;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .v2-trust-bar {
       display: flex;
@@ -1019,6 +1023,9 @@
       border-radius: var(--radius-sm);
       padding: 0.75rem 0.9rem;
       background: var(--bg);
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
     .ingest-box h3 {
       margin: 0 0 0.35rem 0;
@@ -1092,8 +1099,14 @@
         border: 1px solid #999 !important;
         break-inside: avoid;
       }
-      .reply-card {
+      .reply-card,
+      .cfo-score-card,
+      .cfo-pillars-card {
         break-inside: avoid;
+      }
+      .cfo-pillar-fill {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
       }
       .leak {
         break-inside: avoid;
@@ -1277,6 +1290,259 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       white-space: pre;
+    }
+    /* ======================================================= */
+    /* 18. v3.1 Autonomous CFO Decision Brief Studio           */
+    /* ======================================================= */
+    .cfo-studio {
+      border-top: 3px solid var(--brand);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .cfo-studio-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .cfo-studio-title-wrap {
+      flex: 1 1 16rem;
+      min-width: 0;
+    }
+    .cfo-eyebrow {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin: 0 0 0.25rem 0;
+    }
+    .cfo-studio-head h2 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin: 0 0 0.3rem 0;
+    }
+    .cfo-summary-line {
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .cfo-studio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      flex: none;
+      max-width: 100%;
+    }
+    .cfo-proof-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      margin-bottom: 0.9rem;
+      min-width: 0;
+    }
+    .cfo-merkle-root {
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.35rem;
+      padding: 0.15rem 0.45rem;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      max-width: 100%;
+    }
+    .cfo-score-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+      margin-bottom: 0.95rem;
+    }
+    @media (min-width: 860px) {
+      .cfo-score-grid {
+        grid-template-columns: minmax(15rem, 0.85fr) 1.55fr;
+      }
+    }
+    .cfo-score-card,
+    .cfo-pillars-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 0.85rem 1rem;
+      min-width: 0;
+    }
+    .cfo-score-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.45rem;
+    }
+    .cfo-score-big {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .cfo-score-denom {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-left: 0.1rem;
+    }
+    .cfo-grade-pill {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      padding: 0.22rem 0.7rem;
+      border: 1px solid transparent;
+    }
+    .cfo-mini-kpis {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+    }
+    .cfo-mini-kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.4rem;
+      padding: 0.4rem 0.55rem;
+      min-width: 0;
+    }
+    .cfo-mini-kpi-lbl {
+      display: block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .cfo-mini-kpi-val {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 800;
+      margin-top: 0.1rem;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .cfo-pillars-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 0.6rem 0;
+    }
+    .cfo-pillar-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.55rem;
+    }
+    .cfo-pillar-row {
+      min-width: 0;
+    }
+    .cfo-pillar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      margin-bottom: 0.22rem;
+    }
+    .cfo-pillar-name {
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .cfo-pillar-val {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    .cfo-pillar-track {
+      height: 0.5rem;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .cfo-pillar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--brand);
+      transition: width 0.25s ease;
+    }
+    .cfo-pillar-fill.tone-ok { background: var(--green); }
+    .cfo-pillar-fill.tone-brand { background: var(--brand); }
+    .cfo-pillar-fill.tone-warn { background: var(--amber); }
+    .cfo-pillar-fill.tone-bad { background: var(--red); }
+    .cfo-actions-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+    }
+    .cfo-actions-head h3 {
+      margin: 0;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+    .cfo-table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .cfo-actions-table {
+      min-width: 44rem;
+    }
+    .cfo-actions-table th.num,
+    .cfo-actions-table td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .cfo-action-title {
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 0.18rem;
+    }
+    .cfo-action-rationale {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .cfo-cite-cell .cite {
+      white-space: normal;
+      display: inline-block;
+      max-width: 14rem;
+      overflow-wrap: anywhere;
+    }
+    .cfo-engine-cell code {
+      white-space: nowrap;
+      word-break: normal;
+    }
+    .cfo-total-row td {
+      background: var(--bg-soft);
+      border-top: 2px solid var(--border-strong);
+      font-weight: 800;
     }
     /* End inline CSS (dependency-free, no @import, no CDN).    */
   </style>
@@ -2007,6 +2273,134 @@
       >
         Tip: drop any messy shop exports above for a real verified close, or click Demo close. CLI folder mode also available via Folder hint.
         <span class="mono">[app.js:loadFolderHint]</span>
+      </div>
+    </section>
+    <!-- ============ AUTONOMOUS CFO DECISION BRIEF STUDIO (v3.1) ============ -->
+    <section
+      id="cfoStudio"
+      class="panel cfo-studio"
+      aria-labelledby="cfoStudioTitle"
+    >
+      <div class="cfo-studio-head">
+        <div class="cfo-studio-title-wrap">
+          <p class="cfo-eyebrow">
+            v3.1 · 10-Engine Autonomous CFO Decision Brief Studio
+          </p>
+          <h2 id="cfoStudioTitle">
+            🏛 Autonomous CFO Decision Brief
+          </h2>
+          <p id="cfoSummaryLine" class="cfo-summary-line">
+            Orchestrate 10 deterministic financial, treasury, pricing, landed-cost, fee-audit, cohort &amp; dead-stock engines into one RFC-6962 Merkle-sealed executive plan with exact 30-day dollar conservation.
+            <span class="cite">[POST /api/v1/seller/cfo]</span>
+          </p>
+        </div>
+        <div class="cfo-studio-actions no-print">
+          <button
+            id="btnRunCfo"
+            class="btn btn-primary"
+            type="button"
+            title="Run 10-engine Autonomous CFO Decision Brief (POST /api/v1/seller/cfo)"
+          >
+            ▶ Run CFO Brief
+          </button>
+          <button
+            id="btnDownloadCfoHtml"
+            class="btn"
+            type="button"
+            title="Download self-contained zero-CDN strict-CSP executive HTML board pack (omni-cfo-brief.html)"
+          >
+            ⬇ CFO Brief (.html)
+          </button>
+        </div>
+      </div>
+      <div
+        class="cfo-proof-strip"
+        role="status"
+        aria-live="polite"
+      >
+        <span id="cfoMerkleBadge" class="pill-brand">CFO Brief: ready</span>
+        <span id="cfoImpactTotalBadge" class="pill-ok hidden">30d Impact: $0.00 · CONSERVED ✓</span>
+        <span id="cfoMerkleRoot" class="cfo-merkle-root mono tiny">cfo_brief_merkle_root: —</span>
+      </div>
+      <div class="cfo-score-grid">
+        <div id="cfoHealthScore" class="cfo-score-card" aria-label="CFO Health Score">
+          <p class="cfo-pillars-title">CFO Health Score</p>
+          <div class="cfo-score-top">
+            <div class="cfo-score-big">—<span class="cfo-score-denom">/100</span></div>
+            <span class="cfo-grade-pill pill-brand">Grade —</span>
+          </div>
+          <p class="tiny muted" style="margin:0">
+            Sum of 5 transparent 20-pt pillars · deterministic integer-cent conservation.
+          </p>
+          <div class="cfo-mini-kpis">
+            <div class="cfo-mini-kpi">
+              <span class="cfo-mini-kpi-lbl">Safe to Spend</span>
+              <span class="cfo-mini-kpi-val">—</span>
+            </div>
+            <div class="cfo-mini-kpi">
+              <span class="cfo-mini-kpi-lbl">Cash Trough</span>
+              <span class="cfo-mini-kpi-val">—</span>
+            </div>
+            <div class="cfo-mini-kpi">
+              <span class="cfo-mini-kpi-lbl">Ledger</span>
+              <span class="cfo-mini-kpi-val">—</span>
+            </div>
+            <div class="cfo-mini-kpi">
+              <span class="cfo-mini-kpi-lbl">Engines Sealed</span>
+              <span class="cfo-mini-kpi-val">10 ready</span>
+            </div>
+          </div>
+        </div>
+        <div class="cfo-pillars-card" aria-label="5-Pillar CFO Health Breakdown">
+          <p class="cfo-pillars-title">5 Transparent 20-pt Operating Pillars</p>
+          <div id="cfoPillars" class="cfo-pillar-list">
+            <div class="cfo-pillar-row">
+              <div class="cfo-pillar-head"><span class="cfo-pillar-name">Cash Solvency</span><span class="cfo-pillar-val">— / 20</span></div>
+              <div class="cfo-pillar-track" role="progressbar" aria-label="Cash Solvency" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><div class="cfo-pillar-fill" style="width:0%"></div></div>
+            </div>
+            <div class="cfo-pillar-row">
+              <div class="cfo-pillar-head"><span class="cfo-pillar-name">Margin Integrity</span><span class="cfo-pillar-val">— / 20</span></div>
+              <div class="cfo-pillar-track" role="progressbar" aria-label="Margin Integrity" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><div class="cfo-pillar-fill" style="width:0%"></div></div>
+            </div>
+            <div class="cfo-pillar-row">
+              <div class="cfo-pillar-head"><span class="cfo-pillar-name">Fee Cleanliness</span><span class="cfo-pillar-val">— / 20</span></div>
+              <div class="cfo-pillar-track" role="progressbar" aria-label="Fee Cleanliness" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><div class="cfo-pillar-fill" style="width:0%"></div></div>
+            </div>
+            <div class="cfo-pillar-row">
+              <div class="cfo-pillar-head"><span class="cfo-pillar-name">Ledger &amp; Proof</span><span class="cfo-pillar-val">— / 20</span></div>
+              <div class="cfo-pillar-track" role="progressbar" aria-label="Ledger and Proof" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><div class="cfo-pillar-fill" style="width:0%"></div></div>
+            </div>
+            <div class="cfo-pillar-row">
+              <div class="cfo-pillar-head"><span class="cfo-pillar-name">Inventory Velocity</span><span class="cfo-pillar-val">— / 20</span></div>
+              <div class="cfo-pillar-track" role="progressbar" aria-label="Inventory Velocity" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><div class="cfo-pillar-fill" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cfo-actions-head">
+        <h3>Ranked 30-Day Priority Action Queue</h3>
+        <span id="cfoConservationMeta" class="tiny muted">Click “Run CFO Brief” to rank 30-day dollar actions with penny-exact conservation.</span>
+      </div>
+      <div class="table-wrap cfo-table-wrap">
+        <table class="cfo-actions-table" aria-label="Ranked 30-Day CFO Priority Action Queue">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Urgency</th>
+              <th scope="col">Engine</th>
+              <th scope="col">Action &amp; Rationale</th>
+              <th scope="col" class="num">30d Impact</th>
+              <th scope="col">Citation</th>
+            </tr>
+          </thead>
+          <tbody id="cfoActionsBody">
+            <tr>
+              <td colspan="6" class="muted">
+                No CFO Brief run yet — click <b>▶ Run CFO Brief</b> above to orchestrate 10 engines via <code>POST /api/v1/seller/cfo</code> (works 100% offline with deterministic preview fallback).
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
     <!-- ============ TABS ============ -->
@@ -3147,6 +3541,7 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
             <code>POST /api/v1/seller/simulate</code> (What-If + budget knapsack) ·
             <code>POST /api/v1/seller/ledger</code> (QuickBooks/Xero/Beancount double-entry) ·
             <code>POST /api/v1/seller/audit-packet</code> (CPA .zip audit packet) ·
+            <code>POST /api/v1/seller/cfo</code> (10-engine Autonomous CFO Decision Brief + strict-CSP HTML) ·
             <code>GET /api/v1/seller/history</code> ·
             <code>GET /api/v1/seller/close.csv</code>.
             <span class="mono">[index.html:api-contract]</span>

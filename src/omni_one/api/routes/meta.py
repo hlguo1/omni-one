@@ -189,8 +189,15 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "modular_python_sdk_quad_facade_architecture",
                 "typescript_sdk_v3_0_cfo_and_ad_roas_parity",
             ],
+            "v3_1_capabilities": [
+                "subscription_recurring_revenue_mrr_arr_waterfall_and_dunning_recovery",
+                "us_51_jurisdiction_wayfair_economic_sales_tax_nexus_monitor",
+                "browser_cfo_studio_v3_1_interactive_workbench",
+                "typescript_sdk_v3_1_subscriptions_and_nexus_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
+                "version": str(_mcp.SERVER_INFO["version"]),
                 "tools": len(_mcp.TOOLS),
                 "resources": len(_mcp.RESOURCES) + len(_mcp.RESOURCE_TEMPLATES),
                 "prompts": len(_mcp.PROMPTS),

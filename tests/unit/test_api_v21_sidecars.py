@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 40 MCP tools + 19 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 42 MCP tools + 21 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,8 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["tools"] == 40
-    assert data["mcp"]["resources"] == 19
+    assert data["mcp"]["version"] == "3.1.0"
+    assert data["mcp"]["tools"] == 42
+    assert data["mcp"]["resources"] == 21
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -63,6 +64,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "unified_autonomous_cfo_decision_brief_10_engine_merkle_orchestrator" in data["v3_0_capabilities"]
     assert "multi_channel_ad_spend_poas_stop_loss_hamilton_reallocator" in data["v3_0_capabilities"]
     assert "modular_python_sdk_quad_facade_architecture" in data["v3_0_capabilities"]
+    assert "v3_1_capabilities" in data
+    assert "subscription_recurring_revenue_mrr_arr_waterfall_and_dunning_recovery" in data["v3_1_capabilities"]
+    assert "us_51_jurisdiction_wayfair_economic_sales_tax_nexus_monitor" in data["v3_1_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -1986,3 +1990,242 @@ def test_sdk_v30_ad_roas_and_cfo_brief_local_and_http_parity(
     assert isinstance(md_local, dict) and isinstance(md_http, dict)
     assert md_local == md_http
     assert "## Omni-One Autonomous CFO Decision Brief" in md_local["rendered"]
+
+
+def test_api_seller_subscriptions_demo_records_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/subscriptions supports demo, custom records, gross_margin/period overrides, formats & 400 errors."""
+    # 1) Default demo -> 15 accounts, exact MRR conservation, 3 dunning accounts
+    r_demo = api_client.post(
+        "/api/v1/seller/subscriptions",
+        json={
+            "demo": True,
+            "seed": 42,
+            "gross_margin_pct": 65.0,
+            "period_label": "2026-11",
+            "shop": "Subs API Shop",
+        },
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "subscriptions-1.0"
+    assert d["shop"] == "Subs API Shop"
+    assert d["period_label"] == "2026-11"
+    assert d["status"] == "HYPERGROWTH"
+    assert d["record_count"] == 15
+    assert d["starting_mrr_usd"] == 858.0
+    assert d["ending_mrr_usd"] == 1066.0
+    assert d["arr_usd"] == 12792.0
+    assert d["mrr_conservation_verified"] is True
+    assert d["grr_pct"] <= d["nrr_pct"]
+    assert len(d["dunning_recovery_queue"]) == 3
+    assert d["dunning_at_risk_mrr_usd"] == 237.0
+
+    # 2) Explicit custom records with gross_margin_pct & period_label override
+    custom_records = [
+        {
+            "subscriber_id": "S-1",
+            "plan": "Pro ($100/mo)",
+            "status": "EXPANDED",
+            "prev_mrr_usd": 50.0,
+            "curr_mrr_usd": 100.0,
+            "citation": "[subs.csv:2]",
+        },
+        {
+            "subscriber_id": "S-2",
+            "plan": "Starter ($50/mo)",
+            "status": "DUNNING",
+            "prev_mrr_usd": 50.0,
+            "curr_mrr_usd": 50.0,
+            "failed_payment_attempts": 3,
+            "days_past_due": 12,
+            "citation": "[subs.csv:3]",
+        },
+    ]
+    r_custom = api_client.post(
+        "/api/v1/seller/subscriptions",
+        json={
+            "records": custom_records,
+            "gross_margin_pct": 70.0,
+            "period_label": "2026-12",
+            "shop": "Custom Subs Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom Subs Shop"
+    assert rc["period_label"] == "2026-12"
+    assert rc["gross_margin_pct"] == 70.0
+    assert rc["starting_mrr_usd"] == 100.0
+    assert rc["ending_mrr_usd"] == 150.0
+    assert rc["mrr_conservation_verified"] is True
+    assert rc["dunning_recovery_queue"][0]["citation"] == "[subs.csv:3]"
+
+    # 3) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/subscriptions", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Subscription & Recurring Revenue Engine" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/subscriptions", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE SUBSCRIPTION & RECURRING REVENUE ENGINE" in r_term.json()["rendered"]
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"records": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"records": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"demo": True, "gross_margin_pct": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"demo": True, "gross_margin_pct": 120}).status_code == 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/subscriptions", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_nexus_demo_orders_registered_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/nexus supports demo, custom orders, registered_states, approaching_pct, formats & 400 errors."""
+    # 1) Default demo -> 51 jurisdictions, FL/GA triggered, WA/PA approaching, OR exempt
+    r_demo = api_client.post(
+        "/api/v1/seller/nexus",
+        json={"demo": True, "seed": 42, "shop": "Nexus API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "nexus-1.0"
+    assert d["shop"] == "Nexus API Shop"
+    assert d["jurisdiction_count"] == 51
+    assert d["active_state_count"] == 9
+    assert d["overall_status"] == "ACTION_REQUIRED"
+    assert d["triggered_states"] == ["FL", "GA"]
+    assert d["approaching_states"] == ["WA", "PA"]
+    assert d["exempt_states"] == ["OR"]
+    assert d["sales_conservation_verified"] is True
+    assert d["total_estimated_exposure_usd"] > 0
+
+    # 2) Registered states suppress exposure for FL/GA and mark NY registered
+    r_reg = api_client.post(
+        "/api/v1/seller/nexus",
+        json={
+            "demo": True,
+            "registered_states": ["FL", "GA", "NY"],
+            "approaching_pct": 85.0,
+            "shop": "Registered Nexus Shop",
+        },
+    )
+    assert r_reg.status_code == 200, r_reg.text
+    rr = r_reg.json()
+    assert rr["triggered_states"] == []
+    assert rr["total_estimated_exposure_usd"] == 0.0
+    assert set(rr["registered_states"]) == {"FL", "GA", "NY"}
+    assert rr["approaching_states"] == ["WA"]
+    assert rr["overall_status"] == "APPROACHING_THRESHOLD"
+
+    # 3) Explicit custom orders (NY SALES_AND_TXNS + OR NOMAD)
+    custom_orders = [
+        {"order_id": "NY-1", "state": "NY", "gross_sales_usd": 520000.0, "order_count": 120, "citation": "[orders.csv:2]"},
+        {"order_id": "OR-1", "state": "OR", "gross_sales_usd": 150000.0, "order_count": 300, "citation": "[orders.csv:3]"},
+    ]
+    r_custom = api_client.post(
+        "/api/v1/seller/nexus",
+        json={"orders": custom_orders, "shop": "Custom Nexus Shop"},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["sales_conservation_verified"] is True
+    assert rc["triggered_states"] == ["NY"]
+    assert rc["exempt_states"] == ["OR"]
+    assert rc["registration_queue"][0]["citation"] == "[nexus:NY]"
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/nexus", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One US 50-State (+DC) Economic Nexus Monitor" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/nexus", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE US 50-STATE (+DC) ECONOMIC NEXUS MONITOR" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/nexus", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"orders": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"orders": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"demo": True, "approaching_pct": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"demo": True, "approaching_pct": 100}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"demo": True, "registered_states": "NY"}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/nexus", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v31_subscriptions_and_nexus_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient analyze_subscriptions and audit_nexus achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Subscriptions parity (demo + overrides + markdown + terminal)
+    sub_local = local_sdk.analyze_subscriptions(
+        demo=True,
+        seed=42,
+        gross_margin_pct=70.0,
+        period_label="2026-12",
+        shop="SDK Subs Shop",
+    )
+    sub_http = http_sdk.analyze_subscriptions(
+        demo=True,
+        seed=42,
+        gross_margin_pct=70.0,
+        period_label="2026-12",
+        shop="SDK Subs Shop",
+    )
+    assert sub_local == sub_http
+    assert sub_local["mrr_conservation_verified"] is True
+    assert sub_local["ending_mrr_usd"] == 1066.0
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Subscription & Recurring Revenue Engine"),
+        ("terminal", "OMNI-ONE SUBSCRIPTION & RECURRING REVENUE ENGINE"),
+    ):
+        s_loc = local_sdk.analyze_subscriptions(demo=True, seed=42, format=fmt)
+        s_htt = http_sdk.analyze_subscriptions(demo=True, seed=42, format=fmt)
+        assert s_loc == s_htt
+        assert marker in s_loc["rendered"]
+
+    # Nexus parity (demo + registered_states + approaching_pct + markdown + terminal)
+    nx_local = local_sdk.audit_nexus(
+        demo=True,
+        seed=42,
+        registered_states=["NY", "CA"],
+        approaching_pct=75.0,
+        shop="SDK Nexus Shop",
+    )
+    nx_http = http_sdk.audit_nexus(
+        demo=True,
+        seed=42,
+        registered_states=["NY", "CA"],
+        approaching_pct=75.0,
+        shop="SDK Nexus Shop",
+    )
+    assert nx_local == nx_http
+    assert nx_local["jurisdiction_count"] == 51
+    assert nx_local["sales_conservation_verified"] is True
+    assert set(nx_local["registered_states"]) == {"CA", "NY"}
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One US 50-State (+DC) Economic Nexus Monitor"),
+        ("terminal", "OMNI-ONE US 50-STATE (+DC) ECONOMIC NEXUS MONITOR"),
+    ):
+        n_loc = local_sdk.audit_nexus(demo=True, seed=42, format=fmt)
+        n_htt = http_sdk.audit_nexus(demo=True, seed=42, format=fmt)
+        assert n_loc == n_htt
+        assert marker in n_loc["rendered"]

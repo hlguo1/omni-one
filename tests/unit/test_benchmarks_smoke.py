@@ -34,6 +34,8 @@ EXPECTED_BENCHMARKS = [
     "dead_stock",
     "ad_roas",
     "cfo_orchestrator",
+    "subscription_metrics",
+    "nexus_monitor",
 ]
 
 
@@ -58,10 +60,10 @@ def quick_report(bench_mod: ModuleType):
     return bench_mod.run_benchmarks(quick=True)
 
 
-def test_run_benchmarks_quick_all_twenty_two_workloads(bench_mod: ModuleType, quick_report) -> None:
-    """All 22 genuine Omni-One v2.0-v3.0 workloads execute and return sane positive timings & throughput."""
+def test_run_benchmarks_quick_all_twenty_four_workloads(bench_mod: ModuleType, quick_report) -> None:
+    """All 24 genuine Omni-One v2.0-v3.1 workloads execute and return sane positive timings & throughput."""
     assert list(bench_mod.BENCHMARK_IDS) == EXPECTED_BENCHMARKS
-    assert len(EXPECTED_BENCHMARKS) == 22
+    assert len(EXPECTED_BENCHMARKS) == 24
     assert quick_report.suite == "omni-one-core-benchmarks"
     assert quick_report.mode == "quick"
     assert quick_report.total_elapsed_s > 0.0
@@ -74,6 +76,10 @@ def test_run_benchmarks_quick_all_twenty_two_workloads(bench_mod: ModuleType, qu
 
     names = [r.name for r in quick_report.results]
     assert names == EXPECTED_BENCHMARKS
+
+    by_name = {r.name: r for r in quick_report.results}
+    assert by_name["subscription_metrics"].throughput_unit == "analyses/sec"
+    assert by_name["nexus_monitor"].throughput_unit == "audits/sec"
 
     for res in quick_report.results:
         assert res.min_ms > 0.0, f"{res.name} min_ms must be > 0"
@@ -89,10 +95,10 @@ def test_run_benchmarks_quick_all_twenty_two_workloads(bench_mod: ModuleType, qu
 
 
 def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
-    """ASCII table, JSON payload, and Markdown document are well-formed and include all 22 benchmarks."""
+    """ASCII table, JSON payload, and Markdown document are well-formed and include all 24 benchmarks."""
     ascii_table = bench_mod.format_ascii_table(quick_report)
     assert "Omni-One Benchmark Suite" in ascii_table
-    assert "Completed 22 workloads" in ascii_table
+    assert "Completed 24 workloads" in ascii_table
     for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
         assert col in ascii_table
     for name in EXPECTED_BENCHMARKS:
@@ -101,7 +107,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     raw_json = bench_mod.render_json(quick_report)
     parsed = json.loads(raw_json)
     assert parsed["mode"] == "quick"
-    assert len(parsed["results"]) == 22
+    assert len(parsed["results"]) == 24
     assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
     assert parsed["environment"]["cpu_count"] >= 1
 
@@ -115,6 +121,8 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     assert "./adr/0009-triple-facade-api-modularization.md" in md
     assert "./adr/0010-exact-apportionment-and-zero-penny-drift.md" in md
     assert "./adr/0011-quad-facade-sdk-and-cfo-orchestration.md" in md
+    assert "./adr/0012-recurring-revenue-and-economic-nexus.md" in md
+    assert ".jpg" not in md.lower()
     for name in EXPECTED_BENCHMARKS:
         assert f"`{name}`" in md
 
@@ -146,10 +154,12 @@ def test_cli_main_writes_json_and_markdown(
     assert "dead_stock" in captured.out
     assert "ad_roas" in captured.out
     assert "cfo_orchestrator" in captured.out
+    assert "subscription_metrics" in captured.out
+    assert "nexus_monitor" in captured.out
 
     assert json_out.exists()
     loaded = json.loads(json_out.read_text(encoding="utf-8"))
-    assert len(loaded["results"]) == 22
+    assert len(loaded["results"]) == 24
 
     assert md_out.exists()
     md_text = md_out.read_text(encoding="utf-8")
@@ -164,9 +174,12 @@ def test_cli_main_writes_json_and_markdown(
     assert "dead_stock" in md_text
     assert "ad_roas" in md_text
     assert "cfo_orchestrator" in md_text
+    assert "subscription_metrics" in md_text
+    assert "nexus_monitor" in md_text
     assert "./adr/0009-triple-facade-api-modularization.md" in md_text
     assert "./adr/0010-exact-apportionment-and-zero-penny-drift.md" in md_text
     assert "./adr/0011-quad-facade-sdk-and-cfo-orchestration.md" in md_text
+    assert "./adr/0012-recurring-revenue-and-economic-nexus.md" in md_text
 
 
 def test_cli_filter_and_list_flags(
@@ -179,8 +192,8 @@ def test_cli_filter_and_list_flags(
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_BENCHMARKS
 
-    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="ad_roas,cfo_orchestrator")
-    assert [r.name for r in filtered.results] == ["ad_roas", "cfo_orchestrator"]
+    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="subscription_metrics,nexus_monitor")
+    assert [r.name for r in filtered.results] == ["subscription_metrics", "nexus_monitor"]
     for res in filtered.results:
         assert res.min_ms > 0.0
         assert res.throughput > 0.0

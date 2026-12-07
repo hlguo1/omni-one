@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.0 (17 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.1 (19 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -108,6 +108,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/cfo-brief",
         "name": "Autonomous CFO Executive Brief",
         "description": "10-engine orchestrated CFO Executive Action Plan sealed with RFC-6962 cfo_brief_merkle_root, 5-pillar health score, and exact 30-day dollar impact conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/subscriptions",
+        "name": "Subscription & Recurring Revenue Ledger",
+        "description": "Exact integer-cent MRR/ARR waterfall conservation, NRR/GRR, Quick Ratio, implied LTV, plan breakdown, and prioritized failed-payment dunning recovery queue.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/nexus",
+        "name": "US 50-State Economic Sales-Tax Nexus Monitor",
+        "description": "51-jurisdiction (50 states + DC) South Dakota v. Wayfair economic sales-tax nexus audit with exact cross-state sales conservation, back-tax exposure, and registration queue.",
         "mimeType": "application/json",
     },
     {
@@ -507,6 +519,46 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(cfo_payload, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/subscriptions":
+        from omni_one.packs.subscription_metrics import (
+            analyze_subscriptions,
+            make_demo_subscription_ledger,
+        )
+
+        subs_report = analyze_subscriptions(
+            make_demo_subscription_ledger(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(subs_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/nexus":
+        from omni_one.packs.nexus_monitor import (
+            audit_economic_nexus,
+            make_demo_nexus_orders,
+        )
+
+        nexus_report = audit_economic_nexus(
+            make_demo_nexus_orders(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(nexus_report, indent=2, default=str),
                 }
             ]
         }

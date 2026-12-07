@@ -1,10 +1,11 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`)."""
 from __future__ import annotations
 
+import csv
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import typer
 from rich.table import Table
@@ -1311,6 +1312,171 @@ def cfo_command(
         raise typer.Exit(code=1)
 
 
+def _load_records_file(raw_path: str, *, kind: str) -> list[dict[str, Any]] | dict[str, Any]:
+    """Load a JSON (list/dict) or CSV records file for sidecar CLI commands."""
+    fp = Path(raw_path).expanduser()
+    if not fp.exists() or not fp.is_file():
+        raise ValueError(f"{kind} file not found: {fp}")
+    if fp.suffix.lower() == ".csv":
+        with fp.open("r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            rows: list[dict[str, Any]] = []
+            for row in reader:
+                cleaned: dict[str, Any] = {}
+                for k, v in row.items():
+                    if k is None:
+                        continue
+                    key = k.strip()
+                    val = v.strip() if isinstance(v, str) else v
+                    cleaned[key] = None if val == "" else val
+                rows.append(cleaned)
+        return rows
+    try:
+        parsed = json.loads(fp.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError(f"Invalid {kind} JSON file {fp}: {exc}") from exc
+    if not isinstance(parsed, (list, dict)):
+        raise ValueError(f"{kind} JSON file must contain a JSON array or object: {fp}")
+    return parsed
+
+
+def subscriptions_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Analyze built-in 15-account DTC subscription ledger across 3 plan tiers",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help="Path to JSON or CSV file containing subscription records",
+    ),
+    gross_margin: float = typer.Option(
+        65.0,
+        "--gross-margin",
+        help="Gross margin % used for implied LTV calculation (0 < gm <= 100)",
+    ),
+    period: str = typer.Option(
+        "2026-11",
+        "--period",
+        help="Reporting period label (e.g. 2026-11)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """SUBSCRIPTIONS: exact integer-cent MRR/ARR waterfall, NRR/GRR, Quick Ratio & dunning recovery ($0)."""
+    from omni_one.packs.subscription_metrics import (
+        analyze_subscriptions,
+        make_demo_subscription_ledger,
+        render_subscriptions_markdown,
+        render_subscriptions_terminal,
+    )
+
+    try:
+        records: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            records = _load_records_file(file, kind="Subscriptions")
+        elif demo:
+            records = make_demo_subscription_ledger(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to analyze subscription records."
+            )
+        report = analyze_subscriptions(
+            records,
+            gross_margin_pct=gross_margin,
+            period_label=period,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_subscriptions_markdown(report), nl=False)
+    else:
+        typer.echo(render_subscriptions_terminal(report), nl=False)
+
+
+def nexus_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in trailing-12-month multi-state US order demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help="Path to JSON or CSV file containing multi-state order records",
+    ),
+    registered: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--registered",
+            help="Registered US state codes/names (comma-separated or repeatable, e.g. --registered NY,CA)",
+        ),
+    ] = None,
+    approaching: float = typer.Option(
+        80.0,
+        "--approaching",
+        help="Approaching-threshold warning % (0 < pct < 100)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """NEXUS: US 50-state (+DC) Wayfair economic sales-tax nexus monitor & exposure shield ($0)."""
+    from omni_one.packs.nexus_monitor import (
+        audit_economic_nexus,
+        make_demo_nexus_orders,
+        render_nexus_markdown,
+        render_nexus_terminal,
+    )
+
+    registered_states: list[str] | None = None
+    if registered:
+        parsed_states: list[str] = []
+        for entry in registered:
+            for token in str(entry).split(","):
+                cleaned = token.strip()
+                if cleaned:
+                    parsed_states.append(cleaned)
+        if parsed_states:
+            registered_states = parsed_states
+
+    try:
+        orders: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            orders = _load_records_file(file, kind="Orders")
+        elif demo:
+            orders = make_demo_nexus_orders(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit US economic nexus."
+            )
+        report = audit_economic_nexus(
+            orders,
+            registered_states=registered_states,
+            approaching_pct=approaching,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_nexus_markdown(report), nl=False)
+    else:
+        typer.echo(render_nexus_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1331,6 +1497,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="dead-stock")(dead_stock_command)
     app.command(name="ad-roas")(ad_roas_command)
     app.command(name="cfo")(cfo_command)
+    app.command(name="subscriptions")(subscriptions_command)
+    app.command(name="nexus")(nexus_command)
 
 
 __all__ = [
@@ -1345,6 +1513,7 @@ __all__ = [
     "fx_command",
     "landed_cost_command",
     "ledger",
+    "nexus_command",
     "notify_command",
     "portfolio_command",
     "pricing_command",
@@ -1352,5 +1521,6 @@ __all__ = [
     "register_sidecars",
     "runway_command",
     "sentinel_command",
+    "subscriptions_command",
     "tax_season_command",
 ]

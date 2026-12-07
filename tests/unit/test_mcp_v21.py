@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.0."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.1."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_40_tools_and_explicit_schemas():
-    """All 40 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 40
+def test_mcp_42_tools_and_explicit_schemas():
+    """All 42 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 42
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 40
+    assert len(tools) == 42
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -56,6 +56,8 @@ def test_mcp_40_tools_and_explicit_schemas():
         "dead_stock",
         "ad_roas",
         "cfo_brief",
+        "subscriptions",
+        "nexus",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -74,7 +76,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.0.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.1.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -305,11 +307,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (17), resources/templates/list (2), resources/read for all 19 + -32002 unknown URI."""
+    """resources/list (19), resources/templates/list (2), resources/read for all 21 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 17
+    assert len(resources) == 19
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -328,6 +330,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/dead-stock",
         "omni://shop/ad-roas",
         "omni://shop/cfo-brief",
+        "omni://shop/subscriptions",
+        "omni://shop/nexus",
         "omni://vcp/spec",
     ]
 
@@ -335,13 +339,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 19
+    assert len(resources) + len(templates) == 21
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 17 concrete resources
+    # Read all 19 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -543,6 +547,34 @@ def test_mcp_resources_list_templates_and_read():
     assert cfo_obj["impact_conservation_verified"] is True
     assert len(cfo_obj["cfo_brief_merkle_root"]) == 64
     assert cfo_obj["verification"]["verified"] is True
+
+    # Read omni://shop/subscriptions (Subscription & Recurring Revenue Ledger)
+    r_subs = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 354, "method": "resources/read", "params": {"uri": "omni://shop/subscriptions"}}
+    )
+    assert r_subs is not None
+    subs_content = r_subs["result"]["contents"][0]
+    assert subs_content["mimeType"] == "application/json"
+    subs_obj = json.loads(subs_content["text"])
+    assert subs_obj["schema_version"] == "subscriptions-1.0"
+    assert subs_obj["mrr_conservation_verified"] is True
+    assert subs_obj["ending_mrr_usd"] == 1066.0
+    assert subs_obj["arr_usd"] == 12792.0
+    assert len(subs_obj["dunning_recovery_queue"]) == 3
+
+    # Read omni://shop/nexus (US 50-State Economic Sales-Tax Nexus Monitor)
+    r_nexus = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 355, "method": "resources/read", "params": {"uri": "omni://shop/nexus"}}
+    )
+    assert r_nexus is not None
+    nexus_content = r_nexus["result"]["contents"][0]
+    assert nexus_content["mimeType"] == "application/json"
+    nexus_obj = json.loads(nexus_content["text"])
+    assert nexus_obj["schema_version"] == "nexus-1.0"
+    assert nexus_obj["jurisdiction_count"] == 51
+    assert nexus_obj["sales_conservation_verified"] is True
+    assert nexus_obj["triggered_states"] == ["FL", "GA"]
+    assert nexus_obj["approaching_states"] == ["WA", "PA"]
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1049,7 +1081,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.0.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.1.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1071,6 +1103,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_dead_stock is mcp_tools.tool_dead_stock
     assert mcp.tool_ad_roas is mcp_tools.tool_ad_roas
     assert mcp.tool_cfo_brief is mcp_tools.tool_cfo_brief
+    assert mcp.tool_subscriptions is mcp_tools.tool_subscriptions
+    assert mcp.tool_nexus is mcp_tools.tool_nexus
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1083,13 +1117,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_dead_stock is mcp_tools.tool_dead_stock
     assert mcp_pkg.tool_ad_roas is mcp_tools.tool_ad_roas
     assert mcp_pkg.tool_cfo_brief is mcp_tools.tool_cfo_brief
-    assert len(mcp_tools.list_mcp_tools()) == 40
+    assert mcp_pkg.tool_subscriptions is mcp_tools.tool_subscriptions
+    assert mcp_pkg.tool_nexus is mcp_tools.tool_nexus
+    assert len(mcp_tools.list_mcp_tools()) == 42
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 17
+    assert len(mcp_resources.list_mcp_resources()) == 19
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -2568,6 +2604,212 @@ def test_mcp_v30_cfo_brief_tool(tmp_path: Path):
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "cfo_brief", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v31_subscriptions_tool():
+    """subscriptions MCP tool computes MRR/ARR waterfall, NRR/GRR, Quick Ratio, dunning queue, formats & rejects invalid args."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 430,
+            "method": "tools/call",
+            "params": {
+                "name": "subscriptions",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "gross_margin_pct": 65.0,
+                    "period_label": "2026-11",
+                    "shop": "MCP Subs Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    sub = r_demo["result"]["structuredContent"]
+    assert sub["schema_version"] == "subscriptions-1.0"
+    assert sub["shop"] == "MCP Subs Shop"
+    assert sub["period_label"] == "2026-11"
+    assert sub["status"] == "HYPERGROWTH"
+    assert sub["record_count"] == 15
+    assert sub["ending_mrr_usd"] == 1066.0
+    assert sub["arr_usd"] == 12792.0
+    assert sub["mrr_conservation_verified"] is True
+    assert len(sub["dunning_recovery_queue"]) == 3
+
+    # 2) Explicit custom records
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 431,
+            "method": "tools/call",
+            "params": {
+                "name": "subscriptions",
+                "arguments": {
+                    "records": [
+                        {
+                            "subscriber_id": "M-1",
+                            "plan": "Studio ($149/mo)",
+                            "status": "EXPANDED",
+                            "prev_mrr_usd": 59.0,
+                            "curr_mrr_usd": 149.0,
+                            "citation": "[subs.csv:2]",
+                        },
+                        {
+                            "subscriber_id": "M-2",
+                            "plan": "Starter ($29/mo)",
+                            "status": "CHURNED",
+                            "prev_mrr_usd": 29.0,
+                            "curr_mrr_usd": 0.0,
+                            "citation": "[subs.csv:3]",
+                        },
+                    ],
+                    "gross_margin_pct": 70.0,
+                    "period_label": "2026-12",
+                    "shop": "Custom MCP Subs",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Subs"
+    assert rc["period_label"] == "2026-12"
+    assert rc["gross_margin_pct"] == 70.0
+    assert rc["mrr_conservation_verified"] is True
+    assert rc["ending_mrr_usd"] == 149.0
+    assert rc["expansion_mrr_usd"] == 90.0
+    assert rc["churned_mrr_usd"] == 29.0
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Subscription & Recurring Revenue Engine"),
+        ("terminal", "OMNI-ONE SUBSCRIPTION & RECURRING REVENUE ENGINE"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 432,
+                "method": "tools/call",
+                "params": {"name": "subscriptions", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (433, {"demo": False}),
+        (434, {"records": "not-a-list"}),
+        (435, {"records": [123]}),
+        (436, {"demo": True, "gross_margin_pct": 0}),
+        (437, {"demo": True, "gross_margin_pct": 105}),
+        (438, {"demo": True, "seed": True}),
+        (439, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "subscriptions", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v31_nexus_tool():
+    """nexus MCP tool evaluates all 51 US jurisdictions, supports registered_states & approaching_pct, formats & rejects invalid args."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 440,
+            "method": "tools/call",
+            "params": {
+                "name": "nexus",
+                "arguments": {"demo": True, "seed": 42, "shop": "MCP Nexus Shop"},
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    nx = r_demo["result"]["structuredContent"]
+    assert nx["schema_version"] == "nexus-1.0"
+    assert nx["shop"] == "MCP Nexus Shop"
+    assert nx["jurisdiction_count"] == 51
+    assert nx["sales_conservation_verified"] is True
+    assert nx["triggered_states"] == ["FL", "GA"]
+    assert nx["approaching_states"] == ["WA", "PA"]
+    assert nx["exempt_states"] == ["OR"]
+
+    # 2) Explicit orders + registered_states & approaching_pct
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 441,
+            "method": "tools/call",
+            "params": {
+                "name": "nexus",
+                "arguments": {
+                    "orders": [
+                        {"order_id": "N-1", "state": "NY", "gross_sales_usd": 525000.0, "order_count": 120},
+                        {"order_id": "N-2", "state": "FL", "gross_sales_usd": 120000.0, "order_count": 210},
+                        {"order_id": "N-3", "state": "WA", "gross_sales_usd": 78000.0, "order_count": 100},
+                    ],
+                    "registered_states": ["FL"],
+                    "approaching_pct": 75.0,
+                    "shop": "Custom MCP Nexus",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Nexus"
+    assert rc["sales_conservation_verified"] is True
+    assert rc["triggered_states"] == ["NY"]
+    assert rc["registered_states"] == ["FL"]
+    assert rc["approaching_states"] == ["WA"]
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One US 50-State (+DC) Economic Nexus Monitor"),
+        ("terminal", "OMNI-ONE US 50-STATE (+DC) ECONOMIC NEXUS MONITOR"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 442,
+                "method": "tools/call",
+                "params": {"name": "nexus", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (443, {"demo": False}),
+        (444, {"orders": "not-a-list"}),
+        (445, {"orders": [123]}),
+        (446, {"demo": True, "approaching_pct": 0}),
+        (447, {"demo": True, "approaching_pct": 100}),
+        (448, {"demo": True, "registered_states": "NY"}),
+        (449, {"demo": True, "seed": True}),
+        (450, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "nexus", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
