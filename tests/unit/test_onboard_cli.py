@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.7.0" in p_insp.stdout
-    assert "54 tools" in p_insp.stdout
-    assert "31 concrete resources" in p_insp.stdout
+    assert "server=3.8.0" in p_insp.stdout
+    assert "56 tools" in p_insp.stdout
+    assert "33 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -598,6 +598,8 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "shipping-audit" in p.stdout
         assert "cap-table" in p.stdout
         assert "intercompany" in p.stdout
+        assert "debt-covenants" in p.stdout
+        assert "rev-rec" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -610,7 +612,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.7 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.8 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -618,17 +620,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.7.0" in lines[0]
-    assert "54 tools" in lines[0]
+    assert "3.8.0" in lines[0]
+    assert "56 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.7.0"
-    assert v["mcp_version"] == "3.7.0"
-    assert v["mcp_tools"] == 54
-    assert v["mcp_resources"] == 33
+    assert v["edition"] == "3.8.0"
+    assert v["mcp_version"] == "3.8.0"
+    assert v["mcp_tools"] == 56
+    assert v["mcp_resources"] == 35
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -645,7 +647,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.7.0"
+    assert d["edition"] == "3.8.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -2544,5 +2546,188 @@ def test_cli_intercompany_demo_input_flags_markdown_json_out_and_errors(tmp_path
     bad_json.write_text(json.dumps({"entities": []}), encoding="utf-8")
     assert _run_cli(["intercompany", "--input", str(bad_json)], env).returncode == 1
     assert _run_cli(["intercompany", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_debt_covenants_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one debt-covenants supports --demo, --input JSON, --shop-name, --period, --sofr-shock-bps, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.debt_covenants import demo_debt_covenants_payload
+
+    assert cli_facade.debt_covenants_command is cli_cmds.debt_covenants_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["debt-covenants", "--demo", "--shop-name", "CLI Treasury Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE DEBT SCHEDULE, CREDIT FACILITIES & BANK COVENANTS" in p_term.stdout
+    assert "CLI Treasury Co" in p_term.stdout
+    assert "COVENANT_BREACH" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --shop-name, --period, --sofr-shock-bps, --out
+    json_out_path = tmp_path / "debt_out.json"
+    p_json = _run_cli(
+        [
+            "debt-covenants",
+            "--demo",
+            "--shop-name",
+            "JSON Treasury Corp",
+            "--period",
+            "2026-FY",
+            "--sofr-shock-bps",
+            "200",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "debt-1.0"
+    assert obj["shop_name"] == "JSON Treasury Corp"
+    assert obj["period"] == "2026-FY"
+    assert obj["sofr_shock_bps"] == 200
+    assert obj["portfolio_summary"]["total_debt_usd"] == 1_180_000.0
+    assert obj["portfolio_summary"]["effective_sofr_pct"] == 6.75
+    assert obj["amortization_conservation_verified"] is True
+    assert obj["debt_service_conservation_verified"] is True
+    assert obj["journal_balanced"] is True
+    assert len(obj["debt_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "debt_report.md"
+    p_md_out = _run_cli(["debt-covenants", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One Debt Schedule, Credit Facilities & Bank Covenants" in md_out_path.read_text(
+        encoding="utf-8"
+    )
+
+    p_md = _run_cli(["debt-covenants", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Debt Schedule, Credit Facilities & Bank Covenants" in p_md.stdout
+
+    # 4) Custom --input JSON file (compliant single-facility portfolio)
+    custom_payload = demo_debt_covenants_payload()
+    custom_payload["shop_name"] = "File Compliant Borrowers"
+    custom_payload["period"] = "2027-Q1"
+    custom_payload["financial_metrics"]["ebitda_usd"] = 900_000.0
+    custom_payload["facilities"] = [custom_payload["facilities"][0]]
+    dc_json = tmp_path / "debt_input.json"
+    dc_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["debt-covenants", "--input", str(dc_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File Compliant Borrowers"
+    assert fobj["period"] == "2027-Q1"
+    assert fobj["status"] == "COMPLIANT"
+    assert fobj["portfolio_summary"]["facility_count"] == 1
+    assert fobj["amortization_conservation_verified"] is True
+    assert fobj["debt_service_conservation_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["debt-covenants", "--no-demo"], env).returncode == 1
+    assert _run_cli(["debt-covenants", "--demo", "--sofr-shock-bps", "50000"], env).returncode == 1
+    bad_json = tmp_path / "bad_debt.json"
+    bad_json.write_text(json.dumps({"facilities": [{"facility_type": "INVALID"}]}), encoding="utf-8")
+    assert _run_cli(["debt-covenants", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["debt-covenants", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_rev_rec_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one rev-rec supports --demo, --input JSON, --shop-name, --report-period, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.rev_rec import demo_rev_rec_payload
+
+    assert cli_facade.rev_rec_command is cli_cmds.rev_rec_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["rev-rec", "--demo", "--shop-name", "CLI SaaS Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE ASC 606 DEFERRED REVENUE WATERFALL" in p_term.stdout
+    assert "CLI SaaS Co" in p_term.stdout
+    assert "AUDIT_READY" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --shop-name, --report-period, --out
+    json_out_path = tmp_path / "rev_rec_out.json"
+    p_json = _run_cli(
+        [
+            "rev-rec",
+            "--demo",
+            "--shop-name",
+            "JSON SaaS Corp",
+            "--report-period",
+            "2026-12",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "revrec-1.0"
+    assert obj["shop_name"] == "JSON SaaS Corp"
+    assert obj["report_period"] == "2026-12"
+    assert obj["status"] == "AUDIT_READY"
+    assert obj["period_summary"]["ending_deferred_usd"] == 80_400.0
+    assert obj["period_summary"]["short_term_deferred_usd"] == 60_400.0
+    assert obj["period_summary"]["long_term_deferred_usd"] == 20_000.0
+    assert obj["ssp_conservation_verified"] is True
+    assert obj["recognition_conservation_verified"] is True
+    assert obj["rollforward_conservation_verified"] is True
+    assert obj["liability_split_verified"] is True
+    assert obj["journal_balanced"] is True
+    assert len(obj["revrec_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "rev_rec_report.md"
+    p_md_out = _run_cli(["rev-rec", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One ASC 606 Deferred Revenue Waterfall & Contract Recognition" in md_out_path.read_text(
+        encoding="utf-8"
+    )
+
+    p_md = _run_cli(["rev-rec", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One ASC 606 Deferred Revenue Waterfall & Contract Recognition" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_rev_rec_payload()
+    custom_payload["shop_name"] = "File RevRec Corp"
+    custom_payload["report_period"] = "2027-01"
+    custom_payload["contracts"] = [custom_payload["contracts"][0]]
+    rr_json = tmp_path / "rev_rec_input.json"
+    rr_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["rev-rec", "--input", str(rr_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File RevRec Corp"
+    assert fobj["report_period"] == "2027-01"
+    assert fobj["period_summary"]["contract_count"] == 1
+    assert fobj["ssp_conservation_verified"] is True
+    assert fobj["recognition_conservation_verified"] is True
+    assert fobj["rollforward_conservation_verified"] is True
+    assert fobj["liability_split_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["rev-rec", "--no-demo"], env).returncode == 1
+    assert _run_cli(["rev-rec", "--demo", "--report-period", "2026-13"], env).returncode == 1
+    bad_json = tmp_path / "bad_rev_rec.json"
+    bad_json.write_text(json.dumps({"contracts": "not-a-list"}), encoding="utf-8")
+    assert _run_cli(["rev-rec", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["rev-rec", "--input", str(tmp_path / "missing.json")], env).returncode == 1
 
 

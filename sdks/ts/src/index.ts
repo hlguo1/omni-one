@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.7.0";
+export const SDK_VERSION = "3.8.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.7 Sidecar Response Interfaces
+// v2.0–v3.8 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -5158,6 +5158,436 @@ export interface IntercompanyResponse {
   [extra: string]: unknown;
 }
 
+/**
+ * Portfolio-level debt balance, annual/monthly debt service, revolver availability,
+ * EBITDA cushion, and coverage ratio summary inside `DebtCovenantsResponse.portfolio_summary` (`debt-1.0`).
+ */
+export interface DebtPortfolioSummary {
+  facility_count: number;
+  total_debt_cents: number;
+  total_debt_usd: number;
+  floating_debt_cents: number;
+  floating_debt_usd: number;
+  floating_debt_share_pct: number;
+  fixed_debt_cents: number;
+  fixed_debt_usd: number;
+  weighted_avg_rate_pct: number;
+  base_sofr_pct: number;
+  effective_sofr_pct: number;
+  annual_principal_cents: number;
+  annual_principal_usd: number;
+  annual_interest_cents: number;
+  annual_interest_usd: number;
+  annual_fees_cents: number;
+  annual_fees_usd: number;
+  annual_debt_service_cents: number;
+  annual_debt_service_usd: number;
+  monthly_debt_service_cents: number;
+  monthly_debt_service_usd: number;
+  revolver_commitment_cents: number;
+  revolver_commitment_usd: number;
+  revolver_drawn_cents: number;
+  revolver_drawn_usd: number;
+  revolver_availability_cents: number;
+  revolver_availability_usd: number;
+  revolver_overdraw_cents: number;
+  revolver_overdraw_usd: number;
+  ebitda_cents: number;
+  ebitda_usd: number;
+  capex_cents: number;
+  capex_usd: number;
+  cash_taxes_cents: number;
+  cash_taxes_usd: number;
+  fixed_charge_ebitda_cents: number;
+  fixed_charge_ebitda_usd: number;
+  ebitda_cushion_cents: number;
+  ebitda_cushion_usd: number;
+  ebitda_cushion_pct: number;
+  dscr_ebitda_cushion_cents: number;
+  dscr_ebitda_cushion_usd: number;
+  leverage_ebitda_cushion_cents: number;
+  leverage_ebitda_cushion_usd: number;
+  fccr_ebitda_cushion_cents: number;
+  fccr_ebitda_cushion_usd: number;
+  binding_ebitda_covenant: string;
+  dscr: number;
+  fccr: number;
+  leverage_ratio: number;
+  current_ratio: number;
+  cash_cents: number;
+  cash_usd: number;
+  current_assets_cents: number;
+  current_assets_usd: number;
+  current_liabilities_cents: number;
+  current_liabilities_usd: number;
+  monthly_gmv_cents: number;
+  monthly_gmv_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-facility amortization schedule summary & effective cost of capital row inside
+ * `DebtCovenantsResponse.facilities` (`debt-1.0`).
+ * Every amortizing facility enforces final-payment true-up so the final schedule period
+ * pays off penny-exactly to `0c` (`schedule_conservation_verified: true`).
+ */
+export interface DebtFacilityRow {
+  facility_id: string;
+  name: string;
+  lender: string;
+  facility_type: "TERM_LOAN" | "REVOLVER" | "RBF" | "EQUIPMENT_LEASE" | string;
+  rate_type: "FIXED" | "FLOATING" | "FACTOR_RATE" | string;
+  is_floating: boolean;
+  opening_principal_cents: number;
+  opening_principal_usd: number;
+  ending_12m_balance_cents: number;
+  ending_12m_balance_usd: number;
+  stated_rate_pct: number | null;
+  /** True annualized nominal APR (exposes hidden RBF factor-fee APR traps). */
+  effective_apr_pct: number;
+  /** Compounded Effective Annual Rate (EAR). */
+  effective_ear_pct: number;
+  spread_bps: number;
+  undrawn_fee_bps: number;
+  commitment_cents: number | null;
+  commitment_usd: number | null;
+  borrowing_base_cents: number | null;
+  borrowing_base_usd: number | null;
+  drawn_balance_cents: number | null;
+  drawn_balance_usd: number | null;
+  availability_cents: number | null;
+  availability_usd: number | null;
+  overdraw_cents: number;
+  overdraw_usd: number;
+  factor_rate: number | null;
+  remittance_pct_of_gmv: number | null;
+  total_payback_cents: number;
+  total_payback_usd: number;
+  total_interest_cents: number;
+  total_interest_usd: number;
+  total_fee_cents: number;
+  total_fee_usd: number;
+  remaining_months: number;
+  payoff_months: number;
+  monthly_payment_cents: number;
+  monthly_payment_usd: number;
+  annual_principal_cents: number;
+  annual_principal_usd: number;
+  annual_interest_cents: number;
+  annual_interest_usd: number;
+  annual_fees_cents: number;
+  annual_fees_usd: number;
+  annual_debt_service_cents: number;
+  annual_debt_service_usd: number;
+  schedule_conservation_verified: boolean;
+  amortization_schedule: Array<Record<string, unknown>>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Single bank credit-agreement financial covenant evaluation inside
+ * `DebtCovenantsResponse.covenant_results` (`debt-1.0`).
+ * Covers DSCR, FCCR, Leverage Ratio, Minimum Liquidity, and Current Ratio
+ * with deterministic headroom tracking (`PASS` / `WATCH` / `BREACH`).
+ */
+export interface DebtCovenantResult {
+  code:
+    | "DSCR"
+    | "FCCR"
+    | "LEVERAGE_RATIO"
+    | "MIN_LIQUIDITY"
+    | "CURRENT_RATIO"
+    | string;
+  name: string;
+  operator: ">=" | "<=" | ">" | "<" | string;
+  unit: "x" | "usd" | string;
+  actual: number;
+  threshold: number;
+  headroom: number;
+  headroom_pct: number;
+  status: "PASS" | "WATCH" | "BREACH" | string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Floating-rate SOFR interest shock stress-test scenario (`+0 / +100 / +200 / +300 bps`)
+ * inside `DebtCovenantsResponse.rate_shock_scenarios` (`debt-1.0`).
+ */
+export interface DebtRateShockScenario {
+  shock_bps: number;
+  label: string;
+  effective_sofr_pct: number;
+  is_active_scenario: boolean;
+  annual_interest_cents: number;
+  annual_interest_usd: number;
+  annual_interest_delta_cents: number;
+  annual_interest_delta_usd: number;
+  annual_debt_service_cents: number;
+  annual_debt_service_usd: number;
+  dscr: number;
+  fccr: number;
+  ebitda_cushion_cents: number;
+  ebitda_cushion_usd: number;
+  status: "COMPLIANT" | "COVENANT_WATCH" | "COVENANT_BREACH" | string;
+  breached_covenants: string[];
+  new_breach_covenants: string[];
+  flips_to_breach: boolean;
+  any_breach: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry CPA monthly debt-service journal line inside
+ * `DebtCovenantsResponse.journal_entries` (`debt-1.0`).
+ */
+export interface DebtJournalEntry {
+  account_code: string;
+  account_name: string;
+  account_type: "ASSET" | "LIABILITY" | "EXPENSE" | string;
+  debit_cents: number;
+  credit_cents: number;
+  debit_usd: number;
+  credit_usd: number;
+  memo: string;
+  /** Verbatim [debt:...] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Debt Schedule, Bank Covenant Compliance & SOFR Rate-Shock Stress Engine response
+ * (`debt-1.0`, POST /api/v1/seller/debt-covenants).
+ * Enforces penny-exact final-payment amortization payoff to `0c`
+ * (`amortization_conservation_verified`), exact debt-service conservation across
+ * facilities and portfolio totals (`debt_service_conservation_verified`), balanced
+ * CPA debt-service GL journals (`journal_balanced`, `total_debits_usd === total_credits_usd`),
+ * DSCR / FCCR / Leverage / Liquidity / Current Ratio headroom & EBITDA cushion,
+ * `+0/+100/+200/+300 bps` SOFR rate-shock stress testing, and an RFC-6962 `debt_merkle_root`.
+ */
+export interface DebtCovenantsResponse {
+  schema_version: string;
+  shop_name: string;
+  period: string;
+  generated_at?: string;
+  sofr_shock_bps: number;
+  status: "COMPLIANT" | "COVENANT_WATCH" | "COVENANT_BREACH" | string;
+  summary: string;
+  summary_text: string;
+  portfolio_summary: DebtPortfolioSummary;
+  facilities: DebtFacilityRow[];
+  covenant_results: DebtCovenantResult[];
+  rate_shock_scenarios: DebtRateShockScenario[];
+  journal_entries: DebtJournalEntry[];
+  total_debits_cents?: number;
+  total_credits_cents?: number;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  alerts: Array<Record<string, unknown>>;
+  /** True iff every amortizing facility pays down penny-exactly to `0c` ending balance. */
+  amortization_conservation_verified: boolean;
+  /** True iff `principal + interest + fees === debt_service` per facility and across portfolio totals (`0c` drift). */
+  debt_service_conservation_verified: boolean;
+  /** True iff CPA debt-service journal debits equal credits to `0c`. */
+  journal_balanced: boolean;
+  merkle_leaf_count?: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing facilities, covenants, rate shocks & GL entries. */
+  debt_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Reporting-period ASC 606 deferred revenue rollforward & ST/LT liability summary
+ * inside `RevRecResponse.period_summary` (`revrec-1.0`).
+ */
+export interface RevRecPeriodSummary {
+  report_period: string;
+  horizon_start: string;
+  horizon_end: string;
+  horizon_months: number;
+  contract_count: number;
+  obligation_count: number;
+  beginning_deferred_cents: number;
+  beginning_deferred_usd: number;
+  period_billings_cents: number;
+  period_billings_usd: number;
+  period_credit_memos_cents: number;
+  period_credit_memos_usd: number;
+  period_net_billings_cents: number;
+  period_net_billings_usd: number;
+  period_recognized_cents: number;
+  period_recognized_usd: number;
+  period_breakage_recognized_cents: number;
+  period_breakage_recognized_usd: number;
+  ending_deferred_cents: number;
+  ending_deferred_usd: number;
+  short_term_deferred_cents: number;
+  short_term_deferred_usd: number;
+  long_term_deferred_cents: number;
+  long_term_deferred_usd: number;
+  short_term_deferred_pct: number;
+  long_term_deferred_pct: number;
+  total_gross_contract_value_cents: number;
+  total_gross_contract_value_usd: number;
+  total_credit_memos_cents: number;
+  total_credit_memos_usd: number;
+  total_contract_value_cents: number;
+  total_contract_value_usd: number;
+  total_ssp_cents: number;
+  total_ssp_usd: number;
+  total_bundle_discount_cents: number;
+  total_bundle_discount_usd: number;
+  cumulative_recognized_cents: number;
+  cumulative_recognized_usd: number;
+  cumulative_breakage_recognized_cents: number;
+  cumulative_breakage_recognized_usd: number;
+  remaining_backlog_cents: number;
+  remaining_backlog_usd: number;
+  book_to_bill_ratio: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-contract ASC 606 Step 4 Hamilton SSP allocation & deferred-revenue status row
+ * inside `RevRecResponse.contracts` (`revrec-1.0`).
+ */
+export interface RevRecContractRow {
+  contract_id: string;
+  customer_name: string;
+  description: string;
+  billing_period: string;
+  gross_contract_value_cents: number;
+  gross_contract_value_usd: number;
+  credit_memos_cents: number;
+  credit_memos_usd: number;
+  credit_memos: Array<Record<string, unknown>>;
+  net_transaction_price_cents: number;
+  net_transaction_price_usd: number;
+  total_ssp_cents: number;
+  total_ssp_usd: number;
+  bundle_discount_cents: number;
+  bundle_discount_usd: number;
+  bundle_discount_pct: number;
+  ssp_conservation_verified: boolean;
+  recognition_conservation_verified: boolean;
+  period_recognized_cents: number;
+  period_recognized_usd: number;
+  cumulative_recognized_cents: number;
+  cumulative_recognized_usd: number;
+  ending_deferred_cents: number;
+  ending_deferred_usd: number;
+  short_term_deferred_cents: number;
+  short_term_deferred_usd: number;
+  long_term_deferred_cents: number;
+  long_term_deferred_usd: number;
+  remaining_backlog_cents: number;
+  remaining_backlog_usd: number;
+  obligations: Array<Record<string, unknown>>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Single monthly deferred-revenue rollforward period inside
+ * `RevRecResponse.monthly_rollforward` (`revrec-1.0`).
+ * Enforces `beginning_deferred_cents + billings_cents - credit_memos_cents - recognized_cents === ending_deferred_cents` (`0c` drift).
+ */
+export interface RevRecRollforwardRow {
+  period: string;
+  is_report_period: boolean;
+  beginning_deferred_cents: number;
+  beginning_deferred_usd: number;
+  billings_cents: number;
+  billings_usd: number;
+  credit_memos_cents: number;
+  credit_memos_usd: number;
+  net_billings_cents: number;
+  net_billings_usd: number;
+  recognized_cents: number;
+  recognized_usd: number;
+  breakage_recognized_cents: number;
+  breakage_recognized_usd: number;
+  ending_deferred_cents: number;
+  ending_deferred_usd: number;
+  rollforward_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry CPA ASC 606 revenue-recognition journal entry inside
+ * `RevRecResponse.journal_entries` (`revrec-1.0`).
+ */
+export interface RevRecJournalEntry {
+  entry_id: string;
+  entry_type:
+    | "billing"
+    | "credit_memo"
+    | "revenue_recognition"
+    | "gift_card_breakage"
+    | string;
+  period: string;
+  description: string;
+  debits_cents: number;
+  debits_usd: number;
+  credits_cents: number;
+  credits_usd: number;
+  balanced: boolean;
+  lines: Array<Record<string, unknown>>;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 606 Revenue Recognition & Deferred Revenue Waterfall Engine response
+ * (`revrec-1.0`, POST /api/v1/seller/rev-rec).
+ * Enforces exact Step 4 Hamilton Largest-Remainder SSP allocation (`ssp_conservation_verified`),
+ * exact `0c` ratable / point-in-time / milestone / gift-card breakage schedules
+ * (`recognition_conservation_verified`), exact rollforward identity
+ * `Beg + Bill - CM - Rec === End` (`rollforward_conservation_verified`),
+ * exact Short-Term / Long-Term deferred liability split (`liability_split_verified`),
+ * balanced CPA GL journals (`journal_balanced`), and an RFC-6962 `revrec_merkle_root`.
+ */
+export interface RevRecResponse {
+  schema_version: string;
+  shop_name: string;
+  report_period: string;
+  horizon_start?: string;
+  horizon_end?: string;
+  horizon_months?: number;
+  generated_at?: string;
+  status: "AUDIT_READY" | "REVIEW_REQUIRED" | string;
+  summary: string;
+  summary_text: string;
+  period_summary: RevRecPeriodSummary;
+  contracts: RevRecContractRow[];
+  monthly_rollforward: RevRecRollforwardRow[];
+  journal_entries: RevRecJournalEntry[];
+  total_debits_cents?: number;
+  total_credits_cents?: number;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  alerts: Array<Record<string, unknown>>;
+  /** True iff Hamilton Largest-Remainder SSP allocation conserves transaction price to `0c` on every contract. */
+  ssp_conservation_verified: boolean;
+  /** True iff ratable, point-in-time, milestone & breakage schedules sum penny-exactly to allocated obligations. */
+  recognition_conservation_verified: boolean;
+  /** True iff `Beginning + Billings - CreditMemos - Recognized === Ending` holds with `0c` drift across all periods. */
+  rollforward_conservation_verified: boolean;
+  /** True iff `short_term_deferred_cents + long_term_deferred_cents === ending_deferred_cents` (`0c` drift). */
+  liability_split_verified: boolean;
+  /** True iff CPA ASC 606 journal debits equal credits to `0c`. */
+  journal_balanced: boolean;
+  merkle_leaf_count?: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing contracts, schedules, rollforward & GL entries. */
+  revrec_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -5880,6 +6310,33 @@ export interface IntercompanyRequest extends RequestOptions {
   group_name?: string;
   reporting_currency?: string;
   period?: string;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditDebtCovenants (POST /api/v1/seller/debt-covenants).
+ */
+export interface DebtCovenantsRequest extends RequestOptions {
+  demo?: boolean;
+  debt_payload?: Record<string, unknown>;
+  shop_name?: string;
+  period?: string;
+  sofr_shock_bps?: number;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for runRevRecWaterfall (POST /api/v1/seller/rev-rec).
+ */
+export interface RevRecRequest extends RequestOptions {
+  demo?: boolean;
+  rev_rec_payload?: Record<string, unknown>;
+  shop_name?: string;
+  report_period?: string;
   seed?: number;
   format?: "json" | "markdown" | "terminal";
   [extra: string]: unknown;
@@ -7011,6 +7468,43 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<IntercompanyResponse>(ENDPOINTS.sellerIntercompany, body, transportOpts);
   }
+
+  // -- v3.8 Sidecar Engines (Debt Covenants & ASC 606 Revenue Recognition) --
+
+  /**
+   * Audit debt amortization schedules, bank credit-agreement covenants
+   * (`DSCR`, `FCCR`, `Leverage Ratio`, `Min Liquidity`, `Current Ratio`),
+   * hidden RBF factor-fee effective APR, and `+0/+100/+200/+300 bps` SOFR
+   * rate-shock stress matrices (`debt-1.0`), enforcing penny-exact final-payment
+   * payoff to `0c` (`amortization_conservation_verified`), exact debt-service
+   * conservation (`debt_service_conservation_verified`), balanced CPA GL entries
+   * (`journal_balanced`), and an RFC-6962 `debt_merkle_root`.
+   * POST /api/v1/seller/debt-covenants.
+   */
+  async auditDebtCovenants(
+    req: DebtCovenantsRequest = { demo: true },
+  ): Promise<DebtCovenantsResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<DebtCovenantsResponse>(ENDPOINTS.sellerDebtCovenants, body, transportOpts);
+  }
+
+  /**
+   * Run ASC 606 multi-element revenue recognition and deferred revenue waterfalls
+   * (`revrec-1.0`) enforcing Step 4 Hamilton Largest-Remainder SSP allocation
+   * (`ssp_conservation_verified`), exact `0c` ratable / point-in-time / milestone /
+   * gift-card breakage recognition schedules (`recognition_conservation_verified`),
+   * exact monthly rollforward conservation (`Beg + Bill - CM - Rec === End`,
+   * `rollforward_conservation_verified`), exact Short-Term / Long-Term liability
+   * splits (`liability_split_verified`), balanced CPA GL entries (`journal_balanced`),
+   * and an RFC-6962 `revrec_merkle_root`.
+   * POST /api/v1/seller/rev-rec.
+   */
+  async runRevRecWaterfall(
+    req: RevRecRequest = { demo: true },
+  ): Promise<RevRecResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<RevRecResponse>(ENDPOINTS.sellerRevRec, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -7031,7 +7525,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.7 parity — 41 endpoints)
+ * ENDPOINT MAP (v3.8 parity — 43 endpoints)
  *  POST /api/v1/seller/briefing         { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run    { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations       { demo, seed }                -> OperationsResult
@@ -7073,6 +7567,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/shipping-audit   { demo | shipments | folder } -> ShippingAuditReport
  *  POST /api/v1/seller/cap-table        { demo | cap_table_payload }  -> CapTableResponse
  *  POST /api/v1/seller/intercompany     { demo | consolidation_payload } -> IntercompanyResponse
+ *  POST /api/v1/seller/debt-covenants   { demo | debt_payload, sofr_shock_bps } -> DebtCovenantsResponse
+ *  POST /api/v1/seller/rev-rec          { demo | rev_rec_payload, report_period } -> RevRecResponse
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -7123,6 +7619,8 @@ export const ENDPOINTS = {
   sellerShippingAudit: "/api/v1/seller/shipping-audit",
   sellerCapTable: "/api/v1/seller/cap-table",
   sellerIntercompany: "/api/v1/seller/intercompany",
+  sellerDebtCovenants: "/api/v1/seller/debt-covenants",
+  sellerRevRec: "/api/v1/seller/rev-rec",
 } as const;
 
 /** Endpoint path union type. */

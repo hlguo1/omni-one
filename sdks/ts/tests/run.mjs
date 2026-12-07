@@ -360,20 +360,24 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.7 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.8 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.7.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.7.0");
+await ok("package.json bumped to 3.8.0 with hlguo1/omni-one repo URL, v3.8 keywords and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.8.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
+  assert.ok(String(pkg.description).includes("43 endpoints"), "package.json description missing 43 endpoints");
+  for (const kw of ["debt-covenants", "dscr", "asc-606", "deferred-revenue"]) {
+    assert.ok((pkg.keywords ?? []).includes(kw), `package.json missing keyword ${kw}`);
+  }
 });
 
-await ok('index.ts sets SDK_VERSION = "3.7.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.7\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.8.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.8\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -460,6 +464,11 @@ const V37_ENDPOINTS = {
   sellerIntercompany: "/api/v1/seller/intercompany",
 };
 
+const V38_ENDPOINTS = {
+  sellerDebtCovenants: "/api/v1/seller/debt-covenants",
+  sellerRevRec: "/api/v1/seller/rev-rec",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -475,6 +484,7 @@ const ALL_ENDPOINTS = {
   ...V35_ENDPOINTS,
   ...V36_ENDPOINTS,
   ...V37_ENDPOINTS,
+  ...V38_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -607,6 +617,27 @@ await ok("close.ts re-exports all 14 v3.7 cap table & intercompany consolidation
   }
 });
 
+await ok("close.ts re-exports all 13 v3.8 debt covenants & ASC 606 rev-rec types", async () => {
+  for (const sym of [
+    "DebtCovenantsRequest",
+    "DebtPortfolioSummary",
+    "DebtFacilityRow",
+    "DebtCovenantResult",
+    "DebtRateShockScenario",
+    "DebtJournalEntry",
+    "DebtCovenantsResponse",
+    "RevRecRequest",
+    "RevRecPeriodSummary",
+    "RevRecContractRow",
+    "RevRecRollforwardRow",
+    "RevRecJournalEntry",
+    "RevRecResponse",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
 const V24_INTERFACES = [
   "VerifyCloseResult",
   "SimulateProfitResult",
@@ -704,6 +735,13 @@ const V37_INTERFACES = [
   "CapTableResponse",
   "IntercompanyRequest",
   "IntercompanyResponse",
+];
+
+const V38_INTERFACES = [
+  "DebtCovenantsRequest",
+  "DebtCovenantsResponse",
+  "RevRecRequest",
+  "RevRecResponse",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -850,6 +888,22 @@ const V37_SUB_INTERFACES = {
   ],
 };
 
+const V38_SUB_INTERFACES = {
+  DebtCovenantsResponse: [
+    "DebtPortfolioSummary",
+    "DebtFacilityRow",
+    "DebtCovenantResult",
+    "DebtRateShockScenario",
+    "DebtJournalEntry",
+  ],
+  RevRecResponse: [
+    "RevRecPeriodSummary",
+    "RevRecContractRow",
+    "RevRecRollforwardRow",
+    "RevRecJournalEntry",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -861,6 +915,7 @@ const SUB_INTERFACES = {
   ...V35_SUB_INTERFACES,
   ...V36_SUB_INTERFACES,
   ...V37_SUB_INTERFACES,
+  ...V38_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -877,6 +932,7 @@ for (const iface of [
   ...V35_INTERFACES,
   ...V36_INTERFACES,
   ...V37_INTERFACES,
+  ...V38_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -963,6 +1019,11 @@ const V37_METHODS = [
   "consolidateIntercompany",
 ];
 
+const V38_METHODS = [
+  "auditDebtCovenants",
+  "runRevRecWaterfall",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -977,6 +1038,7 @@ for (const method of [
   ...V35_METHODS,
   ...V36_METHODS,
   ...V37_METHODS,
+  ...V38_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1219,21 +1281,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerIntercompany, body, req);
     }
+    auditDebtCovenants(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerDebtCovenants, body, req);
+    }
+    runRevRecWaterfall(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerRevRec, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.7.0",
+    SDK_VERSION: "3.8.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.7.0" and all 41 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.7.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 41);
+await ok(`runtime SDK_VERSION === "3.8.0" and all 43 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.8.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 43);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1258,6 +1328,8 @@ await ok(`runtime SDK_VERSION === "3.7.0" and all 41 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerShippingAudit, "/api/v1/seller/shipping-audit");
   assert.equal(sdk.ENDPOINTS.sellerCapTable, "/api/v1/seller/cap-table");
   assert.equal(sdk.ENDPOINTS.sellerIntercompany, "/api/v1/seller/intercompany");
+  assert.equal(sdk.ENDPOINTS.sellerDebtCovenants, "/api/v1/seller/debt-covenants");
+  assert.equal(sdk.ENDPOINTS.sellerRevRec, "/api/v1/seller/rev-rec");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1311,6 +1383,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditPayrollBurden() and a
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes simulateCapTable() and consolidateIntercompany()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.simulateCapTable, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.consolidateIntercompany, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditDebtCovenants() and runRevRecWaterfall()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditDebtCovenants, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.runRevRecWaterfall, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -13572,6 +13653,3788 @@ await ok("sidecar roundtrip: consolidateIntercompany fails fast on 400 (1 attemp
   );
   await assert.rejects(client.consolidateIntercompany({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on consolidateIntercompany must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 5. v3.8 Sidecars: Debt Covenants (debt-1.0) & ASC 606 Rev-Rec (revrec-1.0)
+// ---------------------------------------------------------------------------
+
+function goldenDebtCovenantsPayload() {
+  return (
+    {
+      "schema_version": "debt-1.0",
+      "shop_name": "our shop",
+      "period": "2026-Q4",
+      "generated_at": "2026-12-07T22:42:03.823514+00:00",
+      "sofr_shock_bps": 0,
+      "status": "COVENANT_BREACH",
+      "summary": "our shop (2026-Q4, SOFR +0 bps) [COVENANT_BREACH]: Total Debt $1,180,000.00 across 4 facilities (Wtd APR 12.28%) | NTM Debt Service $486,357.88 | DSCR 0.99x | FCCR 0.83x | Leverage 2.46x | EBITDA Cushion -$127,947.35",
+      "summary_text": "our shop (2026-Q4, SOFR +0 bps) [COVENANT_BREACH]: Total Debt $1,180,000.00 across 4 facilities (Wtd APR 12.28%) | NTM Debt Service $486,357.88 | DSCR 0.99x | FCCR 0.83x | Leverage 2.46x | EBITDA Cushion -$127,947.35. Covenants: 3 PASS, 0 WATCH, 2 BREACH | Revolver Availability: $110,000.00 | Monthly CPA Journal DR == CR: $52,804.83 | Alerts: 4.",
+      "portfolio_summary": {
+        "facility_count": 4,
+        "total_debt_cents": 118000000,
+        "total_debt_usd": 1180000.0,
+        "floating_debt_cents": 31000000,
+        "floating_debt_usd": 310000.0,
+        "floating_debt_share_pct": 26.27,
+        "fixed_debt_cents": 87000000,
+        "fixed_debt_usd": 870000.0,
+        "weighted_avg_rate_pct": 12.28,
+        "base_sofr_pct": 4.75,
+        "effective_sofr_pct": 4.75,
+        "annual_principal_cents": 39152380,
+        "annual_principal_usd": 391523.8,
+        "annual_interest_cents": 7438408,
+        "annual_interest_usd": 74384.08,
+        "annual_fees_cents": 2045000,
+        "annual_fees_usd": 20450.0,
+        "annual_debt_service_cents": 48635788,
+        "annual_debt_service_usd": 486357.88,
+        "monthly_debt_service_cents": 5280483,
+        "monthly_debt_service_usd": 52804.83,
+        "revolver_commitment_cents": 50000000,
+        "revolver_commitment_usd": 500000.0,
+        "revolver_drawn_cents": 31000000,
+        "revolver_drawn_usd": 310000.0,
+        "revolver_availability_cents": 11000000,
+        "revolver_availability_usd": 110000.0,
+        "revolver_overdraw_cents": 0,
+        "revolver_overdraw_usd": 0.0,
+        "ebitda_cents": 48000000,
+        "ebitda_usd": 480000.0,
+        "capex_cents": 4000000,
+        "capex_usd": 40000.0,
+        "cash_taxes_cents": 3500000,
+        "cash_taxes_usd": 35000.0,
+        "fixed_charge_ebitda_cents": 40500000,
+        "fixed_charge_ebitda_usd": 405000.0,
+        "ebitda_cushion_cents": -12794735,
+        "ebitda_cushion_usd": -127947.35,
+        "ebitda_cushion_pct": -26.66,
+        "dscr_ebitda_cushion_cents": -12794735,
+        "dscr_ebitda_cushion_usd": -127947.35,
+        "leverage_ebitda_cushion_cents": 14285714,
+        "leverage_ebitda_cushion_usd": 142857.14,
+        "fccr_ebitda_cushion_cents": -15431156,
+        "fccr_ebitda_cushion_usd": -154311.56,
+        "binding_ebitda_covenant": "DSCR",
+        "dscr": 0.99,
+        "fccr": 0.83,
+        "leverage_ratio": 2.46,
+        "current_ratio": 1.45,
+        "cash_cents": 24500000,
+        "cash_usd": 245000.0,
+        "current_assets_cents": 61000000,
+        "current_assets_usd": 610000.0,
+        "current_liabilities_cents": 42000000,
+        "current_liabilities_usd": 420000.0,
+        "monthly_gmv_cents": 22000000,
+        "monthly_gmv_usd": 220000.0
+      },
+      "facilities": [
+        {
+          "facility_id": "TERM-01",
+          "name": "SBA 7(a) Senior Term Loan",
+          "lender": "First Commercial Bank",
+          "facility_type": "TERM_LOAN",
+          "rate_type": "FIXED",
+          "is_floating": false,
+          "opening_principal_cents": 60000000,
+          "opening_principal_usd": 600000.0,
+          "ending_12m_balance_cents": 41668117,
+          "ending_12m_balance_usd": 416681.17,
+          "stated_rate_pct": 8.5,
+          "effective_apr_pct": 8.5,
+          "effective_ear_pct": 8.84,
+          "spread_bps": null,
+          "undrawn_fee_bps": null,
+          "commitment_cents": null,
+          "commitment_usd": null,
+          "borrowing_base_cents": null,
+          "borrowing_base_usd": null,
+          "drawn_balance_cents": null,
+          "drawn_balance_usd": null,
+          "availability_cents": null,
+          "availability_usd": null,
+          "overdraw_cents": 0,
+          "overdraw_usd": 0.0,
+          "factor_rate": null,
+          "remittance_pct_of_gmv": null,
+          "total_payback_cents": 68185882,
+          "total_payback_usd": 681858.82,
+          "total_interest_cents": 8185882,
+          "total_interest_usd": 81858.82,
+          "total_fee_cents": 0,
+          "total_fee_usd": 0.0,
+          "remaining_months": 36,
+          "payoff_months": 36,
+          "monthly_payment_cents": 1894052,
+          "monthly_payment_usd": 18940.52,
+          "annual_principal_cents": 18331883,
+          "annual_principal_usd": 183318.83,
+          "annual_interest_cents": 4396741,
+          "annual_interest_usd": 43967.41,
+          "annual_fees_cents": 0,
+          "annual_fees_usd": 0.0,
+          "annual_debt_service_cents": 22728624,
+          "annual_debt_service_usd": 227286.24,
+          "schedule_conservation_verified": true,
+          "amortization_schedule": [
+            {
+              "period": 1,
+              "opening_balance_cents": 60000000,
+              "opening_balance_usd": 600000.0,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1469052,
+              "principal_usd": 14690.52,
+              "interest_cents": 425000,
+              "interest_usd": 4250.0,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 425000,
+              "interest_or_fee_usd": 4250.0,
+              "ending_balance_cents": 58530948,
+              "ending_balance_usd": 585309.48
+            },
+            {
+              "period": 2,
+              "opening_balance_cents": 58530948,
+              "opening_balance_usd": 585309.48,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1479458,
+              "principal_usd": 14794.58,
+              "interest_cents": 414594,
+              "interest_usd": 4145.94,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 414594,
+              "interest_or_fee_usd": 4145.94,
+              "ending_balance_cents": 57051490,
+              "ending_balance_usd": 570514.9
+            },
+            {
+              "period": 3,
+              "opening_balance_cents": 57051490,
+              "opening_balance_usd": 570514.9,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1489937,
+              "principal_usd": 14899.37,
+              "interest_cents": 404115,
+              "interest_usd": 4041.15,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 404115,
+              "interest_or_fee_usd": 4041.15,
+              "ending_balance_cents": 55561553,
+              "ending_balance_usd": 555615.53
+            },
+            {
+              "period": 4,
+              "opening_balance_cents": 55561553,
+              "opening_balance_usd": 555615.53,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1500491,
+              "principal_usd": 15004.91,
+              "interest_cents": 393561,
+              "interest_usd": 3935.61,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 393561,
+              "interest_or_fee_usd": 3935.61,
+              "ending_balance_cents": 54061062,
+              "ending_balance_usd": 540610.62
+            },
+            {
+              "period": 5,
+              "opening_balance_cents": 54061062,
+              "opening_balance_usd": 540610.62,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1511119,
+              "principal_usd": 15111.19,
+              "interest_cents": 382933,
+              "interest_usd": 3829.33,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 382933,
+              "interest_or_fee_usd": 3829.33,
+              "ending_balance_cents": 52549943,
+              "ending_balance_usd": 525499.43
+            },
+            {
+              "period": 6,
+              "opening_balance_cents": 52549943,
+              "opening_balance_usd": 525499.43,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1521823,
+              "principal_usd": 15218.23,
+              "interest_cents": 372229,
+              "interest_usd": 3722.29,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 372229,
+              "interest_or_fee_usd": 3722.29,
+              "ending_balance_cents": 51028120,
+              "ending_balance_usd": 510281.2
+            },
+            {
+              "period": 7,
+              "opening_balance_cents": 51028120,
+              "opening_balance_usd": 510281.2,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1532603,
+              "principal_usd": 15326.03,
+              "interest_cents": 361449,
+              "interest_usd": 3614.49,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 361449,
+              "interest_or_fee_usd": 3614.49,
+              "ending_balance_cents": 49495517,
+              "ending_balance_usd": 494955.17
+            },
+            {
+              "period": 8,
+              "opening_balance_cents": 49495517,
+              "opening_balance_usd": 494955.17,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1543459,
+              "principal_usd": 15434.59,
+              "interest_cents": 350593,
+              "interest_usd": 3505.93,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 350593,
+              "interest_or_fee_usd": 3505.93,
+              "ending_balance_cents": 47952058,
+              "ending_balance_usd": 479520.58
+            },
+            {
+              "period": 9,
+              "opening_balance_cents": 47952058,
+              "opening_balance_usd": 479520.58,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1554392,
+              "principal_usd": 15543.92,
+              "interest_cents": 339660,
+              "interest_usd": 3396.6,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 339660,
+              "interest_or_fee_usd": 3396.6,
+              "ending_balance_cents": 46397666,
+              "ending_balance_usd": 463976.66
+            },
+            {
+              "period": 10,
+              "opening_balance_cents": 46397666,
+              "opening_balance_usd": 463976.66,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1565402,
+              "principal_usd": 15654.02,
+              "interest_cents": 328650,
+              "interest_usd": 3286.5,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 328650,
+              "interest_or_fee_usd": 3286.5,
+              "ending_balance_cents": 44832264,
+              "ending_balance_usd": 448322.64
+            },
+            {
+              "period": 11,
+              "opening_balance_cents": 44832264,
+              "opening_balance_usd": 448322.64,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1576490,
+              "principal_usd": 15764.9,
+              "interest_cents": 317562,
+              "interest_usd": 3175.62,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 317562,
+              "interest_or_fee_usd": 3175.62,
+              "ending_balance_cents": 43255774,
+              "ending_balance_usd": 432557.74
+            },
+            {
+              "period": 12,
+              "opening_balance_cents": 43255774,
+              "opening_balance_usd": 432557.74,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1587657,
+              "principal_usd": 15876.57,
+              "interest_cents": 306395,
+              "interest_usd": 3063.95,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 306395,
+              "interest_or_fee_usd": 3063.95,
+              "ending_balance_cents": 41668117,
+              "ending_balance_usd": 416681.17
+            },
+            {
+              "period": 13,
+              "opening_balance_cents": 41668117,
+              "opening_balance_usd": 416681.17,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1598903,
+              "principal_usd": 15989.03,
+              "interest_cents": 295149,
+              "interest_usd": 2951.49,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 295149,
+              "interest_or_fee_usd": 2951.49,
+              "ending_balance_cents": 40069214,
+              "ending_balance_usd": 400692.14
+            },
+            {
+              "period": 14,
+              "opening_balance_cents": 40069214,
+              "opening_balance_usd": 400692.14,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1610228,
+              "principal_usd": 16102.28,
+              "interest_cents": 283824,
+              "interest_usd": 2838.24,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 283824,
+              "interest_or_fee_usd": 2838.24,
+              "ending_balance_cents": 38458986,
+              "ending_balance_usd": 384589.86
+            },
+            {
+              "period": 15,
+              "opening_balance_cents": 38458986,
+              "opening_balance_usd": 384589.86,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1621634,
+              "principal_usd": 16216.34,
+              "interest_cents": 272418,
+              "interest_usd": 2724.18,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 272418,
+              "interest_or_fee_usd": 2724.18,
+              "ending_balance_cents": 36837352,
+              "ending_balance_usd": 368373.52
+            },
+            {
+              "period": 16,
+              "opening_balance_cents": 36837352,
+              "opening_balance_usd": 368373.52,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1633121,
+              "principal_usd": 16331.21,
+              "interest_cents": 260931,
+              "interest_usd": 2609.31,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 260931,
+              "interest_or_fee_usd": 2609.31,
+              "ending_balance_cents": 35204231,
+              "ending_balance_usd": 352042.31
+            },
+            {
+              "period": 17,
+              "opening_balance_cents": 35204231,
+              "opening_balance_usd": 352042.31,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1644689,
+              "principal_usd": 16446.89,
+              "interest_cents": 249363,
+              "interest_usd": 2493.63,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 249363,
+              "interest_or_fee_usd": 2493.63,
+              "ending_balance_cents": 33559542,
+              "ending_balance_usd": 335595.42
+            },
+            {
+              "period": 18,
+              "opening_balance_cents": 33559542,
+              "opening_balance_usd": 335595.42,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1656339,
+              "principal_usd": 16563.39,
+              "interest_cents": 237713,
+              "interest_usd": 2377.13,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 237713,
+              "interest_or_fee_usd": 2377.13,
+              "ending_balance_cents": 31903203,
+              "ending_balance_usd": 319032.03
+            },
+            {
+              "period": 19,
+              "opening_balance_cents": 31903203,
+              "opening_balance_usd": 319032.03,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1668071,
+              "principal_usd": 16680.71,
+              "interest_cents": 225981,
+              "interest_usd": 2259.81,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 225981,
+              "interest_or_fee_usd": 2259.81,
+              "ending_balance_cents": 30235132,
+              "ending_balance_usd": 302351.32
+            },
+            {
+              "period": 20,
+              "opening_balance_cents": 30235132,
+              "opening_balance_usd": 302351.32,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1679886,
+              "principal_usd": 16798.86,
+              "interest_cents": 214166,
+              "interest_usd": 2141.66,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 214166,
+              "interest_or_fee_usd": 2141.66,
+              "ending_balance_cents": 28555246,
+              "ending_balance_usd": 285552.46
+            },
+            {
+              "period": 21,
+              "opening_balance_cents": 28555246,
+              "opening_balance_usd": 285552.46,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1691786,
+              "principal_usd": 16917.86,
+              "interest_cents": 202266,
+              "interest_usd": 2022.66,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 202266,
+              "interest_or_fee_usd": 2022.66,
+              "ending_balance_cents": 26863460,
+              "ending_balance_usd": 268634.6
+            },
+            {
+              "period": 22,
+              "opening_balance_cents": 26863460,
+              "opening_balance_usd": 268634.6,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1703769,
+              "principal_usd": 17037.69,
+              "interest_cents": 190283,
+              "interest_usd": 1902.83,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 190283,
+              "interest_or_fee_usd": 1902.83,
+              "ending_balance_cents": 25159691,
+              "ending_balance_usd": 251596.91
+            },
+            {
+              "period": 23,
+              "opening_balance_cents": 25159691,
+              "opening_balance_usd": 251596.91,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1715838,
+              "principal_usd": 17158.38,
+              "interest_cents": 178214,
+              "interest_usd": 1782.14,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 178214,
+              "interest_or_fee_usd": 1782.14,
+              "ending_balance_cents": 23443853,
+              "ending_balance_usd": 234438.53
+            },
+            {
+              "period": 24,
+              "opening_balance_cents": 23443853,
+              "opening_balance_usd": 234438.53,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1727991,
+              "principal_usd": 17279.91,
+              "interest_cents": 166061,
+              "interest_usd": 1660.61,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 166061,
+              "interest_or_fee_usd": 1660.61,
+              "ending_balance_cents": 21715862,
+              "ending_balance_usd": 217158.62
+            },
+            {
+              "period": 25,
+              "opening_balance_cents": 21715862,
+              "opening_balance_usd": 217158.62,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1740231,
+              "principal_usd": 17402.31,
+              "interest_cents": 153821,
+              "interest_usd": 1538.21,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 153821,
+              "interest_or_fee_usd": 1538.21,
+              "ending_balance_cents": 19975631,
+              "ending_balance_usd": 199756.31
+            },
+            {
+              "period": 26,
+              "opening_balance_cents": 19975631,
+              "opening_balance_usd": 199756.31,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1752558,
+              "principal_usd": 17525.58,
+              "interest_cents": 141494,
+              "interest_usd": 1414.94,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 141494,
+              "interest_or_fee_usd": 1414.94,
+              "ending_balance_cents": 18223073,
+              "ending_balance_usd": 182230.73
+            },
+            {
+              "period": 27,
+              "opening_balance_cents": 18223073,
+              "opening_balance_usd": 182230.73,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1764972,
+              "principal_usd": 17649.72,
+              "interest_cents": 129080,
+              "interest_usd": 1290.8,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 129080,
+              "interest_or_fee_usd": 1290.8,
+              "ending_balance_cents": 16458101,
+              "ending_balance_usd": 164581.01
+            },
+            {
+              "period": 28,
+              "opening_balance_cents": 16458101,
+              "opening_balance_usd": 164581.01,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1777474,
+              "principal_usd": 17774.74,
+              "interest_cents": 116578,
+              "interest_usd": 1165.78,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 116578,
+              "interest_or_fee_usd": 1165.78,
+              "ending_balance_cents": 14680627,
+              "ending_balance_usd": 146806.27
+            },
+            {
+              "period": 29,
+              "opening_balance_cents": 14680627,
+              "opening_balance_usd": 146806.27,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1790064,
+              "principal_usd": 17900.64,
+              "interest_cents": 103988,
+              "interest_usd": 1039.88,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 103988,
+              "interest_or_fee_usd": 1039.88,
+              "ending_balance_cents": 12890563,
+              "ending_balance_usd": 128905.63
+            },
+            {
+              "period": 30,
+              "opening_balance_cents": 12890563,
+              "opening_balance_usd": 128905.63,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1802744,
+              "principal_usd": 18027.44,
+              "interest_cents": 91308,
+              "interest_usd": 913.08,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 91308,
+              "interest_or_fee_usd": 913.08,
+              "ending_balance_cents": 11087819,
+              "ending_balance_usd": 110878.19
+            },
+            {
+              "period": 31,
+              "opening_balance_cents": 11087819,
+              "opening_balance_usd": 110878.19,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1815513,
+              "principal_usd": 18155.13,
+              "interest_cents": 78539,
+              "interest_usd": 785.39,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 78539,
+              "interest_or_fee_usd": 785.39,
+              "ending_balance_cents": 9272306,
+              "ending_balance_usd": 92723.06
+            },
+            {
+              "period": 32,
+              "opening_balance_cents": 9272306,
+              "opening_balance_usd": 92723.06,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1828373,
+              "principal_usd": 18283.73,
+              "interest_cents": 65679,
+              "interest_usd": 656.79,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 65679,
+              "interest_or_fee_usd": 656.79,
+              "ending_balance_cents": 7443933,
+              "ending_balance_usd": 74439.33
+            },
+            {
+              "period": 33,
+              "opening_balance_cents": 7443933,
+              "opening_balance_usd": 74439.33,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1841324,
+              "principal_usd": 18413.24,
+              "interest_cents": 52728,
+              "interest_usd": 527.28,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 52728,
+              "interest_or_fee_usd": 527.28,
+              "ending_balance_cents": 5602609,
+              "ending_balance_usd": 56026.09
+            },
+            {
+              "period": 34,
+              "opening_balance_cents": 5602609,
+              "opening_balance_usd": 56026.09,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1854367,
+              "principal_usd": 18543.67,
+              "interest_cents": 39685,
+              "interest_usd": 396.85,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 39685,
+              "interest_or_fee_usd": 396.85,
+              "ending_balance_cents": 3748242,
+              "ending_balance_usd": 37482.42
+            },
+            {
+              "period": 35,
+              "opening_balance_cents": 3748242,
+              "opening_balance_usd": 37482.42,
+              "payment_cents": 1894052,
+              "payment_usd": 18940.52,
+              "principal_cents": 1867502,
+              "principal_usd": 18675.02,
+              "interest_cents": 26550,
+              "interest_usd": 265.5,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 26550,
+              "interest_or_fee_usd": 265.5,
+              "ending_balance_cents": 1880740,
+              "ending_balance_usd": 18807.4
+            },
+            {
+              "period": 36,
+              "opening_balance_cents": 1880740,
+              "opening_balance_usd": 18807.4,
+              "payment_cents": 1894062,
+              "payment_usd": 18940.62,
+              "principal_cents": 1880740,
+              "principal_usd": 18807.4,
+              "interest_cents": 13322,
+              "interest_usd": 133.22,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 13322,
+              "interest_or_fee_usd": 133.22,
+              "ending_balance_cents": 0,
+              "ending_balance_usd": 0.0
+            }
+          ]
+        },
+        {
+          "facility_id": "REV-01",
+          "name": "Working Capital Credit Line",
+          "lender": "Pacific Commercial Credit",
+          "facility_type": "REVOLVER",
+          "rate_type": "FLOATING",
+          "is_floating": true,
+          "opening_principal_cents": 31000000,
+          "opening_principal_usd": 310000.0,
+          "ending_12m_balance_cents": 31000000,
+          "ending_12m_balance_usd": 310000.0,
+          "stated_rate_pct": 8.0,
+          "effective_apr_pct": 8.31,
+          "effective_ear_pct": 8.63,
+          "spread_bps": 325,
+          "undrawn_fee_bps": 50,
+          "commitment_cents": 50000000,
+          "commitment_usd": 500000.0,
+          "borrowing_base_cents": 42000000,
+          "borrowing_base_usd": 420000.0,
+          "drawn_balance_cents": 31000000,
+          "drawn_balance_usd": 310000.0,
+          "availability_cents": 11000000,
+          "availability_usd": 110000.0,
+          "overdraw_cents": 0,
+          "overdraw_usd": 0.0,
+          "factor_rate": null,
+          "remittance_pct_of_gmv": null,
+          "total_payback_cents": 2575000,
+          "total_payback_usd": 25750.0,
+          "total_interest_cents": 2480000,
+          "total_interest_usd": 24800.0,
+          "total_fee_cents": 95000,
+          "total_fee_usd": 950.0,
+          "remaining_months": 12,
+          "payoff_months": null,
+          "monthly_payment_cents": 214584,
+          "monthly_payment_usd": 2145.84,
+          "annual_principal_cents": 0,
+          "annual_principal_usd": 0.0,
+          "annual_interest_cents": 2480000,
+          "annual_interest_usd": 24800.0,
+          "annual_fees_cents": 95000,
+          "annual_fees_usd": 950.0,
+          "annual_debt_service_cents": 2575000,
+          "annual_debt_service_usd": 25750.0,
+          "schedule_conservation_verified": true,
+          "amortization_schedule": [
+            {
+              "period": 1,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 2,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 3,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 4,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 5,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 6,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 7,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 8,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214584,
+              "payment_usd": 2145.84,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206667,
+              "interest_usd": 2066.67,
+              "fee_cents": 7917,
+              "fee_usd": 79.17,
+              "interest_or_fee_cents": 214584,
+              "interest_or_fee_usd": 2145.84,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 9,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214582,
+              "payment_usd": 2145.82,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206666,
+              "interest_usd": 2066.66,
+              "fee_cents": 7916,
+              "fee_usd": 79.16,
+              "interest_or_fee_cents": 214582,
+              "interest_or_fee_usd": 2145.82,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 10,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214582,
+              "payment_usd": 2145.82,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206666,
+              "interest_usd": 2066.66,
+              "fee_cents": 7916,
+              "fee_usd": 79.16,
+              "interest_or_fee_cents": 214582,
+              "interest_or_fee_usd": 2145.82,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 11,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214582,
+              "payment_usd": 2145.82,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206666,
+              "interest_usd": 2066.66,
+              "fee_cents": 7916,
+              "fee_usd": 79.16,
+              "interest_or_fee_cents": 214582,
+              "interest_or_fee_usd": 2145.82,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            },
+            {
+              "period": 12,
+              "opening_balance_cents": 31000000,
+              "opening_balance_usd": 310000.0,
+              "payment_cents": 214582,
+              "payment_usd": 2145.82,
+              "principal_cents": 0,
+              "principal_usd": 0.0,
+              "interest_cents": 206666,
+              "interest_usd": 2066.66,
+              "fee_cents": 7916,
+              "fee_usd": 79.16,
+              "interest_or_fee_cents": 214582,
+              "interest_or_fee_usd": 2145.82,
+              "ending_balance_cents": 31000000,
+              "ending_balance_usd": 310000.0
+            }
+          ]
+        },
+        {
+          "facility_id": "RBF-01",
+          "name": "Shopify Capital Revenue-Based Advance",
+          "lender": "Shopify Capital",
+          "facility_type": "RBF",
+          "rate_type": "FACTOR",
+          "is_floating": false,
+          "opening_principal_cents": 15000000,
+          "opening_principal_usd": 150000.0,
+          "ending_12m_balance_cents": 0,
+          "ending_12m_balance_usd": 0.0,
+          "stated_rate_pct": null,
+          "effective_apr_pct": 40.62,
+          "effective_ear_pct": 49.1,
+          "spread_bps": null,
+          "undrawn_fee_bps": null,
+          "commitment_cents": null,
+          "commitment_usd": null,
+          "borrowing_base_cents": null,
+          "borrowing_base_usd": null,
+          "drawn_balance_cents": null,
+          "drawn_balance_usd": null,
+          "availability_cents": null,
+          "availability_usd": null,
+          "overdraw_cents": 0,
+          "overdraw_usd": 0.0,
+          "factor_rate": 1.13,
+          "remittance_pct_of_gmv": 12.0,
+          "total_payback_cents": 16950000,
+          "total_payback_usd": 169500.0,
+          "total_interest_cents": 0,
+          "total_interest_usd": 0.0,
+          "total_fee_cents": 1950000,
+          "total_fee_usd": 19500.0,
+          "remaining_months": 7,
+          "payoff_months": 7,
+          "monthly_payment_cents": 2640000,
+          "monthly_payment_usd": 26400.0,
+          "annual_principal_cents": 15000000,
+          "annual_principal_usd": 150000.0,
+          "annual_interest_cents": 0,
+          "annual_interest_usd": 0.0,
+          "annual_fees_cents": 1950000,
+          "annual_fees_usd": 19500.0,
+          "annual_debt_service_cents": 16950000,
+          "annual_debt_service_usd": 169500.0,
+          "schedule_conservation_verified": true,
+          "amortization_schedule": [
+            {
+              "period": 1,
+              "opening_balance_cents": 15000000,
+              "opening_balance_usd": 150000.0,
+              "payment_cents": 2640000,
+              "payment_usd": 26400.0,
+              "principal_cents": 2336283,
+              "principal_usd": 23362.83,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 303717,
+              "fee_usd": 3037.17,
+              "interest_or_fee_cents": 303717,
+              "interest_or_fee_usd": 3037.17,
+              "ending_balance_cents": 12663717,
+              "ending_balance_usd": 126637.17
+            },
+            {
+              "period": 2,
+              "opening_balance_cents": 12663717,
+              "opening_balance_usd": 126637.17,
+              "payment_cents": 2640000,
+              "payment_usd": 26400.0,
+              "principal_cents": 2336283,
+              "principal_usd": 23362.83,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 303717,
+              "fee_usd": 3037.17,
+              "interest_or_fee_cents": 303717,
+              "interest_or_fee_usd": 3037.17,
+              "ending_balance_cents": 10327434,
+              "ending_balance_usd": 103274.34
+            },
+            {
+              "period": 3,
+              "opening_balance_cents": 10327434,
+              "opening_balance_usd": 103274.34,
+              "payment_cents": 2640000,
+              "payment_usd": 26400.0,
+              "principal_cents": 2336283,
+              "principal_usd": 23362.83,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 303717,
+              "fee_usd": 3037.17,
+              "interest_or_fee_cents": 303717,
+              "interest_or_fee_usd": 3037.17,
+              "ending_balance_cents": 7991151,
+              "ending_balance_usd": 79911.51
+            },
+            {
+              "period": 4,
+              "opening_balance_cents": 7991151,
+              "opening_balance_usd": 79911.51,
+              "payment_cents": 2640000,
+              "payment_usd": 26400.0,
+              "principal_cents": 2336283,
+              "principal_usd": 23362.83,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 303717,
+              "fee_usd": 3037.17,
+              "interest_or_fee_cents": 303717,
+              "interest_or_fee_usd": 3037.17,
+              "ending_balance_cents": 5654868,
+              "ending_balance_usd": 56548.68
+            },
+            {
+              "period": 5,
+              "opening_balance_cents": 5654868,
+              "opening_balance_usd": 56548.68,
+              "payment_cents": 2640000,
+              "payment_usd": 26400.0,
+              "principal_cents": 2336283,
+              "principal_usd": 23362.83,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 303717,
+              "fee_usd": 3037.17,
+              "interest_or_fee_cents": 303717,
+              "interest_or_fee_usd": 3037.17,
+              "ending_balance_cents": 3318585,
+              "ending_balance_usd": 33185.85
+            },
+            {
+              "period": 6,
+              "opening_balance_cents": 3318585,
+              "opening_balance_usd": 33185.85,
+              "payment_cents": 2640000,
+              "payment_usd": 26400.0,
+              "principal_cents": 2336283,
+              "principal_usd": 23362.83,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 303717,
+              "fee_usd": 3037.17,
+              "interest_or_fee_cents": 303717,
+              "interest_or_fee_usd": 3037.17,
+              "ending_balance_cents": 982302,
+              "ending_balance_usd": 9823.02
+            },
+            {
+              "period": 7,
+              "opening_balance_cents": 982302,
+              "opening_balance_usd": 9823.02,
+              "payment_cents": 1110000,
+              "payment_usd": 11100.0,
+              "principal_cents": 982302,
+              "principal_usd": 9823.02,
+              "interest_cents": 0,
+              "interest_usd": 0.0,
+              "fee_cents": 127698,
+              "fee_usd": 1276.98,
+              "interest_or_fee_cents": 127698,
+              "interest_or_fee_usd": 1276.98,
+              "ending_balance_cents": 0,
+              "ending_balance_usd": 0.0
+            }
+          ]
+        },
+        {
+          "facility_id": "LEASE-01",
+          "name": "Warehouse Automation ASC 842 Lease",
+          "lender": "Apex Robotics Leasing",
+          "facility_type": "EQUIPMENT_LEASE",
+          "rate_type": "FIXED",
+          "is_floating": false,
+          "opening_principal_cents": 12000000,
+          "opening_principal_usd": 120000.0,
+          "ending_12m_balance_cents": 6179503,
+          "ending_12m_balance_usd": 61795.03,
+          "stated_rate_pct": 6.0,
+          "effective_apr_pct": 6.0,
+          "effective_ear_pct": 6.17,
+          "spread_bps": null,
+          "undrawn_fee_bps": null,
+          "commitment_cents": null,
+          "commitment_usd": null,
+          "borrowing_base_cents": null,
+          "borrowing_base_usd": null,
+          "drawn_balance_cents": null,
+          "drawn_balance_usd": null,
+          "availability_cents": null,
+          "availability_usd": null,
+          "overdraw_cents": 0,
+          "overdraw_usd": 0.0,
+          "factor_rate": null,
+          "remittance_pct_of_gmv": null,
+          "total_payback_cents": 12764339,
+          "total_payback_usd": 127643.39,
+          "total_interest_cents": 764339,
+          "total_interest_usd": 7643.39,
+          "total_fee_cents": 0,
+          "total_fee_usd": 0.0,
+          "remaining_months": 24,
+          "payoff_months": 24,
+          "monthly_payment_cents": 531847,
+          "monthly_payment_usd": 5318.47,
+          "annual_principal_cents": 5820497,
+          "annual_principal_usd": 58204.97,
+          "annual_interest_cents": 561667,
+          "annual_interest_usd": 5616.67,
+          "annual_fees_cents": 0,
+          "annual_fees_usd": 0.0,
+          "annual_debt_service_cents": 6382164,
+          "annual_debt_service_usd": 63821.64,
+          "schedule_conservation_verified": true,
+          "amortization_schedule": [
+            {
+              "period": 1,
+              "opening_balance_cents": 12000000,
+              "opening_balance_usd": 120000.0,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 471847,
+              "principal_usd": 4718.47,
+              "interest_cents": 60000,
+              "interest_usd": 600.0,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 60000,
+              "interest_or_fee_usd": 600.0,
+              "ending_balance_cents": 11528153,
+              "ending_balance_usd": 115281.53
+            },
+            {
+              "period": 2,
+              "opening_balance_cents": 11528153,
+              "opening_balance_usd": 115281.53,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 474206,
+              "principal_usd": 4742.06,
+              "interest_cents": 57641,
+              "interest_usd": 576.41,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 57641,
+              "interest_or_fee_usd": 576.41,
+              "ending_balance_cents": 11053947,
+              "ending_balance_usd": 110539.47
+            },
+            {
+              "period": 3,
+              "opening_balance_cents": 11053947,
+              "opening_balance_usd": 110539.47,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 476577,
+              "principal_usd": 4765.77,
+              "interest_cents": 55270,
+              "interest_usd": 552.7,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 55270,
+              "interest_or_fee_usd": 552.7,
+              "ending_balance_cents": 10577370,
+              "ending_balance_usd": 105773.7
+            },
+            {
+              "period": 4,
+              "opening_balance_cents": 10577370,
+              "opening_balance_usd": 105773.7,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 478960,
+              "principal_usd": 4789.6,
+              "interest_cents": 52887,
+              "interest_usd": 528.87,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 52887,
+              "interest_or_fee_usd": 528.87,
+              "ending_balance_cents": 10098410,
+              "ending_balance_usd": 100984.1
+            },
+            {
+              "period": 5,
+              "opening_balance_cents": 10098410,
+              "opening_balance_usd": 100984.1,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 481355,
+              "principal_usd": 4813.55,
+              "interest_cents": 50492,
+              "interest_usd": 504.92,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 50492,
+              "interest_or_fee_usd": 504.92,
+              "ending_balance_cents": 9617055,
+              "ending_balance_usd": 96170.55
+            },
+            {
+              "period": 6,
+              "opening_balance_cents": 9617055,
+              "opening_balance_usd": 96170.55,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 483762,
+              "principal_usd": 4837.62,
+              "interest_cents": 48085,
+              "interest_usd": 480.85,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 48085,
+              "interest_or_fee_usd": 480.85,
+              "ending_balance_cents": 9133293,
+              "ending_balance_usd": 91332.93
+            },
+            {
+              "period": 7,
+              "opening_balance_cents": 9133293,
+              "opening_balance_usd": 91332.93,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 486181,
+              "principal_usd": 4861.81,
+              "interest_cents": 45666,
+              "interest_usd": 456.66,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 45666,
+              "interest_or_fee_usd": 456.66,
+              "ending_balance_cents": 8647112,
+              "ending_balance_usd": 86471.12
+            },
+            {
+              "period": 8,
+              "opening_balance_cents": 8647112,
+              "opening_balance_usd": 86471.12,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 488611,
+              "principal_usd": 4886.11,
+              "interest_cents": 43236,
+              "interest_usd": 432.36,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 43236,
+              "interest_or_fee_usd": 432.36,
+              "ending_balance_cents": 8158501,
+              "ending_balance_usd": 81585.01
+            },
+            {
+              "period": 9,
+              "opening_balance_cents": 8158501,
+              "opening_balance_usd": 81585.01,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 491054,
+              "principal_usd": 4910.54,
+              "interest_cents": 40793,
+              "interest_usd": 407.93,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 40793,
+              "interest_or_fee_usd": 407.93,
+              "ending_balance_cents": 7667447,
+              "ending_balance_usd": 76674.47
+            },
+            {
+              "period": 10,
+              "opening_balance_cents": 7667447,
+              "opening_balance_usd": 76674.47,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 493510,
+              "principal_usd": 4935.1,
+              "interest_cents": 38337,
+              "interest_usd": 383.37,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 38337,
+              "interest_or_fee_usd": 383.37,
+              "ending_balance_cents": 7173937,
+              "ending_balance_usd": 71739.37
+            },
+            {
+              "period": 11,
+              "opening_balance_cents": 7173937,
+              "opening_balance_usd": 71739.37,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 495977,
+              "principal_usd": 4959.77,
+              "interest_cents": 35870,
+              "interest_usd": 358.7,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 35870,
+              "interest_or_fee_usd": 358.7,
+              "ending_balance_cents": 6677960,
+              "ending_balance_usd": 66779.6
+            },
+            {
+              "period": 12,
+              "opening_balance_cents": 6677960,
+              "opening_balance_usd": 66779.6,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 498457,
+              "principal_usd": 4984.57,
+              "interest_cents": 33390,
+              "interest_usd": 333.9,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 33390,
+              "interest_or_fee_usd": 333.9,
+              "ending_balance_cents": 6179503,
+              "ending_balance_usd": 61795.03
+            },
+            {
+              "period": 13,
+              "opening_balance_cents": 6179503,
+              "opening_balance_usd": 61795.03,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 500949,
+              "principal_usd": 5009.49,
+              "interest_cents": 30898,
+              "interest_usd": 308.98,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 30898,
+              "interest_or_fee_usd": 308.98,
+              "ending_balance_cents": 5678554,
+              "ending_balance_usd": 56785.54
+            },
+            {
+              "period": 14,
+              "opening_balance_cents": 5678554,
+              "opening_balance_usd": 56785.54,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 503454,
+              "principal_usd": 5034.54,
+              "interest_cents": 28393,
+              "interest_usd": 283.93,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 28393,
+              "interest_or_fee_usd": 283.93,
+              "ending_balance_cents": 5175100,
+              "ending_balance_usd": 51751.0
+            },
+            {
+              "period": 15,
+              "opening_balance_cents": 5175100,
+              "opening_balance_usd": 51751.0,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 505971,
+              "principal_usd": 5059.71,
+              "interest_cents": 25876,
+              "interest_usd": 258.76,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 25876,
+              "interest_or_fee_usd": 258.76,
+              "ending_balance_cents": 4669129,
+              "ending_balance_usd": 46691.29
+            },
+            {
+              "period": 16,
+              "opening_balance_cents": 4669129,
+              "opening_balance_usd": 46691.29,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 508501,
+              "principal_usd": 5085.01,
+              "interest_cents": 23346,
+              "interest_usd": 233.46,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 23346,
+              "interest_or_fee_usd": 233.46,
+              "ending_balance_cents": 4160628,
+              "ending_balance_usd": 41606.28
+            },
+            {
+              "period": 17,
+              "opening_balance_cents": 4160628,
+              "opening_balance_usd": 41606.28,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 511044,
+              "principal_usd": 5110.44,
+              "interest_cents": 20803,
+              "interest_usd": 208.03,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 20803,
+              "interest_or_fee_usd": 208.03,
+              "ending_balance_cents": 3649584,
+              "ending_balance_usd": 36495.84
+            },
+            {
+              "period": 18,
+              "opening_balance_cents": 3649584,
+              "opening_balance_usd": 36495.84,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 513599,
+              "principal_usd": 5135.99,
+              "interest_cents": 18248,
+              "interest_usd": 182.48,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 18248,
+              "interest_or_fee_usd": 182.48,
+              "ending_balance_cents": 3135985,
+              "ending_balance_usd": 31359.85
+            },
+            {
+              "period": 19,
+              "opening_balance_cents": 3135985,
+              "opening_balance_usd": 31359.85,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 516167,
+              "principal_usd": 5161.67,
+              "interest_cents": 15680,
+              "interest_usd": 156.8,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 15680,
+              "interest_or_fee_usd": 156.8,
+              "ending_balance_cents": 2619818,
+              "ending_balance_usd": 26198.18
+            },
+            {
+              "period": 20,
+              "opening_balance_cents": 2619818,
+              "opening_balance_usd": 26198.18,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 518748,
+              "principal_usd": 5187.48,
+              "interest_cents": 13099,
+              "interest_usd": 130.99,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 13099,
+              "interest_or_fee_usd": 130.99,
+              "ending_balance_cents": 2101070,
+              "ending_balance_usd": 21010.7
+            },
+            {
+              "period": 21,
+              "opening_balance_cents": 2101070,
+              "opening_balance_usd": 21010.7,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 521342,
+              "principal_usd": 5213.42,
+              "interest_cents": 10505,
+              "interest_usd": 105.05,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 10505,
+              "interest_or_fee_usd": 105.05,
+              "ending_balance_cents": 1579728,
+              "ending_balance_usd": 15797.28
+            },
+            {
+              "period": 22,
+              "opening_balance_cents": 1579728,
+              "opening_balance_usd": 15797.28,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 523948,
+              "principal_usd": 5239.48,
+              "interest_cents": 7899,
+              "interest_usd": 78.99,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 7899,
+              "interest_or_fee_usd": 78.99,
+              "ending_balance_cents": 1055780,
+              "ending_balance_usd": 10557.8
+            },
+            {
+              "period": 23,
+              "opening_balance_cents": 1055780,
+              "opening_balance_usd": 10557.8,
+              "payment_cents": 531847,
+              "payment_usd": 5318.47,
+              "principal_cents": 526568,
+              "principal_usd": 5265.68,
+              "interest_cents": 5279,
+              "interest_usd": 52.79,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 5279,
+              "interest_or_fee_usd": 52.79,
+              "ending_balance_cents": 529212,
+              "ending_balance_usd": 5292.12
+            },
+            {
+              "period": 24,
+              "opening_balance_cents": 529212,
+              "opening_balance_usd": 5292.12,
+              "payment_cents": 531858,
+              "payment_usd": 5318.58,
+              "principal_cents": 529212,
+              "principal_usd": 5292.12,
+              "interest_cents": 2646,
+              "interest_usd": 26.46,
+              "fee_cents": 0,
+              "fee_usd": 0.0,
+              "interest_or_fee_cents": 2646,
+              "interest_or_fee_usd": 26.46,
+              "ending_balance_cents": 0,
+              "ending_balance_usd": 0.0
+            }
+          ]
+        }
+      ],
+      "covenant_results": [
+        {
+          "code": "DSCR",
+          "name": "Debt Service Coverage Ratio (DSCR)",
+          "operator": ">=",
+          "unit": "x",
+          "actual": 0.99,
+          "threshold": 1.25,
+          "headroom": -0.26,
+          "headroom_pct": -21.05,
+          "status": "BREACH"
+        },
+        {
+          "code": "FCCR",
+          "name": "Fixed Charge Coverage Ratio (FCCR)",
+          "operator": ">=",
+          "unit": "x",
+          "actual": 0.83,
+          "threshold": 1.15,
+          "headroom": -0.32,
+          "headroom_pct": -27.59,
+          "status": "BREACH"
+        },
+        {
+          "code": "LEVERAGE_RATIO",
+          "name": "Total Debt / EBITDA Leverage",
+          "operator": "<=",
+          "unit": "x",
+          "actual": 2.46,
+          "threshold": 3.5,
+          "headroom": 1.04,
+          "headroom_pct": 29.76,
+          "status": "PASS"
+        },
+        {
+          "code": "MIN_LIQUIDITY",
+          "name": "Minimum Unrestricted Cash Liquidity",
+          "operator": ">=",
+          "unit": "usd",
+          "actual": 245000.0,
+          "threshold": 200000.0,
+          "headroom": 45000.0,
+          "headroom_pct": 22.5,
+          "status": "PASS"
+        },
+        {
+          "code": "CURRENT_RATIO",
+          "name": "Current Ratio (Current Assets / Current Liabilities)",
+          "operator": ">=",
+          "unit": "x",
+          "actual": 1.45,
+          "threshold": 1.2,
+          "headroom": 0.25,
+          "headroom_pct": 21.03,
+          "status": "PASS"
+        }
+      ],
+      "rate_shock_scenarios": [
+        {
+          "shock_bps": 0,
+          "label": "Base (+0 bps)",
+          "effective_sofr_pct": 4.75,
+          "is_active_scenario": true,
+          "annual_interest_cents": 7438408,
+          "annual_interest_usd": 74384.08,
+          "annual_interest_delta_cents": 0,
+          "annual_interest_delta_usd": 0.0,
+          "annual_debt_service_cents": 48635788,
+          "annual_debt_service_usd": 486357.88,
+          "dscr": 0.99,
+          "fccr": 0.83,
+          "ebitda_cushion_cents": -12794735,
+          "ebitda_cushion_usd": -127947.35,
+          "status": "COVENANT_BREACH",
+          "breached_covenants": [
+            "DSCR",
+            "FCCR"
+          ],
+          "new_breach_covenants": [],
+          "flips_to_breach": false,
+          "any_breach": true
+        },
+        {
+          "shock_bps": 100,
+          "label": "+100 bps",
+          "effective_sofr_pct": 5.75,
+          "is_active_scenario": false,
+          "annual_interest_cents": 7748408,
+          "annual_interest_usd": 77484.08,
+          "annual_interest_delta_cents": 310000,
+          "annual_interest_delta_usd": 3100.0,
+          "annual_debt_service_cents": 48945788,
+          "annual_debt_service_usd": 489457.88,
+          "dscr": 0.98,
+          "fccr": 0.83,
+          "ebitda_cushion_cents": -13182235,
+          "ebitda_cushion_usd": -131822.35,
+          "status": "COVENANT_BREACH",
+          "breached_covenants": [
+            "DSCR",
+            "FCCR"
+          ],
+          "new_breach_covenants": [],
+          "flips_to_breach": false,
+          "any_breach": true
+        },
+        {
+          "shock_bps": 200,
+          "label": "+200 bps",
+          "effective_sofr_pct": 6.75,
+          "is_active_scenario": false,
+          "annual_interest_cents": 8058408,
+          "annual_interest_usd": 80584.08,
+          "annual_interest_delta_cents": 620000,
+          "annual_interest_delta_usd": 6200.0,
+          "annual_debt_service_cents": 49255788,
+          "annual_debt_service_usd": 492557.88,
+          "dscr": 0.97,
+          "fccr": 0.82,
+          "ebitda_cushion_cents": -13569735,
+          "ebitda_cushion_usd": -135697.35,
+          "status": "COVENANT_BREACH",
+          "breached_covenants": [
+            "DSCR",
+            "FCCR"
+          ],
+          "new_breach_covenants": [],
+          "flips_to_breach": false,
+          "any_breach": true
+        },
+        {
+          "shock_bps": 300,
+          "label": "+300 bps",
+          "effective_sofr_pct": 7.75,
+          "is_active_scenario": false,
+          "annual_interest_cents": 8368408,
+          "annual_interest_usd": 83684.08,
+          "annual_interest_delta_cents": 930000,
+          "annual_interest_delta_usd": 9300.0,
+          "annual_debt_service_cents": 49565788,
+          "annual_debt_service_usd": 495657.88,
+          "dscr": 0.97,
+          "fccr": 0.82,
+          "ebitda_cushion_cents": -13957235,
+          "ebitda_cushion_usd": -139572.35,
+          "status": "COVENANT_BREACH",
+          "breached_covenants": [
+            "DSCR",
+            "FCCR"
+          ],
+          "new_breach_covenants": [],
+          "flips_to_breach": false,
+          "any_breach": true
+        }
+      ],
+      "journal_entries": [
+        {
+          "account_code": "7100",
+          "account_name": "Interest Expense \u2014 Term, Revolver & Lease",
+          "account_type": "EXPENSE",
+          "debit_cents": 691667,
+          "credit_cents": 0,
+          "debit_usd": 6916.67,
+          "credit_usd": 0.0,
+          "memo": "Monthly contractual interest accrued & paid across debt & lease facilities (2026-Q4)",
+          "citation": "[debt:monthly_interest]"
+        },
+        {
+          "account_code": "7110",
+          "account_name": "RBF Factor Fee & Credit Commitment Fee Expense",
+          "account_type": "EXPENSE",
+          "debit_cents": 311634,
+          "credit_cents": 0,
+          "debit_usd": 3116.34,
+          "credit_usd": 0.0,
+          "memo": "Monthly RBF factor fee amortization & revolver undrawn commitment fee (2026-Q4)",
+          "citation": "[debt:monthly_fees]"
+        },
+        {
+          "account_code": "2150",
+          "account_name": "Term Loan Payable \u2014 Principal Reduction",
+          "account_type": "LIABILITY",
+          "debit_cents": 1469052,
+          "credit_cents": 0,
+          "debit_usd": 14690.52,
+          "credit_usd": 0.0,
+          "memo": "Monthly scheduled term loan principal amortization (2026-Q4)",
+          "citation": "[debt:term_principal]"
+        },
+        {
+          "account_code": "2160",
+          "account_name": "RBF Advance Payable \u2014 Principal Reduction",
+          "account_type": "LIABILITY",
+          "debit_cents": 2336283,
+          "credit_cents": 0,
+          "debit_usd": 23362.83,
+          "credit_usd": 0.0,
+          "memo": "Monthly revenue-based advance principal remittance reduction (2026-Q4)",
+          "citation": "[debt:rbf_principal]"
+        },
+        {
+          "account_code": "2170",
+          "account_name": "ASC 842 Equipment Lease Liability \u2014 Principal Reduction",
+          "account_type": "LIABILITY",
+          "debit_cents": 471847,
+          "credit_cents": 0,
+          "debit_usd": 4718.47,
+          "credit_usd": 0.0,
+          "memo": "Monthly ASC 842 equipment lease liability principal reduction (2026-Q4)",
+          "citation": "[debt:lease_principal]"
+        },
+        {
+          "account_code": "1000",
+          "account_name": "Cash & Cash Equivalents",
+          "account_type": "ASSET",
+          "debit_cents": 0,
+          "credit_cents": 5280483,
+          "debit_usd": 0.0,
+          "credit_usd": 52804.83,
+          "memo": "Total monthly cash debt service disbursement (principal + interest + fees, 2026-Q4)",
+          "citation": "[debt:cash_disbursement]"
+        }
+      ],
+      "total_debits_cents": 5280483,
+      "total_credits_cents": 5280483,
+      "total_debits_usd": 52804.83,
+      "total_credits_usd": 52804.83,
+      "alerts": [
+        {
+          "code": "COVENANT_BREACH",
+          "severity": "CRITICAL",
+          "facility_id": null,
+          "covenant_code": "DSCR",
+          "title": "DSCR Bank Covenant Breach",
+          "message": "Debt Service Coverage Ratio (DSCR) breached credit agreement threshold: actual 0.99x vs required >= 1.25x (headroom -0.26x). Notify lender or prepare cure plan."
+        },
+        {
+          "code": "COVENANT_BREACH",
+          "severity": "CRITICAL",
+          "facility_id": null,
+          "covenant_code": "FCCR",
+          "title": "FCCR Bank Covenant Breach",
+          "message": "Fixed Charge Coverage Ratio (FCCR) breached credit agreement threshold: actual 0.83x vs required >= 1.15x (headroom -0.32x). Notify lender or prepare cure plan."
+        },
+        {
+          "code": "HIGH_EFFECTIVE_APR_RBF",
+          "severity": "HIGH",
+          "facility_id": "RBF-01",
+          "covenant_code": null,
+          "title": "RBF-01 High Effective RBF APR (40.62%)",
+          "message": "Shopify Capital Revenue-Based Advance carries a 1.13x factor rate ($19,500.00 fee over 7 months), which equates to 40.62% nominal APR (49.10% compounded EAR). Consider refinancing into lower-cost bank debt."
+        },
+        {
+          "code": "FLOATING_RATE_EXPOSURE",
+          "severity": "MEDIUM",
+          "facility_id": null,
+          "covenant_code": null,
+          "title": "Floating-Rate SOFR Exposure (26.27% of Debt)",
+          "message": "$310,000.00 (26.27% of total debt) carries floating SOFR pricing; a +300 bps SOFR shock adds +$9,300.00/yr in interest expense."
+        }
+      ],
+      "amortization_conservation_verified": true,
+      "debt_service_conservation_verified": true,
+      "journal_balanced": true,
+      "merkle_leaf_count": 16,
+      "debt_merkle_root": "4acea8676a3bd99afeda44c27bafbc8b364c1b4dd804d7ac17b3ba72ed3a1a05",
+      "deterministic": true,
+      "offline": true,
+      "free": true,
+      "rendered_markdown": "## Omni-One Debt Schedule, Credit Facilities & Bank Covenants: our shop\n\n> **our shop (2026-Q4, SOFR +0 bps) [COVENANT_BREACH]: Total Debt $1,180,000.00 across 4 facilities (Wtd APR 12.28%) | NTM Debt Service $486,357.88 | DSCR 0.99x | FCCR 0.83x | Leverage 2.46x | EBITDA Cushion -$127,947.35**\n\n- **Status**: `COVENANT_BREACH` | **Period**: `2026-Q4` | **SOFR Shock**: `+0 bps` | **Facilities**: `4` | **Schema**: `debt-1.0`\n- **Debt Portfolio**: Total Debt **`$1,180,000.00`** | Weighted Avg APR **`12.28%`** | NTM Debt Service **`$486,357.88`** (Principal `$391,523.80` + Interest `$74,384.08` + Fees `$20,450.00`)\n- **Coverage & Liquidity**: DSCR **`0.99x`** | FCCR **`0.83x`** | Leverage **`2.46x`** | Current Ratio **`1.45x`** | Cash **`$245,000.00`** | Revolver Availability **`$110,000.00`**\n- **EBITDA & Cushion**: LTM EBITDA **`$480,000.00`** | Binding Covenant EBITDA Cushion **`-$127,947.35`** (`DSCR`)\n- **3-Way Exact-Cent Proofs**: Amortization PASS (`0c`) | Debt Service PASS (`0c`) | CPA Journal PASS (`0c`)\n- **RFC-6962 Debt Merkle Root**: `4acea8676a3bd99afeda44c27bafbc8b364c1b4dd804d7ac17b3ba72ed3a1a05`\n\n### 1. Credit Facilities & Effective Cost of Capital (`4`)\n\n| ID | Facility | Type | Rate | Opening Principal | Effective APR | Payoff / Term | Month-1 Payment | NTM Debt Service | Availability |\n| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n| `TERM-01` | SBA 7(a) Senior Term Loan | `TERM_LOAN` | FIXED (`8.50%`) | **$600,000.00** | **8.50%** | 36 mo | $18,940.52 | $227,286.24 | - |\n| `REV-01` | Working Capital Credit Line | `REVOLVER` | FLOATING (`8.00%`) | **$310,000.00** | **8.31%** | Revolving | $2,145.84 | $25,750.00 | $110,000.00 |\n| `RBF-01` | Shopify Capital Revenue-Based Advance | `RBF` | 1.13x Factor | **$150,000.00** | **40.62%** | 7 mo | $26,400.00 | $169,500.00 | - |\n| `LEASE-01` | Warehouse Automation ASC 842 Lease | `EQUIPMENT_LEASE` | FIXED (`6.00%`) | **$120,000.00** | **6.00%** | 24 mo | $5,318.47 | $63,821.64 | - |\n\n### 2. Bank Covenant Compliance Scorecard (`5`)\n\n| Code | Covenant | Requirement | Actual | Headroom | Status |\n| --- | --- | ---: | ---: | ---: | --- |\n| `DSCR` | Debt Service Coverage Ratio (DSCR) | >= 1.25x | **0.99x** | -0.26x | `BREACH` |\n| `FCCR` | Fixed Charge Coverage Ratio (FCCR) | >= 1.15x | **0.83x** | -0.32x | `BREACH` |\n| `LEVERAGE_RATIO` | Total Debt / EBITDA Leverage | <= 3.50x | **2.46x** | +1.04x | `PASS` |\n| `MIN_LIQUIDITY` | Minimum Unrestricted Cash Liquidity | >= $200,000.00 | **$245,000.00** | +$45,000.00 | `PASS` |\n| `CURRENT_RATIO` | Current Ratio (Current Assets / Current Liabilities) | >= 1.20x | **1.45x** | +0.25x | `PASS` |\n\n### 3. SOFR Interest-Rate Stress Test Ladder\n\n| Scenario | Effective SOFR | Annual Interest | Interest Delta | NTM Debt Service | DSCR | FCCR | EBITDA Cushion | Status | Flips to Breach |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |\n| **Base (+0 bps) (Active)** | 4.75% | $74,384.08 | +$0.00 | $486,357.88 | 0.99x | 0.83x | -$127,947.35 | `COVENANT_BREACH` | `NO` |\n| +100 bps | 5.75% | $77,484.08 | +$3,100.00 | $489,457.88 | 0.98x | 0.83x | -$131,822.35 | `COVENANT_BREACH` | `NO` |\n| +200 bps | 6.75% | $80,584.08 | +$6,200.00 | $492,557.88 | 0.97x | 0.82x | -$135,697.35 | `COVENANT_BREACH` | `NO` |\n| +300 bps | 7.75% | $83,684.08 | +$9,300.00 | $495,657.88 | 0.97x | 0.82x | -$139,572.35 | `COVENANT_BREACH` | `NO` |\n\n### 4. Facility Amortization & Payoff Conservation Tie-Out\n\n| Facility ID | Periods | Opening Principal | Total Scheduled Payments | Total Interest | Total Fees | Ending Balance | Conservation |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n| `TERM-01` | 36 | $600,000.00 | $681,858.82 | $81,858.82 | $0.00 | $0.00 | VERIFIED (`0c`) |\n| `REV-01` | 12 | $310,000.00 | $25,750.00 | $24,800.00 | $950.00 | $310,000.00 | VERIFIED (`0c`) |\n| `RBF-01` | 7 | $150,000.00 | $169,500.00 | $0.00 | $19,500.00 | $0.00 | VERIFIED (`0c`) |\n| `LEASE-01` | 24 | $120,000.00 | $127,643.39 | $7,643.39 | $0.00 | $0.00 | VERIFIED (`0c`) |\n\n### 5. Balanced Monthly Debt Service & Accrual CPA Journal\n\n| Account | Account Name | Type | Debit | Credit | Memo |\n| --- | --- | --- | ---: | ---: | --- |\n| `7100` | Interest Expense \u2014 Term, Revolver & Lease | `EXPENSE` | $6,916.67 |  | Monthly contractual interest accrued & paid across debt & lease facilities (2026-Q4) |\n| `7110` | RBF Factor Fee & Credit Commitment Fee Expense | `EXPENSE` | $3,116.34 |  | Monthly RBF factor fee amortization & revolver undrawn commitment fee (2026-Q4) |\n| `2150` | Term Loan Payable \u2014 Principal Reduction | `LIABILITY` | $14,690.52 |  | Monthly scheduled term loan principal amortization (2026-Q4) |\n| `2160` | RBF Advance Payable \u2014 Principal Reduction | `LIABILITY` | $23,362.83 |  | Monthly revenue-based advance principal remittance reduction (2026-Q4) |\n| `2170` | ASC 842 Equipment Lease Liability \u2014 Principal Reduction | `LIABILITY` | $4,718.47 |  | Monthly ASC 842 equipment lease liability principal reduction (2026-Q4) |\n| `1000` | Cash & Cash Equivalents | `ASSET` |  | $52,804.83 | Total monthly cash debt service disbursement (principal + interest + fees, 2026-Q4) |\n| **TOTAL** | **Balanced Double-Entry Tie-Out (`0c` drift)** | | **$52,804.83** | **$52,804.83** | |\n\n### 6. Credit & Covenant Risk Alerts (`4`)\n\n| Severity | Code | Scope | Title | Detail |\n| --- | --- | --- | --- | --- |\n| `CRITICAL` | `COVENANT_BREACH` | `DSCR` | **DSCR Bank Covenant Breach** | Debt Service Coverage Ratio (DSCR) breached credit agreement threshold: actual 0.99x vs required >= 1.25x (headroom -0.26x). Notify lender or prepare cure plan. |\n| `CRITICAL` | `COVENANT_BREACH` | `FCCR` | **FCCR Bank Covenant Breach** | Fixed Charge Coverage Ratio (FCCR) breached credit agreement threshold: actual 0.83x vs required >= 1.15x (headroom -0.32x). Notify lender or prepare cure plan. |\n| `HIGH` | `HIGH_EFFECTIVE_APR_RBF` | `RBF-01` | **RBF-01 High Effective RBF APR (40.62%)** | Shopify Capital Revenue-Based Advance carries a 1.13x factor rate ($19,500.00 fee over 7 months), which equates to 40.62% nominal APR (49.10% compounded EAR). Consider refinancing into lower-cost bank debt. |\n| `MEDIUM` | `FLOATING_RATE_EXPOSURE` | `PORTFOLIO` | **Floating-Rate SOFR Exposure (26.27% of Debt)** | $310,000.00 (26.27% of total debt) carries floating SOFR pricing; a +300 bps SOFR shock adds +$9,300.00/yr in interest expense. |\n"
+    }
+  );
+}
+
+function goldenRevRecPayload() {
+  return (
+    {
+      "schema_version": "revrec-1.0",
+      "shop_name": "our shop",
+      "report_period": "2026-12",
+      "horizon_start": "2026-10",
+      "horizon_end": "2028-10",
+      "horizon_months": 25,
+      "generated_at": "2026-12-07T22:42:03.828783+00:00",
+      "status": "AUDIT_READY",
+      "summary": "our shop ASC 606 RevRec (2026-12) [AUDIT_READY]: 4 contract(s) ($112,000.00 net TCV) | Period Billings $18,500.00 (-$500.00 CM) | Recognized $12,100.00 | Ending Deferred $80,400.00 (ST $60,400.00 / LT $20,000.00) | Book-to-Bill 1.49x",
+      "summary_text": "our shop ASC 606 RevRec (2026-12) [AUDIT_READY]: 4 contract(s) ($112,000.00 net TCV) | Period Billings $18,500.00 (-$500.00 CM) | Recognized $12,100.00 | Ending Deferred $80,400.00 (ST $60,400.00 / LT $20,000.00) | Book-to-Bill 1.49x. Cumulative recognized through 2026-12: $31,600.00 (incl. $600.00 gift card breakage); remaining backlog (RPO): $80,400.00; CPA journal balanced at DR $31,100.00 == CR $31,100.00; 4 CPA alert(s) raised.",
+      "period_summary": {
+        "report_period": "2026-12",
+        "horizon_start": "2026-10",
+        "horizon_end": "2028-10",
+        "horizon_months": 25,
+        "contract_count": 4,
+        "obligation_count": 6,
+        "beginning_deferred_cents": 7450000,
+        "beginning_deferred_usd": 74500.0,
+        "period_billings_cents": 1850000,
+        "period_billings_usd": 18500.0,
+        "period_credit_memos_cents": 50000,
+        "period_credit_memos_usd": 500.0,
+        "period_net_billings_cents": 1800000,
+        "period_net_billings_usd": 18000.0,
+        "period_recognized_cents": 1210000,
+        "period_recognized_usd": 12100.0,
+        "period_breakage_recognized_cents": 40000,
+        "period_breakage_recognized_usd": 400.0,
+        "ending_deferred_cents": 8040000,
+        "ending_deferred_usd": 80400.0,
+        "short_term_deferred_cents": 6040000,
+        "short_term_deferred_usd": 60400.0,
+        "long_term_deferred_cents": 2000000,
+        "long_term_deferred_usd": 20000.0,
+        "short_term_deferred_pct": 75.12,
+        "long_term_deferred_pct": 24.88,
+        "total_gross_contract_value_cents": 11250000,
+        "total_gross_contract_value_usd": 112500.0,
+        "total_credit_memos_cents": 50000,
+        "total_credit_memos_usd": 500.0,
+        "total_contract_value_cents": 11200000,
+        "total_contract_value_usd": 112000.0,
+        "total_ssp_cents": 11600000,
+        "total_ssp_usd": 116000.0,
+        "total_bundle_discount_cents": 400000,
+        "total_bundle_discount_usd": 4000.0,
+        "cumulative_recognized_cents": 3160000,
+        "cumulative_recognized_usd": 31600.0,
+        "cumulative_breakage_recognized_cents": 60000,
+        "cumulative_breakage_recognized_usd": 600.0,
+        "remaining_backlog_cents": 8040000,
+        "remaining_backlog_usd": 80400.0,
+        "book_to_bill_ratio": 1.49
+      },
+      "contracts": [
+        {
+          "contract_id": "CTR-001",
+          "customer_name": "Northstar Retail Group",
+          "description": "Enterprise Multi-Element POS Hardware, Onboarding & 12-Month Cloud SaaS Bundle",
+          "billing_period": "2026-10",
+          "gross_contract_value_cents": 3600000,
+          "gross_contract_value_usd": 36000.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "credit_memos": [],
+          "net_transaction_price_cents": 3600000,
+          "net_transaction_price_usd": 36000.0,
+          "total_ssp_cents": 4000000,
+          "total_ssp_usd": 40000.0,
+          "bundle_discount_cents": 400000,
+          "bundle_discount_usd": 4000.0,
+          "bundle_discount_pct": 10.0,
+          "ssp_conservation_verified": true,
+          "recognition_conservation_verified": true,
+          "period_recognized_cents": 210000,
+          "period_recognized_usd": 2100.0,
+          "cumulative_recognized_cents": 1710000,
+          "cumulative_recognized_usd": 17100.0,
+          "ending_deferred_cents": 1890000,
+          "ending_deferred_usd": 18900.0,
+          "short_term_deferred_cents": 1890000,
+          "short_term_deferred_usd": 18900.0,
+          "long_term_deferred_cents": 0,
+          "long_term_deferred_usd": 0.0,
+          "remaining_backlog_cents": 1890000,
+          "remaining_backlog_usd": 18900.0,
+          "obligations": [
+            {
+              "obligation_id": "POB-1A",
+              "name": "POS Hardware Kit",
+              "recognition_method": "POINT_IN_TIME",
+              "ssp_cents": 800000,
+              "ssp_usd": 8000.0,
+              "ssp_share_bps": 2000,
+              "ssp_share_pct": 20.0,
+              "allocated_price_cents": 720000,
+              "allocated_price_usd": 7200.0,
+              "discount_allocated_cents": 80000,
+              "discount_allocated_usd": 800.0,
+              "start_period": "2026-10",
+              "end_period": "2026-10",
+              "term_months": 1,
+              "delivered": true,
+              "milestone_completed": null,
+              "breakage_rate_pct": null,
+              "breakage_cap_triggered": false,
+              "period_recognized_cents": 0,
+              "period_recognized_usd": 0.0,
+              "period_breakage_recognized_cents": 0,
+              "period_breakage_recognized_usd": 0.0,
+              "cumulative_recognized_cents": 720000,
+              "cumulative_recognized_usd": 7200.0,
+              "cumulative_redemptions_recognized_cents": 0,
+              "cumulative_redemptions_recognized_usd": 0.0,
+              "cumulative_breakage_recognized_cents": 0,
+              "cumulative_breakage_recognized_usd": 0.0,
+              "total_scheduled_recognized_cents": 720000,
+              "total_scheduled_recognized_usd": 7200.0,
+              "total_redemptions_recognized_cents": 0,
+              "total_redemptions_recognized_usd": 0.0,
+              "total_breakage_recognized_cents": 0,
+              "total_breakage_recognized_usd": 0.0,
+              "remaining_deferred_cents": 0,
+              "remaining_deferred_usd": 0.0,
+              "report_period_remaining_cents": 0,
+              "report_period_remaining_usd": 0.0,
+              "short_term_deferred_cents": 0,
+              "short_term_deferred_usd": 0.0,
+              "long_term_deferred_cents": 0,
+              "long_term_deferred_usd": 0.0,
+              "conservation_verified": true,
+              "schedule": [
+                {
+                  "period": "2026-10",
+                  "recognized_cents": 720000,
+                  "recognized_usd": 7200.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                }
+              ]
+            },
+            {
+              "obligation_id": "POB-1B",
+              "name": "Onboarding & Migration",
+              "recognition_method": "MILESTONE",
+              "ssp_cents": 400000,
+              "ssp_usd": 4000.0,
+              "ssp_share_bps": 1000,
+              "ssp_share_pct": 10.0,
+              "allocated_price_cents": 360000,
+              "allocated_price_usd": 3600.0,
+              "discount_allocated_cents": 40000,
+              "discount_allocated_usd": 400.0,
+              "start_period": "2026-11",
+              "end_period": "2026-11",
+              "term_months": 1,
+              "delivered": null,
+              "milestone_completed": true,
+              "breakage_rate_pct": null,
+              "breakage_cap_triggered": false,
+              "period_recognized_cents": 0,
+              "period_recognized_usd": 0.0,
+              "period_breakage_recognized_cents": 0,
+              "period_breakage_recognized_usd": 0.0,
+              "cumulative_recognized_cents": 360000,
+              "cumulative_recognized_usd": 3600.0,
+              "cumulative_redemptions_recognized_cents": 0,
+              "cumulative_redemptions_recognized_usd": 0.0,
+              "cumulative_breakage_recognized_cents": 0,
+              "cumulative_breakage_recognized_usd": 0.0,
+              "total_scheduled_recognized_cents": 360000,
+              "total_scheduled_recognized_usd": 3600.0,
+              "total_redemptions_recognized_cents": 0,
+              "total_redemptions_recognized_usd": 0.0,
+              "total_breakage_recognized_cents": 0,
+              "total_breakage_recognized_usd": 0.0,
+              "remaining_deferred_cents": 0,
+              "remaining_deferred_usd": 0.0,
+              "report_period_remaining_cents": 0,
+              "report_period_remaining_usd": 0.0,
+              "short_term_deferred_cents": 0,
+              "short_term_deferred_usd": 0.0,
+              "long_term_deferred_cents": 0,
+              "long_term_deferred_usd": 0.0,
+              "conservation_verified": true,
+              "schedule": [
+                {
+                  "period": "2026-11",
+                  "recognized_cents": 360000,
+                  "recognized_usd": 3600.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                }
+              ]
+            },
+            {
+              "obligation_id": "POB-1C",
+              "name": "12-Month Cloud Commerce SaaS",
+              "recognition_method": "RATABLE_MONTHLY",
+              "ssp_cents": 2800000,
+              "ssp_usd": 28000.0,
+              "ssp_share_bps": 7000,
+              "ssp_share_pct": 70.0,
+              "allocated_price_cents": 2520000,
+              "allocated_price_usd": 25200.0,
+              "discount_allocated_cents": 280000,
+              "discount_allocated_usd": 2800.0,
+              "start_period": "2026-10",
+              "end_period": "2027-09",
+              "term_months": 12,
+              "delivered": null,
+              "milestone_completed": null,
+              "breakage_rate_pct": null,
+              "breakage_cap_triggered": false,
+              "period_recognized_cents": 210000,
+              "period_recognized_usd": 2100.0,
+              "period_breakage_recognized_cents": 0,
+              "period_breakage_recognized_usd": 0.0,
+              "cumulative_recognized_cents": 630000,
+              "cumulative_recognized_usd": 6300.0,
+              "cumulative_redemptions_recognized_cents": 0,
+              "cumulative_redemptions_recognized_usd": 0.0,
+              "cumulative_breakage_recognized_cents": 0,
+              "cumulative_breakage_recognized_usd": 0.0,
+              "total_scheduled_recognized_cents": 2520000,
+              "total_scheduled_recognized_usd": 25200.0,
+              "total_redemptions_recognized_cents": 0,
+              "total_redemptions_recognized_usd": 0.0,
+              "total_breakage_recognized_cents": 0,
+              "total_breakage_recognized_usd": 0.0,
+              "remaining_deferred_cents": 0,
+              "remaining_deferred_usd": 0.0,
+              "report_period_remaining_cents": 1890000,
+              "report_period_remaining_usd": 18900.0,
+              "short_term_deferred_cents": 1890000,
+              "short_term_deferred_usd": 18900.0,
+              "long_term_deferred_cents": 0,
+              "long_term_deferred_usd": 0.0,
+              "conservation_verified": true,
+              "schedule": [
+                {
+                  "period": "2026-10",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2026-11",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2026-12",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-01",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-02",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-03",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-04",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-05",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-06",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-07",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-08",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-09",
+                  "recognized_cents": 210000,
+                  "recognized_usd": 2100.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "contract_id": "CTR-002",
+          "customer_name": "Meridian Commerce Corp",
+          "description": "24-Month Multi-Year Prepaid Enterprise Commerce Subscription",
+          "billing_period": "2026-11",
+          "gross_contract_value_cents": 4800000,
+          "gross_contract_value_usd": 48000.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "credit_memos": [],
+          "net_transaction_price_cents": 4800000,
+          "net_transaction_price_usd": 48000.0,
+          "total_ssp_cents": 4800000,
+          "total_ssp_usd": 48000.0,
+          "bundle_discount_cents": 0,
+          "bundle_discount_usd": 0.0,
+          "bundle_discount_pct": 0.0,
+          "ssp_conservation_verified": true,
+          "recognition_conservation_verified": true,
+          "period_recognized_cents": 200000,
+          "period_recognized_usd": 2000.0,
+          "cumulative_recognized_cents": 400000,
+          "cumulative_recognized_usd": 4000.0,
+          "ending_deferred_cents": 4400000,
+          "ending_deferred_usd": 44000.0,
+          "short_term_deferred_cents": 2400000,
+          "short_term_deferred_usd": 24000.0,
+          "long_term_deferred_cents": 2000000,
+          "long_term_deferred_usd": 20000.0,
+          "remaining_backlog_cents": 4400000,
+          "remaining_backlog_usd": 44000.0,
+          "obligations": [
+            {
+              "obligation_id": "POB-2A",
+              "name": "24-Month Prepaid Commerce SaaS",
+              "recognition_method": "RATABLE_MONTHLY",
+              "ssp_cents": 4800000,
+              "ssp_usd": 48000.0,
+              "ssp_share_bps": 10000,
+              "ssp_share_pct": 100.0,
+              "allocated_price_cents": 4800000,
+              "allocated_price_usd": 48000.0,
+              "discount_allocated_cents": 0,
+              "discount_allocated_usd": 0.0,
+              "start_period": "2026-11",
+              "end_period": "2028-10",
+              "term_months": 24,
+              "delivered": null,
+              "milestone_completed": null,
+              "breakage_rate_pct": null,
+              "breakage_cap_triggered": false,
+              "period_recognized_cents": 200000,
+              "period_recognized_usd": 2000.0,
+              "period_breakage_recognized_cents": 0,
+              "period_breakage_recognized_usd": 0.0,
+              "cumulative_recognized_cents": 400000,
+              "cumulative_recognized_usd": 4000.0,
+              "cumulative_redemptions_recognized_cents": 0,
+              "cumulative_redemptions_recognized_usd": 0.0,
+              "cumulative_breakage_recognized_cents": 0,
+              "cumulative_breakage_recognized_usd": 0.0,
+              "total_scheduled_recognized_cents": 4800000,
+              "total_scheduled_recognized_usd": 48000.0,
+              "total_redemptions_recognized_cents": 0,
+              "total_redemptions_recognized_usd": 0.0,
+              "total_breakage_recognized_cents": 0,
+              "total_breakage_recognized_usd": 0.0,
+              "remaining_deferred_cents": 0,
+              "remaining_deferred_usd": 0.0,
+              "report_period_remaining_cents": 4400000,
+              "report_period_remaining_usd": 44000.0,
+              "short_term_deferred_cents": 2400000,
+              "short_term_deferred_usd": 24000.0,
+              "long_term_deferred_cents": 2000000,
+              "long_term_deferred_usd": 20000.0,
+              "conservation_verified": true,
+              "schedule": [
+                {
+                  "period": "2026-11",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2026-12",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-01",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-02",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-03",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-04",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-05",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-06",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-07",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-08",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-09",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-10",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-11",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-12",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-01",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-02",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-03",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-04",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-05",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-06",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-07",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-08",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-09",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2028-10",
+                  "recognized_cents": 200000,
+                  "recognized_usd": 2000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "contract_id": "CTR-003",
+          "customer_name": "Artisan Roasters Subscription Batch",
+          "description": "6-Month Prepaid Subscription Box Batch with Q4 Partial Cancellation Credit Memo",
+          "billing_period": "2026-12",
+          "gross_contract_value_cents": 1850000,
+          "gross_contract_value_usd": 18500.0,
+          "credit_memos_cents": 50000,
+          "credit_memos_usd": 500.0,
+          "credit_memos": [
+            {
+              "memo_id": "CM-001",
+              "period": "2026-12",
+              "amount_cents": 50000,
+              "amount_usd": 500.0,
+              "reason": "Partial batch cancellation refund prior to fulfillment"
+            }
+          ],
+          "net_transaction_price_cents": 1800000,
+          "net_transaction_price_usd": 18000.0,
+          "total_ssp_cents": 1800000,
+          "total_ssp_usd": 18000.0,
+          "bundle_discount_cents": 0,
+          "bundle_discount_usd": 0.0,
+          "bundle_discount_pct": 0.0,
+          "ssp_conservation_verified": true,
+          "recognition_conservation_verified": true,
+          "period_recognized_cents": 300000,
+          "period_recognized_usd": 3000.0,
+          "cumulative_recognized_cents": 300000,
+          "cumulative_recognized_usd": 3000.0,
+          "ending_deferred_cents": 1500000,
+          "ending_deferred_usd": 15000.0,
+          "short_term_deferred_cents": 1500000,
+          "short_term_deferred_usd": 15000.0,
+          "long_term_deferred_cents": 0,
+          "long_term_deferred_usd": 0.0,
+          "remaining_backlog_cents": 1500000,
+          "remaining_backlog_usd": 15000.0,
+          "obligations": [
+            {
+              "obligation_id": "POB-3A",
+              "name": "6-Month Prepaid Subscription Box Fulfillment",
+              "recognition_method": "RATABLE_MONTHLY",
+              "ssp_cents": 1800000,
+              "ssp_usd": 18000.0,
+              "ssp_share_bps": 10000,
+              "ssp_share_pct": 100.0,
+              "allocated_price_cents": 1800000,
+              "allocated_price_usd": 18000.0,
+              "discount_allocated_cents": 0,
+              "discount_allocated_usd": 0.0,
+              "start_period": "2026-12",
+              "end_period": "2027-05",
+              "term_months": 6,
+              "delivered": null,
+              "milestone_completed": null,
+              "breakage_rate_pct": null,
+              "breakage_cap_triggered": false,
+              "period_recognized_cents": 300000,
+              "period_recognized_usd": 3000.0,
+              "period_breakage_recognized_cents": 0,
+              "period_breakage_recognized_usd": 0.0,
+              "cumulative_recognized_cents": 300000,
+              "cumulative_recognized_usd": 3000.0,
+              "cumulative_redemptions_recognized_cents": 0,
+              "cumulative_redemptions_recognized_usd": 0.0,
+              "cumulative_breakage_recognized_cents": 0,
+              "cumulative_breakage_recognized_usd": 0.0,
+              "total_scheduled_recognized_cents": 1800000,
+              "total_scheduled_recognized_usd": 18000.0,
+              "total_redemptions_recognized_cents": 0,
+              "total_redemptions_recognized_usd": 0.0,
+              "total_breakage_recognized_cents": 0,
+              "total_breakage_recognized_usd": 0.0,
+              "remaining_deferred_cents": 0,
+              "remaining_deferred_usd": 0.0,
+              "report_period_remaining_cents": 1500000,
+              "report_period_remaining_usd": 15000.0,
+              "short_term_deferred_cents": 1500000,
+              "short_term_deferred_usd": 15000.0,
+              "long_term_deferred_cents": 0,
+              "long_term_deferred_usd": 0.0,
+              "conservation_verified": true,
+              "schedule": [
+                {
+                  "period": "2026-12",
+                  "recognized_cents": 300000,
+                  "recognized_usd": 3000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-01",
+                  "recognized_cents": 300000,
+                  "recognized_usd": 3000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-02",
+                  "recognized_cents": 300000,
+                  "recognized_usd": 3000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-03",
+                  "recognized_cents": 300000,
+                  "recognized_usd": 3000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-04",
+                  "recognized_cents": 300000,
+                  "recognized_usd": 3000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                },
+                {
+                  "period": "2027-05",
+                  "recognized_cents": 300000,
+                  "recognized_usd": 3000.0,
+                  "redemption_cents": 0,
+                  "breakage_cents": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "contract_id": "CTR-004",
+          "customer_name": "Holiday Gift Card Program (Q4 Cohort)",
+          "description": "Holiday Gift Cards Sold with 8.0% Historical ASC 606 Proportional Breakage",
+          "billing_period": "2026-11",
+          "gross_contract_value_cents": 1000000,
+          "gross_contract_value_usd": 10000.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "credit_memos": [],
+          "net_transaction_price_cents": 1000000,
+          "net_transaction_price_usd": 10000.0,
+          "total_ssp_cents": 1000000,
+          "total_ssp_usd": 10000.0,
+          "bundle_discount_cents": 0,
+          "bundle_discount_usd": 0.0,
+          "bundle_discount_pct": 0.0,
+          "ssp_conservation_verified": true,
+          "recognition_conservation_verified": true,
+          "period_recognized_cents": 500000,
+          "period_recognized_usd": 5000.0,
+          "cumulative_recognized_cents": 750000,
+          "cumulative_recognized_usd": 7500.0,
+          "ending_deferred_cents": 250000,
+          "ending_deferred_usd": 2500.0,
+          "short_term_deferred_cents": 250000,
+          "short_term_deferred_usd": 2500.0,
+          "long_term_deferred_cents": 0,
+          "long_term_deferred_usd": 0.0,
+          "remaining_backlog_cents": 250000,
+          "remaining_backlog_usd": 2500.0,
+          "obligations": [
+            {
+              "obligation_id": "POB-4A",
+              "name": "Holiday Gift Card Liability & Breakage Pool",
+              "recognition_method": "GIFT_CARD_BREAKAGE",
+              "ssp_cents": 1000000,
+              "ssp_usd": 10000.0,
+              "ssp_share_bps": 10000,
+              "ssp_share_pct": 100.0,
+              "allocated_price_cents": 1000000,
+              "allocated_price_usd": 10000.0,
+              "discount_allocated_cents": 0,
+              "discount_allocated_usd": 0.0,
+              "start_period": "2026-11",
+              "end_period": "2026-12",
+              "term_months": null,
+              "delivered": null,
+              "milestone_completed": null,
+              "breakage_rate_pct": 8.0,
+              "breakage_cap_triggered": false,
+              "period_recognized_cents": 500000,
+              "period_recognized_usd": 5000.0,
+              "period_breakage_recognized_cents": 40000,
+              "period_breakage_recognized_usd": 400.0,
+              "cumulative_recognized_cents": 750000,
+              "cumulative_recognized_usd": 7500.0,
+              "cumulative_redemptions_recognized_cents": 690000,
+              "cumulative_redemptions_recognized_usd": 6900.0,
+              "cumulative_breakage_recognized_cents": 60000,
+              "cumulative_breakage_recognized_usd": 600.0,
+              "total_scheduled_recognized_cents": 750000,
+              "total_scheduled_recognized_usd": 7500.0,
+              "total_redemptions_recognized_cents": 690000,
+              "total_redemptions_recognized_usd": 6900.0,
+              "total_breakage_recognized_cents": 60000,
+              "total_breakage_recognized_usd": 600.0,
+              "remaining_deferred_cents": 250000,
+              "remaining_deferred_usd": 2500.0,
+              "report_period_remaining_cents": 250000,
+              "report_period_remaining_usd": 2500.0,
+              "short_term_deferred_cents": 250000,
+              "short_term_deferred_usd": 2500.0,
+              "long_term_deferred_cents": 0,
+              "long_term_deferred_usd": 0.0,
+              "conservation_verified": true,
+              "schedule": [
+                {
+                  "period": "2026-11",
+                  "recognized_cents": 250000,
+                  "recognized_usd": 2500.0,
+                  "redemption_cents": 230000,
+                  "breakage_cents": 20000
+                },
+                {
+                  "period": "2026-12",
+                  "recognized_cents": 500000,
+                  "recognized_usd": 5000.0,
+                  "redemption_cents": 460000,
+                  "breakage_cents": 40000
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "monthly_rollforward": [
+        {
+          "period": "2026-10",
+          "is_report_period": false,
+          "beginning_deferred_cents": 0,
+          "beginning_deferred_usd": 0.0,
+          "billings_cents": 3600000,
+          "billings_usd": 36000.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 3600000,
+          "net_billings_usd": 36000.0,
+          "recognized_cents": 930000,
+          "recognized_usd": 9300.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 2670000,
+          "ending_deferred_usd": 26700.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2026-11",
+          "is_report_period": false,
+          "beginning_deferred_cents": 2670000,
+          "beginning_deferred_usd": 26700.0,
+          "billings_cents": 5800000,
+          "billings_usd": 58000.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 5800000,
+          "net_billings_usd": 58000.0,
+          "recognized_cents": 1020000,
+          "recognized_usd": 10200.0,
+          "breakage_recognized_cents": 20000,
+          "breakage_recognized_usd": 200.0,
+          "ending_deferred_cents": 7450000,
+          "ending_deferred_usd": 74500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2026-12",
+          "is_report_period": true,
+          "beginning_deferred_cents": 7450000,
+          "beginning_deferred_usd": 74500.0,
+          "billings_cents": 1850000,
+          "billings_usd": 18500.0,
+          "credit_memos_cents": 50000,
+          "credit_memos_usd": 500.0,
+          "net_billings_cents": 1800000,
+          "net_billings_usd": 18000.0,
+          "recognized_cents": 1210000,
+          "recognized_usd": 12100.0,
+          "breakage_recognized_cents": 40000,
+          "breakage_recognized_usd": 400.0,
+          "ending_deferred_cents": 8040000,
+          "ending_deferred_usd": 80400.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-01",
+          "is_report_period": false,
+          "beginning_deferred_cents": 8040000,
+          "beginning_deferred_usd": 80400.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 710000,
+          "recognized_usd": 7100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 7330000,
+          "ending_deferred_usd": 73300.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-02",
+          "is_report_period": false,
+          "beginning_deferred_cents": 7330000,
+          "beginning_deferred_usd": 73300.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 710000,
+          "recognized_usd": 7100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 6620000,
+          "ending_deferred_usd": 66200.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-03",
+          "is_report_period": false,
+          "beginning_deferred_cents": 6620000,
+          "beginning_deferred_usd": 66200.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 710000,
+          "recognized_usd": 7100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 5910000,
+          "ending_deferred_usd": 59100.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-04",
+          "is_report_period": false,
+          "beginning_deferred_cents": 5910000,
+          "beginning_deferred_usd": 59100.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 710000,
+          "recognized_usd": 7100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 5200000,
+          "ending_deferred_usd": 52000.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-05",
+          "is_report_period": false,
+          "beginning_deferred_cents": 5200000,
+          "beginning_deferred_usd": 52000.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 710000,
+          "recognized_usd": 7100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 4490000,
+          "ending_deferred_usd": 44900.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-06",
+          "is_report_period": false,
+          "beginning_deferred_cents": 4490000,
+          "beginning_deferred_usd": 44900.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 410000,
+          "recognized_usd": 4100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 4080000,
+          "ending_deferred_usd": 40800.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-07",
+          "is_report_period": false,
+          "beginning_deferred_cents": 4080000,
+          "beginning_deferred_usd": 40800.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 410000,
+          "recognized_usd": 4100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 3670000,
+          "ending_deferred_usd": 36700.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-08",
+          "is_report_period": false,
+          "beginning_deferred_cents": 3670000,
+          "beginning_deferred_usd": 36700.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 410000,
+          "recognized_usd": 4100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 3260000,
+          "ending_deferred_usd": 32600.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-09",
+          "is_report_period": false,
+          "beginning_deferred_cents": 3260000,
+          "beginning_deferred_usd": 32600.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 410000,
+          "recognized_usd": 4100.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 2850000,
+          "ending_deferred_usd": 28500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-10",
+          "is_report_period": false,
+          "beginning_deferred_cents": 2850000,
+          "beginning_deferred_usd": 28500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 2650000,
+          "ending_deferred_usd": 26500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-11",
+          "is_report_period": false,
+          "beginning_deferred_cents": 2650000,
+          "beginning_deferred_usd": 26500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 2450000,
+          "ending_deferred_usd": 24500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2027-12",
+          "is_report_period": false,
+          "beginning_deferred_cents": 2450000,
+          "beginning_deferred_usd": 24500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 2250000,
+          "ending_deferred_usd": 22500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-01",
+          "is_report_period": false,
+          "beginning_deferred_cents": 2250000,
+          "beginning_deferred_usd": 22500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 2050000,
+          "ending_deferred_usd": 20500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-02",
+          "is_report_period": false,
+          "beginning_deferred_cents": 2050000,
+          "beginning_deferred_usd": 20500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 1850000,
+          "ending_deferred_usd": 18500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-03",
+          "is_report_period": false,
+          "beginning_deferred_cents": 1850000,
+          "beginning_deferred_usd": 18500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 1650000,
+          "ending_deferred_usd": 16500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-04",
+          "is_report_period": false,
+          "beginning_deferred_cents": 1650000,
+          "beginning_deferred_usd": 16500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 1450000,
+          "ending_deferred_usd": 14500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-05",
+          "is_report_period": false,
+          "beginning_deferred_cents": 1450000,
+          "beginning_deferred_usd": 14500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 1250000,
+          "ending_deferred_usd": 12500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-06",
+          "is_report_period": false,
+          "beginning_deferred_cents": 1250000,
+          "beginning_deferred_usd": 12500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 1050000,
+          "ending_deferred_usd": 10500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-07",
+          "is_report_period": false,
+          "beginning_deferred_cents": 1050000,
+          "beginning_deferred_usd": 10500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 850000,
+          "ending_deferred_usd": 8500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-08",
+          "is_report_period": false,
+          "beginning_deferred_cents": 850000,
+          "beginning_deferred_usd": 8500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 650000,
+          "ending_deferred_usd": 6500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-09",
+          "is_report_period": false,
+          "beginning_deferred_cents": 650000,
+          "beginning_deferred_usd": 6500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 450000,
+          "ending_deferred_usd": 4500.0,
+          "rollforward_verified": true
+        },
+        {
+          "period": "2028-10",
+          "is_report_period": false,
+          "beginning_deferred_cents": 450000,
+          "beginning_deferred_usd": 4500.0,
+          "billings_cents": 0,
+          "billings_usd": 0.0,
+          "credit_memos_cents": 0,
+          "credit_memos_usd": 0.0,
+          "net_billings_cents": 0,
+          "net_billings_usd": 0.0,
+          "recognized_cents": 200000,
+          "recognized_usd": 2000.0,
+          "breakage_recognized_cents": 0,
+          "breakage_recognized_usd": 0.0,
+          "ending_deferred_cents": 250000,
+          "ending_deferred_usd": 2500.0,
+          "rollforward_verified": true
+        }
+      ],
+      "journal_entries": [
+        {
+          "entry_id": "JE-REVREC-01",
+          "entry_type": "billing",
+          "period": "2026-12",
+          "description": "Record customer contract billings to Deferred Revenue for 2026-12",
+          "debits_cents": 1850000,
+          "debits_usd": 18500.0,
+          "credits_cents": 1850000,
+          "credits_usd": 18500.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "1200",
+              "account_name": "Accounts Receivable / Cash",
+              "statement": "balance_sheet",
+              "normal_balance": "debit",
+              "debit_cents": 1850000,
+              "debit_usd": 18500.0,
+              "credit_cents": 0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "2400",
+              "account_name": "Deferred Revenue (Contract Liability)",
+              "statement": "balance_sheet",
+              "normal_balance": "credit",
+              "debit_cents": 0,
+              "debit_usd": 0.0,
+              "credit_cents": 1850000,
+              "credit_usd": 18500.0
+            }
+          ]
+        },
+        {
+          "entry_id": "JE-REVREC-02",
+          "entry_type": "credit_memo",
+          "period": "2026-12",
+          "description": "Reduce Deferred Revenue for customer credit memos / refunds in 2026-12",
+          "debits_cents": 50000,
+          "debits_usd": 500.0,
+          "credits_cents": 50000,
+          "credits_usd": 500.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "2400",
+              "account_name": "Deferred Revenue (Contract Liability)",
+              "statement": "balance_sheet",
+              "normal_balance": "credit",
+              "debit_cents": 50000,
+              "debit_usd": 500.0,
+              "credit_cents": 0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "1210",
+              "account_name": "Credit Memos & Refunds Payable / AR Credit",
+              "statement": "balance_sheet",
+              "normal_balance": "credit",
+              "debit_cents": 0,
+              "debit_usd": 0.0,
+              "credit_cents": 50000,
+              "credit_usd": 500.0
+            }
+          ]
+        },
+        {
+          "entry_id": "JE-REVREC-03",
+          "entry_type": "revenue_recognition",
+          "period": "2026-12",
+          "description": "Recognize earned ASC 606 contract & redemption revenue for 2026-12",
+          "debits_cents": 1170000,
+          "debits_usd": 11700.0,
+          "credits_cents": 1170000,
+          "credits_usd": 11700.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "2400",
+              "account_name": "Deferred Revenue (Contract Liability)",
+              "statement": "balance_sheet",
+              "normal_balance": "credit",
+              "debit_cents": 1170000,
+              "debit_usd": 11700.0,
+              "credit_cents": 0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "4000",
+              "account_name": "Recognized Revenue \u2014 Contracts & Subscriptions",
+              "statement": "income_statement",
+              "normal_balance": "credit",
+              "debit_cents": 0,
+              "debit_usd": 0.0,
+              "credit_cents": 710000,
+              "credit_usd": 7100.0
+            },
+            {
+              "account_code": "4050",
+              "account_name": "Recognized Revenue \u2014 Gift Card Redemptions",
+              "statement": "income_statement",
+              "normal_balance": "credit",
+              "debit_cents": 0,
+              "debit_usd": 0.0,
+              "credit_cents": 460000,
+              "credit_usd": 4600.0
+            }
+          ]
+        },
+        {
+          "entry_id": "JE-REVREC-04",
+          "entry_type": "gift_card_breakage",
+          "period": "2026-12",
+          "description": "Recognize proportional ASC 606-10-55-48 gift card breakage revenue for 2026-12",
+          "debits_cents": 40000,
+          "debits_usd": 400.0,
+          "credits_cents": 40000,
+          "credits_usd": 400.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "2400",
+              "account_name": "Deferred Revenue (Contract Liability)",
+              "statement": "balance_sheet",
+              "normal_balance": "credit",
+              "debit_cents": 40000,
+              "debit_usd": 400.0,
+              "credit_cents": 0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "4060",
+              "account_name": "Recognized Revenue \u2014 Gift Card Breakage (ASC 606)",
+              "statement": "income_statement",
+              "normal_balance": "credit",
+              "debit_cents": 0,
+              "debit_usd": 0.0,
+              "credit_cents": 40000,
+              "credit_usd": 400.0
+            }
+          ]
+        }
+      ],
+      "total_debits_cents": 3110000,
+      "total_credits_cents": 3110000,
+      "total_debits_usd": 31100.0,
+      "total_credits_usd": 31100.0,
+      "alerts": [
+        {
+          "code": "LONG_TERM_DEFERRED_LIABILITY",
+          "severity": "MEDIUM",
+          "title": "Non-Current Deferred Revenue (>12 Months)",
+          "contract_id": null,
+          "amount_cents": 2000000,
+          "amount_usd": 20000.0,
+          "message": "$20,000.00 (24.88% of $80,400.00 ending deferred liability as of 2026-12) is scheduled >12 months out; present separately as Non-Current Deferred Revenue under ASC 606-10-45-2 / ASC 210-10."
+        },
+        {
+          "code": "BUNDLE_SSP_DISCOUNT_ALLOCATION",
+          "severity": "INFO",
+          "title": "ASC 606 Step 4 Bundle SSP Allocation (CTR-001)",
+          "contract_id": "CTR-001",
+          "amount_cents": 400000,
+          "amount_usd": 4000.0,
+          "message": "Contract CTR-001 (Northstar Retail Group) carries a $4,000.00 (10.00%) bundled discount vs total SSP $40,000.00, allocated proportionally across 3 performance obligations via exact Hamilton Largest-Remainder (0c drift)."
+        },
+        {
+          "code": "GIFT_CARD_BREAKAGE_RECOGNIZED",
+          "severity": "INFO",
+          "title": "ASC 606 Gift Card Breakage (CTR-004)",
+          "contract_id": "CTR-004",
+          "amount_cents": 40000,
+          "amount_usd": 400.0,
+          "message": "Contract CTR-004 (POB-4A) recognized $400.00 gift card breakage in 2026-12 ($600.00 cumulative at 8.00% historical breakage rate; retain ASC 606-10-55-48 breakage study)."
+        },
+        {
+          "code": "UNRECOGNIZED_BACKLOG_CONCENTRATION",
+          "severity": "MEDIUM",
+          "title": "Unrecognized Backlog Concentration (CTR-002)",
+          "contract_id": "CTR-002",
+          "amount_cents": 4400000,
+          "amount_usd": 44000.0,
+          "message": "Contract CTR-002 (Meridian Commerce Corp) accounts for $44,000.00 (54.73%) of total unrecognized backlog ($80,400.00); monitor customer retention & modification risk under ASC 606-10-50-13."
+        }
+      ],
+      "ssp_conservation_verified": true,
+      "recognition_conservation_verified": true,
+      "rollforward_conservation_verified": true,
+      "liability_split_verified": true,
+      "journal_balanced": true,
+      "merkle_leaf_count": 35,
+      "revrec_merkle_root": "8c5806e9d1c6df0de5e62e920f0a1f2bc83e09831dfdcc9accf63b9c84156498",
+      "deterministic": true,
+      "offline": true,
+      "free": true,
+      "rendered_markdown": "## Omni-One ASC 606 Deferred Revenue Waterfall & Contract Recognition: our shop\n\n> **our shop ASC 606 RevRec (2026-12) [AUDIT_READY]: 4 contract(s) ($112,000.00 net TCV) | Period Billings $18,500.00 (-$500.00 CM) | Recognized $12,100.00 | Ending Deferred $80,400.00 (ST $60,400.00 / LT $20,000.00) | Book-to-Bill 1.49x**\n\n- **Status**: `AUDIT_READY` | **Report Period**: `2026-12` | **Horizon**: `2026-10` -> `2028-10` (25 mo) | **Contracts**: `4` | **Schema**: `revrec-1.0`\n- **Period Rollforward (`2026-12`)**: Beginning **`$74,500.00`** + Billings **`$18,500.00`** - Credit Memos **`$500.00`** - Recognized **`$12,100.00`** (Breakage `$400.00`) = Ending Deferred **`$80,400.00`**\n- **Balance Sheet Split (`2026-12`)**: Short-Term (`<=12m`) **`$60,400.00`** + Long-Term (`>12m`) **`$20,000.00`** == **`$80,400.00`** | Net TCV **`$112,000.00`** | Cum. Recognized **`$31,600.00`** | RPO Backlog **`$80,400.00`** | Book-to-Bill **`1.49x`**\n- **5-Way Exact-Cent ASC 606 Proofs**: SSP Allocation PASS (`0c`) | Recognition PASS (`0c`) | Rollforward PASS (`0c`) | ST/LT Split PASS (`0c`) | CPA Journal PASS (`0c`)\n- **RFC-6962 RevRec Merkle Root**: `8c5806e9d1c6df0de5e62e920f0a1f2bc83e09831dfdcc9accf63b9c84156498`\n\n### 1. Contract Portfolio & ASC 606 Step 4 SSP Allocation (`4` contract(s))\n\n| Contract | Customer | Billed | Gross Value | Credit Memos | Net Price | Total SSP | Bundle Disc | Period Rec | Cum Rec | Ending Deferred | ST (`<=12m`) | LT (`>12m`) |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `CTR-001` | Northstar Retail Group | `2026-10` | $36,000.00 | $0.00 | **$36,000.00** | $40,000.00 | $4,000.00 | $2,100.00 | $17,100.00 | **$18,900.00** | $18,900.00 | $0.00 |\n| `CTR-002` | Meridian Commerce Corp | `2026-11` | $48,000.00 | $0.00 | **$48,000.00** | $48,000.00 | $0.00 | $2,000.00 | $4,000.00 | **$44,000.00** | $24,000.00 | $20,000.00 |\n| `CTR-003` | Artisan Roasters Subscription Batch | `2026-12` | $18,500.00 | $500.00 | **$18,000.00** | $18,000.00 | $0.00 | $3,000.00 | $3,000.00 | **$15,000.00** | $15,000.00 | $0.00 |\n| `CTR-004` | Holiday Gift Card Program (Q4 Cohort) | `2026-11` | $10,000.00 | $0.00 | **$10,000.00** | $10,000.00 | $0.00 | $5,000.00 | $7,500.00 | **$2,500.00** | $2,500.00 | $0.00 |\n\n#### Performance Obligations Breakdown\n\n| Contract | Obligation | Name | Method | SSP | SSP % | Allocated Price | Period Rec | Cum Rec | Unscheduled Def | Verified |\n| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n| `CTR-001` | `POB-1A` | POS Hardware Kit | `POINT_IN_TIME` | $8,000.00 | 20.00% | **$7,200.00** | $0.00 | $7,200.00 | $0.00 | PASS (`0c`) |\n| `CTR-001` | `POB-1B` | Onboarding & Migration | `MILESTONE` | $4,000.00 | 10.00% | **$3,600.00** | $0.00 | $3,600.00 | $0.00 | PASS (`0c`) |\n| `CTR-001` | `POB-1C` | 12-Month Cloud Commerce SaaS | `RATABLE_MONTHLY` | $28,000.00 | 70.00% | **$25,200.00** | $2,100.00 | $6,300.00 | $0.00 | PASS (`0c`) |\n| `CTR-002` | `POB-2A` | 24-Month Prepaid Commerce SaaS | `RATABLE_MONTHLY` | $48,000.00 | 100.00% | **$48,000.00** | $2,000.00 | $4,000.00 | $0.00 | PASS (`0c`) |\n| `CTR-003` | `POB-3A` | 6-Month Prepaid Subscription Box Fulfillment | `RATABLE_MONTHLY` | $18,000.00 | 100.00% | **$18,000.00** | $3,000.00 | $3,000.00 | $0.00 | PASS (`0c`) |\n| `CTR-004` | `POB-4A` | Holiday Gift Card Liability & Breakage Pool | `GIFT_CARD_BREAKAGE` | $10,000.00 | 100.00% | **$10,000.00** | $5,000.00 | $7,500.00 | $2,500.00 | PASS (`0c`) |\n\n### 2. Monthly Deferred Revenue Rollforward Waterfall (`25` period(s))\n\n| Period | Beginning Deferred | Billings | Credit Memos | Recognized Revenue | Breakage | Ending Deferred | Tie-Out |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n| `2026-10` | $0.00 | $36,000.00 | $0.00 | $9,300.00 | $0.00 | **$26,700.00** | PASS (`0c`) |\n| `2026-11` | $26,700.00 | $58,000.00 | $0.00 | $10,200.00 | $200.00 | **$74,500.00** | PASS (`0c`) |\n| **`2026-12`** *(report)* | $74,500.00 | $18,500.00 | $500.00 | $12,100.00 | $400.00 | **$80,400.00** | PASS (`0c`) |\n| `2027-01` | $80,400.00 | $0.00 | $0.00 | $7,100.00 | $0.00 | **$73,300.00** | PASS (`0c`) |\n| `2027-02` | $73,300.00 | $0.00 | $0.00 | $7,100.00 | $0.00 | **$66,200.00** | PASS (`0c`) |\n| `2027-03` | $66,200.00 | $0.00 | $0.00 | $7,100.00 | $0.00 | **$59,100.00** | PASS (`0c`) |\n| `2027-04` | $59,100.00 | $0.00 | $0.00 | $7,100.00 | $0.00 | **$52,000.00** | PASS (`0c`) |\n| `2027-05` | $52,000.00 | $0.00 | $0.00 | $7,100.00 | $0.00 | **$44,900.00** | PASS (`0c`) |\n| `2027-06` | $44,900.00 | $0.00 | $0.00 | $4,100.00 | $0.00 | **$40,800.00** | PASS (`0c`) |\n| `2027-07` | $40,800.00 | $0.00 | $0.00 | $4,100.00 | $0.00 | **$36,700.00** | PASS (`0c`) |\n| `2027-08` | $36,700.00 | $0.00 | $0.00 | $4,100.00 | $0.00 | **$32,600.00** | PASS (`0c`) |\n| `2027-09` | $32,600.00 | $0.00 | $0.00 | $4,100.00 | $0.00 | **$28,500.00** | PASS (`0c`) |\n| `2027-10` | $28,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$26,500.00** | PASS (`0c`) |\n| `2027-11` | $26,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$24,500.00** | PASS (`0c`) |\n| `2027-12` | $24,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$22,500.00** | PASS (`0c`) |\n| `2028-01` | $22,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$20,500.00** | PASS (`0c`) |\n| `2028-02` | $20,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$18,500.00** | PASS (`0c`) |\n| `2028-03` | $18,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$16,500.00** | PASS (`0c`) |\n| `2028-04` | $16,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$14,500.00** | PASS (`0c`) |\n| `2028-05` | $14,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$12,500.00** | PASS (`0c`) |\n| `2028-06` | $12,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$10,500.00** | PASS (`0c`) |\n| `2028-07` | $10,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$8,500.00** | PASS (`0c`) |\n| `2028-08` | $8,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$6,500.00** | PASS (`0c`) |\n| `2028-09` | $6,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$4,500.00** | PASS (`0c`) |\n| `2028-10` | $4,500.00 | $0.00 | $0.00 | $2,000.00 | $0.00 | **$2,500.00** | PASS (`0c`) |\n\n### 3. Balanced CPA ASC 606 Journal Entries (`2026-12`, `4` entry/entries)\n\n| Entry ID | Type | Account | Debit | Credit | Description |\n| --- | --- | --- | ---: | ---: | --- |\n| `JE-REVREC-01` | `billing` | `1200` Accounts Receivable / Cash | $18,500.00 |  | Record customer contract billings to Deferred Revenue for 2026-12 |\n| `JE-REVREC-01` | `billing` | `2400` Deferred Revenue (Contract Liability) |  | $18,500.00 |  |\n| `JE-REVREC-02` | `credit_memo` | `2400` Deferred Revenue (Contract Liability) | $500.00 |  | Reduce Deferred Revenue for customer credit memos / refunds in 2026-12 |\n| `JE-REVREC-02` | `credit_memo` | `1210` Credit Memos & Refunds Payable / AR Credit |  | $500.00 |  |\n| `JE-REVREC-03` | `revenue_recognition` | `2400` Deferred Revenue (Contract Liability) | $11,700.00 |  | Recognize earned ASC 606 contract & redemption revenue for 2026-12 |\n| `JE-REVREC-03` | `revenue_recognition` | `4000` Recognized Revenue \u2014 Contracts & Subscriptions |  | $7,100.00 |  |\n| `JE-REVREC-03` | `revenue_recognition` | `4050` Recognized Revenue \u2014 Gift Card Redemptions |  | $4,600.00 |  |\n| `JE-REVREC-04` | `gift_card_breakage` | `2400` Deferred Revenue (Contract Liability) | $400.00 |  | Recognize proportional ASC 606-10-55-48 gift card breakage revenue for 2026-12 |\n| `JE-REVREC-04` | `gift_card_breakage` | `4060` Recognized Revenue \u2014 Gift Card Breakage (ASC 606) |  | $400.00 |  |\n| **TOTAL** | | **Balanced ASC 606 Period Journal (`0c` drift)** | **$31,100.00** | **$31,100.00** | |\n\n### 4. CPA Audit Alerts & ASC 606 Disclosures (`4`)\n\n| Severity | Code | Contract | Amount | Detail |\n| --- | --- | --- | ---: | --- |\n| `MEDIUM` | `LONG_TERM_DEFERRED_LIABILITY` | `PORTFOLIO` | $20,000.00 | $20,000.00 (24.88% of $80,400.00 ending deferred liability as of 2026-12) is scheduled >12 months out; present separately as Non-Current Deferred Revenue under ASC 606-10-45-2 / ASC 210-10. |\n| `INFO` | `BUNDLE_SSP_DISCOUNT_ALLOCATION` | `CTR-001` | $4,000.00 | Contract CTR-001 (Northstar Retail Group) carries a $4,000.00 (10.00%) bundled discount vs total SSP $40,000.00, allocated proportionally across 3 performance obligations via exact Hamilton Largest-Remainder (0c drift). |\n| `INFO` | `GIFT_CARD_BREAKAGE_RECOGNIZED` | `CTR-004` | $400.00 | Contract CTR-004 (POB-4A) recognized $400.00 gift card breakage in 2026-12 ($600.00 cumulative at 8.00% historical breakage rate; retain ASC 606-10-55-48 breakage study). |\n| `MEDIUM` | `UNRECOGNIZED_BACKLOG_CONCENTRATION` | `CTR-002` | $44,000.00 | Contract CTR-002 (Meridian Commerce Corp) accounts for $44,000.00 (54.73%) of total unrecognized backlog ($80,400.00); monitor customer retention & modification risk under ASC 606-10-50-13. |\n\n### 5. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **RevRec Merkle Root**: `8c5806e9d1c6df0de5e62e920f0a1f2bc83e09831dfdcc9accf63b9c84156498`\n- **Conservation Proofs**: SSP PASS (`0c`) | Recognition PASS (`0c`) | Rollforward PASS (`0c`) | ST/LT Split PASS (`0c`) | Journal PASS (`0c`)\n"
+    }
+  );
+}
+
+await ok("sidecar roundtrip: auditDebtCovenants default arg sends { demo: true } to POST /api/v1/seller/debt-covenants", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenDebtCovenantsPayload()));
+  const res = await client.auditDebtCovenants();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/debt-covenants");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "debt-1.0");
+  assert.equal(res.amortization_conservation_verified, true);
+  assert.equal(res.debt_service_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants forwards custom debt_payload, shop_name, period & sofr_shock_bps + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenDebtCovenantsPayload()));
+  const customDebtPayload = {
+    facilities: [{ facility_id: "FAC-CUSTOM", opening_principal_usd: 150000, stated_rate_pct: 7.5, remaining_months: 36 }],
+  };
+  const res = await client.auditDebtCovenants({
+    demo: false,
+    debt_payload: customDebtPayload,
+    shop_name: "our shop",
+    period: "2026-Q4",
+    sofr_shock_bps: 200,
+    timeoutMs: 8500,
+    apiKey: "debt-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/debt-covenants");
+  assert.equal(requests[0].headers["X-API-Key"], "debt-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into debt-covenants JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into debt-covenants JSON body");
+  assert.deepEqual(requests[0].body.debt_payload, customDebtPayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.period, "2026-Q4");
+  assert.equal(requests[0].body.sofr_shock_bps, 200);
+  assert.equal(res.shop_name, "our shop");
+  assert.equal(res.period, "2026-Q4");
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants verifies penny-exact 0c final-payment amortization payoff & RBF effective APR exposure", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenDebtCovenantsPayload()));
+  const res = await client.auditDebtCovenants({ demo: true });
+  assert.equal(res.amortization_conservation_verified, true);
+  assert.equal(res.facilities.length, res.portfolio_summary.facility_count);
+  assert.equal(res.facilities.length, 4);
+
+  for (const fac of res.facilities) {
+    assert.equal(fac.schedule_conservation_verified, true, `${fac.facility_id} schedule conservation failed`);
+    assert.ok(Array.isArray(fac.amortization_schedule) && fac.amortization_schedule.length > 0);
+    let sumPrin = 0;
+    let sumInt = 0;
+    let sumFee = 0;
+    let sumPmt = 0;
+    for (const row of fac.amortization_schedule) {
+      assert.equal(
+        row.principal_cents + row.interest_cents + row.fee_cents,
+        row.payment_cents,
+        `${fac.facility_id} period ${row.period} payment decomposition drift`,
+      );
+      assert.equal(
+        row.opening_balance_cents - row.principal_cents,
+        row.ending_balance_cents,
+        `${fac.facility_id} period ${row.period} balance rollforward drift`,
+      );
+      sumPrin += row.principal_cents;
+      sumInt += row.interest_cents;
+      sumFee += row.fee_cents;
+      sumPmt += row.payment_cents;
+    }
+    assert.equal(sumPmt, fac.total_payback_cents, `${fac.facility_id} total payback drift`);
+    assert.equal(sumInt, fac.total_interest_cents, `${fac.facility_id} total interest drift`);
+    assert.equal(sumFee, fac.total_fee_cents, `${fac.facility_id} total fee drift`);
+    if (fac.facility_type !== "REVOLVER") {
+      const last = fac.amortization_schedule[fac.amortization_schedule.length - 1];
+      assert.equal(last.ending_balance_cents, 0, `${fac.facility_id} must amortize penny-exactly to 0c`);
+      assert.equal(sumPrin, fac.opening_principal_cents, `${fac.facility_id} scheduled principal !== opening principal`);
+    }
+  }
+  const rbf = res.facilities.find((f) => f.facility_type === "RBF");
+  assert.ok(rbf, "expected RBF facility in golden debt payload");
+  assert.equal(rbf.factor_rate, 1.13);
+  assert.equal(rbf.effective_apr_pct, 40.62);
+  assert.equal(rbf.effective_ear_pct, 49.1);
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants verifies exact 0c debt-service conservation across facilities and portfolio summary", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenDebtCovenantsPayload()));
+  const res = await client.auditDebtCovenants({ demo: true });
+  assert.equal(res.debt_service_conservation_verified, true);
+  let sumDebt = 0;
+  let sumAnnPrin = 0;
+  let sumAnnInt = 0;
+  let sumAnnFees = 0;
+  let sumAnnDs = 0;
+  for (const fac of res.facilities) {
+    assert.equal(
+      fac.annual_principal_cents + fac.annual_interest_cents + fac.annual_fees_cents,
+      fac.annual_debt_service_cents,
+      `${fac.facility_id} annual principal + interest + fees !== debt service`,
+    );
+    sumDebt += fac.opening_principal_cents;
+    sumAnnPrin += fac.annual_principal_cents;
+    sumAnnInt += fac.annual_interest_cents;
+    sumAnnFees += fac.annual_fees_cents;
+    sumAnnDs += fac.annual_debt_service_cents;
+  }
+  const ps = res.portfolio_summary;
+  assert.equal(sumDebt, ps.total_debt_cents);
+  assert.equal(ps.floating_debt_cents + ps.fixed_debt_cents, ps.total_debt_cents);
+  assert.equal(sumAnnPrin, ps.annual_principal_cents);
+  assert.equal(sumAnnInt, ps.annual_interest_cents);
+  assert.equal(sumAnnFees, ps.annual_fees_cents);
+  assert.equal(sumAnnDs, ps.annual_debt_service_cents);
+  assert.equal(
+    ps.annual_principal_cents + ps.annual_interest_cents + ps.annual_fees_cents,
+    ps.annual_debt_service_cents,
+  );
+  assert.equal(ps.total_debt_usd, 1180000.0);
+  assert.equal(ps.annual_debt_service_usd, 486357.88);
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants verifies 5-covenant headroom/EBITDA cushion & +0/+100/+200/+300 bps SOFR stress matrix", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenDebtCovenantsPayload()));
+  const res = await client.auditDebtCovenants({ demo: true });
+  const codes = res.covenant_results.map((c) => c.code);
+  for (const code of ["DSCR", "FCCR", "LEVERAGE_RATIO", "MIN_LIQUIDITY", "CURRENT_RATIO"]) {
+    assert.ok(codes.includes(code), `missing covenant code ${code}`);
+  }
+  const dscrCov = res.covenant_results.find((c) => c.code === "DSCR");
+  const fccrCov = res.covenant_results.find((c) => c.code === "FCCR");
+  assert.ok(dscrCov && dscrCov.status === "BREACH" && dscrCov.actual === 0.99);
+  assert.ok(fccrCov && fccrCov.status === "BREACH" && fccrCov.actual === 0.83);
+  assert.equal(res.portfolio_summary.binding_ebitda_covenant, "DSCR");
+  assert.equal(res.portfolio_summary.ebitda_cushion_usd, -127947.35);
+
+  assert.deepEqual(
+    res.rate_shock_scenarios.map((s) => s.shock_bps),
+    [0, 100, 200, 300],
+  );
+  for (let i = 1; i < res.rate_shock_scenarios.length; i++) {
+    assert.ok(
+      res.rate_shock_scenarios[i].annual_interest_cents > res.rate_shock_scenarios[i - 1].annual_interest_cents,
+      "SOFR shock annual interest must increase monotonically",
+    );
+    assert.ok(
+      res.rate_shock_scenarios[i].dscr <= res.rate_shock_scenarios[i - 1].dscr,
+      "SOFR shock DSCR must not increase",
+    );
+  }
+  assert.equal(res.rate_shock_scenarios[3].annual_interest_delta_usd, 9300.0);
+  assert.equal(res.rate_shock_scenarios[3].any_breach, true);
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants verifies balanced CPA debt GL, RFC-6962 debt_merkle_root, alerts & citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenDebtCovenantsPayload()));
+  const res = await client.auditDebtCovenants({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.journal_entries.length, 6);
+  const sumDr = res.journal_entries.reduce((acc, j) => acc + j.debit_cents, 0);
+  const sumCr = res.journal_entries.reduce((acc, j) => acc + j.credit_cents, 0);
+  assert.equal(sumDr, sumCr, "debt GL debits !== credits");
+  assert.equal(sumDr, res.total_debits_cents);
+  assert.equal(sumCr, res.total_credits_cents);
+  assert.equal(res.total_debits_usd, 52804.83);
+  assert.equal(res.total_credits_usd, 52804.83);
+  assert.equal(sumDr, res.portfolio_summary.monthly_debt_service_cents);
+  assert.match(res.debt_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 debt_merkle_root");
+  assert.ok(res.rendered_markdown.includes("debt-1.0"));
+  assert.equal(res.journal_entries[0].citation, "[debt:monthly_interest]");
+  assert.ok(res.alerts.some((a) => a.code === "HIGH_EFFECTIVE_APR_RBF"));
+  assert.ok(res.alerts.some((a) => a.code === "COVENANT_BREACH"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenDebtCovenantsPayload());
+  });
+  const res = await client.auditDebtCovenants({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditDebtCovenants");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/debt-covenants");
+  assert.equal(res.amortization_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditDebtCovenants fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide debt_payload or set demo=true." }),
+  );
+  await assert.rejects(client.auditDebtCovenants({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditDebtCovenants must not retry");
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall default arg sends { demo: true } to POST /api/v1/seller/rev-rec", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenRevRecPayload()));
+  const res = await client.runRevRecWaterfall();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/rev-rec");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "revrec-1.0");
+  assert.equal(res.ssp_conservation_verified, true);
+  assert.equal(res.recognition_conservation_verified, true);
+  assert.equal(res.rollforward_conservation_verified, true);
+  assert.equal(res.liability_split_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall forwards custom rev_rec_payload, shop_name & report_period + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenRevRecPayload()));
+  const customRevRecPayload = {
+    contracts: [{ contract_id: "CTR-CUSTOM", gross_contract_value_usd: 12000, billing_period: "2026-12" }],
+  };
+  const res = await client.runRevRecWaterfall({
+    demo: false,
+    rev_rec_payload: customRevRecPayload,
+    shop_name: "our shop",
+    report_period: "2026-12",
+    timeoutMs: 9000,
+    apiKey: "revrec-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/rev-rec");
+  assert.equal(requests[0].headers["X-API-Key"], "revrec-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into rev-rec JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into rev-rec JSON body");
+  assert.deepEqual(requests[0].body.rev_rec_payload, customRevRecPayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.report_period, "2026-12");
+  assert.equal(res.shop_name, "our shop");
+  assert.equal(res.report_period, "2026-12");
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall verifies ASC 606 Step 4 Hamilton SSP 0c allocation (ssp_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenRevRecPayload()));
+  const res = await client.runRevRecWaterfall({ demo: true });
+  assert.equal(res.ssp_conservation_verified, true);
+  let totalNet = 0;
+  let totalSsp = 0;
+  for (const ctr of res.contracts) {
+    assert.equal(ctr.ssp_conservation_verified, true, `${ctr.contract_id} SSP allocation failed`);
+    assert.equal(ctr.gross_contract_value_cents - ctr.credit_memos_cents, ctr.net_transaction_price_cents);
+    const sumObl = ctr.obligations.reduce((acc, o) => acc + o.allocated_price_cents, 0);
+    assert.equal(sumObl, ctr.net_transaction_price_cents, `${ctr.contract_id} Hamilton SSP drift`);
+    totalNet += ctr.net_transaction_price_cents;
+    totalSsp += ctr.total_ssp_cents;
+  }
+  assert.equal(totalNet, res.period_summary.total_contract_value_cents);
+  assert.equal(totalSsp, res.period_summary.total_ssp_cents);
+  // CTR-001 $4,000 bundle discount allocated across 3 performance obligations ($7,200 + $3,600 + $25,200 === $36,000)
+  const ctr1 = res.contracts.find((c) => c.contract_id === "CTR-001");
+  assert.deepEqual(
+    ctr1.obligations.map((o) => o.allocated_price_cents),
+    [720000, 360000, 2520000],
+  );
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall verifies exact 0c ratable, point-in-time, milestone & gift-card breakage schedules (recognition_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenRevRecPayload()));
+  const res = await client.runRevRecWaterfall({ demo: true });
+  assert.equal(res.recognition_conservation_verified, true);
+  const methods = new Set();
+  let sumPeriodRec = 0;
+  for (const ctr of res.contracts) {
+    assert.equal(ctr.recognition_conservation_verified, true);
+    let ctrPeriodRec = 0;
+    for (const o of ctr.obligations) {
+      methods.add(o.recognition_method);
+      assert.equal(o.conservation_verified, true, `obligation ${o.obligation_id} conservation failed`);
+      const schedSum = o.schedule.reduce((acc, s) => acc + s.recognized_cents, 0);
+      assert.equal(schedSum, o.total_scheduled_recognized_cents);
+      assert.equal(
+        o.total_scheduled_recognized_cents + o.remaining_deferred_cents,
+        o.allocated_price_cents,
+        `obligation ${o.obligation_id} total scheduled + unscheduled !== allocated`,
+      );
+      ctrPeriodRec += o.period_recognized_cents;
+    }
+    assert.equal(ctrPeriodRec, ctr.period_recognized_cents);
+    sumPeriodRec += ctr.period_recognized_cents;
+  }
+  assert.equal(sumPeriodRec, res.period_summary.period_recognized_cents);
+  for (const m of ["POINT_IN_TIME", "MILESTONE", "RATABLE_MONTHLY", "GIFT_CARD_BREAKAGE"]) {
+    assert.ok(methods.has(m), `missing ASC 606 recognition method ${m}`);
+  }
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall verifies exact 25-month rollforward identity Beg + Bill - CM - Rec === End & ST/LT deferred split", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenRevRecPayload()));
+  const res = await client.runRevRecWaterfall({ demo: true });
+  assert.equal(res.rollforward_conservation_verified, true);
+  assert.equal(res.liability_split_verified, true);
+  assert.equal(res.monthly_rollforward.length, 25);
+
+  const ps = res.period_summary;
+  assert.equal(
+    ps.beginning_deferred_cents + ps.period_billings_cents - ps.period_credit_memos_cents - ps.period_recognized_cents,
+    ps.ending_deferred_cents,
+    "period summary rollforward identity failed",
+  );
+  assert.equal(
+    ps.short_term_deferred_cents + ps.long_term_deferred_cents,
+    ps.ending_deferred_cents,
+    "period summary ST + LT deferred split failed",
+  );
+  assert.equal(ps.ending_deferred_usd, 80400.0);
+  assert.equal(ps.short_term_deferred_usd, 60400.0);
+  assert.equal(ps.long_term_deferred_usd, 20000.0);
+
+  let sumSt = 0;
+  let sumLt = 0;
+  let sumEnd = 0;
+  for (const ctr of res.contracts) {
+    assert.equal(
+      ctr.short_term_deferred_cents + ctr.long_term_deferred_cents,
+      ctr.ending_deferred_cents,
+      `${ctr.contract_id} ST + LT split failed`,
+    );
+    sumSt += ctr.short_term_deferred_cents;
+    sumLt += ctr.long_term_deferred_cents;
+    sumEnd += ctr.ending_deferred_cents;
+  }
+  assert.equal(sumSt, ps.short_term_deferred_cents);
+  assert.equal(sumLt, ps.long_term_deferred_cents);
+  assert.equal(sumEnd, ps.ending_deferred_cents);
+
+  for (let i = 0; i < res.monthly_rollforward.length; i++) {
+    const row = res.monthly_rollforward[i];
+    assert.equal(row.rollforward_verified, true);
+    assert.equal(
+      row.beginning_deferred_cents + row.billings_cents - row.credit_memos_cents - row.recognized_cents,
+      row.ending_deferred_cents,
+      `monthly rollforward drift in ${row.period}`,
+    );
+    if (i > 0) {
+      assert.equal(
+        row.beginning_deferred_cents,
+        res.monthly_rollforward[i - 1].ending_deferred_cents,
+        `period continuity broken between ${res.monthly_rollforward[i - 1].period} and ${row.period}`,
+      );
+    }
+  }
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall verifies balanced CPA ASC 606 GL, RFC-6962 revrec_merkle_root, alerts & rendered_markdown", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenRevRecPayload()));
+  const res = await client.runRevRecWaterfall({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.journal_entries.length, 4);
+  let sumDr = 0;
+  let sumCr = 0;
+  for (const je of res.journal_entries) {
+    assert.equal(je.balanced, true, `${je.entry_id} unbalanced`);
+    assert.equal(je.debits_cents, je.credits_cents, `${je.entry_id} debits !== credits`);
+    const lineDr = je.lines.reduce((acc, l) => acc + l.debit_cents, 0);
+    const lineCr = je.lines.reduce((acc, l) => acc + l.credit_cents, 0);
+    assert.equal(lineDr, je.debits_cents);
+    assert.equal(lineCr, je.credits_cents);
+    sumDr += je.debits_cents;
+    sumCr += je.credits_cents;
+  }
+  assert.equal(sumDr, sumCr, "ASC 606 GL total debits !== total credits");
+  assert.equal(sumDr, res.total_debits_cents);
+  assert.equal(sumCr, res.total_credits_cents);
+  assert.equal(res.total_debits_usd, 31100.0);
+  assert.equal(res.total_credits_usd, 31100.0);
+  assert.match(res.revrec_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 revrec_merkle_root");
+  assert.ok(res.rendered_markdown.includes("revrec-1.0"));
+  assert.ok(res.alerts.some((a) => a.code === "LONG_TERM_DEFERRED_LIABILITY"));
+  assert.ok(res.alerts.some((a) => a.code === "GIFT_CARD_BREAKAGE_RECOGNIZED"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenRevRecPayload());
+  });
+  const res = await client.runRevRecWaterfall({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on runRevRecWaterfall");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/rev-rec");
+  assert.equal(res.ssp_conservation_verified, true);
+  assert.equal(res.rollforward_conservation_verified, true);
+  assert.equal(res.liability_split_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: runRevRecWaterfall fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide rev_rec_payload or set demo=true." }),
+  );
+  await assert.rejects(client.runRevRecWaterfall({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on runRevRecWaterfall must not retry");
 });
 
 // ---------------------------------------------------------------------------

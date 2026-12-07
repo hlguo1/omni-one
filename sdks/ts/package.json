@@ -1,7 +1,7 @@
 {
   "name": "@omni-one/sdk-ts",
-  "version": "3.7.0",
-  "description": "Omni-One TypeScript SDK (v3.7, 41 endpoints) — local-first Seller OS client including cap table & intercompany consolidation (fetch-based, node18+ & browser). $0, offline-friendly, citation-preserving.",
+  "version": "3.8.0",
+  "description": "Omni-One TypeScript SDK (v3.8, 43 endpoints) — local-first Seller OS client including debt covenants & ASC 606 revenue recognition (fetch-based, node18+ & browser). $0, offline-friendly, citation-preserving.",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -44,7 +44,11 @@
     "offline",
     "cap-table",
     "intercompany",
-    "asc-830"
+    "asc-830",
+    "debt-covenants",
+    "dscr",
+    "asc-606",
+    "deferred-revenue"
   ],
   "author": "Omni-One Contributors",
   "license": "Apache-2.0",

@@ -1,15 +1,16 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.7).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.8).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-2,264 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+2,544 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
 promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
 supplier OTIF scorecard & unit cost-creep, employer payroll burden & marginal-bracket commission,
 parcel carrier DIM-weight & GSR recovery, startup cap table SAFE/note dilution & exit waterfall,
-and multi-entity intercompany elimination & ASC 830 FX consolidation invariants across ALL 18
-Omni-One v2.8–v3.7 engines in < 14s (pushing Omni-One's combined platform mathematical proof
-suite past 3,844+ trials):
+multi-entity intercompany elimination & ASC 830 FX consolidation, multi-facility debt schedule
+& bank covenant SOFR rate-shock, and ASC 606 deferred revenue waterfall & multi-element SSP
+recognition invariants across ALL 20 Omni-One v2.8–v3.8 engines in < 25s (pushing Omni-One's
+combined platform mathematical proof suite past 4,124+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -251,6 +252,43 @@ suite past 3,844+ trials):
       - Deterministic 64-hex RFC-6962 `consolidation_merkle_root` invariant to repeated calls
         AND arbitrary permutations of `entities` and `intercompany_pairs`.
       - Strict `copy.deepcopy` non-mutation of inputs.
+19. **Multi-Facility Debt Schedule, Bank Covenants & SOFR Rate-Shock Engine** (140 trials):
+    - Across 140 randomized corporate credit portfolios (varied EBITDA, cash, current
+      assets/liabilities, CapEx, cash taxes, monthly GMV, base SOFR, `sofr_shock_bps` in
+      `0..+500`, and 1–4 facilities mixing `TERM_LOAN`, `REVOLVER`, `RBF`, and `EQUIPMENT_LEASE`
+      with varied principals, fixed/floating rates including `0%`, remaining terms `6–60` months,
+      RBF factor rates `1.05x–1.30x`, and GMV remittance percentages `5%–25%`):
+      - Exact `0c` amortization conservation (`amortization_conservation_verified is True`,
+        every amortizing facility clears to exact `ending_balance_cents == 0`,
+        `sum(principal_cents) == opening_principal_cents`, and `opening - principal == ending`
+        on every row).
+      - Exact `0c` debt-service & total-debt conservation (`debt_service_conservation_verified
+        is True`, `annual_debt_service == annual_principal + annual_interest + annual_fees`,
+        `total_debt_cents == sum(opening_principal_cents)`).
+      - Exact balanced monthly CPA debt-service journal (`journal_balanced is True`,
+        `total_debits_cents == total_credits_cents`).
+      - Rate-Shock Monotonicity across the `+0/+100/+200/+300 bps` ladder (and any custom
+        `sofr_shock_bps`): `interest(+300) >= interest(+200) >= interest(+100) >= interest(+0)`
+        and `dscr(+300) <= dscr(+200) <= dscr(+100) <= dscr(+0)`.
+      - Deterministic 64-hex RFC-6962 `debt_merkle_root` across repeated calls.
+      - Strict `copy.deepcopy` non-mutation of inputs.
+20. **ASC 606 Deferred Revenue Waterfall & Multi-Element SSP Recognition Engine** (140 trials):
+    - Across 140 randomized multi-contract ASC 606 portfolios (1–4 contracts mixing
+      multi-element SSP bundles with bundled discounts & premiums, `POINT_IN_TIME`, `MILESTONE`,
+      `RATABLE_MONTHLY` including prime month counts `3, 5, 7, 11, 13, 18, 24`,
+      `GIFT_CARD_BREAKAGE` with `0%–15%` breakage & multi-month redemptions, and random credit
+      memos/refunds across randomized `report_period`s):
+      - Exact 5-way `0c` ASC 606 conservation proofs: `ssp_conservation_verified is True`
+        (`sum(allocated_price_cents) == net_transaction_price_cents`),
+        `recognition_conservation_verified is True` (`sum(recognized_cents) +
+        remaining_deferred_cents == allocated_price_cents`, plus `<= 1c` Hamilton spread on
+        `RATABLE_MONTHLY`), `rollforward_conservation_verified is True` (`beginning + billings -
+        credit_memos - recognized == ending` and `month[i].beginning == month[i-1].ending`),
+        `liability_split_verified is True` (`short_term_deferred_cents + long_term_deferred_cents
+        == ending_deferred_cents`), and `journal_balanced is True` (`total_debits_cents ==
+        total_credits_cents`).
+      - Deterministic 64-hex RFC-6962 `revrec_merkle_root` across repeated calls.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -317,6 +355,19 @@ from omni_one.packs.dead_stock import (
     STOCK_CLASSIFICATIONS,
     analyze_dead_stock,
 )
+from omni_one.packs.debt_covenants import (
+    ALERT_CODES as DEBT_ALERT_CODES,
+)
+from omni_one.packs.debt_covenants import (
+    COVENANT_CODES,
+    DEBT_CHART_OF_ACCOUNTS,
+    DEBT_COVENANTS_STATUSES,
+    FACILITY_TYPES,
+    audit_debt_covenants,
+)
+from omni_one.packs.debt_covenants import (
+    SCHEMA_VERSION as DEBT_SCHEMA_VERSION,
+)
 from omni_one.packs.financial_statements import (
     STATEMENTS_SCHEMA_VERSION,
     build_financial_statements,
@@ -361,6 +412,16 @@ from omni_one.packs.promo_auditor import (
     PROMO_SCHEMA_VERSION,
     PROMO_VERDICTS,
     audit_promo_margins,
+)
+from omni_one.packs.rev_rec import (
+    ALERT_CODES as REV_REC_ALERT_CODES,
+)
+from omni_one.packs.rev_rec import (
+    RECOGNITION_METHODS,
+    REV_REC_CHART_OF_ACCOUNTS,
+    REV_REC_STATUSES,
+    REVREC_SCHEMA_VERSION,
+    run_rev_rec_waterfall,
 )
 from omni_one.packs.shipping_auditor import (
     DEFAULT_DIM_DIVISOR,
@@ -9353,3 +9414,1437 @@ def test_intercompany_consolidation_invariants_140_trials() -> None:
     assert zero_pair_trials >= 1
     assert accumulated_deficit_entities >= 10
     assert permutation_invariance_verified == 140
+
+
+# ---------------------------------------------------------------------------
+# 19. Multi-Facility Debt Schedule, Bank Covenants & SOFR Shock (140 trials)
+# ---------------------------------------------------------------------------
+
+_DEBT_LENDERS: tuple[str, ...] = (
+    "First Commercial Bank",
+    "Pacific Credit Partners",
+    "Shopify Capital",
+    "Apex Equipment Leasing",
+    "Meridian Treasury Bank",
+    "Harborline Working Capital",
+)
+_DEBT_PRIME_TERMS: tuple[int, ...] = (7, 11, 13, 17, 23, 29, 37, 47, 59)
+
+
+def _build_debt_facility(
+    *,
+    fac_idx: int,
+    ftype: str,
+    rng: random.Random,
+    force_zero_rate: bool = False,
+    force_floating: bool | None = None,
+    force_overdraw: bool = False,
+    allow_zero_drawn: bool = True,
+    force_nonzero_ds: bool = False,
+    base_sofr_pct: float = 4.5,
+) -> dict[str, Any]:
+    """Construct one randomized valid credit facility across all 4 facility types."""
+    fac_id = f"{ftype[:4]}-{fac_idx + 1:02d}"
+    lender = _DEBT_LENDERS[(fac_idx + rng.randrange(len(_DEBT_LENDERS))) % len(_DEBT_LENDERS)]
+
+    if ftype in ("TERM_LOAN", "EQUIPMENT_LEASE"):
+        princ_c = rng.randint(1_500_000, 95_000_000)  # $15,000.00 .. $950,000.00
+        rem_months = rng.choice(_DEBT_PRIME_TERMS) if rng.random() < 0.35 else rng.randint(6, 60)
+
+        if force_zero_rate:
+            is_floating = False
+        elif force_floating is not None:
+            is_floating = force_floating
+        else:
+            is_floating = rng.random() < 0.35
+
+        fac: dict[str, Any] = {
+            "facility_id": fac_id,
+            "name": f"{ftype.replace('_', ' ').title()} #{fac_idx + 1}",
+            "lender": lender,
+            "facility_type": ftype,
+            "opening_principal_usd": _cents_to_usd(princ_c),
+            "remaining_months": rem_months,
+            "rate_type": "FLOATING" if is_floating else "FIXED",
+        }
+        if is_floating:
+            fac["spread_bps"] = rng.randint(100, 650)
+        else:
+            fac["annual_rate_pct"] = (
+                0.0 if force_zero_rate else round(rng.uniform(1.50, 16.50), 2)
+            )
+        return fac
+
+    if ftype == "REVOLVER":
+        comm_c = rng.randint(10_000_000, 120_000_000)  # $100k .. $1.2M
+        if rng.random() < 0.80:
+            bb_c = rng.randint(int(comm_c * 0.55), comm_c)
+        else:
+            bb_c = rng.randint(comm_c, int(comm_c * 1.25))
+        eff_lim_c = min(comm_c, bb_c)
+
+        if force_overdraw:
+            drawn_c = eff_lim_c + rng.randint(500_000, 8_000_000)
+        elif allow_zero_drawn and not force_nonzero_ds and rng.random() < 0.12:
+            drawn_c = 0
+        else:
+            drawn_c = rng.randint(max(500_000, int(eff_lim_c * 0.10)), max(500_000, int(eff_lim_c * 0.95)))
+
+        if force_zero_rate and not force_nonzero_ds:
+            is_floating = False
+        elif force_floating is not None:
+            is_floating = force_floating
+        else:
+            is_floating = rng.random() < 0.80
+
+        undrawn_fee_bps = rng.choice([0, 25, 35, 50, 75, 100])
+        if force_nonzero_ds and drawn_c == 0 and undrawn_fee_bps == 0:
+            undrawn_fee_bps = 50
+
+        fac = {
+            "facility_id": fac_id,
+            "name": f"Working Capital Revolver #{fac_idx + 1}",
+            "lender": lender,
+            "facility_type": "REVOLVER",
+            "commitment_usd": _cents_to_usd(comm_c),
+            "borrowing_base_usd": _cents_to_usd(bb_c),
+            "drawn_balance_usd": _cents_to_usd(drawn_c),
+            "rate_type": "FLOATING" if is_floating else "FIXED",
+            "undrawn_fee_bps": undrawn_fee_bps,
+        }
+        if is_floating:
+            spread_bps = rng.randint(150, 550)
+            if force_nonzero_ds and base_sofr_pct == 0.0 and spread_bps == 0:
+                spread_bps = 250
+            fac["spread_bps"] = spread_bps
+        else:
+            rate_pct = 0.0 if (force_zero_rate and not force_nonzero_ds) else round(rng.uniform(3.50, 14.50), 2)
+            fac["annual_rate_pct"] = rate_pct
+        return fac
+
+    # RBF
+    adv_c = rng.randint(2_000_000, 28_000_000)  # $20k .. $280k
+    factor_rate = round(rng.uniform(1.05, 1.30), 2)
+    remit_pct = round(rng.uniform(5.0, 25.0), 2)
+    return {
+        "facility_id": fac_id,
+        "name": f"Revenue-Based Advance #{fac_idx + 1}",
+        "lender": lender,
+        "facility_type": "RBF",
+        "opening_principal_usd": _cents_to_usd(adv_c),
+        "factor_rate": factor_rate,
+        "remittance_pct_of_gmv": remit_pct,
+    }
+
+
+def test_debt_covenants_invariants_140_trials() -> None:
+    rng = random.Random(20260920)
+
+    seen_facility_types: set[str] = set()
+    seen_facility_counts: set[int] = set()
+    seen_statuses: set[str] = set()
+    seen_alerts: set[str] = set()
+    seen_journal_accounts: set[str] = set()
+
+    zero_rate_facilities = 0
+    floating_facilities = 0
+    overdraw_facilities = 0
+    zero_drawn_revolvers = 0
+    custom_shock_trials = 0
+    strict_floating_interest_increases = 0
+    strict_floating_dscr_decreases = 0
+    zero_ebitda_trials = 0
+    permutation_invariance_verified = 0
+
+    for trial in range(140):
+        # 1) Determine base SOFR, monthly GMV, shock bps, and facility roster
+        base_sofr_pct = 0.0 if trial in (4, 18, 52, 97) else round(rng.uniform(0.25, 7.50), 2)
+        monthly_gmv_c = rng.randint(8_000_000, 65_000_000)  # $80k .. $650k / mo
+
+        if trial == 0:
+            shock_bps = 0
+            facilities = [
+                {
+                    "facility_id": "TERM-01",
+                    "name": "Zero-Interest Promotional Term Note",
+                    "lender": "First Commercial Bank",
+                    "facility_type": "TERM_LOAN",
+                    "opening_principal_usd": 320_000.00,
+                    "rate_type": "FIXED",
+                    "annual_rate_pct": 0.0,
+                    "remaining_months": 36,
+                },
+                {
+                    "facility_id": "REV-01",
+                    "name": "Working Capital Line",
+                    "lender": "Pacific Credit Partners",
+                    "facility_type": "REVOLVER",
+                    "commitment_usd": 450_000.00,
+                    "borrowing_base_usd": 380_000.00,
+                    "drawn_balance_usd": 190_000.00,
+                    "rate_type": "FLOATING",
+                    "spread_bps": 300,
+                    "undrawn_fee_bps": 50,
+                },
+                {
+                    "facility_id": "RBF-01",
+                    "name": "Shopify Capital Advance",
+                    "lender": "Shopify Capital",
+                    "facility_type": "RBF",
+                    "opening_principal_usd": 120_000.00,
+                    "factor_rate": 1.13,
+                    "remittance_pct_of_gmv": 12.0,
+                },
+                {
+                    "facility_id": "LEASE-01",
+                    "name": "ASC 842 Fulfillment Lease",
+                    "lender": "Apex Equipment Leasing",
+                    "facility_type": "EQUIPMENT_LEASE",
+                    "opening_principal_usd": 95_000.00,
+                    "rate_type": "FIXED",
+                    "annual_rate_pct": 6.50,
+                    "remaining_months": 24,
+                },
+            ]
+            metrics = {
+                "ebitda_usd": 950_000.00,
+                "cash_usd": 480_000.00,
+                "current_assets_usd": 920_000.00,
+                "current_liabilities_usd": 340_000.00,
+                "capex_usd": 45_000.00,
+                "cash_taxes_usd": 60_000.00,
+                "monthly_gmv_usd": 240_000.00,
+                "base_sofr_pct": 4.75,
+            }
+        elif trial == 1:
+            # Guaranteed COVENANT_WATCH (MIN_LIQUIDITY headroom = +3.5% < 10%) + custom shock +150 bps
+            shock_bps = 150
+            facilities = [
+                {
+                    "facility_id": "TERM-01",
+                    "name": "Floating Senior Term Facility",
+                    "lender": "First Commercial Bank",
+                    "facility_type": "TERM_LOAN",
+                    "opening_principal_usd": 410_000.37,
+                    "rate_type": "FLOATING",
+                    "spread_bps": 325,
+                    "remaining_months": 37,
+                },
+                {
+                    "facility_id": "REV-01",
+                    "name": "Floating Revolver",
+                    "lender": "Meridian Treasury Bank",
+                    "facility_type": "REVOLVER",
+                    "commitment_usd": 350_000.00,
+                    "borrowing_base_usd": 300_000.00,
+                    "drawn_balance_usd": 180_000.00,
+                    "rate_type": "FLOATING",
+                    "spread_bps": 275,
+                    "undrawn_fee_bps": 40,
+                },
+                {
+                    "facility_id": "RBF-01",
+                    "name": "Growth RBF Advance",
+                    "lender": "Shopify Capital",
+                    "facility_type": "RBF",
+                    "opening_principal_usd": 100_000.00,
+                    "factor_rate": 1.28,
+                    "remittance_pct_of_gmv": 22.0,
+                },
+                {
+                    "facility_id": "LEASE-01",
+                    "name": "0% Vendor Equipment Lease",
+                    "lender": "Apex Equipment Leasing",
+                    "facility_type": "EQUIPMENT_LEASE",
+                    "opening_principal_usd": 77_777.77,
+                    "rate_type": "FIXED",
+                    "annual_rate_pct": 0.0,
+                    "remaining_months": 7,
+                },
+            ]
+            metrics = {
+                "ebitda_usd": 1_250_000.00,
+                "cash_usd": 207_000.00,  # +3.5% above $200k floor -> WATCH
+                "current_assets_usd": 1_100_000.00,
+                "current_liabilities_usd": 400_000.00,
+                "capex_usd": 30_000.00,
+                "cash_taxes_usd": 45_000.00,
+                "monthly_gmv_usd": 210_000.00,
+                "base_sofr_pct": 5.00,
+            }
+        elif trial == 2:
+            # Guaranteed COVENANT_BREACH + BORROWING_BASE_OVERDRAW + +300 bps
+            shock_bps = 300
+            facilities = [
+                _build_debt_facility(fac_idx=0, ftype="TERM_LOAN", rng=rng, force_floating=True),
+                _build_debt_facility(fac_idx=1, ftype="REVOLVER", rng=rng, force_overdraw=True, force_floating=True),
+                _build_debt_facility(fac_idx=2, ftype="RBF", rng=rng),
+            ]
+            metrics = {
+                "ebitda_usd": 140_000.00,
+                "cash_usd": 85_000.00,
+                "current_assets_usd": 260_000.00,
+                "current_liabilities_usd": 310_000.00,
+                "capex_usd": 25_000.00,
+                "cash_taxes_usd": 15_000.00,
+                "monthly_gmv_usd": _cents_to_usd(monthly_gmv_c),
+                "base_sofr_pct": 4.50,
+            }
+        elif trial == 3:
+            # Single floating TERM_LOAN 60 months + max +500 bps shock + zero capex/taxes
+            shock_bps = 500
+            facilities = [
+                {
+                    "facility_id": "TERM-01",
+                    "name": "60-Month Floating Term Loan",
+                    "lender": "First Commercial Bank",
+                    "facility_type": "TERM_LOAN",
+                    "opening_principal_usd": 750_000.99,
+                    "rate_type": "FLOATING",
+                    "spread_bps": 375,
+                    "remaining_months": 60,
+                }
+            ]
+            metrics = {
+                "ebitda_usd": 620_000.00,
+                "cash_usd": 310_000.00,
+                "current_assets_usd": 520_000.00,
+                "current_liabilities_usd": 210_000.00,
+                "capex_usd": 0.0,
+                "cash_taxes_usd": 0.0,
+                "monthly_gmv_usd": 180_000.00,
+                "base_sofr_pct": 5.25,
+            }
+        elif trial == 4:
+            # Single RBF at boundary factor 1.05x / 5% GMV + 0% base SOFR + 0 EBITDA edge case
+            shock_bps = 200
+            facilities = [
+                {
+                    "facility_id": "RBF-01",
+                    "name": "Low-Factor Revenue Advance",
+                    "lender": "Shopify Capital",
+                    "facility_type": "RBF",
+                    "opening_principal_usd": 65_000.13,
+                    "factor_rate": 1.05,
+                    "remittance_pct_of_gmv": 5.0,
+                }
+            ]
+            metrics = {
+                "ebitda_usd": 0.0,
+                "cash_usd": 250_000.00,
+                "current_assets_usd": 400_000.00,
+                "current_liabilities_usd": 200_000.00,
+                "capex_usd": 0.0,
+                "cash_taxes_usd": 0.0,
+                "monthly_gmv_usd": 160_000.00,
+                "base_sofr_pct": 0.0,
+            }
+        else:
+            shock_bps = rng.choice([0, 100, 200, 300]) if trial % 4 == 0 else rng.randint(0, 500)
+
+            n_fac = rng.randint(1, 4)
+            if n_fac == 4 and trial % 2 == 0:
+                chosen_types = list(FACILITY_TYPES)
+                rng.shuffle(chosen_types)
+            else:
+                chosen_types = [rng.choice(FACILITY_TYPES) for _ in range(n_fac)]
+
+            regime = trial % 10
+            is_clean_regime = regime in (0, 3, 6)
+            is_watch_regime = regime in (1, 7)
+
+            facilities = []
+            for f_idx, ftype in enumerate(chosen_types):
+                force_zero_r = (
+                    ftype in ("TERM_LOAN", "EQUIPMENT_LEASE")
+                    and (trial + f_idx) % 9 == 0
+                )
+                force_od = (
+                    ftype == "REVOLVER"
+                    and not is_clean_regime
+                    and not is_watch_regime
+                    and rng.random() < 0.25
+                )
+                facilities.append(
+                    _build_debt_facility(
+                        fac_idx=f_idx,
+                        ftype=ftype,
+                        rng=rng,
+                        force_zero_rate=force_zero_r,
+                        force_overdraw=force_od,
+                        allow_zero_drawn=(n_fac > 1),
+                        force_nonzero_ds=(n_fac == 1),
+                        base_sofr_pct=base_sofr_pct,
+                    )
+                )
+
+            est_principal = sum(
+                float(f.get("opening_principal_usd", f.get("drawn_balance_usd", 0.0)))
+                for f in facilities
+            )
+            if is_clean_regime:
+                ebitda_c = int(round(max(750_000.0, est_principal * 1.40) * 100)) + rng.randint(0, 40_000_000)
+                cash_c = rng.randint(32_000_000, 120_000_000)
+                curr_liab_c = rng.randint(15_000_000, 55_000_000)
+                curr_assets_c = int(curr_liab_c * rng.uniform(1.75, 3.20))
+                capex_c = rng.randint(0, max(100_000, ebitda_c // 20))
+                taxes_c = rng.randint(0, max(100_000, ebitda_c // 20))
+            elif is_watch_regime:
+                ebitda_c = int(round(max(900_000.0, est_principal * 1.60) * 100)) + rng.randint(0, 30_000_000)
+                cash_c = rng.randint(20_200_000, 21_800_000)  # +1% .. +9% above $200k -> WATCH
+                curr_liab_c = rng.randint(15_000_000, 45_000_000)
+                curr_assets_c = int(curr_liab_c * rng.uniform(1.80, 3.00))
+                capex_c = rng.randint(0, max(100_000, ebitda_c // 25))
+                taxes_c = rng.randint(0, max(100_000, ebitda_c // 25))
+            else:
+                ebitda_c = 0 if trial % 37 == 0 else rng.randint(4_000_000, 160_000_000)
+                cash_c = rng.randint(2_500_000, 75_000_000)
+                curr_liab_c = rng.randint(10_000_000, 95_000_000)
+                curr_assets_c = rng.randint(8_000_000, 160_000_000)
+                capex_c = rng.randint(0, 14_000_000)
+                taxes_c = rng.randint(0, 11_000_000)
+
+            metrics = {
+                "ebitda_usd": _cents_to_usd(ebitda_c),
+                "cash_usd": _cents_to_usd(cash_c),
+                "current_assets_usd": _cents_to_usd(curr_assets_c),
+                "current_liabilities_usd": _cents_to_usd(curr_liab_c),
+                "capex_usd": _cents_to_usd(capex_c),
+                "cash_taxes_usd": _cents_to_usd(taxes_c),
+                "monthly_gmv_usd": _cents_to_usd(monthly_gmv_c),
+                "base_sofr_pct": base_sofr_pct,
+            }
+
+        if shock_bps not in (0, 100, 200, 300):
+            custom_shock_trials += 1
+        if float(metrics["ebitda_usd"]) == 0.0:
+            zero_ebitda_trials += 1
+
+        seen_facility_counts.add(len(facilities))
+        payload: dict[str, Any] = {
+            "shop_name": f"Treasury Portfolio #{trial}",
+            "period": f"2026-Q{(trial % 4) + 1}",
+            "financial_metrics": metrics,
+            "facilities": facilities,
+        }
+
+        payload_snap = copy.deepcopy(payload)
+        res = audit_debt_covenants(payload, sofr_shock_bps=shock_bps)
+
+        # 1) Zero input mutation (copy.deepcopy check)
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == DEBT_SCHEMA_VERSION
+        assert res["status"] in DEBT_COVENANTS_STATUSES
+        assert int(res["sofr_shock_bps"]) == shock_bps
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        ps = res["portfolio_summary"]
+        facs_out = res["facilities"]
+        covs_out = res["covenant_results"]
+        scenarios = res["rate_shock_scenarios"]
+        journal_entries = res["journal_entries"]
+        alerts_out = res["alerts"]
+
+        assert len(facs_out) == len(facilities) == int(ps["facility_count"])
+
+        # 2) Amortization conservation (0c drift across every facility & every period)
+        assert res["amortization_conservation_verified"] is True
+        for fac in facs_out:
+            ftype = str(fac["facility_type"])
+            seen_facility_types.add(ftype)
+            assert fac["schedule_conservation_verified"] is True
+            sched = fac["amortization_schedule"]
+            open_c = int(fac["opening_principal_cents"])
+
+            if bool(fac["is_floating"]):
+                floating_facilities += 1
+            if fac["stated_rate_pct"] == 0.0:
+                zero_rate_facilities += 1
+
+            # Per-facility annual debt service conservation
+            assert int(fac["annual_debt_service_cents"]) == (
+                int(fac["annual_principal_cents"])
+                + int(fac["annual_interest_cents"])
+                + int(fac["annual_fees_cents"])
+            )
+
+            for r_idx, row in enumerate(sched):
+                r_open = int(row["opening_balance_cents"])
+                r_princ = int(row["principal_cents"])
+                r_int = int(row["interest_cents"])
+                r_fee = int(row["fee_cents"])
+                r_iof = int(row["interest_or_fee_cents"])
+                r_pmt = int(row["payment_cents"])
+                r_end = int(row["ending_balance_cents"])
+                assert r_open >= 0 and r_princ >= 0 and r_int >= 0 and r_fee >= 0 and r_end >= 0
+                assert r_open - r_princ == r_end
+                assert r_iof == r_int + r_fee
+                assert r_pmt == r_princ + r_iof
+                if r_idx > 0:
+                    assert r_open == int(sched[r_idx - 1]["ending_balance_cents"])
+
+            if ftype in ("TERM_LOAN", "EQUIPMENT_LEASE", "RBF"):
+                assert sum(int(r["principal_cents"]) for r in sched) == open_c
+                if open_c > 0:
+                    assert len(sched) >= 1
+                    assert int(sched[0]["opening_balance_cents"]) == open_c
+                    assert int(sched[-1]["ending_balance_cents"]) == 0
+                else:
+                    assert sched == []
+                assert sum(int(r["payment_cents"]) for r in sched) == int(fac["total_payback_cents"])
+                assert int(fac["total_payback_cents"]) == (
+                    open_c + int(fac["total_interest_cents"]) + int(fac["total_fee_cents"])
+                )
+                if ftype == "RBF":
+                    assert sum(int(r["fee_cents"]) for r in sched) == int(fac["total_fee_cents"])
+                    assert float(fac["effective_apr_pct"]) >= 0.0
+                    assert float(fac["effective_ear_pct"]) >= float(fac["effective_apr_pct"])
+                else:
+                    assert sum(int(r["interest_cents"]) for r in sched) == int(fac["total_interest_cents"])
+            else:  # REVOLVER
+                assert len(sched) == 12
+                assert sum(int(r["interest_cents"]) for r in sched) == int(fac["annual_interest_cents"])
+                assert sum(int(r["fee_cents"]) for r in sched) == int(fac["annual_fees_cents"])
+                eff_lim_c = min(int(fac["commitment_cents"]), int(fac["borrowing_base_cents"]))
+                drawn_c = int(fac["drawn_balance_cents"])
+                assert int(fac["availability_cents"]) == max(0, eff_lim_c - drawn_c)
+                assert int(fac["overdraw_cents"]) == max(0, drawn_c - eff_lim_c)
+                if int(fac["overdraw_cents"]) > 0:
+                    overdraw_facilities += 1
+                if drawn_c == 0:
+                    zero_drawn_revolvers += 1
+
+        # 3) Portfolio debt-service & total-debt conservation (0c drift)
+        assert res["debt_service_conservation_verified"] is True
+        expected_total_debt_c = sum(int(f["opening_principal_cents"]) for f in facs_out)
+        assert int(ps["total_debt_cents"]) == expected_total_debt_c
+        assert int(ps["floating_debt_cents"]) + int(ps["fixed_debt_cents"]) == expected_total_debt_c
+        assert int(ps["annual_principal_cents"]) == sum(int(f["annual_principal_cents"]) for f in facs_out)
+        assert int(ps["annual_interest_cents"]) == sum(int(f["annual_interest_cents"]) for f in facs_out)
+        assert int(ps["annual_fees_cents"]) == sum(int(f["annual_fees_cents"]) for f in facs_out)
+        assert int(ps["annual_debt_service_cents"]) == (
+            int(ps["annual_principal_cents"])
+            + int(ps["annual_interest_cents"])
+            + int(ps["annual_fees_cents"])
+        )
+        assert int(ps["annual_debt_service_cents"]) == sum(
+            int(f["annual_debt_service_cents"]) for f in facs_out
+        )
+
+        # 4) Monthly CPA debt-service journal balance (0c drift)
+        assert res["journal_balanced"] is True
+        sum_dr = sum(int(e["debit_cents"]) for e in journal_entries)
+        sum_cr = sum(int(e["credit_cents"]) for e in journal_entries)
+        assert sum_dr == sum_cr
+        assert sum_dr == int(res["total_debits_cents"]) == int(res["total_credits_cents"])
+        assert sum_dr == int(ps["monthly_debt_service_cents"])
+        for entry in journal_entries:
+            acct_code = str(entry["account_code"])
+            assert acct_code in DEBT_CHART_OF_ACCOUNTS
+            seen_journal_accounts.add(acct_code)
+
+        # Covenants & alerts sanity
+        for cov in covs_out:
+            assert str(cov["code"]) in COVENANT_CODES
+        for alert in alerts_out:
+            a_code = str(alert["code"])
+            assert a_code in DEBT_ALERT_CODES
+            seen_alerts.add(a_code)
+
+        # 5) Rate-Shock Monotonicity across +0/+100/+200/+300 bps ladder (and full sorted ladder)
+        by_shock = {int(sc["shock_bps"]): sc for sc in scenarios}
+        assert {0, 100, 200, 300} <= set(by_shock.keys())
+        assert shock_bps in by_shock
+        assert by_shock[shock_bps]["is_active_scenario"] is True
+        assert int(by_shock[shock_bps]["annual_interest_cents"]) == int(ps["annual_interest_cents"])
+        assert by_shock[shock_bps]["dscr"] == ps["dscr"]
+
+        # Full sorted ladder monotonicity
+        for s_idx in range(1, len(scenarios)):
+            prev_sc = scenarios[s_idx - 1]
+            curr_sc = scenarios[s_idx]
+            assert int(curr_sc["shock_bps"]) > int(prev_sc["shock_bps"])
+            assert int(curr_sc["annual_interest_cents"]) >= int(prev_sc["annual_interest_cents"])
+            assert int(curr_sc["annual_debt_service_cents"]) >= int(prev_sc["annual_debt_service_cents"])
+            assert curr_sc["dscr"] is not None and prev_sc["dscr"] is not None
+            assert float(curr_sc["dscr"]) <= float(prev_sc["dscr"])
+            assert int(curr_sc["ebitda_cushion_cents"]) <= int(prev_sc["ebitda_cushion_cents"])
+
+        # Explicit +0/+100/+200/+300 bps monotonicity inequalities
+        assert (
+            int(by_shock[300]["annual_interest_cents"])
+            >= int(by_shock[200]["annual_interest_cents"])
+            >= int(by_shock[100]["annual_interest_cents"])
+            >= int(by_shock[0]["annual_interest_cents"])
+        )
+        assert (
+            float(by_shock[300]["dscr"])
+            <= float(by_shock[200]["dscr"])
+            <= float(by_shock[100]["dscr"])
+            <= float(by_shock[0]["dscr"])
+        )
+        if int(by_shock[300]["annual_interest_cents"]) > int(by_shock[0]["annual_interest_cents"]):
+            strict_floating_interest_increases += 1
+        if float(by_shock[300]["dscr"]) < float(by_shock[0]["dscr"]):
+            strict_floating_dscr_decreases += 1
+
+        # 6) 64-hex RFC-6962 debt_merkle_root validity, repeat determinism & facility permutation invariance
+        merkle_root = res["debt_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = audit_debt_covenants(payload, sofr_shock_bps=shock_bps)
+        assert payload == payload_snap
+        assert res_repeat["debt_merkle_root"] == merkle_root
+        assert res_repeat["portfolio_summary"] == ps
+        assert res_repeat["rate_shock_scenarios"] == scenarios
+
+        if len(facilities) >= 2:
+            perm_payload = copy.deepcopy(payload)
+            perm_facs = list(perm_payload["facilities"])
+            rng.shuffle(perm_facs)
+            if perm_facs == perm_payload["facilities"]:
+                perm_facs.reverse()
+            perm_payload["facilities"] = perm_facs
+            perm_snap = copy.deepcopy(perm_payload)
+            res_perm = audit_debt_covenants(perm_payload, sofr_shock_bps=shock_bps)
+            assert perm_payload == perm_snap
+            assert res_perm["debt_merkle_root"] == merkle_root
+            assert res_perm["portfolio_summary"] == ps
+            permutation_invariance_verified += 1
+
+    assert seen_facility_types == set(FACILITY_TYPES)
+    assert seen_facility_counts == {1, 2, 3, 4}
+    assert seen_statuses == set(DEBT_COVENANTS_STATUSES)
+    assert seen_alerts == set(DEBT_ALERT_CODES)
+    assert {"1000", "2150", "2160", "2170", "7100", "7110"} <= seen_journal_accounts
+    assert zero_rate_facilities >= 15
+    assert floating_facilities >= 70
+    assert overdraw_facilities >= 8
+    assert zero_drawn_revolvers >= 3
+    assert custom_shock_trials >= 50
+    assert strict_floating_interest_increases >= 60
+    assert strict_floating_dscr_decreases >= 40
+    assert zero_ebitda_trials >= 2
+    assert permutation_invariance_verified >= 90
+
+
+# ---------------------------------------------------------------------------
+# 20. ASC 606 Deferred Revenue Waterfall & Multi-Element SSP (140 trials)
+# ---------------------------------------------------------------------------
+
+_REVREC_TARGET_TERMS: tuple[int, ...] = (3, 5, 7, 11, 13, 18, 24)
+_REVREC_EXTRA_TERMS: tuple[int, ...] = (1, 6, 12, 17, 19, 30, 36)
+_REVREC_CUSTOMERS: tuple[str, ...] = (
+    "Northstar Retail Group",
+    "Meridian Commerce Corp",
+    "Artisan Roasters Co",
+    "Harbor Gift Card Cohort",
+    "Summit Omnichannel LLC",
+    "Cascade Brands Holdings",
+)
+
+
+def _revrec_period(month_index: int) -> str:
+    """Convert an absolute month index (`year * 12 + (month - 1)`) to `YYYY-MM`."""
+    year, m0 = divmod(month_index, 12)
+    return f"{year:04d}-{m0 + 1:02d}"
+
+
+def _build_revrec_obligation(
+    *,
+    contract_idx: int,
+    ob_idx: int,
+    method: str,
+    billing_idx: int,
+    ssp_c: int,
+    est_alloc_c: int,
+    rng: random.Random,
+    force_term: int | None = None,
+    force_zero_breakage: bool = False,
+    force_breakage_cap: bool = False,
+    force_clean: bool = False,
+) -> dict[str, Any]:
+    """Construct one randomized valid ASC 606 performance obligation."""
+    ob_id = f"C{contract_idx + 1}-POB-{ob_idx + 1}"
+    base: dict[str, Any] = {
+        "obligation_id": ob_id,
+        "name": f"{method.replace('_', ' ').title()} Obligation {ob_id}",
+        "recognition_method": method,
+        "ssp_usd": _cents_to_usd(ssp_c),
+    }
+
+    if method == "POINT_IN_TIME":
+        delivered = True if force_clean else (rng.random() < 0.75)
+        base["delivered"] = delivered
+        if delivered or rng.random() < 0.5:
+            base["delivery_period"] = _revrec_period(billing_idx + rng.randint(0, 5))
+        return base
+
+    if method == "MILESTONE":
+        completed = True if force_clean else (rng.random() < 0.70)
+        base["milestone_completed"] = completed
+        if completed or rng.random() < 0.5:
+            base["milestone_period"] = _revrec_period(billing_idx + rng.randint(0, 5))
+        return base
+
+    if method == "RATABLE_MONTHLY":
+        if force_term is not None:
+            term = force_term
+        elif force_clean:
+            term = rng.choice([3, 5, 6, 7, 11, 12])
+        elif rng.random() < 0.78:
+            term = rng.choice(_REVREC_TARGET_TERMS)
+        else:
+            term = rng.choice(_REVREC_EXTRA_TERMS)
+        start_offset = 0 if force_clean else rng.randint(0, 3)
+        base["start_period"] = _revrec_period(billing_idx + start_offset)
+        base["term_months"] = term
+        return base
+
+    # GIFT_CARD_BREAKAGE
+    if force_zero_breakage:
+        brk_pct = 0.0
+    elif force_breakage_cap:
+        brk_pct = round(rng.uniform(8.0, 15.0), 2)
+    else:
+        brk_pct = round(rng.uniform(1.0, 15.0), 2)
+    base["breakage_rate_pct"] = brk_pct
+
+    redemptions: list[dict[str, Any]] = []
+    if force_breakage_cap and est_alloc_c > 0:
+        # Exceed unredeemed liability across 3 months so proportional breakage cap triggers
+        n_red = 3
+        total_red_c = int(est_alloc_c * rng.uniform(0.98, 1.25))
+        part = max(100, total_red_c // n_red)
+        for r_i in range(n_red):
+            redemptions.append(
+                {
+                    "period": _revrec_period(billing_idx + r_i),
+                    "amount_usd": _cents_to_usd(part if r_i < n_red - 1 else max(100, total_red_c - part * (n_red - 1))),
+                }
+            )
+    elif rng.random() < 0.14:
+        # Zero redemptions edge case (100% unredeemed gift card liability)
+        redemptions = []
+    else:
+        n_red = rng.randint(1, 5)
+        max_pool_c = max(10_000, int(est_alloc_c * rng.uniform(0.20, 0.85)))
+        offsets = sorted(rng.sample(range(0, 7), k=min(n_red, 7)))
+        remaining_budget = max_pool_c
+        for idx_o, off in enumerate(offsets):
+            if idx_o == len(offsets) - 1:
+                amt_c = max(100, remaining_budget)
+            else:
+                amt_c = rng.randint(100, max(100, remaining_budget // (len(offsets) - idx_o)))
+                remaining_budget = max(100, remaining_budget - amt_c)
+            redemptions.append(
+                {
+                    "period": _revrec_period(billing_idx + off),
+                    "amount_usd": _cents_to_usd(amt_c),
+                }
+            )
+
+    base["redemptions"] = redemptions
+    return base
+
+
+def test_rev_rec_asc606_invariants_140_trials() -> None:
+    rng = random.Random(20260921)
+
+    seen_methods: set[str] = set()
+    seen_contract_counts: set[int] = set()
+    seen_ratable_terms: set[int] = set()
+    seen_statuses: set[str] = set()
+    seen_alerts: set[str] = set()
+    seen_journal_accounts: set[str] = set()
+
+    bundle_discount_contracts = 0
+    bundle_premium_contracts = 0
+    undelivered_pit_count = 0
+    incomplete_milestone_count = 0
+    zero_breakage_gc_count = 0
+    positive_breakage_gc_count = 0
+    breakage_cap_triggered_count = 0
+    credit_memo_contracts = 0
+    full_refund_contracts = 0
+    future_credit_memo_trials = 0
+    positive_lt_deferred_trials = 0
+    positive_st_deferred_trials = 0
+    permutation_invariance_verified = 0
+
+    for trial in range(140):
+        base_idx = 2026 * 12 + rng.randint(0, 8)  # 2026-01 .. 2026-09
+        contracts: list[dict[str, Any]] = []
+
+        if trial == 0:
+            # 4-contract kitchen sink: discount bundle + 24m ST/LT + gift card w/ CM + premium undelivered bundle
+            report_period = _revrec_period(base_idx + 2)
+            contracts = [
+                {
+                    "contract_id": "CTR-001",
+                    "customer_name": _REVREC_CUSTOMERS[0],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 37_111.17,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C1-POB-1",
+                            "name": "POS Hardware Kit",
+                            "recognition_method": "POINT_IN_TIME",
+                            "delivery_period": _revrec_period(base_idx),
+                            "delivered": True,
+                            "ssp_usd": 9_137.03,
+                        },
+                        {
+                            "obligation_id": "C1-POB-2",
+                            "name": "Implementation Milestone",
+                            "recognition_method": "MILESTONE",
+                            "milestone_period": _revrec_period(base_idx + 1),
+                            "milestone_completed": True,
+                            "ssp_usd": 4_821.11,
+                        },
+                        {
+                            "obligation_id": "C1-POB-3",
+                            "name": "7-Month Prime SaaS",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx),
+                            "term_months": 7,
+                            "ssp_usd": 29_999.97,
+                        },
+                    ],
+                },
+                {
+                    "contract_id": "CTR-002",
+                    "customer_name": _REVREC_CUSTOMERS[1],
+                    "billing_period": _revrec_period(base_idx + 1),
+                    "contract_value_usd": 49_999.99,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C2-POB-1",
+                            "name": "24-Month Enterprise SaaS",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx + 1),
+                            "term_months": 24,
+                            "ssp_usd": 49_999.99,
+                        }
+                    ],
+                },
+                {
+                    "contract_id": "CTR-003",
+                    "customer_name": _REVREC_CUSTOMERS[3],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 14_500.00,
+                    "credit_memos": [
+                        {
+                            "memo_id": "CM-001",
+                            "period": _revrec_period(base_idx + 2),
+                            "amount_usd": 500.00,
+                            "reason": "Partial batch refund",
+                        }
+                    ],
+                    "obligations": [
+                        {
+                            "obligation_id": "C3-POB-1",
+                            "name": "Gift Card Pool",
+                            "recognition_method": "GIFT_CARD_BREAKAGE",
+                            "breakage_rate_pct": 8.5,
+                            "ssp_usd": 14_000.00,
+                            "redemptions": [
+                                {"period": _revrec_period(base_idx), "amount_usd": 2_250.33},
+                                {"period": _revrec_period(base_idx + 1), "amount_usd": 3_410.17},
+                                {"period": _revrec_period(base_idx + 2), "amount_usd": 4_125.50},
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "contract_id": "CTR-004",
+                    "customer_name": _REVREC_CUSTOMERS[4],
+                    "billing_period": _revrec_period(base_idx + 2),
+                    "contract_value_usd": 24_000.00,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C4-POB-1",
+                            "name": "Pending Hardware Delivery",
+                            "recognition_method": "POINT_IN_TIME",
+                            "delivered": False,
+                            "ssp_usd": 12_000.00,
+                        },
+                        {
+                            "obligation_id": "C4-POB-2",
+                            "name": "Open Go-Live Milestone",
+                            "recognition_method": "MILESTONE",
+                            "milestone_completed": False,
+                            "ssp_usd": 8_000.00,
+                        },
+                    ],
+                },
+            ]
+        elif trial == 1:
+            # Clean AUDIT_READY single contract (11-month prime ratable, exact SSP, no LT deferred)
+            report_period = _revrec_period(base_idx + 2)
+            contracts = [
+                {
+                    "contract_id": "CTR-001",
+                    "customer_name": _REVREC_CUSTOMERS[2],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 22_000.07,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C1-POB-1",
+                            "name": "11-Month Prime Subscription",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx),
+                            "term_months": 11,
+                            "ssp_usd": 22_000.07,
+                        }
+                    ],
+                }
+            ]
+        elif trial == 2:
+            # Full credit memo (net_tx == 0) + 0% breakage GC + 13-month prime ratable
+            report_period = _revrec_period(base_idx + 1)
+            contracts = [
+                {
+                    "contract_id": "CTR-001",
+                    "customer_name": _REVREC_CUSTOMERS[0],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 12_500.00,
+                    "credit_memos": [
+                        {
+                            "memo_id": "CM-FULL",
+                            "period": _revrec_period(base_idx + 1),
+                            "amount_usd": 12_500.00,
+                            "reason": "Full pre-launch cancellation",
+                        }
+                    ],
+                    "obligations": [
+                        {
+                            "obligation_id": "C1-POB-1",
+                            "name": "Cancelled SaaS Subscription",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx),
+                            "term_months": 13,
+                            "ssp_usd": 12_500.00,
+                        }
+                    ],
+                },
+                {
+                    "contract_id": "CTR-002",
+                    "customer_name": _REVREC_CUSTOMERS[3],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 9_000.00,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C2-POB-1",
+                            "name": "Zero-Breakage Gift Cards",
+                            "recognition_method": "GIFT_CARD_BREAKAGE",
+                            "breakage_rate_pct": 0.0,
+                            "ssp_usd": 9_000.00,
+                            "redemptions": [
+                                {"period": _revrec_period(base_idx), "amount_usd": 3_000.00},
+                                {"period": _revrec_period(base_idx + 1), "amount_usd": 2_500.00},
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "contract_id": "CTR-003",
+                    "customer_name": _REVREC_CUSTOMERS[5],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 31_333.33,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C3-POB-1",
+                            "name": "13-Month Prime Plan",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx),
+                            "term_months": 13,
+                            "ssp_usd": 31_333.33,
+                        }
+                    ],
+                },
+            ]
+        elif trial == 3:
+            # Breakage-cap-triggered GC (15%) + 3m & 5m prime ratables + future credit memo after report_period
+            report_period = _revrec_period(base_idx + 1)
+            contracts = [
+                {
+                    "contract_id": "CTR-001",
+                    "customer_name": _REVREC_CUSTOMERS[3],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 10_000.00,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C1-POB-1",
+                            "name": "Capped Gift Card Cohort",
+                            "recognition_method": "GIFT_CARD_BREAKAGE",
+                            "breakage_rate_pct": 15.0,
+                            "ssp_usd": 10_000.00,
+                            "redemptions": [
+                                {"period": _revrec_period(base_idx), "amount_usd": 4_500.00},
+                                {"period": _revrec_period(base_idx + 1), "amount_usd": 4_800.00},
+                                {"period": _revrec_period(base_idx + 2), "amount_usd": 2_000.00},
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "contract_id": "CTR-002",
+                    "customer_name": _REVREC_CUSTOMERS[1],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 25_000.03,
+                    "credit_memos": [
+                        {
+                            "memo_id": "CM-FUTURE",
+                            "period": _revrec_period(base_idx + 4),
+                            "amount_usd": 2_500.00,
+                            "reason": "Scheduled post-report-period volume rebate",
+                        }
+                    ],
+                    "obligations": [
+                        {
+                            "obligation_id": "C2-POB-1",
+                            "name": "3-Month Prime Sprint",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx),
+                            "term_months": 3,
+                            "ssp_usd": 10_000.00,
+                        },
+                        {
+                            "obligation_id": "C2-POB-2",
+                            "name": "5-Month Prime Retainer",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx + 1),
+                            "term_months": 5,
+                            "ssp_usd": 16_000.00,
+                        },
+                    ],
+                },
+            ]
+        elif trial == 4:
+            # 18-month ratable + report_period BEFORE second contract's future billing_period
+            report_period = _revrec_period(base_idx + 1)
+            contracts = [
+                {
+                    "contract_id": "CTR-001",
+                    "customer_name": _REVREC_CUSTOMERS[4],
+                    "billing_period": _revrec_period(base_idx),
+                    "contract_value_usd": 36_001.19,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C1-POB-1",
+                            "name": "18-Month Cloud Subscription",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx),
+                            "term_months": 18,
+                            "ssp_usd": 36_001.19,
+                        }
+                    ],
+                },
+                {
+                    "contract_id": "CTR-002",
+                    "customer_name": _REVREC_CUSTOMERS[5],
+                    "billing_period": _revrec_period(base_idx + 4),
+                    "contract_value_usd": 18_000.00,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": "C2-POB-1",
+                            "name": "Future Hardware Shipment",
+                            "recognition_method": "POINT_IN_TIME",
+                            "delivery_period": _revrec_period(base_idx + 4),
+                            "delivered": True,
+                            "ssp_usd": 6_000.00,
+                        },
+                        {
+                            "obligation_id": "C2-POB-2",
+                            "name": "Future 7-Month Plan",
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": _revrec_period(base_idx + 4),
+                            "term_months": 7,
+                            "ssp_usd": 14_000.00,
+                        },
+                    ],
+                },
+            ]
+        else:
+            force_clean = trial % 10 == 1
+            n_contracts = 1 if force_clean else rng.randint(1, 4)
+            report_offset = rng.randint(0, 3) if force_clean else rng.randint(-1, 14)
+            report_period = _revrec_period(base_idx + report_offset)
+
+            for c_idx in range(n_contracts):
+                bill_idx = base_idx if force_clean else (base_idx + rng.randint(0, 4))
+                gross_c = rng.randint(200_000, 12_000_000)  # $2,000.00 .. $120,000.00
+
+                credit_memos: list[dict[str, Any]] = []
+                total_cm_c = 0
+                if not force_clean and rng.random() < 0.48:
+                    if rng.random() < 0.06:
+                        # Exact full refund -> net_transaction_price == 0
+                        cm_c = gross_c
+                        credit_memos.append(
+                            {
+                                "memo_id": f"CM-{c_idx + 1}-01",
+                                "period": _revrec_period(bill_idx + rng.randint(0, 4)),
+                                "amount_usd": _cents_to_usd(cm_c),
+                                "reason": "Full contract cancellation refund",
+                            }
+                        )
+                        total_cm_c = cm_c
+                    else:
+                        n_cms = rng.randint(1, 2)
+                        max_cm_budget = max(1_000, int(gross_c * 0.30))
+                        rem_cm = max_cm_budget
+                        for cm_i in range(n_cms):
+                            cm_c = rng.randint(500, max(500, rem_cm // (n_cms - cm_i)))
+                            rem_cm = max(500, rem_cm - cm_c)
+                            total_cm_c += cm_c
+                            credit_memos.append(
+                                {
+                                    "memo_id": f"CM-{c_idx + 1}-{cm_i + 1:02d}",
+                                    "period": _revrec_period(bill_idx + rng.randint(0, 6)),
+                                    "amount_usd": _cents_to_usd(cm_c),
+                                    "reason": "Partial billing adjustment / credit memo",
+                                }
+                            )
+
+                net_tx_c = gross_c - total_cm_c
+                n_obs = 1 if force_clean else (rng.randint(2, 4) if rng.random() < 0.60 else 1)
+
+                # Choose obligation methods
+                if force_clean:
+                    ob_methods = [rng.choice(["POINT_IN_TIME", "MILESTONE", "RATABLE_MONTHLY"])]
+                elif n_obs == 1:
+                    ob_methods = [rng.choice(RECOGNITION_METHODS)]
+                else:
+                    ob_methods = [rng.choice(RECOGNITION_METHODS) for _ in range(n_obs)]
+
+                # Choose SSPs exercising bundled discounts, bundled premiums, and exact matches
+                if n_obs == 1:
+                    ssp_list = [max(10_000, net_tx_c) if net_tx_c > 0 else gross_c]
+                else:
+                    raw_weights = [rng.randint(10_001, 500_007) for _ in range(n_obs)]
+                    if net_tx_c == 0:
+                        ssp_list = raw_weights
+                    else:
+                        pricing_mode = (trial + c_idx) % 5
+                        if pricing_mode in (0, 1, 2):
+                            # Bundled discount: total_ssp > net_tx
+                            target_total_ssp = int(net_tx_c * rng.uniform(1.06, 1.38))
+                        elif pricing_mode == 3:
+                            # Bundled premium: total_ssp < net_tx
+                            target_total_ssp = max(n_obs * 100, int(net_tx_c * rng.uniform(0.75, 0.94)))
+                        else:
+                            # Exact SSP match
+                            target_total_ssp = net_tx_c
+                        w_sum = sum(raw_weights)
+                        ssp_list = [
+                            max(100, int((target_total_ssp * w) // w_sum))
+                            for w in raw_weights
+                        ]
+                        if pricing_mode == 4:
+                            diff = target_total_ssp - sum(ssp_list)
+                            ssp_list[0] = max(100, ssp_list[0] + diff)
+
+                obs_list: list[dict[str, Any]] = []
+                ssp_sum = sum(ssp_list)
+                for o_idx, (m_kind, ssp_c) in enumerate(zip(ob_methods, ssp_list, strict=True)):
+                    est_alloc_c = (
+                        int((net_tx_c * ssp_c) // ssp_sum) if (net_tx_c > 0 and ssp_sum > 0) else 0
+                    )
+                    force_term = (
+                        _REVREC_TARGET_TERMS[(trial + c_idx + o_idx) % len(_REVREC_TARGET_TERMS)]
+                        if (m_kind == "RATABLE_MONTHLY" and not force_clean and trial % 3 == 0)
+                        else None
+                    )
+                    obs_list.append(
+                        _build_revrec_obligation(
+                            contract_idx=c_idx,
+                            ob_idx=o_idx,
+                            method=m_kind,
+                            billing_idx=bill_idx,
+                            ssp_c=ssp_c,
+                            est_alloc_c=est_alloc_c,
+                            rng=rng,
+                            force_term=force_term,
+                            force_zero_breakage=(m_kind == "GIFT_CARD_BREAKAGE" and (trial + o_idx) % 7 == 0),
+                            force_breakage_cap=(m_kind == "GIFT_CARD_BREAKAGE" and (trial + o_idx) % 5 == 0),
+                            force_clean=force_clean,
+                        )
+                    )
+
+                contracts.append(
+                    {
+                        "contract_id": f"CTR-{trial:03d}-{c_idx + 1:02d}",
+                        "customer_name": _REVREC_CUSTOMERS[(trial + c_idx) % len(_REVREC_CUSTOMERS)],
+                        "description": f"ASC 606 Contract #{trial}-{c_idx + 1}",
+                        "billing_period": _revrec_period(bill_idx),
+                        "contract_value_usd": _cents_to_usd(gross_c),
+                        "credit_memos": credit_memos,
+                        "obligations": obs_list,
+                    }
+                )
+
+        seen_contract_counts.add(len(contracts))
+        payload: dict[str, Any] = {
+            "shop_name": f"RevRec Commerce Studio #{trial}",
+            "report_period": report_period,
+            "contracts": contracts,
+        }
+
+        payload_snap = copy.deepcopy(payload)
+        res = run_rev_rec_waterfall(payload)
+
+        # 1) Zero input mutation (copy.deepcopy check)
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == REVREC_SCHEMA_VERSION
+        assert res["status"] in REV_REC_STATUSES
+        assert res["report_period"] == report_period
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        ps = res["period_summary"]
+        contracts_out = res["contracts"]
+        rollforward = res["monthly_rollforward"]
+        journal_entries = res["journal_entries"]
+        alerts_out = res["alerts"]
+
+        assert len(contracts_out) == len(contracts) == int(ps["contract_count"])
+
+        # 2) ASC 606 Step 4 SSP Conservation (0c drift on EVERY contract)
+        assert res["ssp_conservation_verified"] is True
+        # 3) ASC 606 Step 5 Recognition Conservation (0c drift on EVERY obligation)
+        assert res["recognition_conservation_verified"] is True
+
+        total_all_sched_rec_c = 0
+        total_all_rem_unsched_c = 0
+        has_future_cm = False
+
+        for c_out in contracts_out:
+            assert c_out["ssp_conservation_verified"] is True
+            assert c_out["recognition_conservation_verified"] is True
+
+            gross_c = int(c_out["gross_contract_value_cents"])
+            cm_c = int(c_out["credit_memos_cents"])
+            net_c = int(c_out["net_transaction_price_cents"])
+            assert net_c == gross_c - cm_c
+            assert sum(int(m["amount_cents"]) for m in c_out["credit_memos"]) == cm_c
+
+            if cm_c > 0:
+                credit_memo_contracts += 1
+            if cm_c == gross_c and gross_c > 0:
+                full_refund_contracts += 1
+            if any(str(m["period"]) > report_period for m in c_out["credit_memos"]):
+                has_future_cm = True
+
+            obs_out = c_out["obligations"]
+            assert sum(int(ob["allocated_price_cents"]) for ob in obs_out) == net_c
+            assert sum(int(ob["ssp_cents"]) for ob in obs_out) == int(c_out["total_ssp_cents"])
+            if int(c_out["total_ssp_cents"]) > 0:
+                assert sum(int(ob["ssp_share_bps"]) for ob in obs_out) == 10_000
+
+            if len(obs_out) > 1:
+                if int(c_out["bundle_discount_cents"]) > 0:
+                    bundle_discount_contracts += 1
+                elif int(c_out["bundle_discount_cents"]) < 0:
+                    bundle_premium_contracts += 1
+
+            # Per-contract ST + LT deferred liability split conservation
+            assert (
+                int(c_out["short_term_deferred_cents"]) + int(c_out["long_term_deferred_cents"])
+                == int(c_out["ending_deferred_cents"])
+            )
+
+            for ob in obs_out:
+                method = str(ob["recognition_method"])
+                seen_methods.add(method)
+                assert ob["conservation_verified"] is True
+
+                alloc_c = int(ob["allocated_price_cents"])
+                rem_c = int(ob["remaining_deferred_cents"])
+                sched = ob["schedule"]
+                sched_sum = sum(int(s["recognized_cents"]) for s in sched)
+                assert sched_sum == int(ob["total_scheduled_recognized_cents"])
+                assert sched_sum + rem_c == alloc_c
+                assert rem_c >= 0
+
+                total_all_sched_rec_c += sched_sum
+                total_all_rem_unsched_c += rem_c
+
+                if method == "RATABLE_MONTHLY":
+                    term_m = int(ob["term_months"])
+                    seen_ratable_terms.add(term_m)
+                    assert len(sched) == term_m
+                    assert rem_c == 0
+                    assert sched_sum == alloc_c
+                    recs = [int(s["recognized_cents"]) for s in sched]
+                    assert max(recs) - min(recs) <= 1
+                elif method == "POINT_IN_TIME":
+                    if bool(ob["delivered"]):
+                        assert sched_sum == alloc_c and rem_c == 0
+                    else:
+                        undelivered_pit_count += 1
+                        assert sched_sum == 0 and rem_c == alloc_c
+                elif method == "MILESTONE":
+                    if bool(ob["milestone_completed"]):
+                        assert sched_sum == alloc_c and rem_c == 0
+                    else:
+                        incomplete_milestone_count += 1
+                        assert sched_sum == 0 and rem_c == alloc_c
+                else:  # GIFT_CARD_BREAKAGE
+                    if ob["breakage_rate_pct"] == 0.0:
+                        zero_breakage_gc_count += 1
+                    elif float(ob["breakage_rate_pct"]) > 0.0:
+                        positive_breakage_gc_count += 1
+                    if bool(ob["breakage_cap_triggered"]):
+                        breakage_cap_triggered_count += 1
+                    for s in sched:
+                        assert int(s["recognized_cents"]) == (
+                            int(s["redemption_cents"]) + int(s["breakage_cents"])
+                        )
+                    assert sched_sum <= alloc_c
+
+        if has_future_cm:
+            future_credit_memo_trials += 1
+
+        # 4) Monthly Rollforward Conservation & Period Continuity (0c drift across EVERY month)
+        assert res["rollforward_conservation_verified"] is True
+        assert len(rollforward) >= 1
+        assert int(rollforward[0]["beginning_deferred_cents"]) == 0
+        report_rows: list[dict[str, Any]] = []
+        for idx_r, row in enumerate(rollforward):
+            assert row["rollforward_verified"] is True
+            beg_c = int(row["beginning_deferred_cents"])
+            bill_c = int(row["billings_cents"])
+            cm_c = int(row["credit_memos_cents"])
+            rec_c = int(row["recognized_cents"])
+            end_c = int(row["ending_deferred_cents"])
+            assert beg_c + bill_c - cm_c - rec_c == end_c
+            assert int(row["net_billings_cents"]) == bill_c - cm_c
+            if idx_r > 0:
+                assert beg_c == int(rollforward[idx_r - 1]["ending_deferred_cents"])
+            if bool(row["is_report_period"]):
+                report_rows.append(row)
+
+        assert len(report_rows) == 1
+        rep_row = report_rows[0]
+        assert rep_row["period"] == report_period
+        assert int(rep_row["beginning_deferred_cents"]) == int(ps["beginning_deferred_cents"])
+        assert int(rep_row["billings_cents"]) == int(ps["period_billings_cents"])
+        assert int(rep_row["credit_memos_cents"]) == int(ps["period_credit_memos_cents"])
+        assert int(rep_row["recognized_cents"]) == int(ps["period_recognized_cents"])
+        assert int(rep_row["ending_deferred_cents"]) == int(ps["ending_deferred_cents"])
+
+        # Whole-horizon rollforward totals vs contract & obligation aggregates
+        assert sum(int(r["billings_cents"]) for r in rollforward) == int(
+            ps["total_gross_contract_value_cents"]
+        )
+        assert sum(int(r["credit_memos_cents"]) for r in rollforward) == int(
+            ps["total_credit_memos_cents"]
+        )
+        assert sum(int(r["recognized_cents"]) for r in rollforward) == total_all_sched_rec_c
+        assert int(rollforward[-1]["ending_deferred_cents"]) == total_all_rem_unsched_c
+
+        # 5) Short-Term + Long-Term Deferred Liability Split Conservation (0c drift)
+        assert res["liability_split_verified"] is True
+        st_c = int(ps["short_term_deferred_cents"])
+        lt_c = int(ps["long_term_deferred_cents"])
+        end_def_c = int(ps["ending_deferred_cents"])
+        assert st_c + lt_c == end_def_c
+        assert st_c == sum(int(c["short_term_deferred_cents"]) for c in contracts_out)
+        assert lt_c == sum(int(c["long_term_deferred_cents"]) for c in contracts_out)
+        assert end_def_c == sum(int(c["ending_deferred_cents"]) for c in contracts_out)
+        if st_c > 0:
+            positive_st_deferred_trials += 1
+        if lt_c > 0:
+            positive_lt_deferred_trials += 1
+
+        # 6) Balanced CPA ASC 606 Double-Entry Period Journal (0c drift)
+        assert res["journal_balanced"] is True
+        sum_dr = 0
+        sum_cr = 0
+        for je in journal_entries:
+            assert je["balanced"] is True
+            e_dr = sum(int(ln["debit_cents"]) for ln in je["lines"])
+            e_cr = sum(int(ln["credit_cents"]) for ln in je["lines"])
+            assert e_dr == e_cr == int(je["debits_cents"]) == int(je["credits_cents"])
+            sum_dr += e_dr
+            sum_cr += e_cr
+            for ln in je["lines"]:
+                acct_code = str(ln["account_code"])
+                assert acct_code in REV_REC_CHART_OF_ACCOUNTS
+                seen_journal_accounts.add(acct_code)
+        assert sum_dr == sum_cr == int(res["total_debits_cents"]) == int(res["total_credits_cents"])
+
+        for alert in alerts_out:
+            a_code = str(alert["code"])
+            assert a_code in REV_REC_ALERT_CODES
+            seen_alerts.add(a_code)
+
+        # 7) 64-hex RFC-6962 revrec_merkle_root validity, repeat determinism & contract permutation invariance
+        merkle_root = res["revrec_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = run_rev_rec_waterfall(payload)
+        assert payload == payload_snap
+        assert res_repeat["revrec_merkle_root"] == merkle_root
+        assert res_repeat["period_summary"] == ps
+        assert res_repeat["monthly_rollforward"] == rollforward
+        assert res_repeat["journal_entries"] == journal_entries
+
+        if len(contracts) >= 2:
+            perm_payload = copy.deepcopy(payload)
+            perm_contracts = list(perm_payload["contracts"])
+            rng.shuffle(perm_contracts)
+            if perm_contracts == perm_payload["contracts"]:
+                perm_contracts.reverse()
+            perm_payload["contracts"] = perm_contracts
+            perm_snap = copy.deepcopy(perm_payload)
+            res_perm = run_rev_rec_waterfall(perm_payload)
+            assert perm_payload == perm_snap
+            assert res_perm["revrec_merkle_root"] == merkle_root
+            assert res_perm["period_summary"] == ps
+            assert res_perm["monthly_rollforward"] == rollforward
+            permutation_invariance_verified += 1
+
+    assert seen_methods == set(RECOGNITION_METHODS)
+    assert seen_contract_counts == {1, 2, 3, 4}
+    assert set(_REVREC_TARGET_TERMS) <= seen_ratable_terms
+    assert seen_statuses == set(REV_REC_STATUSES)
+    assert seen_alerts == set(REV_REC_ALERT_CODES)
+    assert seen_journal_accounts == set(REV_REC_CHART_OF_ACCOUNTS.keys())
+    assert bundle_discount_contracts >= 40
+    assert bundle_premium_contracts >= 15
+    assert undelivered_pit_count >= 15
+    assert incomplete_milestone_count >= 15
+    assert zero_breakage_gc_count >= 8
+    assert positive_breakage_gc_count >= 40
+    assert breakage_cap_triggered_count >= 10
+    assert credit_memo_contracts >= 50
+    assert full_refund_contracts >= 2
+    assert future_credit_memo_trials >= 20
+    assert positive_st_deferred_trials >= 80
+    assert positive_lt_deferred_trials >= 30
+    assert permutation_invariance_verified >= 80

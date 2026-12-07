@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_54_tools_and_explicit_schemas():
-    """All 54 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 54
+def test_mcp_56_tools_and_explicit_schemas():
+    """All 56 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 56
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 54
+    assert len(tools) == 56
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -70,6 +70,8 @@ def test_mcp_54_tools_and_explicit_schemas():
         "shipping_audit",
         "cap_table",
         "intercompany",
+        "debt_covenants",
+        "rev_rec",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -88,7 +90,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.7.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.8.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -319,11 +321,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (31), resources/templates/list (2), resources/read for all 33 + -32002 unknown URI."""
+    """resources/list (33), resources/templates/list (2), resources/read for all 35 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 31
+    assert len(resources) == 33
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -356,6 +358,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/shipping-audit",
         "omni://shop/cap-table",
         "omni://shop/intercompany",
+        "omni://shop/debt-covenants",
+        "omni://shop/rev-rec",
         "omni://vcp/spec",
     ]
 
@@ -363,13 +367,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 33
+    assert len(resources) + len(templates) == 35
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 31 concrete resources
+    # Read all 33 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -791,6 +795,40 @@ def test_mcp_resources_list_templates_and_read():
     assert ic_obj["cta_conservation_verified"] is True
     assert ic_obj["consolidated_balance_sheet"]["total_assets_usd"] == 762_800.0
     assert len(ic_obj["consolidation_merkle_root"]) == 64
+
+    # Read omni://shop/debt-covenants (Debt Schedule, Credit Facilities & Bank Covenants)
+    r_dc = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 368, "method": "resources/read", "params": {"uri": "omni://shop/debt-covenants"}}
+    )
+    assert r_dc is not None
+    dc_content = r_dc["result"]["contents"][0]
+    assert dc_content["mimeType"] == "application/json"
+    dc_obj = json.loads(dc_content["text"])
+    assert dc_obj["schema_version"] == "debt-1.0"
+    assert dc_obj["status"] == "COVENANT_BREACH"
+    assert dc_obj["amortization_conservation_verified"] is True
+    assert dc_obj["debt_service_conservation_verified"] is True
+    assert dc_obj["journal_balanced"] is True
+    assert dc_obj["portfolio_summary"]["total_debt_usd"] == 1_180_000.0
+    assert len(dc_obj["debt_merkle_root"]) == 64
+
+    # Read omni://shop/rev-rec (ASC 606 Deferred Revenue Waterfall & Contract Recognition)
+    r_rr = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 369, "method": "resources/read", "params": {"uri": "omni://shop/rev-rec"}}
+    )
+    assert r_rr is not None
+    rr_content = r_rr["result"]["contents"][0]
+    assert rr_content["mimeType"] == "application/json"
+    rr_obj = json.loads(rr_content["text"])
+    assert rr_obj["schema_version"] == "revrec-1.0"
+    assert rr_obj["status"] == "AUDIT_READY"
+    assert rr_obj["ssp_conservation_verified"] is True
+    assert rr_obj["recognition_conservation_verified"] is True
+    assert rr_obj["rollforward_conservation_verified"] is True
+    assert rr_obj["liability_split_verified"] is True
+    assert rr_obj["journal_balanced"] is True
+    assert rr_obj["period_summary"]["ending_deferred_usd"] == 80_400.0
+    assert len(rr_obj["revrec_merkle_root"]) == 64
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1297,7 +1335,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.7.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.8.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1333,6 +1371,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_shipping_audit is mcp_tools.tool_shipping_audit
     assert mcp.tool_cap_table is mcp_tools.tool_cap_table
     assert mcp.tool_intercompany is mcp_tools.tool_intercompany
+    assert mcp.tool_debt_covenants is mcp_tools.tool_debt_covenants
+    assert mcp.tool_rev_rec is mcp_tools.tool_rev_rec
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1359,13 +1399,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_shipping_audit is mcp_tools.tool_shipping_audit
     assert mcp_pkg.tool_cap_table is mcp_tools.tool_cap_table
     assert mcp_pkg.tool_intercompany is mcp_tools.tool_intercompany
-    assert len(mcp_tools.list_mcp_tools()) == 54
+    assert mcp_pkg.tool_debt_covenants is mcp_tools.tool_debt_covenants
+    assert mcp_pkg.tool_rev_rec is mcp_tools.tool_rev_rec
+    assert len(mcp_tools.list_mcp_tools()) == 56
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 31
+    assert len(mcp_resources.list_mcp_resources()) == 33
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -4502,6 +4544,263 @@ def test_mcp_v37_intercompany_tool():
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "intercompany", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v38_debt_covenants_tool():
+    """debt_covenants MCP tool audits 0c amortization, bank covenants, hidden RBF APR & SOFR rate shocks."""
+    from omni_one.packs.debt_covenants import demo_debt_covenants_payload
+
+    # 1) Default demo with SOFR shock
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 670,
+            "method": "tools/call",
+            "params": {
+                "name": "debt_covenants",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP Treasury Co",
+                    "period": "2026-Q4",
+                    "sofr_shock_bps": 200,
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    dc = r_demo["result"]["structuredContent"]
+    assert dc["schema_version"] == "debt-1.0"
+    assert dc["shop_name"] == "MCP Treasury Co"
+    assert dc["period"] == "2026-Q4"
+    assert dc["sofr_shock_bps"] == 200
+    assert dc["status"] == "COVENANT_BREACH"
+    assert dc["amortization_conservation_verified"] is True
+    assert dc["debt_service_conservation_verified"] is True
+    assert dc["journal_balanced"] is True
+    assert dc["portfolio_summary"]["facility_count"] == 4
+    assert dc["portfolio_summary"]["total_debt_usd"] == 1_180_000.0
+    assert dc["portfolio_summary"]["effective_sofr_pct"] == 6.75
+    assert dc["portfolio_summary"]["annual_interest_usd"] == 80_584.08
+    assert len(dc["covenant_results"]) == 5
+    assert len(dc["rate_shock_scenarios"]) == 4
+    assert len(dc["debt_merkle_root"]) == 64
+
+    # 2) Explicit custom debt_payload enforces demo=False (even if demo=True omitted/set)
+    custom = demo_debt_covenants_payload()
+    custom["shop_name"] = "Custom MCP Borrower"
+    custom["period"] = "2027-Q1"
+    custom["financial_metrics"]["ebitda_usd"] = 900_000.0
+    custom["facilities"] = [custom["facilities"][0]]
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 671,
+            "method": "tools/call",
+            "params": {
+                "name": "debt_covenants",
+                "arguments": {"debt_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP Borrower"
+    assert rc["period"] == "2027-Q1"
+    assert rc["status"] == "COMPLIANT"
+    assert rc["portfolio_summary"]["facility_count"] == 1
+    assert rc["portfolio_summary"]["total_debt_usd"] == 600_000.0
+    assert rc["amortization_conservation_verified"] is True
+    assert rc["debt_service_conservation_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) Top-level facilities shorthand enforces demo=False
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 672,
+            "method": "tools/call",
+            "params": {
+                "name": "debt_covenants",
+                "arguments": {
+                    "shop_name": "Shorthand Debt Co",
+                    "financial_metrics": custom["financial_metrics"],
+                    "facilities": custom["facilities"],
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["shop_name"] == "Shorthand Debt Co"
+    assert rs["portfolio_summary"]["facility_count"] == 1
+    assert rs["status"] == "COMPLIANT"
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Debt Schedule, Credit Facilities & Bank Covenants"),
+        ("terminal", "OMNI-ONE DEBT SCHEDULE, CREDIT FACILITIES & BANK COVENANTS"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 673,
+                "method": "tools/call",
+                "params": {"name": "debt_covenants", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (674, {"demo": False}),
+        (675, {"demo": "yes"}),
+        (676, {"debt_payload": "not-a-dict"}),
+        (677, {"debt_payload": {"facilities": [{"facility_type": "BOGUS"}]}}),
+        (678, {"demo": True, "shop_name": 123}),
+        (679, {"demo": True, "sofr_shock_bps": True}),
+        (680, {"demo": True, "sofr_shock_bps": 12.5}),
+        (681, {"demo": True, "sofr_shock_bps": 50_000}),
+        (682, {"demo": True, "seed": True}),
+        (683, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "debt_covenants", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v38_rev_rec_tool():
+    """rev_rec MCP tool runs ASC 606 Hamilton SSP allocation, deferred revenue waterfall & 5-way 0c proofs."""
+    from omni_one.packs.rev_rec import demo_rev_rec_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 690,
+            "method": "tools/call",
+            "params": {
+                "name": "rev_rec",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP SaaS Co",
+                    "report_period": "2026-12",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    rr = r_demo["result"]["structuredContent"]
+    assert rr["schema_version"] == "revrec-1.0"
+    assert rr["shop_name"] == "MCP SaaS Co"
+    assert rr["report_period"] == "2026-12"
+    assert rr["status"] == "AUDIT_READY"
+    assert rr["ssp_conservation_verified"] is True
+    assert rr["recognition_conservation_verified"] is True
+    assert rr["rollforward_conservation_verified"] is True
+    assert rr["liability_split_verified"] is True
+    assert rr["journal_balanced"] is True
+    assert rr["period_summary"]["contract_count"] == 4
+    assert rr["period_summary"]["ending_deferred_usd"] == 80_400.0
+    assert rr["period_summary"]["short_term_deferred_usd"] == 60_400.0
+    assert rr["period_summary"]["long_term_deferred_usd"] == 20_000.0
+    assert len(rr["revrec_merkle_root"]) == 64
+
+    # 2) Explicit custom rev_rec_payload enforces demo=False (even if demo=True passed)
+    custom = demo_rev_rec_payload()
+    custom["shop_name"] = "Custom MCP RevRec"
+    custom["report_period"] = "2027-01"
+    custom["contracts"] = [custom["contracts"][0]]
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 691,
+            "method": "tools/call",
+            "params": {
+                "name": "rev_rec",
+                "arguments": {"rev_rec_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP RevRec"
+    assert rc["report_period"] == "2027-01"
+    assert rc["period_summary"]["contract_count"] == 1
+    assert rc["ssp_conservation_verified"] is True
+    assert rc["recognition_conservation_verified"] is True
+    assert rc["rollforward_conservation_verified"] is True
+    assert rc["liability_split_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) Top-level contracts shorthand enforces demo=False
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 692,
+            "method": "tools/call",
+            "params": {
+                "name": "rev_rec",
+                "arguments": {
+                    "shop_name": "Shorthand SaaS Co",
+                    "report_period": "2027-01",
+                    "contracts": custom["contracts"],
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["shop_name"] == "Shorthand SaaS Co"
+    assert rs["report_period"] == "2027-01"
+    assert rs["period_summary"]["contract_count"] == 1
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 606 Deferred Revenue Waterfall & Contract Recognition"),
+        ("terminal", "OMNI-ONE ASC 606 DEFERRED REVENUE WATERFALL"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 693,
+                "method": "tools/call",
+                "params": {"name": "rev_rec", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (694, {"demo": False}),
+        (695, {"demo": "yes"}),
+        (696, {"rev_rec_payload": "not-a-dict"}),
+        (697, {"rev_rec_payload": {"contracts": "not-a-list"}}),
+        (698, {"demo": True, "shop_name": 123}),
+        (699, {"demo": True, "report_period": "2026-13"}),
+        (700, {"demo": True, "seed": True}),
+        (701, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "rev_rec", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
