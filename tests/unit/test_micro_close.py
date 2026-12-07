@@ -26,9 +26,6 @@ import json
 import tempfile
 from pathlib import Path
 
-import pytest
-
-
 # ---------------------------------------------------------------------------
 # Golden constants — measured from make_demo_folder(seed=42), see docstring
 # ---------------------------------------------------------------------------
@@ -54,7 +51,7 @@ GOLDEN_DATE = "2024-09-12"
 
 def _demo_events(seed=42):
     """Build demo events exactly like the pack's morning ritual does."""
-    from omni_one.packs._labs.micro_biz import make_demo_folder, ingest_folder
+    from omni_one.packs._labs.micro_biz import ingest_folder, make_demo_folder
     tmp = Path(tempfile.mkdtemp())
     folder = make_demo_folder(tmp / "maya_tacos", seed=seed)
     events, _report = ingest_folder(folder)
@@ -222,8 +219,7 @@ def test_micro_empty_events_no_crash():
     assert close["reorder_sheet"] == []
     assert isinstance(close["vendor_draft"], str) and close["vendor_draft"]
     # exporters survive empty closes too
-    from omni_one.packs.micro_close import (close_to_csv, reorder_to_csv,
-                                            replies_to_txt)
+    from omni_one.packs.micro_close import close_to_csv, reorder_to_csv, replies_to_txt
     assert "MICRO CLOSE" in close_to_csv(close)
     assert "item" in reorder_to_csv(close)
     assert "VENDOR DRAFT" in replies_to_txt(close)
@@ -235,8 +231,7 @@ def test_micro_empty_events_no_crash():
 
 def test_micro_bundle_five_files():
     """write_close_bundle writes close.json/csv + reorder.csv + replies/vendor."""
-    from omni_one.packs.micro_close import (build_micro_close,
-                                            write_close_bundle)
+    from omni_one.packs.micro_close import build_micro_close, write_close_bundle
     close = build_micro_close(_demo_events(), date_str=GOLDEN_DATE)
     out = Path(tempfile.mkdtemp()) / "close_2024-09-12"
     paths = write_close_bundle(close, out)
@@ -262,8 +257,7 @@ def test_micro_bundle_five_files():
 
 def test_micro_export_shapes_mirror_seller_close():
     """CSV/TXT shapes mirror seller_close so the same tooling keeps working."""
-    from omni_one.packs.micro_close import (close_to_csv, reorder_to_csv,
-                                            replies_to_txt)
+    from omni_one.packs.micro_close import close_to_csv, reorder_to_csv, replies_to_txt
     close = _demo_close()
     table = close_to_csv(close)
     assert table.splitlines()[0].startswith("MICRO CLOSE")
@@ -324,7 +318,7 @@ def test_micro_vendor_draft_chat_short_and_grounded():
 def test_micro_money_leaks_grounded():
     """Golden leaks: cancelled $17.50, food-cost 90.9%, slow service cited."""
     close = _demo_close()
-    leaks = {l["leak"]: l for l in close["money_leaks"]}
+    leaks = {leak["leak"]: leak for leak in close["money_leaks"]}
     assert set(leaks) == {"cancelled_sale", "food_cost_high",
                           "slow_service"}, leaks
     cancelled = leaks["cancelled_sale"]
@@ -340,8 +334,7 @@ def test_micro_money_leaks_grounded():
 
 def test_micro_custom_shop_and_date_flow_everywhere():
     """Shop/date params reach headline, drafts, vendor text, and bundle."""
-    from omni_one.packs.micro_close import (build_micro_close,
-                                            write_close_bundle)
+    from omni_one.packs.micro_close import build_micro_close, write_close_bundle
     close = build_micro_close(_demo_events(), date_str="2024-09-13",
                               shop="Tacos El Faro", locale="es")
     assert close["date"] == "2024-09-13"

@@ -19,18 +19,19 @@ Run:
 
 Verify: asserts + prints. Exit 0 means the engine works.
 """
+import json
+import shutil
 import sys
 from pathlib import Path
+
 SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import json
-import shutil
-import tempfile
-from datetime import datetime
 
-def log(step, msg): print(f"[{step}] {msg}")
+def log(step, msg):
+    print(f"[{step}] {msg}")
+
 
 def main(out_dir: str = "/tmp/e2e_engine"):
     out = Path(out_dir)
@@ -41,15 +42,22 @@ def main(out_dir: str = "/tmp/e2e_engine"):
     # --- Check deps ---
     log("SETUP", "Checking stack (all local, $0 default)...")
     try:
-        import duckdb; log("SETUP", f"duckdb {duckdb.__version__} (in-process OLAP)")
+        import duckdb
+
+        log("SETUP", f"duckdb {duckdb.__version__} (in-process OLAP)")
     except ImportError:
         log("SETUP", "duckdb missing — pip install duckdb")
     try:
-        import pandas; log("SETUP", f"pandas {pandas.__version__}")
+        import pandas
+
+        log("SETUP", f"pandas {pandas.__version__}")
     except ImportError:
         log("SETUP", "pandas missing")
     try:
-        import pytesseract; pytesseract.get_tesseract_version(); log("SETUP", f"tesseract {pytesseract.get_tesseract_version()} (OCR)")
+        import pytesseract
+
+        pytesseract.get_tesseract_version()
+        log("SETUP", f"tesseract {pytesseract.get_tesseract_version()} (OCR)")
     except Exception as e:
         log("SETUP", f"tesseract not ready: {e} — brew install tesseract")
 
@@ -57,18 +65,25 @@ def main(out_dir: str = "/tmp/e2e_engine"):
     # 1. FOUNDRY — data integration
     # ================================================================
     log("1/6 FOUNDRY", "Creating Foundry datasets (DuckDB+Parquet)...")
-    from omni_one.engine.foundry import FoundryDataset, Transform, FoundryBranch
-    from omni_one.engine.ontology import Ontology, ObjectTypeDef, PropertyDef, LinkTypeDef, ObjectInstance, ActionDef
-    from omni_one.engine.gotham import Investigation, entity_resolution_candidates
-    from omni_one.engine.aip import AIPLogic, logic_supply_delay, logic_hospital_overflow, logic_fraud_ring
-    from omni_one.engine.apollo import generate as apollo_generate
     from omni_one.core.vision import analyze_photo
+    from omni_one.engine.aip import AIPLogic, logic_fraud_ring, logic_hospital_overflow, logic_supply_delay
+    from omni_one.engine.apollo import generate as apollo_generate
+    from omni_one.engine.foundry import FoundryBranch, Transform
+    from omni_one.engine.gotham import Investigation, entity_resolution_candidates
+    from omni_one.engine.ontology import (
+        ActionDef,
+        LinkTypeDef,
+        ObjectInstance,
+        ObjectTypeDef,
+        Ontology,
+        PropertyDef,
+    )
 
     base = out / "foundry"
     branch = FoundryBranch(base, branch="master")
     ds_suppliers = branch.dataset("suppliers")
     ds_shipments = branch.dataset("shipments")
-    ds_patients = branch.dataset("patients")
+    branch.dataset("patients")
 
     # Write suppliers (like Foundry ingest)
     import pandas as pd
@@ -195,21 +210,22 @@ def main(out_dir: str = "/tmp/e2e_engine"):
     # ================================================================
     log("5/6 VISION", "Vision: photo -> OCR (tesseract) -> chart (opencv+matplotlib) -> pipeline...")
     # Generate synthetic receipt+chart image via vision demo
-    from PIL import Image, ImageDraw, ImageFont
     import io
+
+    from PIL import Image, ImageDraw, ImageFont
     img = Image.new("RGB", (1000, 600), "white")
     draw = ImageDraw.Draw(img)
     try:
         font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 28)
-    except:
+    except Exception:
         font = ImageFont.load_default()
     lines = ["Maya Tacos Receipt", "Date: 2024-09-12", "Tacos al pastor  32 x 3.50 = 112.00", "Birria          12 x 4.00 = 48.00", "Total 160.00"]
     y = 30
-    for l in lines:
-        draw.text((30, y), l, fill="black", font=font)
+    for line in lines:
+        draw.text((30, y), line, fill="black", font=font)
         y += 45
     # Bars
-    for i, (x, val) in enumerate(zip([150, 350], [112, 48])):
+    for x, val in zip([150, 350], [112, 48], strict=True):
         draw.rectangle([x, 400 - val, x + 80, 400], fill="#4F46E5", outline="black")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -223,6 +239,7 @@ def main(out_dir: str = "/tmp/e2e_engine"):
     log("5/6 VISION", f"pipeline events {result['pipeline']['events']} summary {result['pipeline']['summary']['llm_bypass_rate']}")
     # Also test upload via FastAPI vision demo endpoint (free)
     from fastapi.testclient import TestClient
+
     from omni_one.api.fastapi_app import create_omni_one_app
     app = create_omni_one_app()
     client = TestClient(app)

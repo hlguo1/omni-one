@@ -4,9 +4,9 @@ from pathlib import Path
 
 
 def test_restart_persistence():
-    from omni_one.engine.ontology import Ontology, ObjectTypeDef, PropertyDef, ObjectInstance
-    from omni_one.engine.workshop import WorkshopApp
     from omni_one.engine.governance import AuditLog
+    from omni_one.engine.ontology import ObjectInstance, ObjectTypeDef, Ontology, PropertyDef
+    from omni_one.engine.workshop import WorkshopApp
     from omni_one.infra.store import LocalStore
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -41,4 +41,5 @@ def test_restart_persistence():
         audit2 = AuditLog.load_jsonl(audit_path)
         assert audit2.verify()["ok"] is True
         assert audit2.verify()["total"] == 1
-        store.close(); store2.close()
+        store.close()
+        store2.close()

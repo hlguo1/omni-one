@@ -132,8 +132,8 @@ def demo_close(shop: str = "contract shop") -> dict[str, Any]:
     """Build a live close from the deterministic demo folder."""
     from omni_one.packs.seller_close import build_daily_close
     from omni_one.packs.seller_os import (
-        ingest_seller_folder,
         build_seller_briefing,
+        ingest_seller_folder,
         make_seller_demo_folder,
     )
     from omni_one.packs.seller_scenarios import run_all_scenarios

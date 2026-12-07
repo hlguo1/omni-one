@@ -3,9 +3,9 @@
 Setup script for Omni-One Enterprise AI Platform
 """
 
-import os
 import sys
 from pathlib import Path
+
 
 def setup_environment():
     """Set up the development environment"""

@@ -61,6 +61,13 @@ def test_flagship_showcase_and_assets_served():
         "chain_hash",
         "0 Ruff · 0 Mypy",
         "4-Layer Engineering Contract",
+        "Handbook · 10 Chapters",
+        "26 Tools · 7 URIs · 4 Prompts",
+        "omni://shop/ledger",
+        "05 · ledger",
+        "06 · diff",
+        "16ms",
+        "1,640+",
     ):
         assert marker in showcase.text, marker
 
@@ -80,5 +87,18 @@ def test_flagship_showcase_and_assets_served():
     ):
         assert client.get(asset).status_code == 200, asset
 
-
-
+    docs_js = client.get("/assets/docs-data.js").text
+    for marker in (
+        "Doc 09",
+        "Doc 10",
+        "accounting_ledger",
+        "diff_closes",
+        "16.05 ms",
+        "9,096 rows/sec",
+        "9.67 ms",
+        "923.1 roundtrips/sec",
+        "0.636 ms",
+        "ADR-0001",
+        "ADR-0004",
+    ):
+        assert marker in docs_js, marker

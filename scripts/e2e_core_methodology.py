@@ -17,29 +17,56 @@ Offline, $0 default. Verifies robustness of strengthened core.
 Run:
   PYTHONPATH=src python3 scripts/e2e_core_methodology.py --out /tmp/e2e_method
 """
+import json
+import shutil
 import sys
 from pathlib import Path
+
 SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-import json, shutil
-from datetime import datetime
 
-def log(s, m): print(f"[{s}] {m}")
+def log(s, m):
+    print(f"[{s}] {m}")
+
 
 def main(out_dir="/tmp/e2e_method"):
     out = Path(out_dir)
-    if out.exists(): shutil.rmtree(out)
+    if out.exists():
+        shutil.rmtree(out)
     out.mkdir(parents=True)
 
-    from omni_one.engine.foundry import FoundryDataset, FoundryBranch, Transform, check_not_null, check_unique, check_range, profile_dataset, sql_join
-    from omni_one.engine.ontology import Ontology, ObjectTypeDef, PropertyDef, LinkTypeDef, ObjectInstance, ActionDef
-    from omni_one.engine.workshop import WorkshopApp
-    from omni_one.engine.governance import AuditLog, ingest_pipeline_results, ingest_ontology_edits, ingest_workshop, ingest_aip_runs, ingest_foundry_versions, can_access
-    from omni_one.engine.aip import AIPLogic, DEFAULT_REGISTRY
-    from omni_one.engine.apollo import generate as apollo_generate
     import pandas as pd
+
+    from omni_one.engine.aip import AIPLogic
+    from omni_one.engine.apollo import generate as apollo_generate
+    from omni_one.engine.foundry import (
+        FoundryBranch,
+        Transform,
+        check_not_null,
+        check_range,
+        profile_dataset,
+        sql_join,
+    )
+    from omni_one.engine.governance import (
+        AuditLog,
+        can_access,
+        ingest_aip_runs,
+        ingest_foundry_versions,
+        ingest_ontology_edits,
+        ingest_pipeline_results,
+        ingest_workshop,
+    )
+    from omni_one.engine.ontology import (
+        ActionDef,
+        LinkTypeDef,
+        ObjectInstance,
+        ObjectTypeDef,
+        Ontology,
+        PropertyDef,
+    )
+    from omni_one.engine.workshop import WorkshopApp
 
     # ---------- 1. Foundry: expectations gate + profiling + incremental + join ----------
     log("1/6 FOUNDRY", "Datasets with expectations, profiling, incremental, multi-SQL...")
@@ -47,7 +74,7 @@ def main(out_dir="/tmp/e2e_method"):
     branch = FoundryBranch(base, "master")
     ds_products = branch.dataset("products")
     ds_orders = branch.dataset("orders")
-    ds_inventory = branch.dataset("inventory")
+    branch.dataset("inventory")
 
     products = pd.DataFrame([
         {"sku": "TB001", "name": "Tote Bag Handmade", "on_hand": 2, "sold_7d": 6},
@@ -138,7 +165,7 @@ def main(out_dir="/tmp/e2e_method"):
 
     # ---------- 3. Pipeline evidence (Seller highlight through core) ----------
     log("3/6 PIPELINE", "Seller events through 4-layer pipeline (evidence)...")
-    from omni_one.packs.seller_os import build_seller_briefing, make_seller_demo_folder, ingest_seller_folder
+    from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder, make_seller_demo_folder
     demo_folder = make_seller_demo_folder(out / "seller_demo")
     events, report = ingest_seller_folder(demo_folder)
     briefing = build_seller_briefing(events)
@@ -147,7 +174,6 @@ def main(out_dir="/tmp/e2e_method"):
 
     # ---------- 4. Workshop: decision queue on ontology ----------
     log("4/6 WORKSHOP", "Decision queue FROM ontology (no phantoms)...")
-    from omni_one.engine.workshop import WorkshopApp
     app = WorkshopApp(onto2, "seller-daily")
     # Generic builder from ontology search (supply/hospital style)
     made = app.build_from_search("Shipment", {"shipment_id": "SH2"}, title_fn=lambda o: f"Reroute {o.primary_key} delay {o.properties.get('delay_hours')}h",
@@ -172,14 +198,12 @@ def main(out_dir="/tmp/e2e_method"):
 
     # ---------- 5. AIP: registry + grounding + eval ----------
     log("5/6 AIP", "Registry + grounding gate + eval...")
-    from omni_one.engine.aip import AIPLogic, check_grounding
     logic = AIPLogic(onto2, "ops-aip")
     assert any(f["name"] == "seller_stockout" for f in logic.registry.list())
     r1 = logic.run_registered("seller_stockout", sku="TB001")
     assert "TB001" in r1["answer"] and r1["grounded"], f"ungrounded: {r1}"
     log("5/6", f"seller_stockout grounded {r1['grounding']} — robust")
     # Ungrounded should warn
-    from omni_one.engine.aip import logic_supply_delay
     r_bad = logic.run(lambda o, i, p: {"answer": "ghost", "citations": ["Product:GHOST"]}, test=1)
     assert not r_bad["grounded"]
     ev = logic.evaluate([
@@ -192,11 +216,10 @@ def main(out_dir="/tmp/e2e_method"):
 
     # ---------- 6. Governance: unified audit ----------
     log("6/6 GOVERNANCE", "Hash-chained audit across all layers...")
-    from omni_one.engine.governance import AuditLog
     audit = AuditLog("methodology-e2e")
     # Ingest pipeline results from briefing pipeline? Re-run pipeline for events sample
-    from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline
     from omni_one.core.cache import SemanticCache
+    from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline
     from omni_one.core.model_router import ModelRouter
     class _Mock(ModelRouter):
         def generate(self, prompt: str, model=None, **kw): return "[MOCK] ok"
@@ -214,7 +237,6 @@ def main(out_dir="/tmp/e2e_method"):
     audit.export(out / "audit.json")
 
     # Apollo
-    from omni_one.engine.apollo import generate as apollo_generate
     apollo_generate(out / "apollo")
     summary = {"out": str(out), "foundry": {"products": v_p, "joined": v_j}, "ontology_hash": onto2.lineage_hash(),
                "workshop": app.stats(), "aip_eval": ev, "audit": audit.stats(), "free": True}

@@ -6,7 +6,8 @@ CORPUS = Path(__file__).resolve().parents[2] / "evals" / "corpus_big"
 
 
 def _manifest():
-    rows = list(csv.DictReader(open(CORPUS / "manifest.csv")))
+    with open(CORPUS / "manifest.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
     assert len(rows) == 80, f"manifest rows={len(rows)}"
     return rows
 
@@ -44,9 +45,9 @@ def test_manifest_gmv_matches_parsed():
 
 
 def test_archetype_expectations():
-    from omni_one.packs.seller_os import ingest_seller_folder, build_seller_briefing
-    from omni_one.packs.seller_scenarios import run_all_scenarios
     from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder
+    from omni_one.packs.seller_scenarios import run_all_scenarios
     # stockout archetype must produce ORDER TODAY; empty-ish must not crash
     stock = next(s for s in _manifest() if s["archetype"] == "stockout")
     events, _ = ingest_seller_folder(CORPUS / stock["shop"])

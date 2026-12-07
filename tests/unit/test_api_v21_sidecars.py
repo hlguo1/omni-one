@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 24 MCP tools + 6 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 26 MCP tools + 7 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -40,8 +40,8 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     data = r.json()
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
-    assert data["mcp"]["tools"] == 24
-    assert data["mcp"]["resources"] == 6
+    assert data["mcp"]["tools"] == 26
+    assert data["mcp"]["resources"] == 7
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
 
@@ -195,3 +195,140 @@ def test_sdk_local_v21_sidecar_methods():
     assert s3["done_count"] == 1
     s4 = sdk.checklist(action="clear", shop=shop)
     assert s4["open_count"] == 0
+
+
+def test_api_seller_ledger_json_and_text_formats(api_client: TestClient, tmp_path: Path):
+    """POST /api/v1/seller/ledger returns balanced JSON or PlainTextResponse for qbo|xero|beancount."""
+    import json
+
+    r_json = api_client.post(
+        "/api/v1/seller/ledger",
+        json={"demo": True, "income_tax_rate_pct": 25.0, "sales_tax_rate_pct": 8.0},
+    )
+    assert r_json.status_code == 200, r_json.text
+    j = r_json.json()
+    assert j["balanced"] is True
+    assert j["tax_entries_included"] is True
+    assert j["total_debits_cents"] == j["total_credits_cents"] > 0
+
+    for fmt, marker in (
+        ("qbo", "JournalNo,JournalDate,AccountName,Debits,Credits,Description,Name"),
+        ("xero", "*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount"),
+        ("beancount", "open Assets:MarketplaceClearing USD"),
+    ):
+        r_txt = api_client.post("/api/v1/seller/ledger", json={"demo": True, "format": fmt})
+        assert r_txt.status_code == 200, r_txt.text
+        assert "text/plain" in r_txt.headers["content-type"]
+        assert marker in r_txt.text
+
+    r_notax = api_client.post(
+        "/api/v1/seller/ledger",
+        json={"demo": True, "include_tax_entries": False},
+    )
+    assert r_notax.status_code == 200
+    assert r_notax.json()["tax_entries_included"] is False
+
+    # File path inside /tmp works; path traversal and invalid format return 400
+    close_file = tmp_path / "close.json"
+    close_file.write_text(
+        json.dumps(
+            {
+                "shop": "Ledger File Shop",
+                "date": "2026-10-12",
+                "kpis": {"gmv": 120.0, "fees": 6.0, "shipping": 4.0, "cogs": 30.0, "true_profit": 80.0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    r_file = api_client.post("/api/v1/seller/ledger", json={"close_path": str(close_file)})
+    assert r_file.status_code == 200, r_file.text
+    assert r_file.json()["shop"] == "Ledger File Shop"
+    assert r_file.json()["balanced"] is True
+
+    assert api_client.post("/api/v1/seller/ledger", json={"demo": True, "format": "xml"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ledger", json={"close_path": "/etc/passwd"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_diff_json_and_text_formats(api_client: TestClient, tmp_path: Path):
+    """POST /api/v1/seller/diff returns variance bridge JSON or PlainTextResponse for markdown|terminal."""
+    import json
+
+    from omni_one.packs.close_diff import make_demo_diff_pair
+
+    r_json = api_client.post("/api/v1/seller/diff", json={"demo": True})
+    assert r_json.status_code == 200, r_json.text
+    d = r_json.json()
+    assert d["vcp_chain"]["chain_intact"] is True
+    assert d["vcp_chain"]["chain_status"] == "CHAIN_INTACT"
+    assert d["profit_bridge"]["bridge_residual_usd"] == 0.0
+
+    for fmt, marker in (("markdown", "## Omni-One Close Diff"), ("terminal", "PROFIT VARIANCE BRIDGE")):
+        r_txt = api_client.post("/api/v1/seller/diff", json={"demo": True, "format": fmt})
+        assert r_txt.status_code == 200, r_txt.text
+        assert "text/plain" in r_txt.headers["content-type"]
+        assert marker in r_txt.text
+
+    day1, day2 = make_demo_diff_pair()
+    f1 = tmp_path / "day1.json"
+    f2 = tmp_path / "day2.json"
+    f1.write_text(json.dumps(day1), encoding="utf-8")
+    f2.write_text(json.dumps(day2), encoding="utf-8")
+    r_pair = api_client.post("/api/v1/seller/diff", json={"path_a": str(f1), "path_b": str(f2)})
+    assert r_pair.status_code == 200, r_pair.text
+    assert r_pair.json()["vcp_chain"]["chain_intact"] is True
+
+    assert api_client.post("/api/v1/seller/diff", json={"demo": True, "format": "csv"}).status_code == 400
+    assert api_client.post("/api/v1/seller/diff", json={"path_a": str(f1)}).status_code == 400
+    assert api_client.post("/api/v1/seller/diff", json={"path_a": "/etc", "path_b": str(f2)}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v22_ledger_and_diff_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient accounting_ledger and diff_closes achieve full local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _http_post_text(path: str, payload: dict) -> str:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.text
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+    monkeypatch.setattr(http_sdk, "_post_text", _http_post_text)
+
+    # Ledger parity across JSON + all 3 CPA text exports
+    ldg_local = local_sdk.accounting_ledger(demo=True, income_tax_rate_pct=25.0, sales_tax_rate_pct=6.0)
+    ldg_http = http_sdk.accounting_ledger(demo=True, income_tax_rate_pct=25.0, sales_tax_rate_pct=6.0)
+    assert isinstance(ldg_local, dict) and isinstance(ldg_http, dict)
+    assert ldg_local["balanced"] is True
+    assert ldg_local["total_debits_cents"] == ldg_http["total_debits_cents"]
+    assert ldg_local["entries"] == ldg_http["entries"]
+
+    for fmt in ("qbo", "xero", "beancount"):
+        t_local = local_sdk.accounting_ledger(demo=True, format=fmt)
+        t_http = http_sdk.accounting_ledger(demo=True, format=fmt)
+        assert isinstance(t_local, str) and isinstance(t_http, str)
+        assert t_local == t_http
+
+    # Diff parity across JSON + markdown + terminal
+    diff_local = local_sdk.diff_closes(demo=True)
+    diff_http = http_sdk.diff_closes(demo=True)
+    assert isinstance(diff_local, dict) and isinstance(diff_http, dict)
+    assert diff_local["vcp_chain"]["chain_intact"] is True
+    assert diff_local["profit_bridge"] == diff_http["profit_bridge"]
+    assert diff_local["headline"] == diff_http["headline"]
+
+    for fmt in ("markdown", "terminal"):
+        d_local = local_sdk.diff_closes(demo=True, format=fmt)
+        d_http = http_sdk.diff_closes(demo=True, format=fmt)
+        assert isinstance(d_local, str) and isinstance(d_http, str)
+        assert d_local == d_http
+

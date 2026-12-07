@@ -26,16 +26,23 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_24_tools_and_explicit_schemas():
-    """All 24 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 24
+def test_mcp_26_tools_and_explicit_schemas():
+    """All 26 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 26
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 24
-    expected_new = {"prove_claim", "tax_cash_reserve", "morning_digest", "action_checklist"}
+    assert len(tools) == 26
+    expected_new = {
+        "prove_claim",
+        "tax_cash_reserve",
+        "morning_digest",
+        "action_checklist",
+        "accounting_ledger",
+        "diff_closes",
+    }
     assert expected_new <= {t["name"] for t in tools}
 
     for tool in tools:
@@ -53,7 +60,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.1.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.2.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -284,16 +291,17 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (4), resources/templates/list (2), resources/read for all 6 + -32002 unknown URI."""
+    """resources/list (5), resources/templates/list (2), resources/read for all 7 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 4
+    assert len(resources) == 5
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
         "omni://shop/checklist",
         "omni://shop/tax-reserve",
+        "omni://shop/ledger",
         "omni://vcp/spec",
     ]
 
@@ -306,7 +314,7 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 4 concrete resources
+    # Read all 5 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -326,6 +334,32 @@ def test_mcp_resources_list_templates_and_read():
     )
     assert r_tax is not None
     assert "safe_to_spend_from_period_usd" in json.loads(r_tax["result"]["contents"][0]["text"])
+
+    r_ledger = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 340, "method": "resources/read", "params": {"uri": "omni://shop/ledger"}}
+    )
+    assert r_ledger is not None
+    ledger_obj = json.loads(r_ledger["result"]["contents"][0]["text"])
+    assert ledger_obj["source"] == "demo_fallback"
+    assert ledger_obj["balanced"] is True
+    assert ledger_obj["total_debits_cents"] == ledger_obj["total_credits_cents"] > 0
+    assert ledger_obj["tax_entries_included"] is True
+
+    # Persist a snapshot and confirm omni://shop/ledger reads from local_store
+    snap_close = {
+        "shop": "our shop",
+        "date": "2026-10-15",
+        "kpis": {"gmv": 100.0, "fees": 5.0, "shipping": 5.0, "cogs": 20.0, "true_profit": 70.0},
+    }
+    store_mod.LocalStore().save_latest_close("our shop", snap_close)
+    r_ledger_saved = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 341, "method": "resources/read", "params": {"uri": "omni://shop/ledger"}}
+    )
+    assert r_ledger_saved is not None
+    ledger_saved = json.loads(r_ledger_saved["result"]["contents"][0]["text"])
+    assert ledger_saved["source"] == "local_store"
+    assert ledger_saved["balanced"] is True
+    assert ledger_saved["date"] == "2026-10-15"
 
     r_spec = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 35, "method": "resources/read", "params": {"uri": "omni://vcp/spec"}}
@@ -362,6 +396,140 @@ def test_mcp_resources_list_templates_and_read():
     )
     assert r_bad is not None
     assert r_bad["error"]["code"] == -32002
+
+
+def test_mcp_v22_accounting_ledger_and_diff_closes_tools(tmp_path: Path):
+    """accounting_ledger and diff_closes MCP tools support JSON/text formats, files, and path guards."""
+    # 1) accounting_ledger JSON (with and without tax entries)
+    r_ldg = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 220,
+            "method": "tools/call",
+            "params": {
+                "name": "accounting_ledger",
+                "arguments": {"demo": True, "income_tax_rate_pct": 25.0, "sales_tax_rate_pct": 8.0},
+            },
+        }
+    )
+    assert r_ldg is not None and r_ldg["result"]["isError"] is False
+    ldg = r_ldg["result"]["structuredContent"]
+    assert ldg["balanced"] is True
+    assert ldg["tax_entries_included"] is True
+    assert ldg["total_debits_cents"] == ldg["total_credits_cents"] > 0
+
+    for fmt, marker in (
+        ("qbo", "JournalNo,JournalDate,AccountName,Debits,Credits,Description,Name"),
+        ("xero", "*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount"),
+        ("beancount", "open Assets:MarketplaceClearing USD"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 221,
+                "method": "tools/call",
+                "params": {"name": "accounting_ledger", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and sc["balanced"] is True
+        assert marker in sc["content"]
+
+    r_notax = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 222,
+            "method": "tools/call",
+            "params": {
+                "name": "accounting_ledger",
+                "arguments": {"demo": True, "include_tax_entries": False, "format": "json"},
+            },
+        }
+    )
+    assert r_notax is not None and r_notax["result"]["isError"] is False
+    assert r_notax["result"]["structuredContent"]["tax_entries_included"] is False
+
+    # close_path inside /tmp allowed; /etc rejected
+    close_file = tmp_path / "close.json"
+    c_demo, _ = mcp._build_demo_close_and_proof(seed=42, shop="Path Shop")
+    close_file.write_text(json.dumps(c_demo), encoding="utf-8")
+    r_path = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 223,
+            "method": "tools/call",
+            "params": {"name": "accounting_ledger", "arguments": {"close_path": str(close_file)}},
+        }
+    )
+    assert r_path is not None and r_path["result"]["isError"] is False
+    assert r_path["result"]["structuredContent"]["shop"] == "Path Shop"
+
+    r_ldg_bad = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 224,
+            "method": "tools/call",
+            "params": {"name": "accounting_ledger", "arguments": {"close_path": "/etc/passwd"}},
+        }
+    )
+    assert r_ldg_bad is not None and r_ldg_bad["result"]["isError"] is True
+
+    # 2) diff_closes JSON, markdown, terminal, path pair, and path guard
+    r_diff = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 225,
+            "method": "tools/call",
+            "params": {"name": "diff_closes", "arguments": {"demo": True}},
+        }
+    )
+    assert r_diff is not None and r_diff["result"]["isError"] is False
+    diff_obj = r_diff["result"]["structuredContent"]
+    assert diff_obj["vcp_chain"]["chain_intact"] is True
+    assert diff_obj["profit_bridge"]["bridge_residual_usd"] == 0.0
+
+    for fmt, marker in (("markdown", "## Omni-One Close Diff"), ("terminal", "PROFIT VARIANCE BRIDGE")):
+        r_dfmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 226,
+                "method": "tools/call",
+                "params": {"name": "diff_closes", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_dfmt is not None and r_dfmt["result"]["isError"] is False
+        sc = r_dfmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+
+    from omni_one.packs.close_diff import make_demo_diff_pair
+
+    d1, d2 = make_demo_diff_pair()
+    pa = tmp_path / "d1.json"
+    pb = tmp_path / "d2.json"
+    pa.write_text(json.dumps(d1), encoding="utf-8")
+    pb.write_text(json.dumps(d2), encoding="utf-8")
+    r_dpair = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 227,
+            "method": "tools/call",
+            "params": {"name": "diff_closes", "arguments": {"path_a": str(pa), "path_b": str(pb)}},
+        }
+    )
+    assert r_dpair is not None and r_dpair["result"]["isError"] is False
+    assert r_dpair["result"]["structuredContent"]["vcp_chain"]["chain_status"] == "CHAIN_INTACT"
+
+    r_diff_bad = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 228,
+            "method": "tools/call",
+            "params": {"name": "diff_closes", "arguments": {"path_a": "/etc", "path_b": str(pb)}},
+        }
+    )
+    assert r_diff_bad is not None and r_diff_bad["result"]["isError"] is True
+
 
 
 def test_mcp_prompts_list_and_get_zero_llm_arithmetic():

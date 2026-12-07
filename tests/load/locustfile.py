@@ -42,7 +42,7 @@ TASKS = {
 }
 
 try:  # optional import guard — locust is NOT a runtime/test dependency
-    from locust import HttpUser, task, between  # type: ignore
+    from locust import HttpUser, between, task  # type: ignore
 
     HAS_LOCUST = True
 except ImportError:  # pragma: no cover - exercised on plain laptops/CI

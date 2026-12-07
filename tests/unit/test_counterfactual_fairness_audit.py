@@ -1,11 +1,10 @@
 import sys
 from pathlib import Path
 
-
 ENTERPRISE_DIR = Path(__file__).resolve().parents[2] / "src" / "omni_one" / "enterprise"
 sys.path.insert(0, str(ENTERPRISE_DIR))
 
-from ethical_ai import EthicalMonitor
+from ethical_ai import EthicalMonitor  # noqa: E402
 
 
 def loan_input():

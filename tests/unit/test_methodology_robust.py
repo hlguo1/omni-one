@@ -1,14 +1,23 @@
 """Methodology robustness: ontology types/history/approvals, foundry gates, workshop grounding, governance chain, AIP eval."""
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from omni_one.engine.ontology import Ontology, ObjectTypeDef, PropertyDef, LinkTypeDef, ObjectInstance, ActionDef
-from omni_one.engine.foundry import FoundryDataset, FoundryBranch, Transform, check_not_null, sql_join
-from omni_one.engine.workshop import WorkshopApp
-from omni_one.engine.governance import AuditLog, ingest_ontology_edits, can_access
-from omni_one.engine.aip import AIPLogic, check_grounding
 import tempfile
+
+from omni_one.engine.aip import AIPLogic, check_grounding
+from omni_one.engine.foundry import FoundryBranch, Transform, check_not_null
+from omni_one.engine.governance import AuditLog, can_access, ingest_ontology_edits
+from omni_one.engine.ontology import (
+    ActionDef,
+    LinkTypeDef,
+    ObjectInstance,
+    ObjectTypeDef,
+    Ontology,
+    PropertyDef,
+)
+from omni_one.engine.workshop import WorkshopApp
 
 
 def _onto():
@@ -30,20 +39,20 @@ def test_ontology_types_history_approvals():
     assert o.get("Product", "A").properties["on_hand"] == 5  # coerced string->int
     try:
         o.create_object(ObjectInstance(object_type="Product", primary_key="B", properties={"sku": "B", "name": "y", "on_hand": "bad"}))
-        assert False, "should reject bad int"
+        raise AssertionError("should reject bad int")
     except ValueError:
         pass
     assert len(o.history("Product", "A")) == 1
     # Approval required
     try:
         o.apply_action("reorder", "A", {"status": "REORDERED"})
-        assert False
+        raise AssertionError("expected ValueError for unapproved action")
     except ValueError:
         pass
     pid = o.propose_action("reorder", "A", {"status": "REORDERED"}, proposer="ops")
     try:
         o.approve_action(pid, "intruder")
-        assert False
+        raise AssertionError("expected ValueError for unauthorized approver")
     except ValueError:
         pass
     o.approve_action(pid, "lead")
@@ -71,7 +80,7 @@ def test_foundry_gate_and_incremental():
                         expectations=[lambda df: check_not_null(df, "sku")])
         try:
             tr2.build()
-            assert False
+            raise AssertionError("expected ValueError when expectation fails")
         except ValueError:
             pass
         # Incremental skips
@@ -112,7 +121,7 @@ def test_workshop_grounding_and_governance():
     assert app.decisions[d.id].status == "resolved"
     try:
         app.add_decision("phantom", "Product:NOPE", "high")
-        assert False
+        raise AssertionError("expected ValueError for nonexistent object ref")
     except ValueError:
         pass
     log = AuditLog("t")

@@ -35,14 +35,25 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 24
-    assert len(TOOLS) == 24
+    assert len(tools) == 26
+    assert len(TOOLS) == 26
     names = {t["name"] for t in tools}
-    assert {"seller_close", "verify_close", "simulate_profit", "close_history", "prove_claim", "tax_cash_reserve", "morning_digest", "action_checklist"} <= names
+    assert {
+        "seller_close",
+        "verify_close",
+        "simulate_profit",
+        "close_history",
+        "prove_claim",
+        "tax_cash_reserve",
+        "morning_digest",
+        "action_checklist",
+        "accounting_ledger",
+        "diff_closes",
+    } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 24
+    assert len(list_mcp_tools()) == 26
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -132,5 +143,5 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert len(lines[1]["result"]["tools"]) == 24
+    assert len(lines[1]["result"]["tools"]) == 26
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

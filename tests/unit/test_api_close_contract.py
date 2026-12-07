@@ -1,14 +1,17 @@
 """WAVE2-G close contract: TestClient POST /api/v1/seller/close demo shape/values/idempotency/errors/csv/metrics."""
 from __future__ import annotations
+
 import csv
 import io
 import json
 import os
 import re
+
 os.environ.setdefault("SELLER_LLM", "mock")
 os.environ.setdefault("SELLER_MAX_LLM_USD", "0.0")
 import pytest
 from fastapi.testclient import TestClient
+
 CITATION_RE = re.compile(r"\[[^\[\]]+:\d+\]")
 TOP_REQUIRED = ["date", "shop", "headline", "kpis", "do_today", "reorder_sheet", "reply_queue", "money_leaks", "listing_fixes", "po_draft"]
 KPI_NUMERIC = ["gmv", "fees", "shipping", "net", "cogs", "true_profit", "margin_pct", "orders", "aov", "money_at_risk_usd"]
@@ -617,7 +620,6 @@ def test_close_reply_money_math(close_demo):
 
 def test_close_reply_money_value(close_demo):
     """Reply queue: money_value."""
-    q = close_demo["reply_queue"]
     assert close_demo["kpis"]["money_at_risk_usd"] == 102.75
     assert isinstance(close_demo["reply_queue"], list)
     assert close_demo["kpis"]["money_at_risk_usd"] == 102.75
@@ -927,7 +929,8 @@ def test_close_csv_do_today(close_csv_bundle):
 def test_close_csv_parseable(close_csv_bundle):
     """close.csv: parseable."""
     bundle = close_csv_bundle
-    rows = list(csv.reader(io.StringIO(bundle["text"]))); assert len(rows) > 12, len(rows)
+    rows = list(csv.reader(io.StringIO(bundle["text"])))
+    assert len(rows) > 12, len(rows)
     assert bundle["text"] and len(bundle["text"]) > 100
 
 def test_close_csv_nonempty(close_csv_bundle):
@@ -1326,6 +1329,7 @@ def test_close_extra2_14(close_demo, close_csv_bundle):
 
 def test_close_locale_parity_api():
     from fastapi.testclient import TestClient
+
     from omni_one.api.fastapi_app import create_omni_one_app
     tc = TestClient(create_omni_one_app())
     en = tc.post("/api/v1/seller/close", json={"demo": True, "locale": "en"}).json()

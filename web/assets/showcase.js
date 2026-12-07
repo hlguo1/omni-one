@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.1 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v2.2 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -768,7 +768,7 @@
   renderCashStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 8-Chapter Living Documentation Reader
+     8. Chapter IV — Full 10-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -893,27 +893,27 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.1 & CLI Command Theater
+     10. Chapter VI — MCP v2.2 & CLI Command Theater
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
       cmd: "omni-one onboard",
       output:
-        '<span class="hl-dim"># 60-second guided setup — inbox, verified close & visual brief</span>\n' +
+        '<span class="hl-dim"># 60-second guided setup — inbox, verified close &amp; visual brief</span>\n' +
         '<span class="hl-ok">✓</span> Workspace ready: <span class="hl-key">~/omni-one-shop/inbox/</span>\n' +
         '<span class="hl-ok">✓</span> Golden close verified · GMV <span class="hl-ok">$274.00</span> · True Profit <span class="hl-ok">$169.09 (61.7%)</span>\n' +
         '<span class="hl-ok">✓</span> Tax Vault (25%): <span class="hl-key">Move $42.27 to Tax Sub-Account today</span>\n' +
         '<span class="hl-ok">✓</span> Urgent Restock: <span class="hl-key">Tote Bag Handmade ×10 ($40.00)</span> → Safe to Spend: <span class="hl-ok">$86.82</span>\n' +
         '<span class="hl-ok">✓</span> VCP v1 Proof sealed · root <span class="hl-dim">f4d24d2d637b…049e6d</span> (42 claims)\n' +
-        '<span class="hl-ok">✓</span> Wrote 8 artifacts including <span class="hl-key">morning_brief.html</span> (25.7 KB · zero CDN)'
+        '<span class="hl-ok">✓</span> Wrote 8 artifacts including <span class="hl-key">morning_brief.html</span> (26.9 KB · 0.636ms)'
     },
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + 8-point stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + live stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">8/8 PASS</span> · 24 tools · 6 resources · 4 prompts\n\n' +
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 26 tools · 7 resources (incl. <span class="hl-key">omni://shop/ledger</span>) · 4 prompts\n\n' +
         '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/tax-reserve</span>"}\n' +
         '<span class="hl-dim">←</span> {"true_profit_usd": <span class="hl-ok">169.09</span>, "total_tax_reserve_usd": <span class="hl-key">42.27</span>,\n' +
         '   "safe_to_spend_from_period_usd": <span class="hl-ok">86.82</span>, "llm_arithmetic": <span class="hl-ok">false</span>}'
@@ -921,7 +921,7 @@
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
       output:
-        '<span class="hl-dim"># O(log N) selective-disclosure proof — PII & supplier costs redacted</span>\n' +
+        '<span class="hl-dim"># O(log N) selective-disclosure proof — PII &amp; supplier costs redacted</span>\n' +
         '<span class="hl-ok">PROOF ISSUED</span> claim=<span class="hl-key">kpi:true_profit</span> · value=<span class="hl-ok">169.09</span> · merkle_depth=<span class="hl-ok">6</span>\n' +
         '  leaf_hash:     <span class="hl-dim">32d9823516903b3109cef33ca9b304bc…2cbca1c</span>\n' +
         '  evidence_root: <span class="hl-ok">f4d24d2d637b04f731327ec81b631349…b049e6d</span>\n' +
@@ -934,8 +934,34 @@
         '<span class="hl-dim"># Debounced drop-folder daemon — ignores .crdownload/.part, blocks escapes</span>\n' +
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
-        '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">184ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> ready for Claude'
+        '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> &amp; <span class="hl-key">omni://shop/ledger</span>'
+    },
+    ledger: {
+      cmd: "omni-one ledger --demo --format beancount",
+      output:
+        '<span class="hl-dim">; Balanced Double-Entry GL · --format qbo | xero | beancount (Decimal exact)</span>\n' +
+        '<span class="hl-ok">✓</span> Journal <span class="hl-key">JE-20261207-21fba89c</span> · Balanced: <span class="hl-ok">TRUE</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span>\n' +
+        '<span class="hl-dim">  evidence_root: "f4d24d2d637b04f731327ec81b631349…b049e6d"</span>\n' +
+        '  Assets:MarketplaceClearing           <span class="hl-ok">233.29 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
+        '  Expenses:PlatformAndPaymentFees       <span class="hl-key">16.71 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
+        '  Expenses:OutboundShipping             <span class="hl-key">24.00 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
+        '  Income:GrossMerchandiseSales        <span class="hl-ok">-274.00 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
+        '  Expenses:CostOfGoodsSold              <span class="hl-key">64.20 USD</span>  <span class="hl-dim">; Assets:Inventory -64.20</span>\n' +
+        '  Assets:TaxReserveVault                <span class="hl-ok">42.27 USD</span>  <span class="hl-dim">; Liabilities:EstimatedIncomeTax -42.27</span>\n' +
+        '<span class="hl-ok">✓</span> Ready for <span class="hl-key">QuickBooks Online CSV</span> · <span class="hl-key">Xero Manual Journal</span> · <span class="hl-key">Beancount</span>'
+    },
+    diff: {
+      cmd: "omni-one diff --demo",
+      output:
+        '<span class="hl-dim"># git diff for financial closes — Profit Variance Bridge + VCP Chain Audit</span>\n' +
+        '<span class="hl-ok">OMNI-ONE CLOSE DIFF</span> · <span class="hl-key">2026-10-10 → 2026-10-11</span> · <span class="hl-ok">CHAIN_INTACT</span>\n' +
+        '  Starting True Profit:   <span class="hl-dim">$169.09</span>   (61.71% margin · 8 orders)\n' +
+        '  + GMV Change:           <span class="hl-ok">+$149.00</span>  |  - Fees: <span class="hl-key">-$7.44</span>  |  - Ship: <span class="hl-key">-$15.00</span>  |  - COGS: <span class="hl-key">-$41.90</span>\n' +
+        '  = Ending True Profit:   <span class="hl-ok">$253.75</span>   (<span class="hl-ok">+$84.66</span>, <span class="hl-key">-172 bps</span> · bridge residual <span class="hl-ok">$0.00</span>)\n' +
+        '  SKU Movers:  <span class="hl-ok">+Ceramic Mug +$64.21</span> · <span class="hl-ok">+Tote Bag +$36.08</span> · <span class="hl-key">-Knitted Scarf -$15.63</span>\n' +
+        '  Reorders:    +Urgent <span class="hl-key">Ceramic Mug</span> · -Resolved <span class="hl-ok">Tote Bag Handmade</span> · Replies <span class="hl-ok">-1</span>\n' +
+        '<span class="hl-ok">✓</span> VCP Chain: <span class="hl-ok">CHAIN_INTACT</span> (roots <span class="hl-dim">f4d24d2d637b04f7 → 331a4f732c8be2a0</span>)'
     }
   };
 
@@ -999,6 +1025,14 @@
       document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
     }},
+    { title: "Inspect Balanced Double-Entry GL (05 · ledger)", sub: "QuickBooks, Xero & Beancount export with Decimal cent-exactness & VCP anchor", cat: "Action", run: function () {
+      renderSession("ledger");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Profit Variance Bridge (06 · diff)", sub: "git diff for financial closes: SKU movers, reorder deltas & CHAIN_INTACT audit", cat: "Action", run: function () {
+      renderSession("diff");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Download Real VCP v1 disclosure_proof.json", sub: "Export selective-disclosure certificate verifiable offline in Accountant PWA", cat: "Action", run: downloadCurrentCertificate },
     { title: "Toggle Archival Ivory / Obsidian Vault Theme", sub: "Switch between warm archival paper and matte dark basalt", cat: "Action", run: toggleTheme },
     { title: "60-Second Getting Started Wizard", sub: "Choose macOS/Linux, Claude MCP, Browser PWA, Docker, or Windows", cat: "Jump", run: function () {
@@ -1012,7 +1046,7 @@
     }}
   ];
 
-  // Index all 8 Living Docs chapters
+  // Index all 10 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1025,7 +1059,7 @@
     });
   });
 
-  // Index all 24 MCP tools
+  // Index all 26 MCP tools
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({
       title: "MCP Tool: " + t.name,
@@ -1033,7 +1067,7 @@
       cat: "MCP",
       run: function () {
         renderMcpTools(t.cat);
-        renderSession("mcp");
+        renderSession(t.name === "accounting_ledger" ? "ledger" : (t.name === "diff_closes" ? "diff" : "mcp"));
         document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
       }
     });

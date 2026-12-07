@@ -2,11 +2,10 @@ import sys
 import time
 from pathlib import Path
 
-
 CORE_DIR = Path(__file__).resolve().parents[2] / "src" / "omni_one" / "core"
 sys.path.insert(0, str(CORE_DIR))
 
-from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage
+from data_processing_pipeline import MultiLayerDataPipeline, ProcessingStage  # noqa: E402
 
 
 class RecordingModelRouter:

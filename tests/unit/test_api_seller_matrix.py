@@ -1,13 +1,16 @@
 """WAVE2-G seller matrix: briefing/operations/scenarios/export/photo/vision/openapi-tags."""
 from __future__ import annotations
+
 import csv
 import io
 import os
 import re
+
 os.environ.setdefault("SELLER_LLM", "mock")
 os.environ.setdefault("SELLER_MAX_LLM_USD", "0.0")
 import pytest
 from fastapi.testclient import TestClient
+
 CITATION_RE = re.compile(r"\[[^\[\]]+:\d+\]")
 @pytest.fixture(scope="module")
 def client():
@@ -647,12 +650,16 @@ def test_photo_missing_field_422(client):
 def test_photo_valid_png_200(client):
     """Valid PNG must be 200 with ocr/chart/pipeline keys."""
     import io as _io
+
     from PIL import Image as _IM
     img = _IM.new("RGB", (200, 100), "white")
-    buf = _io.BytesIO(); img.save(buf, format="PNG"); data = buf.getvalue()
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    data = buf.getvalue()
     r = client.post("/api/v1/seller/photo", files={"file": ("t.png", data, "image/png")})
     assert r.status_code == 200, r.text[:600]
-    d = r.json(); assert "ocr" in d and "chart" in d and "pipeline" in d
+    d = r.json()
+    assert "ocr" in d and "chart" in d and "pipeline" in d
 
 def test_photo_rate_or_size_guard_shape(client):
     """Oversize/corrupt error body must be JSON, not HTML/500."""
@@ -727,7 +734,7 @@ def test_openapi_tags_ops(openapi_tags):
 def test_openapi_tags_mcp6(openapi_tags):
     """openapi-tags: mcp tools count matches wired tool registry."""
     d = openapi_tags
-    assert d["mcp"]["tools"] == 24, f"{d}"
+    assert d["mcp"]["tools"] == 26, f"{d}"
     assert isinstance(d["tags"], list) and len(d["tags"]) >= 8
 
 def test_openapi_tags_mcp_server(openapi_tags):
@@ -1066,70 +1073,80 @@ def test_seller_extra_ops_14(operations):
 
 def test_seller_extra_export_0(export_bundle):
     """Export extra 0: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_1(export_bundle):
     """Export extra 1: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_2(export_bundle):
     """Export extra 2: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_3(export_bundle):
     """Export extra 3: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_4(export_bundle):
     """Export extra 4: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_5(export_bundle):
     """Export extra 5: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_6(export_bundle):
     """Export extra 6: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_7(export_bundle):
     """Export extra 7: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_8(export_bundle):
     """Export extra 8: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15
 
 def test_seller_extra_export_9(export_bundle):
     """Export extra 9: csv rows sanity."""
-    import csv as _csv, io as _io
+    import csv as _csv
+    import io as _io
     rows = list(_csv.reader(_io.StringIO(export_bundle["text"])))
     assert any("Tote" in ",".join(r) for r in rows)
     assert len(rows) > 15

@@ -179,8 +179,8 @@ class OperationTimer:
     def __init__(self, operation_name: str, logger: structlog.stdlib.BoundLogger | None = None):
         self.operation_name = operation_name
         self.logger = logger or get_logger()
-        self.start_time = None
-        self.duration_ms = None
+        self.start_time: float | None = None
+        self.duration_ms: float | None = None
 
     def __enter__(self):
         self.start_time = time.time()
@@ -188,20 +188,22 @@ class OperationTimer:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self.duration_ms = (time.time() - self.start_time) * 1000
+        start_time = self.start_time if self.start_time is not None else time.time()
+        duration_ms = (time.time() - start_time) * 1000
+        self.duration_ms = duration_ms
 
         if exc_type is not None:
             self.logger.error(
                 "operation_failed",
                 operation=self.operation_name,
-                duration_ms=self.duration_ms,
+                duration_ms=duration_ms,
                 exception=exc_val,
             )
         else:
             self.logger.info(
                 "operation_completed",
                 operation=self.operation_name,
-                duration_ms=round(self.duration_ms, 2),
+                duration_ms=round(duration_ms, 2),
             )
 
         return False

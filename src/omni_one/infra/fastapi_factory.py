@@ -7,6 +7,7 @@ documentation, and health checks pre-configured.
 
 from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
+from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
@@ -191,7 +192,9 @@ class OmniOneAPIFactory:
             healthy_count = sum(1 for c in all_checks["checks"] if c.get("status") == "healthy")
             total_count = all_checks["total"]
 
-            overall_status = "healthy" if healthy_count == total_count else "degraded"
+            overall_status: Literal["healthy", "degraded", "unhealthy"] = (
+                "healthy" if healthy_count == total_count else "degraded"
+            )
 
             return HealthStatus(
                 status=overall_status,

@@ -154,7 +154,7 @@ def test_close_to_csv_per_sku_rows():
 
 
 def test_bundle_writes_four_files():
-    from omni_one.packs.forecast_close import build_forecast_close, write_close_bundle, close_to_csv
+    from omni_one.packs.forecast_close import build_forecast_close, close_to_csv, write_close_bundle
     c = build_forecast_close(seed=42, date_str="2026-10-11")
     with tempfile.TemporaryDirectory() as tmp:
         paths = write_close_bundle(c, tmp)

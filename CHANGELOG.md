@@ -2,6 +2,35 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.2.0] — Double-Entry Accounting Ledger, Cryptographic Close Diff, Reproducible Benchmarks & ADRs
+
+### Added
+- **Balanced Double-Entry General Ledger & CPA Exports** `src/omni_one/packs/accounting_ledger.py`:
+  - Pure deterministic sidecar translating any sealed Daily Close (plus optional Tax Reserve Vault snapshot) into a penny-exact `decimal.Decimal` (`ROUND_HALF_UP`) double-entry journal where `total_debits_cents == total_credits_cents` holds mathematically on every input (`$380.47` debits = `$380.47` credits on the golden demo with tax reserve).
+  - 9-account Chart of Accounts (`1010 Assets:MarketplaceClearing`, `1020 Assets:TaxReserveVault`, `1200 Assets:Inventory`, `2100 Liabilities:SalesTaxPayable`, `2200 Liabilities:EstimatedIncomeTax`, `4000 Income:GrossMerchandiseSales`, `5000 Expenses:CostOfGoodsSold`, `5100 Expenses:PlatformAndPaymentFees`, `5200 Expenses:OutboundShipping`), `[close:kpis]` / `[tax_reserve:...]` citations, and VCP `evidence_root` + `close_digest` anchoring.
+  - Native CPA exporters: QuickBooks Online CSV (`journal_to_qbo_csv`), Xero Manual Journal CSV (`journal_to_xero_csv`), and Beancount plain-text accounting (`journal_to_beancount`).
+- **Cryptographic Close Diff & Profit Variance Bridge** `src/omni_one/packs/close_diff.py`:
+  - Pure deterministic `git diff` for financial closes comparing any two close bundles (`close_a` → `close_b`) without mutating either input.
+  - Exact `Decimal` integer-cent Profit Variance Bridge decomposing `true_profit_delta_usd` (`+$84.66`, `-172 bps`, `$0.00` bridge residual on the built-in demo pair) into GMV, platform/payment fees, outbound shipping, and COGS impacts, alongside orders, AOV, and money-at-risk deltas.
+  - Per-SKU profit & margin movers (`top_gainers`, `top_decliners`, `added_skus`, `removed_skus`), newly urgent / resolved reorder deltas, and VCP cryptographic chain audit (`CHAIN_INTACT`, `CHAIN_BROKEN`, `UNLINKED`).
+- **CLI, REST API, Python SDK & MCP Server v2.2**:
+  - CLI commands: `omni-one ledger [--demo] [--format qbo|xero|beancount|json|all] [--out PATH]` and `omni-one diff [--demo | CLOSE_A CLOSE_B] [--format text|markdown|json]`.
+  - REST API routes: `POST /api/v1/seller/ledger` and `POST /api/v1/seller/diff` (with local + HTTP `OmniOneClient` SDK parity).
+  - **MCP Server v2.2**: expanded to **26 tools** (adding `accounting_ledger` and `diff_closes`), **7 resources** (5 concrete `omni://` resources — adding `omni://shop/ledger` — plus 2 URI templates), and **4 grounded prompts**.
+- **Reproducible Offline Benchmark Suite** `benchmarks/bench_suite.py` + `docs/BENCHMARKS.md` + `tests/unit/test_benchmarks_smoke.py`:
+  - Zero-dependency monotonic wall-clock benchmark harness (`SELLER_LLM=mock`, `SELLER_MAX_LLM_USD=0.0`) with verified reference VM metrics: `16.05 ms` cold `import omni_one` (PEP 562 lazy exports), `9,096 rows/sec` omnichannel ingest, `205.0 ms` full `daily_close_with_vcp_ms`, `9.67 ms` 500-claim RFC-6962 Merkle tree, `923.1 roundtrips/sec` selective-disclosure verify, and `0.636 ms` zero-CDN `morning_brief.html` render.
+- **4 Accepted Architecture Decision Records** `docs/adr/README.md`:
+  - `ADR-0001`: Zero-LLM Arithmetic & `$0.0` Default Budget Gate
+  - `ADR-0002`: Pure-Sidecar Isolation & Golden Contract Stability
+  - `ADR-0003`: VCP v1: RFC-6962 Merkle Trees, RFC-8785 JCS & Pure-JS FIPS 180-4 Parity
+  - `ADR-0004`: Lock-Free Atomic Snapshots & DuckDB Contention Isolation
+- **PEP 561 Typing & Strict Static Quality**:
+  - Added `src/omni_one/py.typed` (`[tool.setuptools.package-data]`) for typed downstream consumers.
+  - Enabled `[tool.mypy] check_untyped_defs = true` in `pyproject.toml`: **0 mypy errors** across all 121 source files in `src/omni_one/` and **0 ruff errors** across `src/`, `tests/`, `scripts/`, and `benchmarks/`.
+  - Upgraded `Makefile` with strict `lint`, `typecheck`, and `bench` targets.
+- **Showcase v2.2 & Living Monograph**:
+  - Expanded interactive living documentation in `web/index.html` / `web/assets/docs-data.js` from 8 → **10 chapters** (`Doc 09` Double-Entry Ledger & Close Diff, `Doc 10` Reproducible Benchmarks & ADRs), added `05 · ledger` and `06 · diff` CLI Command Theater sessions, and updated live MCP inventory to 26 Tools · 7 URIs · 4 Prompts.
+
 ## [2.1.0] — Pure-Sidecar Daily Adoption, MCP v2.1 & Visual Wiki
 
 ### Added

@@ -1,12 +1,14 @@
-# HTTP API Reference (Omni-One v2.1)
+# HTTP API Reference (Omni-One v2.2)
 
 Base: `http://localhost:5003`. Interactive OpenAPI docs: `/api/docs`. Health: `/health`, `/readiness`, `/status`, `/ping`. Metrics: `/metrics` (20 Prometheus counters).
-See the [Omni-One v2.1 Wiki](./wiki/README.md) and [CLI / API / SDK Reference](./wiki/07-cli-api-sdk-reference.md) for full request/response examples.
+See the [Omni-One Wiki](./wiki/README.md), [CLI / API / SDK Reference](./wiki/07-cli-api-sdk-reference.md), [Performance Benchmarks](./BENCHMARKS.md), and [Architecture Decision Records](./adr/README.md).
 
-## Daily Close & v2.1 Sidecar Endpoints (`Seller OS`)
+## Daily Close & v2.1–v2.2 Pure-Sidecar Endpoints (`Seller OS`)
 
 - `POST /api/v1/seller/close` — `{"demo": true}` or `{"folder": "/tmp/my_shop", "shop": "Maya's", "locale": "en", "cash_budget_usd": 60, "remember": true, "include_full_proof": true}` → full Daily Close bundle (KPIs, SKU P&L, reorder plan, replies, leaks, Health Score, Playbooks, VCP proof).
 - `POST /api/v1/seller/close/upload` (multipart) — Zero-retention browser upload close (CSVs, DMs, reviews, invoice photos); ephemeral temp dir wiped before return.
+- `POST /api/v1/seller/ledger` — **Balanced Double-Entry General Ledger**: accepts `{"demo": true}` or `{close, tax_reserve}` with `"format": "json"|"qbo"|"xero"|"beancount"` → penny-exact `Decimal` journal (`total_debits_cents == total_credits_cents`), 9-account Chart of Accounts (`1010..5200`), VCP `evidence_root` & `close_digest` anchor, and QuickBooks Online / Xero CSV / Beancount text output.
+- `POST /api/v1/seller/diff` — **Cryptographic Close Diff**: accepts `{"demo": true}` or `{"close_a": {...}, "close_b": {...}}` with `"format": "json"|"markdown"|"text"` → exact `Decimal` Profit Variance Bridge (`bridge_residual_usd <= $0.01`), margin variance in bps, SKU profit/margin movers, newly urgent / resolved reorders, and VCP chain audit (`CHAIN_INTACT` / `CHAIN_BROKEN` / `UNLINKED`).
 - `POST /api/v1/seller/verify` — Cryptographically verify `{close, proof}` or `{close_dir, folder, recompute}` under VCP v1.
 - `POST /api/v1/seller/prove` — Issue a zero-PII selective-disclosure Merkle inclusion proof (`{"claim_id": "kpi:true_profit", "demo": true, "format": "json"|"html", "recipient": "Lender"}`) or list available claims (`{"list_claims": true}`).
 - `GET` / `POST /api/v1/seller/digest.html` — Render zero-CDN, CSP-hardened Morning Brief HTML with inline SVG Health Gauge, P&L-to-Safe-to-Spend Waterfall, SKU Quadrants, Tax Vault, and VCP receipt.
@@ -29,8 +31,8 @@ See the [Omni-One v2.1 Wiki](./wiki/README.md) and [CLI / API / SDK Reference](.
 - `POST /api/v1/{seller,pipeline,vision,micro,revenue,ops,returns,cashflow,reputation,forecast,rollup,auto}/close` — All 12 close bundles + AUTO folder sniffer.
 - `POST /api/v1/analyze` `{"records": [...]}` — Raw 4-layer deterministic-first pipeline.
 - `POST /api/v1/synthesize` — Gated LLM synthesis with semantic cache + citations.
-- `GET /api/v1/openapi-tags` — Integrator catalog (9 tags, 12 closes, MCP v2.1 metadata: 24 tools, 6 resources, 4 prompts).
+- `GET /api/v1/openapi-tags` — Integrator catalog (9 tags, 12 closes, MCP v2.2 metadata: **26 tools** incl. `accounting_ledger` & `diff_closes`, **7 resources** incl. `omni://shop/ledger`, **4 prompts**).
 - `GET /api/v1/metrics` / `GET /api/v1/models` — Eval metrics & model catalog.
 - Admin (`X-API-Key`/`Bearer`, fail closed): `GET /api/v1/admin/services`, `POST /api/v1/admin/clear-cache`.
 
-All seller numbers cite `[file:line]`. Mock LLM by default (`SELLER_LLM=mock`, `$0`).
+All seller numbers cite `[file:line]`. Mock LLM by default (`SELLER_LLM=mock`, `$0`). Typed Python SDK (`OmniOneClient`, PEP 561 `py.typed`) provides local + HTTP parity across all endpoints.

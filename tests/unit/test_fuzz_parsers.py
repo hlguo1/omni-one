@@ -23,11 +23,9 @@ from __future__ import annotations
 import csv
 import math
 import random
-import string
 import tempfile
 from pathlib import Path
 from typing import Any
-
 
 # ---------------------------------------------------------------------------
 # Helpers.
@@ -172,7 +170,7 @@ def _malformed_csv_bodies() -> list[bytes]:
         b"order_id,product,qty,price\n1,Tote,notanumber,$$$ \n",  # junk numbers
         b"order_id,product,qty,price\n1,Tote,2,\n2,,,\n,,,\n",  # empties
         "order_id,product,qty,price\n1,Café ☕,2,28.00\n".encode("latin-1", errors="ignore"),
-        "order_id,product,qty,price\n1,Tote 🎒,2,28.00\n".encode("utf-8"),
+        "order_id,product,qty,price\n1,Tote 🎒,2,28.00\n".encode(),
         b"order_id,product,qty,price\n1,Tote,2,28.00",  # no trailing newline
         b"a,b,c\n1,2\n3,4,5,6,7\n",  # ragged rows
         b"order_id,product,qty,price\n1,Tote,2,28.00\n" * 3000,  # many rows

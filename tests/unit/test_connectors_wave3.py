@@ -577,7 +577,7 @@ def test_wave3_garbage_bytes_no_raise(tmp_path):
     """Random binary content is not a valid ledger: [] and no raise."""
     from omni_one.connectors import parse_file
 
-    for i, name in enumerate(NEW_FIXTURES[:6]):
+    for i, _name in enumerate(NEW_FIXTURES[:6]):
         twin = tmp_path / f"stripe_garbage_{i}.csv"
         twin.write_bytes(bytes([0x93, 0xFA, 0x00, 0x13, 0x7F, 0xC3, 0x28] * 40))
         assert parse_file(twin) == []

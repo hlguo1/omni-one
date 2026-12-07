@@ -30,7 +30,8 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from omni_one.packs.micro_biz import ingest_folder, build_briefing, make_demo_folder
+from omni_one.packs.micro_biz import build_briefing, ingest_folder, make_demo_folder  # noqa: E402
+
 
 def main():
     parser = argparse.ArgumentParser(description="Micro-Biz Pack Demo — Maya's Tacos")

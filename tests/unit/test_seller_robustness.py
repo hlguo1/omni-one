@@ -1,12 +1,13 @@
 """Seller OS robustness: money parse, fuzzy match, stockout, dedup, vision numbers."""
 import sys
 from pathlib import Path
+
 SELLER_DIR = Path(__file__).resolve().parents[2] / "src" / "omni_one" / "packs"
 sys.path.insert(0, str(SELLER_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "omni_one" / "core"))
 
-from seller_os import _money, _money_last, _money_all, _norm_product, _product_match, build_seller_briefing
-from vision import _parse_numbers_from_text
+from seller_os import _money, _money_all, _money_last, _norm_product, _product_match, build_seller_briefing  # noqa: E402
+from vision import _parse_numbers_from_text  # noqa: E402
 
 
 def test_money_ignores_dates():

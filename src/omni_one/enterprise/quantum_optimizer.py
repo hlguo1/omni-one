@@ -6,6 +6,7 @@ Advanced solvers for complex business optimization problems
 import math
 import random
 from collections import deque
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
@@ -16,7 +17,7 @@ class QuantumOptimizer:
     """Quantum-inspired optimization using QUBO and advanced algorithms"""
 
     def __init__(self):
-        self.problem_types = {
+        self.problem_types: dict[str, Callable[..., dict[str, Any]]] = {
             "tsp": self.solve_tsp,
             "portfolio_optimization": self.solve_portfolio_optimization,
             "supply_chain": self._solve_supply_chain,

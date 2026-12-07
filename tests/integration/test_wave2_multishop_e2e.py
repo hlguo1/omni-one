@@ -1,14 +1,18 @@
 """WAVE2-G multishop e2e: 5 synthetic archetypes ingest->briefing->scenarios->close + bundles."""
 from __future__ import annotations
+
 import csv
 import io
 import json
 import os
 import re
+
 os.environ.setdefault("SELLER_LLM", "mock")
 os.environ.setdefault("SELLER_MAX_LLM_USD", "0.0")
-import pytest
 from pathlib import Path
+
+import pytest
+
 CITATION_RE = re.compile(r"\[[^\[\]]+:\d+\]")
 def _write_shop(base: Path, kind: str) -> Path:
     base.mkdir(parents=True, exist_ok=True)
@@ -48,9 +52,9 @@ def _write_shop(base: Path, kind: str) -> Path:
         raise ValueError(kind)
     return base
 def _full_loop(shop_dir: Path, shop: str):
-    from omni_one.packs.seller_os import ingest_seller_folder, build_seller_briefing
-    from omni_one.packs.seller_scenarios import run_all_scenarios
     from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder
+    from omni_one.packs.seller_scenarios import run_all_scenarios
     events, report = ingest_seller_folder(shop_dir)
     briefing = build_seller_briefing(events)
     scen = run_all_scenarios(events)
@@ -124,7 +128,8 @@ def test_loop_healthy_6(tmp_path):
     d = tmp_path / "s6"
     _write_shop(d, "healthy")
     events, report, briefing, scen, close = _full_loop(d, "healthy")
-    blob = json.dumps(close, default=str); back = json.loads(blob)
+    blob = json.dumps(close, default=str)
+    back = json.loads(blob)
     assert back["headline"] == close["headline"]
     assert close is not None
 
@@ -196,7 +201,8 @@ def test_loop_stockout_crisis_6(tmp_path):
     d = tmp_path / "s6"
     _write_shop(d, "stockout-crisis")
     events, report, briefing, scen, close = _full_loop(d, "stockout-crisis")
-    blob = json.dumps(close, default=str); back = json.loads(blob)
+    blob = json.dumps(close, default=str)
+    back = json.loads(blob)
     assert back["headline"] == close["headline"]
     assert close is not None
 
@@ -268,7 +274,8 @@ def test_loop_refund_storm_6(tmp_path):
     d = tmp_path / "s6"
     _write_shop(d, "refund-storm")
     events, report, briefing, scen, close = _full_loop(d, "refund-storm")
-    blob = json.dumps(close, default=str); back = json.loads(blob)
+    blob = json.dumps(close, default=str)
+    back = json.loads(blob)
     assert back["headline"] == close["headline"]
     assert close is not None
 
@@ -340,7 +347,8 @@ def test_loop_fee_bleed_6(tmp_path):
     d = tmp_path / "s6"
     _write_shop(d, "fee-bleed")
     events, report, briefing, scen, close = _full_loop(d, "fee-bleed")
-    blob = json.dumps(close, default=str); back = json.loads(blob)
+    blob = json.dumps(close, default=str)
+    back = json.loads(blob)
     assert back["headline"] == close["headline"]
     assert close is not None
 
@@ -412,7 +420,8 @@ def test_loop_empty_6(tmp_path):
     d = tmp_path / "s6"
     _write_shop(d, "empty")
     events, report, briefing, scen, close = _full_loop(d, "empty")
-    blob = json.dumps(close, default=str); back = json.loads(blob)
+    blob = json.dumps(close, default=str)
+    back = json.loads(blob)
     assert back["headline"] == close["headline"]
     assert close is not None
 
@@ -428,49 +437,49 @@ def test_loop_empty_7(tmp_path):
 def test_crisis_order_today(all_shops):
     """stockout-crisis: order_today."""
     rs = all_shops["stockout-crisis"]["close"]["reorder_sheet"]
-    assert any(r["urgency"] == "ORDER TODAY" for r in rs), f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert any(r["urgency"] == "ORDER TODAY" for r in rs), f"{rs}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_tote_qty(all_shops):
     """stockout-crisis: tote_qty."""
     rs = all_shops["stockout-crisis"]["close"]["reorder_sheet"]
-    assert any(r["reorder_qty"] > 0 for r in rs), f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert any(r["reorder_qty"] > 0 for r in rs), f"{rs}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_days_lt3(all_shops):
     """stockout-crisis: days_lt3."""
     rs = all_shops["stockout-crisis"]["close"]["reorder_sheet"]
-    assert min(r["days_left"] for r in rs) < 3.0, f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert min(r["days_left"] for r in rs) < 3.0, f"{rs}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_headline_reorder(all_shops):
     """stockout-crisis: headline_reorder."""
     h = all_shops["stockout-crisis"]["close"]["headline"]
-    assert "reorder(s) TODAY" in h, f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert "reorder(s) TODAY" in h, f"{h}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_brief_risk(all_shops):
     """stockout-crisis: brief_risk."""
     b = all_shops["stockout-crisis"]["briefing"]
-    assert b["kpis"]["stockout_risk"] >= 1, f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert b["kpis"]["stockout_risk"] >= 1, f"{b}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_scen_stockout(all_shops):
     """stockout-crisis: scen_stockout."""
     s = all_shops["stockout-crisis"]["scen"]
-    assert s["by_scenario"]["STOCKOUT_RISK"] >= 1, f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert s["by_scenario"]["STOCKOUT_RISK"] >= 1, f"{s}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_cite_inv(all_shops):
     """stockout-crisis: cite_inv."""
     rs = all_shops["stockout-crisis"]["close"]["reorder_sheet"]
-    assert any("inventory.csv" in r["citation"] for r in rs), f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert any("inventory.csv" in r["citation"] for r in rs), f"{rs}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_crisis_supplier(all_shops):
     """stockout-crisis: supplier."""
     rs = all_shops["stockout-crisis"]["close"]["reorder_sheet"]
-    assert any(r["supplier"] for r in rs), f"{rs if 'rs' in locals() else h if 'h' in locals() else b if 'b' in locals() else s}"
+    assert any(r["supplier"] for r in rs), f"{rs}"
     assert all_shops["stockout-crisis"]["close"]["shop"] == "stockout-crisis"
 
 def test_storm_money_ge2aov(all_shops):
@@ -572,13 +581,13 @@ def test_empty_scen_total(all_shops):
 def test_feebleed_fee_creep(all_shops):
     """fee-bleed: fee_creep."""
     c = all_shops["fee-bleed"]["close"]
-    assert any(l["leak"] == "fee_creep" for l in c["money_leaks"])
+    assert any(leak["leak"] == "fee_creep" for leak in c["money_leaks"])
     assert all_shops["fee-bleed"]["close"]["kpis"]["gmv"] == 140.0
 
 def test_feebleed_amount34(all_shops):
     """fee-bleed: amount34."""
     c = all_shops["fee-bleed"]["close"]
-    assert any(abs(float(l["amount_usd"]) - 34.0) < 0.05 for l in c["money_leaks"] if l["leak"] == "fee_creep")
+    assert any(abs(float(leak["amount_usd"]) - 34.0) < 0.05 for leak in c["money_leaks"] if leak["leak"] == "fee_creep")
     assert all_shops["fee-bleed"]["close"]["kpis"]["gmv"] == 140.0
 
 def test_feebleed_headline_leak(all_shops):
@@ -608,13 +617,13 @@ def test_feebleed_fees_pct(all_shops):
 def test_feebleed_leak_note(all_shops):
     """fee-bleed: leak_note."""
     c = all_shops["fee-bleed"]["close"]
-    assert any("Fees" in l["note"] for l in c["money_leaks"])
+    assert any("Fees" in leak["note"] for leak in c["money_leaks"])
     assert all_shops["fee-bleed"]["close"]["kpis"]["gmv"] == 140.0
 
 def test_feebleed_evidence_orders(all_shops):
     """fee-bleed: evidence_orders."""
     c = all_shops["fee-bleed"]["close"]
-    assert any("[orders]" in l["evidence"] for l in c["money_leaks"])
+    assert any("[orders]" in leak["evidence"] for leak in c["money_leaks"])
     assert all_shops["fee-bleed"]["close"]["kpis"]["gmv"] == 140.0
 
 def test_healthy_healthy_clear(all_shops):
@@ -644,7 +653,7 @@ def test_healthy_healthy_gmv70(all_shops):
 def test_healthy_healthy_noleak(all_shops):
     """healthy shop: healthy_noleak."""
     c = all_shops["healthy"]["close"]
-    assert not any(l["leak"] == "fee_creep" for l in c["money_leaks"])
+    assert not any(leak["leak"] == "fee_creep" for leak in c["money_leaks"])
     assert all_shops["healthy"]["close"] is not None
 
 def test_healthy_healthy_events(all_shops):
@@ -677,7 +686,8 @@ def test_bundle_close_json_content(tmp_path, all_shops):
         p = write_close_bundle(pack["close"], out / kind.replace("-", "_"))
         txt = Path(p["close.json"]).read_text(encoding="utf-8")
         assert len(txt) > 10, f"{kind} close.json too short"
-        d = json.loads(txt); assert "headline" in d and "kpis" in d
+        d = json.loads(txt)
+        assert "headline" in d and "kpis" in d
 
 def test_bundle_close_csv_content(tmp_path, all_shops):
     """Bundle file close.csv content checks across 5 shops."""
@@ -739,7 +749,7 @@ def test_bundles_csv_parseable_all(tmp_path, all_shops):
 def test_extra_healthy_deep_0(all_shops):
     """Deep check healthy #0: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -747,7 +757,7 @@ def test_extra_healthy_deep_0(all_shops):
 def test_extra_healthy_deep_1(all_shops):
     """Deep check healthy #1: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -755,7 +765,7 @@ def test_extra_healthy_deep_1(all_shops):
 def test_extra_healthy_deep_2(all_shops):
     """Deep check healthy #2: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -763,7 +773,7 @@ def test_extra_healthy_deep_2(all_shops):
 def test_extra_healthy_deep_3(all_shops):
     """Deep check healthy #3: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -771,7 +781,7 @@ def test_extra_healthy_deep_3(all_shops):
 def test_extra_healthy_deep_4(all_shops):
     """Deep check healthy #4: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -779,7 +789,7 @@ def test_extra_healthy_deep_4(all_shops):
 def test_extra_healthy_deep_5(all_shops):
     """Deep check healthy #5: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -787,7 +797,7 @@ def test_extra_healthy_deep_5(all_shops):
 def test_extra_healthy_deep_6(all_shops):
     """Deep check healthy #6: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -795,7 +805,7 @@ def test_extra_healthy_deep_6(all_shops):
 def test_extra_healthy_deep_7(all_shops):
     """Deep check healthy #7: briefing/scen/close coherence."""
     pack = all_shops["healthy"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -803,7 +813,7 @@ def test_extra_healthy_deep_7(all_shops):
 def test_extra_stockout_crisis_deep_0(all_shops):
     """Deep check stockout-crisis #0: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -811,7 +821,7 @@ def test_extra_stockout_crisis_deep_0(all_shops):
 def test_extra_stockout_crisis_deep_1(all_shops):
     """Deep check stockout-crisis #1: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -819,7 +829,7 @@ def test_extra_stockout_crisis_deep_1(all_shops):
 def test_extra_stockout_crisis_deep_2(all_shops):
     """Deep check stockout-crisis #2: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -827,7 +837,7 @@ def test_extra_stockout_crisis_deep_2(all_shops):
 def test_extra_stockout_crisis_deep_3(all_shops):
     """Deep check stockout-crisis #3: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -835,7 +845,7 @@ def test_extra_stockout_crisis_deep_3(all_shops):
 def test_extra_stockout_crisis_deep_4(all_shops):
     """Deep check stockout-crisis #4: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -843,7 +853,7 @@ def test_extra_stockout_crisis_deep_4(all_shops):
 def test_extra_stockout_crisis_deep_5(all_shops):
     """Deep check stockout-crisis #5: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -851,7 +861,7 @@ def test_extra_stockout_crisis_deep_5(all_shops):
 def test_extra_stockout_crisis_deep_6(all_shops):
     """Deep check stockout-crisis #6: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -859,7 +869,7 @@ def test_extra_stockout_crisis_deep_6(all_shops):
 def test_extra_stockout_crisis_deep_7(all_shops):
     """Deep check stockout-crisis #7: briefing/scen/close coherence."""
     pack = all_shops["stockout-crisis"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -867,7 +877,7 @@ def test_extra_stockout_crisis_deep_7(all_shops):
 def test_extra_refund_storm_deep_0(all_shops):
     """Deep check refund-storm #0: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -875,7 +885,7 @@ def test_extra_refund_storm_deep_0(all_shops):
 def test_extra_refund_storm_deep_1(all_shops):
     """Deep check refund-storm #1: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -883,7 +893,7 @@ def test_extra_refund_storm_deep_1(all_shops):
 def test_extra_refund_storm_deep_2(all_shops):
     """Deep check refund-storm #2: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -891,7 +901,7 @@ def test_extra_refund_storm_deep_2(all_shops):
 def test_extra_refund_storm_deep_3(all_shops):
     """Deep check refund-storm #3: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -899,7 +909,7 @@ def test_extra_refund_storm_deep_3(all_shops):
 def test_extra_refund_storm_deep_4(all_shops):
     """Deep check refund-storm #4: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -907,7 +917,7 @@ def test_extra_refund_storm_deep_4(all_shops):
 def test_extra_refund_storm_deep_5(all_shops):
     """Deep check refund-storm #5: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -915,7 +925,7 @@ def test_extra_refund_storm_deep_5(all_shops):
 def test_extra_refund_storm_deep_6(all_shops):
     """Deep check refund-storm #6: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -923,7 +933,7 @@ def test_extra_refund_storm_deep_6(all_shops):
 def test_extra_refund_storm_deep_7(all_shops):
     """Deep check refund-storm #7: briefing/scen/close coherence."""
     pack = all_shops["refund-storm"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -931,7 +941,7 @@ def test_extra_refund_storm_deep_7(all_shops):
 def test_extra_fee_bleed_deep_0(all_shops):
     """Deep check fee-bleed #0: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -939,7 +949,7 @@ def test_extra_fee_bleed_deep_0(all_shops):
 def test_extra_fee_bleed_deep_1(all_shops):
     """Deep check fee-bleed #1: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -947,7 +957,7 @@ def test_extra_fee_bleed_deep_1(all_shops):
 def test_extra_fee_bleed_deep_2(all_shops):
     """Deep check fee-bleed #2: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -955,7 +965,7 @@ def test_extra_fee_bleed_deep_2(all_shops):
 def test_extra_fee_bleed_deep_3(all_shops):
     """Deep check fee-bleed #3: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -963,7 +973,7 @@ def test_extra_fee_bleed_deep_3(all_shops):
 def test_extra_fee_bleed_deep_4(all_shops):
     """Deep check fee-bleed #4: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -971,7 +981,7 @@ def test_extra_fee_bleed_deep_4(all_shops):
 def test_extra_fee_bleed_deep_5(all_shops):
     """Deep check fee-bleed #5: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -979,7 +989,7 @@ def test_extra_fee_bleed_deep_5(all_shops):
 def test_extra_fee_bleed_deep_6(all_shops):
     """Deep check fee-bleed #6: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -987,7 +997,7 @@ def test_extra_fee_bleed_deep_6(all_shops):
 def test_extra_fee_bleed_deep_7(all_shops):
     """Deep check fee-bleed #7: briefing/scen/close coherence."""
     pack = all_shops["fee-bleed"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -995,7 +1005,7 @@ def test_extra_fee_bleed_deep_7(all_shops):
 def test_extra_empty_deep_0(all_shops):
     """Deep check empty #0: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -1003,7 +1013,7 @@ def test_extra_empty_deep_0(all_shops):
 def test_extra_empty_deep_1(all_shops):
     """Deep check empty #1: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -1011,7 +1021,7 @@ def test_extra_empty_deep_1(all_shops):
 def test_extra_empty_deep_2(all_shops):
     """Deep check empty #2: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -1019,7 +1029,7 @@ def test_extra_empty_deep_2(all_shops):
 def test_extra_empty_deep_3(all_shops):
     """Deep check empty #3: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()
@@ -1027,7 +1037,7 @@ def test_extra_empty_deep_3(all_shops):
 def test_extra_empty_deep_4(all_shops):
     """Deep check empty #4: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b, c = pack["briefing"], pack["close"]
     assert b["kpis"]["orders"] == c["kpis"]["orders"]
     assert b["kpis"]["gmv"] == c["kpis"]["gmv"]
     assert pack["dir"].exists()
@@ -1035,7 +1045,7 @@ def test_extra_empty_deep_4(all_shops):
 def test_extra_empty_deep_5(all_shops):
     """Deep check empty #5: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    s = pack["scen"]
     assert s["total"] == len(s["decisions"])
     assert len(s["by_scenario"]) == 12
     assert pack["dir"].exists()
@@ -1043,7 +1053,7 @@ def test_extra_empty_deep_5(all_shops):
 def test_extra_empty_deep_6(all_shops):
     """Deep check empty #6: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    c = pack["close"]
     assert isinstance(c["headline"], str) and "Profit $" in c["headline"]
     assert c["free"] is True
     assert pack["dir"].exists()
@@ -1051,7 +1061,7 @@ def test_extra_empty_deep_6(all_shops):
 def test_extra_empty_deep_7(all_shops):
     """Deep check empty #7: briefing/scen/close coherence."""
     pack = all_shops["empty"]
-    b, s, c = pack["briefing"], pack["scen"], pack["close"]
+    b = pack["briefing"]
     assert pack["report"]["files_ingested"] >= 1
     assert b["llm"]["cost_usd"] == 0.0
     assert pack["dir"].exists()

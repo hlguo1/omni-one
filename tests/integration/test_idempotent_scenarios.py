@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def test_idempotent_scenarios():
-    from omni_one.packs.seller_os import make_seller_demo_folder, ingest_seller_folder
+    from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder
     from omni_one.packs.seller_scenarios import run_all_scenarios
     with tempfile.TemporaryDirectory() as tmp:
         demo = make_seller_demo_folder(Path(tmp) / "d", seed=42)
