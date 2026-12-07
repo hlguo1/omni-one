@@ -1,14 +1,16 @@
-# CLI Reference (Omni-One v2.7)
+# CLI Reference (Omni-One v2.8)
 
 Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (modular 149-LOC facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Triple-Facade Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md) & [ADR-0009](./adr/0009-triple-facade-api-modularization.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (18 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0009`).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (20 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0010`).
 
-## Core Daily Adoption Commands (v2.7)
+## Core Daily Adoption Commands (v2.8)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
 | `omni-one close --demo --out ./close_today` | **Daily Close bundle** (`close.json`, `close.csv`, `sku_pnl.csv`, `reorder.csv`, `replies.txt`, `po.txt`, `proof.json`, `morning_brief.html`); supports `--budget`, `--remember`, `--locale en\|es\|zh\|fr\|de` |
+| `omni-one landed-cost --demo [--basis value\|weight\|units\|volume] [--freight USD] [--brokerage USD] [--insurance USD] [--target-margin 50] [--fee-rate 8.5] [--markdown\|--json]` | **Landed-Cost & Customs/Tariff Margin Shield** ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)): exact Hamilton Largest-Remainder integer-cent apportionment (`apportionment_verified: True`, `apportionment_residual_cents == 0`), 4 allocation bases (`value`/`weight`/`units`/`volume`), 8 HTS tariff categories, naive-vs-true landed margin illusion (`71.46% -> 57.33%` · `1,413 bps` illusion, `$1,375.00` factory → `$2,344.25` landed on demo), `+10%/+25%/+50%` tariff stress tests with margin-defending retail price targets & ready-to-import `CloseMemory` `cost_catalog_patch` |
+| `omni-one dead-stock --demo [--folder PATH] [--carrying-pct 2.0] [--fee-rate 8.5] [--shipping 4.5] [--horizon-months 6] [--markdown\|--json]` | **Dead-Stock, Carrying-Cost & Liquidation Markdown Planner**: exact integer-cent inventory audit (`capital_conservation_verified: True`), 5 stock classifications (`FAST_MOVER`/`HEALTHY`/`OVERSTOCK`/`SLOW_MOVER`/`DEAD_STOCK`), Days of Supply, GMROI, monthly carrying bleed (`$7,204.00` trapped · `$5,660.00` dead+slow · `$144.08/mo` bleed on demo), and 5-tier cash-positive markdown ladder guarded by exact `ROUND_CEILING` `min_cash_positive_clearance_price_usd` (`$9,725.97` cash freed + `$699.60` carrying avoided) |
 | `omni-one tax-season --demo [--tax-year 2026] [--form-1099k-gross USD] [--federal-rate 22] [--state-rate 5] [--vault-balance USD] [--csv PATH] [--markdown\|--json]` | **IRS Form 1099-K ↔ Schedule C Reconciliation & Quarterly 1040-ES Engine**: exact integer-cent Form 1099-K Box 1a (`$104,832.97`) → Schedule C Line 1–31 (`$42,886.00`) bridge (`reconciliation_verified: True`, `residual_cents == 0`), CP2000 audit (`MATCHED`/`OVERREPORTED_1099K_REVIEW`/`UNDERREPORTED_1099K`), Schedule SE + federal/state taxes (`$16,820.77` vs `$41,117.66` naive — saving `$24,296.89`), exact 4-quarter Form 1040-ES vouchers, Tax Reserve Vault gap (`$5,382.65`), VCP anchors & CPA-ready `schedule_c_to_csv()` |
 | `omni-one pricing --demo [--folder PATH] [--target-margin 55] [--min-floor 25] [--elasticity -1.35] [--markdown\|--json]` | **Unit-Economics SKU Pricing & Shipping-Amortized Bundle Optimizer**: exact `Decimal` break-even & target-margin price floors, constant-elasticity Lerner profit-maximizing charm prices (`+$21.30/30d`, `+$259.15/yr` on golden demo across 4 SKUs), and shipping-amortized 2-pack (`-8%`) & 3-pack (`-12%`) bundle economics saving outbound labels + `$0.30` fixed transaction fees per shipment |
 | `omni-one runway --demo [--opening-cash 850] [--horizon 30] [--payout-lag 3] [--terms NET0\|SPLIT_50_50\|NET15\|NET30] [--markdown\|--json]` | **Working-Capital Cash Runway & Supplier Terms Planner**: exact `Decimal` integer-cent 30/60/90-day cash trajectory (`conservation_verified: True` on every day), 8-channel payout lags (`1d`..`14d`), fixed bills & quarterly tax remittance, exact trough balance/date, `max_safe_owner_draw_today_usd`, and 4-term supplier lift (`NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` `+$467.20` lift → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift on demo) |
@@ -32,6 +34,38 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md),
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## Landed-Cost & Customs/Tariff Margin Shield (`omni-one landed-cost`)
+
+Allocate shared inbound freight, marine insurance, customs brokerage, packaging, and 3PL receiving across SKUs using exact **Hamilton Largest-Remainder** integer-cent apportionment (`apportionment_verified: True`, `apportionment_residual_cents == 0`, zero penny drift across all 4 allocation bases: `value`, `weight`, `units`, `volume`), apply **8 HTS tariff categories** (`textiles` 12.0%, `ceramics` 8.5%, `leather_bags` 16.0%, `electronics` 3.5%, `prints_paper` 0.0%, `jewelry` 5.5%, `cosmetics` 4.0%, `general` 6.5%), expose naive-vs-true landed margin illusion, run `+10%/+25%/+50%` tariff stress tests with margin-defending retail price targets, and emit a ready-to-import `CloseMemory` `cost_catalog_patch`:
+
+```bash
+# 1. Run built-in 4-SKU / 280-unit import shipment demo (SHIP-DEMO-042)
+#    (Factory $1,375.00 + Shared $830.00 + Duty $139.25 = Landed $2,344.25 | 0c residual | 71.46% -> 57.33% = 1,413 bps illusion)
+omni-one landed-cost --demo
+
+# 2. Switch apportionment basis (value|weight|units|volume) or stress freight / brokerage overrides
+omni-one landed-cost --demo --basis weight --target-margin 50 --fee-rate 8.5 --markdown
+omni-one landed-cost --demo --freight 680 --brokerage 195 --insurance 90 --json
+```
+
+See [ADR-0010: Exact Integer-Minor-Unit Arithmetic & Hamilton Largest-Remainder Apportionment](./adr/0010-exact-apportionment-and-zero-penny-drift.md). Citations preserve `[landed:<shipment_id>:<sku>]` verbatim.
+
+## Dead-Stock, Carrying-Cost & Liquidation Markdown Planner (`omni-one dead-stock`)
+
+Audit inventory aging in exact integer cents (`capital_conservation_verified: True`) across **5 stock classifications** (`FAST_MOVER`, `HEALTHY`, `OVERSTOCK`, `SLOW_MOVER`, `DEAD_STOCK`), compute Days of Supply (`DOS`), `GMROI`, and monthly carrying bleed, and build a **5-tier cash-positive liquidation markdown ladder** (`0%/15%/25%/40%/60%`) enforced by an exact `ROUND_CEILING` `min_cash_positive_clearance_price_usd` solvency floor:
+
+```bash
+# 1. Run built-in 6-SKU / 658-unit aging demo spanning all 5 buckets
+#    ($7,204.00 trapped · $5,660.00 dead+slow · $144.08/mo bleed · $9,725.97 cash freed + $699.60 carrying avoided)
+omni-one dead-stock --demo
+
+# 2. Audit a local shop folder with custom carrying cost %, fee rate, shipping & horizon
+omni-one dead-stock --demo --carrying-pct 2.5 --fee-rate 8.5 --shipping 4.5 --horizon-months 6 --markdown
+omni-one dead-stock --folder /tmp/my_shop --json
+```
+
+Every SKU row preserves verbatim `[inventory.csv:line]` citations and strictly blocks below-solvency clearance tiers (`cash_positive: True`).
 
 ## IRS Form 1099-K ↔ Schedule C Reconciliation & Quarterly 1040-ES (`omni-one tax-season`)
 
@@ -128,7 +162,7 @@ See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-
 
 ## Shell Completions, Triple-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-Omni-One v2.7 completes the **Triple-Facade Modular Architecture** across MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` 149-LOC facade → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), and REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
+Omni-One v2.8 runs on the **Triple-Facade Modular Architecture** across MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` 149-LOC facade → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), and REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -210,10 +244,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **36 tools** incl. `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **15 resource URIs** — 13 concrete incl. `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **38 tools** incl. `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **17 resource URIs** — 15 concrete incl. `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.7 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.7.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.8 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.8.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -230,7 +264,7 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
 | `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 18-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 20-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + zero `DeprecationWarning`s).
+`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 1,560+ algebraic property proofs + zero `DeprecationWarning`s).

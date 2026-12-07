@@ -1710,3 +1710,243 @@ class OmniOneClient:
         if elasticity_by_sku is not None:
             payload["elasticity_by_sku"] = elasticity_by_sku
         return self._post("/api/v1/seller/pricing", payload)
+
+    # ---- v2.8 Landed-Cost & Dead-Stock Liquidation Engines (Local + HTTP Parity) ----
+
+    def compute_landed_costs(
+        self,
+        *,
+        items: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        freight_usd: float | None = None,
+        insurance_usd: float | None = None,
+        brokerage_usd: float | None = None,
+        packaging_usd: float | None = None,
+        receiving_3pl_usd: float | None = None,
+        allocation_basis: str = "value",
+        tariff_shock_pcts: tuple[float, ...] | list[float] | None = None,
+        target_margin_pct: float = 50.0,
+        fee_rate_pct: float = 8.5,
+        shipment_id: str | None = None,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Compute penny-exact landed costs, margin illusion (bps), tariff stress tests & cost_catalog_patch. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if items is not None and (
+            not isinstance(items, list) or not all(isinstance(it, dict) for it in items)
+        ):
+            raise ValueError("items must be a list of item dicts")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported landed-cost format {fmt!r}. Use json|markdown|terminal.")
+
+        if self.is_local:
+            from omni_one.packs.landed_cost import (
+                compute_landed_costs as _compute_landed_costs,
+            )
+            from omni_one.packs.landed_cost import (
+                make_demo_landed_shipment,
+                render_landed_cost_markdown,
+                render_landed_cost_terminal,
+            )
+
+            is_demo = False
+            demo_inputs: dict[str, Any] = {}
+            target_items: list[dict[str, Any]]
+            if items is not None:
+                target_items = items
+            elif demo:
+                demo_inputs = make_demo_landed_shipment(seed=seed, shop=shop)
+                target_items = demo_inputs["items"]
+                is_demo = True
+            else:
+                raise ValueError("Provide items or set demo=True.")
+
+            resolved_shipment_id = (
+                str(shipment_id)
+                if shipment_id is not None and str(shipment_id).strip()
+                else (str(demo_inputs["shipment_id"]) if is_demo else "SHIP-001")
+            )
+            res = _compute_landed_costs(
+                target_items,
+                freight_usd=(
+                    freight_usd
+                    if freight_usd is not None
+                    else (float(demo_inputs["freight_usd"]) if is_demo else 0.0)
+                ),
+                insurance_usd=(
+                    insurance_usd
+                    if insurance_usd is not None
+                    else (float(demo_inputs["insurance_usd"]) if is_demo else 0.0)
+                ),
+                brokerage_usd=(
+                    brokerage_usd
+                    if brokerage_usd is not None
+                    else (float(demo_inputs["brokerage_usd"]) if is_demo else 0.0)
+                ),
+                packaging_usd=(
+                    packaging_usd
+                    if packaging_usd is not None
+                    else (float(demo_inputs["packaging_usd"]) if is_demo else 0.0)
+                ),
+                receiving_3pl_usd=(
+                    receiving_3pl_usd
+                    if receiving_3pl_usd is not None
+                    else (float(demo_inputs["receiving_3pl_usd"]) if is_demo else 0.0)
+                ),
+                allocation_basis=allocation_basis,
+                tariff_shock_pcts=(
+                    tariff_shock_pcts
+                    if tariff_shock_pcts is not None
+                    else (demo_inputs["tariff_shock_pcts"] if is_demo else (0.0, 10.0, 25.0, 50.0))
+                ),
+                target_margin_pct=target_margin_pct,
+                fee_rate_pct=fee_rate_pct,
+                shipment_id=resolved_shipment_id,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_landed_cost_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_landed_cost_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "allocation_basis": allocation_basis,
+            "target_margin_pct": target_margin_pct,
+            "fee_rate_pct": fee_rate_pct,
+            "format": fmt,
+        }
+        if items is not None:
+            payload["items"] = items
+        if freight_usd is not None:
+            payload["freight_usd"] = freight_usd
+        if insurance_usd is not None:
+            payload["insurance_usd"] = insurance_usd
+        if brokerage_usd is not None:
+            payload["brokerage_usd"] = brokerage_usd
+        if packaging_usd is not None:
+            payload["packaging_usd"] = packaging_usd
+        if receiving_3pl_usd is not None:
+            payload["receiving_3pl_usd"] = receiving_3pl_usd
+        if tariff_shock_pcts is not None:
+            payload["tariff_shock_pcts"] = list(tariff_shock_pcts)
+        if shipment_id is not None:
+            payload["shipment_id"] = shipment_id
+        return self._post("/api/v1/seller/landed-cost", payload)
+
+    def analyze_dead_stock(
+        self,
+        *,
+        inventory_items: list[dict[str, Any]] | None = None,
+        items: list[dict[str, Any]] | None = None,
+        close: dict[str, Any] | None = None,
+        folder: str | Path | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        monthly_carrying_cost_pct: float = 2.0,
+        fee_rate_pct: float = 8.5,
+        shipping_per_unit_usd: float = 4.50,
+        holding_horizon_months: int = 6,
+        markdown_tiers_pct: tuple[float, ...] | list[float] = (0.0, 15.0, 25.0, 40.0, 60.0),
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Analyze inventory dead-stock aging, carrying bleed, GMROI & 5-tier markdown liquidation ladder. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        supplied_items = inventory_items if inventory_items is not None else items
+        if supplied_items is not None and (
+            not isinstance(supplied_items, list)
+            or not all(isinstance(it, dict) for it in supplied_items)
+        ):
+            raise ValueError("inventory_items must be a list of inventory item dicts")
+        if close is not None and not isinstance(close, dict):
+            raise ValueError("close must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported dead-stock format {fmt!r}. Use json|markdown|terminal.")
+
+        if self.is_local:
+            from omni_one.packs.dead_stock import (
+                analyze_dead_stock as _analyze_dead_stock,
+            )
+            from omni_one.packs.dead_stock import (
+                make_demo_dead_stock_items,
+                render_dead_stock_markdown,
+                render_dead_stock_terminal,
+            )
+
+            data: list[dict[str, Any]] | dict[str, Any]
+            if supplied_items is not None:
+                data = supplied_items
+            elif close is not None:
+                data = close
+            elif folder is not None:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=False,
+                    folder=folder,
+                    seed=seed,
+                    shop=shop,
+                )
+                data = close_obj
+            elif demo:
+                data = make_demo_dead_stock_items(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide inventory_items, items, close, folder, or set demo=True.")
+
+            res = _analyze_dead_stock(
+                data,
+                monthly_carrying_cost_pct=monthly_carrying_cost_pct,
+                fee_rate_pct=fee_rate_pct,
+                shipping_per_unit_usd=shipping_per_unit_usd,
+                holding_horizon_months=holding_horizon_months,
+                markdown_tiers_pct=markdown_tiers_pct,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_dead_stock_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_dead_stock_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "monthly_carrying_cost_pct": monthly_carrying_cost_pct,
+            "fee_rate_pct": fee_rate_pct,
+            "shipping_per_unit_usd": shipping_per_unit_usd,
+            "holding_horizon_months": holding_horizon_months,
+            "markdown_tiers_pct": list(markdown_tiers_pct),
+            "format": fmt,
+        }
+        if inventory_items is not None:
+            payload["inventory_items"] = inventory_items
+        elif items is not None:
+            payload["items"] = items
+        if close is not None:
+            payload["close"] = close
+        if folder is not None:
+            payload["folder"] = str(folder)
+        return self._post("/api/v1/seller/dead-stock", payload)

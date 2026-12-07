@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.7)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.8)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.7.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.8.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.7 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.8 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v2.7 Sidecar Examples
+## v2.0–v2.8 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -240,6 +240,47 @@ console.log(
 );
 ```
 
+### Landed Cost Tariff Shield & Dead-Stock Liquidation Engine (`computeLandedCosts`, `analyzeDeadStock`)
+
+```ts
+// Apportion freight, insurance, brokerage, packaging & 3PL costs + tariff shock stress tests
+const landed = await client.computeLandedCosts({
+  demo: true,
+  shop: "our shop",
+  freight_usd: 420.0,
+  insurance_usd: 65.0,
+  brokerage_usd: 145.0,
+  packaging_usd: 110.0,
+  receiving_3pl_usd: 90.0,
+  allocation_basis: "value",
+  tariff_shock_pcts: [0, 10, 25, 50],
+});
+console.log(
+  landed.apportionment_verified, // true (exact 0c drift via Largest-Remainder)
+  landed.apportionment_residual_cents, // 0
+  landed.cost_catalog_patch, // keyed by sku_norm with verbatim "[landed:...]" citations
+  landed.items[0]?.true_landed_unit_cost_usd,
+  landed.items[0]?.landed_citation, // verbatim "[landed:SHIP-DEMO-042:TB001]" citation
+);
+
+// Quantify dead & slow-moving working capital, carrying bleed & per-SKU markdown ladders
+const deadStock = await client.analyzeDeadStock({
+  demo: true,
+  shop: "our shop",
+  monthly_carrying_cost_pct: 2.0,
+  fee_rate_pct: 8.5,
+  shipping_per_unit_usd: 4.5,
+  holding_horizon_months: 6,
+  markdown_tiers_pct: [0, 15, 25, 40, 60],
+});
+console.log(
+  deadStock.capital_conservation_verified, // true (exact 0c drift across classifications)
+  deadStock.dead_and_slow_capital_usd,
+  deadStock.skus[0]?.markdown_ladder, // staged discount tiers with cash recovery & carrying avoided
+  deadStock.skus[0]?.citation, // verbatim "[inventory.csv:6]" citation
+);
+```
+
 ## API Surface
 
 ### Core Seller OS
@@ -256,7 +297,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v2.7 Sidecars
+### v2.0–v2.8 Sidecars
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -278,8 +319,10 @@ console.log(
 | `analyzeCohorts(payload)` | `POST /api/v1/seller/cohorts` | `CohortLtvResult` |
 | `reconcileTaxSeason(payload)` | `POST /api/v1/seller/tax-season` | `TaxSeasonResult` |
 | `optimizePricing(payload)` | `POST /api/v1/seller/pricing` | `PricingOptimizerResult` |
+| `computeLandedCosts(payload)` | `POST /api/v1/seller/landed-cost` | `LandedCostResult` |
+| `analyzeDeadStock(payload)` | `POST /api/v1/seller/dead-stock` | `DeadStockResult` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -287,10 +330,10 @@ Close & sidecar types subpath:
 import { closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  TaxSeasonRequest,
-  TaxSeasonResult,
-  PricingOptimizerRequest,
-  PricingOptimizerResult,
+  LandedCostRequest,
+  LandedCostResult,
+  DeadStockRequest,
+  DeadStockResult,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -313,7 +356,7 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, v2.7 endpoints,
+# spins local expectations only; asserts method shapes, v2.8 endpoints,
 # sidecar mock-HTTP roundtrips, citation preservation, and retry logic
 ```
 

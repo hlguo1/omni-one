@@ -177,6 +177,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "modular_rest_api_routes_facade_architecture",
                 "typescript_sdk_v2_7_tax_season_and_pricing_parity",
             ],
+            "v2_8_capabilities": [
+                "landed_cost_hamilton_apportionment_and_tariff_margin_shield",
+                "dead_stock_carrying_bleed_gmroi_and_markdown_liquidation_ladder",
+                "modular_mcp_package_facade_architecture",
+                "typescript_sdk_v2_8_landed_cost_and_dead_stock_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "tools": len(_mcp.TOOLS),

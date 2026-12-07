@@ -1,9 +1,11 @@
 """
-Omni-One MCP server v2.7 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v2.8 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, IRS 1099-K <-> Schedule C Tax-Season Reconciliation & 1040-ES
-Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway
-& Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV
+Exposes Seller OS, Landed-Cost & Tariff Margin Shield (Hamilton largest-remainder
+exact-cent shipment apportionment), Dead-Stock Carrying-Cost & Liquidation Markdown
+Planner, IRS 1099-K <-> Schedule C Tax-Season Reconciliation & 1040-ES Engine,
+Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway &
+Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV
 Engine, Marketplace Fee Schedule Auditor & Dispute Generator, Multi-Shop
 Multi-Currency Portfolio Consolidation (RFC-6962 Merkle roll-up), Margin Sentinel
 Longitudinal Drift Early Warning, Webhook & Digest Notification Payloads
@@ -18,9 +20,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (36 tools, full JSON Schema per tool)
+       - tools/list               (38 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (13 concrete omni:// resources)
+       - resources/list           (15 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -82,10 +84,12 @@ from omni_one.mcp.tools import (
     tool_cashflow_close,
     tool_close_history,
     tool_cohort_ltv,
+    tool_dead_stock,
     tool_diff_closes,
     tool_fee_audit,
     tool_forecast_close,
     tool_fx_normalize,
+    tool_landed_cost,
     tool_margin_sentinel,
     tool_micro_close,
     tool_morning_digest,
@@ -153,10 +157,12 @@ __all__ = [
     "tool_cashflow_close",
     "tool_close_history",
     "tool_cohort_ltv",
+    "tool_dead_stock",
     "tool_diff_closes",
     "tool_fee_audit",
     "tool_forecast_close",
     "tool_fx_normalize",
+    "tool_landed_cost",
     "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",

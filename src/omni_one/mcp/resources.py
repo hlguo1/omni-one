@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v2.7 (13 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v2.8 (15 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -84,6 +84,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/pricing",
         "name": "SKU Pricing & Bundle Elasticity Plan",
         "description": "Unit-economics break-even floors, elasticity-optimal charm prices, and shipping-amortized 2-pack/3-pack bundle profit lifts.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/landed-cost",
+        "name": "Landed-Cost & Tariff Margin Shield",
+        "description": "Hamilton largest-remainder exact-cent shipment cost allocation, margin illusion bps, +10%/+25%/+50% tariff stress tests, and CloseMemory cost_catalog_patch.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/dead-stock",
+        "name": "Dead-Stock & Liquidation Markdown Plan",
+        "description": "Days-of-supply & GMROI inventory audit, trapped working capital & carrying bleed, and 5-tier cash-positive liquidation markdown ladder.",
         "mimeType": "application/json",
     },
     {
@@ -406,6 +418,44 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(pricing_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/landed-cost":
+        from omni_one.packs.landed_cost import (
+            compute_landed_costs,
+            make_demo_landed_shipment,
+        )
+
+        demo_shipment = make_demo_landed_shipment(seed=42, shop="demo")
+        landed_report = compute_landed_costs(**demo_shipment)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(landed_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/dead-stock":
+        from omni_one.packs.dead_stock import (
+            analyze_dead_stock,
+            make_demo_dead_stock_items,
+        )
+
+        dead_stock_report = analyze_dead_stock(
+            make_demo_dead_stock_items(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(dead_stock_report, indent=2, default=str),
                 }
             ]
         }

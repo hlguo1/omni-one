@@ -1,6 +1,6 @@
 {
   "name": "@omni-one/sdk-ts",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Omni-One TypeScript SDK — local-first seller OS client (fetch-based, node18+ & browser). $0, offline-friendly, citation-preserving.",
   "type": "module",
   "main": "./dist/cjs/index.js",

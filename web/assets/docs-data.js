@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.7 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * Omni-One v2.8 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
  * ============================================================================
  * Zero external JSON fetches needed: works seamlessly over https://, localhost,
  * and offline file:// with instant search and zero layout shift.
@@ -89,13 +89,13 @@
       id: "unix",
       label: "macOS / Linux",
       time: "~60 seconds",
-      summary: "Install once in a clean virtualenv, run guided setup, reconcile IRS Form 1099-K -> Schedule C, optimize SKU pricing & bundles, and enable shell completions.",
+      summary: "Install once in a clean virtualenv, run guided setup, stress-test landed costs & tariffs, audit dead-stock liquidation ladders, and enable shell completions.",
       steps: [
         {
           num: "01",
           title: "Clone & install offline core ($0 dependencies)",
           cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
-          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, Triple-Facade modular architecture (ADR-0008/ADR-0009, 6.6 ms CLI import) & 0 DeprecationWarnings."
+          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, Triple-Facade modular architecture (ADR-0008/ADR-0009, 6.6 ms CLI import), 1,560+ property proofs & 0 DeprecationWarnings."
         },
         {
           num: "02",
@@ -105,9 +105,9 @@
         },
         {
           num: "03",
-          title: "Reconcile 1099-K taxes & optimize SKU pricing/bundles",
-          cmd: "omni-one tax-season --demo && omni-one pricing --demo",
-          note: "Exact-cent 1099-K $104,832.97 -> Schedule C $42,886.00 (saves $24,296.89 · 4x 1040-ES) + Lerner charm pricing (+$21.30/30d · +$259.15/yr) & 2/3-pack bundles."
+          title: "Shield landed margins & liquidate dead stock",
+          cmd: "omni-one landed-cost --demo && omni-one dead-stock --demo",
+          note: "Exact 0c Hamilton apportionment ($2,344.25 landed · 1413 bps margin illusion · +10%/+25%/+50% tariff stress) + dead-stock liquidation freeing $9,725.97 cash & $699.60 carrying avoided."
         }
       ]
     },
@@ -115,7 +115,7 @@
       id: "mcp",
       label: "Claude / Cursor MCP",
       time: "~30 seconds",
-      summary: "Attach all 36 tools, 15 live resource URIs (13 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v2.7.0) with atomic config backups.",
+      summary: "Attach all 38 tools, 17 live resource URIs (15 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v2.8.0) with atomic config backups.",
       steps: [
         {
           num: "01",
@@ -125,15 +125,15 @@
         },
         {
           num: "02",
-          title: "Verify all stdio protocol invariants (MCP v2.7)",
+          title: "Verify all stdio protocol invariants (MCP v2.8)",
           cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 36/36 tool schemas (incl. tax_season & pricing_optimizer), 15 resource URIs (incl. omni://shop/tax-season & omni://shop/pricing), and 4 prompts."
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 38/38 tool schemas (incl. landed_cost & dead_stock), 17 resource URIs (incl. omni://shop/landed-cost & omni://shop/dead-stock), and 4 prompts."
         },
         {
           num: "03",
           title: "Ask Claude grounded questions (zero LLM math)",
-          cmd: "\"Read omni://shop/tax-season and omni://shop/pricing, then summarize Schedule C Line 31, 4x 1040-ES vouchers, and top 3-pack bundle margins verbatim.\"",
-          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, tax line, elasticity, or customer hash."
+          cmd: "\"Read omni://shop/landed-cost and omni://shop/dead-stock, then quote +50% tariff defend prices and cash-positive clearance tiers verbatim.\"",
+          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, tariff duty, markdown tier, or customer hash."
         }
       ]
     },
@@ -189,9 +189,9 @@
         },
         {
           num: "03",
-          title: "Call Tax Season, Pricing, Runway or Cohorts REST APIs",
-          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/tax-season -H 'Content-Type: application/json' -d '{\"demo\": true}'",
-          note: "1-to-1 parity with Python OmniOneClient and @omni-one/sdk-ts v2.7.0 (131/131 offline checks across 23 typed endpoints)."
+          title: "Call Landed-Cost, Dead-Stock, Tax Season or Pricing REST APIs",
+          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/landed-cost -H 'Content-Type: application/json' -d '{\"demo\": true}'",
+          note: "1-to-1 parity with Python OmniOneClient and @omni-one/sdk-ts v2.8.0 (143/143 offline checks across 25 typed endpoints)."
         }
       ]
     },
@@ -209,21 +209,21 @@
         },
         {
           num: "02",
-          title: "Run guided onboarding, 1099-K tax reconciliation & pricing",
-          cmd: "omni-one onboard --demo --non-interactive; omni-one tax-season --demo; omni-one pricing --demo",
-          note: "Generates the complete 8-file daily close bundle plus exact Schedule C / 1040-ES vouchers and SKU pricing recommendations."
+          title: "Run guided onboarding, landed-cost & dead-stock audit",
+          cmd: "omni-one onboard --demo --non-interactive; omni-one landed-cost --demo; omni-one dead-stock --demo",
+          note: "Generates the complete 8-file daily close bundle plus 0c-drift landed costs, tariff shock targets, and cash-positive markdown ladders."
         },
         {
           num: "03",
           title: "Connect Cursor or Claude Desktop on Windows",
           cmd: "omni-one mcp install --client cursor",
-          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 36 tools & 15 URIs)."
+          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 38 tools & 17 URIs)."
         }
       ]
     }
   };
 
-  /** 15 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  /** 16 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
   var DOCS_CHAPTERS = [
     {
       id: "quickstart",
@@ -339,82 +339,82 @@
       id: "mcp-copilot",
       num: "Doc 05",
       track: "Developer & AI",
-      title: "Modular MCP v2.7 Copilot Guide (Claude · Cursor · Windsurf)",
+      title: "Modular MCP v2.8 Copilot Guide (Claude · Cursor · Windsurf)",
       readTime: "4 min read",
       sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md · src/omni_one/mcp/",
-      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules exposing 36 schema-complete tools, 15 resource URIs (13 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules exposing 38 schema-complete tools, 17 resource URIs (15 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
       diagram: "./assets/diagrams/03-mcp-architecture.svg",
-      diagramCaption: "Modular MCP v2.7 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      diagramCaption: "Modular MCP v2.8 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
       sections: [
         {
           heading: "Modular src/omni_one/mcp/ Architecture (Triple-Facade · ADR-0008 / ADR-0009)",
-          body: "Omni-One v2.7 (SERVER_INFO.version == '2.7.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a 183-LOC backward-compatible src/omni_one/mcp_server.py facade (paired with cli_commands/ and api/routes/ in ADR-0009). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
+          body: "Omni-One v2.8 (SERVER_INFO.version == '2.8.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a 183-LOC backward-compatible src/omni_one/mcp_server.py facade (paired with cli_commands/ and api/routes/ in ADR-0009). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
         },
         {
-          heading: "Protocol Negotiation & Live Resources (36 Tools · 15 URIs · 4 Prompts)",
+          heading: "Protocol Negotiation & Live Resources (38 Tools · 17 URIs · 4 Prompts)",
           bullets: [
             "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
-            "36 Tools: adds tax_season (IRS 1099-K <-> Schedule C & Form 1040-ES vouchers) and pricing_optimizer (Lerner charm pricing & shipping-amortized 2/3-pack bundles) alongside cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
-            "13 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/checklist, omni://vcp/spec",
+            "38 Tools: adds landed_cost (exact Hamilton Largest-Remainder landed-cost apportionment & +10%/+25%/+50% tariff margin shield) and dead_stock (inventory aging, carrying bleed & 5-tier cash-positive liquidation planner) alongside tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
+            "15 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/checklist, omni://vcp/spec",
             "2 URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
             "4 Grounded Prompts: morning_close_briefing, draft_customer_replies, draft_supplier_po, audit_and_prove_claim"
           ]
         }
       ],
-      codeTitle: "Install, inspect, and serve Modular MCP v2.7",
+      codeTitle: "Install, inspect, and serve Modular MCP v2.8",
       codeLang: "bash",
-      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (2.7.0), tools/list (36), resources/list (13), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (2.8.0), tools/list (38), resources/list (15), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
     },
     {
       id: "architecture",
       num: "Doc 06",
       track: "Developer & AI",
-      title: "4-Layer Architecture, Pure Sidecars & Triple-Facade Parity (ADR-0009)",
+      title: "4-Layer Architecture, 21 Pure Sidecars & Triple-Facade Parity (ADR-0009 / ADR-0010)",
       readTime: "5 min read",
-      sourcePath: "docs/wiki/06-architecture-and-sidecars.md · ADR-0008 · ADR-0009",
-      summary: "How 145+ typed Python modules (PEP 561 py.typed) maintain 2,000+ passing offline tests, 760+ algebraic property proofs, Triple-Facade modularization across MCP/CLI/REST (ADR-0008 & ADR-0009), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
+      sourcePath: "docs/wiki/06-architecture-and-sidecars.md · ADR-0008 · ADR-0009 · ADR-0010",
+      summary: "How 145+ typed Python modules (PEP 561 py.typed) maintain 2,000+ passing offline tests, 1,560+ full-platform algebraic property proofs, Triple-Facade modularization across MCP/CLI/REST (ADR-0008 & ADR-0009), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
       sections: [
         {
-          heading: "The Pure-Sidecar Rule & Triple-Facade Modular Architecture (ADR-0002..ADR-0009)",
-          body: "Every v2.1–v2.7 capability (19 pure sidecars — including IRS Form 1099-K Tax Season Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV, 8-Channel Marketplace Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger, Cryptographic Close Diff, Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer) runs behind thin backward-compatible facades across all three user-facing surfaces: MCP (183-LOC mcp_server.py -> mcp/), CLI (149-LOC cli.py -> cli_commands/), and REST API (65-LOC api/ops.py -> api/routes/{meta,seller_sidecars,domain_closes}.py)."
+          heading: "The Pure-Sidecar Rule & Triple-Facade Modular Architecture (ADR-0002..ADR-0010)",
+          body: "Every v2.1–v2.8 capability (21 pure sidecars — adding Landed-Cost & Customs/Tariff Margin Shield and Dead-Stock Liquidation Planner alongside IRS Form 1099-K Tax Season Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV, 8-Channel Marketplace Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger, Cryptographic Close Diff, Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer) runs behind thin backward-compatible facades across all three user-facing surfaces: MCP (183-LOC mcp_server.py -> mcp/), CLI (149-LOC cli.py -> cli_commands/), and REST API (65-LOC api/ops.py -> api/routes/{meta,seller_sidecars,domain_closes}.py)."
         },
         {
-          heading: "Algebraic Property Proofs, Zero DeprecationWarnings & Docs Link Gate",
+          heading: "1,560+ Full-Platform Algebraic Property Proofs, Zero DeprecationWarnings & Docs Link Gate",
           bullets: [
-            "tests/unit/test_property_invariants.py runs 760+ randomized algebraic proofs across RFC-6962 tamper sensitivity, RFC-8785 JCS idempotence, double-entry balance, and profit-bridge antisymmetry",
+            "tests/unit/test_property_invariants.py + test_property_invariants_v2.py run 1,560+ deterministic randomized algebraic proofs across VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio Consolidation, Cash Runway, Cohort Zero-PII, Tax Season 1099-K/1040-ES, Pricing Optimizer, Landed-Cost Apportionment, and Dead-Stock Capital Conservation",
+            "ADR-0010 formalizes Exact Hamilton Largest-Remainder Integer-Cent Apportionment & Zero-Penny-Drift invariants (apportionment_residual_cents == 0, capital_conservation_verified == True)",
             "ADR-0009 reduced monolithic 1,678-LOC api/ops.py to a 65-LOC facade (-96.1%) over api/routes/{meta,seller_sidecars,domain_closes}.py with bit-for-bit OpenAPI parity and strict singleton COUNTERS (len == 20)",
             "ADR-0008 modularized 2,056-LOC cli.py into a 149-LOC facade + 5 cohesive modules (common, core_ops, sidecars, mcp_cli, closes) with 6.6 ms cold import and lossless Typer completion introspection",
-            "Zero Omni-One DeprecationWarnings on Python 3.10–3.12 (timezone-aware datetime.now(timezone.utc)) and scripts/check_docs_links.py verifies 210+ internal Markdown links in CI with 0 broken links",
-            "Lock-free atomic JSON snapshots under data/latest/<slug>/ coexist safely with DuckDB WAL lock-retry backoff (ADR-0004)"
+            "Zero Omni-One DeprecationWarnings on Python 3.10–3.12 (timezone-aware datetime.now(timezone.utc)) and scripts/check_docs_links.py verifies 215+ internal Markdown links in CI with 0 broken links"
           ]
         }
       ],
-      codeTitle: "Verify the entire v2.7 architecture & docs gates in one command",
+      codeTitle: "Verify the entire v2.8 architecture, property proofs & docs gates",
       codeLang: "bash",
-      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q\nmake lint && make typecheck && make check-docs # -> 0 ruff · 0 mypy · 0 broken links\nnode sdks/ts/tests/run.mjs                     # -> 131/131 @omni-one/sdk-ts v2.7 checks PASS\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
+      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q\nmake lint && make typecheck && make check-docs # -> 0 ruff · 0 mypy · 0 broken links\nnode sdks/ts/tests/run.mjs                     # -> 143/143 @omni-one/sdk-ts v2.8 checks PASS\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
     },
     {
       id: "cli-api-sdk",
       num: "Doc 07",
       track: "Developer & AI",
-      title: "CLI, REST OpenAPI & Python / TypeScript SDK v2.7 Reference",
+      title: "CLI, REST OpenAPI & Python / TypeScript SDK v2.8 Reference",
       readTime: "4 min read",
       sourcePath: "docs/wiki/07-cli-api-sdk-reference.md · docs/API.md · sdks/ts/",
-      summary: "One consistent contract across modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Triple-Facade FastAPI close & sidecar routes (including /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed local/HTTP Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v2.7.0.",
+      summary: "One consistent contract across 18 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Triple-Facade FastAPI close & sidecar routes (including /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed local/HTTP Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v2.8.0.",
       sections: [
         {
-          heading: "Core Endpoints & Full Python / TypeScript SDK Parity",
+          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v2.8)",
           bullets: [
             "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
-            "16 v2.1–v2.7 Pure-Sidecar Routes: POST /api/v1/seller/{tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
-            "Python SDK (OmniOneClient): transparent local vs. HTTP parity incl. .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
-            "TypeScript SDK (@omni-one/sdk-ts v2.7.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 131/131 offline checks passing across 23 typed endpoints (adding reconcileTaxSeason and optimizePricing)"
+            "18 v2.1–v2.8 Pure-Sidecar Routes: POST /api/v1/seller/{landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
+            "Python SDK (OmniOneClient): transparent local vs. HTTP parity incl. .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
+            "TypeScript SDK (@omni-one/sdk-ts v2.8.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 143/143 offline checks passing across 25 typed endpoints (adding computeLandedCosts and analyzeDeadStock)"
           ]
         }
       ],
-      codeTitle: "Local Python SDK & @omni-one/sdk-ts v2.7 parity",
+      codeTitle: "Local Python SDK & @omni-one/sdk-ts v2.8 parity",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Python SDK (zero HTTP server required)\nlocal = OmniOneClient.local()\ntax = local.reconcile_tax_season(demo=True, tax_year=2026)\npricing = local.optimize_pricing(demo=True, target_margin_pct=55.0)\nassert tax[\"reconciliation_verified\"] is True and tax[\"residual_cents\"] == 0\n\n# TypeScript SDK (@omni-one/sdk-ts v2.7.0) mirrors every method 1-to-1:\n# const tax     = await client.reconcileTaxSeason({ demo: true, tax_year: 2026 });\n# const pricing = await client.optimizePricing({ demo: true, target_margin_pct: 55.0 });"
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Python SDK (zero HTTP server required)\nlocal = OmniOneClient.local()\nlanded = local.compute_landed_costs(demo=True, allocation_basis=\"value\")\ndead = local.analyze_dead_stock(demo=True, monthly_carrying_cost_pct=2.0)\nassert landed[\"apportionment_verified\"] is True and landed[\"apportionment_residual_cents\"] == 0\nassert dead[\"capital_conservation_verified\"] is True\n\n# TypeScript SDK (@omni-one/sdk-ts v2.8.0) mirrors every method 1-to-1:\n# const landed = await client.computeLandedCosts({ demo: true, allocation_basis: \"value\" });\n# const dead   = await client.analyzeDeadStock({ demo: true, monthly_carrying_cost_pct: 2.0 });"
     },
     {
       id: "omnichannel",
@@ -473,13 +473,13 @@
       id: "benchmarks-adrs",
       num: "Doc 10",
       track: "Developer & AI",
-      title: "Reproducible 18-Engine Benchmarks & 9 Accepted ADRs (docs/adr/)",
+      title: "Reproducible 20-Engine Benchmarks & 10 Accepted ADRs (docs/adr/)",
       readTime: "4 min read",
       sourcePath: "docs/BENCHMARKS.md · docs/adr/README.md",
-      summary: "Verified offline wall-clock telemetry across 18 deterministic engines captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside nine Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, MAD/IQR/OLS Margin Sentinel, Hierarchical Portfolio Merkle Consolidation, Modular CLI & MCP Facades, and Triple-Facade REST API Modularization.",
+      summary: "Verified offline wall-clock telemetry across 20 deterministic engines captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside ten Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, MAD/IQR/OLS Margin Sentinel, Hierarchical Portfolio Merkle Consolidation, Modular CLI & MCP Facades, Triple-Facade REST API Modularization, and Exact Hamilton Apportionment.",
       sections: [
         {
-          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 18 Engines)",
+          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 20 Engines)",
           bullets: [
             "cold_import_ms: 16.05 ms median (6.6 ms modular CLI facade · p95 17.86 ms · 62.3 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
             "omnichannel_ingest_rows_per_sec: 9,096 rows/sec (164.9 ms median) — 1,500 mixed Shopify + Etsy + Stripe CSV rows",
@@ -487,11 +487,11 @@
             "vcp_merkle_tree_500_claims_ms: 9.67 ms median (103.4 trees/sec) — 500 JCS leaf hashes + 9-level RFC-6962 SHA-256 tree",
             "vcp_selective_disclosure_verify_per_sec: 923.1 roundtrips/sec (1.08 ms median) — prove_claim + verify_merkle_proof on depth-9 tree",
             "morning_brief_html_ms: 0.636 ms median (1,571 renders/sec) — single-file 26,885-byte strict-CSP zero-CDN HTML with 3 inline SVGs",
-            "Expanded in v2.7 to 18 deterministic engines covering Ledger, Close Diff, Audit Packets, FX, Margin Sentinel, Notify Formatters, Fee Auditor, Multi-Shop Portfolio Consolidator, Cash Runway Planner, Privacy-Safe Cohort LTV, IRS 1099-K Tax Season Engine & SKU Pricing/Bundle Optimizer"
+            "Expanded in v2.8 to 20 deterministic engines covering Ledger, Close Diff, Audit Packets, FX, Margin Sentinel, Notify Formatters, Fee Auditor, Multi-Shop Portfolio Consolidator, Cash Runway Planner, Privacy-Safe Cohort LTV, IRS 1099-K Tax Season Engine, SKU Pricing/Bundle Optimizer, Landed-Cost Tariff Shield & Dead-Stock Liquidation Planner"
           ]
         },
         {
-          heading: "Nine Accepted ADRs (docs/adr/) & Static Quality Gates",
+          heading: "Ten Accepted ADRs (docs/adr/) & Static Quality Gates",
           bullets: [
             "ADR-0001 — Zero-LLM Arithmetic & $0.0 Default Budget Gate (docs/adr/0001-zero-llm-arithmetic.md)",
             "ADR-0002 — Pure-Sidecar Isolation & Golden Contract Stability (docs/adr/0002-pure-sidecar-contract-stability.md)",
@@ -502,13 +502,14 @@
             "ADR-0007 — Hierarchical RFC-6962 Portfolio Merkle Consolidation, Minor-Unit FX Aggregation & Intercompany Elimination (docs/adr/0007-portfolio-merkle-consolidation.md)",
             "ADR-0008 — Modular Facade + Domain-Package Pattern for CLI & MCP Entrypoints (docs/adr/0008-modular-cli-and-mcp-facades.md)",
             "ADR-0009 — Triple-Facade Modular Architecture — REST API Route Decomposition (docs/adr/0009-triple-facade-api-modularization.md)",
-            "Static Gates: 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 760+ property proofs · make check-docs (0 broken links)"
+            "ADR-0010 — Exact Hamilton Largest-Remainder Apportionment & Zero-Penny-Drift Guarantees (docs/adr/0010-exact-apportionment-and-zero-penny-drift.md)",
+            "Static Gates: 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 1,560+ full-platform property proofs · make check-docs (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Reproduce 18-engine benchmarks & static quality gates locally",
+      codeTitle: "Reproduce 20-engine benchmarks & 1,560+ property proofs locally",
       codeLang: "bash",
-      code: "# Run full 18-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs, docs links & property proofs\nmake lint && make typecheck && make check-docs\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py -q"
+      code: "# Run full 20-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs, docs links & 1,560+ property proofs\nmake lint && make typecheck && make check-docs\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py -q"
     },
     {
       id: "audit-packet-fx",
@@ -558,7 +559,7 @@
             "Discord Embeds (channel: 'discord'): health-colored embed (#059669 healthy / #D97706 watch / #DC2626 critical) within Discord's 6,000-char limit",
             "Microsoft Teams Adaptive Cards v1.4 (channel: 'teams'): schema-valid application/vnd.microsoft.card.adaptive payload with TextBlock header, FactSet KPIs, and verbatim [file:line] citations",
             "Email Digests (channel: 'email'): inline-CSS HTML (zero <script> or external URLs, 100% html.escape(..., quote=True) XSS safety, CR/LF-stripped headers) paired with clean plain-text body",
-            "Full Surface Parity: CLI (omni-one sentinel / omni-one notify), REST (POST /api/v1/seller/sentinel & /notify), MCP (margin_sentinel, notify_payload & omni://shop/sentinel), Python OmniOneClient, and @omni-one/sdk-ts v2.7.0"
+            "Full Surface Parity: CLI (omni-one sentinel / omni-one notify), REST (POST /api/v1/seller/sentinel & /notify), MCP (margin_sentinel, notify_payload & omni://shop/sentinel), Python OmniOneClient, and @omni-one/sdk-ts v2.8.0"
           ]
         }
       ],
@@ -586,7 +587,7 @@
             "Symmetric Intercompany Eliminations: deducts internal transfers equally from GMV and COGS (net_profit_impact_minor == 0) while restoring true external revenue margins",
             "Hierarchical RFC-6962 Portfolio Merkle Root: seals sorted child VCP commitments into portfolio_merkle_root with per-shop O(log K) inclusion proofs, 10-check verify_portfolio_rollup(), capital-allocation rankings (SCALE_WINNER / CORE_PERFORMER / MARGIN_WATCH / CAPITAL_PROTECT), and a balanced Consolidated Double-Entry GL (QBO/Xero/Beancount)",
             "CLI Developer Ergonomics: zero-dependency dynamic completions (omni-one completion bash|zsh|fish) plus machine-readable omni-one version --json and omni-one doctor --json",
-            "Full Surface Parity: CLI (fee-audit / portfolio / completion), REST (POST /api/v1/seller/fee-audit & /portfolio), MCP v2.7 (fee_audit, portfolio_consolidate, omni://shop/fee-audit, omni://portfolio/consolidated), Python SDK & @omni-one/sdk-ts v2.7.0 (131/131 offline checks)"
+            "Full Surface Parity: CLI (fee-audit / portfolio / completion), REST (POST /api/v1/seller/fee-audit & /portfolio), MCP v2.8 (fee_audit, portfolio_consolidate, omni://shop/fee-audit, omni://portfolio/consolidated), Python SDK & @omni-one/sdk-ts v2.8.0 (143/143 offline checks)"
           ]
         }
       ],
@@ -613,7 +614,7 @@
             "Zero-PII Pseudonymization (pii_redacted: True): every raw buyer identifier is immediately hashed via SHA-256 (cust_<12-hex>) while preserving verbatim [file:line] order citations ([shopify_orders.csv:19], [etsy_orders.csv:14])",
             "Monthly Retention Cohorts, LTV:CAC & 6 RFM Segments: demo spans 75 orders across 36 pseudonymized buyers ($5,036.00 GMV, 58.33% repeat rate, 4.48x gross-profit LTV:CAC at $18.00 CAC, 0.47 orders payback) partitioned cleanly across CHAMPIONS, LOYAL, AT_RISK_WHALE, NEW_PROMISING, ONE_TIME_BUYER, and HIBERNATING with 11 win-back targets ($787.00 est. recovery)",
             "Modular CLI Facade (ADR-0008): decomposed 2,056-LOC cli.py into 149-LOC backward-compatible facade + 5 cohesive domain modules under src/omni_one/cli_commands/ (common.py, core_ops.py, sidecars.py, mcp_cli.py, closes.py) — 6.6 ms cold import, 0 warnings, lossless Typer completion introspection",
-            "Full Surface Parity: CLI (omni-one runway / cohorts), REST (POST /api/v1/seller/runway & /cohorts), MCP v2.7 (cash_runway, cohort_ltv, omni://shop/runway, omni://shop/cohorts), Python SDK & @omni-one/sdk-ts v2.7.0"
+            "Full Surface Parity: CLI (omni-one runway / cohorts), REST (POST /api/v1/seller/runway & /cohorts), MCP v2.8 (cash_runway, cohort_ltv, omni://shop/runway, omni://shop/cohorts), Python SDK & @omni-one/sdk-ts v2.8.0"
           ]
         }
       ],
@@ -640,13 +641,40 @@
             "Break-Even, Target Floors & Lerner Charm Prices: exact Decimal break_even_price_usd, min_floor_price_usd (25%), and target_margin_price_usd (55%), solving constant-elasticity (e = -1.35) Lerner profit-maximizing charm prices (.99/.95/.00) within guardrails (-15%..+20%) — delivering +$21.30/30d (+$259.15/yr) across 4 SKUs on the golden demo close (3 RAISE_PRICE, 1 HOLD_OPTIMAL, 0 FIX_UNDERWATER)",
             "Shipping-Amortized 2-Pack & 3-Pack Bundles: models 2-pack (-8%) and 3-pack (-12%) single-parcel bundles saving outbound shipping labels + $0.30 fixed transaction fees per shipment (e.g. Knitted Scarf 3-pack @ $142.56 saves $9.60 ship+fee, 61.3% margin, +$55.42 profit lift vs 1x order)",
             "Triple-Facade Modular Architecture (ADR-0009): decomposed monolithic 1,678-LOC src/omni_one/api/ops.py into a 65-LOC backward-compatible facade (-96.1%) over src/omni_one/api/routes/{meta,seller_sidecars,domain_closes}.py — completing facade parity with mcp_server.py -> mcp/ and cli.py -> cli_commands/ with bit-for-bit OpenAPI and singleton COUNTERS (len == 20) parity",
-            "Full v2.7 Surface Parity: CLI (omni-one tax-season / pricing), REST (POST /api/v1/seller/tax-season & /pricing), MCP v2.7 (36 tools · 15 URIs incl. tax_season, pricing_optimizer, omni://shop/tax-season, omni://shop/pricing), Python SDK & @omni-one/sdk-ts v2.7.0 (131/131 offline checks across 23 typed endpoints) + 18-engine benchmarks"
+            "Full Surface Parity: CLI (omni-one tax-season / pricing), REST (POST /api/v1/seller/tax-season & /pricing), MCP v2.8 (tax_season, pricing_optimizer, omni://shop/tax-season, omni://shop/pricing), Python SDK & @omni-one/sdk-ts v2.8.0"
           ]
         }
       ],
       codeTitle: "Reconcile IRS 1099-K Schedule C & optimize SKU pricing / bundles",
       codeLang: "bash",
       code: "# 1. IRS Form 1099-K <-> Schedule C Reconciliation, CP2000 Audit & 4x Form 1040-ES\nomni-one tax-season --demo\n# -> 1099-K $104,832.97 -> Schedule C Line 31 $42,886.00 · Saves $24,296.89 · MATCHED (0c drift)\n\n# 2. Unit-Economics SKU Pricing & Shipping-Amortized 2/3-Pack Bundles\nomni-one pricing --demo\n# -> 4 SKUs (3 RAISE_PRICE, 1 HOLD_OPTIMAL) · +$21.30/30d (+$259.15/yr) · Top 3-pk +$55.42 lift"
+    },
+    {
+      id: "landed-cost-dead-stock",
+      num: "Doc 16",
+      track: "Supply Chain & Cash",
+      title: "16 · Landed-Cost Tariff Shield, Dead-Stock Liquidation & Exact Apportionment",
+      readTime: "5 min read",
+      sourcePath: "packs/landed_cost.py · dead_stock.py · ADR-0010",
+      summary: "Eliminate hidden import margin illusions with exact Hamilton Largest-Remainder landed-cost apportionment & +10%/+25%/+50% tariff stress tests, unlock trapped cash from aging inventory via 5-tier cash-positive markdown ladders, and verify every invariant across 1,560+ full-platform algebraic property proofs.",
+      sections: [
+        {
+          heading: "Landed-Cost Allocation & Customs/Tariff Margin Shield (landed-cost-1.0 · ADR-0010)",
+          body: "Implemented as a pure deterministic sidecar in src/omni_one/packs/landed_cost.py, Omni-One apportions freight ($420), marine insurance ($65), customs brokerage ($145), packaging ($110), and 3PL receiving ($90) across multi-SKU import shipments using exact rational Hamilton Largest-Remainder integer-cent math (apportion_cents -> apportionment_verified: True, apportionment_residual_cents == 0) across 4 allocation bases (value, weight, units, volume) and 8 HTS tariff categories (textiles 12.0%, ceramics 8.5%, leather_bags 16.0%, electronics 3.5%, prints_paper 0.0%, jewelry 5.5%, cosmetics 4.0%, general 6.5%). On demo shipment SHIP-DEMO-042 (280 units), $1,375.00 factory + $830.00 shared + $139.25 duty = $2,344.25 landed (+70.49% hidden markup), exposing a 1,413 bps naive-vs-true margin illusion (71.46% -> 57.33%), stress-testing +10%/+25%/+50% tariff shocks (duty $826.75, margin 47.31%, -1002 bps at +50%) with exact margin-defending retail prices, and emitting a ready-to-import CloseMemory cost_catalog_patch with [landed:SHIP-DEMO-042:<SKU>] citations."
+        },
+        {
+          heading: "Dead-Stock, Carrying-Cost & Liquidation Markdown Planner (dead-stock-1.0) + 1,560+ Property Proofs",
+          bullets: [
+            "Exact Capital Conservation (capital_conservation_verified: True): audits every SKU across 5 deterministic classifications (FAST_MOVER, HEALTHY, OVERSTOCK, SLOW_MOVER, DEAD_STOCK) with exact Days of Supply (DOS), GMROI, and monthly carrying bleed — on demo: $7,204.00 trapped ($5,660.00 dead+slow across 2 dead + 1 slow, $1,050.00 overstock), bleeding $144.08/mo ($1,728.96/yr)",
+            "5-Tier Cash-Positive Liquidation Markdown Ladder (0%/15%/25%/40%/60%): enforces exact ROUND_CEILING min_cash_positive_clearance_price_usd ($4.92 at 8.5% fee + $4.50 ship) so clearance never burns net cash — demo liquidation plan frees $9,725.97 cash + $699.60 carrying cost avoided ($10,425.57 net recovery) with verbatim [inventory.csv:line] citations",
+            "1,560+ Full-Platform Algebraic Property Proofs & ADR-0010: tests/unit/test_property_invariants.py + test_property_invariants_v2.py verify invariants across VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio, Cash Runway, Cohort Zero-PII, Tax Season, Pricing, Landed-Cost Apportionment & Dead-Stock Conservation",
+            "Full v2.8 Surface Parity: CLI (omni-one landed-cost / dead-stock), REST (POST /api/v1/seller/landed-cost & /dead-stock), MCP v2.8 (38 tools · 17 URIs incl. landed_cost, dead_stock, omni://shop/landed-cost, omni://shop/dead-stock), Python SDK & @omni-one/sdk-ts v2.8.0 (143/143 offline checks across 25 typed endpoints) + 20-engine benchmarks"
+          ]
+        }
+      ],
+      codeTitle: "Run Landed-Cost Tariff Shield & Dead-Stock Liquidation Planner",
+      codeLang: "bash",
+      code: "# 1. Exact 0c Hamilton Landed-Cost Apportionment & +10%/+25%/+50% Tariff Stress Tests\nomni-one landed-cost --demo\n# -> SHIP-DEMO-042: factory $1,375 + shared $830 + duty $139.25 = $2,344.25 (1413 bps illusion · 0c residual)\n\n# 2. Dead-Stock Carrying Bleed & 5-Tier Cash-Positive Liquidation Markdown Planner\nomni-one dead-stock --demo\n# -> $7,204 trapped ($5,660 dead+slow) · $144.08/mo bleed -> frees $9,725.97 cash + $699.60 carry avoided"
     }
   ];
 
@@ -682,11 +710,11 @@
     {
       id: "mcp",
       file: "src/omni_one/mcp/ · cli_commands/ · api/routes/",
-      lines: "Triple-Facade v2.7",
-      badge: "36 Tools · 15 URIs · ADR-0009",
+      lines: "Triple-Facade v2.8",
+      badge: "38 Tools · 17 URIs · ADR-0010",
       title: "Triple-Facade Stdio Guard & Grounded Resources",
-      why: "Completes Omni-One's Triple-Facade Architecture across MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms cold import), and REST API (65-LOC api/ops.py -> api/routes/, ADR-0009). Redirects stdout to stderr during tool dispatch and serves sub-millisecond snapshots from omni://shop/tax-season, omni://shop/pricing, omni://shop/runway, omni://shop/cohorts, omni://shop/fee-audit, and omni://portfolio/consolidated.",
-      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v2.7 Resource URI Dispatcher (13 concrete + 2 templates = 15 URIs)\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute Schedule C lines, Lerner prices, runway troughs, cohorts, fees, or FX inside the LLM."
+      why: "Omni-One's Triple-Facade Architecture across MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms cold import), and REST API (65-LOC api/ops.py -> api/routes/, ADR-0009), paired with exact 0c Hamilton apportionment (ADR-0010). Redirects stdout to stderr during tool dispatch and serves sub-millisecond snapshots from omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/tax-season, omni://shop/pricing, omni://shop/runway, omni://shop/cohorts, omni://shop/fee-audit, and omni://portfolio/consolidated.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v2.8 Resource URI Dispatcher (15 concrete + 2 templates = 17 URIs)\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute landed duties, markdown tiers, Schedule C lines, Lerner prices, runway, cohorts, fees, or FX inside the LLM."
     }
   ];
 
@@ -713,6 +741,8 @@
     { name: "cohort_ltv", cat: "sidecar", desc: "Zero-PII SHA-256 customer cohort retention, 6 RFM segments, LTV:CAC & win-back queue" },
     { name: "tax_season", cat: "sidecar", desc: "IRS Form 1099-K <-> Schedule C Line 1-31 bridge, CP2000 audit & 4x Form 1040-ES vouchers" },
     { name: "pricing_optimizer", cat: "sidecar", desc: "Decimal break-even floors, Lerner charm prices & shipping-amortized 2/3-pack bundles" },
+    { name: "landed_cost", cat: "sidecar", desc: "Exact 0c Hamilton landed-cost apportionment, 8 HTS categories & +10%/+25%/+50% tariff stress tests" },
+    { name: "dead_stock", cat: "sidecar", desc: "Exact-cent dead-stock aging, carrying bleed & 5-tier cash-positive liquidation markdown planner" },
     { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
     { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
     { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },

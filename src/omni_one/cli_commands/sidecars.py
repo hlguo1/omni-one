@@ -1023,6 +1023,129 @@ def pricing_command(
         typer.echo(render_pricing_terminal(report), nl=False)
 
 
+def landed_cost_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Compute landed costs on built-in 4-SKU import shipment demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    basis: str = typer.Option(
+        "value", "--basis", help="Allocation basis: value|weight|units|volume"
+    ),
+    freight: float | None = typer.Option(
+        None, "--freight", help="Inbound freight cost in USD (overrides demo $420)"
+    ),
+    brokerage: float | None = typer.Option(
+        None, "--brokerage", help="Customs brokerage fee in USD (overrides demo $145)"
+    ),
+    insurance: float | None = typer.Option(
+        None, "--insurance", help="Marine/transit insurance in USD (overrides demo $65)"
+    ),
+    target_margin: float = typer.Option(
+        50.0, "--target-margin", help="Target landed margin % to defend (0..90)"
+    ),
+    fee_rate: float = typer.Option(
+        8.5, "--fee-rate", help="Marketplace/payment fee rate % (0..50)"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """LANDED-COST: Hamilton exact-cent shipment cost allocation, margin illusion & tariff stress shield ($0)."""
+    from omni_one.packs.landed_cost import (
+        compute_landed_costs,
+        make_demo_landed_shipment,
+        render_landed_cost_markdown,
+        render_landed_cost_terminal,
+    )
+
+    try:
+        if not demo:
+            raise ValueError(
+                "Pass --demo to run the built-in shipment demo (or use REST API / MCP for custom item lists)."
+            )
+        shipment = make_demo_landed_shipment(seed=seed, shop=shop)
+        shipment["allocation_basis"] = basis
+        if freight is not None:
+            shipment["freight_usd"] = freight
+        if brokerage is not None:
+            shipment["brokerage_usd"] = brokerage
+        if insurance is not None:
+            shipment["insurance_usd"] = insurance
+        shipment["target_margin_pct"] = target_margin
+        shipment["fee_rate_pct"] = fee_rate
+        report = compute_landed_costs(**shipment)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_landed_cost_markdown(report), nl=False)
+    else:
+        typer.echo(render_landed_cost_terminal(report), nl=False)
+
+
+def dead_stock_command(
+    folder: str | None = typer.Option(
+        None, "--folder", help="Seller data folder to audit inventory dead stock for"
+    ),
+    demo: bool = typer.Option(
+        False, "--demo", help="Audit built-in 6-SKU demo inventory spanning all 5 aging buckets"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    carrying_pct: float = typer.Option(
+        2.0, "--carrying-pct", help="Monthly inventory carrying cost % (0..25)"
+    ),
+    fee_rate: float = typer.Option(
+        8.5, "--fee-rate", help="Marketplace/payment fee rate % (0..50)"
+    ),
+    shipping: float = typer.Option(
+        4.50, "--shipping", help="Outbound shipping cost per unit in USD (>= 0)"
+    ),
+    horizon_months: int = typer.Option(
+        6, "--horizon-months", help="Liquidation & carrying-cost horizon in months (1..36)"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """DEAD-STOCK: inventory aging, trapped working capital, carrying bleed & markdown liquidation ladder ($0)."""
+    from omni_one.packs.dead_stock import (
+        analyze_dead_stock,
+        make_demo_dead_stock_items,
+        render_dead_stock_markdown,
+        render_dead_stock_terminal,
+    )
+
+    try:
+        data: list[dict[str, Any]] | dict[str, Any]
+        if folder and not demo:
+            data = _load_or_demo_close(folder=folder, demo=False, seed=seed, shop=shop)
+        else:
+            data = make_demo_dead_stock_items(seed=seed, shop=shop)
+        report = analyze_dead_stock(
+            data,
+            monthly_carrying_cost_pct=carrying_pct,
+            fee_rate_pct=fee_rate,
+            shipping_per_unit_usd=shipping,
+            holding_horizon_months=horizon_months,
+            shop=shop,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_dead_stock_markdown(report), nl=False)
+    else:
+        typer.echo(render_dead_stock_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1039,15 +1162,19 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="cohorts")(cohorts_command)
     app.command(name="tax-season")(tax_season_command)
     app.command(name="pricing")(pricing_command)
+    app.command(name="landed-cost")(landed_cost_command)
+    app.command(name="dead-stock")(dead_stock_command)
 
 
 __all__ = [
     "audit_packet",
     "cohorts_command",
+    "dead_stock_command",
     "diff",
     "digest",
     "fee_audit_command",
     "fx_command",
+    "landed_cost_command",
     "ledger",
     "notify_command",
     "portfolio_command",
