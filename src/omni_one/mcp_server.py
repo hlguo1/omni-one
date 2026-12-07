@@ -1,27 +1,36 @@
 """
-Omni-One MCP server v3.7 — backward-compatible facade over `omni_one.mcp` (54 Tools).
+Omni-One MCP server v3.8 — backward-compatible facade over `omni_one.mcp` (56 Tools).
 
-Exposes Seller OS, Startup Cap Table, Post-Money SAFE / Convertible Note Dilution &
-Rational Exit Waterfall Engine (coupled exact-Fraction SAFE/note conversion & pre-closing
-option-pool shuffle, exact integer share conservation, Hamilton 10000 bps ownership
-conservation, iterative Nash 0c exit waterfalls & RFC-6962 cap_table_merkle_root),
-Multi-Entity Intercompany Elimination & ASC 830 FX Consolidation Engine (avg/closing/
-historical multi-rate FX translation + exact CTA plug, balanced ASC 810 double-entry
-eliminations including unrealized inventory profit on both IS & BS, reciprocal mismatch
-1190 suspense isolation, 5-way 0c line conservation & RFC-6962 consolidation_merkle_root),
-Employer Payroll Burden, Tiered Marginal Commissions & Labor Efficiency Ratio Engine
-(exact wage-capped FICA SS/FUTA employer taxes, zero-cliff marginal brackets, refund
-clawback netting, LER & balanced double-entry accrual journal with 0c conservation),
-Parcel Carrier Invoice, Dimensional-Weight (DIM) & Guaranteed Service Refund (GSR) Auditor
-(exact ROUND_CEILING DIM math, non-double-counted recovery bounds, 0c conservation & ready-
-to-file UPS/FedEx/USPS/DHL claim tickets), FP&A Operating Budget-vs-Actuals, Price/Volume
-Variance & Full-Year Reforecast Engine (exact 3-way 0c conservation across line-item variance,
-SKU price/volume decomposition & FY reforecast bridge), Supplier Performance Scorecard (OTIF,
-Fill Rate, Defects) & Unit Cost-Creep Auditor (100-pt weighted scorecard, exact 0c cost-creep/
-defect conservation & prioritized procurement queue), B2B Wholesale AR Aging, DSO & ASC 326
-CECL Credit Shield (exact integer-cent bucket & account conservation, automated credit holds
-& prioritized collections queue), Promo, Coupon & Discount-Stacking Margin-Erosion Auditor
-(exact rational Hamilton Largest-Remainder multi-code apportionment, leaked VIP/staff code
+Exposes Seller OS, Debt Schedule, Credit-Facility Amortization, Bank Covenant Compliance
+& SOFR Rate-Shock Stress Engine (penny-exact 0c final-payment amortization across Term
+Loan, Revolver, RBF & Equipment Lease, hidden RBF effective APR/EAR exposure, 5-covenant
+monitoring with dollar EBITDA cushion, +0/+100/+200/+300 bps SOFR stress ladder, balanced
+CPA debt-service journal & RFC-6962 debt_merkle_root), ASC 606 Deferred Revenue Waterfall
+& Multi-Element Contract Recognition Engine (Step 4 Hamilton Largest-Remainder SSP
+allocation, exact 0c ratable/point-in-time/milestone/gift-card breakage schedules,
+Beg + Bill - CM - Rec == End rollforward conservation, Short-Term/Long-Term liability
+split, balanced CPA ASC 606 journal & RFC-6962 revrec_merkle_root), Startup Cap Table,
+Post-Money SAFE / Convertible Note Dilution & Rational Exit Waterfall Engine (coupled
+exact-Fraction SAFE/note conversion & pre-closing option-pool shuffle, exact integer share
+conservation, Hamilton 10000 bps ownership conservation, iterative Nash 0c exit waterfalls
+& RFC-6962 cap_table_merkle_root), Multi-Entity Intercompany Elimination & ASC 830 FX
+Consolidation Engine (avg/closing/historical multi-rate FX translation + exact CTA plug,
+balanced ASC 810 double-entry eliminations including unrealized inventory profit on both
+IS & BS, reciprocal mismatch 1190 suspense isolation, 5-way 0c line conservation &
+RFC-6962 consolidation_merkle_root), Employer Payroll Burden, Tiered Marginal Commissions
+& Labor Efficiency Ratio Engine (exact wage-capped FICA SS/FUTA employer taxes, zero-cliff
+marginal brackets, refund clawback netting, LER & balanced double-entry accrual journal
+with 0c conservation), Parcel Carrier Invoice, Dimensional-Weight (DIM) & Guaranteed
+Service Refund (GSR) Auditor (exact ROUND_CEILING DIM math, non-double-counted recovery
+bounds, 0c conservation & ready-to-file UPS/FedEx/USPS/DHL claim tickets), FP&A Operating
+Budget-vs-Actuals, Price/Volume Variance & Full-Year Reforecast Engine (exact 3-way 0c
+conservation across line-item variance, SKU price/volume decomposition & FY reforecast
+bridge), Supplier Performance Scorecard (OTIF, Fill Rate, Defects) & Unit Cost-Creep
+Auditor (100-pt weighted scorecard, exact 0c cost-creep/defect conservation & prioritized
+procurement queue), B2B Wholesale AR Aging, DSO & ASC 326 CECL Credit Shield (exact
+integer-cent bucket & account conservation, automated credit holds & prioritized
+collections queue), Promo, Coupon & Discount-Stacking Margin-Erosion Auditor (exact
+rational Hamilton Largest-Remainder multi-code apportionment, leaked VIP/staff code
 detection & negative-margin bleed recovery), GAAP-Style 3-Statement Financial Package
 Engine (exact integer-cent Income Statement, ASC 230 Indirect Cash Flow Statement,
 Comparative Balance Sheet, 4-way 0c tie-out proof, lender ratios & zero-CDN strict-CSP
@@ -55,9 +64,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (54 tools, full JSON Schema per tool)
+       - tools/list               (56 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (31 concrete omni:// resources)
+       - resources/list           (33 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -126,6 +135,7 @@ from omni_one.mcp.tools import (
     tool_close_history,
     tool_cohort_ltv,
     tool_dead_stock,
+    tool_debt_covenants,
     tool_diff_closes,
     tool_fee_audit,
     tool_forecast_close,
@@ -149,6 +159,7 @@ from omni_one.mcp.tools import (
     tool_rebalance,
     tool_reputation_close,
     tool_returns_close,
+    tool_rev_rec,
     tool_revops_close,
     tool_rollup_close,
     tool_seller_briefing,
@@ -215,6 +226,7 @@ __all__ = [
     "tool_close_history",
     "tool_cohort_ltv",
     "tool_dead_stock",
+    "tool_debt_covenants",
     "tool_diff_closes",
     "tool_fee_audit",
     "tool_forecast_close",
@@ -238,6 +250,7 @@ __all__ = [
     "tool_rebalance",
     "tool_reputation_close",
     "tool_returns_close",
+    "tool_rev_rec",
     "tool_revops_close",
     "tool_rollup_close",
     "tool_seller_briefing",

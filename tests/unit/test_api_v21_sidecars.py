@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 54 MCP tools + 33 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 56 MCP tools + 35 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.7.0"
-    assert data["mcp"]["tools"] == 54
-    assert data["mcp"]["resources"] == 33
+    assert data["mcp"]["version"] == "3.8.0"
+    assert data["mcp"]["tools"] == 56
+    assert data["mcp"]["resources"] == 35
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -88,6 +88,10 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "startup_cap_table_post_money_safe_option_pool_shuffle_and_exit_waterfall" in data["v3_7_capabilities"]
     assert "multi_entity_asc830_fx_intercompany_consolidation_and_eliminations" in data["v3_7_capabilities"]
     assert "mcp_54_tools_and_typescript_sdk_v3_7_parity" in data["v3_7_capabilities"]
+    assert "v3_8_capabilities" in data
+    assert "debt_schedule_bank_covenant_compliance_and_sofr_rate_shock_stress" in data["v3_8_capabilities"]
+    assert "asc606_multi_element_revenue_recognition_and_deferred_revenue_waterfall" in data["v3_8_capabilities"]
+    assert "mcp_56_tools_and_typescript_sdk_v3_8_parity" in data["v3_8_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -4254,5 +4258,296 @@ def test_sdk_v37_cap_table_and_intercompany_local_and_http_parity(
         i_htt = http_sdk.consolidate_intercompany(demo=True, seed=42, format=fmt)
         assert _without_ts(i_loc) == _without_ts(i_htt)
         assert marker in i_loc["rendered"]
+
+
+def test_api_seller_debt_covenants_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/debt-covenants supports demo, SOFR shocks, custom payloads, formats, 400/422 errors & counter invariant."""
+    from omni_one.packs.debt_covenants import demo_debt_covenants_payload
+
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/debt-covenants",
+        json={"demo": True, "seed": 42, "shop_name": "API Treasury Co", "period": "2026-Q4"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    dc = r_demo.json()
+    assert dc["schema_version"] == "debt-1.0"
+    assert dc["shop_name"] == "API Treasury Co"
+    assert dc["period"] == "2026-Q4"
+    assert dc["sofr_shock_bps"] == 0
+    assert dc["status"] == "COVENANT_BREACH"
+    assert dc["amortization_conservation_verified"] is True
+    assert dc["debt_service_conservation_verified"] is True
+    assert dc["journal_balanced"] is True
+    assert dc["total_debits_usd"] == dc["total_credits_usd"] == 52_804.83
+    assert dc["portfolio_summary"]["facility_count"] == 4
+    assert dc["portfolio_summary"]["total_debt_usd"] == 1_180_000.0
+    assert dc["portfolio_summary"]["annual_debt_service_usd"] == 486_357.88
+    assert dc["portfolio_summary"]["dscr"] == 0.99
+    assert dc["portfolio_summary"]["fccr"] == 0.83
+    assert dc["portfolio_summary"]["leverage_ratio"] == 2.46
+    assert dc["portfolio_summary"]["revolver_availability_usd"] == 110_000.0
+    assert len(dc["covenant_results"]) == 5
+    assert len(dc["rate_shock_scenarios"]) == 4
+    assert len(dc["debt_merkle_root"]) == 64
+
+    # 2) SOFR +200 bps rate shock override
+    r_shock = api_client.post(
+        "/api/v1/seller/debt-covenants",
+        json={"demo": True, "sofr_shock_bps": 200},
+    )
+    assert r_shock.status_code == 200, r_shock.text
+    sh = r_shock.json()
+    assert sh["sofr_shock_bps"] == 200
+    assert sh["portfolio_summary"]["effective_sofr_pct"] == 6.75
+    assert sh["portfolio_summary"]["annual_interest_usd"] == 80_584.08
+    assert sh["amortization_conservation_verified"] is True
+    assert sh["debt_service_conservation_verified"] is True
+    assert sh["journal_balanced"] is True
+
+    # 3) Custom compliant debt_payload preserves embedded shop_name & period (demo=False enforced)
+    custom_payload = demo_debt_covenants_payload()
+    custom_payload["shop_name"] = "Compliant Borrowers LLC"
+    custom_payload["period"] = "2027-Q1"
+    custom_payload["financial_metrics"]["ebitda_usd"] = 900_000.0
+    custom_payload["facilities"] = [custom_payload["facilities"][0]]
+    r_custom = api_client.post(
+        "/api/v1/seller/debt-covenants",
+        json={"debt_payload": custom_payload},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["shop_name"] == "Compliant Borrowers LLC"
+    assert cu["period"] == "2027-Q1"
+    assert cu["status"] == "COMPLIANT"
+    assert cu["portfolio_summary"]["facility_count"] == 1
+    assert cu["portfolio_summary"]["total_debt_usd"] == 600_000.0
+    assert cu["amortization_conservation_verified"] is True
+    assert cu["debt_service_conservation_verified"] is True
+    assert cu["journal_balanced"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Debt Schedule, Credit Facilities & Bank Covenants"),
+        ("terminal", "OMNI-ONE DEBT SCHEDULE, CREDIT FACILITIES & BANK COVENANTS"),
+    ):
+        r_fmt = api_client.post(
+            "/api/v1/seller/debt-covenants",
+            json={"demo": True, "format": fmt},
+        )
+        assert r_fmt.status_code == 200, r_fmt.text
+        fobj = r_fmt.json()
+        assert fobj["format"] == fmt
+        assert marker in fobj["rendered"]
+
+    # 5) Invalid inputs -> HTTP 400 / 422 and COUNTERS untouched
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"seed": True},
+        {"seed": "bad"},
+        {"demo": True, "format": "xml"},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "period": 2026},
+        {"demo": True, "sofr_shock_bps": True},
+        {"demo": True, "sofr_shock_bps": 12.5},
+        {"demo": True, "sofr_shock_bps": "not-an-int"},
+        {"demo": True, "sofr_shock_bps": 50_000},
+        {"debt_payload": "not-a-dict"},
+        {"debt_payload": {"facilities": [{"facility_type": "BOGUS"}]}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/debt-covenants", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/debt-covenants", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_rev_rec_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/rev-rec supports demo, report_period overrides, custom payloads, formats, 400/422 errors & counter invariant."""
+    from omni_one.packs.rev_rec import demo_rev_rec_payload
+
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/rev-rec",
+        json={"demo": True, "seed": 42, "shop_name": "API SaaS Co", "report_period": "2026-12"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    rr = r_demo.json()
+    assert rr["schema_version"] == "revrec-1.0"
+    assert rr["shop_name"] == "API SaaS Co"
+    assert rr["report_period"] == "2026-12"
+    assert rr["status"] == "AUDIT_READY"
+    assert rr["ssp_conservation_verified"] is True
+    assert rr["recognition_conservation_verified"] is True
+    assert rr["rollforward_conservation_verified"] is True
+    assert rr["liability_split_verified"] is True
+    assert rr["journal_balanced"] is True
+    assert rr["total_debits_usd"] == rr["total_credits_usd"] == 31_100.0
+    ps = rr["period_summary"]
+    assert ps["contract_count"] == 4
+    assert ps["beginning_deferred_usd"] == 74_500.0
+    assert ps["period_billings_usd"] == 18_500.0
+    assert ps["period_credit_memos_usd"] == 500.0
+    assert ps["period_recognized_usd"] == 12_100.0
+    assert ps["ending_deferred_usd"] == 80_400.0
+    assert ps["short_term_deferred_usd"] == 60_400.0
+    assert ps["long_term_deferred_usd"] == 20_000.0
+    assert len(rr["revrec_merkle_root"]) == 64
+
+    # 2) Custom rev_rec_payload preserves embedded shop_name & report_period (demo=False enforced)
+    custom_payload = demo_rev_rec_payload()
+    custom_payload["shop_name"] = "Custom ASC 606 Entity"
+    custom_payload["report_period"] = "2027-01"
+    custom_payload["contracts"] = [custom_payload["contracts"][0]]
+    r_custom = api_client.post(
+        "/api/v1/seller/rev-rec",
+        json={"rev_rec_payload": custom_payload},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["shop_name"] == "Custom ASC 606 Entity"
+    assert cu["report_period"] == "2027-01"
+    assert cu["period_summary"]["contract_count"] == 1
+    assert cu["ssp_conservation_verified"] is True
+    assert cu["recognition_conservation_verified"] is True
+    assert cu["rollforward_conservation_verified"] is True
+    assert cu["liability_split_verified"] is True
+    assert cu["journal_balanced"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 606 Deferred Revenue Waterfall & Contract Recognition"),
+        ("terminal", "OMNI-ONE ASC 606 DEFERRED REVENUE WATERFALL"),
+    ):
+        r_fmt = api_client.post(
+            "/api/v1/seller/rev-rec",
+            json={"demo": True, "format": fmt},
+        )
+        assert r_fmt.status_code == 200, r_fmt.text
+        fobj = r_fmt.json()
+        assert fobj["format"] == fmt
+        assert marker in fobj["rendered"]
+
+    # 4) Invalid inputs -> HTTP 400 / 422 and COUNTERS untouched
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"seed": True},
+        {"seed": "bad"},
+        {"demo": True, "format": "xml"},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "report_period": 202612},
+        {"demo": True, "report_period": "2026-13"},
+        {"rev_rec_payload": "not-a-dict"},
+        {"rev_rec_payload": {"contracts": "not-a-list"}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/rev-rec", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/rev-rec", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v38_debt_covenants_and_rev_rec_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient audit_debt_covenants and run_rev_rec_waterfall achieve bit-for-bit local + HTTP parity."""
+    from omni_one.packs.debt_covenants import demo_debt_covenants_payload
+    from omni_one.packs.rev_rec import demo_rev_rec_payload
+
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient(base_url="http://testserver")
+
+    def _http_post(path: str, payload: dict):
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    def _without_ts(obj: dict) -> dict:
+        out = dict(obj)
+        assert isinstance(out.pop("generated_at", None), str)
+        return out
+
+    # 1) Debt Covenants parity (demo + SOFR shock + custom payload + markdown + terminal)
+    dc_local = local_sdk.audit_debt_covenants(
+        demo=True,
+        seed=42,
+        shop_name="SDK Treasury Co",
+        period="2026-Q4",
+        sofr_shock_bps=200,
+    )
+    dc_http = http_sdk.audit_debt_covenants(
+        demo=True,
+        seed=42,
+        shop_name="SDK Treasury Co",
+        period="2026-Q4",
+        sofr_shock_bps=200,
+    )
+    assert _without_ts(dc_local) == _without_ts(dc_http)
+    assert dc_local["debt_merkle_root"] == dc_http["debt_merkle_root"]
+    assert dc_local["amortization_conservation_verified"] is True
+    assert dc_local["debt_service_conservation_verified"] is True
+    assert dc_local["journal_balanced"] is True
+
+    custom_dc = demo_debt_covenants_payload()
+    custom_dc["shop_name"] = "Custom SDK Debt"
+    assert _without_ts(
+        local_sdk.audit_debt_covenants(debt_payload=custom_dc, demo=False)
+    ) == _without_ts(
+        http_sdk.audit_debt_covenants(debt_payload=custom_dc, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Debt Schedule, Credit Facilities & Bank Covenants"),
+        ("terminal", "OMNI-ONE DEBT SCHEDULE, CREDIT FACILITIES & BANK COVENANTS"),
+    ):
+        d_loc = local_sdk.audit_debt_covenants(demo=True, seed=42, format=fmt)
+        d_htt = http_sdk.audit_debt_covenants(demo=True, seed=42, format=fmt)
+        assert _without_ts(d_loc) == _without_ts(d_htt)
+        assert marker in d_loc["rendered"]
+
+    # 2) ASC 606 Revenue Recognition parity (demo + report_period + custom payload + markdown + terminal)
+    rr_local = local_sdk.run_rev_rec_waterfall(
+        demo=True,
+        seed=42,
+        shop_name="SDK SaaS Co",
+        report_period="2026-12",
+    )
+    rr_http = http_sdk.run_rev_rec_waterfall(
+        demo=True,
+        seed=42,
+        shop_name="SDK SaaS Co",
+        report_period="2026-12",
+    )
+    assert _without_ts(rr_local) == _without_ts(rr_http)
+    assert rr_local["revrec_merkle_root"] == rr_http["revrec_merkle_root"]
+    assert rr_local["ssp_conservation_verified"] is True
+    assert rr_local["recognition_conservation_verified"] is True
+    assert rr_local["rollforward_conservation_verified"] is True
+    assert rr_local["liability_split_verified"] is True
+    assert rr_local["journal_balanced"] is True
+
+    custom_rr = demo_rev_rec_payload()
+    custom_rr["shop_name"] = "Custom SDK RevRec"
+    custom_rr["report_period"] = "2027-01"
+    assert _without_ts(
+        local_sdk.run_rev_rec_waterfall(rev_rec_payload=custom_rr, demo=False)
+    ) == _without_ts(
+        http_sdk.run_rev_rec_waterfall(rev_rec_payload=custom_rr, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 606 Deferred Revenue Waterfall & Contract Recognition"),
+        ("terminal", "OMNI-ONE ASC 606 DEFERRED REVENUE WATERFALL"),
+    ):
+        r_loc = local_sdk.run_rev_rec_waterfall(demo=True, seed=42, format=fmt)
+        r_htt = http_sdk.run_rev_rec_waterfall(demo=True, seed=42, format=fmt)
+        assert _without_ts(r_loc) == _without_ts(r_htt)
+        assert marker in r_loc["rendered"]
 
 

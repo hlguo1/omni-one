@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.7 (54 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.8 (56 tools)."""
 from __future__ import annotations
 
 import base64
@@ -2823,6 +2823,186 @@ def tool_intercompany(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_debt_covenants(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit multi-facility debt amortization, bank covenants, hidden RBF effective APR & SOFR rate shocks."""
+    from omni_one.packs.debt_covenants import (
+        audit_debt_covenants,
+        format_debt_covenants_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_debt_covenants_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(
+            f"Unsupported debt_covenants format {fmt!r}. Use json|markdown|terminal."
+        )
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_shop = args.get("shop_name") if args.get("shop_name") is not None else args.get("shop")
+    if raw_shop is not None and not isinstance(raw_shop, str):
+        raise ValueError("shop_name must be a string")
+    shop_name = raw_shop if raw_shop is not None else "our shop"
+
+    raw_period = args.get("period")
+    if raw_period is not None and not isinstance(raw_period, str):
+        raise ValueError("period must be a string")
+    period = raw_period if raw_period is not None else "2026-Q4"
+
+    raw_shock = args.get("sofr_shock_bps", 0)
+    if isinstance(raw_shock, bool):
+        raise ValueError("sofr_shock_bps must be an integer")
+    if raw_shock is None:
+        sofr_shock_bps = 0
+    elif isinstance(raw_shock, int):
+        sofr_shock_bps = raw_shock
+    elif isinstance(raw_shock, float):
+        if not math.isfinite(raw_shock) or not raw_shock.is_integer():
+            raise ValueError(f"sofr_shock_bps must be an integer, got {raw_shock!r}")
+        sofr_shock_bps = int(raw_shock)
+    else:
+        sofr_shock_bps = int(raw_shock)
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "debt_payload" in args and args["debt_payload"] is not None:
+        raw_payload = args["debt_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("debt_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif "facilities" in args and args["facilities"] is not None:
+        payload_obj = {}
+        for k in (
+            "shop_name",
+            "period",
+            "financial_metrics",
+            "metrics",
+            "facilities",
+            "covenants",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide debt_payload or set demo=True.")
+
+    report = audit_debt_covenants(
+        payload_obj,
+        demo=use_demo,
+        shop_name=shop_name,
+        period=period,
+        sofr_shock_bps=sofr_shock_bps,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_debt_covenants_markdown(report))
+        if fmt == "markdown"
+        else _render_debt_covenants_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_rev_rec(args: dict[str, Any]) -> dict[str, Any]:
+    """Run ASC 606 multi-element revenue recognition, Hamilton SSP allocation & deferred revenue waterfall."""
+    from omni_one.packs.rev_rec import (
+        format_rev_rec_markdown,
+        run_rev_rec_waterfall,
+    )
+    from omni_one.sdk.ops_sidecars import _render_rev_rec_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported rev_rec format {fmt!r}. Use json|markdown|terminal.")
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_shop = args.get("shop_name") if args.get("shop_name") is not None else args.get("shop")
+    if raw_shop is not None and not isinstance(raw_shop, str):
+        raise ValueError("shop_name must be a string")
+    shop_name = raw_shop if raw_shop is not None else "our shop"
+
+    raw_period = (
+        args.get("report_period")
+        if args.get("report_period") is not None
+        else args.get("period")
+    )
+    if raw_period is not None and not isinstance(raw_period, str):
+        raise ValueError("report_period must be a string")
+    report_period = raw_period if raw_period is not None else "2026-12"
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "rev_rec_payload" in args and args["rev_rec_payload"] is not None:
+        raw_payload = args["rev_rec_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("rev_rec_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif "contracts" in args and args["contracts"] is not None:
+        payload_obj = {}
+        for k in (
+            "shop_name",
+            "report_period",
+            "horizon_start",
+            "horizon_end",
+            "contracts",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide rev_rec_payload or set demo=True.")
+
+    report = run_rev_rec_waterfall(
+        payload_obj,
+        demo=use_demo,
+        shop_name=shop_name,
+        report_period=report_period,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_rev_rec_markdown(report))
+        if fmt == "markdown"
+        else _render_rev_rec_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -3012,6 +3192,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "shipping_audit": tool_shipping_audit,
     "cap_table": tool_cap_table,
     "intercompany": tool_intercompany,
+    "debt_covenants": tool_debt_covenants,
+    "rev_rec": tool_rev_rec,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -4538,6 +4720,57 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "debt_covenants": {
+        "description": "Audit multi-facility corporate debt schedules (TERM_LOAN, REVOLVER, RBF, EQUIPMENT_LEASE), bank credit-agreement covenants (DSCR, FCCR, LEVERAGE_RATIO, MIN_LIQUIDITY, CURRENT_RATIO) with exact dollar EBITDA cushion, hidden RBF factor-fee effective APR/EAR, and +0/+100/+200/+300 bps SOFR interest-rate stress ladders (debt-1.0), asserting penny-exact 0c amortization payoff (amortization_conservation_verified), exact debt-service conservation (debt_service_conservation_verified), balanced monthly CPA debt-service journal (journal_balanced), and an RFC-6962 SHA-256 debt_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "debt_payload": {
+                    "type": "object",
+                    "description": "Optional structured debt & covenants payload dict ({shop_name?, period?, financial_metrics: {...}, facilities: [...], covenants?: [...]})",
+                },
+                "shop_name": {"type": "string", "default": "our shop"},
+                "period": {"type": "string", "default": "2026-Q4"},
+                "sofr_shock_bps": {
+                    "type": "integer",
+                    "default": 0,
+                    "description": "SOFR rate shock in basis points applied to floating-rate facilities (e.g. 0, 100, 200, 300)",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "rev_rec": {
+        "description": "Run deterministic ASC 606 multi-element revenue recognition and deferred revenue waterfalls (revrec-1.0) with Step 4 Hamilton Largest-Remainder Standalone Selling Price (SSP) allocation, exact 0c POINT_IN_TIME / MILESTONE / RATABLE_MONTHLY / GIFT_CARD_BREAKAGE schedules, monthly Beg + Bill - CM - Rec == End rollforward conservation, Short-Term (<=12m) vs Long-Term (>12m) balance sheet liability split, balanced CPA ASC 606 journal entries, 5-way 0c conservation proofs (ssp_conservation_verified, recognition_conservation_verified, rollforward_conservation_verified, liability_split_verified, journal_balanced), and an RFC-6962 SHA-256 revrec_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "rev_rec_payload": {
+                    "type": "object",
+                    "description": "Optional structured ASC 606 rev-rec payload dict ({shop_name?, report_period?, horizon_start?, horizon_end?, contracts: [...]})",
+                },
+                "shop_name": {"type": "string", "default": "our shop"},
+                "report_period": {
+                    "type": "string",
+                    "default": "2026-12",
+                    "description": "Reporting month in YYYY-MM format (default '2026-12')",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -4575,6 +4808,7 @@ __all__ = [
     "tool_close_history",
     "tool_cohort_ltv",
     "tool_dead_stock",
+    "tool_debt_covenants",
     "tool_diff_closes",
     "tool_fee_audit",
     "tool_forecast_close",
@@ -4598,6 +4832,7 @@ __all__ = [
     "tool_rebalance",
     "tool_reputation_close",
     "tool_returns_close",
+    "tool_rev_rec",
     "tool_revops_close",
     "tool_rollup_close",
     "tool_seller_briefing",

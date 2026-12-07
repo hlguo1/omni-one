@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.7.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.8.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 54
-    assert len(TOOLS) == 54
+    assert len(tools) == 56
+    assert len(TOOLS) == 56
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -77,16 +77,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "shipping_audit",
         "cap_table",
         "intercompany",
+        "debt_covenants",
+        "rev_rec",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 54
+    assert len(list_mcp_tools()) == 56
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 31
+    assert len(rl["result"]["resources"]) == 33
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -115,6 +117,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/shipping-audit" in res_uris
     assert "omni://shop/cap-table" in res_uris
     assert "omni://shop/intercompany" in res_uris
+    assert "omni://shop/debt-covenants" in res_uris
+    assert "omni://shop/rev-rec" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -625,7 +629,52 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert ic_data["total_cta_usd"] == 7400.0
     assert len(ic_data["consolidation_merkle_root"]) == 64
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.7 resources)
+    # 7m) v3.8 debt_covenants & rev_rec via JSON-RPC
+    dc_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 71,
+        "method": "tools/call",
+        "params": {
+            "name": "debt_covenants",
+            "arguments": {"demo": True, "shop_name": "JSON-RPC Treasury", "sofr_shock_bps": 100},
+        },
+    })
+    assert dc_resp is not None and dc_resp["result"]["isError"] is False
+    dc_data = dc_resp["result"]["structuredContent"]
+    assert dc_data["schema_version"] == "debt-1.0"
+    assert dc_data["shop_name"] == "JSON-RPC Treasury"
+    assert dc_data["sofr_shock_bps"] == 100
+    assert dc_data["status"] == "COVENANT_BREACH"
+    assert dc_data["amortization_conservation_verified"] is True
+    assert dc_data["debt_service_conservation_verified"] is True
+    assert dc_data["journal_balanced"] is True
+    assert dc_data["portfolio_summary"]["total_debt_usd"] == 1_180_000.0
+    assert len(dc_data["debt_merkle_root"]) == 64
+
+    rr_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 72,
+        "method": "tools/call",
+        "params": {
+            "name": "rev_rec",
+            "arguments": {"demo": True, "shop_name": "JSON-RPC SaaS", "report_period": "2026-12"},
+        },
+    })
+    assert rr_resp is not None and rr_resp["result"]["isError"] is False
+    rr_data = rr_resp["result"]["structuredContent"]
+    assert rr_data["schema_version"] == "revrec-1.0"
+    assert rr_data["shop_name"] == "JSON-RPC SaaS"
+    assert rr_data["report_period"] == "2026-12"
+    assert rr_data["status"] == "AUDIT_READY"
+    assert rr_data["ssp_conservation_verified"] is True
+    assert rr_data["recognition_conservation_verified"] is True
+    assert rr_data["rollforward_conservation_verified"] is True
+    assert rr_data["liability_split_verified"] is True
+    assert rr_data["journal_balanced"] is True
+    assert rr_data["period_summary"]["ending_deferred_usd"] == 80_400.0
+    assert len(rr_data["revrec_merkle_root"]) == 64
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.8 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -965,6 +1014,38 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert ic_res_payload["consolidated_balance_sheet"]["total_assets_usd"] == 762800.0
     assert len(ic_res_payload["consolidation_merkle_root"]) == 64
 
+    rdc = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 73,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/debt-covenants"},
+    })
+    assert rdc is not None and "result" in rdc
+    dc_res_payload = json.loads(rdc["result"]["contents"][0]["text"])
+    assert dc_res_payload["schema_version"] == "debt-1.0"
+    assert dc_res_payload["amortization_conservation_verified"] is True
+    assert dc_res_payload["debt_service_conservation_verified"] is True
+    assert dc_res_payload["journal_balanced"] is True
+    assert dc_res_payload["portfolio_summary"]["total_debt_usd"] == 1_180_000.0
+    assert len(dc_res_payload["debt_merkle_root"]) == 64
+
+    rrr = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 74,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/rev-rec"},
+    })
+    assert rrr is not None and "result" in rrr
+    rr_res_payload = json.loads(rrr["result"]["contents"][0]["text"])
+    assert rr_res_payload["schema_version"] == "revrec-1.0"
+    assert rr_res_payload["ssp_conservation_verified"] is True
+    assert rr_res_payload["recognition_conservation_verified"] is True
+    assert rr_res_payload["rollforward_conservation_verified"] is True
+    assert rr_res_payload["liability_split_verified"] is True
+    assert rr_res_payload["journal_balanced"] is True
+    assert rr_res_payload["period_summary"]["ending_deferred_usd"] == 80_400.0
+    assert len(rr_res_payload["revrec_merkle_root"]) == 64
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -997,6 +1078,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "3.7.0"
-    assert len(lines[1]["result"]["tools"]) == 54
+    assert lines[0]["result"]["serverInfo"]["version"] == "3.8.0"
+    assert len(lines[1]["result"]["tools"]) == 56
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

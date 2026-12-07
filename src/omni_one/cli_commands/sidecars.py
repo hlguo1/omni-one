@@ -2452,6 +2452,178 @@ def intercompany_command(
     typer.echo(rendered, nl=False)
 
 
+def debt_covenants_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 4-facility corporate debt portfolio (Term Loan, SOFR Revolver, Shopify Capital RBF, ASC 842 Lease)",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a debt_payload object",
+    ),
+    shop_name: str = typer.Option(
+        "our shop",
+        "--shop-name",
+        "--shop",
+        help="Shop or borrower display name",
+    ),
+    period: str = typer.Option(
+        "2026-Q4",
+        "--period",
+        help="Reporting period label (default '2026-Q4')",
+    ),
+    sofr_shock_bps: int = typer.Option(
+        0,
+        "--sofr-shock-bps",
+        help="SOFR interest-rate shock in basis points (e.g. 0, 100, 200, 300)",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """DEBT-COVENANTS: exact 0c debt amortization, bank covenants, RBF APR & SOFR rate-shock stress ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.debt_covenants import (
+        audit_debt_covenants,
+        format_debt_covenants_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_debt_covenants_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="Debt covenants payload")
+            report = audit_debt_covenants(
+                payload,
+                demo=False,
+                shop_name=shop_name,
+                period=period,
+                sofr_shock_bps=sofr_shock_bps,
+            )
+        elif demo:
+            report = audit_debt_covenants(
+                None,
+                demo=True,
+                shop_name=shop_name,
+                period=period,
+                sofr_shock_bps=sofr_shock_bps,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to run debt schedule, covenant compliance & SOFR stress audit."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_debt_covenants_markdown(report))
+    else:
+        rendered = _render_debt_covenants_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
+def rev_rec_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Run built-in 4-contract ASC 606 multi-element deferred revenue waterfall (report_period 2026-12)",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a rev_rec_payload object",
+    ),
+    shop_name: str = typer.Option(
+        "our shop",
+        "--shop-name",
+        "--shop",
+        help="Shop or entity display name",
+    ),
+    report_period: str = typer.Option(
+        "2026-12",
+        "--report-period",
+        "--period",
+        help="Reporting month in YYYY-MM format (default '2026-12')",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """REV-REC: ASC 606 Hamilton SSP allocation, deferred revenue waterfall & ST/LT liability split ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.rev_rec import (
+        format_rev_rec_markdown,
+        run_rev_rec_waterfall,
+    )
+    from omni_one.sdk.ops_sidecars import _render_rev_rec_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="ASC 606 rev-rec payload")
+            report = run_rev_rec_waterfall(
+                payload,
+                demo=False,
+                shop_name=shop_name,
+                report_period=report_period,
+            )
+        elif demo:
+            report = run_rev_rec_waterfall(
+                None,
+                demo=True,
+                shop_name=shop_name,
+                report_period=report_period,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to run ASC 606 deferred revenue waterfall."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_rev_rec_markdown(report))
+    else:
+        rendered = _render_rev_rec_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -2486,6 +2658,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="shipping-audit")(shipping_audit_command)
     app.command(name="cap-table")(cap_table_command)
     app.command(name="intercompany")(intercompany_command)
+    app.command(name="debt-covenants")(debt_covenants_command)
+    app.command(name="rev-rec")(rev_rec_command)
 
 
 __all__ = [
@@ -2498,6 +2672,7 @@ __all__ = [
     "chargebacks_command",
     "cohorts_command",
     "dead_stock_command",
+    "debt_covenants_command",
     "diff",
     "digest",
     "fee_audit_command",
@@ -2515,6 +2690,7 @@ __all__ = [
     "prove",
     "rebalance_command",
     "register_sidecars",
+    "rev_rec_command",
     "runway_command",
     "sentinel_command",
     "shipping_audit_command",

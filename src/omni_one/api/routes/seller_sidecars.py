@@ -19,8 +19,10 @@ Aging & CECL Credit Shield, Promo & Discount-Stacking Margin-Erosion Auditor, FP
 Operating Budget-vs-Actuals & Price/Volume Variance, Supplier OTIF Scorecard & Unit
 Cost-Creep Auditor, Employer Payroll Burden & Tiered Commissions, Parcel Shipping
 Carrier DIM-Weight & GSR Auditor, Startup Cap Table / SAFE / Option-Pool Shuffle &
-Exit Waterfall Simulator, Multi-Entity ASC 830 FX Intercompany Consolidation, Action
-Checklist (GET/POST), What-If Simulator, Longitudinal History, and Daily Close CSV export.
+Exit Waterfall Simulator, Multi-Entity ASC 830 FX Intercompany Consolidation, Debt
+Schedule / Bank Covenant Compliance & SOFR Rate-Shock Stress Engine, ASC 606 Multi-Element
+Revenue Recognition & Deferred Revenue Waterfall Engine, Action Checklist (GET/POST),
+What-If Simulator, Longitudinal History, and Daily Close CSV export.
 $0, offline-first.
 """
 from __future__ import annotations
@@ -248,6 +250,210 @@ class IntercompanyRequest:
             group_name=group_name,
             reporting_currency=reporting_currency,
             period=period,
+            format=fmt,
+        )
+
+
+@dataclass(frozen=True)
+class DebtCovenantsRequest:
+    """Validated request schema matching TypeScript `DebtCovenantsRequest` (`POST /api/v1/seller/debt-covenants`)."""
+
+    demo: bool
+    seed: int
+    debt_payload: dict[str, Any] | None
+    shop_name: str
+    period: str
+    sofr_shock_bps: int
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> DebtCovenantsRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported debt-covenants format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_shop = (
+            payload.get("shop_name")
+            if payload.get("shop_name") is not None
+            else payload.get("shop")
+        )
+        if raw_shop is not None and not isinstance(raw_shop, str):
+            raise HTTPException(status_code=400, detail="shop_name must be a string")
+        shop_name = raw_shop if raw_shop is not None else "our shop"
+
+        raw_period = payload.get("period")
+        if raw_period is not None and not isinstance(raw_period, str):
+            raise HTTPException(status_code=400, detail="period must be a string")
+        period = raw_period if raw_period is not None else "2026-Q4"
+
+        raw_shock = payload.get("sofr_shock_bps", 0)
+        if isinstance(raw_shock, bool):
+            raise HTTPException(status_code=400, detail="sofr_shock_bps must be an integer")
+        if raw_shock is None:
+            sofr_shock_bps = 0
+        elif isinstance(raw_shock, int):
+            sofr_shock_bps = raw_shock
+        elif isinstance(raw_shock, float):
+            if not math.isfinite(raw_shock) or not raw_shock.is_integer():
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"sofr_shock_bps must be an integer, got {raw_shock!r}",
+                )
+            sofr_shock_bps = int(raw_shock)
+        else:
+            try:
+                sofr_shock_bps = int(raw_shock)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"sofr_shock_bps must be an integer, got {raw_shock!r}",
+                ) from exc
+
+        debt_payload: dict[str, Any] | None
+        use_demo: bool
+        if "debt_payload" in payload and payload["debt_payload"] is not None:
+            raw_dp = payload["debt_payload"]
+            if not isinstance(raw_dp, dict):
+                raise HTTPException(
+                    status_code=400, detail="debt_payload must be a JSON object"
+                )
+            debt_payload = raw_dp
+            use_demo = False
+        elif "facilities" in payload and payload["facilities"] is not None:
+            debt_payload = {}
+            for k in (
+                "shop_name",
+                "period",
+                "financial_metrics",
+                "metrics",
+                "facilities",
+                "covenants",
+            ):
+                if k in payload and payload[k] is not None:
+                    debt_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            debt_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide debt_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            debt_payload=debt_payload,
+            shop_name=shop_name,
+            period=period,
+            sofr_shock_bps=sofr_shock_bps,
+            format=fmt,
+        )
+
+
+@dataclass(frozen=True)
+class RevRecRequest:
+    """Validated request schema matching TypeScript `RevRecRequest` (`POST /api/v1/seller/rev-rec`)."""
+
+    demo: bool
+    seed: int
+    rev_rec_payload: dict[str, Any] | None
+    shop_name: str
+    report_period: str
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> RevRecRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported rev-rec format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_shop = (
+            payload.get("shop_name")
+            if payload.get("shop_name") is not None
+            else payload.get("shop")
+        )
+        if raw_shop is not None and not isinstance(raw_shop, str):
+            raise HTTPException(status_code=400, detail="shop_name must be a string")
+        shop_name = raw_shop if raw_shop is not None else "our shop"
+
+        raw_period = (
+            payload.get("report_period")
+            if payload.get("report_period") is not None
+            else payload.get("period")
+        )
+        if raw_period is not None and not isinstance(raw_period, str):
+            raise HTTPException(status_code=400, detail="report_period must be a string")
+        report_period = raw_period if raw_period is not None else "2026-12"
+
+        rr_payload: dict[str, Any] | None
+        use_demo: bool
+        if "rev_rec_payload" in payload and payload["rev_rec_payload"] is not None:
+            raw_rp = payload["rev_rec_payload"]
+            if not isinstance(raw_rp, dict):
+                raise HTTPException(
+                    status_code=400, detail="rev_rec_payload must be a JSON object"
+                )
+            rr_payload = raw_rp
+            use_demo = False
+        elif "contracts" in payload and payload["contracts"] is not None:
+            rr_payload = {}
+            for k in (
+                "shop_name",
+                "report_period",
+                "horizon_start",
+                "horizon_end",
+                "contracts",
+            ):
+                if k in payload and payload[k] is not None:
+                    rr_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            rr_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide rev_rec_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            rev_rec_payload=rr_payload,
+            shop_name=shop_name,
+            report_period=report_period,
             format=fmt,
         )
 
@@ -3453,6 +3659,85 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/debt-covenants",
+        tags=["Seller OS"],
+        summary="DEBT SCHEDULE, BANK COVENANTS & SOFR STRESS: 0c amortization, RBF effective APR & 5-covenant EBITDA cushion ($0)",
+    )
+    async def seller_debt_covenants(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit multi-facility debt amortization, bank covenants, hidden RBF effective APR and SOFR rate shocks."""
+        from omni_one.packs.debt_covenants import (
+            audit_debt_covenants,
+            format_debt_covenants_markdown,
+        )
+        from omni_one.sdk.ops_sidecars import _render_debt_covenants_terminal
+
+        req = DebtCovenantsRequest.from_payload(payload)
+        try:
+            res = audit_debt_covenants(
+                req.debt_payload,
+                demo=req.demo,
+                shop_name=req.shop_name,
+                period=req.period,
+                sofr_shock_bps=req.sofr_shock_bps,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_debt_covenants_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_debt_covenants_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/rev-rec",
+        tags=["Seller OS"],
+        summary="ASC 606 DEFERRED REVENUE WATERFALL: Hamilton 0c SSP allocation, ST/LT split & 5-way exact-cent proofs ($0)",
+    )
+    async def seller_rev_rec(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Run ASC 606 multi-element revenue recognition, Hamilton SSP allocation and deferred revenue waterfall."""
+        from omni_one.packs.rev_rec import (
+            format_rev_rec_markdown,
+            run_rev_rec_waterfall,
+        )
+        from omni_one.sdk.ops_sidecars import _render_rev_rec_terminal
+
+        req = RevRecRequest.from_payload(payload)
+        try:
+            res = run_rev_rec_waterfall(
+                req.rev_rec_payload,
+                demo=req.demo,
+                shop_name=req.shop_name,
+                report_period=req.report_period,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_rev_rec_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_rev_rec_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],
@@ -3616,7 +3901,9 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
 
 __all__ = [
     "CapTableRequest",
+    "DebtCovenantsRequest",
     "IntercompanyRequest",
+    "RevRecRequest",
     "_UPLOAD_ALLOWED_EXT",
     "_UPLOAD_MAX_FILES",
     "_UPLOAD_MAX_FILE_BYTES",

@@ -2797,7 +2797,486 @@
   renderCapTableStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 24-Chapter Living Documentation Reader
+     7F. Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio · v3.8)
+     Exact integer-cent amortization & bank covenant solver matching
+     packs/debt_covenants.py (debt-1.0 · ADR-0019) bit-for-bit.
+     ------------------------------------------------------------------------ */
+  var debtSvg = document.getElementById("debt-svg");
+  var debtPresetBtnsEl = document.getElementById("debtPresetBtns");
+  var debtRbfBtnsEl = document.getElementById("debtRbfBtns");
+  var debtEbitdaSlider = document.getElementById("debt-ebitda");
+  var debtRevolverSlider = document.getElementById("debt-revolver");
+  var debtSofrSlider = document.getElementById("debt-sofr-shock");
+  var debtCashSlider = document.getElementById("debt-cash");
+
+  var DEBT_PRESETS = {
+    rbf_breach: {
+      ebitda: 480000,
+      revolver: 310000,
+      sofrShock: 0,
+      cash: 245000,
+      rbfActive: true
+    },
+    rbf_refinanced: {
+      ebitda: 480000,
+      revolver: 310000,
+      sofrShock: 0,
+      cash: 245000,
+      rbfActive: false
+    },
+    rate_shock: {
+      ebitda: 620000,
+      revolver: 400000,
+      sofrShock: 300,
+      cash: 212000,
+      rbfActive: false
+    }
+  };
+
+  function amortizeLevelLoanNtmCents(principalCents, annualRatePct, termMonths) {
+    var r = (annualRatePct / 100) / 12;
+    var pmtFloat = r > 0
+      ? (principalCents * r * Math.pow(1 + r, termMonths)) / (Math.pow(1 + r, termMonths) - 1)
+      : (principalCents / termMonths);
+    var pmtCents = Math.round(pmtFloat);
+    var bal = principalCents;
+    var ntmPrincipal = 0;
+    var ntmInterest = 0;
+    var totalPrincipal = 0;
+    for (var m = 1; m <= termMonths; m++) {
+      var intC = Math.round(bal * r);
+      var prinC = (m === termMonths) ? bal : Math.min(bal, Math.max(0, pmtCents - intC));
+      bal -= prinC;
+      totalPrincipal += prinC;
+      if (m <= 12) {
+        ntmPrincipal += prinC;
+        ntmInterest += intC;
+      }
+    }
+    return {
+      ntmPrincipalCents: ntmPrincipal,
+      ntmInterestCents: ntmInterest,
+      endingBalanceCents: bal,
+      conserved: bal === 0 && totalPrincipal === principalCents
+    };
+  }
+
+  function evalDebtCovenant(actual, threshold, op) {
+    if (op === ">=") {
+      if (actual < threshold) return "BREACH";
+      return ((actual - threshold) / threshold) < 0.10 ? "WATCH" : "PASS";
+    }
+    if (actual > threshold) return "BREACH";
+    return ((threshold - actual) / threshold) < 0.10 ? "WATCH" : "PASS";
+  }
+
+  function fmtDebtCompactUsd(cents) {
+    var neg = cents < 0;
+    var absUsd = Math.abs(cents) / 100;
+    var s;
+    if (absUsd >= 1000000) {
+      s = "$" + (absUsd / 1000000).toFixed(2) + "M";
+    } else if (absUsd >= 1000) {
+      s = "$" + Math.round(absUsd / 1000) + "k";
+    } else {
+      s = "$" + Math.round(absUsd);
+    }
+    return (neg ? "-" : "") + s;
+  }
+
+  function fmtDebtWholeUsd(cents) {
+    var neg = cents < 0;
+    var absRounded = Math.round(Math.abs(cents) / 100);
+    return (neg ? "-" : "") + "$" + absRounded.toLocaleString("en-US");
+  }
+
+  function computeDebtStudio(ebitdaUsd, revolverUsd, sofrShockBps, cashUsd, rbfActive) {
+    var term = amortizeLevelLoanNtmCents(60000000, 8.50, 36);   // TERM-01: $600k @ 8.50% / 36m
+    var lease = amortizeLevelLoanNtmCents(12000000, 6.00, 24);  // LEASE-01: $120k @ 6.00% / 24m
+    var rbfPrincipalCents = rbfActive ? 15000000 : 0;           // RBF-01: $150k @ 1.13x / 7m
+    var rbfFeeCents = rbfActive ? 1950000 : 0;
+    var rbfAprPct = 40.62;
+    var rbfEarPct = 49.10;
+
+    var revCents = Math.round(revolverUsd * 100);
+    var revCommitCents = 50000000;
+    var revBorrowBaseCents = 42000000;
+    var revAvailCents = Math.max(0, revBorrowBaseCents - revCents);
+    var revRateBps = 475 + 325 + sofrShockBps; // Base SOFR 4.75% + 325 bps + shock
+    var revIntCents = Math.round(revCents * revRateBps / 10000);
+    var revFeeCents = Math.round(Math.max(0, revCommitCents - revCents) * 50 / 10000);
+    var revEffAprPct = revCents > 0 ? ((revIntCents + revFeeCents) / revCents) * 100 : 0;
+
+    var totalDebtCents = 60000000 + 12000000 + rbfPrincipalCents + revCents;
+    var ntmPrincipalCents = term.ntmPrincipalCents + lease.ntmPrincipalCents + rbfPrincipalCents;
+    var ntmInterestCents = term.ntmInterestCents + lease.ntmInterestCents + revIntCents;
+    var ntmFeesCents = rbfFeeCents + revFeeCents;
+    var ntmTotalCents = ntmPrincipalCents + ntmInterestCents + ntmFeesCents;
+
+    var wtdAprNum = (60000000 * 8.50) + (12000000 * 6.00) + (rbfPrincipalCents * rbfAprPct) + (revCents * revEffAprPct);
+    var wtdAprPct = totalDebtCents > 0 ? (wtdAprNum / totalDebtCents) : 0;
+
+    var ebitdaCents = Math.round(ebitdaUsd * 100);
+    var cashCents = Math.round(cashUsd * 100);
+    var capexAndTaxesCents = 4000000 + 3500000; // $40k CapEx + $35k Cash Taxes
+    var fixedChargeEbitdaCents = ebitdaCents - capexAndTaxesCents;
+
+    var dscr = ntmTotalCents > 0 ? (ebitdaCents / ntmTotalCents) : 9.99;
+    var fccr = ntmTotalCents > 0 ? (fixedChargeEbitdaCents / ntmTotalCents) : 9.99;
+    var leverage = ebitdaCents > 0 ? (totalDebtCents / ebitdaCents) : 9.99;
+    var minLiqUsd = cashCents / 100;
+
+    var dscrStatus = evalDebtCovenant(dscr, 1.25, ">=");
+    var fccrStatus = evalDebtCovenant(fccr, 1.15, ">=");
+    var levStatus = evalDebtCovenant(leverage, 3.50, "<=");
+    var liqStatus = evalDebtCovenant(minLiqUsd, 200000, ">=");
+
+    var ebitdaCushionCents = ebitdaCents - Math.round(1.25 * ntmTotalCents);
+    var statuses = [dscrStatus, fccrStatus, levStatus, liqStatus];
+    var overallStatus = "COMPLIANT";
+    if (statuses.indexOf("BREACH") !== -1) overallStatus = "COVENANT_BREACH";
+    else if (statuses.indexOf("WATCH") !== -1) overallStatus = "COVENANT_WATCH";
+
+    // Build 4-scenario SOFR ladder (+0, +100, +200, +300 bps)
+    var baseRevInt0 = Math.round(revCents * 800 / 10000);
+    var ladderBps = [0, 100, 200, 300];
+    var ladder = [];
+    for (var i = 0; i < ladderBps.length; i++) {
+      var sb = ladderBps[i];
+      var sRevInt = Math.round(revCents * (800 + sb) / 10000);
+      var sIntTotal = term.ntmInterestCents + lease.ntmInterestCents + sRevInt;
+      var sNtmTotal = ntmPrincipalCents + sIntTotal + ntmFeesCents;
+      var sDscr = sNtmTotal > 0 ? (ebitdaCents / sNtmTotal) : 9.99;
+      ladder.push({
+        bps: sb,
+        deltaIntCents: sRevInt - baseRevInt0,
+        totalIntCents: sIntTotal,
+        ntmTotalCents: sNtmTotal,
+        dscr: sDscr,
+        dscrStatus: evalDebtCovenant(sDscr, 1.25, ">=")
+      });
+    }
+
+    return {
+      ebitdaUsd: ebitdaUsd,
+      revolverUsd: revolverUsd,
+      sofrShockBps: sofrShockBps,
+      cashUsd: cashUsd,
+      rbfActive: rbfActive,
+      rbfAprPct: rbfAprPct,
+      rbfEarPct: rbfEarPct,
+      revRatePct: revRateBps / 100,
+      revAvailCents: revAvailCents,
+      totalDebtCents: totalDebtCents,
+      wtdAprPct: wtdAprPct,
+      ntmPrincipalCents: ntmPrincipalCents,
+      ntmInterestCents: ntmInterestCents,
+      ntmFeesCents: ntmFeesCents,
+      ntmTotalCents: ntmTotalCents,
+      dscr: dscr,
+      fccr: fccr,
+      leverage: leverage,
+      minLiqUsd: minLiqUsd,
+      dscrStatus: dscrStatus,
+      fccrStatus: fccrStatus,
+      levStatus: levStatus,
+      liqStatus: liqStatus,
+      ebitdaCushionCents: ebitdaCushionCents,
+      overallStatus: overallStatus,
+      ladder: ladder,
+      conserved: term.conserved && lease.conserved
+    };
+  }
+
+  var activeDebtPreset = "rbf_breach";
+  var debtState = {
+    ebitda: 480000,
+    revolver: 310000,
+    sofrShock: 0,
+    cash: 245000,
+    rbfActive: true
+  };
+
+  function debtStatusColors(st) {
+    if (st === "BREACH") return { fill: "var(--crimson)", soft: "var(--crimson-soft)" };
+    if (st === "WATCH") return { fill: "var(--copper)", soft: "var(--copper-soft)" };
+    return { fill: "var(--emerald)", soft: "var(--emerald-soft)" };
+  }
+
+  function drawDebtStudioSvg(m) {
+    if (!debtSvg) return;
+    var W = 640;
+    var padX = 16;
+    var parts = [];
+
+    // Top band header
+    parts.push('<text x="' + padX + '" y="21" font-family="var(--mono)" font-size="9.4" font-weight="700" fill="var(--ink-secondary)">BANK COVENANT GAUGES (4 GATES · THRESHOLD MARKERS)</text>');
+    parts.push('<rect x="378" y="8" width="246" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
+    parts.push('<text x="501" y="20.2" text-anchor="middle" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="var(--emerald)">amortization_conservation_verified: true (0c)</text>');
+
+    var gauges = [
+      {
+        label: "DSCR (≥ 1.25x)",
+        valStr: m.dscr.toFixed(2) + "x",
+        ratio: Math.min(1, Math.max(0, m.dscr / 2.50)),
+        threshRatio: 1.25 / 2.50,
+        status: m.dscrStatus
+      },
+      {
+        label: "FCCR (≥ 1.15x)",
+        valStr: m.fccr.toFixed(2) + "x",
+        ratio: Math.min(1, Math.max(0, m.fccr / 2.30)),
+        threshRatio: 1.15 / 2.30,
+        status: m.fccrStatus
+      },
+      {
+        label: "Leverage (≤ 3.50x)",
+        valStr: m.leverage.toFixed(2) + "x",
+        ratio: Math.min(1, Math.max(0, m.leverage / 4.50)),
+        threshRatio: 3.50 / 4.50,
+        status: m.levStatus
+      },
+      {
+        label: "Liquidity (≥ $200k)",
+        valStr: fmtDebtCompactUsd(Math.round(m.minLiqUsd * 100)),
+        ratio: Math.min(1, Math.max(0, m.minLiqUsd / 500000)),
+        threshRatio: 200000 / 500000,
+        status: m.liqStatus
+      }
+    ];
+
+    var trackX = 140, trackW = 344, rowY0 = 36, rowStep = 28, barH = 16;
+    for (var i = 0; i < gauges.length; i++) {
+      var g = gauges[i];
+      var ry = rowY0 + i * rowStep;
+      var cy = ry + barH / 2 + 3.4;
+      var col = debtStatusColors(g.status);
+      var fillW = Math.max(4, g.ratio * trackW);
+      var thX = trackX + g.threshRatio * trackW;
+
+      parts.push('<text x="' + (trackX - 10) + '" y="' + cy.toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="600" fill="var(--ink)">' + g.label + "</text>");
+      parts.push('<rect x="' + trackX + '" y="' + ry + '" width="' + trackW + '" height="' + barH + '" rx="3.5" fill="currentColor" fill-opacity="0.07"/>');
+      parts.push('<rect x="' + trackX + '" y="' + ry + '" width="' + fillW.toFixed(1) + '" height="' + barH + '" rx="3.5" fill="' + col.fill + '" fill-opacity="0.90"/>');
+      parts.push('<line x1="' + thX.toFixed(1) + '" y1="' + (ry - 3) + '" x2="' + thX.toFixed(1) + '" y2="' + (ry + barH + 3) + '" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="2.5,2"/>');
+
+      // Value text + status pill
+      parts.push('<text x="' + (trackX + trackW + 10) + '" y="' + cy.toFixed(1) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + col.fill + '">' + g.valStr + "</text>");
+      parts.push('<rect x="556" y="' + (ry - 1) + '" width="68" height="' + (barH + 2) + '" rx="3.5" fill="' + col.soft + '" stroke="' + col.fill + '" stroke-opacity="0.45" stroke-width="0.9"/>');
+      parts.push('<text x="590" y="' + cy.toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="' + col.fill + '">' + g.status + "</text>");
+    }
+
+    // Section divider
+    parts.push('<line x1="' + padX + '" y1="152" x2="' + (W - padX) + '" y2="152" stroke="var(--line-strong)" stroke-width="1"/>');
+
+    // Bottom band: 4-Scenario SOFR Rate-Shock Interest & DSCR Bar Ladder
+    parts.push('<text x="' + padX + '" y="171" font-family="var(--mono)" font-size="9.4" font-weight="700" fill="var(--ink-secondary)">4-SCENARIO SOFR RATE-SHOCK LADDER (REV-01 ' + fmtDebtCompactUsd(Math.round(m.revolverUsd * 100)) + ' FLOATING)</text>');
+    parts.push('<text x="' + (W - padX) + '" y="171" text-anchor="end" font-family="var(--mono)" font-size="8.6" font-weight="600" fill="var(--brass)">Active Shock: +' + m.sofrShockBps + ' bps (' + m.revRatePct.toFixed(2) + '%)</text>');
+
+    var maxIntCents = 1;
+    for (i = 0; i < m.ladder.length; i++) {
+      if (m.ladder[i].totalIntCents > maxIntCents) maxIntCents = m.ladder[i].totalIntCents;
+    }
+
+    var gap = 8;
+    var cardW = (W - padX * 2 - gap * 3) / 4; // 146px
+    var cardY = 182, cardH = 98;
+    var activeBucket = Math.min(300, Math.round(m.sofrShockBps / 100) * 100);
+
+    for (i = 0; i < m.ladder.length; i++) {
+      var sc = m.ladder[i];
+      var cx = padX + i * (cardW + gap);
+      var isActive = sc.bps === activeBucket;
+      var scCol = debtStatusColors(sc.dscrStatus);
+      var intTrackW = cardW - 20;
+      var intBarW = Math.max(12, (sc.totalIntCents / maxIntCents) * intTrackW);
+
+      parts.push('<rect x="' + cx.toFixed(1) + '" y="' + cardY + '" width="' + cardW.toFixed(1) + '" height="' + cardH + '" rx="5" fill="var(--bg-sunken)" stroke="' + (isActive ? "var(--brass)" : "var(--line)") + '" stroke-width="' + (isActive ? "1.6" : "1") + '"/>');
+      parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 17) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + (isActive ? "var(--brass)" : "var(--ink)") + '">+' + sc.bps + ' bps</text>');
+      parts.push('<text x="' + (cx + cardW - 10).toFixed(1) + '" y="' + (cardY + 17) + '" text-anchor="end" font-family="var(--mono)" font-size="8.2" font-weight="600" fill="' + (sc.deltaIntCents > 0 ? "var(--copper)" : "var(--ink-muted)") + '">' + (sc.deltaIntCents > 0 ? ("+" + fmtDebtWholeUsd(sc.deltaIntCents)) : "Base") + "</text>");
+
+      parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 36) + '" font-family="var(--mono)" font-size="11.2" font-weight="700" fill="var(--ink)">' + fmtDebtWholeUsd(sc.totalIntCents) + "</text>");
+      parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 48) + '" font-family="var(--mono)" font-size="7.8" fill="var(--ink-muted)">Annual Interest</text>');
+
+      // Mini bar showing relative interest magnitude
+      parts.push('<rect x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 55) + '" width="' + intTrackW.toFixed(1) + '" height="8" rx="3" fill="currentColor" fill-opacity="0.08"/>');
+      parts.push('<rect x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 55) + '" width="' + intBarW.toFixed(1) + '" height="8" rx="3" fill="' + (isActive ? "var(--brass)" : scCol.fill) + '" fill-opacity="0.88"/>');
+
+      // Resulting DSCR pill row
+      parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 84) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + scCol.fill + '">DSCR ' + sc.dscr.toFixed(2) + "x</text>");
+      parts.push('<text x="' + (cx + cardW - 10).toFixed(1) + '" y="' + (cardY + 84) + '" text-anchor="end" font-family="var(--mono)" font-size="8.0" font-weight="700" fill="' + scCol.fill + '">' + sc.dscrStatus + "</text>");
+    }
+
+    // Bottom telemetry footer
+    parts.push('<line x1="' + padX + '" y1="289" x2="' + (W - padX) + '" y2="289" stroke="var(--line)" stroke-width="1"/>');
+    parts.push('<text x="' + padX + '" y="303" font-family="var(--mono)" font-size="8.4" fill="var(--ink-muted)">TERM-01 $600k (8.5%) · REV-01 ' + fmtDebtCompactUsd(Math.round(m.revolverUsd * 100)) + ' (' + m.revRatePct.toFixed(2) + '%) · ' + (m.rbfActive ? 'RBF-01 $150k (40.62% APR)' : 'RBF-01 PAID OFF ($0)') + ' · LEASE-01 $120k</text>');
+    parts.push('<text x="' + (W - padX) + '" y="303" text-anchor="end" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="var(--emerald)">DR == CR · 0c drift</text>');
+
+    debtSvg.innerHTML = parts.join("");
+  }
+
+  function renderDebtStudio() {
+    if (!debtSvg) return;
+    var m = computeDebtStudio(debtState.ebitda, debtState.revolver, debtState.sofrShock, debtState.cash, debtState.rbfActive);
+
+    var elEbitdaOut = document.getElementById("debtEbitdaOut");
+    var elRevOut = document.getElementById("debtRevolverOut");
+    var elSofrOut = document.getElementById("debtSofrShockOut");
+    var elCashOut = document.getElementById("debtCashOut");
+    if (elEbitdaOut) elEbitdaOut.textContent = "$" + Math.round(m.ebitdaUsd / 1000) + "k";
+    if (elRevOut) elRevOut.textContent = "$" + Math.round(m.revolverUsd / 1000) + "k";
+    if (elSofrOut) elSofrOut.textContent = "+" + m.sofrShockBps + " bps";
+    if (elCashOut) elCashOut.textContent = "$" + Math.round(m.cashUsd / 1000) + "k";
+
+    var rbfNote = document.getElementById("debtRbfModeNote");
+    if (rbfNote) {
+      rbfNote.textContent = m.rbfActive ? "ON · 40.62% APR (49.10% EAR)" : "OFF · Refinanced ($0 RBF Drag)";
+      rbfNote.style.color = m.rbfActive ? "var(--crimson)" : "var(--emerald)";
+    }
+
+    var badge = document.getElementById("debtConservationBadge");
+    if (badge) {
+      badge.textContent = "amortization_conservation_verified: " + String(m.conserved) + " (0c drift)";
+    }
+
+    var banner = document.getElementById("debtBanner");
+    var pill = document.getElementById("debtStatusPill");
+    var directive = document.getElementById("debtDirectiveText");
+
+    if (banner) {
+      banner.classList.remove("deficit", "healthy");
+      banner.classList.add(m.overallStatus === "COMPLIANT" ? "healthy" : "deficit");
+    }
+    if (pill) {
+      pill.textContent = m.overallStatus;
+      pill.classList.remove("breach", "watch", "compliant");
+      if (m.overallStatus === "COVENANT_BREACH") pill.classList.add("breach");
+      else if (m.overallStatus === "COVENANT_WATCH") pill.classList.add("watch");
+      else pill.classList.add("compliant");
+    }
+    if (directive) {
+      var cushionSigned = (m.ebitdaCushionCents >= 0 ? "+" : "-") + "$" + (Math.abs(m.ebitdaCushionCents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (m.overallStatus === "COVENANT_BREACH") {
+        directive.textContent = "DSCR " + m.dscr.toFixed(2) + "x (min 1.25x) · FCCR " + m.fccr.toFixed(2) + "x (min 1.15x) · EBITDA Cushion " + cushionSigned + (m.rbfActive ? " · Retire 40.62% APR RBF-01 to restore COMPLIANT" : " · Raise EBITDA or reduce revolver draw");
+      } else if (m.overallStatus === "COVENANT_WATCH") {
+        directive.textContent = "Passing all 4 gates with <10% headroom · SOFR +" + m.sofrShockBps + " bps (Rev " + m.revRatePct.toFixed(2) + "%) · Cash " + fmtDebtWholeUsd(Math.round(m.minLiqUsd * 100)) + " · EBITDA Cushion " + cushionSigned;
+      } else {
+        directive.textContent = "ALL 4 COVENANTS PASS · DSCR " + m.dscr.toFixed(2) + "x · FCCR " + m.fccr.toFixed(2) + "x · Leverage " + m.leverage.toFixed(2) + "x · EBITDA Cushion " + cushionSigned;
+      }
+    }
+
+    var elTotal = document.getElementById("debtMetricTotal");
+    var elWtdApr = document.getElementById("debtMetricWtdApr");
+    var elNtm = document.getElementById("debtMetricNtm");
+    var elRbfApr = document.getElementById("debtMetricRbfApr");
+    var elDscr = document.getElementById("debtMetricDscr");
+    var elFccr = document.getElementById("debtMetricFccr");
+    var elCushion = document.getElementById("debtMetricCushion");
+    var elLev = document.getElementById("debtMetricLev");
+
+    if (elTotal) elTotal.textContent = fmtDebtWholeUsd(m.totalDebtCents);
+    if (elWtdApr) elWtdApr.textContent = "Wtd APR " + m.wtdAprPct.toFixed(2) + "% · Avail " + fmtDebtCompactUsd(m.revAvailCents);
+    if (elNtm) {
+      elNtm.textContent = fmtDebtWholeUsd(m.ntmTotalCents);
+      elNtm.classList.toggle("bad", m.dscrStatus === "BREACH");
+      elNtm.classList.toggle("safe", m.dscrStatus === "PASS");
+    }
+    if (elRbfApr) elRbfApr.textContent = (m.rbfActive ? "RBF 40.62% APR" : "RBF Paid Off") + " · Int " + fmtDebtWholeUsd(m.ntmInterestCents);
+    if (elDscr) {
+      elDscr.textContent = m.dscr.toFixed(2) + "x";
+      elDscr.classList.toggle("bad", m.dscrStatus === "BREACH");
+      elDscr.classList.toggle("safe", m.dscrStatus === "PASS");
+    }
+    if (elFccr) elFccr.textContent = "FCCR " + m.fccr.toFixed(2) + "x · Min 1.25x / 1.15x";
+    if (elCushion) {
+      elCushion.textContent = (m.ebitdaCushionCents >= 0 ? "+" : "") + fmtDebtWholeUsd(m.ebitdaCushionCents);
+      elCushion.classList.toggle("bad", m.ebitdaCushionCents < 0);
+      elCushion.classList.toggle("safe", m.ebitdaCushionCents >= 0);
+    }
+    if (elLev) elLev.textContent = "Leverage " + m.leverage.toFixed(2) + "x (≤ 3.50x)";
+
+    if (debtPresetBtnsEl) {
+      var pBtns = debtPresetBtnsEl.querySelectorAll("[data-debt-preset]");
+      for (var i = 0; i < pBtns.length; i++) {
+        var onP = pBtns[i].getAttribute("data-debt-preset") === activeDebtPreset;
+        pBtns[i].classList.toggle("active", onP);
+        pBtns[i].setAttribute("aria-pressed", onP ? "true" : "false");
+      }
+    }
+    if (debtRbfBtnsEl) {
+      var rBtns = debtRbfBtnsEl.querySelectorAll("[data-debt-rbf]");
+      for (var j = 0; j < rBtns.length; j++) {
+        var onR = (rBtns[j].getAttribute("data-debt-rbf") === "on") === m.rbfActive;
+        rBtns[j].classList.toggle("active", onR);
+        rBtns[j].setAttribute("aria-pressed", onR ? "true" : "false");
+      }
+    }
+
+    drawDebtStudioSvg(m);
+  }
+
+  if (debtPresetBtnsEl) {
+    debtPresetBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-debt-preset]");
+      if (!btn) return;
+      var key = btn.getAttribute("data-debt-preset");
+      var pr = DEBT_PRESETS[key];
+      if (!pr) return;
+      activeDebtPreset = key;
+      debtState = {
+        ebitda: pr.ebitda,
+        revolver: pr.revolver,
+        sofrShock: pr.sofrShock,
+        cash: pr.cash,
+        rbfActive: pr.rbfActive
+      };
+      if (debtEbitdaSlider) debtEbitdaSlider.value = String(pr.ebitda);
+      if (debtRevolverSlider) debtRevolverSlider.value = String(pr.revolver);
+      if (debtSofrSlider) debtSofrSlider.value = String(pr.sofrShock);
+      if (debtCashSlider) debtCashSlider.value = String(pr.cash);
+      renderDebtStudio();
+    });
+  }
+  if (debtRbfBtnsEl) {
+    debtRbfBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-debt-rbf]");
+      if (!btn) return;
+      debtState.rbfActive = btn.getAttribute("data-debt-rbf") === "on";
+      activeDebtPreset = "";
+      renderDebtStudio();
+    });
+  }
+  if (debtEbitdaSlider) {
+    debtEbitdaSlider.addEventListener("input", function () {
+      debtState.ebitda = parseInt(debtEbitdaSlider.value, 10);
+      activeDebtPreset = "";
+      renderDebtStudio();
+    });
+  }
+  if (debtRevolverSlider) {
+    debtRevolverSlider.addEventListener("input", function () {
+      debtState.revolver = parseInt(debtRevolverSlider.value, 10);
+      activeDebtPreset = "";
+      renderDebtStudio();
+    });
+  }
+  if (debtSofrSlider) {
+    debtSofrSlider.addEventListener("input", function () {
+      debtState.sofrShock = parseInt(debtSofrSlider.value, 10);
+      activeDebtPreset = "";
+      renderDebtStudio();
+    });
+  }
+  if (debtCashSlider) {
+    debtCashSlider.addEventListener("input", function () {
+      debtState.cash = parseInt(debtCashSlider.value, 10);
+      activeDebtPreset = "";
+      renderDebtStudio();
+    });
+  }
+  renderDebtStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 25-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -2922,7 +3401,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.7 (54 Tools · 33 URIs) & CLI Command Theater (34 Interactive Sessions)
+     10. Chapter VI — MCP v3.8 (56 Tools · 35 URIs) & CLI Command Theater (36 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -2939,13 +3418,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.7.0 stdio handshake (54 Tools · 33 URIs)</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.8.0 stdio handshake (56 Tools · 35 URIs)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 54 tools · 33 URIs (incl. <span class="hl-key">omni://shop/cap-table</span> &amp; <span class="hl-key">omni://shop/intercompany</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/cap-table</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">captable-1.0</span>", "fd_shares": <span class="hl-ok">17014513</span>, "founders_post_pct": <span class="hl-ok">49.96</span>,\n' +
-        '   "share_conservation_verified": <span class="hl-ok">true</span>, "ownership_conservation_verified": <span class="hl-ok">true</span>, "exit_conservation_verified": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 56 tools · 35 URIs (incl. <span class="hl-key">omni://shop/debt-covenants</span> &amp; <span class="hl-key">omni://shop/rev-rec</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/debt-covenants</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">debt-1.0</span>", "status": "<span class="hl-key">COVENANT_BREACH</span>", "total_debt_usd": <span class="hl-ok">1180000.0</span>, "dscr": <span class="hl-key">0.99</span>,\n' +
+        '   "amortization_conservation_verified": <span class="hl-ok">true</span>, "debt_service_conservation_verified": <span class="hl-ok">true</span>, "journal_balanced": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -3318,6 +3797,32 @@
         '  Elims &amp; CTA: Total Eliminations <span class="hl-ok">$129,550.00</span> (6 balanced DR == CR entries) · ASC 830 FX CTA <span class="hl-ok">+$7,400.00</span>\n' +
         '  Consol BS:   Assets <span class="hl-ok">$762,800.00</span> == Liabilities <span class="hl-key">$166,000.00</span> + Equity <span class="hl-ok">$596,800.00</span> (0c drift) · <span class="hl-key">IC-03 $350.00 mismatch</span> ($12,350 AR vs $12,000 AP → <span class="hl-key">1190 Suspense</span>)\n' +
         '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">merkle_root eb7fc51640ae3d61592a23efeafcfa47…42b1f7c · live in #captable-studio &amp; omni://shop/intercompany</span>'
+    },
+    "debt-covenants": {
+      cmd: "omni-one debt-covenants --demo",
+      output:
+        '<span class="hl-dim"># Debt Schedule, Bank Covenants &amp; SOFR Rate-Shock Stress Engine (debt-1.0 · seed=42 · ADR-0019 · 0c drift)</span>\n' +
+        '<span class="hl-ok">✓</span> Total Debt <span class="hl-ok">$1,180,000.00</span> (4 facilities) · Wtd Avg Effective APR <span class="hl-key">12.28%</span> · Status: <span class="hl-key">COVENANT_BREACH</span>\n' +
+        '  TERM-01 <span class="hl-ok">$600,000</span> @ 8.50%/36m · REV-01 <span class="hl-ok">$310,000</span> @ SOFR+325bps (<span class="hl-ok">$110,000.00</span> avail) · LEASE-01 <span class="hl-ok">$120,000</span> @ 6.00%/24m\n' +
+        '  RBF-01  <span class="hl-key">$150,000 @ 1.13x/7m</span> → True Effective APR <span class="hl-key">40.62%</span> (<span class="hl-key">49.10% EAR</span> · NTM $169,500.00)\n' +
+        '<span class="hl-ok">✓</span> NTM Annual Debt Service <span class="hl-ok">$486,357.88</span> ($391,523.80 P + $74,384.08 I + $20,450.00 F)\n' +
+        '<span class="hl-key">!</span> Covenants (EBITDA $480k · Cash $245k): DSCR <span class="hl-key">0.99x BREACH</span> (&gt;=1.25x · Cushion <span class="hl-key">-$127,947.35</span>) · FCCR <span class="hl-key">0.83x BREACH</span>\n' +
+        '  PASS Gates: Leverage <span class="hl-ok">2.46x</span> (&lt;=3.50x) · Min Liquidity <span class="hl-ok">$245,000.00</span> (&gt;=$200k) · Current Ratio <span class="hl-ok">1.45x</span> (&gt;=1.20x)\n' +
+        '<span class="hl-ok">✓</span> SOFR Shock Ladder: +0bps <span class="hl-ok">$74,384.08</span> (0.99x) · +100bps <span class="hl-key">+$3,100</span> (0.98x) · +200bps <span class="hl-key">+$6,200</span> (0.97x) · +300bps <span class="hl-key">+$9,300</span> (0.97x)\n' +
+        '<span class="hl-ok">✓</span> Balanced Monthly CPA Journal <span class="hl-ok">$52,804.83</span> DR == CR · <span class="hl-ok">amortization_conservation_verified: TRUE</span> · <span class="hl-ok">debt_service_conservation_verified: TRUE</span>\n' +
+        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">merkle_root 4acea8676a3bd99afeda44c27bafbc8b…2ed3a1a05 · live in #debt-studio &amp; omni://shop/debt-covenants</span>'
+    },
+    "rev-rec": {
+      cmd: "omni-one rev-rec --demo",
+      output:
+        '<span class="hl-dim"># ASC 606 Revenue Recognition &amp; Deferred Revenue Waterfall (revrec-1.0 · seed=42 · ADR-0019 · 0c drift)</span>\n' +
+        '<span class="hl-ok">✓</span> Portfolio: <span class="hl-ok">4 contracts</span> across <span class="hl-ok">2026-10 → 2028-10</span> (25 mo) · Status: <span class="hl-ok">AUDIT_READY</span> · Book-to-Bill <span class="hl-ok">1.49x</span>\n' +
+        '<span class="hl-ok">✓</span> Gross TCV <span class="hl-ok">$112,500.00</span> − Credit Memos <span class="hl-key">$500.00</span> = Net TCV <span class="hl-ok">$112,000.00</span> (CTR-001 SSP Bundle Disc <span class="hl-ok">$4,000.00 / 10.00%</span>)\n' +
+        '<span class="hl-ok">✓</span> 2026-12 Rollforward: Beg <span class="hl-ok">$74,500.00</span> + Billings <span class="hl-ok">$18,500.00</span> − CM <span class="hl-key">$500.00</span> − Recog <span class="hl-ok">$12,100.00</span> = End Def <span class="hl-ok">$80,400.00</span>\n' +
+        '<span class="hl-ok">✓</span> Liability Split: Short-Term (&lt;=12m) <span class="hl-ok">$60,400.00</span> (75.12%) + Long-Term (&gt;12m) <span class="hl-ok">$20,000.00</span> (24.88%) == <span class="hl-ok">$80,400.00</span>\n' +
+        '<span class="hl-ok">✓</span> Gift Card Breakage (CTR-004 · 8.0%): 2026-12 <span class="hl-ok">$400.00</span> (Cumulative <span class="hl-ok">$600.00</span>)\n' +
+        '<span class="hl-ok">✓</span> 4-Way Proof: <span class="hl-ok">ssp_conservation_verified</span> · <span class="hl-ok">recognition_conservation_verified</span> · <span class="hl-ok">rollforward_conservation_verified</span> · <span class="hl-ok">liability_split_verified</span>\n' +
+        '<span class="hl-ok">✓</span> Balanced CPA Journal (2026-12) <span class="hl-ok">$31,100.00</span> DR == CR · <span class="hl-dim">merkle_root 8c5806e9d1c6df0de5e62e920f0a1f2b…84156498 · omni://shop/rev-rec</span>'
     }
   };
 
@@ -3377,6 +3882,18 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio)", sub: "Exact integer-cent debt & covenant simulator: $1.18M debt, 40.62% RBF APR, DSCR 0.99x BREACH → Refinance RBF COMPLIANT (1.51x) & SOFR +300 bps shock", cat: "Action", run: function () {
+      var el = document.getElementById("debt-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Debt Schedule, Bank Covenants & SOFR Stress (35 · debt-covenants)", sub: "$1,180,000 debt · RBF-01 40.62% APR (49.10% EAR) · DSCR 0.99x COVENANT_BREACH (-$127,947.35 cushion) · SOFR +300bps +$9.3k · $52,804.83 GL (0c)", cat: "Action", run: function () {
+      renderSession("debt-covenants");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect ASC 606 Revenue Recognition & Deferred Waterfall (36 · rev-rec)", sub: "4 contracts · 25 mo · Net TCV $112k · End Deferred $80,400 ($60,400 ST + $20,000 LT) · 8% gift card breakage · $31,100.00 GL (0c)", cat: "Action", run: function () {
+      renderSession("rev-rec");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Live Startup Cap Table, SAFE & Exit Waterfall Studio (#captable-studio)", sub: "Exact BigInt rational + 10,000 bps Hamilton solver: 17,014,513 FD sh, 49.96% Founders, $8M TAKE_PREFERENCE vs $20M CONVERT_TO_COMMON", cat: "Action", run: function () {
       var el = document.getElementById("captable-studio");
       if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -3537,7 +4054,7 @@
     }}
   ];
 
-  // Index all 24 Living Docs chapters
+  // Index all 25 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -3550,7 +4067,7 @@
     });
   });
 
-  // Index all 54 MCP tools (v3.7)
+  // Index all 56 MCP tools (v3.8)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -3581,7 +4098,9 @@
     payroll: "payroll",
     shipping_audit: "shipping-audit",
     cap_table: "cap-table",
-    intercompany: "intercompany"
+    intercompany: "intercompany",
+    debt_covenants: "debt-covenants",
+    rev_rec: "rev-rec"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

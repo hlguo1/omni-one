@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.7 (31 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.8 (33 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -192,6 +192,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/intercompany",
         "name": "Multi-Entity Intercompany & ASC 830 FX Consolidation",
         "description": "Deterministic 3-entity holding group consolidation (US OpCo USD, UK SubCo GBP, IP HoldCo USD) under ASC 830 multi-rate FX translation + exact CTA plug, balanced ASC 810 double-entry eliminations including unrealized inventory profit on both IS & BS, reciprocal mismatch 1190 suspense isolation, 5-way 0c conservation, and RFC-6962 consolidation_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/debt-covenants",
+        "name": "Debt Schedule, Credit Facilities & Bank Covenants",
+        "description": "Deterministic 4-facility corporate debt schedule (SBA 7(a) Term Loan, SOFR Revolver, Shopify Capital RBF exposing hidden effective APR/EAR, ASC 842 Equipment Lease) with penny-exact 0c amortization payoff, 5 bank credit-agreement covenants (DSCR, FCCR, Leverage, Min Liquidity, Current Ratio) + EBITDA cushion, +0/+100/+200/+300 bps SOFR stress ladder, balanced monthly CPA debt-service journal, and RFC-6962 debt_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/rev-rec",
+        "name": "ASC 606 Deferred Revenue Waterfall & Contract Recognition",
+        "description": "Deterministic 4-contract ASC 606 deferred revenue waterfall with Step 4 Hamilton Largest-Remainder SSP allocation, exact 0c POINT_IN_TIME / MILESTONE / RATABLE_MONTHLY / GIFT_CARD_BREAKAGE schedules, 25-month Beg + Bill - CM - Rec == End rollforward conservation, Short-Term (<=12m) vs Long-Term (>12m) balance sheet liability split, balanced CPA ASC 606 journal, and RFC-6962 revrec_merkle_root.",
         "mimeType": "application/json",
     },
     {
@@ -860,6 +872,34 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(interco_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/debt-covenants":
+        from omni_one.packs.debt_covenants import audit_debt_covenants
+
+        debt_report = audit_debt_covenants(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(debt_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/rev-rec":
+        from omni_one.packs.rev_rec import run_rev_rec_waterfall
+
+        rev_rec_report = run_rev_rec_waterfall(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(rev_rec_report, indent=2, default=str),
                 }
             ]
         }

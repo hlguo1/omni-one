@@ -2464,6 +2464,170 @@ class OpsSidecarsMixin(OmniOneTransportBase):
             payload["consolidation_payload"] = consolidation_payload
         return self._post("/api/v1/seller/intercompany", payload)
 
+    # ---- v3.8 Debt Covenants & ASC 606 Revenue Recognition Waterfall (Local + HTTP Parity) ----
+
+    def audit_debt_covenants(
+        self,
+        *,
+        debt_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop_name: str = "our shop",
+        period: str = "2026-Q4",
+        sofr_shock_bps: int = 0,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit multi-facility debt amortization, bank covenants, hidden RBF APR & SOFR rate shocks. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(shop_name, str):
+            raise ValueError("shop_name must be a string")
+        if not isinstance(period, str):
+            raise ValueError("period must be a string")
+        if isinstance(sofr_shock_bps, bool) or not isinstance(sofr_shock_bps, int):
+            raise ValueError("sofr_shock_bps must be an integer")
+        if debt_payload is not None and not isinstance(debt_payload, dict):
+            raise ValueError("debt_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported debt-covenants format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.debt_covenants import (
+                audit_debt_covenants as _audit_debt_covenants,
+            )
+            from omni_one.packs.debt_covenants import (
+                format_debt_covenants_markdown,
+            )
+
+            if debt_payload is not None:
+                res = _audit_debt_covenants(
+                    debt_payload,
+                    demo=False,
+                    shop_name=shop_name,
+                    period=period,
+                    sofr_shock_bps=sofr_shock_bps,
+                )
+            elif demo:
+                res = _audit_debt_covenants(
+                    None,
+                    demo=True,
+                    shop_name=shop_name,
+                    period=period,
+                    sofr_shock_bps=sofr_shock_bps,
+                )
+            else:
+                raise ValueError("Provide debt_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_debt_covenants_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_debt_covenants_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if debt_payload is None else False,
+            "seed": seed,
+            "shop_name": shop_name,
+            "period": period,
+            "sofr_shock_bps": sofr_shock_bps,
+            "format": fmt,
+        }
+        if debt_payload is not None:
+            payload["debt_payload"] = debt_payload
+        return self._post("/api/v1/seller/debt-covenants", payload)
+
+    def run_rev_rec_waterfall(
+        self,
+        *,
+        rev_rec_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop_name: str = "our shop",
+        report_period: str = "2026-12",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Run ASC 606 multi-element revenue recognition, Hamilton SSP allocation & deferred revenue waterfall. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(shop_name, str):
+            raise ValueError("shop_name must be a string")
+        if not isinstance(report_period, str):
+            raise ValueError("report_period must be a string")
+        if rev_rec_payload is not None and not isinstance(rev_rec_payload, dict):
+            raise ValueError("rev_rec_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported rev-rec format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.rev_rec import (
+                format_rev_rec_markdown,
+            )
+            from omni_one.packs.rev_rec import (
+                run_rev_rec_waterfall as _run_rev_rec_waterfall,
+            )
+
+            if rev_rec_payload is not None:
+                res = _run_rev_rec_waterfall(
+                    rev_rec_payload,
+                    demo=False,
+                    shop_name=shop_name,
+                    report_period=report_period,
+                )
+            elif demo:
+                res = _run_rev_rec_waterfall(
+                    None,
+                    demo=True,
+                    shop_name=shop_name,
+                    report_period=report_period,
+                )
+            else:
+                raise ValueError("Provide rev_rec_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_rev_rec_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_rev_rec_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if rev_rec_payload is None else False,
+            "seed": seed,
+            "shop_name": shop_name,
+            "report_period": report_period,
+            "format": fmt,
+        }
+        if rev_rec_payload is not None:
+            payload["rev_rec_payload"] = rev_rec_payload
+        return self._post("/api/v1/seller/rev-rec", payload)
+
 
 def _fmt_money_usd(amount: Any, *, signed: bool = False) -> str:
     val = float(amount or 0.0)
@@ -2474,6 +2638,30 @@ def _fmt_money_usd(amount: Any, *, signed: bool = False) -> str:
         return f"{prefix}${abs(val):,.2f}"
     prefix = "-" if val < 0 else ""
     return f"{prefix}${abs(val):,.2f}"
+
+
+def _fmt_ratio_opt(value: Any, *, signed: bool = False) -> str:
+    if value is None or isinstance(value, bool):
+        return "N/A"
+    try:
+        val = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    if not math.isfinite(val):
+        return "N/A"
+    return f"{val:+.2f}x" if signed else f"{val:.2f}x"
+
+
+def _fmt_pct_opt(value: Any) -> str:
+    if value is None or isinstance(value, bool):
+        return "N/A"
+    try:
+        val = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    if not math.isfinite(val):
+        return "N/A"
+    return f"{val:.2f}%"
 
 
 def _dict_or_empty(value: Any) -> dict[str, Any]:
@@ -2653,8 +2841,201 @@ def _render_intercompany_terminal(result: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _render_debt_covenants_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for a `debt-1.0` result."""
+    shop = str(result.get("shop_name") or "our shop")
+    period = str(result.get("period") or "2026-Q4")
+    status = str(result.get("status") or "COMPLIANT")
+    schema = str(result.get("schema_version") or "debt-1.0")
+    merkle = str(result.get("debt_merkle_root") or "")
+    raw_shock = result.get("sofr_shock_bps", 0)
+    shock_bps = int(raw_shock) if isinstance(raw_shock, int) and not isinstance(raw_shock, bool) else 0
+    shock_str = f"{'+' if shock_bps >= 0 else '-'}{abs(shock_bps)} bps"
+
+    ps = _dict_or_empty(result.get("portfolio_summary"))
+    facilities = [f for f in (result.get("facilities") or []) if isinstance(f, dict)]
+    covenants = [c for c in (result.get("covenant_results") or []) if isinstance(c, dict)]
+    shocks = [s for s in (result.get("rate_shock_scenarios") or []) if isinstance(s, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    def _b(flag: Any) -> str:
+        return "VERIFIED" if bool(flag) else "FAILED"
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE DEBT SCHEDULE, CREDIT FACILITIES & BANK COVENANTS — {shop} ({period})",
+        "==============================================================================",
+        (
+            f"Status: {status} | SOFR Shock: {shock_str} | Facilities: {len(facilities)} | "
+            f"Schema: {schema}"
+        ),
+        (
+            f"3-Way 0c Proofs: Amort={_b(result.get('amortization_conservation_verified'))} | "
+            f"DebtService={_b(result.get('debt_service_conservation_verified'))} | "
+            f"CPA Journal={_b(result.get('journal_balanced'))} "
+            f"(DR {_fmt_money_usd(result.get('total_debits_usd'))} == CR {_fmt_money_usd(result.get('total_credits_usd'))})"
+        ),
+        (
+            f"Portfolio: Total Debt {_fmt_money_usd(ps.get('total_debt_usd'))} "
+            f"(Wtd APR {_fmt_pct_opt(ps.get('weighted_avg_rate_pct'))} | "
+            f"Floating {_fmt_money_usd(ps.get('floating_debt_usd'))} [{_fmt_pct_opt(ps.get('floating_debt_share_pct'))}])"
+        ),
+        (
+            f"NTM Debt Service: {_fmt_money_usd(ps.get('annual_debt_service_usd'))} "
+            f"(Principal {_fmt_money_usd(ps.get('annual_principal_usd'))} + "
+            f"Interest {_fmt_money_usd(ps.get('annual_interest_usd'))} + "
+            f"Fees {_fmt_money_usd(ps.get('annual_fees_usd'))})"
+        ),
+        (
+            f"Coverage & Liquidity: DSCR {_fmt_ratio_opt(ps.get('dscr'))} | "
+            f"FCCR {_fmt_ratio_opt(ps.get('fccr'))} | "
+            f"Leverage {_fmt_ratio_opt(ps.get('leverage_ratio'))} | "
+            f"Current {_fmt_ratio_opt(ps.get('current_ratio'))} | "
+            f"Cash {_fmt_money_usd(ps.get('cash_usd'))} | "
+            f"Revolver Avail {_fmt_money_usd(ps.get('revolver_availability_usd'))}"
+        ),
+        (
+            f"EBITDA Cushion: {_fmt_money_usd(ps.get('ebitda_cushion_usd'), signed=True)} "
+            f"(LTM EBITDA {_fmt_money_usd(ps.get('ebitda_usd'))}, "
+            f"Binding={ps.get('binding_ebitda_covenant') or 'NONE'})"
+        ),
+        "",
+        f"Credit Facilities ({len(facilities)}):",
+    ]
+    for fac in facilities:
+        lines.append(
+            f"  - {fac.get('facility_id')} {fac.get('name')} [{fac.get('facility_type')}]: "
+            f"Principal {_fmt_money_usd(fac.get('opening_principal_usd'))} | "
+            f"Eff APR {_fmt_pct_opt(fac.get('effective_apr_pct'))} | "
+            f"NTM Debt Svc {_fmt_money_usd(fac.get('annual_debt_service_usd'))}"
+        )
+    lines.append("")
+    lines.append(f"Bank Covenants ({len(covenants)}):")
+    for cov in covenants:
+        unit = str(cov.get("unit") or "x")
+        if unit == "usd":
+            act_s = _fmt_money_usd(cov.get("actual")) if cov.get("actual") is not None else "N/A"
+            thr_s = _fmt_money_usd(cov.get("threshold"))
+            hd_s = (
+                _fmt_money_usd(cov.get("headroom"), signed=True)
+                if cov.get("headroom") is not None
+                else "N/A"
+            )
+        else:
+            act_s = _fmt_ratio_opt(cov.get("actual"))
+            thr_s = _fmt_ratio_opt(cov.get("threshold"))
+            hd_s = _fmt_ratio_opt(cov.get("headroom"), signed=True)
+        lines.append(
+            f"  - {cov.get('code')} ({cov.get('operator')} {thr_s}): "
+            f"Actual {act_s} | Headroom {hd_s} [{cov.get('status')}]"
+        )
+    if shocks:
+        lines.append("")
+        lines.append(f"SOFR Rate-Shock Stress Ladder ({len(shocks)} scenarios):")
+        for sc in shocks:
+            active_tag = " *" if bool(sc.get("is_active_scenario")) else ""
+            flip_tag = " [FLIPS TO BREACH]" if bool(sc.get("flips_to_breach")) else ""
+            lines.append(
+                f"  - {sc.get('label')}{active_tag} (SOFR {_fmt_pct_opt(sc.get('effective_sofr_pct'))}): "
+                f"Delta Int {_fmt_money_usd(sc.get('annual_interest_delta_usd'), signed=True)} | "
+                f"DSCR {_fmt_ratio_opt(sc.get('dscr'))} | FCCR {_fmt_ratio_opt(sc.get('fccr'))} | "
+                f"[{sc.get('status')}]{flip_tag}"
+            )
+    if alerts:
+        lines.append("")
+        lines.append(f"Credit & Covenant Alerts ({len(alerts)}):")
+        for a in alerts:
+            lines.append(f"  - [{a.get('severity')}] {a.get('code')}: {a.get('title')}")
+    lines.append("")
+    lines.append(f"Debt Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
+def _render_rev_rec_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for a `revrec-1.0` result."""
+    shop = str(result.get("shop_name") or "our shop")
+    report_period = str(result.get("report_period") or "2026-12")
+    status = str(result.get("status") or "AUDIT_READY")
+    schema = str(result.get("schema_version") or "revrec-1.0")
+    merkle = str(result.get("revrec_merkle_root") or "")
+
+    ps = _dict_or_empty(result.get("period_summary"))
+    contracts = [c for c in (result.get("contracts") or []) if isinstance(c, dict)]
+    journal = [j for j in (result.get("journal_entries") or []) if isinstance(j, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    h_start = str(ps.get("horizon_start") or result.get("horizon_start") or report_period)
+    h_end = str(ps.get("horizon_end") or result.get("horizon_end") or report_period)
+    h_months = int(ps.get("horizon_months") or result.get("horizon_months") or 0)
+
+    def _b(flag: Any) -> str:
+        return "VERIFIED" if bool(flag) else "FAILED"
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE ASC 606 DEFERRED REVENUE WATERFALL — {shop} ({report_period})",
+        "==============================================================================",
+        (
+            f"Status: {status} | Period: {report_period} | Horizon: {h_start} -> {h_end} ({h_months} mo) | "
+            f"Contracts: {len(contracts)} | Schema: {schema}"
+        ),
+        (
+            f"Rollforward ({report_period}): Beg {_fmt_money_usd(ps.get('beginning_deferred_usd'))} + "
+            f"Billings {_fmt_money_usd(ps.get('period_billings_usd'))} - "
+            f"CM {_fmt_money_usd(ps.get('period_credit_memos_usd'))} - "
+            f"Recognized {_fmt_money_usd(ps.get('period_recognized_usd'))} "
+            f"(Breakage {_fmt_money_usd(ps.get('period_breakage_recognized_usd'))}) = "
+            f"Ending {_fmt_money_usd(ps.get('ending_deferred_usd'))}"
+        ),
+        (
+            f"Balance Sheet Split: Short-Term (<=12m) {_fmt_money_usd(ps.get('short_term_deferred_usd'))} "
+            f"({_fmt_pct_opt(ps.get('short_term_deferred_pct'))}) + "
+            f"Long-Term (>12m) {_fmt_money_usd(ps.get('long_term_deferred_usd'))} "
+            f"({_fmt_pct_opt(ps.get('long_term_deferred_pct'))}) == "
+            f"{_fmt_money_usd(ps.get('ending_deferred_usd'))}"
+        ),
+        (
+            f"Portfolio Metrics: Net TCV {_fmt_money_usd(ps.get('total_contract_value_usd'))} | "
+            f"Cum Rec {_fmt_money_usd(ps.get('cumulative_recognized_usd'))} | "
+            f"RPO Backlog {_fmt_money_usd(ps.get('remaining_backlog_usd'))} | "
+            f"Book-to-Bill {_fmt_ratio_opt(ps.get('book_to_bill_ratio'))}"
+        ),
+        (
+            f"5-Way 0c Proofs: SSP={_b(result.get('ssp_conservation_verified'))} | "
+            f"Recog={_b(result.get('recognition_conservation_verified'))} | "
+            f"Rollfwd={_b(result.get('rollforward_conservation_verified'))} | "
+            f"ST/LT={_b(result.get('liability_split_verified'))} | "
+            f"Journal={_b(result.get('journal_balanced'))} "
+            f"({len(journal)} entries, DR {_fmt_money_usd(result.get('total_debits_usd'))} == CR {_fmt_money_usd(result.get('total_credits_usd'))})"
+        ),
+        "",
+        f"Contracts ({len(contracts)}):",
+    ]
+    for c in contracts:
+        lines.append(
+            f"  - {c.get('contract_id')} ({c.get('customer_name')}, billed {c.get('billing_period')}): "
+            f"Net {_fmt_money_usd(c.get('net_transaction_price_usd'))} | "
+            f"Period Rec {_fmt_money_usd(c.get('period_recognized_usd'))} | "
+            f"End Def {_fmt_money_usd(c.get('ending_deferred_usd'))} "
+            f"(ST {_fmt_money_usd(c.get('short_term_deferred_usd'))} / LT {_fmt_money_usd(c.get('long_term_deferred_usd'))})"
+        )
+    if alerts:
+        lines.append("")
+        lines.append(f"CPA Audit Alerts ({len(alerts)}):")
+        for a in alerts:
+            scope = a.get("contract_id") or "PORTFOLIO"
+            lines.append(
+                f"  - [{str(a.get('severity') or '').upper()}] {a.get('code')} ({scope}): {a.get('message')}"
+            )
+    lines.append("")
+    lines.append(f"RevRec Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
 __all__ = [
     "OpsSidecarsMixin",
     "_render_cap_table_terminal",
+    "_render_debt_covenants_terminal",
     "_render_intercompany_terminal",
+    "_render_rev_rec_terminal",
 ]
