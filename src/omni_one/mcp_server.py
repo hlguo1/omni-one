@@ -1,20 +1,22 @@
 """
-Omni-One MCP server v2.3 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v2.4 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, Self-Verifying CPA & SBA-Lender Audit Packets, Multi-Currency
-FX Normalization, VCP Selective-Disclosure Proofs, Tax & Cash Reserve Vault,
-Double-Entry General Ledger & CPA Exports, Cryptographic Close Diff, Morning
-Brief HTML Digest, Action Checklist, What-If Simulator, Longitudinal Memory, and
-all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
+Exposes Seller OS, Margin Sentinel Longitudinal Drift Early Warning, Webhook &
+Digest Notification Payloads (Slack/Discord/Teams/Email), Self-Verifying CPA &
+SBA-Lender Audit Packets, Multi-Currency FX Normalization, VCP
+Selective-Disclosure Proofs, Tax & Cash Reserve Vault, Double-Entry General
+Ledger & CPA Exports, Cryptographic Close Diff, Morning Brief HTML Digest,
+Action Checklist, What-If Simulator, Longitudinal Memory, and all 12 Closes to
+Claude Desktop / Claude Code / Cursor / Windsurf.
 
 Protocol support (stdio, zero extra dependencies):
   1. Standard MCP JSON-RPC 2.0 (protocolVersion 2024-11-05 default; 2025-03-26 negotiated):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (28 tools, full JSON Schema per tool)
+       - tools/list               (30 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (6 concrete omni:// resources)
+       - resources/list           (7 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -77,8 +79,10 @@ from omni_one.mcp.tools import (
     tool_diff_closes,
     tool_forecast_close,
     tool_fx_normalize,
+    tool_margin_sentinel,
     tool_micro_close,
     tool_morning_digest,
+    tool_notify_payload,
     tool_ops_close,
     tool_pipeline_analyze,
     tool_pipeline_close,
@@ -140,8 +144,10 @@ __all__ = [
     "tool_diff_closes",
     "tool_forecast_close",
     "tool_fx_normalize",
+    "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",
+    "tool_notify_payload",
     "tool_ops_close",
     "tool_pipeline_analyze",
     "tool_pipeline_close",

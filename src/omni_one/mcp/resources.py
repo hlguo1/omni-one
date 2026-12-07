@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v2.3 (6 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v2.4 (7 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -42,6 +42,12 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/audit-manifest",
         "name": "Audit Packet Manifest",
         "description": "Deterministic CPA & SBA-lender Audit Packet manifest with RFC-6962 packet_merkle_root, per-file SHA-256 digests, VCP anchors, and balanced double-entry ledger summary.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/sentinel",
+        "name": "Margin Sentinel Early Warning",
+        "description": "Longitudinal MAD/IQR/OLS margin-drift early-warning analysis with 30-day dollar drag estimates and VCP chain audit.",
         "mimeType": "application/json",
     },
     {
@@ -221,6 +227,26 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(audit_payload, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/sentinel":
+        from omni_one.packs.margin_sentinel import (
+            analyze_margin_sentinel,
+            make_demo_sentinel_series,
+        )
+
+        report = analyze_margin_sentinel(
+            make_demo_sentinel_series(seed=42, days=14, inject_drift=True),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(report, indent=2, default=str),
                 }
             ]
         }

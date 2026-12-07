@@ -734,8 +734,8 @@ def test_openapi_tags_ops(openapi_tags):
 def test_openapi_tags_mcp6(openapi_tags):
     """openapi-tags: mcp tools & resources count matches wired registry."""
     d = openapi_tags
-    assert d["mcp"]["tools"] == 28, f"{d}"
-    assert d["mcp"]["resources"] == 8, f"{d}"
+    assert d["mcp"]["tools"] == 30, f"{d}"
+    assert d["mcp"]["resources"] == 9, f"{d}"
     assert isinstance(d["tags"], list) and len(d["tags"]) >= 8
 
 def test_openapi_tags_mcp_server(openapi_tags):

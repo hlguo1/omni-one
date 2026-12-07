@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "1.1.0";
+export const SDK_VERSION = "2.4.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,6 +385,611 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
+// v2.0–v2.4 Sidecar Response Interfaces
+// (All citation / evidence fields pass through verbatim — never stripped.)
+// ---------------------------------------------------------------------------
+
+/** Single cryptographic check result inside a VCP verification receipt. */
+export interface VerifyCheckItem {
+  name: string;
+  ok: boolean;
+  detail?: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * VCP v1 verification result (POST /api/v1/seller/verify).
+ */
+export interface VerifyCloseResult {
+  verified: boolean;
+  vcp_version: string;
+  checks: VerifyCheckItem[];
+  tampered: string[];
+  close_digest: string;
+  evidence_root: string;
+  inputs_root?: string;
+  chain_hash?: string;
+  summary: string;
+  [extra: string]: unknown;
+}
+
+/** Baseline or projected P&L snapshot inside a counterfactual simulation. */
+export interface SimulateProfitSnapshot {
+  gmv: number;
+  fees: number;
+  shipping: number;
+  cogs: number;
+  true_profit: number;
+  margin_pct: number;
+  money_at_risk_usd?: number;
+  volume_factor?: number;
+  [extra: string]: unknown;
+}
+
+/** Delta breakdown inside a counterfactual simulation. */
+export interface SimulateProfitDeltas {
+  profit_delta_usd: number;
+  annualized_profit_delta_usd?: number;
+  margin_delta_pts?: number;
+  fee_savings_usd?: number;
+  cogs_savings_usd?: number;
+  shipping_savings_usd?: number;
+  rescued_risk_usd?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Counterfactual What-If profit simulator result (POST /api/v1/seller/simulate).
+ */
+export interface SimulateProfitResult {
+  inputs: Record<string, unknown>;
+  baseline: SimulateProfitSnapshot;
+  projected: SimulateProfitSnapshot;
+  deltas: SimulateProfitDeltas;
+  reorder_plan?: Record<string, unknown>;
+  deterministic?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Hash-chain integrity summary inside longitudinal close history. */
+export interface CloseHistoryChain {
+  verified: boolean;
+  length: number;
+  head?: string | null;
+  broken_seqs?: number[];
+  [extra: string]: unknown;
+}
+
+/** Zero-risk streak counters inside longitudinal close history. */
+export interface CloseHistoryStreak {
+  zero_risk_current: number;
+  zero_risk_best: number;
+  [extra: string]: unknown;
+}
+
+/** Margin trend summary inside longitudinal close history. */
+export interface CloseHistoryMarginTrend {
+  direction: string;
+  change_pts?: number;
+  latest_margin_pct?: number | null;
+  [extra: string]: unknown;
+}
+
+/**
+ * Longitudinal close memory result (GET /api/v1/seller/history).
+ */
+export interface CloseHistoryResult {
+  shop: string;
+  total_closes: number;
+  chain: CloseHistoryChain;
+  streak: CloseHistoryStreak;
+  margin_trend: CloseHistoryMarginTrend;
+  series: Array<Record<string, unknown>>;
+  cost_catalog?: Record<string, unknown>;
+  velocity_stats?: Record<string, unknown>;
+  backend?: string;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Tax & Cash Reserve Vault result (POST /api/v1/seller/tax-reserve).
+ */
+export interface TaxCashReserveResult {
+  shop: string;
+  date: string;
+  inputs?: Record<string, unknown>;
+  gmv_usd: number;
+  true_profit_usd: number;
+  sales_tax_escrow_usd: number;
+  income_tax_reserve_usd: number;
+  total_tax_reserve_usd: number;
+  quarterly_tax_projection_usd?: number;
+  next_irs_due_date?: string;
+  days_until_quarterly_due?: number;
+  urgent_reorder_reserve_usd?: number;
+  dispute_buffer_usd?: number;
+  money_at_risk_usd?: number;
+  unmatched_exposure_usd?: number;
+  upcoming_bills_usd?: number;
+  safe_to_spend_from_period_usd: number;
+  safe_after_risk_usd?: number;
+  owner_draw_from_cash_usd?: number | null;
+  cash_shortfall_usd?: number;
+  status: string;
+  daily_transfer_note?: string;
+  /** Verbatim [file:line] / [close:...] citations — never stripped. */
+  citations?: string[];
+  disclaimer?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Claim leaf disclosed by a VCP selective-disclosure proof. */
+export interface DisclosureClaim {
+  claim_id: string;
+  kind?: string;
+  metric?: string;
+  value?: unknown;
+  /** Verbatim citation string — never stripped. */
+  citation?: string;
+  source_file?: string;
+  line?: number | null;
+  [extra: string]: unknown;
+}
+
+/** One RFC-6962 Merkle sibling step in an inclusion proof. */
+export interface MerklePathStep {
+  side: string;
+  hash: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * VCP selective-disclosure proof package (POST /api/v1/seller/prove).
+ * Also covers `list_claims: true` responses via optional `claim_count` / `claims`.
+ */
+export interface SelectiveDisclosureResult {
+  vcp_version?: string;
+  claim?: DisclosureClaim;
+  leaf_index?: number;
+  leaf_hash?: string;
+  merkle_path?: MerklePathStep[];
+  evidence_root: string;
+  close_digest?: string;
+  shop: string;
+  date: string;
+  recipient?: string;
+  issued_at?: string;
+  verified?: boolean;
+  total_claims_in_close?: number;
+  redacted_fields?: string[];
+  claim_count?: number;
+  claims?: Array<Record<string, unknown>>;
+  [extra: string]: unknown;
+}
+
+/** Single balanced double-entry journal line. */
+export interface LedgerEntry {
+  account_code: string;
+  account_name: string;
+  account_type: string;
+  debit_usd: number;
+  credit_usd: number;
+  debit_cents?: number;
+  credit_cents?: number;
+  memo?: string;
+  /** Verbatim citation string — never stripped. */
+  citation?: string;
+  entry_group?: string;
+  [extra: string]: unknown;
+}
+
+/** VCP cryptographic anchor shared by ledger, FX, sentinel, and notify outputs. */
+export interface VcpAnchor {
+  evidence_root?: string;
+  close_digest?: string;
+  chain_hash?: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry general ledger journal (POST /api/v1/seller/ledger).
+ */
+export interface AccountingLedgerResult {
+  journal_id: string;
+  shop: string;
+  date: string;
+  currency: string;
+  balanced: boolean;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  total_debits_cents?: number;
+  total_credits_cents?: number;
+  entry_count: number;
+  tax_entries_included?: boolean;
+  entries: LedgerEntry[];
+  vcp_anchor?: VcpAnchor;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Exact variance bridge between two Daily Closes. */
+export interface ProfitBridge {
+  gmv_a_usd: number;
+  gmv_b_usd: number;
+  gmv_delta_usd: number;
+  fees_a_usd: number;
+  fees_b_usd: number;
+  fees_impact_usd: number;
+  shipping_a_usd: number;
+  shipping_b_usd: number;
+  shipping_impact_usd: number;
+  cogs_a_usd: number;
+  cogs_b_usd: number;
+  cogs_impact_usd: number;
+  true_profit_a_usd: number;
+  true_profit_b_usd: number;
+  true_profit_delta_usd: number;
+  [extra: string]: unknown;
+}
+
+/** SKU profit/GMV mover row inside a close diff. */
+export interface SkuMoverItem {
+  product: string;
+  sku_norm?: string;
+  gmv_a_usd?: number;
+  gmv_b_usd?: number;
+  gmv_delta_usd?: number;
+  profit_a_usd?: number;
+  profit_b_usd?: number;
+  profit_delta_usd?: number;
+  margin_a_pct?: number;
+  margin_b_pct?: number;
+  margin_delta_pct?: number;
+  units_a?: number;
+  units_b?: number;
+  units_delta?: number;
+  status?: string;
+  [extra: string]: unknown;
+}
+
+/** Operational deltas (reorders, reply queue, leaks) inside a close diff. */
+export interface CloseDiffOperations {
+  newly_urgent_reorders?: Array<Record<string, unknown>>;
+  resolved_reorders?: Array<Record<string, unknown>>;
+  urgent_reorders_a?: number;
+  urgent_reorders_b?: number;
+  reply_queue_a?: number;
+  reply_queue_b?: number;
+  reply_queue_delta?: number;
+  leaks_a?: number;
+  leaks_b?: number;
+  leaks_delta?: number;
+  [extra: string]: unknown;
+}
+
+/** VCP hash-chain audit between two closes. */
+export interface CloseDiffVcpChain {
+  chain_status: string;
+  chain_intact: boolean;
+  root_a?: string;
+  root_b?: string;
+  digest_a?: string;
+  digest_b?: string;
+  chain_hash_a?: string;
+  chain_prev_b?: string;
+  chain_hash_b?: string;
+  detail?: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Cryptographic Close Diff result (POST /api/v1/seller/diff).
+ */
+export interface CloseDiffResult {
+  label_a: string;
+  label_b: string;
+  shop_a?: string;
+  shop_b?: string;
+  date_a?: string;
+  date_b?: string;
+  headline: string;
+  profit_bridge: ProfitBridge;
+  sku_movers?: {
+    top_gainers?: SkuMoverItem[];
+    top_decliners?: SkuMoverItem[];
+    all?: SkuMoverItem[];
+    added_skus?: string[];
+    removed_skus?: string[];
+    [extra: string]: unknown;
+  };
+  operations?: CloseDiffOperations;
+  vcp_chain?: CloseDiffVcpChain;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Manifest file entry inside a CPA Audit Packet. */
+export interface AuditPacketFileEntry {
+  path: string;
+  bytes: number;
+  sha256: string;
+  [extra: string]: unknown;
+}
+
+/** Embedded VCP proof metadata inside a CPA Audit Packet. */
+export interface AuditPacketVcp {
+  vcp_version?: string;
+  close_digest?: string;
+  evidence_root?: string;
+  inputs_root?: string;
+  chain_prev?: string;
+  chain_hash?: string;
+  [extra: string]: unknown;
+}
+
+/** Ledger balance summary inside a CPA Audit Packet. */
+export interface AuditPacketLedgerSummary {
+  balanced: boolean;
+  total_debits_cents?: number;
+  total_credits_cents?: number;
+  total_debits_usd?: number;
+  total_credits_usd?: number;
+  entry_count?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Self-Verifying CPA Audit Packet JSON metadata (POST /api/v1/seller/audit-packet, format="json").
+ */
+export interface AuditPacketResult {
+  packet_version: string;
+  shop: string;
+  date: string;
+  packet_merkle_root: string;
+  vcp: AuditPacketVcp;
+  disclosure_claim_id?: string;
+  ledger_summary: AuditPacketLedgerSummary;
+  file_count: number;
+  total_bytes: number;
+  files: AuditPacketFileEntry[];
+  manifest?: Record<string, unknown>;
+  manifest_sha256?: string;
+  out_dir?: string | null;
+  zip_path?: string | null;
+  zip_sha256?: string | null;
+  zip_size_bytes?: number | null;
+  zip_b64?: string | null;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Binary CPA Audit Packet .zip response (POST /api/v1/seller/audit-packet, format="zip").
+ */
+export interface AuditPacketZipResult {
+  /** Deterministic .zip archive bytes (starts with PK\x03\x04). */
+  bytes: Uint8Array;
+  /** Packet Merkle root from `X-Packet-Merkle-Root` response header. */
+  merkleRoot: string | null;
+  /** Archive SHA-256 hex digest from `X-Packet-Zip-Sha256` or `X-Zip-Sha256` header. */
+  zipSha256: string | null;
+}
+
+/** Normalized KPIs in target base currency (exact minor-unit math). */
+export interface FxNormalizedKpis {
+  currency: string;
+  decimals: number;
+  symbol?: string;
+  gmv: number;
+  fees: number;
+  shipping: number;
+  net: number;
+  cogs: number;
+  true_profit: number;
+  margin_pct: number;
+  margin_bps?: number;
+  orders?: number;
+  aov?: number;
+  money_at_risk?: number;
+  minor_units?: Record<string, number>;
+  [extra: string]: unknown;
+}
+
+/** Single FX-normalized SKU P&L row (citations preserved verbatim). */
+export interface FxSkuPnlRow {
+  product: string;
+  sku_norm?: string;
+  units_sold?: number;
+  currency: string;
+  gmv: number;
+  fees: number;
+  shipping: number;
+  cogs: number;
+  true_profit: number;
+  margin_pct: number;
+  margin_bps?: number;
+  quadrant?: string;
+  /** Verbatim [file:line] source citation — never stripped. */
+  source_citation?: string;
+  /** Verbatim FX rate citations — never stripped. */
+  citations?: string[];
+  identity_verified?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Single shock scenario in the FX sensitivity matrix. */
+export interface FxSensitivityRow {
+  shock_pct: number;
+  label: string;
+  gmv?: number;
+  fees?: number;
+  shipping?: number;
+  cogs?: number;
+  true_profit: number;
+  profit_delta?: number;
+  margin_pct?: number;
+  margin_bps?: number;
+  margin_delta_bps?: number;
+  [extra: string]: unknown;
+}
+
+/** Per-currency FX exposure breakdown. */
+export interface FxCurrencyExposure {
+  currency: string;
+  is_base_currency: boolean;
+  components?: string[];
+  rate_to_base?: number;
+  rate_to_base_str?: string;
+  /** Verbatim FX rate citation — never stripped. */
+  citation?: string;
+  revenue_original?: number;
+  cost_original?: number;
+  net_original?: number;
+  revenue_base?: number;
+  cost_base?: number;
+  net_base?: number;
+  [extra: string]: unknown;
+}
+
+/** Cross-border FX exposure summary. */
+export interface FxExposureSummary {
+  has_fx_exposure: boolean;
+  non_base_currencies: string[];
+  foreign_revenue_share_pct?: number;
+  foreign_cost_share_pct?: number;
+  by_currency?: FxCurrencyExposure[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-Currency FX Normalization result (POST /api/v1/seller/fx).
+ */
+export interface FxNormalizeResult {
+  schema_version?: string;
+  shop: string;
+  date: string;
+  headline: string;
+  base_currency: string;
+  base_symbol?: string;
+  base_decimals?: number;
+  source_currency: string;
+  component_currencies?: Record<string, string>;
+  mode?: string;
+  rates_source?: string;
+  snapshot_date?: string;
+  rates_used?: Record<string, unknown>;
+  normalized_kpis: FxNormalizedKpis;
+  components?: Record<string, unknown>;
+  sku_pnl?: FxSkuPnlRow[];
+  exposure?: FxExposureSummary;
+  sensitivity_matrix?: FxSensitivityRow[];
+  /** Verbatim FX citations — never stripped. */
+  citations?: string[];
+  identity_verified: boolean;
+  identity_residual_minor?: number;
+  vcp_anchor?: VcpAnchor;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Single margin/drift/risk anomaly alert emitted by Margin Sentinel (MAD/IQR). */
+export interface MarginSentinelAlert {
+  code: string;
+  severity: string;
+  metric?: string;
+  baseline?: number;
+  latest?: number;
+  delta?: number;
+  modified_z?: number;
+  estimated_30d_impact_usd?: number;
+  title?: string;
+  message?: string;
+  action?: string;
+  /** Verbatim [file:line] / [sentinel:...] citation — never stripped. */
+  citation?: string;
+  /** Verbatim [file:line] evidence list — never stripped. */
+  evidence?: string[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Margin Sentinel anomaly & VCP chain guardrail result (POST /api/v1/seller/sentinel).
+ */
+export interface MarginSentinelResult {
+  schema_version?: string;
+  shop?: string;
+  observations?: number;
+  sufficient_history?: boolean;
+  status: string;
+  severity_score?: number;
+  total_estimated_30d_impact_usd?: number;
+  vcp_chain?: {
+    checked?: boolean;
+    links_checked?: number;
+    chain_intact?: boolean;
+    broken_indices?: number[];
+    [extra: string]: unknown;
+  };
+  metrics?: Record<string, unknown>;
+  alerts: MarginSentinelAlert[];
+  summary?: string | Record<string, unknown>;
+  /** Verbatim [file:line] citations — never stripped. */
+  citations?: string[];
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Notification payload builder result (POST /api/v1/seller/notify).
+ * Formats deterministic, zero-dependency payloads for Slack (`blocks`/`text`),
+ * Discord (`embeds`/`content`), Microsoft Teams (`attachments`/`type`), and
+ * Email (`subject`/`preheader`/`text_body`/`html_body`).
+ */
+export interface NotifyPayloadResult {
+  channel: "slack" | "discord" | "teams" | "email" | string;
+  schema_version?: string;
+  /** Slack fallback text. */
+  text?: string;
+  /** Slack Block Kit blocks. */
+  blocks?: Array<Record<string, unknown>>;
+  /** Discord message content. */
+  content?: string;
+  /** Discord rich embeds. */
+  embeds?: Array<Record<string, unknown>>;
+  /** Microsoft Teams Adaptive Card wrapper type. */
+  type?: string;
+  /** Microsoft Teams Adaptive Card attachments. */
+  attachments?: Array<Record<string, unknown>>;
+  /** Email subject line. */
+  subject?: string;
+  /** Email preview preheader. */
+  preheader?: string;
+  /** Email plain-text body. */
+  text_body?: string;
+  /** Email HTML body. */
+  html_body?: string;
+  /** Verbatim [file:line] citations — never stripped. */
+  citations?: string[];
+  [extra: string]: unknown;
+}
+
+// ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
 
@@ -475,6 +1080,10 @@ export interface CloseOptions extends RequestOptions {
   folder?: string;
   seed?: number;
   shop?: string;
+  locale?: string;
+  cash_budget_usd?: number | null;
+  remember?: boolean;
+  include_full_proof?: boolean;
 }
 
 /**
@@ -484,6 +1093,188 @@ export interface AnalyzeOptions extends RequestOptions {
   records: Array<Record<string, unknown>>;
 }
 
+/**
+ * Options for verifyClose (POST /api/v1/seller/verify).
+ */
+export interface VerifyCloseOptions extends RequestOptions {
+  close?: CloseBundle | Record<string, unknown>;
+  proof?: Record<string, unknown>;
+  close_dir?: string;
+  folder?: string;
+  expected_prev_chain?: string | null;
+  recompute?: boolean;
+}
+
+/**
+ * Options for simulateProfit (POST /api/v1/seller/simulate).
+ */
+export interface SimulateProfitOptions extends RequestOptions {
+  demo?: boolean;
+  folder?: string;
+  seed?: number;
+  shop?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  price_change_pct?: number;
+  cogs_reduction_pct?: number;
+  channel_shift_to_direct_pct?: number;
+  shipping_recovery_pct?: number;
+  reply_rescue_rate?: number;
+  elasticity?: number;
+  cash_budget_usd?: number | null;
+}
+
+/**
+ * Options for closeHistory (GET /api/v1/seller/history).
+ */
+export interface CloseHistoryOptions extends RequestOptions {
+  shop?: string;
+  limit?: number;
+}
+
+/**
+ * Options for taxCashReserve (POST /api/v1/seller/tax-reserve).
+ */
+export interface TaxCashReserveOptions extends RequestOptions {
+  demo?: boolean;
+  folder?: string;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  sales_tax_rate_pct?: number;
+  income_tax_rate_pct?: number;
+  cash_on_hand_usd?: number | null;
+  upcoming_bills_usd?: number;
+  period_days?: number;
+}
+
+/**
+ * Options for proveClaim (POST /api/v1/seller/prove).
+ */
+export interface ProveClaimOptions extends RequestOptions {
+  claim_id?: string;
+  recipient?: string;
+  shop?: string;
+  locale?: string;
+  demo?: boolean;
+  seed?: number;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  proof?: Record<string, unknown>;
+  format?: "json" | "html";
+  list_claims?: boolean;
+}
+
+/**
+ * Options for accountingLedger (POST /api/v1/seller/ledger).
+ */
+export interface AccountingLedgerOptions extends RequestOptions {
+  demo?: boolean;
+  close?: CloseBundle | Record<string, unknown>;
+  close_path?: string;
+  close_dir?: string;
+  folder?: string;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  include_tax_entries?: boolean;
+  sales_tax_rate_pct?: number;
+  income_tax_rate_pct?: number;
+  currency?: string;
+  format?: "json" | "qbo" | "xero" | "beancount";
+}
+
+/**
+ * Options for diffCloses (POST /api/v1/seller/diff).
+ */
+export interface DiffClosesOptions extends RequestOptions {
+  demo?: boolean;
+  close_a?: CloseBundle | Record<string, unknown>;
+  close_b?: CloseBundle | Record<string, unknown>;
+  path_a?: string;
+  path_b?: string;
+  label_a?: string;
+  label_b?: string;
+  format?: "json" | "markdown" | "terminal";
+}
+
+/**
+ * Options for auditPacket / auditPacketZip (POST /api/v1/seller/audit-packet).
+ */
+export interface AuditPacketOptions extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  proof?: Record<string, unknown>;
+  disclosure_claim_id?: string;
+  claim_id?: string;
+  income_tax_rate_pct?: number;
+  include_zip_b64?: boolean;
+  format?: "json" | "zip";
+}
+
+/**
+ * Options for fxNormalize (POST /api/v1/seller/fx).
+ */
+export interface FxNormalizeOptions extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  base_currency?: string;
+  source_currency?: string;
+  component_currencies?: Record<string, string>;
+  rates?: Record<string, number | string>;
+}
+
+/**
+ * Options for marginSentinel (POST /api/v1/seller/sentinel).
+ */
+export interface MarginSentinelOptions extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  series?: Array<Record<string, unknown>>;
+  history?: Array<Record<string, unknown>>;
+  min_history?: number;
+  days?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Options for notifyPayload (POST /api/v1/seller/notify).
+ */
+export interface NotifyPayloadOptions extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  locale?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  proof?: Record<string, unknown>;
+  tax_reserve?: TaxCashReserveResult | Record<string, unknown>;
+  sentinel?: MarginSentinelResult | Record<string, unknown>;
+  channel?: "slack" | "discord" | "teams" | "email" | string;
+  include_tax_reserve?: boolean;
+  include_sentinel?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -491,6 +1282,40 @@ export interface AnalyzeOptions extends RequestOptions {
 /** Sleep helper (backoff). Overridable via backoffMs=0 in tests. */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Separate per-call transport overrides (`timeoutMs`, `apiKey`, `signal`)
+ * from JSON body fields so transport keys never leak into REST payloads.
+ */
+function splitRequestOptions<T extends RequestOptions>(
+  options?: T,
+): { req: RequestOptions; payload: Record<string, unknown> } {
+  if (!options) {
+    return { req: {}, payload: {} };
+  }
+  const { timeoutMs, apiKey, signal, ...rest } = options;
+  const req: RequestOptions = {};
+  if (timeoutMs !== undefined) req.timeoutMs = timeoutMs;
+  if (apiKey !== undefined) req.apiKey = apiKey;
+  if (signal !== undefined) req.signal = signal;
+  return { req, payload: rest as Record<string, unknown> };
+}
+
+/** Case-insensitive header lookup supporting both Fetch Headers and plain objects. */
+function getHeader(
+  headers: Headers | Record<string, string> | undefined,
+  name: string,
+): string | null {
+  if (!headers) return null;
+  if (typeof (headers as Headers).get === "function") {
+    return (headers as Headers).get(name);
+  }
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers as Record<string, string>)) {
+    if (k.toLowerCase() === target) return v;
+  }
+  return null;
 }
 
 /**
@@ -752,9 +1577,13 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient):
- *  briefingDemo, briefingFolder, scenariosRun, operations, close,
- *  analyze, health, exportCSV, closeCSV.
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.4):
+ *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
+ *        analyze, health, exportCSV, closeCSV.
+ *  v2.0–v2.4 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
+ *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
+ *        notifyPayload.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -812,15 +1641,15 @@ export class OmniOneClient {
   // -- internals ------------------------------------------------------------
 
   /**
-   * Core request with retry + timeout + X-API-Key.
-   * Retries 429/5xx (and network errors) up to maxAttempts with backoff.
+   * Core raw fetch transport with retry + timeout + X-API-Key.
+   * Retries 429/5xx/408 (and network/timeout errors) up to maxAttempts with backoff.
    */
-  private async request<T>(
+  private async requestRaw(
     method: "GET" | "POST",
     path: string,
     body?: unknown,
     opts: RequestOptions = {},
-  ): Promise<T> {
+  ): Promise<Response> {
     if (!this.baseUrl) {
       throw new OmniOneError(
         "no baseUrl configured — TS client needs an HTTP server (try OmniOneClient.local() " +
@@ -853,10 +1682,7 @@ export class OmniOneClient {
         if (opts.signal) opts.signal.removeEventListener("abort", onExternalAbort);
 
         if (res.ok) {
-          const text = await res.text();
-          if (!text) return {} as T;
-          // Verbatim parse — citations preserved (file:line untouched).
-          return parseJsonPreservingCitations<T>(text);
+          return res;
         }
 
         // Retryable statuses: 429 / 5xx (and 408).
@@ -918,6 +1744,22 @@ export class OmniOneClient {
     throw lastError instanceof Error
       ? lastError
       : new OmniOneError(`request failed: ${path}`, { status: 0, path, attempts: this.maxAttempts });
+  }
+
+  /**
+   * Core JSON request with retry + timeout + X-API-Key + verbatim citations.
+   */
+  private async request<T>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+    opts: RequestOptions = {},
+  ): Promise<T> {
+    const res = await this.requestRaw(method, path, body, opts);
+    const text = await res.text();
+    if (!text) return {} as T;
+    // Verbatim parse — citations preserved (file:line untouched).
+    return parseJsonPreservingCitations<T>(text);
   }
 
   /** POST helper (JSON in, JSON out, citations preserved). */
@@ -982,12 +1824,23 @@ export class OmniOneClient {
    * reply_queue, po_draft) before returning.
    */
   async close(options: CloseOptions = {}): Promise<CloseBundle> {
-    const { demo = true, folder, seed = 42, shop = "our shop", ...req } = options;
-    const bundle = await this.post<CloseBundle>(
-      "/api/v1/seller/close",
-      { demo, folder, seed, shop },
-      req,
-    );
+    const {
+      demo = true,
+      folder,
+      seed = 42,
+      shop = "our shop",
+      locale,
+      cash_budget_usd,
+      remember,
+      include_full_proof,
+      ...req
+    } = options;
+    const body: Record<string, unknown> = { demo, folder, seed, shop };
+    if (locale !== undefined) body["locale"] = locale;
+    if (cash_budget_usd !== undefined) body["cash_budget_usd"] = cash_budget_usd;
+    if (remember !== undefined) body["remember"] = remember;
+    if (include_full_proof !== undefined) body["include_full_proof"] = include_full_proof;
+    const bundle = await this.post<CloseBundle>("/api/v1/seller/close", body, req);
     assertCloseShape(bundle);
     return bundle;
   }
@@ -1037,6 +1890,141 @@ export class OmniOneClient {
       poTxt: bundle.po_draft ?? "",
     };
   }
+
+  // -- v2.0–v2.4 Sidecar Engines (Full FastAPI + Python SDK Parity) ---------
+
+  /**
+   * Cryptographically verify a VCP v1 close + proof bundle.
+   * POST /api/v1/seller/verify.
+   */
+  async verifyClose(payload: VerifyCloseOptions = {}): Promise<VerifyCloseResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<VerifyCloseResult>(ENDPOINTS.sellerVerify, body, req);
+  }
+
+  /**
+   * Counterfactual What-If profit & working-capital reorder simulator.
+   * POST /api/v1/seller/simulate.
+   */
+  async simulateProfit(payload: SimulateProfitOptions = {}): Promise<SimulateProfitResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<SimulateProfitResult>(ENDPOINTS.sellerSimulate, body, req);
+  }
+
+  /**
+   * Longitudinal close history, margin trend, zero-risk streak & supplier cost catalog.
+   * GET /api/v1/seller/history?shop=...&limit=...
+   */
+  async closeHistory(opts: CloseHistoryOptions = {}): Promise<CloseHistoryResult> {
+    const { req, payload } = splitRequestOptions(opts);
+    const params = new URLSearchParams();
+    if (payload["shop"] !== undefined) params.set("shop", String(payload["shop"]));
+    if (payload["limit"] !== undefined) params.set("limit", String(payload["limit"]));
+    const qs = params.toString();
+    const path = qs ? `${ENDPOINTS.sellerHistory}?${qs}` : ENDPOINTS.sellerHistory;
+    return this.get<CloseHistoryResult>(path, req);
+  }
+
+  /**
+   * Deterministic sales/income tax escrow, restock reserve & Safe-to-Spend cash.
+   * POST /api/v1/seller/tax-reserve.
+   */
+  async taxCashReserve(payload: TaxCashReserveOptions = {}): Promise<TaxCashReserveResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<TaxCashReserveResult>(ENDPOINTS.sellerTaxReserve, body, req);
+  }
+
+  /**
+   * Issue a zero-PII VCP selective-disclosure Merkle inclusion proof (JSON).
+   * POST /api/v1/seller/prove.
+   */
+  async proveClaim(payload: ProveClaimOptions = {}): Promise<SelectiveDisclosureResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    if (body["format"] === undefined) body["format"] = "json";
+    return this.post<SelectiveDisclosureResult>(ENDPOINTS.sellerProve, body, req);
+  }
+
+  /**
+   * Build a penny-exact balanced double-entry general ledger journal (JSON).
+   * POST /api/v1/seller/ledger.
+   */
+  async accountingLedger(payload: AccountingLedgerOptions = {}): Promise<AccountingLedgerResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    if (body["format"] === undefined) body["format"] = "json";
+    return this.post<AccountingLedgerResult>(ENDPOINTS.sellerLedger, body, req);
+  }
+
+  /**
+   * Cryptographic Close Diff: profit variance bridge, SKU movers & VCP chain audit.
+   * POST /api/v1/seller/diff.
+   */
+  async diffCloses(payload: DiffClosesOptions = {}): Promise<CloseDiffResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    if (body["format"] === undefined) body["format"] = "json";
+    return this.post<CloseDiffResult>(ENDPOINTS.sellerDiff, body, req);
+  }
+
+  /**
+   * Build a self-verifying CPA & SBA-lender audit packet (JSON metadata response).
+   * POST /api/v1/seller/audit-packet { ..., format: "json" }.
+   */
+  async auditPacket(payload: AuditPacketOptions = {}): Promise<AuditPacketResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<AuditPacketResult>(
+      ENDPOINTS.sellerAuditPacket,
+      { ...body, format: "json" },
+      req,
+    );
+  }
+
+  /**
+   * Download a self-verifying CPA & SBA-lender audit packet as a deterministic `.zip` archive.
+   * POST /api/v1/seller/audit-packet { ..., format: "zip" }.
+   * Returns raw bytes plus `X-Packet-Merkle-Root` and `X-Packet-Zip-Sha256` headers.
+   */
+  async auditPacketZip(payload: AuditPacketOptions = {}): Promise<AuditPacketZipResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    const res = await this.requestRaw(
+      "POST",
+      ENDPOINTS.sellerAuditPacket,
+      { ...body, format: "zip" },
+      req,
+    );
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const headers = res.headers as Headers | Record<string, string> | undefined;
+    const merkleRoot = getHeader(headers, "X-Packet-Merkle-Root");
+    const zipSha256 =
+      getHeader(headers, "X-Packet-Zip-Sha256") ?? getHeader(headers, "X-Zip-Sha256");
+    return { bytes, merkleRoot, zipSha256 };
+  }
+
+  /**
+   * Multi-currency FX normalization with exact minor-unit math, exposure & sensitivity matrix.
+   * POST /api/v1/seller/fx.
+   */
+  async fxNormalize(payload: FxNormalizeOptions = {}): Promise<FxNormalizeResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<FxNormalizeResult>(ENDPOINTS.sellerFx, body, req);
+  }
+
+  /**
+   * Margin Sentinel anomaly detection & guardrail evaluation with verbatim citations.
+   * POST /api/v1/seller/sentinel.
+   */
+  async marginSentinel(payload: MarginSentinelOptions = {}): Promise<MarginSentinelResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<MarginSentinelResult>(ENDPOINTS.sellerSentinel, body, req);
+  }
+
+  /**
+   * Notification payload builder / dispatcher for Slack, Discord, email, or webhook channels.
+   * POST /api/v1/seller/notify.
+   */
+  async notifyPayload(payload: NotifyPayloadOptions = {}): Promise<NotifyPayloadResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<NotifyPayloadResult>(ENDPOINTS.sellerNotify, body, req);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1057,13 +2045,24 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP
- *  POST /api/v1/seller/briefing       { demo, folder?, seed }  -> BriefingBundle
- *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }  -> ScenariosResult
- *  POST /api/v1/seller/operations     { demo, seed }           -> OperationsResult
+ * ENDPOINT MAP (v2.4 parity)
+ *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
+ *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
+ *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
  *  POST /api/v1/seller/close          { demo, folder?, seed, shop } -> CloseBundle
- *  POST /api/v1/analyze               { records }              -> AnalyzeResult
- *  GET  /health                                                -> HealthResult
+ *  POST /api/v1/analyze               { records }                   -> AnalyzeResult
+ *  GET  /health                                                     -> HealthResult
+ *  POST /api/v1/seller/verify         { close, proof | close_dir }  -> VerifyCloseResult
+ *  POST /api/v1/seller/simulate       { demo, price_change_pct... } -> SimulateProfitResult
+ *  GET  /api/v1/seller/history        ?shop=...&limit=...           -> CloseHistoryResult
+ *  POST /api/v1/seller/tax-reserve    { demo, income_tax_rate_pct } -> TaxCashReserveResult
+ *  POST /api/v1/seller/prove          { claim_id, proof | demo }    -> SelectiveDisclosureResult
+ *  POST /api/v1/seller/ledger         { demo, currency, format }    -> AccountingLedgerResult
+ *  POST /api/v1/seller/diff           { demo | close_a, close_b }   -> CloseDiffResult
+ *  POST /api/v1/seller/audit-packet   { demo, format: json | zip }  -> AuditPacketResult | zip
+ *  POST /api/v1/seller/fx             { demo, base_currency }       -> FxNormalizeResult
+ *  POST /api/v1/seller/sentinel       { demo | close, thresholds }  -> MarginSentinelResult
+ *  POST /api/v1/seller/notify         { demo | close, channel }     -> NotifyPayloadResult
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -1079,6 +2078,17 @@ export const ENDPOINTS = {
   close: "/api/v1/seller/close",
   analyze: "/api/v1/analyze",
   health: "/health",
+  sellerVerify: "/api/v1/seller/verify",
+  sellerSimulate: "/api/v1/seller/simulate",
+  sellerHistory: "/api/v1/seller/history",
+  sellerTaxReserve: "/api/v1/seller/tax-reserve",
+  sellerProve: "/api/v1/seller/prove",
+  sellerLedger: "/api/v1/seller/ledger",
+  sellerDiff: "/api/v1/seller/diff",
+  sellerAuditPacket: "/api/v1/seller/audit-packet",
+  sellerFx: "/api/v1/seller/fx",
+  sellerSentinel: "/api/v1/seller/sentinel",
+  sellerNotify: "/api/v1/seller/notify",
 } as const;
 
 /** Endpoint path union type. */

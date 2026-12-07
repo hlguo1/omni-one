@@ -2,6 +2,28 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.4.0] - 2026-12-07
+
+### Added
+- **Margin Sentinel Longitudinal Drift & Early-Warning Engine** `src/omni_one/packs/margin_sentinel.py` + `docs/adr/0006-robust-mad-iqr-margin-sentinel.md`:
+  - Pure deterministic, stdlib-only statistical engine combining **Median + MAD Modified Z-Score** (`0.6745 * (x - median) / MAD`, 50% breakdown point immune to Black Friday / viral spikes, with deterministic MeanAD zero-MAD fallback), **Tukey IQR fences** (`1.5×` inner / `3.0×` outer), and **closed-form OLS linear trend slopes** over VCP hash-chained close history (`CloseMemory`).
+  - Ships **6 dollar-quantified detectors** (`margin_erosion`, `fee_rate_creep`, `shipping_ratio_spike`, `cogs_drift`, `gmv_velocity_drop`, `risk_exposure_surge`) with non-overlapping 30-day profit drag estimates (`$1,050.33/30d` across 3 `CRITICAL` alerts on the 14-close demo) and full VCP hash-chain integrity auditing (`13 links · CHAIN INTACT`).
+  - Wired end-to-end across CLI (`omni-one sentinel --demo`), REST API (`POST /api/v1/seller/sentinel`), MCP (`margin_sentinel` tool + `omni://shop/sentinel` resource), Python SDK (`OmniOneClient.margin_sentinel()`), and TypeScript SDK (`client.marginSentinel()`).
+- **Zero-Network Notification & Digest Formatters** `src/omni_one/packs/notify_formats.py`:
+  - Pure deterministic, stdlib-only payload builders for **Slack Block Kit**, **Discord Embeds**, **Microsoft Teams Adaptive Cards (v1.4)**, and **inline-CSS HTML/Text Email Digests** (`schema_version: "notify-1.0"`) — zero network I/O, strict platform block/character limits, full XSS (`html.escape(..., quote=True)`) and Slack `mrkdwn` (`&<>`) escaping, verbatim `[file:line]` citations, and VCP `close_digest` / `evidence_root` footers.
+  - Wired end-to-end across CLI (`omni-one notify --demo --channel slack|discord|teams|email`), REST API (`POST /api/v1/seller/notify`), MCP (`notify_payload` tool), Python SDK (`OmniOneClient.notify_payload()`), and TypeScript SDK (`client.notifyPayload()`).
+- **Modular MCP v2.4** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"2.4.0"` and expanded to **30 tools** (adding `margin_sentinel` and `notify_payload`), **9 resource URIs** (7 concrete resources — adding `omni://shop/sentinel` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v2.4 (`@omni-one/sdk-ts` v2.4.0)** `sdks/ts/`:
+  - Zero-dependency Fetch client (Node 18+ & browsers) achieving **100% v2.0–v2.4 sidecar parity** with **95 offline smoke checks passing** across `verifyClose`, `simulateProfit`, `closeHistory`, `taxCashReserve`, `proveClaim`, `accountingLedger`, `diffCloses`, `auditPacket`, `auditPacketZip`, `fxNormalize`, `marginSentinel`, and `notifyPayload`.
+- **Accountant Verifier PWA Offline Audit-Packet Folder Verifier** `web/accountant/`:
+  - 100% offline browser verifier for unzipped 13-file CPA/SBA Audit Packet folders validating RFC-6962 `packet_merkle_root`, per-file SHA-256 digests, RFC-8785 JCS `vcp.close_digest`, and double-entry ledger balance with bidirectional Python ↔ JS bit-for-bit parity (works on `file://` with WiFi off).
+- **Flagship Showcase Edition 2.4** `web/index.html`, `web/assets/docs-data.js`, `web/assets/showcase.js`:
+  - Upgraded to **10 interactive CLI Workbench tabs** (adding `09 · sentinel` & `10 · notify`), **12 Living Docs chapters** (adding `Doc 12 · Margin Sentinel & Zero-Network Digests` + `ADR-0006` in `Doc 10`), and **30-tool / 9-URI MCP v2.4** filterable catalog (`All (30)` · `Core (6)` · `Proof (5)` · `Sidecars (7)` · `Domain (12)`).
+
+### Fixed
+- **Zero `datetime.utcnow()` DeprecationWarnings**: replaced all 12 deprecated `datetime.utcnow()` calls across `src/` with timezone-aware `datetime.now(timezone.utc)` for clean Python 3.10–3.12 execution (zero Omni-One `DeprecationWarning`s).
+
 ## [2.3.0] - 2026-12-07
 
 ### Added

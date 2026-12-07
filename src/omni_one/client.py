@@ -960,4 +960,161 @@ class OmniOneClient:
             payload["rates"] = rates
         return self._post("/api/v1/seller/fx", payload)
 
+    # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
+
+    def margin_sentinel(
+        self,
+        *,
+        series: list[dict[str, Any]] | None = None,
+        shop: str = "our shop",
+        demo: bool = True,
+        seed: int = 42,
+        days: int = 14,
+        inject_drift: bool = True,
+        min_history: int = 3,
+    ) -> dict[str, Any]:
+        """Run longitudinal MAD/IQR/OLS Margin Sentinel drift & VCP chain audit. Local or HTTP."""
+        if isinstance(days, bool) or days < 1:
+            raise ValueError("days must be >= 1")
+        if isinstance(min_history, bool) or min_history < 1:
+            raise ValueError("min_history must be >= 1")
+        if series is not None and (
+            not isinstance(series, list) or not all(isinstance(item, dict) for item in series)
+        ):
+            raise ValueError("series must be a list of close or history dicts")
+
+        if self.is_local:
+            from omni_one.packs.close_memory import CloseMemory
+            from omni_one.packs.margin_sentinel import (
+                analyze_margin_sentinel,
+                make_demo_sentinel_series,
+            )
+
+            target_series: list[dict[str, Any]]
+            if series is not None:
+                target_series = series
+            elif demo:
+                target_series = make_demo_sentinel_series(
+                    seed=seed,
+                    days=days,
+                    shop=shop,
+                    inject_drift=inject_drift,
+                )
+            else:
+                target_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+            return analyze_margin_sentinel(target_series, shop=shop, min_history=min_history)
+
+        payload: dict[str, Any] = {
+            "shop": shop,
+            "demo": demo,
+            "seed": seed,
+            "days": days,
+            "inject_drift": inject_drift,
+            "min_history": min_history,
+        }
+        if series is not None:
+            payload["series"] = series
+        return self._post("/api/v1/seller/sentinel", payload)
+
+    def notify_payload(
+        self,
+        *,
+        channel: str = "slack",
+        close: dict[str, Any] | None = None,
+        proof: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        folder: str | Path | None = None,
+        include_tax_reserve: bool = True,
+        income_tax_rate_pct: float = 25.0,
+        sales_tax_rate_pct: float = 0.0,
+        tax_reserve: dict[str, Any] | None = None,
+        sentinel: dict[str, Any] | None = None,
+        include_sentinel: bool = False,
+    ) -> dict[str, Any]:
+        """Build deterministic Slack, Discord, MS Teams, or Email close notification payload. Local or HTTP."""
+        shop_arg = shop if (close is None or shop != "our shop") else None
+        if self.is_local:
+            from omni_one.packs.close_memory import CloseMemory
+            from omni_one.packs.margin_sentinel import (
+                analyze_margin_sentinel,
+                make_demo_sentinel_series,
+            )
+            from omni_one.packs.notify_formats import build_notification_payload
+            from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+            if close is not None:
+                close_obj = close
+                proof_obj: dict[str, Any] | None = proof
+            else:
+                close_obj, proof_obj = self._local_close_and_proof(
+                    demo=demo and folder is None,
+                    folder=folder,
+                    seed=seed,
+                    shop=shop,
+                )
+
+            tax_obj: dict[str, Any] | None
+            if tax_reserve is not None:
+                tax_obj = tax_reserve
+            elif include_tax_reserve:
+                tax_obj = compute_tax_cash_reserve(
+                    close_obj,
+                    sales_tax_rate_pct=sales_tax_rate_pct,
+                    income_tax_rate_pct=income_tax_rate_pct,
+                )
+            else:
+                tax_obj = None
+
+            eff_shop = shop_arg or str(close_obj.get("shop") or "our shop")
+            sentinel_obj: dict[str, Any] | None
+            if sentinel is not None:
+                sentinel_obj = sentinel
+            elif include_sentinel:
+                if demo:
+                    s_series = make_demo_sentinel_series(
+                        seed=seed,
+                        days=14,
+                        shop=eff_shop,
+                        inject_drift=True,
+                    )
+                else:
+                    s_series = list(CloseMemory().get_history(shop=eff_shop, limit=60).get("series") or [])
+                sentinel_obj = analyze_margin_sentinel(s_series, shop=eff_shop)
+            else:
+                sentinel_obj = None
+
+            return build_notification_payload(
+                close_obj,
+                channel=channel,
+                tax_reserve=tax_obj,
+                proof=proof_obj,
+                sentinel=sentinel_obj,
+                shop=shop_arg,
+            )
+
+        payload: dict[str, Any] = {
+            "channel": channel,
+            "demo": demo,
+            "seed": seed,
+            "include_tax_reserve": include_tax_reserve,
+            "income_tax_rate_pct": income_tax_rate_pct,
+            "sales_tax_rate_pct": sales_tax_rate_pct,
+            "include_sentinel": include_sentinel,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if close is not None:
+            payload["close"] = close
+        if proof is not None:
+            payload["proof"] = proof
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if tax_reserve is not None:
+            payload["tax_reserve"] = tax_reserve
+        if sentinel is not None:
+            payload["sentinel"] = sentinel
+        return self._post("/api/v1/seller/notify", payload)
+
 

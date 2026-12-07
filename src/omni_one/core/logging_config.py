@@ -10,7 +10,7 @@ import logging
 import sys
 import time
 from contextvars import ContextVar, Token
-from datetime import datetime
+from datetime import datetime, timezone
 
 import structlog
 from structlog.processors import JSONRenderer, TimeStamper, UnicodeDecoder, add_log_level, format_exc_info
@@ -44,7 +44,7 @@ class ContextualProcessor:
         event_dict["user_id"] = user_id_var.get()
         event_dict["session_id"] = session_id_var.get()
         event_dict["trace_id"] = trace_id_var.get()
-        event_dict["timestamp"] = datetime.utcnow().isoformat()
+        event_dict["timestamp"] = datetime.now(timezone.utc).isoformat()
         return event_dict
 
 

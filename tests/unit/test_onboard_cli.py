@@ -174,8 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "28 tools" in p_insp.stdout
-    assert "6 concrete resources" in p_insp.stdout
+    assert "server=2.4.0" in p_insp.stdout
+    assert "30 tools" in p_insp.stdout
+    assert "7 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -388,5 +389,97 @@ def test_cli_fx_uniform_components_markdown_json_and_errors(tmp_path: Path):
     # 5) Invalid currency -> friendly error & exit 1
     p_bad = _run_cli(["fx", "--demo", "--base", "INVALID"], env)
     assert p_bad.returncode == 1
+
+
+def test_cli_sentinel_demo_no_drift_series_json_markdown_and_errors(tmp_path: Path):
+    """omni-one sentinel supports --demo, --no-drift, --days, --series-json, --markdown, --json, and error exits."""
+    from omni_one.packs.margin_sentinel import make_demo_sentinel_series
+
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output with injected drift
+    p_term = _run_cli(["sentinel", "--demo", "--shop", "CLI Sentinel Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE MARGIN SENTINEL" in p_term.stdout
+    assert "CLI Sentinel Shop" in p_term.stdout
+    assert "Intact: True" in p_term.stdout
+
+    # 2) Demo --no-drift --json -> HEALTHY, 0 alerts
+    p_ok = _run_cli(["sentinel", "--demo", "--no-drift", "--days", "10", "--json"], env)
+    assert p_ok.returncode == 0, p_ok.stderr + p_ok.stdout
+    ok_obj = json.loads(p_ok.stdout)
+    assert ok_obj["schema_version"] == "sentinel-1.0"
+    assert ok_obj["observations"] == 10
+    assert ok_obj["status"] == "HEALTHY"
+    assert ok_obj["alerts"] == []
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["sentinel", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Margin Sentinel" in p_md.stdout
+    assert "### Early-Warning Alerts" in p_md.stdout
+
+    # 4) Custom --series-json file
+    series_path = tmp_path / "series.json"
+    series_path.write_text(
+        json.dumps(make_demo_sentinel_series(seed=9, days=7, shop="JSON File Shop", inject_drift=True)),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["sentinel", "--series-json", str(series_path), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    file_obj = json.loads(p_file.stdout)
+    assert file_obj["observations"] == 7
+    assert file_obj["shop"] == "JSON File Shop"
+    assert file_obj["vcp_chain"]["chain_intact"] is True
+
+    # 5) Invalid --days and missing --series-json -> exit 1
+    assert _run_cli(["sentinel", "--demo", "--days", "0"], env).returncode == 1
+    assert _run_cli(["sentinel", "--series-json", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_notify_all_channels_sentinel_out_html_only_and_errors(tmp_path: Path):
+    """omni-one notify formats slack/discord/teams/email, supports --include-sentinel, --out, --html-only, and exits 1 on bad channel."""
+    env = _cli_env(tmp_path)
+
+    # 1) Slack JSON to stdout
+    p_slack = _run_cli(["notify", "--demo", "--channel", "slack", "--shop", "CLI Notify Shop"], env)
+    assert p_slack.returncode == 0, p_slack.stderr + p_slack.stdout
+    slack_obj = json.loads(p_slack.stdout)
+    assert slack_obj["channel"] == "slack"
+    assert slack_obj["schema_version"] == "notify-1.0"
+    assert "CLI Notify Shop" in slack_obj["text"]
+    assert len(slack_obj["blocks"]) >= 3
+
+    # 2) Discord with --include-sentinel
+    p_disc = _run_cli(["notify", "--demo", "--channel", "discord", "--include-sentinel"], env)
+    assert p_disc.returncode == 0, p_disc.stderr + p_disc.stdout
+    disc_obj = json.loads(p_disc.stdout)
+    assert disc_obj["channel"] == "discord"
+    assert "[SENTINEL" in disc_obj["content"]
+    assert any("Margin Sentinel" in f["name"] for f in disc_obj["embeds"][0]["fields"])
+
+    # 3) Teams written via --out
+    teams_out = tmp_path / "teams_card.json"
+    p_teams = _run_cli(
+        ["notify", "--demo", "--channel", "teams", "--tax-rate", "20.0", "--out", str(teams_out)],
+        env,
+    )
+    assert p_teams.returncode == 0, p_teams.stderr + p_teams.stdout
+    assert teams_out.is_file()
+    teams_obj = json.loads(teams_out.read_text(encoding="utf-8"))
+    assert teams_obj["channel"] == "teams"
+    assert teams_obj["attachments"][0]["content"]["type"] == "AdaptiveCard"
+
+    # 4) Email --html-only
+    p_html = _run_cli(["notify", "--demo", "--channel", "email", "--html-only"], env)
+    assert p_html.returncode == 0, p_html.stderr + p_html.stdout
+    assert p_html.stdout.startswith("<!DOCTYPE html>")
+    assert "https://" not in p_html.stdout
+
+    # 5) Unsupported channel and invalid --html-only combo -> exit 1
+    p_bad_ch = _run_cli(["notify", "--demo", "--channel", "sms"], env)
+    assert p_bad_ch.returncode == 1
+    p_bad_html = _run_cli(["notify", "--demo", "--channel", "slack", "--html-only"], env)
+    assert p_bad_html.returncode == 1
 
 

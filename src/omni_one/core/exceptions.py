@@ -7,9 +7,14 @@ and telemetry support for observability systems.
 
 import traceback
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
+
+
+def _utc_now() -> datetime:
+    """Return current timezone-aware UTC timestamp (Python 3.10+ compatible)."""
+    return datetime.now(timezone.utc)
 
 
 class ErrorCode(str, Enum):
@@ -66,7 +71,7 @@ class ErrorDetail:
     severity: ErrorSeverity = ErrorSeverity.ERROR
     context: dict[str, Any] = field(default_factory=dict)
     suggestion: str | None = None
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     request_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -103,7 +108,7 @@ class OmniOneException(Exception):
         self.suggestion = suggestion
         self.severity = severity
         self.request_id = request_id
-        self.timestamp = datetime.utcnow()
+        self.timestamp = _utc_now()
 
         super().__init__(self.message)
 
@@ -423,7 +428,7 @@ def format_exception(exc: Exception, request_id: str | None = None) -> dict[str,
         "status_code": 500,
         "severity": ErrorSeverity.ERROR.value,
         "context": {"exception_type": type(exc).__name__},
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": _utc_now().isoformat(),
         "request_id": request_id,
         "traceback": traceback.format_exc() if hasattr(exc, "__traceback__") else None,
     }

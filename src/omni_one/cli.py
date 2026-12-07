@@ -8,6 +8,8 @@ omni-one CLI — local-first, $0.
   omni-one diff --demo             cryptographic close diff & exact profit variance bridge
   omni-one audit-packet --demo     self-verifying CPA & SBA-lender audit packet (.zip / folder + verify.py)
   omni-one fx --demo --base EUR    multi-currency FX normalization, cross-border exposure & sensitivity
+  omni-one sentinel --demo         longitudinal MAD/IQR/OLS Margin Sentinel early-warning drift & VCP audit
+  omni-one notify --demo           deterministic Slack/Discord/Teams/Email close notification payloads
   omni-one digest --demo           generate standalone zero-CDN Morning Brief HTML
   omni-one watch --folder <dir>    watch shop folder and auto-close on debounced changes
   omni-one checklist [action]      persistent per-shop Action Done-List (list|sync|done|undo|clear)
@@ -1078,6 +1080,172 @@ def fx_command(
         typer.echo(render_fx_terminal(report), nl=False)
 
 
+@app.command(name="sentinel")
+def sentinel_command(
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    demo: bool = typer.Option(False, "--demo", help="Analyze deterministic VCP-chained demo close series"),
+    days: int = typer.Option(14, "--days", help="Number of demo days to generate when using --demo"),
+    seed: int = typer.Option(42, "--seed", help="Deterministic seed for demo series"),
+    no_drift: bool = typer.Option(
+        False, "--no-drift", help="Disable injected late-period fee/COGS drift in demo series"
+    ),
+    series_json: str | None = typer.Option(
+        None, "--series-json", help="Path to JSON file containing a list of close/history dicts"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """SENTINEL: longitudinal MAD/IQR/OLS margin-drift early warning & VCP chain audit ($0)."""
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.margin_sentinel import (
+        analyze_margin_sentinel,
+        make_demo_sentinel_series,
+        render_sentinel_markdown,
+        render_sentinel_terminal,
+    )
+
+    if days < 1:
+        console.print("[red]--days must be >= 1[/red]")
+        raise typer.Exit(code=1)
+
+    series: list[dict[str, Any]]
+    if series_json:
+        sp = Path(series_json).expanduser()
+        if not sp.exists() or not sp.is_file():
+            console.print(f"[red]Series JSON file not found: {sp}[/red]")
+            raise typer.Exit(code=1)
+        try:
+            raw_obj = json.loads(sp.read_text(encoding="utf-8"))
+        except Exception as exc:
+            console.print(f"[red]Invalid series JSON {sp}: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+        if isinstance(raw_obj, dict) and isinstance(raw_obj.get("series"), list):
+            raw_list = raw_obj["series"]
+        elif isinstance(raw_obj, list):
+            raw_list = raw_obj
+        else:
+            console.print(f"[red]Series JSON must be a list of close/history objects: {sp}[/red]")
+            raise typer.Exit(code=1)
+        if not all(isinstance(item, dict) for item in raw_list):
+            console.print(f"[red]Every entry in series JSON must be an object: {sp}[/red]")
+            raise typer.Exit(code=1)
+        series = raw_list
+    elif demo:
+        series = make_demo_sentinel_series(
+            seed=seed,
+            days=days,
+            shop=shop,
+            inject_drift=not no_drift,
+        )
+    else:
+        series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+
+    report = analyze_margin_sentinel(series, shop=shop)
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_sentinel_markdown(report), nl=False)
+    else:
+        typer.echo(render_sentinel_terminal(report), nl=False)
+
+
+@app.command(name="notify")
+def notify_command(
+    folder: str | None = typer.Option(None, "--folder", help="Seller data folder"),
+    demo: bool = typer.Option(False, "--demo", help="Build notification from deterministic golden demo shop"),
+    seed: int = typer.Option(42, "--seed", help="Demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    channel: str = typer.Option(
+        "slack", "--channel", help="Notification channel: slack|discord|teams|email"
+    ),
+    tax_rate: float = typer.Option(25.0, "--tax-rate", help="Estimated income tax reserve % (default 25.0)"),
+    include_sentinel: bool = typer.Option(
+        False, "--include-sentinel", help="Attach Margin Sentinel early-warning alerts"
+    ),
+    out: str | None = typer.Option(None, "--out", help="Optional output file path"),
+    html_only: bool = typer.Option(
+        False, "--html-only", help="For --channel email, emit raw inline-CSS HTML instead of JSON"
+    ),
+) -> None:
+    """NOTIFY: format a Daily Close into Slack, Discord, MS Teams, or Email payloads ($0, offline)."""
+    from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.margin_sentinel import (
+        analyze_margin_sentinel,
+        make_demo_sentinel_series,
+    )
+    from omni_one.packs.notify_formats import SUPPORTED_CHANNELS, build_notification_payload
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    norm_channel = (channel or "").strip().lower()
+    if norm_channel not in SUPPORTED_CHANNELS:
+        supported = ", ".join(SUPPORTED_CHANNELS)
+        console.print(
+            f"[red]Unsupported notification channel {channel!r}. Supported channels: {supported}[/red]"
+        )
+        raise typer.Exit(code=1)
+
+    if html_only and norm_channel != "email":
+        console.print("[red]--html-only is only supported with --channel email[/red]")
+        raise typer.Exit(code=1)
+
+    if folder and not demo:
+        ingest, build, _ = _seller_mods()
+        p = _resolve_folder(folder, False, seed)
+        events, _ = ingest(p)
+        c = build_daily_close(
+            events,
+            build(events),
+            run_all_scenarios(events),
+            shop=shop,
+            source_folder=p,
+        )
+        prev = str(((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+        fp = build_close_proof(c, events=events, source_folder=p, chain_prev=prev)
+    else:
+        c, fp = _build_demo_close_bundle_mem(seed=seed, shop=shop)
+
+    tax_res = compute_tax_cash_reserve(c, income_tax_rate_pct=tax_rate)
+
+    sentinel_report: dict[str, Any] | None = None
+    if include_sentinel:
+        if folder and not demo:
+            hist_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+            sentinel_report = analyze_margin_sentinel(hist_series or [c], shop=shop)
+        else:
+            sentinel_report = analyze_margin_sentinel(
+                make_demo_sentinel_series(seed=seed, days=14, shop=shop, inject_drift=True),
+                shop=shop,
+            )
+
+    try:
+        payload = build_notification_payload(
+            c,
+            channel=norm_channel,
+            tax_reserve=tax_res,
+            proof=fp,
+            sentinel=sentinel_report,
+            shop=shop,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    rendered = (
+        str(payload.get("html_body") or "")
+        if html_only
+        else json.dumps(payload, indent=2, default=str) + "\n"
+    )
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        console.print(f"[green]wrote {norm_channel} notification payload -> {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
 @app.command()
 def watch(
     folder: str = typer.Option(..., "--folder", help="Local shop folder to watch"),
@@ -1350,7 +1518,7 @@ def mcp_inspect() -> None:
             "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
-            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.3.0"}},
+            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.4.0"}},
         }
     )
     init_res = (init or {}).get("result") or {}
@@ -1358,7 +1526,8 @@ def mcp_inspect() -> None:
         (
             "initialize",
             init_res.get("protocolVersion") == MCP_PROTOCOL_VERSION
-            and (init_res.get("serverInfo") or {}).get("name") == "omni-one",
+            and (init_res.get("serverInfo") or {}).get("name") == "omni-one"
+            and (init_res.get("serverInfo") or {}).get("version") == "2.4.0",
             f"protocol={init_res.get('protocolVersion')} server={(init_res.get('serverInfo') or {}).get('version')}",
         )
     )
@@ -1368,11 +1537,11 @@ def mcp_inspect() -> None:
 
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tools = ((tl or {}).get("result") or {}).get("tools") or []
-    checks.append(("tools/list", len(tools) == len(TOOLS) == 28, f"{len(tools)} tools"))
+    checks.append(("tools/list", len(tools) == len(TOOLS) == 30, f"{len(tools)} tools"))
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     resources = ((rl or {}).get("result") or {}).get("resources") or []
-    checks.append(("resources/list", len(resources) == 6, f"{len(resources)} concrete resources"))
+    checks.append(("resources/list", len(resources) == 7, f"{len(resources)} concrete resources"))
 
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     templates = ((rt or {}).get("result") or {}).get("resourceTemplates") or []
