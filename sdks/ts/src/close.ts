@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v2.5 sidecar response types
+  // v2.0–v2.6 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -75,6 +75,17 @@ export type {
   PortfolioConsolidatedKpis,
   PortfolioEliminationsSummary,
   PortfolioConsolidationResult,
+  CashRunwayBillItem,
+  CashRunwayDailyEntry,
+  CashRunwayAlert,
+  CashRunwayWhatIfTerm,
+  CashRunwayTotals,
+  CashRunwayAssumptions,
+  CashRunwayResult,
+  CohortRetentionRow,
+  CohortRfmSegment,
+  CohortWinbackTarget,
+  CohortLtvResult,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -92,6 +103,8 @@ export type {
   NotifyPayloadOptions,
   FeeAuditRequest,
   PortfolioConsolidationRequest,
+  CashRunwayRequest,
+  CohortLtvRequest,
   EndpointPath,
 } from "./index.js";
 

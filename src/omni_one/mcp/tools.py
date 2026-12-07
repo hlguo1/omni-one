@@ -1,10 +1,11 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.5 (32 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.6 (34 tools)."""
 from __future__ import annotations
 
 import base64
 import contextlib
 import hashlib
 import json
+import math
 import tempfile
 from collections.abc import Callable
 from datetime import date as _date
@@ -21,11 +22,13 @@ from omni_one.mcp.common import (
     _strip_binary_blobs,
     _trim,
 )
+from omni_one.packs.cash_runway import SUPPORTED_SUPPLIER_TERMS
 from omni_one.packs.fx_normalize import SUPPORTED_CURRENCIES
 from omni_one.packs.notify_formats import SUPPORTED_CHANNELS
 
 _SUPPORTED_CURRENCY_CODES: list[str] = sorted(SUPPORTED_CURRENCIES)
 _SUPPORTED_NOTIFY_CHANNELS: list[str] = list(SUPPORTED_CHANNELS)
+_SUPPORTED_SUPPLIER_TERMS: list[str] = list(SUPPORTED_SUPPLIER_TERMS)
 
 
 def tool_seller_briefing(args: dict[str, Any]) -> dict[str, Any]:
@@ -975,6 +978,167 @@ def tool_portfolio_consolidate(args: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"Unsupported portfolio_consolidate format {fmt!r}. Use json|markdown|terminal.")
 
 
+def tool_cash_runway(args: dict[str, Any]) -> dict[str, Any]:
+    """Simulate working-capital cash runway, payout lags, safe owner draw, and supplier payment-terms what-if lift."""
+    from omni_one.packs.cash_runway import (
+        make_demo_runway_scenario,
+        render_runway_markdown,
+        render_runway_terminal,
+        simulate_cash_runway,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    shop_override = str(args["shop"]).strip() if args.get("shop") else None
+    is_demo_scenario = False
+    scenario: dict[str, Any] = {}
+
+    if "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        close_obj = raw_close
+    elif args.get("folder") or args.get("close_dir"):
+        close_obj, _ = _load_or_build_close_and_proof(args)
+    elif args.get("demo", True):
+        scenario = make_demo_runway_scenario(seed=seed, shop=shop_override or "our shop")
+        close_obj = scenario["close"]
+        is_demo_scenario = True
+    else:
+        raise ValueError("Provide close, close_dir, folder, or set demo=True.")
+
+    opening_cash_usd = (
+        args["opening_cash_usd"]
+        if args.get("opening_cash_usd") is not None
+        else (scenario["opening_cash_usd"] if is_demo_scenario else 2500.0)
+    )
+    horizon_days = args["horizon_days"] if args.get("horizon_days") is not None else 30
+    payout_lag_days = (
+        args["payout_lag_days"]
+        if args.get("payout_lag_days") is not None
+        else (scenario["payout_lag_days"] if is_demo_scenario else 2)
+    )
+    supplier_terms = (
+        args["supplier_terms"] if args.get("supplier_terms") is not None else "NET0"
+    )
+    fixed_bills = (
+        args["fixed_bills"]
+        if args.get("fixed_bills") is not None
+        else (scenario["fixed_bills"] if is_demo_scenario else None)
+    )
+    tax_reserve = args.get("tax_reserve")
+    quarterly_tax_day = args.get("quarterly_tax_day", 15)
+    safety_buffer_usd = (
+        args["safety_buffer_usd"] if args.get("safety_buffer_usd") is not None else 500.0
+    )
+
+    report = simulate_cash_runway(
+        close_obj,
+        opening_cash_usd=opening_cash_usd,
+        horizon_days=horizon_days,
+        payout_lag_days=payout_lag_days,
+        supplier_terms=supplier_terms,
+        fixed_bills=fixed_bills,
+        tax_reserve=tax_reserve,
+        quarterly_tax_day=quarterly_tax_day,
+        safety_buffer_usd=safety_buffer_usd,
+        shop=shop_override,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_runway_markdown(report)
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_runway_terminal(report)
+        return out
+    raise ValueError(f"Unsupported cash_runway format {fmt!r}. Use json|markdown|terminal.")
+
+
+def tool_cohort_ltv(args: dict[str, Any]) -> dict[str, Any]:
+    """Analyze privacy-safe (zero-PII) customer cohort retention, 6-segment RFM, LTV:CAC, and win-back queue."""
+    from omni_one.infra.security import resolve_seller_folder
+    from omni_one.packs.cohort_ltv import (
+        analyze_customer_cohorts,
+        make_demo_cohort_events,
+        render_cohort_markdown,
+        render_cohort_terminal,
+    )
+    from omni_one.packs.seller_os import ingest_seller_folder
+
+    shop = str(args.get("shop") or "our shop")
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    raw_cac = args.get("cac_usd", 18.0)
+    if isinstance(raw_cac, bool):
+        raise ValueError("cac_usd must be a non-negative finite number")
+    cac_usd = float(raw_cac if raw_cac is not None else 18.0)
+    if not math.isfinite(cac_usd) or cac_usd < 0:
+        raise ValueError("cac_usd must be a non-negative finite number")
+
+    raw_cogs_pct = args.get("cogs_fallback_pct", 30.0)
+    if isinstance(raw_cogs_pct, bool):
+        raise ValueError("cogs_fallback_pct must be between 0 and 100")
+    cogs_fallback_pct = float(raw_cogs_pct if raw_cogs_pct is not None else 30.0)
+    if not math.isfinite(cogs_fallback_pct) or not (0.0 <= cogs_fallback_pct <= 100.0):
+        raise ValueError("cogs_fallback_pct must be between 0 and 100")
+
+    raw_ref_date = args.get("reference_date")
+    if raw_ref_date is not None and not isinstance(raw_ref_date, str):
+        raise ValueError("reference_date must be an ISO date string or None")
+    reference_date: str | None = raw_ref_date.strip() if isinstance(raw_ref_date, str) and raw_ref_date.strip() else None
+
+    events: list[dict[str, Any]]
+    if "events" in args and args["events"] is not None:
+        raw_events = args["events"]
+        if not isinstance(raw_events, list) or not all(isinstance(item, dict) for item in raw_events):
+            raise ValueError("events must be a list of event dicts")
+        events = raw_events
+    elif args.get("folder"):
+        safe_folder = resolve_seller_folder(str(args["folder"]))
+        events, _ = ingest_seller_folder(safe_folder)
+    elif args.get("demo", True):
+        events = make_demo_cohort_events(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide events, folder, or set demo=True.")
+
+    report = analyze_customer_cohorts(
+        events,
+        cac_usd=cac_usd,
+        reference_date=reference_date,
+        cogs_fallback_pct=cogs_fallback_pct,
+        shop=shop,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_cohort_markdown(report)
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_cohort_terminal(report)
+        return out
+    raise ValueError(f"Unsupported cohort_ltv format {fmt!r}. Use json|markdown|terminal.")
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -1142,6 +1306,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "notify_payload": tool_notify_payload,
     "fee_audit": tool_fee_audit,
     "portfolio_consolidate": tool_portfolio_consolidate,
+    "cash_runway": tool_cash_runway,
+    "cohort_ltv": tool_cohort_ltv,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -1727,6 +1893,99 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "cash_runway": {
+        "description": "Simulate day-by-day working-capital cash-flow runway (1..365d) in exact Decimal integer cents (conservation_verified on every day) with marketplace payout lags, fixed bills, quarterly tax remittance, max safe owner draw today, ranked [runway:day_N] alerts, and 4-term supplier payment what-if lift (NET0/SPLIT_50_50/NET15/NET30).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing close.json"},
+                "close": {"type": "object", "description": "Optional in-memory Daily Close dict"},
+                "opening_cash_usd": {
+                    "type": "number",
+                    "description": "Opening bank cash balance in USD (defaults to $850 on demo, $2500 on close/folder)",
+                },
+                "horizon_days": {
+                    "type": "integer",
+                    "default": 30,
+                    "description": "Forecast horizon in days (1..365)",
+                },
+                "payout_lag_days": {
+                    "type": "integer",
+                    "description": "Marketplace payout settlement lag in days (defaults to 3d on demo, 2d on close/folder)",
+                },
+                "supplier_terms": {
+                    "type": "string",
+                    "enum": _SUPPORTED_SUPPLIER_TERMS,
+                    "default": "NET0",
+                    "description": "Active supplier payment terms: NET0 | SPLIT_50_50 | NET15 | NET30",
+                },
+                "fixed_bills": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional fixed recurring bills list ([{name, amount_usd, day}])",
+                },
+                "tax_reserve": {
+                    "type": "object",
+                    "description": "Optional precomputed Tax & Cash Reserve Vault dict",
+                },
+                "quarterly_tax_day": {
+                    "type": ["integer", "null"],
+                    "default": 15,
+                    "description": "Day within horizon when quarterly tax remittance hits (or null to disable)",
+                },
+                "safety_buffer_usd": {
+                    "type": "number",
+                    "default": 500.0,
+                    "description": "Minimum operating cash safety floor in USD",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "cohort_ltv": {
+        "description": "Run privacy-safe (zero-PII, SHA-256 pseudonymized cust_<12hex>) customer cohort retention analysis, repeat-purchase rate, exact gross-profit LTV:CAC & payback orders, 6-segment RFM partitioning, and cited win-back priority queue preserving verbatim [file:line] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "events": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of Seller OS order event dicts",
+                },
+                "cac_usd": {
+                    "type": "number",
+                    "default": 18.0,
+                    "description": "Customer Acquisition Cost in USD for LTV:CAC & payback calculation",
+                },
+                "reference_date": {
+                    "type": ["string", "null"],
+                    "description": "Optional ISO reference date (YYYY-MM-DD) for recency calculation (defaults to max order date)",
+                },
+                "cogs_fallback_pct": {
+                    "type": "number",
+                    "default": 30.0,
+                    "description": "Fallback COGS % of GMV when order rows omit explicit COGS/unit_cost (0..100)",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -1753,8 +2012,10 @@ __all__ = [
     "tool_action_checklist",
     "tool_audit_packet",
     "tool_auto",
+    "tool_cash_runway",
     "tool_cashflow_close",
     "tool_close_history",
+    "tool_cohort_ltv",
     "tool_diff_closes",
     "tool_fee_audit",
     "tool_forecast_close",

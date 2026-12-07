@@ -26,6 +26,8 @@ EXPECTED_BENCHMARKS = [
     "notify_formats",
     "fee_auditor",
     "portfolio_consolidator",
+    "cash_runway",
+    "cohort_ltv",
 ]
 
 
@@ -50,10 +52,10 @@ def quick_report(bench_mod: ModuleType):
     return bench_mod.run_benchmarks(quick=True)
 
 
-def test_run_benchmarks_quick_all_fourteen_workloads(bench_mod: ModuleType, quick_report) -> None:
-    """All 14 genuine Omni-One v2.0-v2.5 workloads execute and return sane positive timings & throughput."""
+def test_run_benchmarks_quick_all_sixteen_workloads(bench_mod: ModuleType, quick_report) -> None:
+    """All 16 genuine Omni-One v2.0-v2.6 workloads execute and return sane positive timings & throughput."""
     assert list(bench_mod.BENCHMARK_IDS) == EXPECTED_BENCHMARKS
-    assert len(EXPECTED_BENCHMARKS) == 14
+    assert len(EXPECTED_BENCHMARKS) == 16
     assert quick_report.suite == "omni-one-core-benchmarks"
     assert quick_report.mode == "quick"
     assert quick_report.total_elapsed_s > 0.0
@@ -81,10 +83,10 @@ def test_run_benchmarks_quick_all_fourteen_workloads(bench_mod: ModuleType, quic
 
 
 def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
-    """ASCII table, JSON payload, and Markdown document are well-formed and include all 14 benchmarks."""
+    """ASCII table, JSON payload, and Markdown document are well-formed and include all 16 benchmarks."""
     ascii_table = bench_mod.format_ascii_table(quick_report)
     assert "Omni-One Benchmark Suite" in ascii_table
-    assert "Completed 14 workloads" in ascii_table
+    assert "Completed 16 workloads" in ascii_table
     for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
         assert col in ascii_table
     for name in EXPECTED_BENCHMARKS:
@@ -93,7 +95,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     raw_json = bench_mod.render_json(quick_report)
     parsed = json.loads(raw_json)
     assert parsed["mode"] == "quick"
-    assert len(parsed["results"]) == 14
+    assert len(parsed["results"]) == 16
     assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
     assert parsed["environment"]["cpu_count"] >= 1
 
@@ -103,6 +105,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     assert "## Reference Environment" in md
     assert "## Methodology" in md
     assert "## Reproduce Locally" in md
+    assert "./adr/0008-modular-cli-and-mcp-facades.md" in md
     for name in EXPECTED_BENCHMARKS:
         assert f"`{name}`" in md
 
@@ -126,16 +129,20 @@ def test_cli_main_writes_json_and_markdown(
     assert "cold_import_ms" in captured.out
     assert "morning_brief_html_ms" in captured.out
     assert "portfolio_consolidator" in captured.out
+    assert "cash_runway" in captured.out
+    assert "cohort_ltv" in captured.out
 
     assert json_out.exists()
     loaded = json.loads(json_out.read_text(encoding="utf-8"))
-    assert len(loaded["results"]) == 14
+    assert len(loaded["results"]) == 16
 
     assert md_out.exists()
     md_text = md_out.read_text(encoding="utf-8")
     assert "## Summary Results" in md_text
     assert "morning_brief_html_ms" in md_text
     assert "portfolio_consolidator" in md_text
+    assert "cash_runway" in md_text
+    assert "cohort_ltv" in md_text
 
 
 def test_cli_filter_and_list_flags(
@@ -148,8 +155,8 @@ def test_cli_filter_and_list_flags(
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_BENCHMARKS
 
-    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="fee_auditor,portfolio_consolidator")
-    assert [r.name for r in filtered.results] == ["fee_auditor", "portfolio_consolidator"]
+    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="cash_runway,cohort_ltv")
+    assert [r.name for r in filtered.results] == ["cash_runway", "cohort_ltv"]
     for res in filtered.results:
         assert res.min_ms > 0.0
         assert res.throughput > 0.0

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Omni-One deterministic performance benchmark suite (v2.5 — 14 platform workloads).
+"""Omni-One deterministic performance benchmark suite (v2.6 — 16 platform workloads).
 
 Zero-external-dependency benchmark harness measuring real wall-clock latency
-(median, p95, min) and throughput across 14 genuine Omni-One v2.0–v2.5 engines:
+(median, p95, min) and throughput across 16 genuine Omni-One v2.0–v2.6 engines:
 
    1. ``cold_import_ms`` — subprocess cold ``import omni_one`` latency.
    2. ``omnichannel_ingest_rows_per_sec`` — synthetic Shopify + Etsy + Stripe
@@ -33,11 +33,17 @@ Zero-external-dependency benchmark harness measuring real wall-clock latency
   14. ``portfolio_consolidator`` — ``consolidate_portfolio()`` on 3-shop
       cross-border (``USD + EUR + GBP -> USD``) + RFC-6962
       ``portfolio_merkle_root`` + ``verify_portfolio_rollup()``.
+  15. ``cash_runway`` — ``simulate_cash_runway()`` on demo 30-day
+      working-capital squeeze scenario (4-term ``what_if_terms`` sweep +
+      per-day exact-cent conservation verification).
+  16. ``cohort_ltv`` — ``analyze_customer_cohorts()`` on 36-customer /
+      75-order 4-month multi-channel demo history (SHA-256 pseudonymization +
+      monthly retention + 6 RFM segments + win-back queue).
 
 Usage:
   PYTHONPATH=src python3 benchmarks/bench_suite.py
   PYTHONPATH=src python3 benchmarks/bench_suite.py --quick
-  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter fee_auditor,portfolio_consolidator
+  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter cash_runway,cohort_ltv
   PYTHONPATH=src python3 benchmarks/bench_suite.py --json /tmp/bench.json --markdown docs/BENCHMARKS.md
 """
 from __future__ import annotations
@@ -82,6 +88,8 @@ BENCHMARK_IDS: tuple[str, ...] = (
     "notify_formats",
     "fee_auditor",
     "portfolio_consolidator",
+    "cash_runway",
+    "cohort_ltv",
 )
 
 _SOURCE_MODULES: dict[str, str] = {
@@ -130,6 +138,14 @@ _SOURCE_MODULES: dict[str, str] = {
     "portfolio_consolidator": (
         "`src/omni_one/packs/portfolio_consolidator.py` (`consolidate_portfolio`, "
         "`make_demo_portfolio`, `verify_portfolio_rollup`)"
+    ),
+    "cash_runway": (
+        "`src/omni_one/packs/cash_runway.py` (`simulate_cash_runway`, "
+        "`make_demo_runway_scenario`)"
+    ),
+    "cohort_ltv": (
+        "`src/omni_one/packs/cohort_ltv.py` (`analyze_customer_cohorts`, "
+        "`make_demo_cohort_events`, `pseudonymize_customer`)"
     ),
 }
 
@@ -500,7 +516,7 @@ def _build_shared_demo_bundle(tmp_dir: Path) -> _SharedDemoBundle:
 
 
 # ---------------------------------------------------------------------------
-# Fourteen genuine Omni-One v2.0–v2.5 platform benchmarks
+# Sixteen genuine Omni-One v2.0–v2.6 platform benchmarks
 # ---------------------------------------------------------------------------
 
 
@@ -1112,6 +1128,142 @@ def _bench_portfolio_consolidator(*, quick: bool) -> BenchmarkResult:
     )
 
 
+def _bench_cash_runway(*, quick: bool) -> BenchmarkResult:
+    """15. 30-day working-capital cash runway + 4-term supplier what-if + cent conservation."""
+    from omni_one.packs.cash_runway import (
+        SUPPORTED_SUPPLIER_TERMS,
+        make_demo_runway_scenario,
+        simulate_cash_runway,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    scenario = make_demo_runway_scenario(seed=42, shop="Bench Studio")
+    expected_terms = set(SUPPORTED_SUPPLIER_TERMS)
+    horizon_days = 0
+    terms_count = 0
+    alert_count = 0
+
+    def _run_once() -> None:
+        nonlocal horizon_days, terms_count, alert_count
+        report = simulate_cash_runway(**scenario)
+        if report.get("status") != "SQUEEZE_RISK":
+            raise RuntimeError(f"Expected SQUEEZE_RISK on demo runway, got {report.get('status')}")
+        if not report.get("conservation_verified"):
+            raise RuntimeError("Cash runway conservation_verified flag was False")
+        ledger = report.get("daily_ledger", [])
+        horizon_days = len(ledger)
+        if horizon_days != 30:
+            raise RuntimeError(f"Expected 30-day runway ledger, got {horizon_days}")
+        prev_close: int | None = None
+        for row in ledger:
+            opening = int(row["opening_cents"])
+            inflows = int(row["inflows_cents"])
+            po_out = int(row["po_outflows_cents"])
+            bills_out = int(row["bills_outflows_cents"])
+            tax_out = int(row["tax_outflows_cents"])
+            closing = int(row["closing_cents"])
+            if opening + inflows - po_out - bills_out - tax_out != closing:
+                raise RuntimeError(f"Per-day exact-cent conservation failed on day {row.get('day')}")
+            if prev_close is not None and opening != prev_close:
+                raise RuntimeError(f"Day-to-day continuity failed on day {row.get('day')}")
+            prev_close = closing
+        what_if = report.get("what_if_terms", {})
+        terms_count = len(what_if)
+        if set(what_if.keys()) != expected_terms:
+            raise RuntimeError(f"Unexpected what_if_terms keys: {sorted(what_if.keys())}")
+        if what_if["NET15"].get("status") != "COMFORTABLE" or what_if["NET30"].get("status") != "COMFORTABLE":
+            raise RuntimeError("Expected NET15/NET30 what-if relief to reach COMFORTABLE")
+        alert_count = len(report.get("alerts", []))
+        if alert_count < 1:
+            raise RuntimeError("Expected working-capital squeeze alerts on demo runway")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="cash_runway",
+        description="30-day working-capital runway + 4-term supplier what-if + cent conservation",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="simulations/sec",
+        notes=(
+            f"{horizon_days}-day squeeze scenario, {terms_count}-term what-if sweep, "
+            f"{horizon_days}/{horizon_days} days conserved, {alert_count} alerts"
+        ),
+    )
+
+
+def _bench_cohort_ltv(*, quick: bool) -> BenchmarkResult:
+    """16. Privacy-safe cohort retention, 6-segment RFM/LTV & win-back queue."""
+    from omni_one.packs.cohort_ltv import (
+        RFM_SEGMENTS,
+        analyze_customer_cohorts,
+        make_demo_cohort_events,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    events = make_demo_cohort_events(seed=42, shop="Bench Studio")
+    expected_segments = set(RFM_SEGMENTS)
+    total_customers = 0
+    total_orders = 0
+    cohort_count = 0
+    winback_count = 0
+
+    def _run_once() -> None:
+        nonlocal total_customers, total_orders, cohort_count, winback_count
+        report = analyze_customer_cohorts(events, shop="Bench Studio")
+        if not report.get("pii_redacted"):
+            raise RuntimeError("Cohort report did not assert pii_redacted=True")
+        total_customers = int(report.get("total_customers", 0))
+        total_orders = int(report.get("total_orders", 0))
+        if total_customers != 36 or total_orders != 75:
+            raise RuntimeError(
+                f"Unexpected demo cohort counts: customers={total_customers} orders={total_orders}"
+            )
+        cohorts = report.get("cohorts", [])
+        cohort_count = len(cohorts)
+        if cohort_count != 4:
+            raise RuntimeError(f"Expected 4 monthly cohorts, got {cohort_count}")
+        if sum(int(c["cohort_size"]) for c in cohorts) != total_customers:
+            raise RuntimeError("Cohort customer count conservation failed")
+        if sum(int(c["total_orders"]) for c in cohorts) != total_orders:
+            raise RuntimeError("Cohort order count conservation failed")
+        segments = report.get("segments", {})
+        if set(segments.keys()) != expected_segments:
+            raise RuntimeError(f"Unexpected RFM segment keys: {sorted(segments.keys())}")
+        if sum(int(segments[s]["customer_count"]) for s in RFM_SEGMENTS) != total_customers:
+            raise RuntimeError("RFM segment customer partition conservation failed")
+        if any(int(segments[s]["customer_count"]) <= 0 for s in RFM_SEGMENTS):
+            raise RuntimeError("Expected all 6 RFM segments populated on demo history")
+        winback_targets = report.get("winback_targets", [])
+        winback_count = len(winback_targets)
+        if winback_count < 1:
+            raise RuntimeError("Expected win-back targets on demo cohort history")
+        for target in winback_targets:
+            chash = str(target.get("customer_hash", ""))
+            if not chash.startswith("cust_") or len(chash) != 17 or "@" in chash:
+                raise RuntimeError(f"Invalid pseudonymized customer_hash: {chash!r}")
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="cohort_ltv",
+        description="Privacy-safe cohort retention, 6-segment RFM/LTV & win-back queue",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="analyses/sec",
+        notes=(
+            f"{total_customers} customers / {total_orders} orders ({cohort_count} cohorts), "
+            f"6 RFM segments, {winback_count} win-back targets, SHA-256 PII redacted"
+        ),
+    )
+
+
 def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
     """Filter `BENCHMARK_IDS` by optional comma-separated case-insensitive substrings."""
     if not filter_pattern or not filter_pattern.strip():
@@ -1127,7 +1279,7 @@ def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
 
 
 def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) -> BenchmarkReport:
-    """Execute Omni-One v2.5 platform benchmarks in an isolated environment."""
+    """Execute Omni-One v2.6 platform benchmarks in an isolated environment."""
     selected = _select_benchmarks(filter_pattern)
     t_start = time.perf_counter()
     env_info = _collect_environment()
@@ -1180,6 +1332,10 @@ def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) ->
                     results.append(_bench_fee_auditor(quick=quick))
                 elif bid == "portfolio_consolidator":
                     results.append(_bench_portfolio_consolidator(quick=quick))
+                elif bid == "cash_runway":
+                    results.append(_bench_cash_runway(quick=quick))
+                elif bid == "cohort_ltv":
+                    results.append(_bench_cohort_ltv(quick=quick))
                 else:  # pragma: no cover
                     raise ValueError(f"Unknown benchmark ID: {bid}")
     elapsed = time.perf_counter() - t_start
@@ -1284,7 +1440,7 @@ def render_markdown(report: BenchmarkReport) -> str:
         [
             "# Omni-One Performance Benchmarks",
             "",
-            "> **Measured, reproducible, offline wall-clock benchmarks across all 14 Omni-One v2.0–v2.5 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, and multi-shop portfolio consolidation.**",
+            "> **Measured, reproducible, offline wall-clock benchmarks across all 16 Omni-One v2.0–v2.6 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, and privacy-safe cohort retention & RFM/LTV.**",
             "",
             "All measurements below are captured directly by [`benchmarks/bench_suite.py`](../benchmarks/bench_suite.py) with `SELLER_LLM=mock` and `SELLER_MAX_LLM_USD=0.0` (zero network I/O, zero LLM token spend, zero third-party benchmark libraries).",
             "",
@@ -1331,29 +1487,29 @@ def render_markdown(report: BenchmarkReport) -> str:
             "1. **Monotonic Wall-Clock Timing:** Every measured sample uses `time.perf_counter()` (highest-resolution monotonic clock available on the host OS). For `cold_import_ms`, timing happens inside a fresh Python subprocess so module import caches (`sys.modules`) start completely cold on every sample.",
             "2. **Isolated Warmups & GC Hygiene:** Each in-process workload executes explicit warmup passes before recording timed rounds and invokes `gc.collect()` between measured rounds to avoid cross-sample garbage-collection jitter.",
             "3. **Percentile Calculation:** `Median` is exact `statistics.median`; `p95` uses linear interpolation (`R-7`) across sorted sample latencies. Throughput is computed from the median latency (`work_units / (median_ms / 1000)`).",
-            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, and 3-shop cross-border portfolios are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
-            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, and 10/10 portfolio rollup verification) so fast failures cannot masquerade as fast performance.",
+            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, and 4-month multi-channel customer cohort histories are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
+            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, and SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation) so fast failures cannot masquerade as fast performance.",
             "",
             "### Design Drivers",
             "",
-            "- **Sub-20 ms cold start:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
+            "- **Sub-20 ms cold start & modular facades:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports paired with thin CLI/MCP entrypoint facades ([`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md)) so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
             "- **End-to-end daily close timing:** `daily_close_with_vcp_ms` measures the complete default close path (4-layer pipeline, matplotlib summary chart, scenario engine, SKU P&L, profit playbooks, and RFC-6962 VCP sealing) rather than a stripped-down microbenchmark.",
-            "- **Pure-Python integer/Decimal accounting & cryptographic verification:** All v2.2–v2.5 engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`) execute in pure Python stdlib with exact `Decimal` / integer minor-unit arithmetic and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
-            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0007`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), and [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md).",
+            "- **Pure-Python integer/Decimal accounting & cryptographic verification:** All v2.2–v2.6 engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`) execute in pure Python stdlib with exact `Decimal` / integer minor-unit arithmetic and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
+            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0008`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), and [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md).",
             "",
             "---",
             "",
             "## Reproduce Locally",
             "",
             "```bash",
-            "# Run the full 14-benchmark suite and print the ASCII summary table",
+            "# Run the full 16-benchmark suite and print the ASCII summary table",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py",
             "",
-            "# Fast CI smoke run (<15s on 2 vCPU across all 14 benchmarks)",
+            "# Fast CI smoke run (<15s on 2 vCPU across all 16 benchmarks)",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick",
             "",
             "# Run a filtered subset of benchmarks (comma-separated substrings)",
-            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter fee_auditor,portfolio_consolidator",
+            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter cash_runway,cohort_ltv",
             "",
             "# List all registered benchmark IDs",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --list",
@@ -1371,7 +1527,7 @@ def render_markdown(report: BenchmarkReport) -> str:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run Omni-One deterministic performance benchmarks (14 platform workloads).",
+        description="Run Omni-One deterministic performance benchmarks (16 platform workloads).",
     )
     parser.add_argument(
         "--quick",
@@ -1389,7 +1545,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--list",
         dest="list_only",
         action="store_true",
-        help="List all 14 registered benchmark IDs and exit.",
+        help="List all 16 registered benchmark IDs and exit.",
     )
     parser.add_argument(
         "--json",

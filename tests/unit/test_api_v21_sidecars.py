@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 32 MCP tools + 11 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 34 MCP tools + 13 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,8 +41,8 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["tools"] == 32
-    assert data["mcp"]["resources"] == 11
+    assert data["mcp"]["tools"] == 34
+    assert data["mcp"]["resources"] == 13
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -50,6 +50,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v2_5_capabilities" in data
     assert "marketplace_fee_schedule_auditor_and_dispute_tickets" in data["v2_5_capabilities"]
     assert "multi_shop_multi_currency_portfolio_merkle_consolidation" in data["v2_5_capabilities"]
+    assert "v2_6_capabilities" in data
+    assert "working_capital_cash_runway_and_supplier_terms_planner" in data["v2_6_capabilities"]
+    assert "privacy_safe_customer_cohort_retention_and_rfm_ltv" in data["v2_6_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -905,3 +908,246 @@ def test_sdk_v25_fee_audit_and_portfolio_local_and_http_parity(
         assert pf_local["identity_verified"] is True
         assert pf_local["verification"]["verified"] is True
         assert len(pf_local["portfolio_merkle_root"]) == 64
+
+
+def test_api_seller_runway_demo_terms_close_folder_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/runway supports demo squeeze/terms lift, explicit close, folder, formats & 400 errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> SQUEEZE_RISK under NET0, positive lift under SPLIT_50_50 / NET15 / NET30
+    r_net0 = api_client.post(
+        "/api/v1/seller/runway",
+        json={"demo": True, "seed": 42, "shop": "Runway API Shop"},
+    )
+    assert r_net0.status_code == 200, r_net0.text
+    d0 = r_net0.json()
+    assert d0["schema_version"] == "runway-1.0"
+    assert d0["shop"] == "Runway API Shop"
+    assert d0["conservation_verified"] is True
+    assert d0["supplier_terms"] == "NET0"
+    assert d0["status"] == "SQUEEZE_RISK"
+    assert d0["trough_balance_usd"] < 0
+    assert d0["what_if_terms"]["SPLIT_50_50"]["trough_lift_vs_net0_usd"] > 0
+    assert d0["what_if_terms"]["NET15"]["status"] == "COMFORTABLE"
+    assert len(d0["daily_ledger"]) == 30
+
+    # 2) Demo overridden to NET15 -> flips COMFORTABLE with positive max_safe_owner_draw_today_usd
+    r_net15 = api_client.post(
+        "/api/v1/seller/runway",
+        json={"demo": True, "supplier_terms": "NET15", "horizon_days": 45, "quarterly_tax_day": None},
+    )
+    assert r_net15.status_code == 200, r_net15.text
+    d15 = r_net15.json()
+    assert d15["conservation_verified"] is True
+    assert d15["horizon_days"] == 45
+    assert d15["status"] == "COMFORTABLE"
+    assert d15["max_safe_owner_draw_today_usd"] > 0
+    assert d15["totals"]["total_tax_outflows_usd"] == 0.0
+
+    # 3) Explicit close dict + fixed bills
+    close_data = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "Close Runway Shop"}).json()
+    r_close = api_client.post(
+        "/api/v1/seller/runway",
+        json={
+            "close": close_data,
+            "opening_cash_usd": 1800.0,
+            "payout_lag_days": 7,
+            "fixed_bills": [{"name": "Warehouse", "amount_usd": 400.0, "day": 4}],
+        },
+    )
+    assert r_close.status_code == 200, r_close.text
+    rc = r_close.json()
+    assert rc["shop"] == "Close Runway Shop"
+    assert rc["conservation_verified"] is True
+    assert rc["payout_lag_days"] == 7
+    assert rc["totals"]["total_bills_outflows_usd"] == 400.0
+
+    # 4) Safe folder inside /tmp works; disallowed folder returns 400
+    demo_dir = make_seller_demo_folder(tmp_path / "runway_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/runway", json={"folder": str(demo_dir), "demo": False})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["conservation_verified"] is True
+    assert api_client.post("/api/v1/seller/runway", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 5) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/runway", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200 and "text/plain" in r_md.headers["content-type"]
+    assert "## Omni-One Working-Capital Cash Runway" in r_md.text
+
+    r_term = api_client.post("/api/v1/seller/runway", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200 and "text/plain" in r_term.headers["content-type"]
+    assert "OMNI-ONE WORKING-CAPITAL CASH RUNWAY" in r_term.text
+
+    # 6) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": True, "supplier_terms": "NET99"}).status_code == 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": True, "horizon_days": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": True, "horizon_days": 500}).status_code == 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": True, "payout_lag_days": -1}).status_code == 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": True, "safety_buffer_usd": -10}).status_code == 400
+    assert api_client.post("/api/v1/seller/runway", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_cohorts_demo_events_pii_folder_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/cohorts enforces zero-PII pseudonymization, supports events/folder/formats & 400 errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Demo stream -> 36 customers, 75 orders, 6 RFM segments, zero PII leakage
+    r_demo = api_client.post(
+        "/api/v1/seller/cohorts",
+        json={"demo": True, "seed": 42, "shop": "Cohort API Shop", "cac_usd": 18.0},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    assert "@example.com" not in r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "cohort-ltv-1.0"
+    assert d["shop"] == "Cohort API Shop"
+    assert d["pii_redacted"] is True
+    assert d["total_customers"] == 36
+    assert d["total_orders"] == 75
+    assert len(d["cohorts"]) == 4
+    assert len(d["segments"]) == 6
+    assert d["ltv_to_cac_ratio"] > 0
+    assert d["total_winback_opportunity_usd"] > 0
+    assert all(t["customer_hash"].startswith("cust_") for t in d["winback_targets"])
+
+    # 2) Explicit raw events containing sensitive emails -> zero raw email anywhere in response
+    raw_events = [
+        {
+            "timestamp": "2026-08-05T10:00:00Z",
+            "source": "orders",
+            "value": 95.0,
+            "metadata": {
+                "customer_email": "secret.vip.buyer@private.org",
+                "product": "Ceramic Mug",
+                "gmv": 95.0,
+                "fees": 3.0,
+                "shipping": 4.0,
+                "citation": "[orders.csv:2]",
+            },
+        },
+        {
+            "timestamp": "2026-08-20T10:00:00Z",
+            "source": "orders",
+            "value": 105.0,
+            "metadata": {
+                "customer_email": "secret.vip.buyer@private.org",
+                "product": "Ceramic Mug",
+                "gmv": 105.0,
+                "fees": 3.5,
+                "shipping": 4.0,
+                "citation": "[orders.csv:3]",
+            },
+        },
+    ]
+    r_ev = api_client.post(
+        "/api/v1/seller/cohorts",
+        json={
+            "events": raw_events,
+            "cac_usd": 20.0,
+            "reference_date": "2026-10-30",
+            "cogs_fallback_pct": 25.0,
+            "shop": "Privacy Shop",
+        },
+    )
+    assert r_ev.status_code == 200, r_ev.text
+    assert "secret.vip.buyer@private.org" not in r_ev.text
+    ev_res = r_ev.json()
+    assert ev_res["pii_redacted"] is True
+    assert ev_res["total_customers"] == 1
+    assert ev_res["repeat_customers"] == 1
+    assert ev_res["reference_date"] == "2026-10-30"
+    assert ev_res["winback_targets"][0]["citation"] == "[orders.csv:3]"
+
+    # 3) Safe folder inside /tmp works; disallowed folder returns 400
+    demo_dir = make_seller_demo_folder(tmp_path / "cohort_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/cohorts", json={"folder": str(demo_dir), "demo": False})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["pii_redacted"] is True
+    assert r_folder.json()["total_orders"] > 0
+    assert api_client.post("/api/v1/seller/cohorts", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/cohorts", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200 and "text/plain" in r_md.headers["content-type"]
+    assert "## Omni-One Cohort Retention & RFM/LTV Report" in r_md.text
+    assert "@example.com" not in r_md.text
+
+    r_term = api_client.post("/api/v1/seller/cohorts", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200 and "text/plain" in r_term.headers["content-type"]
+    assert "OMNI-ONE COHORT RETENTION & RFM/LTV ENGINE" in r_term.text
+    assert "@example.com" not in r_term.text
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/cohorts", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/cohorts", json={"events": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/cohorts", json={"demo": True, "cac_usd": -5}).status_code == 400
+    assert api_client.post("/api/v1/seller/cohorts", json={"demo": True, "cogs_fallback_pct": 120}).status_code == 400
+    assert api_client.post("/api/v1/seller/cohorts", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v26_runway_and_cohorts_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient simulate_cash_runway and analyze_cohorts achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Cash Runway parity (demo default, NET15 override, quarterly_tax_day=None)
+    for term in ("NET0", "SPLIT_50_50", "NET15", "NET30"):
+        rw_local = local_sdk.simulate_cash_runway(
+            demo=True,
+            seed=42,
+            shop="SDK Runway Shop",
+            supplier_terms=term,
+            horizon_days=30,
+        )
+        rw_http = http_sdk.simulate_cash_runway(
+            demo=True,
+            seed=42,
+            shop="SDK Runway Shop",
+            supplier_terms=term,
+            horizon_days=30,
+        )
+        assert rw_local == rw_http, f"runway parity mismatch on terms={term}"
+        assert rw_local["conservation_verified"] is True
+
+    rw_notax_local = local_sdk.simulate_cash_runway(demo=True, quarterly_tax_day=None)
+    rw_notax_http = http_sdk.simulate_cash_runway(demo=True, quarterly_tax_day=None)
+    assert rw_notax_local == rw_notax_http
+    assert rw_notax_local["totals"]["total_tax_outflows_usd"] == 0.0
+
+    # Customer Cohorts parity (demo + custom cac/cogs_fallback_pct/reference_date)
+    ch_local = local_sdk.analyze_cohorts(
+        demo=True,
+        seed=42,
+        shop="SDK Cohort Shop",
+        cac_usd=22.5,
+        cogs_fallback_pct=28.0,
+        reference_date="2026-10-31",
+    )
+    ch_http = http_sdk.analyze_cohorts(
+        demo=True,
+        seed=42,
+        shop="SDK Cohort Shop",
+        cac_usd=22.5,
+        cogs_fallback_pct=28.0,
+        reference_date="2026-10-31",
+    )
+    assert ch_local == ch_http
+    assert ch_local["pii_redacted"] is True
+    assert ch_local["total_customers"] == 36
+    assert ch_local["total_orders"] == 75

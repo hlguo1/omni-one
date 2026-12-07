@@ -4,21 +4,20 @@
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-green)
 ![cost](https://img.shields.io/badge/cost-%240%20default-brightgreen)
-![tests](https://img.shields.io/badge/tests-1900%2B%20passing-success)
-![version](https://img.shields.io/badge/version-v2.5.0-emerald)
+![tests](https://img.shields.io/badge/tests-2000%2B%20passing-success)
+![version](https://img.shields.io/badge/version-v2.6.0-emerald)
 
 **Live demo:** https://omni-one-dw5t.onrender.com/ — free Render instance; may sleep when idle and resets data on restart. Do not upload real shop data.
 
 > **New to Omni-One? Start here:**
 > - **Visual Wiki Portal (3 tracks — Shop Owner · CPA/Lender · Developer/MCP):** [`docs/wiki/README.md`](docs/wiki/README.md)
-> - **Flagship Interactive Showcase (Live SHA-256 Proof Lab, Safe-to-Spend Studio, 12 CLI Tabs & 13-Chapter Docs):** [`web/index.html`](web/index.html) (`/showcase/` on `omni-one serve`) · [`web/guide/index.html`](web/guide/index.html)
-> - **Verified Performance & Architecture (14-Engine Benchmarks & 7 ADRs incl. Portfolio Merkle Consolidation ADR-0007):** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md) · [`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md)
+> - **Flagship Interactive Showcase (Live SHA-256 Proof Lab, Safe-to-Spend & Runway Simulator, 14 CLI Tabs & 14-Chapter Docs):** [`web/index.html`](web/index.html) (`/showcase/` on `omni-one serve`) · [`web/guide/index.html`](web/guide/index.html)
+> - **Verified Performance & Architecture (16-Engine Benchmarks & 8 ADRs incl. Modular CLI & MCP Facades ADR-0008):** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md) · [`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md)
 
 **Sellers don't live in dashboards. They close the day.** Omni-One's **Daily Close** answers the 6
 questions a 1–5 person Shopify/Etsy/Amazon shop asks every morning — in one command, offline, $0:
 
-> Did I actually make money? Are marketplaces silently overcharging fees? How much cash is **Safe to Spend** after taxes & restocks? Is margin silently eroding? What stocks out TODAY?
-> Who is angry RIGHT NOW? What multi-shop Merkle roll-up, self-verifying audit packet, FX normalization, Slack/Discord/Teams/Email digest & double-entry ledger do I hand my CPA, team, or lender?
+> Did I actually make money? Will payout lags & supplier POs trigger a **cash-flow squeeze** next week? Which **repeat buyer cohorts & at-risk whales** drive LTV without leaking PII? Are marketplaces silently overcharging fees? How much cash is **Safe to Spend** after taxes & restocks? What stocks out TODAY & who is angry RIGHT NOW?
 > → `close.json + close.csv + sku_pnl.csv + reorder.csv + replies.txt + po.txt + proof.json + morning_brief.html` (+ 13-file `.zip` Audit Packet with zero-dependency `verify.py` & offline browser folder verifier)
 
 ```bash
@@ -26,6 +25,8 @@ git clone https://github.com/hlguo1/omni-one.git && cd omni-one
 pip install -r requirements-seller.txt && pip install -e .
 omni-one onboard --demo --non-interactive                           # 60s workspace + verified close + Morning Brief HTML + checklist
 omni-one close --demo --out ./close_today                           # profit $169.09 · $102.75 at risk · Tote ORDER TODAY
+omni-one runway --demo                                              # 30/60/90d exact-cent cash runway (-$173.40 NET0 -> +$761.00 NET15 · +$934.40 lift)
+omni-one cohorts --demo                                             # zero-PII SHA-256 retention cohorts, 6 RFM segments, 4.48x LTV:CAC & $787 win-back queue
 omni-one fee-audit --demo --tickets                                 # 8-channel exact Decimal fee auditor ($29.40/d · $882/30d · $10,731/yr) + dispute tickets
 omni-one portfolio --demo --base USD --verify                       # multi-shop USD+EUR+GBP -> USD roll-up + RFC-6962 portfolio_merkle_root + balanced GL
 omni-one sentinel --demo                                            # MAD/IQR/OLS longitudinal drift sentinel (6 detectors · $1,050.33/30d drag)
@@ -35,7 +36,7 @@ omni-one fx --demo --base EUR --components gmv=EUR,fees=EUR,shipping=GBP,cogs=CN
 omni-one ledger --demo --format qbo|xero|beancount                  # balanced Double-Entry General Ledger (Debits == Credits, VCP-anchored)
 omni-one diff --demo                                                # Profit Variance Bridge (+$84.66, -172 bps) + VCP CHAIN_INTACT audit
 omni-one completion zsh && omni-one version --json                  # zero-dep bash/zsh/fish shell completions + machine-readable version/doctor JSON
-omni-one mcp install --client claude                                # 1-command Claude/Cursor/Windsurf MCP v2.5 (32 tools · 11 URIs · 4 prompts)
+omni-one mcp install --client claude                                # 1-command Claude/Cursor/Windsurf MCP v2.6 (34 tools · 13 URIs · 4 prompts)
 ```
 
 Your shop: drop the mess in a folder (any headers, DMs, invoice photos), no renaming, no integration:
@@ -54,9 +55,11 @@ Every dollar cites `file:line` (e.g. `[inventory.csv:2] Tote on_hand=2`). See [`
 
 ## Why shops use it daily (not another dashboard)
 
-| Pain (real money) | Daily Close v2.5 gives you | Artifact / Command |
+| Pain (real money) | Daily Close v2.6 gives you | Artifact / Command |
 |---|---|---|
 | "GMV is vanity" | True profit GMV−fees−ship−COGS ($169.09 on $274 demo) | `close.csv` + `sku_pnl.csv` |
+| Profitable on paper, cash-squeezed by payout lags & upfront POs | **Working-Capital Cash Runway & Supplier Terms Planner**: exact `Decimal` integer-cent 30/60/90-day trajectory (`conservation_verified: True`), 8-channel payout lags (`1d`..`14d`), fixed bills & quarterly tax remittance, exact trough balance/date, `max_safe_owner_draw_today_usd`, and 4-term supplier negotiation lift (`NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` `+$467.20` lift → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift on demo) | `omni-one runway --demo` · `POST /api/v1/seller/runway` |
+| Growing blind on repeat retention & VIP churn without leaking customer PII | **Privacy-Safe Customer Cohort Retention & RFM/LTV Engine**: zero-PII SHA-256 pseudonymized (`cust_<12-hex>`, `pii_redacted: True`) monthly retention cohorts, exact repeat-purchase rate (`58.33%`), LTV:CAC (`4.48x`) & payback (`0.47` orders), 6 RFM segments (`CHAMPIONS`, `LOYAL`, `AT_RISK_WHALE`, `NEW_PROMISING`, `ONE_TIME_BUYER`, `HIBERNATING`), and win-back priority queue (`$787.00` recovery) preserving verbatim `[file:line]` citations | `omni-one cohorts --demo` · `POST /api/v1/seller/cohorts` |
 | Hidden marketplace & payment fee overcharges | **8-Channel Marketplace & Payment Fee Auditor**: published schedules (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) + custom overrides, exact `Decimal` cents, root-cause tags (`etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`), `$29.40/day` · `$882.00/30d` · `$10,731.00/yr` recovery + copy-paste **Platform Fee Dispute Tickets** with verbatim `[file:line]` citations | `omni-one fee-audit --demo --tickets` · `POST /api/v1/seller/fee-audit` |
 | Rolling up multi-shop cross-border brands without spreadsheet drift | **Multi-Shop Cross-Border Portfolio Consolidator** ([`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md)): consolidates `N` shops across 12 currencies (`USD+EUR+GBP -> USD/EUR/JPY`), exact minor-unit FX math, symmetric intercompany eliminations (`net_profit_impact_minor == 0`), hierarchical RFC-6962 `portfolio_merkle_root` + per-shop `O(log K)` inclusion proofs, capital-allocation tags (`SCALE_WINNER`/`CORE_PERFORMER`/`MARGIN_WATCH`/`CAPITAL_PROTECT`) & balanced consolidated GL | `omni-one portfolio --demo --base USD --verify` · `POST /api/v1/seller/portfolio` |
 | Silent margin erosion & stealth fee/COGS creep | **Margin Sentinel Drift Engine** ([`ADR-0006`](docs/adr/0006-robust-mad-iqr-margin-sentinel.md)): Median+MAD Modified Z-Score, Tukey IQR fences & OLS slopes across 6 detectors with non-overlapping 30d `$` drag + VCP chain audit | `omni-one sentinel --demo` · `POST /api/v1/seller/sentinel` |
@@ -70,27 +73,27 @@ Every dollar cites `file:line` (e.g. `[inventory.csv:2] Tote on_hand=2`). See [`
 | Slow reply → refund/1-star | Reply queue with copy-paste drafts (name, issue, order cite, 2h promise) + **Done-List** | `replies.txt` · `omni-one done <id>` |
 | Lender / landlord asks for proof | **Zero-PII Proof Certificate Card**: prove `kpi:true_profit` offline via RFC-6962 Merkle path | `omni-one prove --demo` · [`web/accountant/`](web/accountant/index.html) |
 
-Day 1: one refund saved or hidden fee dispute filed pays for the year (it's $0). Day 7: velocity learned, POs one-click, Done-List tracks completed impact.
-Day 30: Margin Sentinel & Fee Auditor guard your profit trend while `money_at_risk → $0` streaks compound. Principles: **$0 default, offline-first, cited numbers,
+Day 1: one refund saved, one cash crunch avoided via NET15 terms, or one hidden fee dispute filed pays for the year (it's $0). Day 7: velocity learned, POs one-click, Done-List tracks completed impact.
+Day 30: Cash Runway, Privacy-Safe Cohorts, Margin Sentinel & Fee Auditor guard your profit trend while `money_at_risk → $0` streaks compound. Principles: **$0 default, offline-first, cited numbers,
 zero LLM arithmetic, laptop-private data.**
 
 ---
 
 ## Engineering Quality & Verified Benchmarks
 
-Measured offline on a 2-vCPU reference VM (`Linux 6.18.65`, `Intel(R) Xeon(R) CPU @ 2.30GHz`, `CPython 3.12.16`, `SELLER_LLM=mock`, `SELLER_MAX_LLM_USD=0.0`) across **14 deterministic engines** via [`benchmarks/bench_suite.py`](benchmarks/bench_suite.py). Full methodology, p95/min distributions, and reproduction commands live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+Measured offline on a 2-vCPU reference VM (`Linux 6.18.65`, `Intel(R) Xeon(R) CPU @ 2.30GHz`, `CPython 3.12.16`, `SELLER_LLM=mock`, `SELLER_MAX_LLM_USD=0.0`) across **16 deterministic engines** via [`benchmarks/bench_suite.py`](benchmarks/bench_suite.py). Full methodology, p95/min distributions, and reproduction commands live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 | Benchmark Workload | Measured Median | Throughput | Notes |
 |---|---:|---:|---|
-| Cold `import omni_one` (PEP 562 lazy exports) | **`16.05 ms`** | **62.3 imports/sec** | Fresh isolated `python3 -c` subprocess (p95 `17.86 ms`) |
+| Cold `import omni_one` (PEP 562 lazy exports) | **`16.05 ms`** | **62.3 imports/sec** | Isolated subprocess (`6.6 ms` modular facade cold import · `ADR-0008`) |
 | Omnichannel ingest (Shopify + Etsy + Stripe) | **`164.9 ms`** | **`9,096 rows/sec`** | 1,500 mixed CSV rows, zero GMV double-counting |
 | Full `build_daily_close()` + VCP v1 sealing | **`205.0 ms`** | **4.9 closes/sec** | Seed-42 shop: briefing, scenarios, SKU P&L, playbooks, proof |
 | 500-claim RFC-6962 Merkle tree (JCS + SHA-256) | **`9.67 ms`** | **103.4 trees/sec** | 500 leaf hashes + 9-level binary tree |
 | Selective-disclosure `prove` + `verify` | **`1.08 ms`** | **`923 roundtrips/sec`** | Exact `923.1 roundtrips/sec` on 500-claim tree (depth 9) |
 | Zero-CDN `morning_brief.html` render | **`0.636 ms`** | **1,571 renders/sec** | 26,885 bytes, strict CSP, 3 inline SVGs |
 
-- **Static Quality, Algebraic Proofs, Zero Deprecations & Docs Gates:** **`0 ruff`** errors across `src/`, `tests/`, `scripts/`, and `benchmarks/`; **`0 mypy --check-untyped-defs`** errors across `src/omni_one/`; **`0` Omni-One `DeprecationWarning`s** on Python 3.10–3.12 (eliminated all 12 deprecated `datetime.utcnow()` calls in favor of `datetime.now(timezone.utc)`); **PEP 561 `py.typed`** marker at `src/omni_one/py.typed`; **760+ algebraic property proofs** (`tests/unit/test_property_invariants.py`); **107 offline TypeScript SDK checks** across 19 typed endpoints (`sdks/ts/`); **14 deterministic engine benchmarks** (`benchmarks/bench_suite.py`); zero-warning multilingual rendering (`core/vision.py`); and **165+ internal Markdown links** verified in CI via [`scripts/check_docs_links.py`](scripts/check_docs_links.py) (`make check-docs`).
-- **Architecture Decision Records ([`docs/adr/README.md`](docs/adr/README.md) — 7 Accepted ADRs):**
+- **Static Quality, Algebraic Proofs, Zero Deprecations & Docs Gates:** **`0 ruff`** errors across `src/`, `tests/`, `scripts/`, and `benchmarks/`; **`0 mypy --check-untyped-defs`** errors across `src/omni_one/`; **`0` Omni-One `DeprecationWarning`s** on Python 3.10–3.12 (`datetime.now(timezone.utc)`); **PEP 561 `py.typed`** marker at `src/omni_one/py.typed`; **760+ algebraic property proofs** (`tests/unit/test_property_invariants.py`); **119/119 offline TypeScript SDK checks** across **21 typed endpoints** (`sdks/ts/` v2.6.0); **16 deterministic engine benchmarks** (`benchmarks/bench_suite.py`); modular `src/omni_one/cli_commands/` + `src/omni_one/mcp/` facades (`ADR-0008`, `6.6 ms` cold import, 0 warnings); zero-warning multilingual rendering (`core/vision.py`); and **170+ internal Markdown links** verified in CI via [`scripts/check_docs_links.py`](scripts/check_docs_links.py) (`make check-docs`).
+- **Architecture Decision Records ([`docs/adr/README.md`](docs/adr/README.md) — 8 Accepted ADRs):**
   - [`ADR-0001`](docs/adr/0001-zero-llm-arithmetic.md) — **Zero-LLM Arithmetic & `$0.0` Default Budget Gate**
   - [`ADR-0002`](docs/adr/0002-pure-sidecar-contract-stability.md) — **Pure-Sidecar Isolation & Golden Contract Stability**
   - [`ADR-0003`](docs/adr/0003-vcp-v1-rfc6962-rfc8785-parity.md) — **VCP v1: RFC-6962 Merkle Trees, RFC-8785 JCS & Pure-JS FIPS 180-4 Parity**
@@ -98,6 +101,7 @@ Measured offline on a 2-vCPU reference VM (`Linux 6.18.65`, `Intel(R) Xeon(R) CP
   - [`ADR-0005`](docs/adr/0005-self-verifying-audit-packets.md) — **Self-Verifying Audit Packets & Zero-Dependency Standalone `verify.py`**
   - [`ADR-0006`](docs/adr/0006-robust-mad-iqr-margin-sentinel.md) — **Robust MAD / IQR / OLS Margin Sentinel Over VCP Hash-Chained Closes**
   - [`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md) — **Hierarchical RFC-6962 Portfolio Merkle Consolidation, Minor-Unit FX Aggregation & Intercompany Elimination**
+  - [`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md) — **Modular Facade + Domain-Package Pattern for CLI & MCP Entrypoints**
 
 ## Engine underneath (deterministic-first)
 
@@ -114,13 +118,17 @@ messy folder → [Foundry: versioned datasets, expectations gate, DuckDB $0]
 - **Suite** `src/omni_one/engine/`: `foundry.py` `ontology.py` `workshop.py` `aip.py` `governance.py` `apollo.py`
 - **Vision** `src/omni_one/core/vision.py`: Tesseract + OpenCV + Matplotlib ($0, offline, photo→text+chart, zero-warning CJK/emoji glyph isolation)
 - **Seller packs** `src/omni_one/packs/`: `seller_os.py`, `seller_scenarios.py` (12), `seller_close.py`, `unit_economics.py`, `omnichannel.py`, `close_memory.py`
-- **v2.1–v2.5 Pure Sidecars** `src/omni_one/packs/`: `fee_auditor.py`, `portfolio_consolidator.py`, `shell_completion.py`, `margin_sentinel.py`, `notify_formats.py`, `audit_packet.py`, `fx_normalize.py`, `accounting_ledger.py`, `close_diff.py`, `tax_cash_reserve.py`, `action_checklist.py`, `digest_html.py`, `proof_card.py`, `watcher.py`, `mcp_install.py`
-- **Modular MCP v2.5** `src/omni_one/mcp/`: `common.py`, `tools.py`, `resources.py`, `prompts.py`, `protocol.py`, `__init__.py` (behind a 100% backward-compatible `src/omni_one/mcp_server.py` facade; `SERVER_INFO["version"] == "2.5.0"`)
+- **v2.1–v2.6 Pure Sidecars** `src/omni_one/packs/`: `cash_runway.py`, `cohort_ltv.py`, `fee_auditor.py`, `portfolio_consolidator.py`, `shell_completion.py`, `margin_sentinel.py`, `notify_formats.py`, `audit_packet.py`, `fx_normalize.py`, `accounting_ledger.py`, `close_diff.py`, `tax_cash_reserve.py`, `action_checklist.py`, `digest_html.py`, `proof_card.py`, `watcher.py`, `mcp_install.py`
+- **Modular CLI & MCP v2.6 Facades ([`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md))**:
+  - `src/omni_one/cli_commands/`: `common.py`, `core_ops.py`, `sidecars.py`, `mcp_cli.py`, `closes.py`, `__init__.py` (behind a ~145-LOC backward-compatible `src/omni_one/cli.py` facade; `6.6 ms` cold import, 0 warnings)
+  - `src/omni_one/mcp/`: `common.py`, `tools.py`, `resources.py`, `prompts.py`, `protocol.py`, `__init__.py` (behind a backward-compatible `src/omni_one/mcp_server.py` facade; `SERVER_INFO["version"] == "2.6.0"`)
 
 ## Use it your way
 
 ```bash
 omni-one onboard --demo --non-interactive                           # 60s workspace + verified close + checklist + HTML brief
+omni-one runway --demo                                              # 30/60/90d exact-cent cash runway (-$173.40 NET0 -> +$761.00 NET15 · +$934.40 lift)
+omni-one cohorts --demo                                             # zero-PII SHA-256 cohorts, 6 RFM segments, 4.48x LTV:CAC & $787 win-back queue
 omni-one fee-audit --demo --tickets                                 # 8-channel exact Decimal fee auditor ($29.40/d · $882/30d · $10,731/yr) + dispute tickets
 omni-one portfolio --demo --base USD --verify                       # multi-shop USD+EUR+GBP -> USD roll-up + RFC-6962 portfolio_merkle_root + balanced GL
 omni-one sentinel --demo                                            # MAD/IQR/OLS longitudinal drift sentinel (6 detectors + VCP chain audit)
@@ -135,7 +143,7 @@ omni-one checklist list && omni-one done <id>                       # track comp
 omni-one watch --folder /tmp/my_shop --out ./closes --once          # debounced folder auto-close
 omni-one completion bash|zsh|fish                                   # dynamic zero-dependency shell completions
 omni-one version --json && omni-one doctor --json                   # machine-readable version, schema & environment diagnostics
-omni-one mcp install --client claude && omni-one mcp inspect        # 1-command AI copilot wiring (32 tools · 11 URIs · 4 prompts)
+omni-one mcp install --client claude && omni-one mcp inspect        # 1-command AI copilot wiring (34 tools · 13 URIs · 4 prompts)
 omni-one serve --port 5003 &                                        # API at /api/docs + PWAs at /
 ```
 
@@ -143,6 +151,8 @@ omni-one serve --port 5003 &                                        # API at /ap
 |---|---|
 | `POST /api/v1/seller/close {"demo":true}` | Daily Close bundle (SKU P&L, Health Score, Playbooks & VCP Proof) |
 | `POST /api/v1/seller/close/upload` (multipart) | **Zero-retention browser upload close** (drop CSVs/DMs/invoice photos; temp dir wiped before return) |
+| `POST /api/v1/seller/runway` | **Working-Capital Cash Runway & Supplier Terms Planner** (exact `Decimal` integer-cent 30/60/90-day cash trajectory, `conservation_verified: True`, 8-channel payout lags, fixed bills & quarterly tax remittance, exact trough balance/date, `max_safe_owner_draw_today_usd`, and 4-term supplier lift `NET0`/`SPLIT_50_50`/`NET15`/`NET30`) |
+| `POST /api/v1/seller/cohorts` | **Privacy-Safe Customer Cohort Retention & RFM/LTV Engine** (zero-PII SHA-256 `cust_<12-hex>`, `pii_redacted: True`, monthly retention cohorts, exact repeat-purchase rate, LTV:CAC & payback orders, 6 RFM segments, and win-back priority queue preserving verbatim `[file:line]` citations) |
 | `POST /api/v1/seller/fee-audit` | **Marketplace & Payment Fee Schedule Auditor** (8 published channel schedules + custom overrides, exact `Decimal` cents, root-cause tags, 30d/annual recoverable leakage & copy-paste Platform Fee Dispute Tickets with verbatim `[file:line]` citations) |
 | `POST /api/v1/seller/portfolio` | **Multi-Shop Cross-Border Portfolio Consolidator** ([`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md) — `N` shops across 12 currencies, exact minor-unit FX math, symmetric intercompany eliminations `net_profit_impact_minor == 0`, hierarchical RFC-6962 `portfolio_merkle_root` + `O(log K)` per-shop proofs, capital-allocation tags & balanced consolidated GL) |
 | `POST /api/v1/seller/sentinel` | **Margin Sentinel Longitudinal Drift & Early-Warning Engine** (Median+MAD Modified Z-Score, Tukey IQR fences, OLS trend slopes, 6 dollar-quantified detectors, non-overlapping 30d `$` drag & VCP chain audit) |
@@ -163,17 +173,26 @@ omni-one serve --port 5003 &                                        # API at /ap
 | `POST /api/v1/seller/briefing` / `operations` / `scenarios/run` / `photo` | briefing / full loop / 12 decisions / invoice photo OCR |
 | `POST /api/v1/analyze {"records":[...]}` | raw 4-layer pipeline |
 | `GET /metrics` | Prometheus counters (20 stable counters) |
-| MCP `omni-one mcp serve` (`python3 -m omni_one.mcp_server`) | **MCP JSON-RPC 2.0 v2.5** (`2024-11-05` + `2025-03-26`) · **32 tools** + **11 resource URIs** (9 concrete incl. `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel` & `omni://shop/audit-manifest` + 2 templates) + **4 grounded prompts** |
+| MCP `omni-one mcp serve` (`python3 -m omni_one.mcp_server`) | **MCP JSON-RPC 2.0 v2.6** (`2024-11-05` + `2025-03-26`) · **34 tools** + **13 resource URIs** (11 concrete incl. `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel` & `omni://shop/audit-manifest` + 2 templates) + **4 grounded prompts** |
 
-### What's new in v2.5 — Marketplace Fee Schedule Auditor, Multi-Shop Portfolio Merkle Consolidation (ADR-0007), CLI Shell Completions, MCP v2.5, TS SDK v2.5 & 14-Engine Benchmarks
+### What's new in v2.6 — Working-Capital Cash Runway Planner, Privacy-Safe Cohorts & RFM/LTV, Modular CLI Facade (ADR-0008), MCP v2.6, TS SDK v2.6 & 16-Engine Benchmarks
+
+- **Working-Capital Cash Runway & Supplier Terms Planner** (`src/omni_one/packs/cash_runway.py`, `schema_version: "runway-1.0"`): translates any Daily Close, Tax Reserve Vault snapshot, and recurring bills into an exact `decimal.Decimal` integer-cent 30/60/90-day cash trajectory (`conservation_verified: True` verified on every simulated day), models **8-channel payout settlement lags** (`1d` PayPal/Square, `2d` Shopify/Stripe, `3d` Etsy/eBay, `7d` TikTok, `14d` Amazon), schedules fixed bills and quarterly tax remittances, computes exact trough balance/date & `max_safe_owner_draw_today_usd`, and evaluates **4 supplier payment terms** (`NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` `+$467.20` lift → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift on the built-in demo). Wired end-to-end across `omni-one runway --demo`, `POST /api/v1/seller/runway`, MCP tool `cash_runway` + resource `omni://shop/runway`, Python `OmniOneClient.simulate_cash_runway()`, and TypeScript `client.simulateCashRunway()`.
+- **Privacy-Safe Customer Cohort Retention & RFM/LTV Engine** (`src/omni_one/packs/cohort_ltv.py`, `schema_version: "cohort-ltv-1.0"`): zero-PII SHA-256 pseudonymized (`cust_<12-hex>`, `pii_redacted: True`) monthly acquisition cohort retention (`m0..m3`), exact repeat-purchase rate (`58.33%`), gross-profit LTV:CAC (`4.48x` at `$18.00` CAC) & payback (`0.47` orders), deterministic **6-segment RFM partitioning** (`CHAMPIONS`, `LOYAL`, `AT_RISK_WHALE`, `NEW_PROMISING`, `ONE_TIME_BUYER`, `HIBERNATING`), and a ranked win-back priority queue (`11` targets · `5` at-risk whales · `$787.00` est. recovery) preserving verbatim `[file:line]` order citations. Wired end-to-end across `omni-one cohorts --demo`, `POST /api/v1/seller/cohorts`, MCP tool `cohort_ltv` + resource `omni://shop/cohorts`, Python `OmniOneClient.analyze_cohorts()`, and TypeScript `client.analyzeCohorts()`.
+- **Modular `src/omni_one/cli_commands/` Facade ([`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md)), MCP v2.6, `@omni-one/sdk-ts` v2.6.0 & 16-Engine Benchmarks**:
+  - **Modular CLI Facade (`ADR-0008`)**: decomposed monolithic 2,056-LOC `src/omni_one/cli.py` into a ~145-LOC 100% backward-compatible facade + 5 cohesive domain modules under `src/omni_one/cli_commands/` (`common.py`, `core_ops.py`, `sidecars.py`, `mcp_cli.py`, `closes.py`) — **`6.6 ms` cold import**, **0 warnings**, lossless Typer introspection for dynamic shell completions.
+  - **Modular MCP v2.6** (`SERVER_INFO["version"] == "2.6.0"`): expands to **34 tools** (adding `cash_runway`, `cohort_ltv`), **13 resource URIs** (11 concrete adding `omni://shop/runway` & `omni://shop/cohorts` + 2 URI templates), and **4 grounded prompts**.
+  - **TypeScript SDK (`@omni-one/sdk-ts` v2.6.0 in [`sdks/ts/`](sdks/ts/README.md))**: zero-dependency Fetch client for Node 18+ and browsers with **119/119 offline checks passing** across **21 typed endpoints** (adding `simulateCashRunway` and `analyzeCohorts`).
+  - **16-Engine Benchmark Suite & 8 Accepted ADRs**: expanded [`benchmarks/bench_suite.py`](benchmarks/bench_suite.py) and [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) to **16 deterministic engines**, and accepted [`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md) (`ADR-0001`–`ADR-0008`).
+
+### Shipped in v2.5 — Marketplace Fee Schedule Auditor, Multi-Shop Portfolio Merkle Consolidation (ADR-0007), CLI Shell Completions, MCP v2.5, TS SDK v2.5 & 14-Engine Benchmarks
 
 - **Marketplace & Payment Fee Schedule Auditor** (`src/omni_one/packs/fee_auditor.py`, `schema_version: "fee-audit-1.0"`): audits marketplace orders and payment-processor settlements against published fee schedules for **8 channels** (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) plus custom overrides using exact `decimal.Decimal` integer-cent math (`ROUND_HALF_UP`). Classifies root causes (`etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`), quantifies 30-day & annualized recoverable leakage (`$29.40/day` · `$882.00/30d` · `$10,731.00/yr` across 4/10 orders on the built-in demo), and generates copy-paste **Platform Fee Dispute Tickets** preserving verbatim `[file:line]` citations. Wired end-to-end across `omni-one fee-audit --demo --tickets`, `POST /api/v1/seller/fee-audit`, MCP tool `fee_audit` + resource `omni://shop/fee-audit`, Python `OmniOneClient.fee_audit()`, and TypeScript `client.auditFees()`.
-- **Multi-Shop Cross-Border Portfolio Consolidator** (`src/omni_one/packs/portfolio_consolidator.py`, [`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md), `schema_version: "portfolio-1.0"`): consolidates `N` subsidiary shops across all 12 currencies (`USD + EUR + GBP -> USD/EUR/JPY`) in exact integer minor units (`true_profit_minor == gmv_minor - fees_minor - shipping_minor - cogs_minor`), enforces profit-neutral symmetric intercompany revenue/COGS eliminations (`net_profit_impact_minor == 0`), builds a canonical **Hierarchical RFC-6962 Portfolio Merkle Root** (`portfolio_merkle_root` + per-shop `O(log K)` inclusion proofs + 10-check `verify_portfolio_rollup()`), assigns capital-allocation rankings (`SCALE_WINNER` / `CORE_PERFORMER` / `MARGIN_WATCH` / `CAPITAL_PROTECT`), and emits a **Consolidated Balanced Double-Entry Ledger** (QBO/Xero/Beancount, anchored to `portfolio_merkle_root`). Wired across `omni-one portfolio --demo --base USD --verify`, `POST /api/v1/seller/portfolio`, MCP tool `portfolio_consolidate` + resource `omni://portfolio/consolidated`, Python `OmniOneClient.consolidate_portfolio()`, and TypeScript `client.consolidatePortfolio()`.
+- **Multi-Shop Cross-Border Portfolio Consolidator** (`src/omni_one/packs/portfolio_consolidator.py`, [`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md), `schema_version: "portfolio-1.0"`): consolidates `N` subsidiary shops across all 12 currencies (`USD + EUR + GBP -> USD/EUR/JPY`) in exact integer minor units (`true_profit_minor == gmv_minor - fees_minor - shipping_minor - cogs_minor`), enforces profit-neutral symmetric intercompany revenue/COGS eliminations (`net_profit_impact_minor == 0`), builds a canonical **Hierarchical RFC-6962 Portfolio Merkle Root** (`portfolio_merkle_root` + per-shop `O(log K)` inclusion proofs + 10-check `verify_portfolio_rollup()`), assigns capital-allocation rankings (`SCALE_WINNER` / `CORE_PERFORMER` / `MARGIN_WATCH` / `CAPITAL_PROTECT`), and emits a **Consolidated Balanced Double-Entry Ledger** (QBO/Xero/Beancount, anchored directly to `portfolio_merkle_root`). Wired across `omni-one portfolio --demo --base USD --verify`, `POST /api/v1/seller/portfolio`, MCP tool `portfolio_consolidate` + resource `omni://portfolio/consolidated`, Python `OmniOneClient.consolidate_portfolio()`, and TypeScript `client.consolidatePortfolio()`.
 - **CLI Developer Ergonomics, Modular MCP v2.5, `@omni-one/sdk-ts` v2.5.0 & 14-Engine Benchmarks**:
   - **Dynamic Zero-Dependency Shell Completions & Machine-Readable Diagnostics** (`src/omni_one/packs/shell_completion.py`): dynamically introspects Typer commands/subcommands for `omni-one completion bash|zsh|fish` alongside `omni-one version --json` and `omni-one doctor --json`.
-  - **Modular MCP v2.5** (`SERVER_INFO["version"] == "2.5.0"`): expands to **32 tools** (adding `fee_audit`, `portfolio_consolidate`), **11 resource URIs** (9 concrete adding `omni://shop/fee-audit` & `omni://portfolio/consolidated` + 2 URI templates), and **4 grounded prompts**.
-  - **TypeScript SDK (`@omni-one/sdk-ts` v2.5.0 in [`sdks/ts/`](sdks/ts/README.md))**: zero-dependency Fetch client for Node 18+ and browsers with **107 offline checks passing** across **19 typed endpoints** (adding `auditFees` and `consolidatePortfolio`).
-  - **14-Engine Benchmark Suite & 7 Accepted ADRs**: expanded [`benchmarks/bench_suite.py`](benchmarks/bench_suite.py) and [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) to **14 deterministic engines**, and accepted [`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md) (`ADR-0001`–`ADR-0007`).
+  - **Modular MCP v2.5** (`SERVER_INFO["version"] == "2.5.0"`): expanded to **32 tools** (`fee_audit`, `portfolio_consolidate`), **11 resource URIs** (9 concrete + 2 templates), and **4 grounded prompts**.
+  - **TypeScript SDK (`@omni-one/sdk-ts` v2.5.0)** & **14-Engine Benchmark Suite**: 107 offline checks across 19 typed endpoints and `ADR-0007`.
 
 ### Shipped in v2.4 — Margin Sentinel Drift Detection, Zero-Network Digests, MCP v2.4, TypeScript SDK v2.4 & Offline Audit-Packet Verifier
 
@@ -224,14 +243,16 @@ omni-one simulate --demo --price-lift 5 --cogs-cut 10 --shift-direct 40 --budget
 omni-one history --shop "Maya's Handmade"
 ```
 
-- **Python SDK (`src/omni_one/client.py`, PEP 561 `py.typed`):** `from omni_one.client import OmniOneClient; c = OmniOneClient.local()`. Methods (local or HTTP parity): `c.close()`, `.fee_audit()`, `.consolidate_portfolio()`, `.margin_sentinel()`, `.notify_payload()`, `.audit_packet()`, `.verify_audit_packet()`, `.fx_normalize()`, `.accounting_ledger()`, `.diff_closes()`, `.verify_close()`, `.prove_claim()`, `.tax_cash_reserve()`, `.morning_digest_html()`, `.checklist()`, `.simulate_profit()`, `.close_history()`, plus all 11 vertical/ops closes and `.auto(folder)`.
-- **TypeScript SDK ([`@omni-one/sdk-ts` v2.5.0](sdks/ts/README.md)):** zero-dependency Fetch client for Node 18+ & browsers (**107 offline checks passing**, **19 typed endpoints**) with full v2.0–v2.5 sidecar parity (`verifyClose`, `simulateProfit`, `closeHistory`, `taxCashReserve`, `proveClaim`, `accountingLedger`, `diffCloses`, `auditPacket`, `auditPacketZip`, `fxNormalize`, `marginSentinel`, `notifyPayload`, `auditFees`, `consolidatePortfolio`).
+- **Python SDK (`src/omni_one/client.py`, PEP 561 `py.typed`):** `from omni_one.client import OmniOneClient; c = OmniOneClient.local()`. Methods (local or HTTP parity): `c.close()`, `.simulate_cash_runway()`, `.analyze_cohorts()`, `.fee_audit()`, `.consolidate_portfolio()`, `.margin_sentinel()`, `.notify_payload()`, `.audit_packet()`, `.verify_audit_packet()`, `.fx_normalize()`, `.accounting_ledger()`, `.diff_closes()`, `.verify_close()`, `.prove_claim()`, `.tax_cash_reserve()`, `.morning_digest_html()`, `.checklist()`, `.simulate_profit()`, `.close_history()`, plus all 11 vertical/ops closes and `.auto(folder)`.
+- **TypeScript SDK ([`@omni-one/sdk-ts` v2.6.0](sdks/ts/README.md)):** zero-dependency Fetch client for Node 18+ & browsers (**119/119 offline checks passing**, **21 typed endpoints**) with full v2.0–v2.6 sidecar parity (`verifyClose`, `simulateProfit`, `closeHistory`, `taxCashReserve`, `proveClaim`, `accountingLedger`, `diffCloses`, `auditPacket`, `auditPacketZip`, `fxNormalize`, `marginSentinel`, `notifyPayload`, `auditFees`, `consolidatePortfolio`, `simulateCashRunway`, `analyzeCohorts`).
 
 ## vs. the world
 
-| | Omni-One v2.5 | Shopify reports | LangChain/RAG demo | Enterprise suite |
+| | Omni-One v2.6 | Shopify reports | LangChain/RAG demo | Enterprise suite |
 |---|---|---|---|---|
 | True profit + Safe-to-Spend Tax Vault | yes, `file:line` cited | GMV-centric | no | yes, enterprise cost |
+| Working-Capital Cash Runway & Supplier Terms | yes, exact `Decimal` cents + `NET0`→`NET30` lift | no | hallucinates balances | paid FP&A add-on |
+| Privacy-Safe Cohort Retention & RFM/LTV | yes, SHA-256 `cust_<12-hex>` zero-PII + `[file:line]` | basic repeat % | leaks PII to cloud | $$$ CDP / BI suite |
 | 8-Channel Fee Auditor + Dispute Tickets | yes, exact `Decimal` cents + `[file:line]` | no | hallucinates fees | paid recovery SaaS |
 | Multi-Shop Portfolio Merkle Consolidation | yes, 12-ccy FX + RFC-6962 `O(log K)` + GL | 1 store | no | $$$ ERP consolidation |
 | MAD/IQR/OLS Margin Sentinel (6 detectors) | yes, 50% breakdown point + VCP chain | basic KPI charts | hallucinates trends | $$$ BI add-on |
@@ -241,32 +262,32 @@ omni-one history --shop "Maya's Handmade"
 | Balanced Double-Entry GL + Close Diff | yes, QBO/Xero/Beancount + `CHAIN_INTACT` | CSV dump only | hallucinates math | manual setup |
 | Cryptographic Merkle proof + Zero-PII cert | yes, offline SHA-256 (`923/s` verify) | no | no | no |
 | 10-channel + payout reconciliation | yes, no double-count (`9,096 rows/s`) | 1 channel | no | $$$ connectors |
-| Angry-customer drafts + Done-List + MCP + Shell DX | yes, 32 MCP tools · 11 URIs · TS SDK v2.5 · completions | no | generic chat | no |
+| Angry-customer drafts + Done-List + MCP + Shell DX | yes, 34 MCP tools · 13 URIs · TS SDK v2.6 · modular CLI | no | generic chat | no |
 | Cost / privacy | $0, laptop-private | subscription + cloud | API $$$ | enterprise $$$ |
 
 ## Verify (robust, offline)
 
 ```bash
-make test       # 1,900+ tests (core + fee-audit + portfolio + completion + sentinel + notify + audit-packet + fx + 760+ property proofs + ledger + diff + VCP + MCP v2.5 + API/CLI e2e)
+make test       # 2,000+ tests (core + runway + cohorts + fee-audit + portfolio + completion + sentinel + notify + audit-packet + fx + 760+ property proofs + ledger + diff + VCP + MCP v2.6 + API/CLI e2e)
 make lint       # 0 ruff across src/tests/scripts/benchmarks + 0 mypy --check-untyped-defs across src/omni_one
-make check-docs # verify 165+ internal Markdown links across README, ADRs, Wiki & reference docs
-make bench      # reproducible 14-engine offline wall-clock benchmark suite -> docs/BENCHMARKS.md
-node sdks/ts/tests/run.mjs  # 107 offline TypeScript SDK v2.5.0 checks across 19 typed endpoints
+make check-docs # verify 170+ internal Markdown links across README, ADRs, Wiki & reference docs
+make bench      # reproducible 16-engine offline wall-clock benchmark suite -> docs/BENCHMARKS.md
+node sdks/ts/tests/run.mjs  # 119/119 offline TypeScript SDK v2.6.0 checks across 21 typed endpoints
 make test-all   # + generated-client contracts (py/ts/go), regen check
 make close      # Daily Close bundle -> ./close_today (+ morning_brief.html + proof.json + sku_pnl.csv)
 make e2e        # methodology loop PASSED + golden KPIs (GMV $274 / profit $169.09)
 make eval       # 500-record bypass/cost/latency -> docs/EVAL_REPORT.md
 ```
 
-Scale of this repo: **134+ typed Python modules (`py.typed`), 1,900+ offline tests + 760+ algebraic property proofs + 107 TS SDK checks, 0 Ruff · 0 Mypy (`check_untyped_defs`) · 0 `DeprecationWarning`s · 0 broken docs links** — 10 channel connectors (58 fixtures),
-Verifiable Close Protocol (VCP v1), 15 pure v2.1–v2.5 sidecars (including 8-Channel Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger & Close Diff), 7 accepted ADRs (`ADR-0001`..`ADR-0007`), 14-engine reproducible benchmark suite, 5-locale i18n (EN/ES/ZH/FR/DE), 80-shop eval corpus + 9 notebooks, `@omni-one/sdk-ts` v2.5 (19 typed endpoints) + Go + generated
-Python/TS/Go clients, Start/Guide/Close/Accountant zero-CDN PWAs (with 1-click QBO/Xero/Beancount & Audit Packet `.zip` downloads + offline browser Audit-Packet Folder Verifier), modular MCP JSON-RPC 2.0 v2.5 (`src/omni_one/mcp/`: 32 tools · 11 resource URIs · 4 prompts), K8s/Helm/Terraform/Grafana,
+Scale of this repo: **140+ typed Python modules (`py.typed`), 2,000+ offline tests + 760+ algebraic property proofs + 119 TS SDK checks, 0 Ruff · 0 Mypy (`check_untyped_defs`) · 0 `DeprecationWarning`s · 0 broken docs links** — 10 channel connectors (58 fixtures),
+Verifiable Close Protocol (VCP v1), 17 pure v2.1–v2.6 sidecars (including Working-Capital Cash Runway & Supplier Terms Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV Engine, 8-Channel Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger & Close Diff), 8 accepted ADRs (`ADR-0001`..`ADR-0008`), modular `src/omni_one/cli_commands/` (`6.6 ms` cold import) & `src/omni_one/mcp/` facades, 16-engine reproducible benchmark suite, 5-locale i18n (EN/ES/ZH/FR/DE), 80-shop eval corpus + 9 notebooks, `@omni-one/sdk-ts` v2.6 (21 typed endpoints) + Go + generated
+Python/TS/Go clients, Start/Guide/Close/Accountant zero-CDN PWAs (with interactive Working-Capital Runway Simulator, 1-click QBO/Xero/Beancount & Audit Packet `.zip` downloads + offline browser Audit-Packet Folder Verifier), modular MCP JSON-RPC 2.0 v2.6 (`src/omni_one/mcp/`: 34 tools · 13 resource URIs · 4 prompts), K8s/Helm/Terraform/Grafana,
 ES/ZH docs. See [`docs/wiki/README.md`](docs/wiki/README.md) and [`docs/handbook/00-quick-reference.md`](docs/handbook/00-quick-reference.md).
 
 ## Docs
 
 - **Visual Wiki Portal (start here):** [`docs/wiki/README.md`](docs/wiki/README.md)
-- **Benchmarks & ADRs:** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`..[`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md))
+- **Benchmarks & ADRs:** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`..[`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md))
 - Ritual: [`docs/DAILY_CLOSE.md`](docs/DAILY_CLOSE.md) · VCP Spec: [`docs/VERIFIABLE_CLOSE_PROTOCOL.md`](docs/VERIFIABLE_CLOSE_PROTOCOL.md) · 60s: [`docs/QUICKSTART.md`](docs/QUICKSTART.md) · API: [`docs/API.md`](docs/API.md) · CLI: [`docs/CLI.md`](docs/CLI.md)
 - Deploy/cron/7am: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · Roadmap: [`docs/ROADMAP.md`](docs/ROADMAP.md) · Scenarios: [`docs/SCENARIOS.md`](docs/SCENARIOS.md)
 - Core: [`docs/MULTI_LAYER_ARCHITECTURE.md`](docs/MULTI_LAYER_ARCHITECTURE.md) · [`docs/EVAL_REPORT.md`](docs/EVAL_REPORT.md) · Seller: [`docs/SELLER_OS.md`](docs/SELLER_OS.md)
@@ -274,12 +295,13 @@ ES/ZH docs. See [`docs/wiki/README.md`](docs/wiki/README.md) and [`docs/handbook
 
 ## Roadmap
 
+**v2.6 shipped**: Working-Capital Cash Runway & Supplier Terms Planner (`omni-one runway`, exact `Decimal` integer-cent 30/60/90d cash trajectory, `conservation_verified: True`, 8-channel payout lags, `NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift), Privacy-Safe Customer Cohort Retention & RFM/LTV Engine (`omni-one cohorts`, SHA-256 `cust_<12-hex>` zero-PII, `58.33%` repeat rate, `4.48x` LTV:CAC, 6 RFM segments, `$787.00` cited win-back queue), Modular `src/omni_one/cli_commands/` Facade ([`ADR-0008`](docs/adr/0008-modular-cli-and-mcp-facades.md), ~145-LOC `cli.py`, `6.6 ms` cold import), Modular MCP v2.6 (`34 tools · 13 URIs · 4 prompts`), TypeScript SDK `@omni-one/sdk-ts` v2.6.0 (`119/119` offline checks, 21 typed endpoints), 16-engine reproducible benchmarks, and Flagship Showcase Edition 2.6 with live interactive Working-Capital Runway Simulator.
 **v2.5 shipped**: Marketplace & Payment Fee Schedule Auditor (`omni-one fee-audit`, 8 published channels + custom overrides, `$29.40/day` / `$882.00/30d` / `$10,731.00/yr` recovery + copy-paste dispute tickets), Multi-Shop Cross-Border Portfolio Consolidator (`omni-one portfolio`, 12 currencies, symmetric intercompany eliminations, hierarchical RFC-6962 `portfolio_merkle_root`, balanced consolidated GL, [`ADR-0007`](docs/adr/0007-portfolio-merkle-consolidation.md)), CLI Developer Ergonomics (`omni-one completion bash|zsh|fish`, `version --json`, `doctor --json`), Modular MCP v2.5 (`32 tools · 11 URIs · 4 prompts`), TypeScript SDK `@omni-one/sdk-ts` v2.5.0 (107 offline checks, 19 typed endpoints), and 14-engine reproducible benchmarks.
 **v2.4 shipped**: Margin Sentinel Longitudinal Drift & Early-Warning Engine (`omni-one sentinel`, MAD/IQR/OLS across 6 dollar-quantified detectors, [`ADR-0006`](docs/adr/0006-robust-mad-iqr-margin-sentinel.md)), Zero-Network Notification & Digest Formatters (`omni-one notify --channel slack|discord|teams|email`), Modular MCP v2.4 (`30 tools · 9 URIs incl. omni://shop/sentinel · 4 prompts`), TypeScript SDK `@omni-one/sdk-ts` v2.4.0 (95 offline checks across all v2.0–v2.4 sidecars), Accountant PWA 100% offline Audit-Packet Folder Verifier, and zero-`utcnow()` Python 3.12 clean timestamps.
 **v2.3 shipped**: Self-Verifying 13-File CPA & SBA-Lender Audit Packets (`omni-one audit-packet`, reproducible `.zip` + zero-dependency standalone `verify.py`, `ADR-0005`), 12-Currency Exact `Decimal` FX Normalization & 5-Point Sensitivity Matrix (`omni-one fx`), Modular `src/omni_one/mcp/` Architecture, zero-warning multilingual rendering (`core/vision.py`), 760+ algebraic property proofs (`tests/unit/test_property_invariants.py`), CI Markdown link gate (`make check-docs`), and 1-click Close PWA QBO/Xero/Beancount/Audit Packet `.zip` downloads.
 **v2.2 shipped**: Balanced Double-Entry Accounting Ledger (`qbo`/`xero`/`beancount`), Cryptographic Close Diff & Profit Variance Bridge (`omni-one diff`), reproducible wall-clock benchmarks (`docs/BENCHMARKS.md`), 4 accepted ADRs (`ADR-0001`..`ADR-0004`), PEP 561 `py.typed`, and zero-warning `ruff` + `mypy --check-untyped-defs`.
 **v2.1 shipped**: Pure-sidecar adoption suite (`onboard`, Tax & Cash Reserve Vault, Zero-PII Selective-Disclosure Proof Cards, zero-CDN Morning Brief HTML Digest, persistent Action Done-List, debounced Folder Watcher), MCP Server & 1-command installer, and Dual-Audience Visual Wiki + Offline Guide.
-**Next (v2.6)**: Hosted close-by-email (forward inbox -> verified close reply), shelf-photo stock counts, live webhook push adapters, supplier PO dispatch network.
+**Next (v2.7)**: Hosted close-by-email (forward inbox -> verified close reply), shelf-photo stock counts, live webhook push adapters, supplier PO dispatch network.
 Propose a scenario: `.github/ISSUE_TEMPLATE/seller_scenario.yml`.
 
 *Apache-2.0. Built for the shop that can't afford a data team — one verifiable close at a time.*

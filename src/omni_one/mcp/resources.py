@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v2.5 (9 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v2.6 (11 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -60,6 +60,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://portfolio/consolidated",
         "name": "Consolidated Multi-Shop Portfolio",
         "description": "Multi-currency cross-border portfolio consolidation with RFC-6962 portfolio_merkle_root, shop rankings, and balanced consolidated ledger.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/runway",
+        "name": "Working-Capital Cash Runway",
+        "description": "30-day integer-cent cash-flow runway simulation with payout lag, supplier payment-terms what-if lift (NET0/SPLIT_50_50/NET15/NET30), trough balance, and max safe owner draw.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/cohorts",
+        "name": "Privacy-Safe Customer Cohorts & LTV",
+        "description": "Zero-PII SHA-256 pseudonymized monthly retention cohorts, LTV:CAC, 6 RFM segments, and cited win-back priority queue.",
         "mimeType": "application/json",
     },
     {
@@ -304,6 +316,44 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(portfolio_payload, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/runway":
+        from omni_one.packs.cash_runway import (
+            make_demo_runway_scenario,
+            simulate_cash_runway,
+        )
+
+        scenario = make_demo_runway_scenario(seed=42, shop="demo")
+        runway_report = simulate_cash_runway(**scenario)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(runway_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/cohorts":
+        from omni_one.packs.cohort_ltv import (
+            analyze_customer_cohorts,
+            make_demo_cohort_events,
+        )
+
+        cohort_report = analyze_customer_cohorts(
+            make_demo_cohort_events(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(cohort_report, indent=2, default=str),
                 }
             ]
         }

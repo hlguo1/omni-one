@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.5)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.6)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.5.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.6.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.5 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.6 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v2.5 Sidecar Examples
+## v2.0–v2.6 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -168,6 +168,41 @@ console.log(
 );
 ```
 
+### Working-Capital Cash Runway & Customer Cohort / LTV Engine (`simulateCashRunway`, `analyzeCohorts`)
+
+```ts
+// Day-by-day working-capital cash runway, safe owner draw & supplier payment-terms planner
+const runway = await client.simulateCashRunway({
+  demo: true,
+  opening_cash_usd: 2500,
+  horizon_days: 30,
+  payout_lag_days: 3,
+  supplier_terms: "NET0",
+  safety_buffer_usd: 500,
+});
+console.log(
+  runway.status,
+  runway.conservation_verified,
+  runway.trough_balance_usd,
+  runway.max_safe_owner_draw_today_usd,
+  runway.alerts[0]?.citation, // verbatim "[runway:day_N]" citation
+);
+
+// Privacy-safe customer cohort retention, 6-segment RFM, LTV:CAC & win-back queue (zero PII)
+const cohorts = await client.analyzeCohorts({
+  demo: true,
+  cac_usd: 18.0,
+  cogs_fallback_pct: 30.0,
+  shop: "our shop",
+});
+console.log(
+  cohorts.pii_redacted, // true (customers pseudonymized to cust_<sha256[:12]>)
+  cohorts.ltv_to_cac_ratio,
+  cohorts.winback_targets[0]?.customer_hash,
+  cohorts.winback_targets[0]?.citation, // verbatim "[file:line]" citation
+);
+```
+
 ## API Surface
 
 ### Core Seller OS
@@ -184,7 +219,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v2.5 Sidecars
+### v2.0–v2.6 Sidecars
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -202,8 +237,10 @@ console.log(
 | `notifyPayload(payload)` | `POST /api/v1/seller/notify` | `NotifyPayloadResult` |
 | `auditFees(payload)` | `POST /api/v1/seller/fee-audit` | `FeeAuditResult` |
 | `consolidatePortfolio(payload)` | `POST /api/v1/seller/portfolio` | `PortfolioConsolidationResult` |
+| `simulateCashRunway(payload)` | `POST /api/v1/seller/runway` | `CashRunwayResult` |
+| `analyzeCohorts(payload)` | `POST /api/v1/seller/cohorts` | `CohortLtvResult` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult` (plus typed request option interfaces for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult` (plus typed request option interfaces for every method).
 
 Close & sidecar types subpath:
 
@@ -211,10 +248,10 @@ Close & sidecar types subpath:
 import { closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  FeeAuditRequest,
-  FeeAuditResult,
-  PortfolioConsolidationRequest,
-  PortfolioConsolidationResult,
+  CashRunwayRequest,
+  CashRunwayResult,
+  CohortLtvRequest,
+  CohortLtvResult,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -237,7 +274,7 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, v2.5 endpoints,
+# spins local expectations only; asserts method shapes, v2.6 endpoints,
 # sidecar mock-HTTP roundtrips, citation preservation, and retry logic
 ```
 

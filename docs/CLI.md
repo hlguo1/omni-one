@@ -1,17 +1,19 @@
-# CLI Reference (Omni-One v2.5)
+# CLI Reference (Omni-One v2.6)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...`.
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (14 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0007`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (modular ~145-LOC facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — see [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (16 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0008`).
 
-## Core Daily Adoption Commands (v2.5)
+## Core Daily Adoption Commands (v2.6)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
 | `omni-one close --demo --out ./close_today` | **Daily Close bundle** (`close.json`, `close.csv`, `sku_pnl.csv`, `reorder.csv`, `replies.txt`, `po.txt`, `proof.json`, `morning_brief.html`); supports `--budget`, `--remember`, `--locale en\|es\|zh\|fr\|de` |
-| `omni-one fee-audit --demo --tickets [--folder PATH] [--format terminal\|markdown\|json]` | **Marketplace & Payment Fee Schedule Auditor**: audits orders & settlements across 8 published schedules (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) + custom overrides using exact `Decimal` cents; classifies surcharges (`etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`), projects 30d/annual recovery (`$29.40/d · $882.00/30d · $10,731.00/yr` on demo), and generates copy-paste **Platform Fee Dispute Tickets** preserving verbatim `[file:line]` citations |
-| `omni-one portfolio --demo --base USD --verify [--format terminal\|markdown\|json]` | **Multi-Shop Cross-Border Portfolio Consolidator** ([ADR-0007](./adr/0007-portfolio-merkle-consolidation.md)): consolidates `N` shops across 12 currencies (`USD+EUR+GBP -> USD/EUR/JPY`) in exact minor units, applies profit-neutral symmetric intercompany eliminations (`net_profit_impact_minor == 0`), seals a canonical **Hierarchical RFC-6962 `portfolio_merkle_root`** + per-shop `O(log K)` inclusion proofs, ranks shops (`SCALE_WINNER`/`CORE_PERFORMER`/`MARGIN_WATCH`/`CAPITAL_PROTECT`), and emits a balanced consolidated Double-Entry GL |
-| `omni-one sentinel --demo [--shop "our shop"] [--min-history 3] [--format terminal\|markdown\|json]` | **Margin Sentinel Drift & Early-Warning Engine**: Median+MAD Modified Z-Score (`0.6745 * (x - median) / MAD`), Tukey IQR fences & OLS slopes across 6 dollar-quantified detectors + non-overlapping 30d `$` drag + VCP hash-chain audit ([ADR-0006](./adr/0006-robust-mad-iqr-margin-sentinel.md)) |
+| `omni-one runway --demo [--opening-cash 850] [--horizon 30] [--payout-lag 3] [--terms NET0\|SPLIT_50_50\|NET15\|NET30] [--markdown\|--json]` | **Working-Capital Cash Runway & Supplier Terms Planner**: exact `Decimal` integer-cent 30/60/90-day cash trajectory (`conservation_verified: True` on every day), 8-channel payout lags (`1d`..`14d`), fixed bills & quarterly tax remittance, exact trough balance/date, `max_safe_owner_draw_today_usd`, and 4-term supplier lift (`NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` `+$467.20` lift → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift on demo) |
+| `omni-one cohorts --demo [--folder PATH] [--cac 18.0] [--cogs-fallback-pct 30.0] [--markdown\|--json]` | **Privacy-Safe Customer Cohort Retention & RFM/LTV Engine**: zero-PII SHA-256 pseudonymized (`cust_<12-hex>`, `pii_redacted: True`) monthly retention cohorts, exact repeat-purchase rate (`58.33%`), LTV:CAC (`4.48x`) & payback (`0.47` orders), 6 RFM segments (`CHAMPIONS`, `LOYAL`, `AT_RISK_WHALE`, `NEW_PROMISING`, `ONE_TIME_BUYER`, `HIBERNATING`), and win-back priority queue (`$787.00` est. recovery) preserving verbatim `[file:line]` citations |
+| `omni-one fee-audit --demo --tickets [--folder PATH] [--markdown\|--json]` | **Marketplace & Payment Fee Schedule Auditor**: audits orders & settlements across 8 published schedules (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) + custom overrides using exact `Decimal` cents; classifies surcharges (`etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`), projects 30d/annual recovery (`$29.40/d · $882.00/30d · $10,731.00/yr` on demo), and generates copy-paste **Platform Fee Dispute Tickets** preserving verbatim `[file:line]` citations |
+| `omni-one portfolio --demo --base USD --verify [--markdown\|--json]` | **Multi-Shop Cross-Border Portfolio Consolidator** ([ADR-0007](./adr/0007-portfolio-merkle-consolidation.md)): consolidates `N` shops across 12 currencies (`USD+EUR+GBP -> USD/EUR/JPY`) in exact minor units, applies profit-neutral symmetric intercompany eliminations (`net_profit_impact_minor == 0`), seals a canonical **Hierarchical RFC-6962 `portfolio_merkle_root`** + per-shop `O(log K)` inclusion proofs, ranks shops (`SCALE_WINNER`/`CORE_PERFORMER`/`MARGIN_WATCH`/`CAPITAL_PROTECT`), and emits a balanced consolidated Double-Entry GL |
+| `omni-one sentinel --demo [--shop "our shop"] [--days 14] [--markdown\|--json]` | **Margin Sentinel Drift & Early-Warning Engine**: Median+MAD Modified Z-Score (`0.6745 * (x - median) / MAD`), Tukey IQR fences & OLS slopes across 6 dollar-quantified detectors + non-overlapping 30d `$` drag + VCP hash-chain audit ([ADR-0006](./adr/0006-robust-mad-iqr-margin-sentinel.md)) |
 | `omni-one notify --demo --channel slack\|discord\|teams\|email [--out PATH]` | **Zero-Network Notification & Digest Formatters**: deterministic Slack Block Kit, Discord Embeds, MS Teams Adaptive Cards (v1.4), and inline-CSS HTML/Text Email Digests — zero network calls, XSS/mrkdwn escaped, verbatim `[file:line]` citations & VCP digest footer |
 | `omni-one audit-packet --demo --out ./audit_packet --zip ./audit_packet.zip` | **Self-Verifying CPA & SBA-Lender Audit Packet**: deterministic 13-file directory + bit-for-bit reproducible `.zip` containing `manifest.json` (`packet_merkle_root`), VCP proofs, QuickBooks/Xero/Beancount ledgers, HTML certificate & brief, and zero-dependency standalone `verify.py` ([ADR-0005](./adr/0005-self-verifying-audit-packets.md)) |
 | `omni-one fx --demo --base EUR [--components ...] [--rates-file FILE] [--markdown]` | **Multi-Currency FX Normalization**: converts uniform or mixed cross-border P&L across 12 currencies (`USD`..`SGD`, incl. 0-decimal `JPY`) with exact `Decimal` cross-rates, guaranteed minor-unit P&L identity, and 5-point sensitivity (`-5%`..`+5%`) |
@@ -29,6 +31,35 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md),
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
 
+## Working-Capital Cash Runway & Supplier Terms Planner (`omni-one runway`)
+
+Simulate day-by-day working-capital cash flow over 30/60/90-day horizons (`1..365d`) in exact `Decimal` integer cents (`conservation_verified: True` on every day), model **8-channel payout lags** (`paypal`/`square` 1d, `shopify`/`stripe` 2d, `etsy`/`ebay` 3d, `tiktok` 7d, `amazon` 14d), schedule fixed bills & quarterly tax remittance, compute `max_safe_owner_draw_today_usd`, and compare all 4 supplier payment terms (`NET0`, `SPLIT_50_50`, `NET15`, `NET30`):
+
+```bash
+# 1. Run built-in working-capital squeeze demo
+#    (NET0 -$173.40 SQUEEZE_RISK -> SPLIT_50_50 +$293.80 [+$467.20 lift] -> NET15/NET30 +$761.00 COMFORTABLE [+$934.40 lift])
+omni-one runway --demo
+
+# 2. Simulate NET15 supplier terms or longer payout lags with Markdown / JSON output
+omni-one runway --demo --terms NET15 --payout-lag 7 --horizon 60 --markdown
+omni-one runway --folder /tmp/my_shop --opening-cash 2500 --safety-buffer 500 --json
+```
+
+Alert codes: `SQUEEZE_RISK`, `SAFETY_BUFFER_BREACH`, `PO_TIMING_CONFLICT`, and `PAYOUT_LAG_GAP` — each anchored to `[runway:day_N]` citations with exact dollar actions.
+
+## Privacy-Safe Customer Cohort Retention & RFM/LTV Engine (`omni-one cohorts`)
+
+Compute zero-PII monthly acquisition cohorts (`m0..m3`), repeat-purchase rate, gross-profit LTV:CAC & payback orders, deterministic 6-segment RFM partitioning (`CHAMPIONS`, `LOYAL`, `AT_RISK_WHALE`, `NEW_PROMISING`, `ONE_TIME_BUYER`, `HIBERNATING`), and a ranked win-back priority queue preserving verbatim `[file:line]` citations while pseudonymizing every raw customer identifier via SHA-256 (`cust_<12-hex>`, `pii_redacted: True`):
+
+```bash
+# 1. Run built-in 4-month multi-channel demo (75 orders · 36 customers · 58.33% repeat · 4.48x LTV:CAC · $787 win-back)
+omni-one cohorts --demo
+
+# 2. Analyze a real shop folder with custom CAC and Markdown/JSON export
+omni-one cohorts --folder /tmp/my_shop --cac 22.50 --markdown
+omni-one cohorts --folder /tmp/my_shop --cac 18.00 --json
+```
+
 ## Marketplace & Payment Fee Schedule Auditor (`omni-one fee-audit`)
 
 Audit marketplace order fees and payment-processor settlements against published schedules for **8 channels** (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) or custom overrides using exact `Decimal` integer-cent math (`fee-audit-1.0`), classify root causes, project 30-day & annualized recovery, and emit copy-paste **Platform Fee Dispute Tickets** preserving verbatim `[file:line]` citations:
@@ -39,8 +70,8 @@ Audit marketplace order fees and payment-processor settlements against published
 omni-one fee-audit --demo --tickets
 
 # 2. Audit a local shop folder with Markdown or JSON output
-omni-one fee-audit --folder /tmp/my_shop --format markdown
-omni-one fee-audit --folder /tmp/my_shop --format json --out ./fee_audit.json
+omni-one fee-audit --folder /tmp/my_shop --markdown
+omni-one fee-audit --folder /tmp/my_shop --json
 ```
 
 Root-cause classifications: `etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`, and `unscheduled_fee_overcharge`.
@@ -54,15 +85,15 @@ Consolidate `N` multi-currency shop closes (`USD + EUR + GBP -> USD/EUR/JPY`, su
 omni-one portfolio --demo --base USD --verify
 
 # 2. Report in EUR or zero-decimal JPY with Markdown or JSON output
-omni-one portfolio --demo --base EUR --format markdown
-omni-one portfolio --demo --base JPY --format json --out ./portfolio_jpy.json
+omni-one portfolio --demo --base EUR --markdown
+omni-one portfolio --demo --base JPY --json
 ```
 
 See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-portfolio-merkle-consolidation.md) for the exact minor-unit aggregation, intercompany elimination neutrality proof, and two-tier Merkle verification specification.
 
-## Shell Completions & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
+## Shell Completions, Modular CLI Facade & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-Generate dynamic, zero-dependency shell completions introspected directly from Omni-One's Typer CLI (`src/omni_one/packs/shell_completion.py`), and inspect version/environment health as structured JSON for CI scripts:
+In v2.6 ([ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), `src/omni_one/cli.py` is a ~145-LOC backward-compatible facade delegating to 5 cohesive modules under `src/omni_one/cli_commands/` (`common.py`, `core_ops.py`, `sidecars.py`, `mcp_cli.py`, `closes.py`) with `6.6 ms` cold import and zero warnings. Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -84,8 +115,8 @@ Detect silent margin erosion, stealth fee hikes, shipping spikes, and supplier C
 omni-one sentinel --demo
 
 # 2. Emit Markdown or JSON report for a real shop's CloseMemory history
-omni-one sentinel --shop "Maya's Handmade" --format markdown
-omni-one sentinel --shop "Maya's Handmade" --format json --out ./sentinel_report.json
+omni-one sentinel --shop "Maya's Handmade" --markdown
+omni-one sentinel --shop "Maya's Handmade" --json
 ```
 
 Detectors: `margin_erosion`, `fee_rate_creep`, `shipping_ratio_spike`, `cogs_drift`, `gmv_velocity_drop`, and `risk_exposure_surge` with non-overlapping 30-day profit drag accounting. See [ADR-0006: Robust MAD / IQR / OLS Margin Sentinel](./adr/0006-robust-mad-iqr-margin-sentinel.md).
@@ -144,10 +175,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **32 tools** incl. `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **11 resource URIs** — 9 concrete incl. `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **34 tools** incl. `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **13 resource URIs** — 11 concrete incl. `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.5 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.5.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.6 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.6.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -164,7 +195,7 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
 | `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 14-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 16-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
 `make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + zero `DeprecationWarning`s).
