@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.3)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.4)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.3.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.4.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.3 sidecars (33 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.4 sidecars (35 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.3 Sidecar Examples
+## v2.0–v3.4 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -431,7 +431,46 @@ console.log(
 );
 ```
 
-## API Surface (33 Endpoints)
+### B2B Wholesale AR Aging / ASC 326 CECL & Promo Margin Auditor (`auditArAging`, `auditPromoMargins`)
+
+```ts
+// B2B wholesale AR aging & ASC 326 CECL expected credit loss monitor with hard credit-limit holds
+const ar = await client.auditArAging({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  as_of_date: "2026-11-15",
+});
+console.log(
+  ar.ar_conservation_verified, // true (bucket sum === account sum === total_open_ar, 0c drift)
+  ar.allowance_conservation_verified, // true (bucket CECL sum === bad_debt_allowance, 0c drift)
+  ar.total_open_ar_usd, // 51800.0 (golden demo across 10 open wholesale invoices)
+  ar.bad_debt_allowance_usd, // 4852.75 (9.37% deterministic ASC 326 CECL reserve)
+  ar.net_realizable_ar_usd, // 46947.25 (total_open_ar - bad_debt_allowance)
+  ar.blocked_account_count, // 3 (CREDIT_HOLD / OVER_LIMIT / PAST_DUE_STOP)
+  ar.collections_queue[0]?.citation, // verbatim "[ar:11]" citation
+);
+
+// Promo, coupon & stacked-code margin auditor using exact Hamilton Largest-Remainder apportionment
+const promo = await client.auditPromoMargins({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  max_discount_cap_pct: 25.0,
+  min_margin_floor_pct: 15.0,
+  leak_usage_threshold: 5,
+});
+console.log(
+  promo.discount_conservation_verified, // true (Hamilton stacked-code splits sum with 0c residual)
+  promo.profit_conservation_verified, // true (gross - discount - cogs - shipping - fee === net_profit)
+  promo.discount_conservation_residual_cents, // 0
+  promo.negative_margin_bleed_usd, // 113.75 (negative-margin bleed across 9 orders)
+  promo.projected_30d_margin_saved_usd, // 763.93 (recoverable margin from revoking VIP40 & blocking stacking)
+  promo.action_queue[0]?.citation, // verbatim "[orders:15]" citation
+);
+```
+
+## API Surface (35 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -447,7 +486,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.3 Sidecars (27 Endpoints)
+### v2.0–v3.4 Sidecars (29 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -479,8 +518,10 @@ console.log(
 | `auditChargebacks(req)` | `POST /api/v1/seller/chargebacks` | `ChargebackShieldReport` |
 | `buildFinancialStatements(req)` | `POST /api/v1/seller/statements` | `FinancialStatementsReport` |
 | `planWarehouseRebalance(req)` | `POST /api/v1/seller/rebalance` | `WarehouseRebalanceReport` |
+| `auditArAging(req)` | `POST /api/v1/seller/ar-aging` | `ArAgingReport` |
+| `auditPromoMargins(req)` | `POST /api/v1/seller/promo-audit` | `PromoAuditReport` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -488,10 +529,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  FinancialStatementsRequest,
-  FinancialStatementsReport,
-  WarehouseRebalanceRequest,
-  WarehouseRebalanceReport,
+  ArAgingRequest,
+  ArAgingReport,
+  PromoAuditRequest,
+  PromoAuditReport,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -514,9 +555,9 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, all 33 v3.3 endpoints,
-# sidecar mock-HTTP roundtrips, 4-way GAAP 3-statement tie-out & strict-CSP HTML lender pack,
-# exact per-SKU warehouse unit conservation & positive-ROI transfer gating, citation preservation, and retry logic
+# spins local expectations only; asserts method shapes, all 35 v3.4 endpoints,
+# sidecar mock-HTTP roundtrips, B2B AR aging & ASC 326 CECL allowance conservation + hard credit holds,
+# Hamilton Largest-Remainder stacked-promo apportionment + bleed/leak detection, citation preservation, and retry logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

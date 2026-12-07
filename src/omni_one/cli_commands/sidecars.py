@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`)."""
 from __future__ import annotations
 
 import csv
@@ -1742,6 +1742,168 @@ def rebalance_command(
         typer.echo(render_rebalance_terminal(report), nl=False)
 
 
+def ar_aging_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 6-account, 10-invoice B2B wholesale AR demo ledger",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"accounts": [...], "invoices": [...]} or invoice list) or CSV',
+    ),
+    as_of: str | None = typer.Option(
+        None,
+        "--as-of",
+        help="Valuation date in ISO format YYYY-MM-DD (overrides ledger as_of_date)",
+    ),
+    credit_sales: float | None = typer.Option(
+        None,
+        "--credit-sales",
+        help="Period credit sales in USD for DSO calculation (>= 0)",
+    ),
+    period_days: int = typer.Option(
+        30,
+        "--period-days",
+        help="DSO measurement window in days (>= 1)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """AR-AGING: B2B wholesale AR aging, DSO, ASC 326 CECL allowance & automated credit-hold shield ($0)."""
+    from omni_one.packs.ar_aging import (
+        audit_ar_aging,
+        make_demo_ar_ledger,
+        render_ar_aging_markdown,
+        render_ar_aging_terminal,
+    )
+
+    try:
+        ledger_data: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            ledger_data = _load_records_file(file, kind="AR ledger")
+        elif demo:
+            ledger_data = make_demo_ar_ledger(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit B2B wholesale AR aging."
+            )
+        report = audit_ar_aging(
+            ledger_data,
+            as_of_date=as_of,
+            period_credit_sales_usd=credit_sales,
+            period_days=period_days,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_ar_aging_markdown(report), nl=False)
+    else:
+        typer.echo(render_ar_aging_terminal(report), nl=False)
+
+
+def _normalize_promo_csv_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Coerce standard CSV string booleans in `is_restricted` while rejecting invalid strings."""
+    normalized: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        raw_restr = item.get("is_restricted")
+        if isinstance(raw_restr, str):
+            low = raw_restr.strip().lower()
+            if low in {"true", "1", "yes", "y"}:
+                item["is_restricted"] = True
+            elif low in {"false", "0", "no", "n"}:
+                item["is_restricted"] = False
+        normalized.append(item)
+    return normalized
+
+
+def promo_audit_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 19-order Q4 DTC promo & discount-stacking demo stream",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"orders": [...]} or order list) or CSV',
+    ),
+    max_cap: float = typer.Option(
+        25.0,
+        "--max-cap",
+        help="Maximum allowed effective discount cap % of gross price (0..100)",
+    ),
+    min_margin: float = typer.Option(
+        15.0,
+        "--min-margin",
+        help="Minimum post-discount net margin floor % (0..100)",
+    ),
+    leak_threshold: int = typer.Option(
+        5,
+        "--leak-threshold",
+        help="Minimum redemptions to flag a restricted code as leaked (>= 1)",
+    ),
+    period_days: int = typer.Option(
+        7,
+        "--period-days",
+        help="Audit window in days for 30-day savings projection (>= 1)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """PROMO-AUDIT: promo code, leaked coupon & discount-stacking margin-erosion auditor ($0)."""
+    from omni_one.packs.promo_auditor import (
+        audit_promo_margins,
+        make_demo_promo_orders,
+        render_promo_markdown,
+        render_promo_terminal,
+    )
+
+    try:
+        orders_data: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            loaded = _load_records_file(file, kind="Promo orders")
+            if isinstance(loaded, list) and Path(file).expanduser().suffix.lower() == ".csv":
+                orders_data = _normalize_promo_csv_rows(loaded)
+            else:
+                orders_data = loaded
+        elif demo:
+            orders_data = make_demo_promo_orders(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit promo codes and discount stacking."
+            )
+        report = audit_promo_margins(
+            orders_data,
+            max_discount_cap_pct=max_cap,
+            min_margin_floor_pct=min_margin,
+            leak_usage_threshold=leak_threshold,
+            period_days=period_days,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_promo_markdown(report), nl=False)
+    else:
+        typer.echo(render_promo_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1768,10 +1930,13 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="chargebacks")(chargebacks_command)
     app.command(name="statements")(statements_command)
     app.command(name="rebalance")(rebalance_command)
+    app.command(name="ar-aging")(ar_aging_command)
+    app.command(name="promo-audit")(promo_audit_command)
 
 
 __all__ = [
     "ad_roas_command",
+    "ar_aging_command",
     "audit_packet",
     "cfo_command",
     "chargebacks_command",
@@ -1788,6 +1953,7 @@ __all__ = [
     "payouts_command",
     "portfolio_command",
     "pricing_command",
+    "promo_audit_command",
     "prove",
     "rebalance_command",
     "register_sidecars",

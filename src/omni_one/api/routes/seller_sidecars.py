@@ -14,8 +14,9 @@ Autonomous CFO Decision Brief Orchestrator, Subscription & Recurring Revenue
 MRR/ARR Waterfall & Dunning Recovery, US 50-State (+DC) Economic Sales-Tax Nexus
 Monitor, Multi-Processor Payout Reconciliation, Visa VAMP/Mastercard ECP Chargeback
 & Return-Fraud Shield, GAAP 3-Statement Financial Package & Strict-CSP HTML Lender
-Pack, Multi-Warehouse Inventory Rebalancer & Safety-Stock Planner, Action Checklist
-(GET/POST), What-If Simulator, Longitudinal History, and Daily Close CSV export.
+Pack, Multi-Warehouse Inventory Rebalancer & Safety-Stock Planner, B2B Wholesale AR
+Aging & CECL Credit Shield, Promo & Discount-Stacking Margin-Erosion Auditor, Action
+Checklist (GET/POST), What-If Simulator, Longitudinal History, and Daily Close CSV export.
 $0, offline-first.
 """
 from __future__ import annotations
@@ -2544,6 +2545,203 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             out = dict(res)
             out["format"] = fmt
             out["rendered"] = render_rebalance_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/ar-aging",
+        tags=["Seller OS"],
+        summary="B2B WHOLESALE AR AGING & CECL SHIELD: 5-bucket GAAP aging, DSO, ASC 326 CECL allowance & credit holds ($0)",
+    )
+    async def seller_ar_aging(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit B2B wholesale AR aging, DSO, ASC 326 CECL bad-debt allowance, credit holds & collections queue."""
+        from omni_one.packs.ar_aging import (
+            audit_ar_aging,
+            make_demo_ar_ledger,
+            render_ar_aging_markdown,
+            render_ar_aging_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported ar-aging format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        as_of_date = payload.get("as_of_date")
+        period_credit_sales_usd = payload.get("period_credit_sales_usd")
+        period_days = payload["period_days"] if payload.get("period_days") is not None else 30
+
+        accounts_data: list[dict[str, Any]] | None = None
+        if "accounts" in payload and payload["accounts"] is not None:
+            raw_accounts = payload["accounts"]
+            if not isinstance(raw_accounts, list) or not all(
+                isinstance(it, dict) for it in raw_accounts
+            ):
+                raise HTTPException(status_code=400, detail="accounts must be a list of account dicts")
+            accounts_data = raw_accounts
+
+        ledger_data: dict[str, Any] | list[dict[str, Any]]
+        if "ledger_data" in payload and payload["ledger_data"] is not None:
+            raw_ld = payload["ledger_data"]
+            if isinstance(raw_ld, list):
+                if not all(isinstance(it, dict) for it in raw_ld):
+                    raise HTTPException(
+                        status_code=400, detail="ledger_data list must contain invoice dicts"
+                    )
+                ledger_data = (
+                    {"invoices": raw_ld, "accounts": accounts_data}
+                    if accounts_data is not None
+                    else raw_ld
+                )
+            elif isinstance(raw_ld, dict):
+                if accounts_data is not None and "accounts" not in raw_ld:
+                    ledger_data = {**raw_ld, "accounts": accounts_data}
+                else:
+                    ledger_data = raw_ld
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="ledger_data must be a JSON object or a list of invoice dicts",
+                )
+        elif "invoices" in payload and payload["invoices"] is not None:
+            raw_inv = payload["invoices"]
+            if not isinstance(raw_inv, list) or not all(isinstance(it, dict) for it in raw_inv):
+                raise HTTPException(status_code=400, detail="invoices must be a list of invoice dicts")
+            ledger_data = {"invoices": raw_inv, "accounts": accounts_data or []}
+        elif accounts_data is not None:
+            ledger_data = {"invoices": [], "accounts": accounts_data}
+        elif payload.get("demo", True):
+            ledger_data = make_demo_ar_ledger(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide ledger_data, invoices, or set demo=true."
+            )
+
+        try:
+            res = audit_ar_aging(
+                ledger_data,
+                as_of_date=as_of_date,
+                period_credit_sales_usd=period_credit_sales_usd,
+                period_days=period_days,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_ar_aging_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_ar_aging_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/promo-audit",
+        tags=["Seller OS"],
+        summary="PROMO & DISCOUNT-STACKING AUDITOR: Hamilton exact-cent coupon bleed, leak detection & remediation ($0)",
+    )
+    async def seller_promo_audit(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit promo codes, leaked coupons & discount-stacking margin erosion with exact 0c conservation."""
+        from omni_one.packs.promo_auditor import (
+            audit_promo_margins,
+            make_demo_promo_orders,
+            render_promo_markdown,
+            render_promo_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported promo-audit format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        max_discount_cap_pct = (
+            payload["max_discount_cap_pct"]
+            if payload.get("max_discount_cap_pct") is not None
+            else 25.0
+        )
+        min_margin_floor_pct = (
+            payload["min_margin_floor_pct"]
+            if payload.get("min_margin_floor_pct") is not None
+            else 15.0
+        )
+        leak_usage_threshold = (
+            payload["leak_usage_threshold"]
+            if payload.get("leak_usage_threshold") is not None
+            else 5
+        )
+        period_days = payload["period_days"] if payload.get("period_days") is not None else 7
+
+        orders_data: list[dict[str, Any]] | dict[str, Any]
+        if "orders" in payload and payload["orders"] is not None:
+            raw_orders = payload["orders"]
+            if isinstance(raw_orders, list):
+                if not all(isinstance(it, dict) for it in raw_orders):
+                    raise HTTPException(
+                        status_code=400, detail="orders must be a list of order dicts"
+                    )
+                orders_data = raw_orders
+            elif isinstance(raw_orders, dict):
+                orders_data = raw_orders
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="orders must be a list of order dicts or a JSON object",
+                )
+        elif payload.get("demo", True):
+            orders_data = make_demo_promo_orders(seed=seed, shop=shop)
+        else:
+            raise HTTPException(status_code=400, detail="Provide orders or set demo=true.")
+
+        try:
+            res = audit_promo_margins(
+                orders_data,
+                max_discount_cap_pct=max_discount_cap_pct,
+                min_margin_floor_pct=min_margin_floor_pct,
+                leak_usage_threshold=leak_usage_threshold,
+                period_days=period_days,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_promo_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_promo_terminal(res)
             return out
         return res
 

@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.3 (23 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.4 (25 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -144,6 +144,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/rebalance",
         "name": "Multi-Warehouse Inventory Rebalance Plan",
         "description": "Deterministic 4-warehouse x 4-SKU statistical safety-stock and positive-ROI inter-warehouse rebalancing plan with exact per-SKU unit and integer-cent financial conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/ar-aging",
+        "name": "B2B Wholesale AR Aging & CECL Credit Shield",
+        "description": "Deterministic 6-account, 10-invoice B2B wholesale AR aging, DSO, ASC 326 CECL bad-debt allowance, automated credit-hold shield, and prioritized collections queue with 0c conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/promo-audit",
+        "name": "Promo, Coupon & Discount-Stacking Margin Audit",
+        "description": "Deterministic 19-order Q4 DTC promo and discount-stacking margin-erosion audit with exact rational Hamilton Largest-Remainder apportionment, leaked VIP code detection, and 0c conservation.",
         "mimeType": "application/json",
     },
     {
@@ -664,6 +676,46 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(rebalance_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/ar-aging":
+        from omni_one.packs.ar_aging import (
+            audit_ar_aging,
+            make_demo_ar_ledger,
+        )
+
+        ar_report = audit_ar_aging(
+            make_demo_ar_ledger(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(ar_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/promo-audit":
+        from omni_one.packs.promo_auditor import (
+            audit_promo_margins,
+            make_demo_promo_orders,
+        )
+
+        promo_report = audit_promo_margins(
+            make_demo_promo_orders(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(promo_report, indent=2, default=str),
                 }
             ]
         }

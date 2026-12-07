@@ -40,6 +40,8 @@ EXPECTED_BENCHMARKS = [
     "chargeback_shield",
     "financial_statements",
     "warehouse_rebalancer",
+    "ar_aging",
+    "promo_auditor",
 ]
 
 
@@ -64,10 +66,10 @@ def quick_report(bench_mod: ModuleType):
     return bench_mod.run_benchmarks(quick=True)
 
 
-def test_run_benchmarks_quick_all_twenty_eight_workloads(bench_mod: ModuleType, quick_report) -> None:
-    """All 28 genuine Omni-One v2.0-v3.3 workloads execute and return sane positive timings & throughput."""
+def test_run_benchmarks_quick_all_thirty_workloads(bench_mod: ModuleType, quick_report) -> None:
+    """All 30 genuine Omni-One v2.0-v3.4 workloads execute and return sane positive timings & throughput."""
     assert list(bench_mod.BENCHMARK_IDS) == EXPECTED_BENCHMARKS
-    assert len(EXPECTED_BENCHMARKS) == 28
+    assert len(EXPECTED_BENCHMARKS) == 30
     assert quick_report.suite == "omni-one-core-benchmarks"
     assert quick_report.mode == "quick"
     assert quick_report.total_elapsed_s > 0.0
@@ -88,6 +90,8 @@ def test_run_benchmarks_quick_all_twenty_eight_workloads(bench_mod: ModuleType, 
     assert by_name["chargeback_shield"].throughput_unit == "audits/sec"
     assert by_name["financial_statements"].throughput_unit == "packages/sec"
     assert by_name["warehouse_rebalancer"].throughput_unit == "plans/sec"
+    assert by_name["ar_aging"].throughput_unit == "audits/sec"
+    assert by_name["promo_auditor"].throughput_unit == "audits/sec"
 
     for res in quick_report.results:
         assert res.min_ms > 0.0, f"{res.name} min_ms must be > 0"
@@ -103,10 +107,10 @@ def test_run_benchmarks_quick_all_twenty_eight_workloads(bench_mod: ModuleType, 
 
 
 def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
-    """ASCII table, JSON payload, and Markdown document are well-formed and include all 28 benchmarks."""
+    """ASCII table, JSON payload, and Markdown document are well-formed and include all 30 benchmarks."""
     ascii_table = bench_mod.format_ascii_table(quick_report)
     assert "Omni-One Benchmark Suite" in ascii_table
-    assert "Completed 28 workloads" in ascii_table
+    assert "Completed 30 workloads" in ascii_table
     for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
         assert col in ascii_table
     for name in EXPECTED_BENCHMARKS:
@@ -115,7 +119,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     raw_json = bench_mod.render_json(quick_report)
     parsed = json.loads(raw_json)
     assert parsed["mode"] == "quick"
-    assert len(parsed["results"]) == 28
+    assert len(parsed["results"]) == 30
     assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
     assert parsed["environment"]["cpu_count"] >= 1
 
@@ -132,6 +136,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     assert "./adr/0012-recurring-revenue-and-economic-nexus.md" in md
     assert "./adr/0013-payout-reconciliation-and-chargeback-shield.md" in md
     assert "./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md" in md
+    assert "./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md" in md
     assert ".jpg" not in md.lower()
     for name in EXPECTED_BENCHMARKS:
         assert f"`{name}`" in md
@@ -170,10 +175,12 @@ def test_cli_main_writes_json_and_markdown(
     assert "chargeback_shield" in captured.out
     assert "financial_statements" in captured.out
     assert "warehouse_rebalancer" in captured.out
+    assert "ar_aging" in captured.out
+    assert "promo_auditor" in captured.out
 
     assert json_out.exists()
     loaded = json.loads(json_out.read_text(encoding="utf-8"))
-    assert len(loaded["results"]) == 28
+    assert len(loaded["results"]) == 30
 
     assert md_out.exists()
     md_text = md_out.read_text(encoding="utf-8")
@@ -194,12 +201,15 @@ def test_cli_main_writes_json_and_markdown(
     assert "chargeback_shield" in md_text
     assert "financial_statements" in md_text
     assert "warehouse_rebalancer" in md_text
+    assert "ar_aging" in md_text
+    assert "promo_auditor" in md_text
     assert "./adr/0009-triple-facade-api-modularization.md" in md_text
     assert "./adr/0010-exact-apportionment-and-zero-penny-drift.md" in md_text
     assert "./adr/0011-quad-facade-sdk-and-cfo-orchestration.md" in md_text
     assert "./adr/0012-recurring-revenue-and-economic-nexus.md" in md_text
     assert "./adr/0013-payout-reconciliation-and-chargeback-shield.md" in md_text
     assert "./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md" in md_text
+    assert "./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md" in md_text
 
 
 def test_cli_filter_and_list_flags(
@@ -212,10 +222,10 @@ def test_cli_filter_and_list_flags(
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_BENCHMARKS
 
-    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="financial_statements,warehouse_rebalancer")
-    assert [r.name for r in filtered.results] == ["financial_statements", "warehouse_rebalancer"]
-    assert filtered.results[0].throughput_unit == "packages/sec"
-    assert filtered.results[1].throughput_unit == "plans/sec"
+    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="ar_aging,promo_auditor")
+    assert [r.name for r in filtered.results] == ["ar_aging", "promo_auditor"]
+    assert filtered.results[0].throughput_unit == "audits/sec"
+    assert filtered.results[1].throughput_unit == "audits/sec"
     for res in filtered.results:
         assert res.min_ms > 0.0
         assert res.throughput > 0.0

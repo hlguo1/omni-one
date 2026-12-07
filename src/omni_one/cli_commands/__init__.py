@@ -60,6 +60,7 @@ from omni_one.cli_commands.mcp_cli import (
 )
 from omni_one.cli_commands.sidecars import (
     ad_roas_command,
+    ar_aging_command,
     audit_packet,
     cfo_command,
     chargebacks_command,
@@ -76,6 +77,7 @@ from omni_one.cli_commands.sidecars import (
     payouts_command,
     portfolio_command,
     pricing_command,
+    promo_audit_command,
     prove,
     rebalance_command,
     register_sidecars,
@@ -107,6 +109,7 @@ __all__ = [
     "_resolve_folder",
     "_seller_mods",
     "ad_roas_command",
+    "ar_aging_command",
     "audit_packet",
     "auto",
     "briefing",
@@ -147,6 +150,7 @@ __all__ = [
     "pipeline_close",
     "portfolio_command",
     "pricing_command",
+    "promo_audit_command",
     "prove",
     "rebalance_command",
     "register_all_commands",

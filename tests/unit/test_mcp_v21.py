@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_46_tools_and_explicit_schemas():
-    """All 46 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 46
+def test_mcp_48_tools_and_explicit_schemas():
+    """All 48 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 48
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 46
+    assert len(tools) == 48
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -62,6 +62,8 @@ def test_mcp_46_tools_and_explicit_schemas():
         "chargebacks",
         "statements",
         "rebalance",
+        "ar_aging",
+        "promo_audit",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -80,7 +82,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.3.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.4.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -311,11 +313,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (23), resources/templates/list (2), resources/read for all 25 + -32002 unknown URI."""
+    """resources/list (25), resources/templates/list (2), resources/read for all 27 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 23
+    assert len(resources) == 25
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -340,6 +342,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/chargebacks",
         "omni://shop/statements",
         "omni://shop/rebalance",
+        "omni://shop/ar-aging",
+        "omni://shop/promo-audit",
         "omni://vcp/spec",
     ]
 
@@ -347,13 +351,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 25
+    assert len(resources) + len(templates) == 27
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 23 concrete resources
+    # Read all 25 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -643,6 +647,38 @@ def test_mcp_resources_list_templates_and_read():
     assert reb_obj["node_count"] == 4
     assert reb_obj["transfer_count"] == 5
     assert reb_obj["after_critical_stockout_count"] == 0
+
+    # Read omni://shop/ar-aging (B2B Wholesale AR Aging & CECL Credit Shield)
+    r_ar = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 360, "method": "resources/read", "params": {"uri": "omni://shop/ar-aging"}}
+    )
+    assert r_ar is not None
+    ar_content = r_ar["result"]["contents"][0]
+    assert ar_content["mimeType"] == "application/json"
+    ar_obj = json.loads(ar_content["text"])
+    assert ar_obj["schema_version"] == "ar_aging-1.0"
+    assert ar_obj["ar_conservation_verified"] is True
+    assert ar_obj["allowance_conservation_verified"] is True
+    assert ar_obj["account_count"] == 6
+    assert ar_obj["open_invoice_count"] == 10
+    assert ar_obj["total_open_ar_usd"] == 51800.0
+    assert ar_obj["blocked_account_count"] == 3
+
+    # Read omni://shop/promo-audit (Promo, Coupon & Discount-Stacking Margin Audit)
+    r_pa = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 361, "method": "resources/read", "params": {"uri": "omni://shop/promo-audit"}}
+    )
+    assert r_pa is not None
+    pa_content = r_pa["result"]["contents"][0]
+    assert pa_content["mimeType"] == "application/json"
+    pa_obj = json.loads(pa_content["text"])
+    assert pa_obj["schema_version"] == "promo-1.0"
+    assert pa_obj["discount_conservation_verified"] is True
+    assert pa_obj["discount_conservation_residual_cents"] == 0
+    assert pa_obj["profit_conservation_verified"] is True
+    assert pa_obj["profit_conservation_residual_cents"] == 0
+    assert pa_obj["total_orders"] == 19
+    assert pa_obj["projected_30d_margin_saved_usd"] == 763.93
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1149,7 +1185,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.3.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.4.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1177,6 +1213,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_chargebacks is mcp_tools.tool_chargebacks
     assert mcp.tool_statements is mcp_tools.tool_statements
     assert mcp.tool_rebalance is mcp_tools.tool_rebalance
+    assert mcp.tool_ar_aging is mcp_tools.tool_ar_aging
+    assert mcp.tool_promo_audit is mcp_tools.tool_promo_audit
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1195,13 +1233,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_chargebacks is mcp_tools.tool_chargebacks
     assert mcp_pkg.tool_statements is mcp_tools.tool_statements
     assert mcp_pkg.tool_rebalance is mcp_tools.tool_rebalance
-    assert len(mcp_tools.list_mcp_tools()) == 46
+    assert mcp_pkg.tool_ar_aging is mcp_tools.tool_ar_aging
+    assert mcp_pkg.tool_promo_audit is mcp_tools.tool_promo_audit
+    assert len(mcp_tools.list_mcp_tools()) == 48
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 23
+    assert len(mcp_resources.list_mcp_resources()) == 25
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -3359,4 +3399,251 @@ def test_mcp_v33_rebalance_tool():
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v34_ar_aging_tool():
+    """ar_aging MCP tool computes GAAP aging, DSO & CECL allowance, supports custom invoices+accounts, formats & errors."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 510,
+            "method": "tools/call",
+            "params": {
+                "name": "ar_aging",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop": "MCP Wholesale Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    ar = r_demo["result"]["structuredContent"]
+    assert ar["schema_version"] == "ar_aging-1.0"
+    assert ar["shop"] == "MCP Wholesale Shop"
+    assert ar["as_of_date"] == "2026-11-15"
+    assert ar["status"] == "CREDIT_RISK_ALERT"
+    assert ar["account_count"] == 6
+    assert ar["open_invoice_count"] == 10
+    assert ar["total_open_ar_usd"] == 51800.0
+    assert ar["bad_debt_allowance_usd"] == 4852.75
+    assert ar["net_realizable_ar_usd"] == 46947.25
+    assert ar["dso_days"] == 32.4
+    assert ar["blocked_account_count"] == 3
+    assert ar["ar_conservation_verified"] is True
+    assert ar["allowance_conservation_verified"] is True
+
+    # 2) Explicit invoices + accounts + overrides
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 511,
+            "method": "tools/call",
+            "params": {
+                "name": "ar_aging",
+                "arguments": {
+                    "accounts": [
+                        {
+                            "account_id": "ACC-A",
+                            "account_name": "Alpha Wholesale",
+                            "credit_limit_usd": 5000.0,
+                            "terms": "NET30",
+                        },
+                    ],
+                    "invoices": [
+                        {
+                            "invoice_id": "INV-A1",
+                            "account_id": "ACC-A",
+                            "issue_date": "2026-07-01",
+                            "due_date": "2026-07-31",
+                            "amount_usd": 3500.0,
+                            "paid_usd": 500.0,
+                            "citation": "[ar:2]",
+                        },
+                    ],
+                    "as_of_date": "2026-11-15",
+                    "period_credit_sales_usd": 6000.0,
+                    "period_days": 30,
+                    "shop": "Custom MCP AR",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP AR"
+    assert rc["total_open_ar_usd"] == 3000.0
+    assert rc["dso_days"] == 15.0
+    assert rc["blocked_account_count"] == 1
+    assert rc["ar_conservation_verified"] is True
+    assert rc["allowance_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One B2B Wholesale AR Aging, DSO & CECL Credit Shield"),
+        ("terminal", "OMNI-ONE B2B WHOLESALE AR AGING, DSO & CECL CREDIT SHIELD"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 512,
+                "method": "tools/call",
+                "params": {"name": "ar_aging", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (513, {"demo": False}),
+        (514, {"invoices": "not-a-list"}),
+        (515, {"invoices": [123]}),
+        (516, {"accounts": "not-a-list"}),
+        (517, {"ledger_data": "bad"}),
+        (518, {"demo": True, "as_of_date": "2026-02-30"}),
+        (519, {"demo": True, "period_days": 0}),
+        (520, {"demo": True, "period_credit_sales_usd": -10}),
+        (521, {"demo": True, "seed": True}),
+        (522, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "ar_aging", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v34_promo_audit_tool():
+    """promo_audit MCP tool detects coupon leaks & discount stacking with 0c conservation, formats & errors."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 530,
+            "method": "tools/call",
+            "params": {
+                "name": "promo_audit",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop": "MCP Promo Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    pa = r_demo["result"]["structuredContent"]
+    assert pa["schema_version"] == "promo-1.0"
+    assert pa["shop"] == "MCP Promo Shop"
+    assert pa["status"] == "MARGIN_BLEED_ALERT"
+    assert pa["total_orders"] == 19
+    assert pa["stacked_order_count"] == 3
+    assert pa["negative_margin_order_count"] == 9
+    assert pa["discount_conservation_verified"] is True
+    assert pa["discount_conservation_residual_cents"] == 0
+    assert pa["profit_conservation_verified"] is True
+    assert pa["profit_conservation_residual_cents"] == 0
+    assert pa["projected_30d_margin_saved_usd"] == 763.93
+
+    # 2) Explicit orders wrapper + policy thresholds
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 531,
+            "method": "tools/call",
+            "params": {
+                "name": "promo_audit",
+                "arguments": {
+                    "orders": {
+                        "shop": "Custom MCP Promo",
+                        "restricted_codes": ["VIP50"],
+                        "orders": [
+                            {
+                                "order_id": "M-1",
+                                "gross_price_usd": 100.0,
+                                "discount_usd": 50.0,
+                                "cogs_usd": 45.0,
+                                "shipping_usd": 8.0,
+                                "fee_usd": 2.0,
+                                "promo_codes": ["VIP50"],
+                                "citation": "[orders:1]",
+                            },
+                            {
+                                "order_id": "M-2",
+                                "gross_price_usd": 100.0,
+                                "discount_usd": 50.0,
+                                "cogs_usd": 45.0,
+                                "shipping_usd": 8.0,
+                                "fee_usd": 2.0,
+                                "promo_codes": ["VIP50"],
+                                "citation": "[orders:2]",
+                            },
+                        ],
+                    },
+                    "max_discount_cap_pct": 20.0,
+                    "min_margin_floor_pct": 12.0,
+                    "leak_usage_threshold": 2,
+                    "period_days": 14,
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Promo"
+    assert rc["max_discount_cap_pct"] == 20.0
+    assert rc["min_margin_floor_pct"] == 12.0
+    assert rc["leak_usage_threshold"] == 2
+    assert rc["period_days"] == 14
+    assert rc["discount_conservation_verified"] is True
+    assert rc["profit_conservation_verified"] is True
+    assert "LEAKED_CODE_SPIKE" in rc["by_code"][0]["flags"]
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Promo, Coupon & Discount-Stacking Margin Auditor"),
+        ("terminal", "OMNI-ONE PROMO, COUPON & DISCOUNT-STACKING MARGIN AUDITOR"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 532,
+                "method": "tools/call",
+                "params": {"name": "promo_audit", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (533, {"demo": False}),
+        (534, {"orders": "not-a-list"}),
+        (535, {"orders": [123]}),
+        (536, {"demo": True, "max_discount_cap_pct": 120}),
+        (537, {"demo": True, "min_margin_floor_pct": -5}),
+        (538, {"demo": True, "leak_usage_threshold": 0}),
+        (539, {"demo": True, "period_days": 0}),
+        (540, {"demo": True, "seed": True}),
+        (541, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "promo_audit", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
 

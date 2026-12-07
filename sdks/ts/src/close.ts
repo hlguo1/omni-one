@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v3.3 sidecar response types
+  // v2.0–v3.4 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -150,6 +150,13 @@ export type {
   WarehouseTransferOrder,
   WarehouseNodeSummary,
   WarehouseRebalanceReport,
+  ArAgingBucket,
+  ArAccountRiskRow,
+  ArCollectionAction,
+  ArAgingReport,
+  PromoCodeAuditRow,
+  PromoActionItem,
+  PromoAuditReport,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -181,6 +188,8 @@ export type {
   ChargebackAuditRequest,
   FinancialStatementsRequest,
   WarehouseRebalanceRequest,
+  ArAgingRequest,
+  PromoAuditRequest,
   EndpointPath,
 } from "./index.js";
 

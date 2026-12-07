@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.3.0";
+export const SDK_VERSION = "3.4.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.3 Sidecar Response Interfaces
+// v2.0–v3.4 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -3686,6 +3686,333 @@ export interface WarehouseRebalanceReport {
   [extra: string]: unknown;
 }
 
+/**
+ * One standard B2B accounts-receivable aging bucket (`CURRENT`, `DAYS_1_30`,
+ * `DAYS_31_60`, `DAYS_61_90`, `DAYS_OVER_90`) with exact integer-cent AR
+ * balance and deterministic ASC 326 CECL expected credit loss allowance
+ * (`ar_aging-1.0`).
+ */
+export interface ArAgingBucket {
+  bucket: "CURRENT" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_OVER_90" | string;
+  label: string;
+  invoice_count: number;
+  amount_cents: number;
+  amount_usd: number;
+  share_of_ar_pct: number;
+  /** Deterministic ASC 326 CECL loss-rate percentage (`0.5 / 2.0 / 8.0 / 25.0 / 65.0`). */
+  cecl_rate_pct: number;
+  cecl_allowance_cents: number;
+  cecl_allowance_usd: number;
+  net_realizable_cents: number;
+  net_realizable_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-account B2B wholesale AR aging breakdown, credit-limit utilization, hard
+ * credit-shield hold gate, and bucket rollup inside `ArAgingReport.accounts`
+ * (`ar_aging-1.0`).
+ */
+export interface ArAccountRiskRow {
+  account_id: string;
+  account_name: string;
+  terms: string;
+  status: "CREDIT_HOLD" | "OVER_LIMIT" | "PAST_DUE_STOP" | "WATCH" | "HEALTHY" | string;
+  /** True iff hard credit-limit breach, 61-90d/90+d delinquency, or manual hold blocks shipment. */
+  credit_shield_hold: boolean;
+  manual_credit_hold: boolean;
+  credit_limit_cents: number;
+  credit_limit_usd: number;
+  open_ar_cents: number;
+  open_ar_usd: number;
+  available_credit_cents: number;
+  available_credit_usd: number;
+  over_limit_cents: number;
+  over_limit_usd: number;
+  credit_utilization_pct: number | null;
+  current_ar_cents: number;
+  current_ar_usd: number;
+  past_due_cents: number;
+  past_due_usd: number;
+  open_invoice_count: number;
+  paid_invoice_count: number;
+  max_days_past_due: number;
+  /** Exact per-account 5-bucket integer-cent breakdown (`sum === open_ar_cents`). */
+  aging_buckets_cents: {
+    CURRENT: number;
+    DAYS_1_30: number;
+    DAYS_31_60: number;
+    DAYS_61_90: number;
+    DAYS_OVER_90: number;
+    [bucket: string]: number;
+  };
+  hold_reason: string | null;
+  recommended_action: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Prioritized B2B wholesale AR collection / credit-hold action item inside
+ * `ArAgingReport.collections_queue` (`ar_aging-1.0`, verbatim `[ar:row]` citation preserved).
+ */
+export interface ArCollectionAction {
+  priority: number;
+  invoice_id: string;
+  account_id: string;
+  account_name: string;
+  account_status: "CREDIT_HOLD" | "OVER_LIMIT" | "PAST_DUE_STOP" | "WATCH" | "HEALTHY" | string;
+  issue_date: string;
+  due_date: string;
+  terms: string;
+  days_past_due: number;
+  aging_bucket: "CURRENT" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_OVER_90" | string;
+  stage: "FINAL_DEMAND_HOLD" | "FIRM_NOTICE" | "FRIENDLY_REMINDER" | string;
+  open_cents: number;
+  open_usd: number;
+  draft_action: string;
+  /** Verbatim [ar:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * B2B Wholesale AR Aging & ASC 326 CECL Credit-Risk Monitor report (`ar_aging-1.0`,
+ * POST /api/v1/seller/ar-aging).
+ * Enforces exact integer-cent bucket & account AR conservation
+ * (`ar_conservation_verified === true`), deterministic aging-tier ASC 326 CECL
+ * allowance conservation (`allowance_conservation_verified === true`,
+ * `net_realizable_ar_cents === total_open_ar_cents - bad_debt_allowance_cents`),
+ * hard credit-limit hold enforcement (`credit_shield_hold`, `blocked_account_count`),
+ * 2/10 NET 30 early-pay APR benchmarking (`36.73%`), and verbatim `[ar:row]` citations.
+ */
+export interface ArAgingReport {
+  schema_version: string;
+  shop: string;
+  as_of_date: string;
+  status: "NO_DATA" | "HEALTHY" | "WATCH" | "CREDIT_RISK_ALERT" | "CREDIT_HOLD_REQUIRED" | string;
+  period_days: number;
+  period_credit_sales_cents: number;
+  period_credit_sales_usd: number;
+  account_count: number;
+  total_invoice_count: number;
+  open_invoice_count: number;
+  paid_invoice_count: number;
+  past_due_invoice_count: number;
+  total_open_ar_cents: number;
+  total_open_ar_usd: number;
+  current_ar_cents: number;
+  current_ar_usd: number;
+  past_due_cents: number;
+  past_due_usd: number;
+  past_due_pct: number;
+  bad_debt_allowance_cents: number;
+  bad_debt_allowance_usd: number;
+  effective_cecl_rate_pct: number;
+  net_realizable_ar_cents: number;
+  net_realizable_ar_usd: number;
+  dso_days: number | null;
+  weighted_avg_days_past_due: number;
+  /** Exact implied annualized APR of 2/10 NET 30 early-pay terms (`36.73%`). */
+  early_pay_2_10_net_30_apr_pct: number;
+  wholesale_terms_benchmark_note?: string;
+  credit_hold_count: number;
+  over_limit_count: number;
+  past_due_stop_count: number;
+  watch_count: number;
+  healthy_count: number;
+  blocked_account_count: number;
+  /** True iff exact integer-cent bucket sum === account sum === total_open_ar_cents (0c drift). */
+  ar_conservation_verified: boolean;
+  /**
+   * True iff exact integer-cent bucket CECL allowance sum === bad_debt_allowance_cents
+   * AND net_realizable_ar_cents === total_open_ar_cents - bad_debt_allowance_cents (0c drift).
+   */
+  allowance_conservation_verified: boolean;
+  /** Exact 5-tier AR aging & ASC 326 CECL reserve schedule (`CURRENT` .. `DAYS_OVER_90`). */
+  buckets: ArAgingBucket[];
+  /** Per-account B2B wholesale credit exposure, utilization, and credit-shield hold status. */
+  accounts: ArAccountRiskRow[];
+  /** Blocked wholesale accounts (`CREDIT_HOLD` / `OVER_LIMIT` / `PAST_DUE_STOP`). */
+  credit_holds: Array<Record<string, unknown>>;
+  /** Audited invoice ledger rows with verbatim `[ar:row]` citations. */
+  invoices?: Array<Record<string, unknown>>;
+  /** Deterministically prioritized B2B collection & credit-hold queue with verbatim citations. */
+  collections_queue: ArCollectionAction[];
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-code promo, coupon & discount-stacking margin audit row inside
+ * `PromoAuditReport.by_code` (`promo-1.0`).
+ * Multi-code stacked order discounts and profits are apportioned via exact
+ * rational Hamilton Largest-Remainder (`discount_conservation_residual_cents === 0`,
+ * `profit_conservation_residual_cents === 0`) with verbatim `[orders:row]` citations.
+ */
+export interface PromoCodeAuditRow {
+  code: string;
+  verdict:
+    | "NEGATIVE_MARGIN_BLEED"
+    | "LEAKED_CODE_SPIKE"
+    | "STACKING_ABUSE"
+    | "BELOW_MARGIN_FLOOR"
+    | "HEALTHY_GROWTH"
+    | string;
+  flags: string[];
+  /** True iff code is tagged as restricted (VIP / staff / internal). */
+  is_restricted: boolean;
+  order_count: number;
+  stacked_order_count: number;
+  negative_margin_order_count: number;
+  cap_breach_order_count: number;
+  gross_price_cents: number;
+  gross_price_usd: number;
+  /** Hamilton Largest-Remainder apportioned discount attributable to this code (cents). */
+  discount_cents: number;
+  discount_usd: number;
+  net_revenue_cents: number;
+  net_revenue_usd: number;
+  /** Hamilton Largest-Remainder apportioned post-promo net profit (cents). */
+  net_profit_cents: number;
+  net_profit_usd: number;
+  excess_discount_cents: number;
+  excess_discount_usd: number;
+  negative_margin_bleed_cents: number;
+  negative_margin_bleed_usd: number;
+  recoverable_savings_cents: number;
+  recoverable_savings_usd: number;
+  effective_discount_pct: number;
+  net_margin_pct: number;
+  stacked_with: string[];
+  order_ids: string[];
+  /** Verbatim [orders:row] / [file:line] citations — never stripped. */
+  citations: string[];
+  /** Primary verbatim [orders:row] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Deterministically prioritized promo governance & margin-recovery action item inside
+ * `PromoAuditReport.action_queue` (`promo-1.0`, verbatim citations preserved).
+ */
+export interface PromoActionItem {
+  priority: number;
+  action_type: "REVOKE_LEAKED_CODE" | "DISABLE_STACKING" | "CAP_DISCOUNT" | string;
+  code: string;
+  codes: string[];
+  verdict:
+    | "NEGATIVE_MARGIN_BLEED"
+    | "LEAKED_CODE_SPIKE"
+    | "STACKING_ABUSE"
+    | "BELOW_MARGIN_FLOOR"
+    | "HEALTHY_GROWTH"
+    | string;
+  affected_order_count: number;
+  affected_order_ids: string[];
+  period_savings_cents: number;
+  period_savings_usd: number;
+  projected_30d_savings_cents: number;
+  projected_30d_savings_usd: number;
+  recommended_action: string;
+  /** Verbatim [orders:row] citations — never stripped. */
+  citations: string[];
+  /** Primary verbatim [orders:row] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Promo, Coupon & Discount-Stacking Margin Auditor report (`promo-1.0`,
+ * POST /api/v1/seller/promo-audit).
+ * Uses exact rational Hamilton Largest-Remainder apportionment across stacked
+ * promo codes (`discount_conservation_verified === true`,
+ * `discount_conservation_residual_cents === 0`) and exact integer-cent post-promo
+ * profit conservation (`profit_conservation_verified === true`,
+ * `profit_conservation_residual_cents === 0`) to surface negative-margin bleed,
+ * checkout stacking abuse, and leaked VIP/staff codes with verbatim `[orders:row]` citations.
+ */
+export interface PromoAuditReport {
+  schema_version: string;
+  shop: string;
+  status: "NO_DATA" | "HEALTHY" | "MARGIN_WATCH" | "MARGIN_BLEED_ALERT" | string;
+  period_days: number;
+  max_discount_cap_pct: number;
+  min_margin_floor_pct: number;
+  leak_usage_threshold: number;
+  parameters?: Record<string, unknown>;
+  total_orders: number;
+  promo_order_count: number;
+  full_price_order_count: number;
+  stacked_order_count: number;
+  negative_margin_order_count: number;
+  cap_breach_order_count: number;
+  promo_penetration_pct: number;
+  total_gross_price_cents: number;
+  total_gross_price_usd: number;
+  total_discount_cents: number;
+  total_discount_usd: number;
+  total_promo_discount_cents: number;
+  total_promo_discount_usd: number;
+  total_net_revenue_cents: number;
+  total_net_revenue_usd: number;
+  total_cogs_cents: number;
+  total_cogs_usd: number;
+  total_shipping_cents: number;
+  total_shipping_usd: number;
+  total_fee_cents: number;
+  total_fee_usd: number;
+  total_net_profit_cents: number;
+  total_net_profit_usd: number;
+  effective_promo_discount_pct: number;
+  blended_discount_pct: number;
+  blended_net_margin_pct: number;
+  full_price_net_margin_pct: number | null;
+  promo_net_margin_pct: number | null;
+  negative_margin_bleed_cents: number;
+  negative_margin_bleed_usd: number;
+  excess_discount_above_cap_cents: number;
+  excess_discount_above_cap_usd: number;
+  recoverable_period_savings_cents: number;
+  recoverable_period_savings_usd: number;
+  projected_30d_margin_saved_cents: number;
+  projected_30d_margin_saved_usd: number;
+  /** True iff Hamilton Largest-Remainder apportioned code discounts sum exactly to total_promo_discount_cents (0c drift). */
+  discount_conservation_verified: boolean;
+  /** Exact Hamilton discount apportionment residual in integer cents (strictly 0). */
+  discount_conservation_residual_cents: number;
+  /**
+   * True iff exact integer-cent P&L identity
+   * `total_gross_price_cents - total_discount_cents - total_cogs_cents - total_shipping_cents - total_fee_cents === total_net_profit_cents`
+   * and per-code apportioned profit conservation hold with 0c drift.
+   */
+  profit_conservation_verified: boolean;
+  /** Exact post-promo profit conservation residual in integer cents (strictly 0). */
+  profit_conservation_residual_cents: number;
+  /** Verdict-level rollup summaries. */
+  by_verdict?: Record<string, Record<string, unknown>>;
+  /** Per-code promo attribution, margin-bleed, and leak audit rows. */
+  by_code: PromoCodeAuditRow[];
+  /** Multi-code stacked checkout combination summaries. */
+  stacked_combinations: Array<Record<string, unknown>>;
+  /** Audited order-level ledger rows with per-order Hamilton `code_apportionment` splits. */
+  audited_orders?: Array<Record<string, unknown>>;
+  /** Deterministically prioritized remediation queue with verbatim citations. */
+  action_queue: PromoActionItem[];
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -4275,6 +4602,41 @@ export interface WarehouseRebalanceRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for auditArAging (POST /api/v1/seller/ar-aging).
+ */
+export interface ArAgingRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  as_of_date?: string;
+  folder?: string;
+  ledger_data?: Record<string, unknown> | Array<Record<string, unknown>>;
+  invoices?: Array<Record<string, unknown>>;
+  accounts?: Array<Record<string, unknown>>;
+  period_credit_sales_usd?: number | null;
+  period_days?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditPromoMargins (POST /api/v1/seller/promo-audit).
+ */
+export interface PromoAuditRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  orders?: Array<Record<string, unknown>> | Record<string, unknown>;
+  max_discount_cap_pct?: number;
+  min_margin_floor_pct?: number;
+  leak_usage_threshold?: number;
+  period_days?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -4577,10 +4939,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.3):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.4):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.3 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.4 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -4590,7 +4952,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        analyzeAdRoas, cfoBrief,
  *        analyzeSubscriptions, auditNexus,
  *        reconcilePayouts, auditChargebacks,
- *        buildFinancialStatements, planWarehouseRebalance.
+ *        buildFinancialStatements, planWarehouseRebalance,
+ *        auditArAging, auditPromoMargins.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -5257,6 +5620,41 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<WarehouseRebalanceReport>(ENDPOINTS.sellerRebalance, body, transportOpts);
   }
+
+  // -- v3.4 Sidecar Engines (B2B AR Aging / CECL & Promo Margin Auditor) ----
+
+  /**
+   * Audit B2B wholesale accounts receivable aging & ASC 326 CECL expected
+   * credit losses (`ar_aging-1.0`) with exact integer-cent bucket & account
+   * conservation (`ar_conservation_verified`), deterministic aging-tier CECL
+   * allowance conservation (`allowance_conservation_verified`), hard
+   * credit-limit hold enforcement (`credit_shield_hold`, `blocked_account_count`),
+   * prioritized `collections_queue` actions, and verbatim `[ar:row]` citations.
+   * POST /api/v1/seller/ar-aging.
+   */
+  async auditArAging(
+    req: ArAgingRequest = { demo: true },
+  ): Promise<ArAgingReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<ArAgingReport>(ENDPOINTS.sellerArAging, body, transportOpts);
+  }
+
+  /**
+   * Audit promo codes, coupons, and multi-code discount stacking (`promo-1.0`)
+   * using exact rational Hamilton Largest-Remainder apportionment across
+   * stacked codes (`discount_conservation_residual_cents === 0`,
+   * `discount_conservation_verified`) and exact post-discount integer-cent P&L
+   * conservation (`profit_conservation_verified`, `profit_conservation_residual_cents === 0`)
+   * to detect negative-margin bleed and leaked VIP/staff codes with verbatim
+   * `[orders:row]` citations.
+   * POST /api/v1/seller/promo-audit.
+   */
+  async auditPromoMargins(
+    req: PromoAuditRequest = { demo: true },
+  ): Promise<PromoAuditReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<PromoAuditReport>(ENDPOINTS.sellerPromoAudit, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -5277,7 +5675,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.3 parity — 33 endpoints)
+ * ENDPOINT MAP (v3.4 parity — 35 endpoints)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -5311,6 +5709,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/chargebacks    { demo | orders | disputes }  -> ChargebackShieldReport
  *  POST /api/v1/seller/statements     { demo | close | balances }   -> FinancialStatementsReport
  *  POST /api/v1/seller/rebalance      { demo | warehouses | lanes } -> WarehouseRebalanceReport
+ *  POST /api/v1/seller/ar-aging       { demo | invoices | accounts } -> ArAgingReport
+ *  POST /api/v1/seller/promo-audit    { demo | orders | promo_rules } -> PromoAuditReport
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -5353,6 +5753,8 @@ export const ENDPOINTS = {
   sellerChargebacks: "/api/v1/seller/chargebacks",
   sellerStatements: "/api/v1/seller/statements",
   sellerRebalance: "/api/v1/seller/rebalance",
+  sellerArAging: "/api/v1/seller/ar-aging",
+  sellerPromoAudit: "/api/v1/seller/promo-audit",
 } as const;
 
 /** Endpoint path union type. */

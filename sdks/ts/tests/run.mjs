@@ -360,20 +360,20 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.3 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.4 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.3.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.3.0");
+await ok("package.json bumped to 3.4.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.4.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.3.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.3\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.4.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.4\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -440,6 +440,11 @@ const V33_ENDPOINTS = {
   sellerRebalance: "/api/v1/seller/rebalance",
 };
 
+const V34_ENDPOINTS = {
+  sellerArAging: "/api/v1/seller/ar-aging",
+  sellerPromoAudit: "/api/v1/seller/promo-audit",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -451,6 +456,7 @@ const ALL_ENDPOINTS = {
   ...V31_ENDPOINTS,
   ...V32_ENDPOINTS,
   ...V33_ENDPOINTS,
+  ...V34_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -507,6 +513,23 @@ await ok("close.ts re-exports all 10 v3.3 GAAP 3-statement & warehouse rebalanci
     "WarehouseTransferOrder",
     "WarehouseNodeSummary",
     "WarehouseRebalanceReport",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
+await ok("close.ts re-exports all 9 v3.4 B2B AR aging / CECL & promo margin auditor types", async () => {
+  for (const sym of [
+    "ArAgingRequest",
+    "ArAgingBucket",
+    "ArAccountRiskRow",
+    "ArCollectionAction",
+    "ArAgingReport",
+    "PromoAuditRequest",
+    "PromoCodeAuditRow",
+    "PromoActionItem",
+    "PromoAuditReport",
   ]) {
     assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
     assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
@@ -582,6 +605,13 @@ const V33_INTERFACES = [
   "FinancialStatementsReport",
   "WarehouseRebalanceRequest",
   "WarehouseRebalanceReport",
+];
+
+const V34_INTERFACES = [
+  "ArAgingRequest",
+  "ArAgingReport",
+  "PromoAuditRequest",
+  "PromoAuditReport",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -678,6 +708,18 @@ const V33_SUB_INTERFACES = {
   ],
 };
 
+const V34_SUB_INTERFACES = {
+  ArAgingReport: [
+    "ArAgingBucket",
+    "ArAccountRiskRow",
+    "ArCollectionAction",
+  ],
+  PromoAuditReport: [
+    "PromoCodeAuditRow",
+    "PromoActionItem",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -685,6 +727,7 @@ const SUB_INTERFACES = {
   ...V31_SUB_INTERFACES,
   ...V32_SUB_INTERFACES,
   ...V33_SUB_INTERFACES,
+  ...V34_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -697,6 +740,7 @@ for (const iface of [
   ...V31_INTERFACES,
   ...V32_INTERFACES,
   ...V33_INTERFACES,
+  ...V34_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -763,6 +807,11 @@ const V33_METHODS = [
   "planWarehouseRebalance",
 ];
 
+const V34_METHODS = [
+  "auditArAging",
+  "auditPromoMargins",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -773,6 +822,7 @@ for (const method of [
   ...V31_METHODS,
   ...V32_METHODS,
   ...V33_METHODS,
+  ...V34_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -983,21 +1033,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerRebalance, body, req);
     }
+    auditArAging(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerArAging, body, req);
+    }
+    auditPromoMargins(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerPromoAudit, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.3.0",
+    SDK_VERSION: "3.4.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.3.0" and all 33 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.3.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 33);
+await ok(`runtime SDK_VERSION === "3.4.0" and all 35 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.4.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 35);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1014,6 +1072,8 @@ await ok(`runtime SDK_VERSION === "3.3.0" and all 33 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerChargebacks, "/api/v1/seller/chargebacks");
   assert.equal(sdk.ENDPOINTS.sellerStatements, "/api/v1/seller/statements");
   assert.equal(sdk.ENDPOINTS.sellerRebalance, "/api/v1/seller/rebalance");
+  assert.equal(sdk.ENDPOINTS.sellerArAging, "/api/v1/seller/ar-aging");
+  assert.equal(sdk.ENDPOINTS.sellerPromoAudit, "/api/v1/seller/promo-audit");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1031,6 +1091,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes reconcilePayouts() and aud
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes buildFinancialStatements() and planWarehouseRebalance()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.buildFinancialStatements, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.planWarehouseRebalance, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditArAging() and auditPromoMargins()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditArAging, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditPromoMargins, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -6096,6 +6165,1135 @@ await ok("sidecar roundtrip: planWarehouseRebalance fails fast on 400 (1 attempt
   );
   await assert.rejects(client.planWarehouseRebalance({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on planWarehouseRebalance must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 5. v3.4 Sidecar Roundtrips: B2B AR Aging / CECL & Promo Margin Auditor
+//    (Golden payloads mirror Python seed-42 ar_aging.py & promo_auditor.py)
+// ---------------------------------------------------------------------------
+
+function goldenArAgingPayload() {
+  return {
+    schema_version: "ar_aging-1.0",
+    shop: "our shop",
+    as_of_date: "2026-11-15",
+    status: "CREDIT_RISK_ALERT",
+    period_days: 30,
+    period_credit_sales_cents: 4800000,
+    period_credit_sales_usd: 48000.0,
+    account_count: 6,
+    total_invoice_count: 10,
+    open_invoice_count: 10,
+    paid_invoice_count: 0,
+    past_due_invoice_count: 5,
+    total_open_ar_cents: 5180000,
+    total_open_ar_usd: 51800.0,
+    current_ar_cents: 2935000,
+    current_ar_usd: 29350.0,
+    past_due_cents: 2245000,
+    past_due_usd: 22450.0,
+    past_due_pct: 43.34,
+    bad_debt_allowance_cents: 485275,
+    bad_debt_allowance_usd: 4852.75,
+    effective_cecl_rate_pct: 9.37,
+    net_realizable_ar_cents: 4694725,
+    net_realizable_ar_usd: 46947.25,
+    dso_days: 32.4,
+    weighted_avg_days_past_due: 22.9,
+    early_pay_2_10_net_30_apr_pct: 36.73,
+    wholesale_terms_benchmark_note:
+      "Offering 2/10 NET 30 early-pay discounts implies 36.73% annualized APR ((2/98) x (360/20)); reserve for chronic slow-payers or when working-capital cost exceeds 36.73%.",
+    credit_hold_count: 1,
+    over_limit_count: 1,
+    past_due_stop_count: 1,
+    watch_count: 1,
+    healthy_count: 2,
+    blocked_account_count: 3,
+    ar_conservation_verified: true,
+    allowance_conservation_verified: true,
+    buckets: [
+      {
+        bucket: "CURRENT",
+        label: "Current (<= 0d)",
+        invoice_count: 5,
+        amount_cents: 2935000,
+        amount_usd: 29350.0,
+        share_of_ar_pct: 56.66,
+        cecl_rate_pct: 0.5,
+        cecl_allowance_cents: 14675,
+        cecl_allowance_usd: 146.75,
+        net_realizable_cents: 2920325,
+        net_realizable_usd: 29203.25,
+      },
+      {
+        bucket: "DAYS_1_30",
+        label: "1-30 Days Past Due",
+        invoice_count: 2,
+        amount_cents: 880000,
+        amount_usd: 8800.0,
+        share_of_ar_pct: 16.99,
+        cecl_rate_pct: 2.0,
+        cecl_allowance_cents: 17600,
+        cecl_allowance_usd: 176.0,
+        net_realizable_cents: 862400,
+        net_realizable_usd: 8624.0,
+      },
+      {
+        bucket: "DAYS_31_60",
+        label: "31-60 Days Past Due",
+        invoice_count: 1,
+        amount_cents: 425000,
+        amount_usd: 4250.0,
+        share_of_ar_pct: 8.2,
+        cecl_rate_pct: 8.0,
+        cecl_allowance_cents: 34000,
+        cecl_allowance_usd: 340.0,
+        net_realizable_cents: 391000,
+        net_realizable_usd: 3910.0,
+      },
+      {
+        bucket: "DAYS_61_90",
+        label: "61-90 Days Past Due",
+        invoice_count: 1,
+        amount_cents: 480000,
+        amount_usd: 4800.0,
+        share_of_ar_pct: 9.27,
+        cecl_rate_pct: 25.0,
+        cecl_allowance_cents: 120000,
+        cecl_allowance_usd: 1200.0,
+        net_realizable_cents: 360000,
+        net_realizable_usd: 3600.0,
+      },
+      {
+        bucket: "DAYS_OVER_90",
+        label: "90+ Days Past Due",
+        invoice_count: 1,
+        amount_cents: 460000,
+        amount_usd: 4600.0,
+        share_of_ar_pct: 8.88,
+        cecl_rate_pct: 65.0,
+        cecl_allowance_cents: 299000,
+        cecl_allowance_usd: 2990.0,
+        net_realizable_cents: 161000,
+        net_realizable_usd: 1610.0,
+      },
+    ],
+    accounts: [
+      {
+        account_id: "ACC-METRO",
+        account_name: "Metro Market Collective",
+        terms: "NET60",
+        status: "CREDIT_HOLD",
+        credit_shield_hold: true,
+        manual_credit_hold: false,
+        credit_limit_cents: 1000000,
+        credit_limit_usd: 10000.0,
+        open_ar_cents: 460000,
+        open_ar_usd: 4600.0,
+        available_credit_cents: 540000,
+        available_credit_usd: 5400.0,
+        over_limit_cents: 0,
+        over_limit_usd: 0.0,
+        credit_utilization_pct: 46.0,
+        current_ar_cents: 0,
+        current_ar_usd: 0.0,
+        past_due_cents: 460000,
+        past_due_usd: 4600.0,
+        open_invoice_count: 1,
+        paid_invoice_count: 0,
+        max_days_past_due: 108,
+        aging_buckets_cents: {
+          CURRENT: 0,
+          DAYS_1_30: 0,
+          DAYS_31_60: 0,
+          DAYS_61_90: 0,
+          DAYS_OVER_90: 460000,
+        },
+        hold_reason: "invoice 108d past due (>90d threshold)",
+        recommended_action:
+          "Block all new wholesale shipments immediately (invoice 108d past due (>90d threshold)); require full past-due cure and CFO sign-off before reopening credit terms.",
+      },
+      {
+        account_id: "ACC-HARBOR",
+        account_name: "Harbor & Pine Goods",
+        terms: "NET30",
+        status: "OVER_LIMIT",
+        credit_shield_hold: true,
+        manual_credit_hold: false,
+        credit_limit_cents: 1200000,
+        credit_limit_usd: 12000.0,
+        open_ar_cents: 1380000,
+        open_ar_usd: 13800.0,
+        available_credit_cents: -180000,
+        available_credit_usd: -1800.0,
+        over_limit_cents: 180000,
+        over_limit_usd: 1800.0,
+        credit_utilization_pct: 115.0,
+        current_ar_cents: 860000,
+        current_ar_usd: 8600.0,
+        past_due_cents: 520000,
+        past_due_usd: 5200.0,
+        open_invoice_count: 2,
+        paid_invoice_count: 0,
+        max_days_past_due: 18,
+        aging_buckets_cents: {
+          CURRENT: 860000,
+          DAYS_1_30: 520000,
+          DAYS_31_60: 0,
+          DAYS_61_90: 0,
+          DAYS_OVER_90: 0,
+        },
+        hold_reason: "open AR $13,800.00 exceeds $12,000.00 credit limit by $1,800.00 (115.00% utilization)",
+        recommended_action:
+          "Hold pending POs until account pays down at least $1,800.00 or approves a documented credit-limit review.",
+      },
+      {
+        account_id: "ACC-SUMMIT",
+        account_name: "Summit Outdoor Supply",
+        terms: "NET60",
+        status: "PAST_DUE_STOP",
+        credit_shield_hold: true,
+        manual_credit_hold: false,
+        credit_limit_cents: 1400000,
+        credit_limit_usd: 14000.0,
+        open_ar_cents: 840000,
+        open_ar_usd: 8400.0,
+        available_credit_cents: 560000,
+        available_credit_usd: 5600.0,
+        over_limit_cents: 0,
+        over_limit_usd: 0.0,
+        credit_utilization_pct: 60.0,
+        current_ar_cents: 0,
+        current_ar_usd: 0.0,
+        past_due_cents: 840000,
+        past_due_usd: 8400.0,
+        open_invoice_count: 2,
+        paid_invoice_count: 0,
+        max_days_past_due: 75,
+        aging_buckets_cents: {
+          CURRENT: 0,
+          DAYS_1_30: 360000,
+          DAYS_31_60: 0,
+          DAYS_61_90: 480000,
+          DAYS_OVER_90: 0,
+        },
+        hold_reason: "oldest open invoice is 75d past due (61-90d stop band)",
+        recommended_action:
+          "Pause new fulfillment shipments; escalate to buyer AP manager for confirmed ACH/wire settlement within 5 business days.",
+      },
+      {
+        account_id: "ACC-CEDAR",
+        account_name: "Cedar Grove Home",
+        terms: "NET30",
+        status: "WATCH",
+        credit_shield_hold: false,
+        manual_credit_hold: false,
+        credit_limit_cents: 1000000,
+        credit_limit_usd: 10000.0,
+        open_ar_cents: 835000,
+        open_ar_usd: 8350.0,
+        available_credit_cents: 165000,
+        available_credit_usd: 1650.0,
+        over_limit_cents: 0,
+        over_limit_usd: 0.0,
+        credit_utilization_pct: 83.5,
+        current_ar_cents: 410000,
+        current_ar_usd: 4100.0,
+        past_due_cents: 425000,
+        past_due_usd: 4250.0,
+        open_invoice_count: 2,
+        paid_invoice_count: 0,
+        max_days_past_due: 45,
+        aging_buckets_cents: {
+          CURRENT: 410000,
+          DAYS_1_30: 0,
+          DAYS_31_60: 425000,
+          DAYS_61_90: 0,
+          DAYS_OVER_90: 0,
+        },
+        hold_reason: "45d past due (31-60d band); 83.50% credit utilization (>=80%)",
+        recommended_action:
+          "Place on collections watch (45d past due (31-60d band); 83.50% credit utilization (>=80%)); confirm upcoming payment date prior to approving large replenishment orders.",
+      },
+      {
+        account_id: "ACC-NORTHSTAR",
+        account_name: "Northstar Mercantile",
+        terms: "NET30",
+        status: "HEALTHY",
+        credit_shield_hold: false,
+        manual_credit_hold: false,
+        credit_limit_cents: 2000000,
+        credit_limit_usd: 20000.0,
+        open_ar_cents: 1125000,
+        open_ar_usd: 11250.0,
+        available_credit_cents: 875000,
+        available_credit_usd: 8750.0,
+        over_limit_cents: 0,
+        over_limit_usd: 0.0,
+        credit_utilization_pct: 56.25,
+        current_ar_cents: 1125000,
+        current_ar_usd: 11250.0,
+        past_due_cents: 0,
+        past_due_usd: 0.0,
+        open_invoice_count: 2,
+        paid_invoice_count: 0,
+        max_days_past_due: 0,
+        aging_buckets_cents: {
+          CURRENT: 1125000,
+          DAYS_1_30: 0,
+          DAYS_31_60: 0,
+          DAYS_61_90: 0,
+          DAYS_OVER_90: 0,
+        },
+        hold_reason: null,
+        recommended_action: "Credit line in good standing; auto-approve orders within available limit.",
+      },
+      {
+        account_id: "ACC-COASTAL",
+        account_name: "Coastal Boutique Group",
+        terms: "NET30",
+        status: "HEALTHY",
+        credit_shield_hold: false,
+        manual_credit_hold: false,
+        credit_limit_cents: 1500000,
+        credit_limit_usd: 15000.0,
+        open_ar_cents: 540000,
+        open_ar_usd: 5400.0,
+        available_credit_cents: 960000,
+        available_credit_usd: 9600.0,
+        over_limit_cents: 0,
+        over_limit_usd: 0.0,
+        credit_utilization_pct: 36.0,
+        current_ar_cents: 540000,
+        current_ar_usd: 5400.0,
+        past_due_cents: 0,
+        past_due_usd: 0.0,
+        open_invoice_count: 1,
+        paid_invoice_count: 0,
+        max_days_past_due: 0,
+        aging_buckets_cents: {
+          CURRENT: 540000,
+          DAYS_1_30: 0,
+          DAYS_31_60: 0,
+          DAYS_61_90: 0,
+          DAYS_OVER_90: 0,
+        },
+        hold_reason: null,
+        recommended_action: "Credit line in good standing; auto-approve orders within available limit.",
+      },
+    ],
+    credit_holds: [
+      {
+        account_id: "ACC-METRO",
+        account_name: "Metro Market Collective",
+        status: "CREDIT_HOLD",
+        open_ar_cents: 460000,
+        open_ar_usd: 4600.0,
+        credit_limit_cents: 1000000,
+        credit_limit_usd: 10000.0,
+        credit_utilization_pct: 46.0,
+        max_days_past_due: 108,
+        reason: "invoice 108d past due (>90d threshold)",
+      },
+      {
+        account_id: "ACC-HARBOR",
+        account_name: "Harbor & Pine Goods",
+        status: "OVER_LIMIT",
+        open_ar_cents: 1380000,
+        open_ar_usd: 13800.0,
+        credit_limit_cents: 1200000,
+        credit_limit_usd: 12000.0,
+        credit_utilization_pct: 115.0,
+        max_days_past_due: 18,
+        reason: "open AR $13,800.00 exceeds $12,000.00 credit limit by $1,800.00 (115.00% utilization)",
+      },
+      {
+        account_id: "ACC-SUMMIT",
+        account_name: "Summit Outdoor Supply",
+        status: "PAST_DUE_STOP",
+        open_ar_cents: 840000,
+        open_ar_usd: 8400.0,
+        credit_limit_cents: 1400000,
+        credit_limit_usd: 14000.0,
+        credit_utilization_pct: 60.0,
+        max_days_past_due: 75,
+        reason: "oldest open invoice is 75d past due (61-90d stop band)",
+      },
+    ],
+    collections_queue: [
+      {
+        priority: 1,
+        invoice_id: "INV-2026-110",
+        account_id: "ACC-METRO",
+        account_name: "Metro Market Collective",
+        account_status: "CREDIT_HOLD",
+        issue_date: "2026-05-31",
+        due_date: "2026-07-30",
+        terms: "NET60",
+        days_past_due: 108,
+        aging_bucket: "DAYS_OVER_90",
+        stage: "FINAL_DEMAND_HOLD",
+        open_cents: 460000,
+        open_usd: 4600.0,
+        draft_action:
+          "Enforce CREDIT_HOLD on ACC-METRO (Metro Market Collective); issue 7-day final demand for INV-2026-110 ($4,600.00, 108d past due) and prep third-party collections.",
+        citation: "[ar:11]",
+      },
+      {
+        priority: 2,
+        invoice_id: "INV-2026-109",
+        account_id: "ACC-SUMMIT",
+        account_name: "Summit Outdoor Supply",
+        account_status: "PAST_DUE_STOP",
+        issue_date: "2026-07-03",
+        due_date: "2026-09-01",
+        terms: "NET60",
+        days_past_due: 75,
+        aging_bucket: "DAYS_61_90",
+        stage: "FIRM_NOTICE",
+        open_cents: 480000,
+        open_usd: 4800.0,
+        draft_action:
+          "Send firm past-due notice to Summit Outdoor Supply AP lead for INV-2026-109 ($4,800.00, 75d past due) while holding new shipments until remittance clears.",
+        citation: "[ar:10]",
+      },
+      {
+        priority: 3,
+        invoice_id: "INV-2026-107",
+        account_id: "ACC-CEDAR",
+        account_name: "Cedar Grove Home",
+        account_status: "WATCH",
+        issue_date: "2026-09-01",
+        due_date: "2026-10-01",
+        terms: "NET30",
+        days_past_due: 45,
+        aging_bucket: "DAYS_31_60",
+        stage: "FIRM_NOTICE",
+        open_cents: 425000,
+        open_usd: 4250.0,
+        draft_action:
+          "Send firm past-due notice to Cedar Grove Home AP lead for INV-2026-107 ($4,250.00, 45d past due) and require ACH/wire ETA before next PO release.",
+        citation: "[ar:8]",
+      },
+      {
+        priority: 4,
+        invoice_id: "INV-2026-105",
+        account_id: "ACC-HARBOR",
+        account_name: "Harbor & Pine Goods",
+        account_status: "OVER_LIMIT",
+        issue_date: "2026-09-28",
+        due_date: "2026-10-28",
+        terms: "NET30",
+        days_past_due: 18,
+        aging_bucket: "DAYS_1_30",
+        stage: "FRIENDLY_REMINDER",
+        open_cents: 520000,
+        open_usd: 5200.0,
+        draft_action:
+          "Send friendly payment reminder with PDF invoice INV-2026-105 ($5,200.00, 18d past due) and ACH instructions to Harbor & Pine Goods AP (account OVER_LIMIT: require paydown below limit prior to releasing new orders).",
+        citation: "[ar:6]",
+      },
+      {
+        priority: 5,
+        invoice_id: "INV-2026-108",
+        account_id: "ACC-SUMMIT",
+        account_name: "Summit Outdoor Supply",
+        account_status: "PAST_DUE_STOP",
+        issue_date: "2026-09-04",
+        due_date: "2026-11-03",
+        terms: "NET60",
+        days_past_due: 12,
+        aging_bucket: "DAYS_1_30",
+        stage: "FRIENDLY_REMINDER",
+        open_cents: 360000,
+        open_usd: 3600.0,
+        draft_action:
+          "Send friendly payment reminder with PDF invoice INV-2026-108 ($3,600.00, 12d past due) and ACH instructions to Summit Outdoor Supply AP.",
+        citation: "[ar:9]",
+      },
+    ],
+    summary:
+      "our shop (CREDIT_RISK_ALERT, as of 2026-11-15): Open AR $51,800.00 across 10 open invoice(s) | Past Due $22,450.00 (43.34%) | CECL Allowance $4,852.75 (9.37%) | Net Realizable AR $46,947.25 | DSO 32.4d | Credit Shield Holds: 3",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+function goldenPromoAuditPayload() {
+  return {
+    schema_version: "promo-1.0",
+    shop: "our shop",
+    status: "MARGIN_BLEED_ALERT",
+    period_days: 7,
+    max_discount_cap_pct: 25.0,
+    min_margin_floor_pct: 15.0,
+    leak_usage_threshold: 5,
+    parameters: {
+      max_discount_cap_pct: 25.0,
+      min_margin_floor_pct: 15.0,
+      leak_usage_threshold: 5,
+      period_days: 7,
+    },
+    total_orders: 19,
+    promo_order_count: 15,
+    full_price_order_count: 4,
+    stacked_order_count: 3,
+    negative_margin_order_count: 9,
+    cap_breach_order_count: 9,
+    promo_penetration_pct: 78.95,
+    total_gross_price_cents: 240500,
+    total_gross_price_usd: 2405.0,
+    total_discount_cents: 60075,
+    total_discount_usd: 600.75,
+    total_promo_discount_cents: 60075,
+    total_promo_discount_usd: 600.75,
+    total_net_revenue_cents: 180425,
+    total_net_revenue_usd: 1804.25,
+    total_cogs_cents: 125300,
+    total_cogs_usd: 1253.0,
+    total_shipping_cents: 19050,
+    total_shipping_usd: 190.5,
+    total_fee_cents: 5801,
+    total_fee_usd: 58.01,
+    total_net_profit_cents: 30274,
+    total_net_profit_usd: 302.74,
+    effective_promo_discount_pct: 30.73,
+    blended_discount_pct: 24.98,
+    blended_net_margin_pct: 16.78,
+    full_price_net_margin_pct: 54.16,
+    promo_net_margin_pct: 4.36,
+    negative_margin_bleed_cents: 11375,
+    negative_margin_bleed_usd: 113.75,
+    excess_discount_above_cap_cents: 17825,
+    excess_discount_above_cap_usd: 178.25,
+    recoverable_period_savings_cents: 17825,
+    recoverable_period_savings_usd: 178.25,
+    projected_30d_margin_saved_cents: 76393,
+    projected_30d_margin_saved_usd: 763.93,
+    discount_conservation_verified: true,
+    discount_conservation_residual_cents: 0,
+    profit_conservation_verified: true,
+    profit_conservation_residual_cents: 0,
+    by_code: [
+      {
+        code: "VIP40",
+        verdict: "NEGATIVE_MARGIN_BLEED",
+        flags: ["NEGATIVE_MARGIN_BLEED", "LEAKED_CODE_SPIKE"],
+        is_restricted: true,
+        order_count: 6,
+        stacked_order_count: 0,
+        negative_margin_order_count: 6,
+        cap_breach_order_count: 6,
+        gross_price_cents: 94500,
+        gross_price_usd: 945.0,
+        discount_cents: 37800,
+        discount_usd: 378.0,
+        net_revenue_cents: 56700,
+        net_revenue_usd: 567.0,
+        net_profit_cents: -8823,
+        net_profit_usd: -88.23,
+        excess_discount_cents: 14175,
+        excess_discount_usd: 141.75,
+        negative_margin_bleed_cents: 8823,
+        negative_margin_bleed_usd: 88.23,
+        recoverable_savings_cents: 14175,
+        recoverable_savings_usd: 141.75,
+        effective_discount_pct: 40.0,
+        net_margin_pct: -15.56,
+        stacked_with: [],
+        order_ids: ["ORD-Q4-1014", "ORD-Q4-1015", "ORD-Q4-1016", "ORD-Q4-1017", "ORD-Q4-1018", "ORD-Q4-1019"],
+        citations: ["[orders:15]", "[orders:16]", "[orders:17]", "[orders:18]", "[orders:19]", "[orders:20]"],
+        citation: "[orders:15]",
+      },
+      {
+        code: "BUNDLE20",
+        verdict: "NEGATIVE_MARGIN_BLEED",
+        flags: ["NEGATIVE_MARGIN_BLEED", "STACKING_ABUSE"],
+        is_restricted: false,
+        order_count: 3,
+        stacked_order_count: 3,
+        negative_margin_order_count: 3,
+        cap_breach_order_count: 3,
+        gross_price_cents: 18250,
+        gross_price_usd: 182.5,
+        discount_cents: 6389,
+        discount_usd: 63.89,
+        net_revenue_cents: 11861,
+        net_revenue_usd: 118.61,
+        net_profit_cents: -1277,
+        net_profit_usd: -12.77,
+        excess_discount_cents: 1825,
+        excess_discount_usd: 18.25,
+        negative_margin_bleed_cents: 1277,
+        negative_margin_bleed_usd: 12.77,
+        recoverable_savings_cents: 1825,
+        recoverable_savings_usd: 18.25,
+        effective_discount_pct: 35.01,
+        net_margin_pct: -10.77,
+        stacked_with: ["WELCOME15"],
+        order_ids: ["ORD-Q4-1011", "ORD-Q4-1012", "ORD-Q4-1013"],
+        citations: ["[orders:12]", "[orders:13]", "[orders:14]"],
+        citation: "[orders:12]",
+      },
+      {
+        code: "WELCOME15",
+        verdict: "NEGATIVE_MARGIN_BLEED",
+        flags: ["NEGATIVE_MARGIN_BLEED", "STACKING_ABUSE"],
+        is_restricted: false,
+        order_count: 3,
+        stacked_order_count: 3,
+        negative_margin_order_count: 3,
+        cap_breach_order_count: 3,
+        gross_price_cents: 18250,
+        gross_price_usd: 182.5,
+        discount_cents: 6386,
+        discount_usd: 63.86,
+        net_revenue_cents: 11864,
+        net_revenue_usd: 118.64,
+        net_profit_cents: -1275,
+        net_profit_usd: -12.75,
+        excess_discount_cents: 1825,
+        excess_discount_usd: 18.25,
+        negative_margin_bleed_cents: 1275,
+        negative_margin_bleed_usd: 12.75,
+        recoverable_savings_cents: 1825,
+        recoverable_savings_usd: 18.25,
+        effective_discount_pct: 34.99,
+        net_margin_pct: -10.75,
+        stacked_with: ["BUNDLE20"],
+        order_ids: ["ORD-Q4-1011", "ORD-Q4-1012", "ORD-Q4-1013"],
+        citations: ["[orders:12]", "[orders:13]", "[orders:14]"],
+        citation: "[orders:12]",
+      },
+      {
+        code: "SAVE20",
+        verdict: "BELOW_MARGIN_FLOOR",
+        flags: ["BELOW_MARGIN_FLOOR"],
+        is_restricted: false,
+        order_count: 3,
+        stacked_order_count: 0,
+        negative_margin_order_count: 0,
+        cap_breach_order_count: 0,
+        gross_price_cents: 30500,
+        gross_price_usd: 305.0,
+        discount_cents: 6100,
+        discount_usd: 61.0,
+        net_revenue_cents: 24400,
+        net_revenue_usd: 244.0,
+        net_profit_cents: 2652,
+        net_profit_usd: 26.52,
+        excess_discount_cents: 0,
+        excess_discount_usd: 0.0,
+        negative_margin_bleed_cents: 0,
+        negative_margin_bleed_usd: 0.0,
+        recoverable_savings_cents: 0,
+        recoverable_savings_usd: 0.0,
+        effective_discount_pct: 20.0,
+        net_margin_pct: 10.87,
+        stacked_with: [],
+        order_ids: ["ORD-Q4-1008", "ORD-Q4-1009", "ORD-Q4-1010"],
+        citations: ["[orders:9]", "[orders:10]", "[orders:11]"],
+        citation: "[orders:9]",
+      },
+      {
+        code: "FALL10",
+        verdict: "HEALTHY_GROWTH",
+        flags: [],
+        is_restricted: false,
+        order_count: 3,
+        stacked_order_count: 0,
+        negative_margin_order_count: 0,
+        cap_breach_order_count: 0,
+        gross_price_cents: 34000,
+        gross_price_usd: 340.0,
+        discount_cents: 3400,
+        discount_usd: 34.0,
+        net_revenue_cents: 30600,
+        net_revenue_usd: 306.0,
+        net_profit_cents: 14623,
+        net_profit_usd: 146.23,
+        excess_discount_cents: 0,
+        excess_discount_usd: 0.0,
+        negative_margin_bleed_cents: 0,
+        negative_margin_bleed_usd: 0.0,
+        recoverable_savings_cents: 0,
+        recoverable_savings_usd: 0.0,
+        effective_discount_pct: 10.0,
+        net_margin_pct: 47.79,
+        stacked_with: [],
+        order_ids: ["ORD-Q4-1005", "ORD-Q4-1006", "ORD-Q4-1007"],
+        citations: ["[orders:6]", "[orders:7]", "[orders:8]"],
+        citation: "[orders:6]",
+      },
+    ],
+    stacked_combinations: [
+      {
+        combo_key: "BUNDLE20+WELCOME15",
+        codes: ["BUNDLE20", "WELCOME15"],
+        order_count: 3,
+        negative_margin_order_count: 3,
+        cap_breach_order_count: 3,
+        gross_price_cents: 36500,
+        gross_price_usd: 365.0,
+        discount_cents: 12775,
+        discount_usd: 127.75,
+        net_revenue_cents: 23725,
+        net_revenue_usd: 237.25,
+        net_profit_cents: -2552,
+        net_profit_usd: -25.52,
+        excess_discount_cents: 3650,
+        excess_discount_usd: 36.5,
+        negative_margin_bleed_cents: 2552,
+        negative_margin_bleed_usd: 25.52,
+        recoverable_savings_cents: 3650,
+        recoverable_savings_usd: 36.5,
+        effective_discount_pct: 35.0,
+        net_margin_pct: -10.76,
+        order_ids: ["ORD-Q4-1011", "ORD-Q4-1012", "ORD-Q4-1013"],
+        citations: ["[orders:12]", "[orders:13]", "[orders:14]"],
+        citation: "[orders:12]",
+      },
+    ],
+    audited_orders: [
+      {
+        order_id: "ORD-Q4-1011",
+        promo_codes: ["WELCOME15", "BUNDLE20"],
+        attributed_codes: ["BUNDLE20", "WELCOME15"],
+        is_promo_order: true,
+        is_stacked: true,
+        is_restricted: false,
+        is_negative_margin: true,
+        exceeds_discount_cap: true,
+        gross_price_cents: 11900,
+        discount_cents: 4165,
+        net_revenue_cents: 7735,
+        cogs_cents: 7200,
+        shipping_cents: 1100,
+        fee_cents: 254,
+        net_profit_cents: -819,
+        code_apportionment: {
+          BUNDLE20: {
+            gross_price_cents: 5950,
+            discount_cents: 2083,
+            net_revenue_cents: 3867,
+            net_profit_cents: -410,
+            excess_discount_cents: 595,
+          },
+          WELCOME15: {
+            gross_price_cents: 5950,
+            discount_cents: 2082,
+            net_revenue_cents: 3868,
+            net_profit_cents: -409,
+            excess_discount_cents: 595,
+          },
+        },
+        citation: "[orders:12]",
+      },
+      {
+        order_id: "ORD-Q4-1012",
+        promo_codes: ["WELCOME15", "BUNDLE20"],
+        attributed_codes: ["BUNDLE20", "WELCOME15"],
+        is_promo_order: true,
+        is_stacked: true,
+        is_restricted: false,
+        is_negative_margin: true,
+        exceeds_discount_cap: true,
+        gross_price_cents: 14500,
+        discount_cents: 5075,
+        net_revenue_cents: 9425,
+        cogs_cents: 8800,
+        shipping_cents: 1250,
+        fee_cents: 303,
+        net_profit_cents: -928,
+        code_apportionment: {
+          BUNDLE20: {
+            gross_price_cents: 7250,
+            discount_cents: 2538,
+            net_revenue_cents: 4712,
+            net_profit_cents: -464,
+            excess_discount_cents: 725,
+          },
+          WELCOME15: {
+            gross_price_cents: 7250,
+            discount_cents: 2537,
+            net_revenue_cents: 4713,
+            net_profit_cents: -464,
+            excess_discount_cents: 725,
+          },
+        },
+        citation: "[orders:13]",
+      },
+      {
+        order_id: "ORD-Q4-1013",
+        promo_codes: ["WELCOME15", "BUNDLE20"],
+        attributed_codes: ["BUNDLE20", "WELCOME15"],
+        is_promo_order: true,
+        is_stacked: true,
+        is_restricted: false,
+        is_negative_margin: true,
+        exceeds_discount_cap: true,
+        gross_price_cents: 10100,
+        discount_cents: 3535,
+        net_revenue_cents: 6565,
+        cogs_cents: 6100,
+        shipping_cents: 1050,
+        fee_cents: 220,
+        net_profit_cents: -805,
+        code_apportionment: {
+          BUNDLE20: {
+            gross_price_cents: 5050,
+            discount_cents: 1768,
+            net_revenue_cents: 3282,
+            net_profit_cents: -403,
+            excess_discount_cents: 505,
+          },
+          WELCOME15: {
+            gross_price_cents: 5050,
+            discount_cents: 1767,
+            net_revenue_cents: 3283,
+            net_profit_cents: -402,
+            excess_discount_cents: 505,
+          },
+        },
+        citation: "[orders:14]",
+      },
+    ],
+    action_queue: [
+      {
+        priority: 1,
+        action_type: "REVOKE_LEAKED_CODE",
+        code: "VIP40",
+        codes: ["VIP40"],
+        verdict: "NEGATIVE_MARGIN_BLEED",
+        affected_order_count: 6,
+        affected_order_ids: ["ORD-Q4-1014", "ORD-Q4-1015", "ORD-Q4-1016", "ORD-Q4-1017", "ORD-Q4-1018", "ORD-Q4-1019"],
+        period_savings_cents: 14175,
+        period_savings_usd: 141.75,
+        projected_30d_savings_cents: 60750,
+        projected_30d_savings_usd: 607.5,
+        recommended_action:
+          "Revoke & rotate restricted code VIP40 immediately (6 uses >= 5 leak threshold, 40.0% off, net P/L -$88.23)",
+        citations: ["[orders:15]", "[orders:16]", "[orders:17]", "[orders:18]", "[orders:19]", "[orders:20]"],
+        citation: "[orders:15]",
+      },
+      {
+        priority: 2,
+        action_type: "DISABLE_STACKING",
+        code: "BUNDLE20+WELCOME15",
+        codes: ["BUNDLE20", "WELCOME15"],
+        verdict: "NEGATIVE_MARGIN_BLEED",
+        affected_order_count: 3,
+        affected_order_ids: ["ORD-Q4-1011", "ORD-Q4-1012", "ORD-Q4-1013"],
+        period_savings_cents: 3650,
+        period_savings_usd: 36.5,
+        projected_30d_savings_cents: 15643,
+        projected_30d_savings_usd: 156.43,
+        recommended_action:
+          "Disable multi-code checkout stacking on BUNDLE20+WELCOME15 (3 stacked order(s), 35.0% eff. discount > 25.0% cap, net P/L -$25.52)",
+        citations: ["[orders:12]", "[orders:13]", "[orders:14]"],
+        citation: "[orders:12]",
+      },
+      {
+        priority: 3,
+        action_type: "CAP_DISCOUNT",
+        code: "SAVE20",
+        codes: ["SAVE20"],
+        verdict: "BELOW_MARGIN_FLOOR",
+        affected_order_count: 3,
+        affected_order_ids: ["ORD-Q4-1008", "ORD-Q4-1009", "ORD-Q4-1010"],
+        period_savings_cents: 1188,
+        period_savings_usd: 11.88,
+        projected_30d_savings_cents: 5091,
+        projected_30d_savings_usd: 50.91,
+        recommended_action:
+          "Cap discount or add minimum order value on SAVE20 (margin 10.9% < 15.0% floor; 3 order(s))",
+        citations: ["[orders:9]", "[orders:10]", "[orders:11]"],
+        citation: "[orders:9]",
+      },
+    ],
+    summary:
+      "our shop (7d, 19 orders, 15 promo / 3 stacked): discounts $600.75 (30.7% eff. promo) | net profit +$302.74 (16.8% margin) | neg-margin bleed $113.75 (9 orders) | excess > cap $178.25 | proj. 30d saved $763.93 | flagged codes [VIP40, BUNDLE20, WELCOME15, SAVE20] [MARGIN_BLEED_ALERT]",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+await ok("sidecar roundtrip: auditArAging default arg sends { demo: true } to POST /api/v1/seller/ar-aging", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenArAgingPayload()));
+  const res = await client.auditArAging();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/ar-aging");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "ar_aging-1.0");
+  assert.equal(res.ar_conservation_verified, true);
+  assert.equal(res.allowance_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditArAging enforces exact AR bucket & account integer-cent conservation + transport option isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenArAgingPayload()));
+  const res = await client.auditArAging({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    as_of_date: "2026-11-15",
+    period_days: 30,
+    timeoutMs: 8500,
+    apiKey: "ar-aging-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/ar-aging");
+  assert.equal(requests[0].headers["X-API-Key"], "ar-aging-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into ar-aging JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into ar-aging JSON body");
+  assert.equal(requests[0].body.as_of_date, "2026-11-15");
+
+  // Exact 5-bucket AR conservation (0c drift)
+  assert.equal(res.ar_conservation_verified, true);
+  assert.equal(res.buckets.length, 5);
+  const bucketArSum = res.buckets.reduce((acc, b) => acc + b.amount_cents, 0);
+  const bucketInvSum = res.buckets.reduce((acc, b) => acc + b.invoice_count, 0);
+  assert.equal(bucketArSum, res.total_open_ar_cents);
+  assert.equal(bucketInvSum, res.open_invoice_count);
+  assert.equal(res.current_ar_cents + res.past_due_cents, res.total_open_ar_cents);
+  assert.equal(res.total_open_ar_usd, res.total_open_ar_cents / 100);
+
+  // Exact per-account AR & bucket conservation (0c drift)
+  let accountArSum = 0;
+  let accountPastDueSum = 0;
+  for (const a of res.accounts) {
+    const ab = a.aging_buckets_cents;
+    const rowBucketSum =
+      ab.CURRENT + ab.DAYS_1_30 + ab.DAYS_31_60 + ab.DAYS_61_90 + ab.DAYS_OVER_90;
+    assert.equal(rowBucketSum, a.open_ar_cents, `bucket sum mismatch for ${a.account_id}`);
+    assert.equal(a.current_ar_cents + a.past_due_cents, a.open_ar_cents);
+    assert.equal(a.credit_limit_cents - a.open_ar_cents, a.available_credit_cents);
+    assert.equal(a.open_ar_usd, a.open_ar_cents / 100);
+    accountArSum += a.open_ar_cents;
+    accountPastDueSum += a.past_due_cents;
+  }
+  assert.equal(accountArSum, res.total_open_ar_cents);
+  assert.equal(accountPastDueSum, res.past_due_cents);
+  assert.equal(res.early_pay_2_10_net_30_apr_pct, 36.73);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditArAging enforces deterministic ASC 326 CECL allowance conservation & monotonic tier rates", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenArAgingPayload()));
+  const res = await client.auditArAging({ demo: true });
+  assert.equal(res.allowance_conservation_verified, true);
+
+  let prevRatePct = -1;
+  let bucketCeclSum = 0;
+  let bucketNrvSum = 0;
+  for (const b of res.buckets) {
+    assert.ok(b.cecl_rate_pct > prevRatePct, `CECL rate must strictly increase across aging buckets (${b.bucket})`);
+    prevRatePct = b.cecl_rate_pct;
+    const expectedCecl = Math.round((b.amount_cents * b.cecl_rate_pct) / 100);
+    assert.equal(b.cecl_allowance_cents, expectedCecl, `CECL mismatch on ${b.bucket}`);
+    assert.equal(b.amount_cents - b.cecl_allowance_cents, b.net_realizable_cents);
+    assert.equal(b.cecl_allowance_usd, b.cecl_allowance_cents / 100);
+    assert.equal(b.net_realizable_usd, b.net_realizable_cents / 100);
+    bucketCeclSum += b.cecl_allowance_cents;
+    bucketNrvSum += b.net_realizable_cents;
+  }
+  assert.equal(bucketCeclSum, res.bad_debt_allowance_cents);
+  assert.equal(bucketNrvSum, res.net_realizable_ar_cents);
+  assert.equal(res.total_open_ar_cents - res.bad_debt_allowance_cents, res.net_realizable_ar_cents);
+  assert.equal(res.bad_debt_allowance_usd, 4852.75);
+  assert.equal(res.net_realizable_ar_usd, 46947.25);
+});
+
+await ok("sidecar roundtrip: auditArAging enforces hard credit-limit / delinquency holds & verbatim [ar:row] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenArAgingPayload()));
+  const res = await client.auditArAging({ demo: true });
+  const heldAccounts = res.accounts.filter((a) => a.credit_shield_hold);
+  assert.equal(heldAccounts.length, res.blocked_account_count);
+  assert.equal(heldAccounts.length, 3);
+  assert.equal(res.credit_holds.length, res.blocked_account_count);
+
+  for (const a of res.accounts) {
+    const expectedOver = Math.max(0, a.open_ar_cents - a.credit_limit_cents);
+    assert.equal(a.over_limit_cents, expectedOver, `over_limit_cents mismatch on ${a.account_id}`);
+    if (a.open_ar_cents > a.credit_limit_cents) {
+      assert.equal(a.credit_shield_hold, true, `${a.account_id} over credit limit must trigger hard hold`);
+      assert.equal(a.status, "OVER_LIMIT");
+    }
+    if (a.max_days_past_due > 90) {
+      assert.equal(a.credit_shield_hold, true, `${a.account_id} >90 DPD must trigger CREDIT_HOLD`);
+      assert.equal(a.status, "CREDIT_HOLD");
+    }
+  }
+
+  assert.equal(res.collections_queue[0].priority, 1);
+  assert.equal(res.collections_queue[0].stage, "FINAL_DEMAND_HOLD");
+  assert.equal(res.collections_queue[0].account_status, "CREDIT_HOLD");
+  for (const act of res.collections_queue) {
+    assert.match(act.citation, /^\[ar:\d+\]$/, `verbatim citation missing on ${act.invoice_id}`);
+  }
+});
+
+await ok("sidecar roundtrip: auditArAging retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenArAgingPayload());
+  });
+  const res = await client.auditArAging({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditArAging");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/ar-aging");
+  assert.equal(res.ar_conservation_verified, true);
+  assert.equal(res.allowance_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditArAging fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide wholesale AR ledger or set demo=true." }),
+  );
+  await assert.rejects(client.auditArAging({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditArAging must not retry");
+});
+
+await ok("sidecar roundtrip: auditPromoMargins default arg sends { demo: true } to POST /api/v1/seller/promo-audit", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenPromoAuditPayload()));
+  const res = await client.auditPromoMargins();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/promo-audit");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "promo-1.0");
+  assert.equal(res.discount_conservation_verified, true);
+  assert.equal(res.profit_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditPromoMargins enforces exact discount & post-promo profit conservation + transport option isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenPromoAuditPayload()));
+  const res = await client.auditPromoMargins({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    max_discount_cap_pct: 25.0,
+    min_margin_floor_pct: 15.0,
+    leak_usage_threshold: 5,
+    timeoutMs: 8500,
+    apiKey: "promo-audit-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/promo-audit");
+  assert.equal(requests[0].headers["X-API-Key"], "promo-audit-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into promo-audit JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into promo-audit JSON body");
+  assert.equal(requests[0].body.max_discount_cap_pct, 25.0);
+  assert.equal(requests[0].body.min_margin_floor_pct, 15.0);
+
+  // Exact report-level discount & P&L conservation (0c drift)
+  assert.equal(res.discount_conservation_verified, true);
+  assert.equal(res.discount_conservation_residual_cents, 0);
+  assert.equal(res.profit_conservation_verified, true);
+  assert.equal(res.profit_conservation_residual_cents, 0);
+  assert.equal(res.total_gross_price_cents - res.total_discount_cents, res.total_net_revenue_cents);
+  assert.equal(
+    res.total_net_revenue_cents - res.total_cogs_cents - res.total_shipping_cents - res.total_fee_cents,
+    res.total_net_profit_cents,
+  );
+
+  // Exact per-code discount, excess & negative-margin bleed conservation (0c drift)
+  let sumCodeDiscount = 0;
+  let sumCodeExcess = 0;
+  let sumCodeBleed = 0;
+  for (const row of res.by_code) {
+    assert.equal(row.gross_price_cents - row.discount_cents, row.net_revenue_cents);
+    assert.equal(row.discount_usd, row.discount_cents / 100);
+    assert.equal(row.net_profit_usd, row.net_profit_cents / 100);
+    sumCodeDiscount += row.discount_cents;
+    sumCodeExcess += row.excess_discount_cents;
+    sumCodeBleed += row.negative_margin_bleed_cents;
+  }
+  assert.equal(sumCodeDiscount, res.total_promo_discount_cents);
+  assert.equal(sumCodeExcess, res.excess_discount_above_cap_cents);
+  assert.equal(sumCodeBleed, res.negative_margin_bleed_cents);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditPromoMargins verifies exact Hamilton Largest-Remainder stacked-code apportionment (0c residual, quota-rule fair)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenPromoAuditPayload()));
+  const res = await client.auditPromoMargins({ demo: true });
+  assert.equal(res.discount_conservation_residual_cents, 0);
+  assert.equal(res.profit_conservation_residual_cents, 0);
+  const stackedOrders = res.audited_orders.filter((o) => o.is_stacked);
+  assert.equal(stackedOrders.length, res.stacked_order_count);
+
+  for (const ord of stackedOrders) {
+    const splits = Object.values(ord.code_apportionment);
+    const discSum = splits.reduce((acc, s) => acc + s.discount_cents, 0);
+    const profSum = splits.reduce((acc, s) => acc + s.net_profit_cents, 0);
+    const revSum = splits.reduce((acc, s) => acc + s.net_revenue_cents, 0);
+    assert.equal(discSum, ord.discount_cents, `Hamilton discount split mismatch on ${ord.order_id}`);
+    assert.equal(profSum, ord.net_profit_cents, `Hamilton profit split mismatch on ${ord.order_id}`);
+    assert.equal(revSum, ord.net_revenue_cents, `Hamilton net revenue split mismatch on ${ord.order_id}`);
+    // Quota-rule fairness: every equal-weight stacked code within [floor(q), ceil(q)] (spread <= 1c)
+    const discs = splits.map((s) => s.discount_cents);
+    assert.ok(Math.max(...discs) - Math.min(...discs) <= 1, `Hamilton equal-weight spread > 1c on ${ord.order_id}`);
+  }
+  // Verify exact odd-cent split on ORD-Q4-1011 (4165c -> 2083c + 2082c; -819c -> -410c + -409c)
+  assert.equal(stackedOrders[0].code_apportionment.BUNDLE20.discount_cents, 2083);
+  assert.equal(stackedOrders[0].code_apportionment.WELCOME15.discount_cents, 2082);
+  assert.equal(stackedOrders[0].code_apportionment.BUNDLE20.net_profit_cents, -410);
+  assert.equal(stackedOrders[0].code_apportionment.WELCOME15.net_profit_cents, -409);
+});
+
+await ok("sidecar roundtrip: auditPromoMargins catches negative-margin bleed, leaked VIP40 code & preserves verbatim [orders:row] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenPromoAuditPayload()));
+  const res = await client.auditPromoMargins({ demo: true });
+  const vip = res.by_code.find((c) => c.code === "VIP40");
+  assert.ok(vip, "VIP40 row missing");
+  assert.equal(vip.is_restricted, true);
+  assert.equal(vip.verdict, "NEGATIVE_MARGIN_BLEED");
+  assert.ok(vip.flags.includes("LEAKED_CODE_SPIKE"));
+  assert.ok(vip.flags.includes("NEGATIVE_MARGIN_BLEED"));
+  assert.ok(vip.order_count >= res.leak_usage_threshold);
+  assert.ok(vip.net_profit_cents < 0);
+  assert.equal(vip.negative_margin_bleed_cents, 8823);
+
+  for (const row of res.by_code) {
+    assert.match(row.citation, /^\[orders:\d+\]$/, `verbatim citation broken on ${row.code}`);
+    assert.ok(row.citations.length > 0, `missing citations on ${row.code}`);
+    for (const c of row.citations) {
+      assert.match(c, /^\[orders:\d+\]$/, `verbatim citation broken on ${row.code}: ${c}`);
+    }
+  }
+  assert.equal(res.action_queue[0].priority, 1);
+  assert.equal(res.action_queue[0].action_type, "REVOKE_LEAKED_CODE");
+  assert.equal(res.action_queue[0].code, "VIP40");
+  assert.equal(res.action_queue[1].action_type, "DISABLE_STACKING");
+  for (const act of res.action_queue) {
+    assert.match(act.citation, /^\[orders:\d+\]$/, `verbatim citation missing on action ${act.priority}`);
+  }
+});
+
+await ok("sidecar roundtrip: auditPromoMargins retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenPromoAuditPayload());
+  });
+  const res = await client.auditPromoMargins({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditPromoMargins");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/promo-audit");
+  assert.equal(res.discount_conservation_verified, true);
+  assert.equal(res.profit_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditPromoMargins fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide promo orders or set demo=true." }),
+  );
+  await assert.rejects(client.auditPromoMargins({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditPromoMargins must not retry");
 });
 
 // ---------------------------------------------------------------------------
