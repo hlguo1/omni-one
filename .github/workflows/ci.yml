@@ -72,8 +72,8 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 36, t['mcp']
-          assert t['mcp']['resources'] == 15 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 38, t['mcp']
+          assert t['mcp']['resources'] == 17 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -110,7 +110,11 @@ jobs:
           assert ts.status_code == 200 and ts.json()['reconciliation_verified'] is True, ts.text[:300]
           pr = client.post('/api/v1/seller/pricing', json={'demo': True})
           assert pr.status_code == 200 and pr.json()['sku_count'] >= 4 and pr.json()['projected_30d_profit_lift_usd'] >= 0, pr.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v2.7 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing 200, tools 36, resources 15, counters 20')
+          lc = client.post('/api/v1/seller/landed-cost', json={'demo': True})
+          assert lc.status_code == 200 and lc.json()['apportionment_verified'] is True and lc.json()['apportionment_residual_cents'] == 0, lc.text[:300]
+          ds = client.post('/api/v1/seller/dead-stock', json={'demo': True})
+          assert ds.status_code == 200 and ds.json()['capital_conservation_verified'] is True and ds.json()['dead_and_slow_capital_usd'] > 0, ds.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v2.8 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock 200, tools 38, resources 17, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -143,6 +147,8 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli cohorts --demo
           PYTHONPATH=src python3 -m omni_one.cli tax-season --demo
           PYTHONPATH=src python3 -m omni_one.cli pricing --demo
+          PYTHONPATH=src python3 -m omni_one.cli landed-cost --demo
+          PYTHONPATH=src python3 -m omni_one.cli dead-stock --demo
           PYTHONPATH=src python3 -m omni_one.cli completion bash | head -n 5
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10

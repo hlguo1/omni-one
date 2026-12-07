@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.7 (36 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.8 (38 tools)."""
 from __future__ import annotations
 
 import base64
@@ -24,11 +24,13 @@ from omni_one.mcp.common import (
 )
 from omni_one.packs.cash_runway import SUPPORTED_SUPPLIER_TERMS
 from omni_one.packs.fx_normalize import SUPPORTED_CURRENCIES
+from omni_one.packs.landed_cost import SUPPORTED_ALLOCATION_BASES
 from omni_one.packs.notify_formats import SUPPORTED_CHANNELS
 
 _SUPPORTED_CURRENCY_CODES: list[str] = sorted(SUPPORTED_CURRENCIES)
 _SUPPORTED_NOTIFY_CHANNELS: list[str] = list(SUPPORTED_CHANNELS)
 _SUPPORTED_SUPPLIER_TERMS: list[str] = list(SUPPORTED_SUPPLIER_TERMS)
+_SUPPORTED_ALLOCATION_BASES: list[str] = list(SUPPORTED_ALLOCATION_BASES)
 
 
 def tool_seller_briefing(args: dict[str, Any]) -> dict[str, Any]:
@@ -1344,6 +1346,212 @@ def tool_pricing_optimizer(args: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"Unsupported pricing_optimizer format {fmt!r}. Use json|markdown|terminal.")
 
 
+def tool_landed_cost(args: dict[str, Any]) -> dict[str, Any]:
+    """Compute Hamilton largest-remainder exact-cent landed costs, margin illusion (bps), and tariff stress tests."""
+    from omni_one.packs.landed_cost import (
+        compute_landed_costs,
+        make_demo_landed_shipment,
+        render_landed_cost_markdown,
+        render_landed_cost_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    shop = str(args.get("shop") or "our shop")
+    is_demo = False
+    demo_inputs: dict[str, Any] = {}
+    items_data: list[dict[str, Any]]
+
+    if "items" in args and args["items"] is not None:
+        raw_items = args["items"]
+        if not isinstance(raw_items, list) or not all(isinstance(item, dict) for item in raw_items):
+            raise ValueError("items must be a list of item dicts")
+        items_data = raw_items
+    elif args.get("demo", True):
+        demo_inputs = make_demo_landed_shipment(seed=seed, shop=shop)
+        items_data = demo_inputs["items"]
+        is_demo = True
+    else:
+        raise ValueError("Provide items or set demo=True.")
+
+    freight_usd = (
+        args["freight_usd"]
+        if args.get("freight_usd") is not None
+        else (demo_inputs["freight_usd"] if is_demo else 0.0)
+    )
+    insurance_usd = (
+        args["insurance_usd"]
+        if args.get("insurance_usd") is not None
+        else (demo_inputs["insurance_usd"] if is_demo else 0.0)
+    )
+    brokerage_usd = (
+        args["brokerage_usd"]
+        if args.get("brokerage_usd") is not None
+        else (demo_inputs["brokerage_usd"] if is_demo else 0.0)
+    )
+    packaging_usd = (
+        args["packaging_usd"]
+        if args.get("packaging_usd") is not None
+        else (demo_inputs["packaging_usd"] if is_demo else 0.0)
+    )
+    receiving_3pl_usd = (
+        args["receiving_3pl_usd"]
+        if args.get("receiving_3pl_usd") is not None
+        else (demo_inputs["receiving_3pl_usd"] if is_demo else 0.0)
+    )
+    allocation_basis = (
+        args["allocation_basis"]
+        if args.get("allocation_basis") is not None
+        else (demo_inputs["allocation_basis"] if is_demo else "value")
+    )
+    tariff_shock_pcts = (
+        args["tariff_shock_pcts"]
+        if args.get("tariff_shock_pcts") is not None
+        else (demo_inputs["tariff_shock_pcts"] if is_demo else (0.0, 10.0, 25.0, 50.0))
+    )
+    target_margin_pct = (
+        args["target_margin_pct"]
+        if args.get("target_margin_pct") is not None
+        else (demo_inputs["target_margin_pct"] if is_demo else 50.0)
+    )
+    fee_rate_pct = (
+        args["fee_rate_pct"]
+        if args.get("fee_rate_pct") is not None
+        else (demo_inputs["fee_rate_pct"] if is_demo else 8.5)
+    )
+    raw_shipment_id = args.get("shipment_id")
+    if raw_shipment_id is not None and str(raw_shipment_id).strip():
+        shipment_id = str(raw_shipment_id)
+    else:
+        shipment_id = str(demo_inputs["shipment_id"]) if is_demo else "SHIP-001"
+
+    report = compute_landed_costs(
+        items_data,
+        freight_usd=freight_usd,
+        insurance_usd=insurance_usd,
+        brokerage_usd=brokerage_usd,
+        packaging_usd=packaging_usd,
+        receiving_3pl_usd=receiving_3pl_usd,
+        allocation_basis=allocation_basis,
+        tariff_shock_pcts=tariff_shock_pcts,
+        target_margin_pct=target_margin_pct,
+        fee_rate_pct=fee_rate_pct,
+        shipment_id=shipment_id,
+        shop=shop,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        rendered = render_landed_cost_markdown(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        rendered = render_landed_cost_terminal(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    raise ValueError(f"Unsupported landed_cost format {fmt!r}. Use json|markdown|terminal.")
+
+
+def tool_dead_stock(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit inventory dead-stock aging, carrying-cost bleed, GMROI, and 5-tier cash-positive liquidation ladder."""
+    from omni_one.packs.dead_stock import (
+        analyze_dead_stock,
+        make_demo_dead_stock_items,
+        render_dead_stock_markdown,
+        render_dead_stock_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    shop = str(args.get("shop") or "our shop")
+    data: list[dict[str, Any]] | dict[str, Any]
+
+    raw_inv_key: str | None = None
+    for cand_key in ("inventory_items", "items", "inventory"):
+        if cand_key in args and args[cand_key] is not None:
+            raw_inv_key = cand_key
+            break
+
+    if raw_inv_key is not None:
+        raw_items = args[raw_inv_key]
+        if not isinstance(raw_items, list) or not all(isinstance(item, dict) for item in raw_items):
+            raise ValueError(f"{raw_inv_key} must be a list of inventory item dicts")
+        data = raw_items
+    elif "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        data = raw_close
+    elif args.get("folder") or args.get("close_dir"):
+        close_obj, _ = _load_or_build_close_and_proof(args)
+        data = close_obj
+    elif args.get("demo", True):
+        data = make_demo_dead_stock_items(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide inventory_items, items, close, close_dir, folder, or set demo=True.")
+
+    monthly_carrying_cost_pct = (
+        args["monthly_carrying_cost_pct"]
+        if args.get("monthly_carrying_cost_pct") is not None
+        else 2.0
+    )
+    fee_rate_pct = args["fee_rate_pct"] if args.get("fee_rate_pct") is not None else 8.5
+    shipping_per_unit_usd = (
+        args["shipping_per_unit_usd"] if args.get("shipping_per_unit_usd") is not None else 4.50
+    )
+    holding_horizon_months = (
+        args["holding_horizon_months"] if args.get("holding_horizon_months") is not None else 6
+    )
+    markdown_tiers_pct = (
+        args["markdown_tiers_pct"]
+        if args.get("markdown_tiers_pct") is not None
+        else (0.0, 15.0, 25.0, 40.0, 60.0)
+    )
+
+    report = analyze_dead_stock(
+        data,
+        monthly_carrying_cost_pct=monthly_carrying_cost_pct,
+        fee_rate_pct=fee_rate_pct,
+        shipping_per_unit_usd=shipping_per_unit_usd,
+        holding_horizon_months=holding_horizon_months,
+        markdown_tiers_pct=markdown_tiers_pct,
+        shop=shop,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        rendered = render_dead_stock_markdown(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        rendered = render_dead_stock_terminal(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    raise ValueError(f"Unsupported dead_stock format {fmt!r}. Use json|markdown|terminal.")
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -1515,6 +1723,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "cohort_ltv": tool_cohort_ltv,
     "tax_season": tool_tax_season,
     "pricing_optimizer": tool_pricing_optimizer,
+    "landed_cost": tool_landed_cost,
+    "dead_stock": tool_dead_stock,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -2324,6 +2534,135 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "landed_cost": {
+        "description": "Compute penny-exact per-SKU landed costs using Hamilton largest-remainder integer-cent apportionment across value/weight/units/volume (0c residual), quantify naive-vs-true margin illusion (bps), run customs/tariff shock stress tests with exact margin-defending retail prices, and emit a CloseMemory cost_catalog_patch with [landed:<shipment_id>:<sku>] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "items": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional shipment line items ([{sku?, product, units, factory_unit_cost_usd, retail_price_usd, category?, weight_kg?, volume_cbm?, tariff_pct?, citation?}])",
+                },
+                "freight_usd": {
+                    "type": "number",
+                    "description": "Shared inbound freight cost in USD (>= 0; defaults to $420 on demo, $0 on custom items)",
+                },
+                "insurance_usd": {
+                    "type": "number",
+                    "description": "Shared marine/transit insurance cost in USD (>= 0; defaults to $65 on demo, $0 on custom items)",
+                },
+                "brokerage_usd": {
+                    "type": "number",
+                    "description": "Shared customs brokerage fee in USD (>= 0; defaults to $145 on demo, $0 on custom items)",
+                },
+                "packaging_usd": {
+                    "type": "number",
+                    "description": "Shared inbound packaging/palletizing cost in USD (>= 0; defaults to $110 on demo, $0 on custom items)",
+                },
+                "receiving_3pl_usd": {
+                    "type": "number",
+                    "description": "Shared 3PL warehouse receiving cost in USD (>= 0; defaults to $90 on demo, $0 on custom items)",
+                },
+                "allocation_basis": {
+                    "type": "string",
+                    "enum": _SUPPORTED_ALLOCATION_BASES,
+                    "default": "value",
+                    "description": "Hamilton apportionment weight basis: value | weight | units | volume",
+                },
+                "tariff_shock_pcts": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": "Tariff percentage-point shock scenarios to stress-test (default [0.0, 10.0, 25.0, 50.0])",
+                },
+                "target_margin_pct": {
+                    "type": "number",
+                    "default": 50.0,
+                    "description": "Target landed margin % to defend (0 < target < 90)",
+                },
+                "fee_rate_pct": {
+                    "type": "number",
+                    "default": 8.5,
+                    "description": "Marketplace & payment processing fee rate % (0 <= fee < 50)",
+                },
+                "shipment_id": {
+                    "type": "string",
+                    "description": "Optional shipment identifier for [landed:<shipment_id>:<sku>] provenance citations",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "dead_stock": {
+        "description": "Audit inventory aging (FAST_MOVER/HEALTHY/OVERSTOCK/SLOW_MOVER/DEAD_STOCK), trapped working capital with exact integer-cent capital conservation, monthly/annual carrying-cost bleed, GMROI, cash-positive clearance floor, and 5-tier liquidation markdown ladders preserving verbatim [file:line] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "inventory_items": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of inventory SKU dicts ([{sku?, product, on_hand, daily_velocity?, sold_7d?, unit_cogs_usd, retail_price_usd, supplier?, citation?}])",
+                },
+                "items": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Alias for inventory_items: list of inventory SKU dicts",
+                },
+                "close": {
+                    "type": "object",
+                    "description": "Optional in-memory Daily Close dict (merges sku_pnl + reorder_sheet)",
+                },
+                "close_dir": {
+                    "type": "string",
+                    "description": "Optional close bundle directory containing close.json inside allowed roots",
+                },
+                "folder": {
+                    "type": "string",
+                    "description": "Optional local shop folder inside allowed inbox or /tmp",
+                },
+                "monthly_carrying_cost_pct": {
+                    "type": "number",
+                    "default": 2.0,
+                    "description": "Monthly inventory carrying cost % of trapped capital (0 <= rate <= 25)",
+                },
+                "fee_rate_pct": {
+                    "type": "number",
+                    "default": 8.5,
+                    "description": "Marketplace & payment fee rate % on clearance sales (0 <= rate < 50)",
+                },
+                "shipping_per_unit_usd": {
+                    "type": "number",
+                    "default": 4.5,
+                    "description": "Outbound fulfillment & shipping cost per unit in USD (>= 0)",
+                },
+                "holding_horizon_months": {
+                    "type": "integer",
+                    "default": 6,
+                    "description": "Liquidation & carrying-cost avoidance horizon in months (1..36)",
+                },
+                "markdown_tiers_pct": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": "Markdown discount percentages to evaluate (default [0.0, 15.0, 25.0, 40.0, 60.0])",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -2354,10 +2693,12 @@ __all__ = [
     "tool_cashflow_close",
     "tool_close_history",
     "tool_cohort_ltv",
+    "tool_dead_stock",
     "tool_diff_closes",
     "tool_fee_audit",
     "tool_forecast_close",
     "tool_fx_normalize",
+    "tool_landed_cost",
     "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",

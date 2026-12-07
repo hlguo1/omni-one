@@ -360,19 +360,19 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v2.7 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v2.8 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 2.7.0 with hlguo1/omni-one repo URL", async () => {
-  assert.equal(pkg.version, "2.7.0");
+await ok("package.json bumped to 2.8.0 with hlguo1/omni-one repo URL", async () => {
+  assert.equal(pkg.version, "2.8.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
 });
 
-await ok('index.ts sets SDK_VERSION = "2.7.0"', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.7\.0"/);
+await ok('index.ts sets SDK_VERSION = "2.8.0"', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.8\.0"/);
 });
 
 const EXISTING_ENDPOINTS = {
@@ -413,12 +413,18 @@ const V27_ENDPOINTS = {
   sellerPricing: "/api/v1/seller/pricing",
 };
 
+const V28_ENDPOINTS = {
+  sellerLandedCost: "/api/v1/seller/landed-cost",
+  sellerDeadStock: "/api/v1/seller/dead-stock",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
   ...V25_ENDPOINTS,
   ...V26_ENDPOINTS,
   ...V27_ENDPOINTS,
+  ...V28_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -464,6 +470,13 @@ const V27_INTERFACES = [
   "PricingOptimizerResult",
 ];
 
+const V28_INTERFACES = [
+  "LandedCostRequest",
+  "LandedCostResult",
+  "DeadStockRequest",
+  "DeadStockResult",
+];
+
 const V27_SUB_INTERFACES = {
   TaxSeasonResult: [
     "TaxSeasonDeductionItem",
@@ -484,11 +497,40 @@ const V27_SUB_INTERFACES = {
   ],
 };
 
-for (const iface of [...V24_INTERFACES, ...V25_INTERFACES, ...V26_INTERFACES, ...V27_INTERFACES]) {
+const V28_SUB_INTERFACES = {
+  LandedCostResult: [
+    "LandedCostItemInput",
+    "LandedCostSharedBreakdown",
+    "LandedCostItemStressTest",
+    "LandedCostTariffStressTest",
+    "LandedCostItemResult",
+    "LandedCostCatalogPatchEntry",
+  ],
+  DeadStockResult: [
+    "DeadStockItemInput",
+    "DeadStockMarkdownTier",
+    "DeadStockClassificationSummary",
+    "DeadStockSkuItem",
+    "DeadStockLiquidationCandidate",
+  ],
+};
+
+const SUB_INTERFACES = {
+  ...V27_SUB_INTERFACES,
+  ...V28_SUB_INTERFACES,
+};
+
+for (const iface of [
+  ...V24_INTERFACES,
+  ...V25_INTERFACES,
+  ...V26_INTERFACES,
+  ...V27_INTERFACES,
+  ...V28_INTERFACES,
+]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
     assert.match(closeSrc, new RegExp(`\\b${iface}\\b`), `close.ts missing ${iface}`);
-    for (const sub of V27_SUB_INTERFACES[iface] ?? []) {
+    for (const sub of SUB_INTERFACES[iface] ?? []) {
       assert.match(src, new RegExp(`export interface ${sub}\\b`), `index.ts missing sub-interface ${sub}`);
       assert.match(closeSrc, new RegExp(`\\b${sub}\\b`), `close.ts missing sub-interface ${sub}`);
     }
@@ -525,7 +567,12 @@ const V27_METHODS = [
   "optimizePricing",
 ];
 
-for (const method of [...V24_METHODS, ...V25_METHODS, ...V26_METHODS, ...V27_METHODS]) {
+const V28_METHODS = [
+  "computeLandedCosts",
+  "analyzeDeadStock",
+];
+
+for (const method of [...V24_METHODS, ...V25_METHODS, ...V26_METHODS, ...V27_METHODS, ...V28_METHODS]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
   });
@@ -695,27 +742,37 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerPricing, body, req);
     }
+    computeLandedCosts(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerLandedCost, body, req);
+    }
+    analyzeDeadStock(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerDeadStock, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "2.7.0",
+    SDK_VERSION: "2.8.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "2.7.0" and all 23 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "2.7.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 23);
+await ok(`runtime SDK_VERSION === "2.8.0" and all 25 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "2.8.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 25);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
   assert.equal(sdk.ENDPOINTS.sellerCohorts, "/api/v1/seller/cohorts");
   assert.equal(sdk.ENDPOINTS.sellerTaxSeason, "/api/v1/seller/tax-season");
   assert.equal(sdk.ENDPOINTS.sellerPricing, "/api/v1/seller/pricing");
+  assert.equal(sdk.ENDPOINTS.sellerLandedCost, "/api/v1/seller/landed-cost");
+  assert.equal(sdk.ENDPOINTS.sellerDeadStock, "/api/v1/seller/dead-stock");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -2155,6 +2212,434 @@ await ok("sidecar roundtrip: optimizePricing fails fast on 400 (1 attempt)", asy
     /400/,
   );
   assert.equal(requests.length, 1, "400 on optimizePricing must not retry");
+});
+
+await ok("sidecar roundtrip: computeLandedCosts (POST /api/v1/seller/landed-cost + apportionment_verified, 0c residual, cost_catalog_patch & [landed:...] citations)", async () => {
+  const toteInvoiceCitation = "[supplier_invoice_2024-09-10.txt:2]";
+  const toteLandedCitation = "[landed:SHIP-DEMO-042:TB001]";
+  const mugInvoiceCitation = "[clay_co_po_104.pdf:4]";
+  const mugLandedCitation = "[landed:SHIP-DEMO-042:CM002]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "landed-cost-1.0",
+      shipment_id: "SHIP-DEMO-042",
+      shop: "our shop",
+      allocation_basis: "value",
+      parameters: {
+        freight_usd: 420.0,
+        insurance_usd: 65.0,
+        brokerage_usd: 145.0,
+        packaging_usd: 110.0,
+        receiving_3pl_usd: 90.0,
+        allocation_basis: "value",
+        tariff_shock_pcts: [0.0, 10.0, 25.0, 50.0],
+        target_margin_pct: 50.0,
+        fee_rate_pct: 8.5,
+      },
+      shared_cost_breakdown: {
+        freight_usd: 420.0,
+        freight_cents: 42000,
+        insurance_usd: 65.0,
+        insurance_cents: 6500,
+        brokerage_usd: 145.0,
+        brokerage_cents: 14500,
+        packaging_usd: 110.0,
+        packaging_cents: 11000,
+        receiving_3pl_usd: 90.0,
+        receiving_3pl_cents: 9000,
+        total_shared_costs_usd: 830.0,
+        total_shared_costs_cents: 83000,
+      },
+      item_count: 2,
+      total_units: 140,
+      total_factory_usd: 650.0,
+      total_factory_cents: 65000,
+      total_shared_costs_usd: 830.0,
+      total_shared_costs_cents: 83000,
+      allocated_shared_costs_cents: 83000,
+      total_duty_usd: 79.25,
+      total_duty_cents: 7925,
+      total_landed_usd: 1559.25,
+      total_landed_cents: 155925,
+      total_retail_value_usd: 3560.0,
+      total_retail_value_cents: 356000,
+      overall_hidden_markup_pct: 139.88,
+      portfolio_naive_margin_pct: 73.24,
+      portfolio_true_landed_margin_pct: 47.7,
+      portfolio_margin_illusion_bps: 2554,
+      apportionment_verified: true,
+      apportionment_residual_cents: 0,
+      items: [
+        {
+          sku: "TB001",
+          sku_norm: "tote bag canvas",
+          product: "Tote Bag Canvas",
+          category: "leather_bags",
+          hs_chapter: "Ch. 42",
+          units: 80,
+          factory_unit_cost_usd: 4.0,
+          factory_total_usd: 320.0,
+          factory_total_cents: 32000,
+          allocated_shared_usd: 408.62,
+          allocated_shared_cents: 40862,
+          tariff_pct: 16.0,
+          duty_usd: 51.2,
+          duty_cents: 5120,
+          total_landed_usd: 779.82,
+          total_landed_cents: 77982,
+          true_landed_unit_cost_usd: 9.75,
+          retail_price_usd: 28.0,
+          naive_margin_pct: 77.21,
+          true_landed_margin_pct: 56.69,
+          margin_illusion_bps: 2052,
+          below_target_margin: false,
+          underwater: false,
+          citation: toteInvoiceCitation,
+          landed_citation: toteLandedCitation,
+        },
+        {
+          sku: "CM002",
+          sku_norm: "ceramic mug",
+          product: "Ceramic Mug",
+          category: "ceramics",
+          hs_chapter: "Ch. 69",
+          units: 60,
+          factory_unit_cost_usd: 5.5,
+          factory_total_usd: 330.0,
+          factory_total_cents: 33000,
+          allocated_shared_usd: 421.38,
+          allocated_shared_cents: 42138,
+          tariff_pct: 8.5,
+          duty_usd: 28.05,
+          duty_cents: 2805,
+          total_landed_usd: 779.43,
+          total_landed_cents: 77943,
+          true_landed_unit_cost_usd: 12.99,
+          retail_price_usd: 22.0,
+          naive_margin_pct: 66.5,
+          true_landed_margin_pct: 32.45,
+          margin_illusion_bps: 3405,
+          below_target_margin: true,
+          underwater: false,
+          citation: mugInvoiceCitation,
+          landed_citation: mugLandedCitation,
+        },
+      ],
+      tariff_stress_tests: [
+        {
+          tariff_shock_pct: 0.0,
+          label: "Baseline (+0%)",
+          total_factory_usd: 650.0,
+          total_shared_costs_usd: 830.0,
+          total_duty_usd: 79.25,
+          incremental_duty_usd: 0.0,
+          total_landed_usd: 1559.25,
+          portfolio_margin_pct: 47.7,
+          margin_drop_bps: 0,
+          skus_below_target_margin: 1,
+          skus_underwater: 0,
+        },
+        {
+          tariff_shock_pct: 50.0,
+          label: "+50% Tariff Shock",
+          total_factory_usd: 650.0,
+          total_shared_costs_usd: 830.0,
+          total_duty_usd: 404.25,
+          incremental_duty_usd: 325.0,
+          total_landed_usd: 1884.25,
+          portfolio_margin_pct: 38.57,
+          margin_drop_bps: 913,
+          skus_below_target_margin: 2,
+          skus_underwater: 0,
+        },
+      ],
+      cost_catalog_patch: {
+        "tote bag canvas": {
+          product: "Tote Bag Canvas",
+          sku: "TB001",
+          unit_cost: 9.75,
+          factory_unit_cost: 4.0,
+          shipment_id: "SHIP-DEMO-042",
+          citation: toteLandedCitation,
+        },
+        "ceramic mug": {
+          product: "Ceramic Mug",
+          sku: "CM002",
+          unit_cost: 12.99,
+          factory_unit_cost: 5.5,
+          shipment_id: "SHIP-DEMO-042",
+          citation: mugLandedCitation,
+        },
+      },
+      summary: "SHIP-DEMO-042 (our shop, basis=value): 0c apportionment residual",
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.computeLandedCosts({
+    demo: true,
+    shop: "our shop",
+    shipment_id: "SHIP-DEMO-042",
+    freight_usd: 420.0,
+    insurance_usd: 65.0,
+    brokerage_usd: 145.0,
+    packaging_usd: 110.0,
+    receiving_3pl_usd: 90.0,
+    allocation_basis: "value",
+    tariff_shock_pcts: [0, 10, 25, 50],
+    timeoutMs: 8000,
+    apiKey: "landed-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/landed-cost");
+  assert.equal(requests[0].headers["X-API-Key"], "landed-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into landed-cost JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into landed-cost JSON body");
+  assert.equal(requests[0].body.shipment_id, "SHIP-DEMO-042");
+  assert.equal(requests[0].body.allocation_basis, "value");
+  assert.equal(res.apportionment_verified, true);
+  assert.equal(res.apportionment_residual_cents, 0);
+  const sumSharedCents = res.items.reduce((acc, s) => acc + s.allocated_shared_cents, 0);
+  assert.equal(sumSharedCents, res.total_shared_costs_cents);
+  assert.equal(res.cost_catalog_patch["tote bag canvas"].unit_cost, 9.75);
+  assert.equal(res.cost_catalog_patch["ceramic mug"].unit_cost, 12.99);
+  assert.equal(res.cost_catalog_patch["tote bag canvas"].citation, toteLandedCitation);
+  assert.equal(res.cost_catalog_patch["ceramic mug"].citation, mugLandedCitation);
+  assert.equal(res.items[0].citation, toteInvoiceCitation);
+  assert.equal(res.items[0].landed_citation, toteLandedCitation);
+  assert.equal(res.items[1].landed_citation, mugLandedCitation);
+  assert.match(res.items[0].landed_citation, /^\[landed:[^\]]+\]$/);
+  assert.match(res.cost_catalog_patch["tote bag canvas"].citation, /^\[landed:[^\]]+\]$/);
+});
+
+await ok("sidecar roundtrip: computeLandedCosts retries 429 then succeeds", async () => {
+  const landedCitation = "[landed:SHIP-DEMO-099:TB001]";
+  const invoiceCitation = "[supplier_invoice_2024-09-10.txt:2]";
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      schema_version: "landed-cost-1.0",
+      shipment_id: "SHIP-DEMO-099",
+      shop: "our shop",
+      allocation_basis: "value",
+      item_count: 1,
+      total_units: 80,
+      total_factory_usd: 320.0,
+      total_shared_costs_usd: 120.0,
+      total_duty_usd: 51.2,
+      total_landed_usd: 491.2,
+      apportionment_verified: true,
+      apportionment_residual_cents: 0,
+      items: [
+        {
+          sku: "TB001",
+          product: "Tote Bag Canvas",
+          units: 80,
+          factory_unit_cost_usd: 4.0,
+          factory_total_usd: 320.0,
+          allocated_shared_usd: 120.0,
+          tariff_pct: 16.0,
+          duty_usd: 51.2,
+          total_landed_usd: 491.2,
+          true_landed_unit_cost_usd: 6.14,
+          citation: invoiceCitation,
+          landed_citation: landedCitation,
+        },
+      ],
+      cost_catalog_patch: {
+        "tote bag canvas": {
+          product: "Tote Bag Canvas",
+          sku: "TB001",
+          unit_cost: 6.14,
+          factory_unit_cost: 4.0,
+          shipment_id: "SHIP-DEMO-099",
+          citation: landedCitation,
+        },
+      },
+    });
+  });
+  const res = await client.computeLandedCosts({ demo: true, shipment_id: "SHIP-DEMO-099" });
+  assert.equal(requests.length, 2, "expected 429 retry on computeLandedCosts");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/landed-cost");
+  assert.equal(res.apportionment_verified, true);
+  assert.equal(res.apportionment_residual_cents, 0);
+  assert.equal(res.cost_catalog_patch["tote bag canvas"].unit_cost, 6.14);
+  assert.equal(res.cost_catalog_patch["tote bag canvas"].citation, landedCitation);
+  assert.equal(res.items[0].landed_citation, landedCitation);
+});
+
+await ok("sidecar roundtrip: analyzeDeadStock (POST /api/v1/seller/dead-stock + capital_conservation_verified, dead_and_slow_capital_usd, markdown_ladder & [inventory.csv:...] citations)", async () => {
+  const deadCitation = "[inventory.csv:6]";
+  const slowCitation = "[inventory.csv:5]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "dead-stock-1.0",
+      shop: "our shop",
+      as_of_date: "2026-10-15",
+      source_mode: "inventory_list",
+      parameters: {
+        monthly_carrying_cost_pct: 2.0,
+        fee_rate_pct: 8.5,
+        shipping_per_unit_usd: 4.5,
+        holding_horizon_months: 6,
+        markdown_tiers_pct: [0.0, 15.0, 25.0, 40.0, 60.0],
+        min_cash_positive_clearance_price_usd: 4.92,
+      },
+      sku_count: 6,
+      total_units_on_hand: 658,
+      total_trapped_capital_cents: 720400,
+      total_trapped_capital_usd: 7204.0,
+      total_retail_value_cents: 2344600,
+      total_retail_value_usd: 23446.0,
+      dead_and_slow_capital_cents: 566000,
+      dead_and_slow_capital_usd: 5660.0,
+      overstock_capital_cents: 105000,
+      overstock_capital_usd: 1050.0,
+      monthly_carrying_bleed_cents: 14408,
+      monthly_carrying_bleed_usd: 144.08,
+      annual_carrying_bleed_cents: 172896,
+      annual_carrying_bleed_usd: 1728.96,
+      projected_cash_freed_cents: 972597,
+      projected_cash_freed_usd: 9725.97,
+      carrying_cost_avoided_cents: 69960,
+      carrying_cost_avoided_usd: 699.6,
+      projected_net_economic_recovery_cents: 1042557,
+      projected_net_economic_recovery_usd: 10425.57,
+      by_classification: {
+        FAST_MOVER: { sku_count: 1, units_on_hand: 18, trapped_capital_cents: 11700, trapped_capital_usd: 117.0, retail_value_usd: 576.0, monthly_carrying_cost_usd: 2.34, capital_share_pct: 1.6 },
+        HEALTHY: { sku_count: 1, units_on_hand: 65, trapped_capital_cents: 37700, trapped_capital_usd: 377.0, retail_value_usd: 1560.0, monthly_carrying_cost_usd: 7.54, capital_share_pct: 5.2 },
+        OVERSTOCK: { sku_count: 1, units_on_hand: 140, trapped_capital_cents: 105000, trapped_capital_usd: 1050.0, retail_value_usd: 3920.0, monthly_carrying_cost_usd: 21.0, capital_share_pct: 14.6 },
+        SLOW_MOVER: { sku_count: 1, units_on_hand: 160, trapped_capital_cents: 224000, trapped_capital_usd: 2240.0, retail_value_usd: 7040.0, monthly_carrying_cost_usd: 44.8, capital_share_pct: 31.1 },
+        DEAD_STOCK: { sku_count: 2, units_on_hand: 275, trapped_capital_cents: 342000, trapped_capital_usd: 3420.0, retail_value_usd: 10350.0, monthly_carrying_cost_usd: 68.4, capital_share_pct: 47.5 },
+      },
+      capital_conservation_verified: true,
+      skus: [
+        {
+          sku: "SKU-CANDLE-05",
+          product: "Holiday Spiced Pine Candle (2025 Ed.)",
+          supplier: "Northern Wax Works",
+          on_hand: 180,
+          daily_velocity: 0.0,
+          days_of_supply: null,
+          unit_cogs_cents: 950,
+          unit_cogs_usd: 9.5,
+          retail_price_cents: 2900,
+          retail_price_usd: 29.0,
+          trapped_capital_cents: 171000,
+          trapped_capital_usd: 1710.0,
+          retail_value_usd: 5220.0,
+          monthly_carrying_cost_usd: 34.2,
+          annual_carrying_cost_usd: 410.4,
+          gmroi: 0.0,
+          classification: "DEAD_STOCK",
+          min_cash_positive_clearance_price_usd: 4.92,
+          recommended_action: "LIQUIDATE_MARKDOWN",
+          recommended_markdown_pct: 40.0,
+          projected_cash_freed_usd: 1644.62,
+          carrying_cost_avoided_usd: 164.16,
+          markdown_ladder: [
+            { discount_pct: 0.0, clearance_price_usd: 29.0, net_cash_per_unit_usd: 22.04, projected_days_to_clear: null, units_cleared: 0, clearance_rate_pct: 0.0, total_cash_recovered_usd: 0.0, carrying_cost_avoided_usd: 0.0, net_economic_recovery_usd: 0.0, cash_positive: true },
+            { discount_pct: 15.0, clearance_price_usd: 24.65, net_cash_per_unit_usd: 18.05, projected_days_to_clear: 600.0, units_cleared: 54, clearance_rate_pct: 30.0, total_cash_recovered_usd: 974.96, carrying_cost_avoided_usd: 61.56, net_economic_recovery_usd: 1036.52, cash_positive: true },
+            { discount_pct: 40.0, clearance_price_usd: 17.4, net_cash_per_unit_usd: 11.42, projected_days_to_clear: 225.0, units_cleared: 144, clearance_rate_pct: 80.0, total_cash_recovered_usd: 1644.62, carrying_cost_avoided_usd: 164.16, net_economic_recovery_usd: 1808.78, cash_positive: true },
+          ],
+          citation: deadCitation,
+        },
+        {
+          sku: "SKU-SCARF-04",
+          product: "Merino Knit Winter Scarf",
+          supplier: "Highland Loom",
+          on_hand: 160,
+          daily_velocity: 0.5,
+          days_of_supply: 320.0,
+          unit_cogs_cents: 1400,
+          unit_cogs_usd: 14.0,
+          retail_price_cents: 4400,
+          retail_price_usd: 44.0,
+          trapped_capital_cents: 224000,
+          trapped_capital_usd: 2240.0,
+          retail_value_usd: 7040.0,
+          monthly_carrying_cost_usd: 44.8,
+          annual_carrying_cost_usd: 537.6,
+          gmroi: 1.93,
+          classification: "SLOW_MOVER",
+          min_cash_positive_clearance_price_usd: 4.92,
+          recommended_action: "LIQUIDATE_MARKDOWN",
+          recommended_markdown_pct: 25.0,
+          projected_cash_freed_usd: 3751.47,
+          carrying_cost_avoided_usd: 245.28,
+          markdown_ladder: [
+            { discount_pct: 25.0, clearance_price_usd: 33.0, net_cash_per_unit_usd: 25.7, projected_days_to_clear: 196.9, units_cleared: 146, clearance_rate_pct: 91.3, total_cash_recovered_usd: 3751.47, carrying_cost_avoided_usd: 245.28, net_economic_recovery_usd: 3996.75, cash_positive: true },
+          ],
+          citation: slowCitation,
+        },
+      ],
+      liquidation_candidates: [
+        {
+          sku: "SKU-CANDLE-05",
+          product: "Holiday Spiced Pine Candle (2025 Ed.)",
+          classification: "DEAD_STOCK",
+          on_hand: 180,
+          days_of_supply: null,
+          trapped_capital_usd: 1710.0,
+          monthly_carrying_cost_usd: 34.2,
+          recommended_action: "LIQUIDATE_MARKDOWN",
+          recommended_markdown_pct: 40.0,
+          projected_cash_freed_usd: 1644.62,
+          carrying_cost_avoided_usd: 164.16,
+          citation: deadCitation,
+        },
+      ],
+      summary: "Analyzed 6 SKU(s) (658 units) for our shop: $7,204.00 trapped capital ($5,660.00 dead/slow)",
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.analyzeDeadStock({
+    demo: true,
+    shop: "our shop",
+    monthly_carrying_cost_pct: 2.0,
+    fee_rate_pct: 8.5,
+    shipping_per_unit_usd: 4.5,
+    holding_horizon_months: 6,
+    markdown_tiers_pct: [0, 15, 25, 40, 60],
+    timeoutMs: 7500,
+    apiKey: "dead-stock-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/dead-stock");
+  assert.equal(requests[0].headers["X-API-Key"], "dead-stock-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into dead-stock JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into dead-stock JSON body");
+  assert.equal(requests[0].body.monthly_carrying_cost_pct, 2.0);
+  assert.equal(requests[0].body.holding_horizon_months, 6);
+  assert.equal(res.capital_conservation_verified, true);
+  assert.equal(res.dead_and_slow_capital_usd, 5660.0);
+  const sumClassCents = Object.values(res.by_classification).reduce(
+    (acc, c) => acc + c.trapped_capital_cents,
+    0,
+  );
+  assert.equal(sumClassCents, res.total_trapped_capital_cents);
+  assert.equal(res.skus[0].markdown_ladder.length, 3);
+  assert.equal(res.skus[0].markdown_ladder[2].discount_pct, 40.0);
+  assert.equal(res.skus[0].markdown_ladder[2].total_cash_recovered_usd, 1644.62);
+  assert.equal(res.skus[0].citation, deadCitation);
+  assert.equal(res.skus[1].citation, slowCitation);
+  assert.equal(res.liquidation_candidates[0].citation, deadCitation);
+  assert.match(res.skus[0].citation, /^\[inventory\.csv:\d+\]$/);
+  assert.match(res.skus[1].citation, /^\[inventory\.csv:\d+\]$/);
+});
+
+await ok("sidecar roundtrip: analyzeDeadStock fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "monthly_carrying_cost_pct must be >= 0" }),
+  );
+  await assert.rejects(
+    client.analyzeDeadStock({ demo: true, monthly_carrying_cost_pct: -2.0 }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on analyzeDeadStock must not retry");
 });
 
 // ---------------------------------------------------------------------------

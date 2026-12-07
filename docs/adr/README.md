@@ -17,6 +17,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 | [ADR-0007](./0007-portfolio-merkle-consolidation.md) | **Hierarchical RFC-6962 Portfolio Merkle Consolidation, Minor-Unit FX Aggregation & Intercompany Elimination** | Accepted | `src/omni_one/packs/portfolio_consolidator.py`, `src/omni_one/packs/fx_normalize.py`, `src/omni_one/core/proof.py`, `src/omni_one/packs/accounting_ledger.py` |
 | [ADR-0008](./0008-modular-cli-and-mcp-facades.md) | **Modular Facade + Domain-Package Pattern for CLI & MCP Entrypoints** | Accepted | `src/omni_one/cli.py`, `src/omni_one/cli_commands/`, `src/omni_one/mcp_server.py`, `src/omni_one/mcp/`, `src/omni_one/__init__.py` |
 | [ADR-0009](./0009-triple-facade-api-modularization.md) | **Triple-Facade Modular Architecture — REST API Route Decomposition** | Accepted | `src/omni_one/api/ops.py`, `src/omni_one/api/routes/`, `src/omni_one/api/fastapi_app.py` |
+| [ADR-0010](./0010-exact-apportionment-and-zero-penny-drift.md) | **Exact Integer-Minor-Unit Arithmetic & Hamilton Largest-Remainder Apportionment (Zero Penny Drift)** | Accepted | `src/omni_one/packs/accounting_ledger.py`, `src/omni_one/packs/fx_normalize.py`, `src/omni_one/packs/cash_runway.py`, `src/omni_one/packs/tax_season.py`, `src/omni_one/packs/landed_cost.py`, `tests/unit/test_property_invariants_v2.py` |
 
 ## Guiding Principles
 
@@ -29,6 +30,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 7. **Verifiable multi-entity consolidation without rounding drift.** Multi-shop holding-company roll-ups compose child VCP digests into a canonical RFC-6962 `portfolio_merkle_root` with `O(log K)` subsidiary inclusion proofs, exact integer minor-unit FX aggregation (`true_profit == gmv - fees - shipping - cogs`), and profit-neutral symmetric intercompany revenue/COGS elimination (ADR-0007).
 8. **Thin backward-compatible facades over cohesive domain packages.** User-facing entrypoints (`omni_one.cli`, `omni_one.mcp_server`) stay small, re-export every public symbol verbatim, preserve `python -m` and Typer introspection contracts, and pair with PEP 562 lazy top-level exports so cold startup remains `< 0.25s` with zero warnings (ADR-0008).
 9. **Triple-Facade parity across MCP, CLI, and REST API.** The REST API surface (`omni_one.api.ops` -> `omni_one.api.routes/{meta,seller_sidecars,domain_closes}`) mirrors the CLI and MCP facade pattern while preserving strict singleton `COUNTERS` identity (`len == 20`), canonical `OPENAPI_TAGS` (`len == 9`), exact route-registration order, and bit-for-bit OpenAPI/SDK stability (ADR-0009).
+10. **Zero-penny-drift integer minor units & exact rational apportionment.** All financial arithmetic executes in signed integer minor units (`ROUND_HALF_UP`, respecting zero-decimal currencies like `JPY`) with exact `divmod` 4-quarter Form 1040-ES splits, exact `SPLIT_50_50` PO schedules, and exact `fractions.Fraction` Hamilton largest-remainder shared-cost apportionment (`sum(allocated_cents) == total_cents`, zero orphan pennies), continuously proven across 1,800+ seedable algebraic property trials (ADR-0010).
 
 ## Adding a New ADR
 

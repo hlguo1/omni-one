@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "2.7.0";
+export const SDK_VERSION = "2.8.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v2.7 Sidecar Response Interfaces
+// v2.0–v2.8 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -1881,6 +1881,363 @@ export interface PricingOptimizerResult {
   [extra: string]: unknown;
 }
 
+/** Single shipment line input for Landed Cost & Tariff Apportionment. */
+export interface LandedCostItemInput {
+  sku?: string;
+  product: string;
+  units: number;
+  factory_unit_cost_usd: number;
+  retail_price_usd?: number;
+  category?:
+    | "textiles"
+    | "ceramics"
+    | "leather_bags"
+    | "electronics"
+    | "prints_paper"
+    | "jewelry"
+    | "cosmetics"
+    | "general"
+    | string;
+  weight_kg?: number;
+  volume_cbm?: number;
+  tariff_pct?: number;
+  /** Verbatim [file:line] source invoice citation — never stripped. */
+  citation?: string;
+  [extra: string]: unknown;
+}
+
+/** Shared inbound shipment cost pool (freight, insurance, brokerage, packaging, 3PL). */
+export interface LandedCostSharedBreakdown {
+  freight_usd: number;
+  freight_cents?: number;
+  insurance_usd: number;
+  insurance_cents?: number;
+  brokerage_usd: number;
+  brokerage_cents?: number;
+  packaging_usd: number;
+  packaging_cents?: number;
+  receiving_3pl_usd: number;
+  receiving_3pl_cents?: number;
+  total_shared_costs_usd: number;
+  total_shared_costs_cents?: number;
+  [extra: string]: unknown;
+}
+
+/** Per-SKU tariff shock stress-test row (e.g. +0%, +10%, +25%, +50%). */
+export interface LandedCostItemStressTest {
+  tariff_shock_pct: number;
+  sku: string;
+  product: string;
+  base_tariff_pct: number;
+  effective_tariff_pct: number;
+  duty_usd: number;
+  duty_cents?: number;
+  total_landed_usd: number;
+  total_landed_cents?: number;
+  true_landed_unit_cost_usd: number;
+  true_landed_margin_pct: number;
+  margin_drop_bps: number;
+  current_retail_price_usd?: number;
+  price_required_to_defend_margin_usd?: number;
+  price_increase_required_usd?: number;
+  price_increase_required_pct?: number;
+  below_target_margin: boolean;
+  underwater: boolean;
+  [extra: string]: unknown;
+}
+
+/** Portfolio-level tariff shock stress-test scenario inside a Landed Cost report. */
+export interface LandedCostTariffStressTest {
+  tariff_shock_pct: number;
+  label?: string;
+  total_factory_usd: number;
+  total_shared_costs_usd: number;
+  total_duty_usd: number;
+  total_duty_cents?: number;
+  incremental_duty_usd: number;
+  incremental_duty_cents?: number;
+  total_landed_usd: number;
+  total_landed_cents?: number;
+  weighted_avg_landed_unit_cost_usd?: number;
+  overall_hidden_markup_pct?: number;
+  portfolio_margin_pct: number;
+  margin_drop_bps: number;
+  skus_below_target_margin: number;
+  skus_underwater: number;
+  items?: LandedCostItemStressTest[];
+  [extra: string]: unknown;
+}
+
+/** Per-SKU apportioned landed-cost breakdown (exact integer-cent math, verbatim citations). */
+export interface LandedCostItemResult {
+  sku: string;
+  sku_norm?: string;
+  product: string;
+  category?: string;
+  category_label?: string;
+  hs_chapter?: string;
+  units: number;
+  weight_kg?: number;
+  total_weight_kg?: number;
+  volume_cbm?: number;
+  total_volume_cbm?: number;
+  allocation_share_pct?: number;
+  factory_unit_cost_usd: number;
+  factory_total_usd: number;
+  factory_total_cents?: number;
+  allocated_shared_usd: number;
+  allocated_shared_cents?: number;
+  allocated_shared_unit_usd?: number;
+  tariff_pct: number;
+  tariff_overridden?: boolean;
+  duty_usd: number;
+  duty_cents?: number;
+  duty_unit_usd?: number;
+  total_landed_usd: number;
+  total_landed_cents?: number;
+  true_landed_unit_cost_usd: number;
+  hidden_cost_usd?: number;
+  hidden_cost_cents?: number;
+  hidden_cost_markup_pct?: number;
+  retail_price_usd?: number;
+  naive_margin_pct?: number;
+  true_landed_margin_pct?: number;
+  margin_illusion_bps?: number;
+  below_target_margin?: boolean;
+  underwater?: boolean;
+  price_required_to_defend_margin_usd?: number;
+  tariff_stress_tests?: LandedCostItemStressTest[];
+  /** Verbatim [file:line] source invoice citation — never stripped. */
+  citation: string;
+  /** Verbatim [landed:<shipment_id>:<sku>] citation — never stripped. */
+  landed_citation: string;
+  [extra: string]: unknown;
+}
+
+/** Supplier cost-catalog patch entry ready for CloseMemory persistence. */
+export interface LandedCostCatalogPatchEntry {
+  product: string;
+  sku: string;
+  unit_cost: number;
+  factory_unit_cost: number;
+  shipment_id: string;
+  /** Verbatim [landed:<shipment_id>:<sku>] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Landed Cost & Tariff Shield Apportionment Engine result
+ * (POST /api/v1/seller/landed-cost).
+ * Apportions inbound freight, insurance, customs brokerage, packaging, 3PL
+ * receiving, and HS-chapter duties across shipment SKUs using Largest-Remainder
+ * integer-cent allocation (`apportionment_verified`, `apportionment_residual_cents === 0`),
+ * runs tariff shock stress tests, emits a persistent `cost_catalog_patch`, and
+ * preserves verbatim `[file:line]` and `[landed:...]` citations.
+ */
+export interface LandedCostResult {
+  schema_version?: string;
+  shipment_id: string;
+  shop: string;
+  allocation_basis: "value" | "weight" | "units" | "volume" | string;
+  parameters?: Record<string, unknown>;
+  shared_cost_breakdown?: LandedCostSharedBreakdown;
+  item_count: number;
+  total_units: number;
+  total_factory_usd: number;
+  total_factory_cents?: number;
+  total_shared_costs_usd: number;
+  total_shared_costs_cents?: number;
+  allocated_shared_costs_cents?: number;
+  total_duty_usd: number;
+  total_duty_cents?: number;
+  total_landed_usd: number;
+  total_landed_cents?: number;
+  total_retail_value_usd?: number;
+  total_retail_value_cents?: number;
+  overall_hidden_markup_pct?: number;
+  portfolio_naive_margin_pct?: number;
+  portfolio_true_landed_margin_pct?: number;
+  portfolio_margin_illusion_bps?: number;
+  /** True iff apportioned shared-cost cents sum penny-exactly to shipment total (0c drift). */
+  apportionment_verified: boolean;
+  /** Exact integer-cent residual across apportioned shared costs (0 when verified). */
+  apportionment_residual_cents: number;
+  /** Per-SKU landed-cost breakdowns with verbatim [file:line] and [landed:...] citations. */
+  items: LandedCostItemResult[];
+  /** Portfolio-level tariff shock stress tests (+0%, +10%, +25%, +50%). */
+  tariff_stress_tests?: LandedCostTariffStressTest[];
+  /** Persistent supplier cost-catalog patch keyed by normalized SKU with [landed:...] citations. */
+  cost_catalog_patch: Record<string, LandedCostCatalogPatchEntry>;
+  summary?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Single inventory SKU input for Dead-Stock & Markdown Liquidation analysis. */
+export interface DeadStockItemInput {
+  sku?: string;
+  product: string;
+  supplier?: string;
+  on_hand: number;
+  daily_velocity?: number;
+  unit_cogs_usd?: number;
+  retail_price_usd?: number;
+  shop?: string;
+  /** Verbatim [inventory.csv:line] source citation — never stripped. */
+  citation?: string;
+  [extra: string]: unknown;
+}
+
+/** Single staged clearance discount rung inside a SKU's `markdown_ladder`. */
+export interface DeadStockMarkdownTier {
+  discount_pct: number;
+  clearance_price_cents?: number;
+  clearance_price_usd: number;
+  net_cash_per_unit_cents?: number;
+  net_cash_per_unit_usd: number;
+  velocity_uplift?: number;
+  projected_daily_velocity?: number;
+  projected_days_to_clear: number | null;
+  units_cleared: number;
+  clearance_rate_pct: number;
+  total_cash_recovered_cents?: number;
+  total_cash_recovered_usd: number;
+  carrying_cost_avoided_cents?: number;
+  carrying_cost_avoided_usd: number;
+  net_economic_recovery_cents?: number;
+  net_economic_recovery_usd: number;
+  cash_positive: boolean;
+  [extra: string]: unknown;
+}
+
+/** Aggregate inventory capital bucket summary by stock velocity classification. */
+export interface DeadStockClassificationSummary {
+  sku_count: number;
+  units_on_hand: number;
+  trapped_capital_cents?: number;
+  trapped_capital_usd: number;
+  retail_value_cents?: number;
+  retail_value_usd: number;
+  monthly_carrying_cost_cents?: number;
+  monthly_carrying_cost_usd: number;
+  capital_share_pct: number;
+  [extra: string]: unknown;
+}
+
+/** Per-SKU inventory aging, carrying bleed, GMROI & markdown ladder (citation verbatim). */
+export interface DeadStockSkuItem {
+  sku: string;
+  product: string;
+  supplier?: string;
+  on_hand: number;
+  daily_velocity: number;
+  days_of_supply: number | null;
+  unit_cogs_cents?: number;
+  unit_cogs_usd: number;
+  retail_price_cents?: number;
+  retail_price_usd: number;
+  trapped_capital_cents?: number;
+  trapped_capital_usd: number;
+  retail_value_cents?: number;
+  retail_value_usd: number;
+  monthly_carrying_cost_cents?: number;
+  monthly_carrying_cost_usd: number;
+  annual_carrying_cost_cents?: number;
+  annual_carrying_cost_usd?: number;
+  gmroi: number;
+  classification:
+    | "FAST_MOVER"
+    | "HEALTHY"
+    | "OVERSTOCK"
+    | "SLOW_MOVER"
+    | "DEAD_STOCK"
+    | string;
+  min_cash_positive_clearance_price_cents?: number;
+  min_cash_positive_clearance_price_usd?: number;
+  recommended_action: "LIQUIDATE_MARKDOWN" | "BUNDLE_OR_PROMO" | "HOLD" | string;
+  recommended_markdown_pct: number;
+  projected_cash_freed_cents?: number;
+  projected_cash_freed_usd: number;
+  carrying_cost_avoided_cents?: number;
+  carrying_cost_avoided_usd: number;
+  /** Staged clearance discount tiers (0% / 15% / 25% / 40% / 60% markdown ladder). */
+  markdown_ladder: DeadStockMarkdownTier[];
+  /** Verbatim [inventory.csv:line] source citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Prioritized dead/slow/overstock liquidation candidate (citation verbatim). */
+export interface DeadStockLiquidationCandidate {
+  sku: string;
+  product: string;
+  classification: "OVERSTOCK" | "SLOW_MOVER" | "DEAD_STOCK" | string;
+  on_hand: number;
+  days_of_supply: number | null;
+  trapped_capital_usd: number;
+  monthly_carrying_cost_usd: number;
+  recommended_action: string;
+  recommended_markdown_pct: number;
+  projected_cash_freed_usd: number;
+  carrying_cost_avoided_usd: number;
+  /** Verbatim [inventory.csv:line] source citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Dead-Stock & Working-Capital Liquidation / Markdown Ladder Engine result
+ * (POST /api/v1/seller/dead-stock).
+ * Quantifies trapped working capital across dead & slow-moving inventory
+ * (`dead_and_slow_capital_usd`) with exact integer-cent capital conservation
+ * (`capital_conservation_verified`), computes carrying-cost bleed, GMROI, and
+ * per-SKU `markdown_ladder` recovery tiers, and preserves verbatim
+ * `[inventory.csv:...]` citations.
+ */
+export interface DeadStockResult {
+  schema_version?: string;
+  shop: string;
+  as_of_date?: string;
+  source_mode?: string;
+  parameters?: Record<string, unknown>;
+  sku_count: number;
+  total_units_on_hand: number;
+  total_trapped_capital_cents?: number;
+  total_trapped_capital_usd: number;
+  total_retail_value_cents?: number;
+  total_retail_value_usd?: number;
+  dead_and_slow_capital_cents?: number;
+  /** Combined working capital trapped in DEAD_STOCK and SLOW_MOVER SKUs (USD). */
+  dead_and_slow_capital_usd: number;
+  overstock_capital_cents?: number;
+  overstock_capital_usd?: number;
+  monthly_carrying_bleed_cents?: number;
+  monthly_carrying_bleed_usd?: number;
+  annual_carrying_bleed_cents?: number;
+  annual_carrying_bleed_usd?: number;
+  projected_cash_freed_cents?: number;
+  projected_cash_freed_usd?: number;
+  carrying_cost_avoided_cents?: number;
+  carrying_cost_avoided_usd?: number;
+  projected_net_economic_recovery_cents?: number;
+  projected_net_economic_recovery_usd?: number;
+  by_classification: Record<string, DeadStockClassificationSummary>;
+  /** True iff trapped capital across all classifications & SKUs sums penny-exactly to total. */
+  capital_conservation_verified: boolean;
+  /** Per-SKU aging, carrying bleed, GMROI, `markdown_ladder` & verbatim `[inventory.csv:line]` citations. */
+  skus: DeadStockSkuItem[];
+  /** Prioritized liquidation candidates with verbatim `[inventory.csv:line]` citations. */
+  liquidation_candidates: DeadStockLiquidationCandidate[];
+  summary?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -2288,6 +2645,49 @@ export interface PricingOptimizerRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for computeLandedCosts (POST /api/v1/seller/landed-cost).
+ */
+export interface LandedCostRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  items?: LandedCostItemInput[];
+  freight_usd?: number;
+  insurance_usd?: number;
+  brokerage_usd?: number;
+  packaging_usd?: number;
+  receiving_3pl_usd?: number;
+  allocation_basis?: "value" | "weight" | "units" | "volume" | string;
+  tariff_shock_pcts?: number[];
+  target_margin_pct?: number;
+  fee_rate_pct?: number;
+  shipment_id?: string;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for analyzeDeadStock (POST /api/v1/seller/dead-stock).
+ */
+export interface DeadStockRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  items?: DeadStockItemInput[];
+  inventory?: DeadStockItemInput[];
+  monthly_carrying_cost_pct?: number;
+  fee_rate_pct?: number;
+  shipping_per_unit_usd?: number;
+  holding_horizon_months?: number;
+  markdown_tiers_pct?: number[];
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -2590,15 +2990,16 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.7):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.8):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v2.7 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v2.8 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
  *        simulateCashRunway, analyzeCohorts,
- *        reconcileTaxSeason, optimizePricing.
+ *        reconcileTaxSeason, optimizePricing,
+ *        computeLandedCosts, analyzeDeadStock.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -3114,6 +3515,32 @@ export class OmniOneClient {
     const { req, payload: body } = splitRequestOptions(payload);
     return this.post<PricingOptimizerResult>(ENDPOINTS.sellerPricing, body, req);
   }
+
+  // -- v2.8 Sidecar Engines (Landed Cost Apportionment & Dead-Stock Liquidation) -
+
+  /**
+   * Compute penny-exact per-SKU landed costs (freight, customs duty, brokerage,
+   * insurance & handling) with zero-residual apportionment verification
+   * (`apportionment_verified`, `apportionment_residual_cents === 0`), a
+   * persistent `cost_catalog_patch`, and verbatim `[landed:...]` citations.
+   * POST /api/v1/seller/landed-cost.
+   */
+  async computeLandedCosts(payload: LandedCostRequest = {}): Promise<LandedCostResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<LandedCostResult>(ENDPOINTS.sellerLandedCost, body, req);
+  }
+
+  /**
+   * Analyze inventory aging, working capital locked in dead and slow-moving stock
+   * (`dead_and_slow_capital_usd`), staged clearance `markdown_ladder` recovery
+   * plans, exact integer-cent capital conservation (`capital_conservation_verified`),
+   * and verbatim `[inventory.csv:...]` citations.
+   * POST /api/v1/seller/dead-stock.
+   */
+  async analyzeDeadStock(payload: DeadStockRequest = {}): Promise<DeadStockResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<DeadStockResult>(ENDPOINTS.sellerDeadStock, body, req);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3134,7 +3561,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v2.7 parity)
+ * ENDPOINT MAP (v2.8 parity)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -3158,6 +3585,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/cohorts        { demo | events | folder }    -> CohortLtvResult
  *  POST /api/v1/seller/tax-season     { demo | closes | close }     -> TaxSeasonResult
  *  POST /api/v1/seller/pricing        { demo | close | folder }     -> PricingOptimizerResult
+ *  POST /api/v1/seller/landed-cost    { demo | items | shipment }   -> LandedCostResult
+ *  POST /api/v1/seller/dead-stock     { demo | close | folder }     -> DeadStockResult
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -3190,6 +3619,8 @@ export const ENDPOINTS = {
   sellerCohorts: "/api/v1/seller/cohorts",
   sellerTaxSeason: "/api/v1/seller/tax-season",
   sellerPricing: "/api/v1/seller/pricing",
+  sellerLandedCost: "/api/v1/seller/landed-cost",
+  sellerDeadStock: "/api/v1/seller/dead-stock",
 } as const;
 
 /** Endpoint path union type. */

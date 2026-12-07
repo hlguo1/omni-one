@@ -72,7 +72,7 @@ def doctor(
     if json_out:
         diag = {
             "ok": all(v == "ok" for v in deps.values()) and smoke_ok,
-            "edition": "2.7.0",
+            "edition": "2.8.0",
             "python": py_ver,
             "tesseract": tesseract_path or "MISSING",
             "tesseract_available": bool(tesseract_path),
@@ -111,7 +111,7 @@ def version_command(
 
     info: dict[str, Any] = {
         "package_version": str(getattr(omni_one, "__version__", "1.0.0")),
-        "edition": "2.7.0",
+        "edition": "2.8.0",
         "mcp_version": str(SERVER_INFO["version"]),
         "mcp_tools": len(TOOLS),
         "mcp_resources": len(MCP_RESOURCES) + len(MCP_RESOURCE_TEMPLATES),

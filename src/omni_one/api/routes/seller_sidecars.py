@@ -8,7 +8,8 @@ Close Diff, Self-Verifying CPA Audit Packet, Multi-Currency FX Normalization,
 Margin Sentinel, Notification Payloads, Marketplace Fee Schedule Auditor,
 Multi-Shop Portfolio Consolidator, Working-Capital Cash Runway, Customer Cohorts
 & RFM/LTV, IRS 1099-K / Schedule C Tax-Season Reconciliation, Unit-Economics
-SKU Pricing & Bundle Optimizer, Action Checklist (GET/POST), What-If Simulator,
+SKU Pricing & Bundle Optimizer, Landed-Cost & Tariff Margin Shield, Dead-Stock
+& Liquidation Markdown Planner, Action Checklist (GET/POST), What-If Simulator,
 Longitudinal History, and Daily Close CSV export. $0, offline-first.
 """
 from __future__ import annotations
@@ -1521,6 +1522,243 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             out = dict(res)
             out["format"] = fmt
             out["rendered"] = render_pricing_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/landed-cost",
+        tags=["Seller OS"],
+        summary="LANDED-COST & TARIFF MARGIN SHIELD: Hamilton exact-cent allocation, margin illusion bps & tariff stress tests ($0)",
+    )
+    async def seller_landed_cost(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Compute penny-exact landed costs, hidden-cost markup, margin illusion (bps), tariff stress tests & cost_catalog_patch."""
+        from omni_one.packs.landed_cost import (
+            compute_landed_costs,
+            make_demo_landed_shipment,
+            render_landed_cost_markdown,
+            render_landed_cost_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported landed-cost format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        is_demo = False
+        demo_inputs: dict[str, Any] = {}
+        items_data: list[dict[str, Any]]
+
+        if "items" in payload and payload["items"] is not None:
+            raw_items = payload["items"]
+            if not isinstance(raw_items, list) or not all(isinstance(it, dict) for it in raw_items):
+                raise HTTPException(status_code=400, detail="items must be a list of item dicts")
+            items_data = raw_items
+        elif payload.get("demo", True):
+            demo_inputs = make_demo_landed_shipment(seed=seed, shop=shop)
+            items_data = demo_inputs["items"]
+            is_demo = True
+        else:
+            raise HTTPException(status_code=400, detail="Provide items or set demo=true.")
+
+        freight_usd = (
+            payload["freight_usd"]
+            if payload.get("freight_usd") is not None
+            else (demo_inputs["freight_usd"] if is_demo else 0.0)
+        )
+        insurance_usd = (
+            payload["insurance_usd"]
+            if payload.get("insurance_usd") is not None
+            else (demo_inputs["insurance_usd"] if is_demo else 0.0)
+        )
+        brokerage_usd = (
+            payload["brokerage_usd"]
+            if payload.get("brokerage_usd") is not None
+            else (demo_inputs["brokerage_usd"] if is_demo else 0.0)
+        )
+        packaging_usd = (
+            payload["packaging_usd"]
+            if payload.get("packaging_usd") is not None
+            else (demo_inputs["packaging_usd"] if is_demo else 0.0)
+        )
+        receiving_3pl_usd = (
+            payload["receiving_3pl_usd"]
+            if payload.get("receiving_3pl_usd") is not None
+            else (demo_inputs["receiving_3pl_usd"] if is_demo else 0.0)
+        )
+        allocation_basis = (
+            payload["allocation_basis"]
+            if payload.get("allocation_basis") is not None
+            else (demo_inputs["allocation_basis"] if is_demo else "value")
+        )
+        tariff_shock_pcts = (
+            payload["tariff_shock_pcts"]
+            if payload.get("tariff_shock_pcts") is not None
+            else (demo_inputs["tariff_shock_pcts"] if is_demo else (0.0, 10.0, 25.0, 50.0))
+        )
+        target_margin_pct = (
+            payload["target_margin_pct"]
+            if payload.get("target_margin_pct") is not None
+            else (demo_inputs["target_margin_pct"] if is_demo else 50.0)
+        )
+        fee_rate_pct = (
+            payload["fee_rate_pct"]
+            if payload.get("fee_rate_pct") is not None
+            else (demo_inputs["fee_rate_pct"] if is_demo else 8.5)
+        )
+        raw_shipment_id = payload.get("shipment_id")
+        if raw_shipment_id is not None and str(raw_shipment_id).strip():
+            shipment_id = str(raw_shipment_id)
+        else:
+            shipment_id = str(demo_inputs["shipment_id"]) if is_demo else "SHIP-001"
+
+        try:
+            res = compute_landed_costs(
+                items_data,
+                freight_usd=freight_usd,
+                insurance_usd=insurance_usd,
+                brokerage_usd=brokerage_usd,
+                packaging_usd=packaging_usd,
+                receiving_3pl_usd=receiving_3pl_usd,
+                allocation_basis=allocation_basis,
+                tariff_shock_pcts=tariff_shock_pcts,
+                target_margin_pct=target_margin_pct,
+                fee_rate_pct=fee_rate_pct,
+                shipment_id=shipment_id,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_landed_cost_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_landed_cost_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/dead-stock",
+        tags=["Seller OS"],
+        summary="DEAD-STOCK & LIQUIDATION PLANNER: DOS/GMROI audit, carrying bleed & 5-tier cash-positive markdown ladder ($0)",
+    )
+    async def seller_dead_stock(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze dead-stock aging, trapped capital conservation, carrying-cost bleed & markdown liquidation ladder."""
+        from omni_one.packs.dead_stock import (
+            analyze_dead_stock,
+            make_demo_dead_stock_items,
+            render_dead_stock_markdown,
+            render_dead_stock_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported dead-stock format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        data: list[dict[str, Any]] | dict[str, Any]
+
+        raw_inv_key: str | None = None
+        for cand_key in ("inventory_items", "items", "inventory"):
+            if cand_key in payload and payload[cand_key] is not None:
+                raw_inv_key = cand_key
+                break
+
+        if raw_inv_key is not None:
+            raw_items = payload[raw_inv_key]
+            if not isinstance(raw_items, list) or not all(isinstance(it, dict) for it in raw_items):
+                raise HTTPException(
+                    status_code=400, detail=f"{raw_inv_key} must be a list of inventory item dicts"
+                )
+            data = raw_items
+        elif "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            data = raw_close
+        elif payload.get("close_dir") or payload.get("folder"):
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+            data = close_obj
+        elif payload.get("demo", True):
+            data = make_demo_dead_stock_items(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide inventory_items, items, close, close_dir, folder, or set demo=true.",
+            )
+
+        monthly_carrying_cost_pct = (
+            payload["monthly_carrying_cost_pct"]
+            if payload.get("monthly_carrying_cost_pct") is not None
+            else 2.0
+        )
+        fee_rate_pct = payload["fee_rate_pct"] if payload.get("fee_rate_pct") is not None else 8.5
+        shipping_per_unit_usd = (
+            payload["shipping_per_unit_usd"]
+            if payload.get("shipping_per_unit_usd") is not None
+            else 4.50
+        )
+        holding_horizon_months = (
+            payload["holding_horizon_months"]
+            if payload.get("holding_horizon_months") is not None
+            else 6
+        )
+        markdown_tiers_pct = (
+            payload["markdown_tiers_pct"]
+            if payload.get("markdown_tiers_pct") is not None
+            else (0.0, 15.0, 25.0, 40.0, 60.0)
+        )
+
+        try:
+            res = analyze_dead_stock(
+                data,
+                monthly_carrying_cost_pct=monthly_carrying_cost_pct,
+                fee_rate_pct=fee_rate_pct,
+                shipping_per_unit_usd=shipping_per_unit_usd,
+                holding_horizon_months=holding_horizon_months,
+                markdown_tiers_pct=markdown_tiers_pct,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_dead_stock_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_dead_stock_terminal(res)
             return out
         return res
 

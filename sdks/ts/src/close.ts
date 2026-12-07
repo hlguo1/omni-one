@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v2.7 sidecar response types
+  // v2.0–v2.8 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -101,6 +101,19 @@ export type {
   PricingSkuRecommendation,
   PricingBundleOpportunity,
   PricingOptimizerResult,
+  LandedCostItemInput,
+  LandedCostSharedBreakdown,
+  LandedCostItemStressTest,
+  LandedCostTariffStressTest,
+  LandedCostItemResult,
+  LandedCostCatalogPatchEntry,
+  LandedCostResult,
+  DeadStockItemInput,
+  DeadStockMarkdownTier,
+  DeadStockClassificationSummary,
+  DeadStockSkuItem,
+  DeadStockLiquidationCandidate,
+  DeadStockResult,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -122,6 +135,8 @@ export type {
   CohortLtvRequest,
   TaxSeasonRequest,
   PricingOptimizerRequest,
+  LandedCostRequest,
+  DeadStockRequest,
   EndpointPath,
 } from "./index.js";
 

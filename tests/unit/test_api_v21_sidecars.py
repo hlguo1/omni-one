@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 36 MCP tools + 15 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 38 MCP tools + 17 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,8 +41,8 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["tools"] == 36
-    assert data["mcp"]["resources"] == 15
+    assert data["mcp"]["tools"] == 38
+    assert data["mcp"]["resources"] == 17
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -56,6 +56,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v2_7_capabilities" in data
     assert "irs_1099k_schedule_c_tax_season_reconciliation_and_1040es" in data["v2_7_capabilities"]
     assert "unit_economics_sku_pricing_and_bundle_optimizer" in data["v2_7_capabilities"]
+    assert "v2_8_capabilities" in data
+    assert "landed_cost_hamilton_apportionment_and_tariff_margin_shield" in data["v2_8_capabilities"]
+    assert "dead_stock_carrying_bleed_gmroi_and_markdown_liquidation_ladder" in data["v2_8_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -1422,3 +1425,275 @@ def test_sdk_v27_tax_season_and_pricing_local_and_http_parity(
     pr_md_http = http_sdk.optimize_pricing(demo=True, seed=42, format="markdown")
     assert pr_md_local == pr_md_http
     assert "## Omni-One Unit-Economics Pricing & Bundle Optimizer" in pr_md_local["rendered"]
+
+
+def test_api_seller_landed_cost_demo_bases_items_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/landed-cost supports demo, all 4 bases, custom items, tariff shocks, formats & 400s."""
+    # 1) Default demo -> 4 SKUs, Hamilton exact-cent apportionment (0c residual), tariff shocks & cost_catalog_patch
+    r_demo = api_client.post(
+        "/api/v1/seller/landed-cost",
+        json={"demo": True, "seed": 42, "shop": "Landed API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "landed-cost-1.0"
+    assert d["shop"] == "Landed API Shop"
+    assert d["allocation_basis"] == "value"
+    assert d["item_count"] == 4
+    assert d["apportionment_verified"] is True
+    assert d["apportionment_residual_cents"] == 0
+    assert d["allocated_shared_costs_cents"] == d["total_shared_costs_cents"] > 0
+    assert d["portfolio_margin_illusion_bps"] > 0
+    assert len(d["tariff_stress_tests"]) == 4
+    assert len(d["cost_catalog_patch"]) == 4
+
+    # 2) All 4 allocation bases hold exact 0c residual
+    for basis in ("value", "weight", "units", "volume"):
+        r_b = api_client.post(
+            "/api/v1/seller/landed-cost",
+            json={"demo": True, "allocation_basis": basis, "freight_usd": 511.11, "brokerage_usd": 173.33},
+        )
+        assert r_b.status_code == 200, r_b.text
+        b_obj = r_b.json()
+        assert b_obj["allocation_basis"] == basis
+        assert b_obj["apportionment_verified"] is True
+        assert b_obj["apportionment_residual_cents"] == 0
+        assert sum(it["allocated_shared_cents"] for it in b_obj["items"]) == b_obj["total_shared_costs_cents"]
+
+    # 3) Explicit items + custom tariff shock list & shipment_id
+    custom_items = [
+        {
+            "sku": "BAG-99",
+            "product": "Leather Satchel",
+            "units": 25,
+            "factory_unit_cost_usd": 18.0,
+            "retail_price_usd": 85.0,
+            "category": "leather_bags",
+            "weight_kg": 0.8,
+            "citation": "[supplier_po.pdf:7]",
+        },
+        {
+            "sku": "MUG-12",
+            "product": "Glazed Mug",
+            "units": 50,
+            "factory_unit_cost_usd": 4.2,
+            "retail_price_usd": 22.0,
+            "category": "ceramics",
+            "weight_kg": 0.4,
+            "citation": "[supplier_po.pdf:8]",
+        },
+    ]
+    r_custom = api_client.post(
+        "/api/v1/seller/landed-cost",
+        json={
+            "items": custom_items,
+            "freight_usd": 300.0,
+            "insurance_usd": 45.0,
+            "brokerage_usd": 120.0,
+            "allocation_basis": "weight",
+            "tariff_shock_pcts": [0.0, 20.0, 40.0],
+            "shipment_id": "SHIP-CUSTOM-01",
+            "shop": "Custom Import Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    c_obj = r_custom.json()
+    assert c_obj["shipment_id"] == "SHIP-CUSTOM-01"
+    assert c_obj["shop"] == "Custom Import Shop"
+    assert c_obj["apportionment_verified"] is True
+    assert c_obj["apportionment_residual_cents"] == 0
+    assert len(c_obj["tariff_stress_tests"]) == 3
+    assert c_obj["items"][0]["citation"] == "[supplier_po.pdf:7]"
+    assert "[landed:SHIP-CUSTOM-01:BAG-99]" in c_obj["cost_catalog_patch"]["leather satchel"]["citation"]
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Landed-Cost & Tariff Margin Shield" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE LANDED-COST & TARIFF MARGIN SHIELD" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"items": "not-a-list"}).status_code == 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "allocation_basis": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "freight_usd": -10}).status_code == 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "target_margin_pct": 95}).status_code == 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "fee_rate_pct": 60}).status_code == 400
+    assert api_client.post("/api/v1/seller/landed-cost", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_dead_stock_demo_items_close_folder_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/dead-stock supports demo, inventory_items/items, close, folder, formats & 400s."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 6 SKUs across 5 classifications, capital conservation verified, positive cash freed
+    r_demo = api_client.post(
+        "/api/v1/seller/dead-stock",
+        json={"demo": True, "seed": 42, "shop": "DeadStock API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "dead-stock-1.0"
+    assert d["shop"] == "DeadStock API Shop"
+    assert d["sku_count"] == 6
+    assert d["capital_conservation_verified"] is True
+    assert d["dead_and_slow_capital_usd"] > 0
+    assert d["monthly_carrying_bleed_usd"] > 0
+    assert d["projected_cash_freed_usd"] > 0
+    assert len(d["liquidation_candidates"]) >= 2
+
+    # 2) Explicit inventory_items preserving verbatim citations
+    inv_items = [
+        {
+            "sku": "DEAD-01",
+            "product": "Last Winter Parka",
+            "on_hand": 100,
+            "daily_velocity": 0.0,
+            "unit_cogs_usd": 20.0,
+            "retail_price_usd": 65.0,
+            "citation": "[inventory.csv:11]",
+        },
+        {
+            "sku": "FAST-02",
+            "product": "Daily Tote",
+            "on_hand": 15,
+            "daily_velocity": 2.0,
+            "unit_cogs_usd": 5.0,
+            "retail_price_usd": 28.0,
+            "citation": "[inventory.csv:12]",
+        },
+    ]
+    r_items = api_client.post(
+        "/api/v1/seller/dead-stock",
+        json={
+            "inventory_items": inv_items,
+            "monthly_carrying_cost_pct": 3.0,
+            "holding_horizon_months": 9,
+            "markdown_tiers_pct": [0.0, 20.0, 40.0, 55.0],
+            "shop": "Custom Inventory Shop",
+        },
+    )
+    assert r_items.status_code == 200, r_items.text
+    ri = r_items.json()
+    assert ri["shop"] == "Custom Inventory Shop"
+    assert ri["capital_conservation_verified"] is True
+    assert ri["total_trapped_capital_usd"] == 2075.0
+    assert ri["by_classification"]["DEAD_STOCK"]["sku_count"] == 1
+    assert ri["by_classification"]["FAST_MOVER"]["sku_count"] == 1
+    assert ri["skus"][0]["citation"] == "[inventory.csv:11]"
+
+    # 3) Explicit close dict + safe folder inside /tmp; /etc blocked
+    close_data = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "Close Inv Shop"}).json()
+    r_close = api_client.post("/api/v1/seller/dead-stock", json={"close": close_data})
+    assert r_close.status_code == 200, r_close.text
+    assert r_close.json()["capital_conservation_verified"] is True
+    assert r_close.json()["sku_count"] >= 1
+
+    demo_dir = make_seller_demo_folder(tmp_path / "dead_stock_api_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/dead-stock", json={"folder": str(demo_dir), "demo": False})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["capital_conservation_verified"] is True
+    assert api_client.post("/api/v1/seller/dead-stock", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/dead-stock", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Dead-Stock, Carrying-Cost & Liquidation Planner" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/dead-stock", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE DEAD-STOCK, CARRYING-COST & LIQUIDATION PLANNER" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"inventory_items": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"close": "not-a-dict"}).status_code == 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"demo": True, "monthly_carrying_cost_pct": 40}).status_code == 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"demo": True, "holding_horizon_months": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"demo": True, "shipping_per_unit_usd": -2}).status_code == 400
+    assert api_client.post("/api/v1/seller/dead-stock", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v28_landed_cost_and_dead_stock_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient compute_landed_costs and analyze_dead_stock achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Landed-Cost parity across all allocation bases + overrides + markdown
+    for basis in ("value", "weight", "units", "volume"):
+        lc_local = local_sdk.compute_landed_costs(
+            demo=True,
+            seed=42,
+            shop="SDK Landed Shop",
+            allocation_basis=basis,
+            freight_usd=480.0,
+            brokerage_usd=160.0,
+            target_margin_pct=52.0,
+        )
+        lc_http = http_sdk.compute_landed_costs(
+            demo=True,
+            seed=42,
+            shop="SDK Landed Shop",
+            allocation_basis=basis,
+            freight_usd=480.0,
+            brokerage_usd=160.0,
+            target_margin_pct=52.0,
+        )
+        assert lc_local == lc_http, f"landed-cost parity mismatch on basis={basis}"
+        assert lc_local["apportionment_verified"] is True
+        assert lc_local["apportionment_residual_cents"] == 0
+
+    lc_md_local = local_sdk.compute_landed_costs(demo=True, seed=42, format="markdown")
+    lc_md_http = http_sdk.compute_landed_costs(demo=True, seed=42, format="markdown")
+    assert lc_md_local == lc_md_http
+    assert "## Omni-One Landed-Cost & Tariff Margin Shield" in lc_md_local["rendered"]
+
+    # Dead-Stock parity (demo + custom parameters + markdown)
+    ds_local = local_sdk.analyze_dead_stock(
+        demo=True,
+        seed=42,
+        shop="SDK DeadStock Shop",
+        monthly_carrying_cost_pct=2.5,
+        fee_rate_pct=9.0,
+        shipping_per_unit_usd=5.0,
+        holding_horizon_months=9,
+        markdown_tiers_pct=[0.0, 15.0, 30.0, 50.0],
+    )
+    ds_http = http_sdk.analyze_dead_stock(
+        demo=True,
+        seed=42,
+        shop="SDK DeadStock Shop",
+        monthly_carrying_cost_pct=2.5,
+        fee_rate_pct=9.0,
+        shipping_per_unit_usd=5.0,
+        holding_horizon_months=9,
+        markdown_tiers_pct=[0.0, 15.0, 30.0, 50.0],
+    )
+    assert ds_local == ds_http
+    assert ds_local["capital_conservation_verified"] is True
+    assert ds_local["dead_and_slow_capital_usd"] > 0
+
+    ds_md_local = local_sdk.analyze_dead_stock(demo=True, seed=42, format="markdown")
+    ds_md_http = http_sdk.analyze_dead_stock(demo=True, seed=42, format="markdown")
+    assert ds_md_local == ds_md_http
+    assert "## Omni-One Dead-Stock, Carrying-Cost & Liquidation Planner" in ds_md_local["rendered"]

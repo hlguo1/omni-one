@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.7."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.8."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_36_tools_and_explicit_schemas():
-    """All 36 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 36
+def test_mcp_38_tools_and_explicit_schemas():
+    """All 38 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 38
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 36
+    assert len(tools) == 38
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -52,6 +52,8 @@ def test_mcp_36_tools_and_explicit_schemas():
         "cohort_ltv",
         "tax_season",
         "pricing_optimizer",
+        "landed_cost",
+        "dead_stock",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -70,7 +72,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.7.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.8.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -301,11 +303,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (13), resources/templates/list (2), resources/read for all 15 + -32002 unknown URI."""
+    """resources/list (15), resources/templates/list (2), resources/read for all 17 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 13
+    assert len(resources) == 15
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -320,6 +322,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/cohorts",
         "omni://shop/tax-season",
         "omni://shop/pricing",
+        "omni://shop/landed-cost",
+        "omni://shop/dead-stock",
         "omni://vcp/spec",
     ]
 
@@ -327,13 +331,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 15
+    assert len(resources) + len(templates) == 17
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 13 concrete resources
+    # Read all 15 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -479,6 +483,35 @@ def test_mcp_resources_list_templates_and_read():
     assert pr_obj["source"] == "demo_fallback"
     assert pr_obj["sku_count"] >= 4
     assert pr_obj["projected_30d_profit_lift_usd"] >= 0
+
+    # Read omni://shop/landed-cost (Landed-Cost & Tariff Margin Shield)
+    r_landed = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 350, "method": "resources/read", "params": {"uri": "omni://shop/landed-cost"}}
+    )
+    assert r_landed is not None
+    lc_content = r_landed["result"]["contents"][0]
+    assert lc_content["mimeType"] == "application/json"
+    lc_obj = json.loads(lc_content["text"])
+    assert lc_obj["schema_version"] == "landed-cost-1.0"
+    assert lc_obj["apportionment_verified"] is True
+    assert lc_obj["apportionment_residual_cents"] == 0
+    assert lc_obj["item_count"] == 4
+    assert len(lc_obj["tariff_stress_tests"]) == 4
+    assert len(lc_obj["cost_catalog_patch"]) == 4
+
+    # Read omni://shop/dead-stock (Dead-Stock & Liquidation Markdown Plan)
+    r_dead = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 351, "method": "resources/read", "params": {"uri": "omni://shop/dead-stock"}}
+    )
+    assert r_dead is not None
+    ds_content = r_dead["result"]["contents"][0]
+    assert ds_content["mimeType"] == "application/json"
+    ds_obj = json.loads(ds_content["text"])
+    assert ds_obj["schema_version"] == "dead-stock-1.0"
+    assert ds_obj["capital_conservation_verified"] is True
+    assert ds_obj["sku_count"] == 6
+    assert ds_obj["dead_and_slow_capital_usd"] > 0
+    assert len(ds_obj["liquidation_candidates"]) >= 2
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -985,7 +1018,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.7.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.8.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1003,6 +1036,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_cohort_ltv is mcp_tools.tool_cohort_ltv
     assert mcp.tool_tax_season is mcp_tools.tool_tax_season
     assert mcp.tool_pricing_optimizer is mcp_tools.tool_pricing_optimizer
+    assert mcp.tool_landed_cost is mcp_tools.tool_landed_cost
+    assert mcp.tool_dead_stock is mcp_tools.tool_dead_stock
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1011,13 +1046,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_cohort_ltv is mcp_tools.tool_cohort_ltv
     assert mcp_pkg.tool_tax_season is mcp_tools.tool_tax_season
     assert mcp_pkg.tool_pricing_optimizer is mcp_tools.tool_pricing_optimizer
-    assert len(mcp_tools.list_mcp_tools()) == 36
+    assert mcp_pkg.tool_landed_cost is mcp_tools.tool_landed_cost
+    assert mcp_pkg.tool_dead_stock is mcp_tools.tool_dead_stock
+    assert len(mcp_tools.list_mcp_tools()) == 38
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 13
+    assert len(mcp_resources.list_mcp_resources()) == 15
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -1942,6 +1979,269 @@ def test_mcp_v27_pricing_optimizer_tool(tmp_path: Path):
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "pricing_optimizer", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v28_landed_cost_tool():
+    """landed_cost MCP tool supports demo + overrides, all 4 bases, custom items, formats & errors."""
+    # 1) Default demo -> 4 SKUs, Hamilton exact-cent apportionment (0c residual), tariff shocks & patch
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 360,
+            "method": "tools/call",
+            "params": {
+                "name": "landed_cost",
+                "arguments": {"demo": True, "seed": 42, "shop": "MCP Landed Shop"},
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    lc = r_demo["result"]["structuredContent"]
+    assert lc["schema_version"] == "landed-cost-1.0"
+    assert lc["shop"] == "MCP Landed Shop"
+    assert lc["allocation_basis"] == "value"
+    assert lc["item_count"] == 4
+    assert lc["apportionment_verified"] is True
+    assert lc["apportionment_residual_cents"] == 0
+    assert lc["portfolio_margin_illusion_bps"] > 0
+    assert len(lc["tariff_stress_tests"]) == 4
+    assert len(lc["cost_catalog_patch"]) == 4
+
+    # 2) Demo with shared-cost & allocation_basis overrides across all 4 bases
+    for basis in ("value", "weight", "units", "volume"):
+        r_ov = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 361,
+                "method": "tools/call",
+                "params": {
+                    "name": "landed_cost",
+                    "arguments": {
+                        "demo": True,
+                        "allocation_basis": basis,
+                        "freight_usd": 533.33,
+                        "brokerage_usd": 177.77,
+                        "insurance_usd": 88.89,
+                        "target_margin_pct": 55.0,
+                        "fee_rate_pct": 9.0,
+                        "tariff_shock_pcts": [0.0, 15.0, 35.0],
+                    },
+                },
+            }
+        )
+        assert r_ov is not None and r_ov["result"]["isError"] is False
+        ov = r_ov["result"]["structuredContent"]
+        assert ov["allocation_basis"] == basis
+        assert ov["apportionment_verified"] is True
+        assert ov["apportionment_residual_cents"] == 0
+        assert len(ov["tariff_stress_tests"]) == 3
+
+    # 3) Explicit items + shipment_id
+    r_items = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 362,
+            "method": "tools/call",
+            "params": {
+                "name": "landed_cost",
+                "arguments": {
+                    "items": [
+                        {
+                            "sku": "TOTE-X",
+                            "product": "Waxed Tote",
+                            "units": 30,
+                            "factory_unit_cost_usd": 9.5,
+                            "retail_price_usd": 45.0,
+                            "category": "leather_bags",
+                            "weight_kg": 0.6,
+                            "citation": "[invoice_99.pdf:3]",
+                        }
+                    ],
+                    "freight_usd": 150.0,
+                    "shipment_id": "SHIP-MCP-9",
+                    "shop": "Custom MCP Ship",
+                },
+            },
+        }
+    )
+    assert r_items is not None and r_items["result"]["isError"] is False
+    ri = r_items["result"]["structuredContent"]
+    assert ri["shipment_id"] == "SHIP-MCP-9"
+    assert ri["apportionment_verified"] is True
+    assert ri["items"][0]["citation"] == "[invoice_99.pdf:3]"
+    assert ri["cost_catalog_patch"]["waxed tote"]["citation"] == "[landed:SHIP-MCP-9:TOTE-X]"
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Landed-Cost & Tariff Margin Shield"),
+        ("terminal", "OMNI-ONE LANDED-COST & TARIFF MARGIN SHIELD"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 363,
+                "method": "tools/call",
+                "params": {"name": "landed_cost", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (364, {"demo": False}),
+        (365, {"items": "not-a-list"}),
+        (366, {"demo": True, "allocation_basis": "invalid"}),
+        (367, {"demo": True, "freight_usd": -5}),
+        (368, {"demo": True, "target_margin_pct": 95}),
+        (369, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "landed_cost", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v28_dead_stock_tool(tmp_path: Path):
+    """dead_stock MCP tool supports demo, inventory_items/items, close, path-guarded folder, formats & errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 6 SKUs across 5 buckets, capital conservation verified, positive cash recovery
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 370,
+            "method": "tools/call",
+            "params": {
+                "name": "dead_stock",
+                "arguments": {"demo": True, "seed": 42, "shop": "MCP DeadStock Shop"},
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    ds = r_demo["result"]["structuredContent"]
+    assert ds["schema_version"] == "dead-stock-1.0"
+    assert ds["shop"] == "MCP DeadStock Shop"
+    assert ds["sku_count"] == 6
+    assert ds["capital_conservation_verified"] is True
+    assert ds["dead_and_slow_capital_usd"] > 0
+    assert ds["projected_cash_freed_usd"] > 0
+    assert len(ds["liquidation_candidates"]) >= 2
+
+    # 2) Explicit inventory_items + overrides
+    r_inv = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 371,
+            "method": "tools/call",
+            "params": {
+                "name": "dead_stock",
+                "arguments": {
+                    "inventory_items": [
+                        {
+                            "sku": "OLD-01",
+                            "product": "Vintage Lantern",
+                            "on_hand": 80,
+                            "daily_velocity": 0.0,
+                            "unit_cogs_usd": 12.0,
+                            "retail_price_usd": 42.0,
+                            "citation": "[inventory.csv:9]",
+                        }
+                    ],
+                    "monthly_carrying_cost_pct": 3.0,
+                    "fee_rate_pct": 10.0,
+                    "shipping_per_unit_usd": 5.0,
+                    "holding_horizon_months": 8,
+                    "markdown_tiers_pct": [0.0, 20.0, 40.0, 60.0],
+                    "shop": "Custom MCP Inv",
+                },
+            },
+        }
+    )
+    assert r_inv is not None and r_inv["result"]["isError"] is False
+    ri = r_inv["result"]["structuredContent"]
+    assert ri["shop"] == "Custom MCP Inv"
+    assert ri["capital_conservation_verified"] is True
+    assert ri["total_trapped_capital_usd"] == 960.0
+    assert ri["skus"][0]["classification"] == "DEAD_STOCK"
+    assert ri["skus"][0]["citation"] == "[inventory.csv:9]"
+
+    # 3) Explicit close dict + path-guarded folder inside /tmp (/etc rejected)
+    c_demo, _ = mcp._build_demo_close_and_proof(seed=42, shop="Close DeadStock Shop")
+    r_cls = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 372,
+            "method": "tools/call",
+            "params": {"name": "dead_stock", "arguments": {"close": c_demo}},
+        }
+    )
+    assert r_cls is not None and r_cls["result"]["isError"] is False
+    assert r_cls["result"]["structuredContent"]["capital_conservation_verified"] is True
+
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_dead_stock_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 373,
+            "method": "tools/call",
+            "params": {"name": "dead_stock", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["capital_conservation_verified"] is True
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 374,
+            "method": "tools/call",
+            "params": {"name": "dead_stock", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Dead-Stock, Carrying-Cost & Liquidation Planner"),
+        ("terminal", "OMNI-ONE DEAD-STOCK, CARRYING-COST & LIQUIDATION PLANNER"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 375,
+                "method": "tools/call",
+                "params": {"name": "dead_stock", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (376, {"demo": False}),
+        (377, {"inventory_items": "not-a-list"}),
+        (378, {"close": "not-a-dict"}),
+        (379, {"demo": True, "monthly_carrying_cost_pct": 50}),
+        (380, {"demo": True, "holding_horizon_months": 0}),
+        (381, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "dead_stock", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args

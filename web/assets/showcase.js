@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.7 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v2.8 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -1087,7 +1087,7 @@
   renderRunwayStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 15-Chapter Living Documentation Reader
+     8. Chapter IV — Full 16-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -1212,7 +1212,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.7 & CLI Command Theater (16 Interactive Sessions)
+     10. Chapter VI — MCP v2.8 & CLI Command Theater (18 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1229,13 +1229,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.7.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.8.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 36 tools · 15 URIs (incl. <span class="hl-key">omni://shop/tax-season</span> &amp; <span class="hl-key">omni://shop/pricing</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/tax-season</span>"}\n' +
-        '<span class="hl-dim">←</span> {"variance_status": "<span class="hl-ok">MATCHED</span>", "line_31_net_profit_usd": <span class="hl-ok">42886.0</span>,\n' +
-        '   "deductions_tax_savings_usd": <span class="hl-ok">24296.89</span>, "reconciliation_verified": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 38 tools · 17 URIs (incl. <span class="hl-key">omni://shop/landed-cost</span> &amp; <span class="hl-key">omni://shop/dead-stock</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/landed-cost</span>"}\n' +
+        '<span class="hl-dim">←</span> {"shipment_id": "<span class="hl-ok">SHIP-DEMO-042</span>", "total_landed_usd": <span class="hl-ok">2344.25</span>,\n' +
+        '   "apportionment_verified": <span class="hl-ok">true</span>, "apportionment_residual_cents": <span class="hl-ok">0</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1254,7 +1254,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/tax-season</span> &amp; <span class="hl-key">omni://shop/pricing</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/landed-cost</span> &amp; <span class="hl-key">omni://shop/dead-stock</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1399,6 +1399,30 @@
         '  Tote Bag Handmade  <span class="hl-ok">HOLD_OPTIMAL</span>  $23.33 → <span class="hl-ok">$23.03</span> (B/E $5.97)  <span class="hl-dim">+$0.00/d [etsy_settlement.csv:3]</span>\n' +
         '  Top 3-Pack Bundle: <span class="hl-ok">Knitted Scarf 3-pk @ $142.56</span> (saves <span class="hl-ok">$9.60</span> ship+fee · 61.3% mgn · <span class="hl-ok">+$55.42</span> lift)\n' +
         '<span class="hl-ok">✓</span> 2-Pack (-8%) &amp; 3-Pack (-12%) shipping-amortized bundles ready across all 4 SKUs'
+    },
+    "landed-cost": {
+      cmd: "omni-one landed-cost --demo",
+      output:
+        '<span class="hl-dim"># Landed-Cost &amp; Customs/Tariff Margin Shield (landed-cost-1.0 · ADR-0010 Hamilton 0c residual)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE LANDED-COST</span> · <span class="hl-key">SHIP-DEMO-042</span> (basis=value · 4 SKUs · 280u) · <span class="hl-ok">apportionment_verified: TRUE (0c)</span>\n' +
+        '  Totals: Factory <span class="hl-dim">$1,375.00</span> + Shared <span class="hl-key">$830.00</span> + Duty <span class="hl-key">$139.25</span> = Landed <span class="hl-ok">$2,344.25 (+70.49%)</span>\n' +
+        '  Margin Illusion: <span class="hl-dim">71.46% naive</span> → <span class="hl-key">57.33% true landed</span> (<span class="hl-key">1,413 bps illusion</span>)\n' +
+        '  KS004 Knitted Scarf  $12.50 → <span class="hl-key">$21.55</span> (+72.4% · <span class="hl-key">2010bp illus</span>) Defend <span class="hl-ok">$51.92</span> <span class="hl-dim">[landed:SHIP-DEMO-042:KS004]</span>\n' +
+        '  CM002 Ceramic Mug     $5.50 →  <span class="hl-key">$9.29</span> (+68.9% · <span class="hl-key">1722bp illus</span>) Defend <span class="hl-ok">$22.38</span> <span class="hl-dim">[landed:SHIP-DEMO-042:CM002]</span>\n' +
+        '  Tariff Stress: +10% <span class="hl-dim">55.32%</span> · +25% <span class="hl-key">52.32% (-501bp)</span> · +50% <span class="hl-key">47.31% (-1002bp · Duty $826.75)</span>\n' +
+        '<span class="hl-ok">✓</span> CloseMemory <span class="hl-key">cost_catalog_patch</span> ready (4 SKUs · 8 HTS categories · value|weight|units|volume)'
+    },
+    "dead-stock": {
+      cmd: "omni-one dead-stock --demo",
+      output:
+        '<span class="hl-dim"># Dead-Stock, Carrying-Cost &amp; Liquidation Markdown Planner (dead-stock-1.0 · exact integer cents)</span>\n' +
+        '<span class="hl-key">OMNI-ONE DEAD-STOCK</span> · 6 SKUs (658 units) · <span class="hl-ok">capital_conservation_verified: TRUE</span>\n' +
+        '  Trapped Capital: <span class="hl-key">$7,204.00</span> (Dead+Slow <span class="hl-key">$5,660.00</span> · Overstock $1,050.00) · Bleed <span class="hl-key">$144.08/mo</span>\n' +
+        '  Candle (2025 Ed.)  <span class="hl-key">DEAD_STOCK</span>  180u · DOS inf    · $1,710 · Md <span class="hl-ok">40% ($17.40)</span> → <span class="hl-ok">$1,644.62</span> <span class="hl-dim">[inventory.csv:6]</span>\n' +
+        '  Fluted Floor Vase  <span class="hl-key">DEAD_STOCK</span>   95u · DOS 633.3d · $1,710 · Md <span class="hl-ok">40% ($32.40)</span> → <span class="hl-ok">$1,911.10</span> <span class="hl-dim">[inventory.csv:7]</span>\n' +
+        '  Merino Knit Scarf  <span class="hl-key">SLOW_MOVER</span>  160u · DOS 320.0d · $2,240 · Md <span class="hl-ok">25% ($33.00)</span> → <span class="hl-ok">$3,751.47</span> <span class="hl-dim">[inventory.csv:5]</span>\n' +
+        '  Botanical Print    <span class="hl-dim">OVERSTOCK</span>   140u · DOS 140.0d · $1,050 · Md <span class="hl-ok">15% ($23.80)</span> → <span class="hl-ok">$2,418.78</span> <span class="hl-dim">[inventory.csv:4]</span>\n' +
+        '<span class="hl-ok">✓</span> Liquidation Plan: Frees <span class="hl-ok">$9,725.97 cash</span> + <span class="hl-ok">$699.60 carry avoided</span> (Cash+ Floor <span class="hl-key">$4.92</span>)'
     }
   };
 
@@ -1466,6 +1490,14 @@
       var el = document.getElementById("runway-studio");
       if (el) el.scrollIntoView({ behavior: "smooth" });
     }},
+    { title: "Inspect Landed-Cost & Tariff Margin Shield (17 · landed-cost)", sub: "Exact 0c Hamilton apportionment ($2,344.25 landed · 1413 bps illusion) & +10%/+25%/+50% tariff stress tests", cat: "Action", run: function () {
+      renderSession("landed-cost");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Dead-Stock Liquidation Planner (18 · dead-stock)", sub: "$7,204 trapped ($5,660 dead+slow) · $144.08/mo bleed -> frees $9,725.97 cash + $699.60 carry avoided", cat: "Action", run: function () {
+      renderSession("dead-stock");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect IRS 1099-K Tax Season Engine (15 · tax-season)", sub: "Exact 0¢ 1099-K $104,832.97 → Schedule C $42,886.00, saves $24,296.89 & 4x Form 1040-ES", cat: "Action", run: function () {
       renderSession("tax-season");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1527,7 +1559,7 @@
     }}
   ];
 
-  // Index all 15 Living Docs chapters
+  // Index all 16 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1540,7 +1572,7 @@
     });
   });
 
-  // Index all 36 MCP tools
+  // Index all 38 MCP tools
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -1553,7 +1585,9 @@
     cash_runway: "runway",
     cohort_ltv: "cohorts",
     tax_season: "tax-season",
-    pricing_optimizer: "pricing"
+    pricing_optimizer: "pricing",
+    landed_cost: "landed-cost",
+    dead_stock: "dead-stock"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

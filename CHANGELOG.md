@@ -2,6 +2,28 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.8.0] - 2026-12-07
+
+### Added
+- **Landed-Cost & Customs/Tariff Margin Shield** `src/omni_one/packs/landed_cost.py` + `docs/adr/0010-exact-apportionment-and-zero-penny-drift.md`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "landed-cost-1.0"`) allocating shared inbound shipment overhead (freight, marine insurance, customs brokerage, packaging, 3PL receiving) across SKUs via exact **Hamilton Largest-Remainder** integer-cent apportionment (`apportionment_verified: True`, `apportionment_residual_cents == 0`, zero penny drift across all 4 allocation bases: `value`, `weight`, `units`, `volume`).
+  - Models **8 HTS tariff categories** (`textiles` Ch. 61–63 `12.0%`, `ceramics` Ch. 69 `8.5%`, `leather_bags` Ch. 42 `16.0%`, `electronics` Ch. 85 `3.5%`, `prints_paper` Ch. 49 `0.0%`, `jewelry` Ch. 71 `5.5%`, `cosmetics` Ch. 33 `4.0%`, `general` Ch. 96 `6.5%`), quantifies naive-vs-true landed margin illusion (**`71.46%` naive → `57.33%` true · `1,413 bps` illusion**, factory `$1,375.00` + shared `$830.00` + duty `$139.25` = **`$2,344.25`** landed, `+70.49%` hidden markup on `SHIP-DEMO-042`), simulates **`+10%` / `+25%` / `+50%` tariff stress shocks** with margin-defending retail price targets, and emits a ready-to-import `CloseMemory` `cost_catalog_patch` preserving `[landed:<shipment>:<sku>]` citations.
+  - Wired end-to-end across CLI (`omni-one landed-cost --demo`), REST API (`POST /api/v1/seller/landed-cost`), MCP (`landed_cost` tool + `omni://shop/landed-cost` resource), Python SDK (`OmniOneClient.compute_landed_costs()`), and TypeScript SDK (`client.computeLandedCosts()`).
+- **Dead-Stock, Carrying-Cost & Liquidation Markdown Planner** `src/omni_one/packs/dead_stock.py`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "dead-stock-1.0"`) performing exact integer-cent inventory capital conservation (`capital_conservation_verified: True`) across **5 aging classifications** (`FAST_MOVER`, `HEALTHY`, `OVERSTOCK`, `SLOW_MOVER`, `DEAD_STOCK`), Days of Supply (`DOS`), `GMROI`, and monthly carrying bleed (`$7,204.00` trapped capital · `$5,660.00` dead+slow · `$144.08/mo` / `$1,728.96/yr` carrying bleed across 6 SKUs / 658 units on the built-in demo).
+  - Builds a **5-tier cash-positive liquidation markdown ladder** (`0%`, `15%`, `25%`, `40%`, `60%`) guarded by an exact `ROUND_CEILING` `min_cash_positive_clearance_price_usd` solvency floor (`$4.92` at `8.5%` fee + `$4.50` shipping), freeing **`$9,725.97`** cash + **`$699.60`** carrying cost avoided (`$10,425.57` net recovery) while preserving verbatim `[inventory.csv:line]` citations.
+  - Wired end-to-end across CLI (`omni-one dead-stock --demo`), REST API (`POST /api/v1/seller/dead-stock`), MCP (`dead_stock` tool + `omni://shop/dead-stock` resource), Python SDK (`OmniOneClient.analyze_dead_stock()`), and TypeScript SDK (`client.analyzeDeadStock()`).
+- **1,560+ Full-Platform Algebraic Property Proofs & `ADR-0010`** `tests/unit/test_property_invariants_v2.py` + `docs/adr/0010-exact-apportionment-and-zero-penny-drift.md`:
+  - Expanded randomized deterministic algebraic invariant proofs across `test_property_invariants.py` and `test_property_invariants_v2.py` to **1,560+ proofs** covering VCP Merkle, RFC-8785 JCS, Ledger, Diff, FX, Fee Auditor, Portfolio Consolidation, Cash Runway, Cohort Zero-PII, Tax Season 1099-K/1040-ES, Pricing Optimizer, Landed-Cost Hamilton Apportionment, and Dead-Stock Capital Conservation.
+  - Accepted **ADR-0010** (*Exact Integer-Minor-Unit Arithmetic & Hamilton Largest-Remainder Apportionment (Zero Penny Drift)* — 10 total ADRs: `ADR-0001`–`ADR-0010`).
+- **Modular MCP v2.8** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"2.8.0"` and expanded to **38 tools** (adding `landed_cost` and `dead_stock`), **17 resource URIs** (15 concrete resources — adding `omni://shop/landed-cost` and `omni://shop/dead-stock` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v2.8 (`@omni-one/sdk-ts` v2.8.0)** `sdks/ts/`:
+  - Expanded zero-dependency Fetch client (Node 18+ & browsers) to **25 typed endpoints** and **143/143 offline checks passing**, adding `computeLandedCosts()` (`POST /api/v1/seller/landed-cost`) and `analyzeDeadStock()` (`POST /api/v1/seller/dead-stock`) with verbatim `[landed:...]` and `[inventory.csv:line]` citation passthrough.
+- **20-Engine Reproducible Benchmarks & Flagship Showcase Edition 2.8**:
+  - Expanded `benchmarks/bench_suite.py` and `docs/BENCHMARKS.md` to **20 deterministic engines** (`landed_cost` `1.09 ms` / `919.2 shipments/sec`, `dead_stock` `1.38 ms` / `726.9 analyses/sec`).
+  - Upgraded `web/index.html`, `web/assets/docs-data.js`, and `web/assets/showcase.js` to **Edition 2.8** (zero `.jpg` images, preserving live `#runway-studio`), expanding to **18 interactive CLI Workbench tabs** (adding `17 · landed-cost` & `18 · dead-stock`), **16 Living Docs chapters** (adding `Doc 16 · Landed-Cost Tariff Shield, Dead-Stock Liquidation & Exact Apportionment` + `ADR-0010` in `Doc 10`), and **38-tool / 17-URI MCP v2.8** filterable catalog (`All (38)` · `Core (6)` · `Proof (5)` · `Sidecars (15)` · `Domain (12)`).
+
 ## [2.7.0] - 2026-12-07
 
 ### Added

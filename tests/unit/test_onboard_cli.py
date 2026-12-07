@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=2.7.0" in p_insp.stdout
-    assert "36 tools" in p_insp.stdout
-    assert "13 concrete resources" in p_insp.stdout
+    assert "server=2.8.0" in p_insp.stdout
+    assert "38 tools" in p_insp.stdout
+    assert "15 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -582,6 +582,8 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "cohorts" in p.stdout
         assert "tax-season" in p.stdout
         assert "pricing" in p.stdout
+        assert "landed-cost" in p.stdout
+        assert "dead-stock" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -594,7 +596,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.7 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.8 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -602,17 +604,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "2.7.0" in lines[0]
-    assert "36 tools" in lines[0]
+    assert "2.8.0" in lines[0]
+    assert "38 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "2.7.0"
-    assert v["mcp_version"] == "2.7.0"
-    assert v["mcp_tools"] == 36
-    assert v["mcp_resources"] == 15
+    assert v["edition"] == "2.8.0"
+    assert v["mcp_version"] == "2.8.0"
+    assert v["mcp_tools"] == 38
+    assert v["mcp_resources"] == 17
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -629,7 +631,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "2.7.0"
+    assert d["edition"] == "2.8.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -865,3 +867,120 @@ def test_cli_pricing_demo_flags_markdown_json_folder_and_errors(tmp_path: Path):
     assert _run_cli(["pricing", "--demo", "--target-margin", "99"], env).returncode == 1
     assert _run_cli(["pricing", "--demo", "--min-floor", "-5"], env).returncode == 1
     assert _run_cli(["pricing", "--demo", "--bundle2-discount", "95"], env).returncode == 1
+
+
+def test_cli_landed_cost_demo_bases_overrides_markdown_json_and_errors(tmp_path: Path):
+    """omni-one landed-cost supports default/--demo, --basis, freight/brokerage/insurance/margin/fee flags, --markdown, --json & exit 1 on ValueError."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output (default demo=True works with or without --demo)
+    p_term = _run_cli(["landed-cost", "--demo", "--shop", "CLI Landed Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE LANDED-COST & TARIFF MARGIN SHIELD" in p_term.stdout
+    assert "CLI Landed Shop" in p_term.stdout
+    assert "VERIFIED (0c residual)" in p_term.stdout
+
+    # 2) Demo --json with custom flags (weight basis + freight/brokerage/insurance overrides)
+    p_json = _run_cli(
+        [
+            "landed-cost",
+            "--demo",
+            "--basis",
+            "weight",
+            "--freight",
+            "550.0",
+            "--brokerage",
+            "180.0",
+            "--insurance",
+            "75.0",
+            "--target-margin",
+            "55.0",
+            "--fee-rate",
+            "9.0",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "landed-cost-1.0"
+    assert obj["allocation_basis"] == "weight"
+    assert obj["apportionment_verified"] is True
+    assert obj["apportionment_residual_cents"] == 0
+    assert obj["shared_cost_breakdown"]["freight_usd"] == 550.0
+    assert obj["shared_cost_breakdown"]["brokerage_usd"] == 180.0
+    assert obj["shared_cost_breakdown"]["insurance_usd"] == 75.0
+    assert obj["parameters"]["target_margin_pct"] == 55.0
+    assert obj["parameters"]["fee_rate_pct"] == 9.0
+    assert len(obj["tariff_stress_tests"]) == 4
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["landed-cost", "--demo", "--basis", "volume", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Landed-Cost & Tariff Margin Shield" in p_md.stdout
+    assert "`volume`" in p_md.stdout
+
+    # 4) Friendly exit 1 on ValueError
+    assert _run_cli(["landed-cost", "--demo", "--basis", "bogus"], env).returncode == 1
+    assert _run_cli(["landed-cost", "--demo", "--freight", "-10"], env).returncode == 1
+    assert _run_cli(["landed-cost", "--demo", "--target-margin", "95"], env).returncode == 1
+    assert _run_cli(["landed-cost", "--demo", "--fee-rate", "60"], env).returncode == 1
+
+
+def test_cli_dead_stock_demo_flags_folder_markdown_json_and_errors(tmp_path: Path):
+    """omni-one dead-stock supports --demo, --folder, carrying/fee/shipping/horizon flags, --markdown, --json & exit 1 on ValueError."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["dead-stock", "--demo", "--shop", "CLI DeadStock Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE DEAD-STOCK, CARRYING-COST & LIQUIDATION PLANNER" in p_term.stdout
+    assert "CLI DeadStock Shop" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with custom flags
+    p_json = _run_cli(
+        [
+            "dead-stock",
+            "--demo",
+            "--carrying-pct",
+            "3.0",
+            "--fee-rate",
+            "9.5",
+            "--shipping",
+            "5.25",
+            "--horizon-months",
+            "9",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "dead-stock-1.0"
+    assert obj["capital_conservation_verified"] is True
+    assert obj["sku_count"] == 6
+    assert obj["dead_and_slow_capital_usd"] > 0
+    assert obj["parameters"]["monthly_carrying_cost_pct"] == 3.0
+    assert obj["parameters"]["fee_rate_pct"] == 9.5
+    assert obj["parameters"]["shipping_per_unit_usd"] == 5.25
+    assert obj["parameters"]["holding_horizon_months"] == 9
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["dead-stock", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Dead-Stock, Carrying-Cost & Liquidation Planner" in p_md.stdout
+
+    # 4) Real --folder mode
+    shop_dir = make_seller_demo_folder(tmp_path / "dead_stock_cli_shop", seed=42)
+    p_dir = _run_cli(["dead-stock", "--folder", str(shop_dir), "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    dir_obj = json.loads(p_dir.stdout)
+    assert dir_obj["capital_conservation_verified"] is True
+    assert dir_obj["sku_count"] >= 1
+
+    # 5) Friendly exit 1 on ValueError
+    assert _run_cli(["dead-stock", "--demo", "--carrying-pct", "40"], env).returncode == 1
+    assert _run_cli(["dead-stock", "--demo", "--fee-rate", "60"], env).returncode == 1
+    assert _run_cli(["dead-stock", "--demo", "--shipping", "-1"], env).returncode == 1
+    assert _run_cli(["dead-stock", "--demo", "--horizon-months", "0"], env).returncode == 1
