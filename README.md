@@ -1,33 +1,35 @@
 # Omni-One — the 5-minute Daily Close for sellers (free, offline, cited)
 
-![ci](https://github.com/garyguo123456789/omni-one/actions/workflows/ci/badge.svg)
+![ci](https://github.com/hlguo1/omni-one/actions/workflows/ci/badge.svg)
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-green)
 ![cost](https://img.shields.io/badge/cost-%240%20default-brightgreen)
-![tests](https://img.shields.io/badge/tests-1640%2B%20passing-success)
+![tests](https://img.shields.io/badge/tests-1700%2B%20passing-success)
 
 **Live demo:** https://omni-one-dw5t.onrender.com/ — free Render instance; may sleep when idle and resets data on restart. Do not upload real shop data.
 
 > **New to Omni-One? Start here:**
 > - **Visual Wiki Portal (3 tracks — Shop Owner · CPA/Lender · Developer/MCP):** [`docs/wiki/README.md`](docs/wiki/README.md)
-> - **Flagship Interactive Showcase (Live SHA-256 Proof Lab, Safe-to-Spend Studio & 10-Chapter Docs):** [`web/index.html`](web/index.html) (`/showcase/` on `omni-one serve`) · [`web/guide/index.html`](web/guide/index.html)
-> - **Verified Performance & Architecture:** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md)
+> - **Flagship Interactive Showcase (Live SHA-256 Proof Lab, Safe-to-Spend Studio & 11-Chapter Docs):** [`web/index.html`](web/index.html) (`/showcase/` on `omni-one serve`) · [`web/guide/index.html`](web/guide/index.html)
+> - **Verified Performance & Architecture (5 ADRs):** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md)
 
 **Sellers don't live in dashboards. They close the day.** Omni-One's **Daily Close** answers the 6
 questions a 1–5 person Shopify/Etsy/Amazon shop asks every morning — in one command, offline, $0:
 
 > Did I actually make money? How much cash is **Safe to Spend** after taxes & restocks? What stocks out TODAY?
-> Who is angry RIGHT NOW? Where is money leaking? What cryptographic proof & double-entry ledger do I hand my accountant or lender?
-> → `close.json + close.csv + sku_pnl.csv + reorder.csv + replies.txt + po.txt + proof.json + morning_brief.html`
+> Who is angry RIGHT NOW? Where is money leaking? What self-verifying audit packet, FX normalization & double-entry ledger do I hand my CPA or lender?
+> → `close.json + close.csv + sku_pnl.csv + reorder.csv + replies.txt + po.txt + proof.json + morning_brief.html` (+ 13-file `.zip` Audit Packet with zero-dependency `verify.py`)
 
 ```bash
-git clone https://github.com/garyguo123456789/omni-one.git && cd omni-one
+git clone https://github.com/hlguo1/omni-one.git && cd omni-one
 pip install -r requirements-seller.txt && pip install -e .
-omni-one onboard --demo --non-interactive           # 60s workspace + verified close + Morning Brief HTML + checklist
-omni-one close --demo --out ./close_today           # profit $169.09 · $102.75 at risk · Tote ORDER TODAY
-omni-one ledger --demo --format qbo|xero|beancount  # balanced Double-Entry General Ledger (Debits == Credits, VCP-anchored)
-omni-one diff --demo                                # Profit Variance Bridge (+$84.66, -172 bps) + VCP CHAIN_INTACT audit
-omni-one mcp install --client claude                # 1-command Claude/Cursor/Windsurf MCP setup (26 tools · 7 resources · 4 prompts)
+omni-one onboard --demo --non-interactive                           # 60s workspace + verified close + Morning Brief HTML + checklist
+omni-one close --demo --out ./close_today                           # profit $169.09 · $102.75 at risk · Tote ORDER TODAY
+omni-one audit-packet --demo --out ./audit_packet --zip ./audit.zip # 13-file CPA/SBA packet + zero-install standalone verify.py
+omni-one fx --demo --base EUR --components gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY  # 12-currency exact Decimal FX + sensitivity
+omni-one ledger --demo --format qbo|xero|beancount                  # balanced Double-Entry General Ledger (Debits == Credits, VCP-anchored)
+omni-one diff --demo                                                # Profit Variance Bridge (+$84.66, -172 bps) + VCP CHAIN_INTACT audit
+omni-one mcp install --client claude                                # 1-command Claude/Cursor/Windsurf MCP v2.3 (28 tools · 8 URIs · 4 prompts)
 ```
 
 Your shop: drop the mess in a folder (any headers, DMs, invoice photos), no renaming, no integration:
@@ -46,9 +48,11 @@ Every dollar cites `file:line` (e.g. `[inventory.csv:2] Tote on_hand=2`). See [`
 
 ## Why shops use it daily (not another dashboard)
 
-| Pain (real money) | Daily Close v2.2 gives you | Artifact / Command |
+| Pain (real money) | Daily Close v2.3 gives you | Artifact / Command |
 |---|---|---|
 | "GMV is vanity" | True profit GMV−fees−ship−COGS ($169.09 on $274 demo) | `close.csv` + `sku_pnl.csv` |
+| CPA / SBA lender wants a self-contained audit archive | **Self-Verifying Audit Packet**: 13-file deterministic bundle + reproducible `.zip` + embedded stdlib `verify.py` (ZERO Omni-One install!) | `omni-one audit-packet --demo --zip ./audit_packet.zip` · `POST /api/v1/seller/audit-packet` |
+| Selling in EUR/GBP/JPY while buying stock in CNY/USD | **Multi-Currency FX Normalization**: 12 currencies (`USD`..`SGD`, 0-decimal `JPY`), exact `Decimal` cross-rates, minor-unit P&L identity & 5-point sensitivity (`-5%`..`+5%`) | `omni-one fx --demo --base EUR` · `POST /api/v1/seller/fx` |
 | April tax shock / cash squeeze | **Tax & Cash Reserve Vault**: Sales Tax Escrow + Income Tax + Restock Reserve → **Safe to Spend** | `morning_brief.html` · `POST /api/v1/seller/tax-reserve` |
 | CPA wants balanced books, not CSVs | **Double-Entry General Ledger**: penny-exact `Decimal` Debits = Credits (`$380.47`), 9-account COA, VCP-anchored | `omni-one ledger --demo --format qbo\|xero\|beancount` · `POST /api/v1/seller/ledger` |
 | "Why did profit change vs yesterday?" | **Cryptographic Close Diff**: exact Profit Variance Bridge, SKU movers, reorder deltas & VCP `CHAIN_INTACT` audit | `omni-one diff --demo` · `POST /api/v1/seller/diff` |
@@ -76,12 +80,13 @@ Measured offline on a 2-vCPU reference VM (`Linux 6.18.65`, `Intel(R) Xeon(R) CP
 | Selective-disclosure `prove` + `verify` | **`1.08 ms`** | **`923 roundtrips/sec`** | Exact `923.1 roundtrips/sec` on 500-claim tree (depth 9) |
 | Zero-CDN `morning_brief.html` render | **`0.636 ms`** | **1,571 renders/sec** | 26,885 bytes, strict CSP, 3 inline SVGs |
 
-- **Static Quality & Typing Gates:** **`0 ruff`** errors across `src/`, `tests/`, `scripts/`, and `benchmarks/`; **`0 mypy --check-untyped-defs`** errors across all **121** source files in `src/omni_one/`; **PEP 561 `py.typed`** marker shipped at `src/omni_one/py.typed`; **1,640+ offline tests** passing (`make lint && make typecheck && make bench`).
+- **Static Quality, Algebraic Proofs & Docs Gates:** **`0 ruff`** errors across `src/`, `tests/`, `scripts/`, and `benchmarks/`; **`0 mypy --check-untyped-defs`** errors across `src/omni_one/`; **PEP 561 `py.typed`** marker at `src/omni_one/py.typed`; **760+ algebraic property proofs** (`tests/unit/test_property_invariants.py`); zero-warning multilingual rendering (`core/vision.py`); and **113+ internal Markdown links** verified in CI via [`scripts/check_docs_links.py`](scripts/check_docs_links.py) (`make check-docs`).
 - **Architecture Decision Records ([`docs/adr/README.md`](docs/adr/README.md)):**
   - [`ADR-0001`](docs/adr/0001-zero-llm-arithmetic.md) — **Zero-LLM Arithmetic & `$0.0` Default Budget Gate**
   - [`ADR-0002`](docs/adr/0002-pure-sidecar-contract-stability.md) — **Pure-Sidecar Isolation & Golden Contract Stability**
   - [`ADR-0003`](docs/adr/0003-vcp-v1-rfc6962-rfc8785-parity.md) — **VCP v1: RFC-6962 Merkle Trees, RFC-8785 JCS & Pure-JS FIPS 180-4 Parity**
   - [`ADR-0004`](docs/adr/0004-lock-free-atomic-snapshots.md) — **Lock-Free Atomic Snapshots & DuckDB Contention Isolation**
+  - [`ADR-0005`](docs/adr/0005-self-verifying-audit-packets.md) — **Self-Verifying Audit Packets & Zero-Dependency Standalone `verify.py`**
 
 ## Engine underneath (deterministic-first)
 
@@ -96,28 +101,33 @@ messy folder → [Foundry: versioned datasets, expectations gate, DuckDB $0]
 
 - **Pipeline** `src/omni_one/core/data_processing_pipeline.py` (+ `layer_1/2/3`, `types.py`, `proof.py` VCP v1)
 - **Suite** `src/omni_one/engine/`: `foundry.py` `ontology.py` `workshop.py` `aip.py` `governance.py` `apollo.py`
-- **Vision** `src/omni_one/core/vision.py`: Tesseract + OpenCV + Matplotlib ($0, offline, photo→text+chart)
+- **Vision** `src/omni_one/core/vision.py`: Tesseract + OpenCV + Matplotlib ($0, offline, photo→text+chart, zero-warning CJK/emoji glyph isolation)
 - **Seller packs** `src/omni_one/packs/`: `seller_os.py`, `seller_scenarios.py` (12), `seller_close.py`, `unit_economics.py`, `omnichannel.py`, `close_memory.py`
-- **v2.1–v2.2 Pure Sidecars** `src/omni_one/packs/`: `accounting_ledger.py`, `close_diff.py`, `tax_cash_reserve.py`, `action_checklist.py`, `digest_html.py`, `proof_card.py`, `watcher.py`, `mcp_install.py`
+- **v2.1–v2.3 Pure Sidecars** `src/omni_one/packs/`: `audit_packet.py`, `fx_normalize.py`, `accounting_ledger.py`, `close_diff.py`, `tax_cash_reserve.py`, `action_checklist.py`, `digest_html.py`, `proof_card.py`, `watcher.py`, `mcp_install.py`
+- **Modular MCP v2.3** `src/omni_one/mcp/`: `common.py`, `tools.py`, `resources.py`, `prompts.py`, `protocol.py`, `__init__.py` (behind a 100% backward-compatible `src/omni_one/mcp_server.py` facade)
 
 ## Use it your way
 
 ```bash
-omni-one onboard --demo --non-interactive          # 60s workspace + verified close + checklist + HTML brief
-omni-one ledger --demo --format qbo|xero|beancount # balanced Double-Entry General Ledger + VCP anchor
-omni-one diff --demo                               # Profit Variance Bridge + SKU movers + VCP CHAIN_INTACT audit
-omni-one prove --demo --out ./profit_cert          # zero-PII selective-disclosure JSON + offline HTML cert
-omni-one digest --demo --out ./brief.html          # zero-CDN Morning Brief HTML with inline SVG charts
-omni-one checklist list && omni-one done <id>      # track completed daily actions across days
-omni-one watch --folder /tmp/my_shop --out ./closes --once  # debounced folder auto-close
-omni-one mcp install --client claude && omni-one mcp inspect  # 1-command AI copilot wiring
-omni-one serve --port 5003 &                       # API at /api/docs + PWAs at /
+omni-one onboard --demo --non-interactive                           # 60s workspace + verified close + checklist + HTML brief
+omni-one audit-packet --demo --out ./audit_packet --zip ./audit.zip # 13-file CPA/SBA packet + zero-install python3 verify.py
+omni-one fx --demo --base EUR --components gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY  # 12-currency exact Decimal FX + sensitivity
+omni-one ledger --demo --format qbo|xero|beancount                  # balanced Double-Entry General Ledger + VCP anchor
+omni-one diff --demo                                                # Profit Variance Bridge + SKU movers + VCP CHAIN_INTACT audit
+omni-one prove --demo --out ./profit_cert                           # zero-PII selective-disclosure JSON + offline HTML cert
+omni-one digest --demo --out ./brief.html                           # zero-CDN Morning Brief HTML with inline SVG charts
+omni-one checklist list && omni-one done <id>                       # track completed daily actions across days
+omni-one watch --folder /tmp/my_shop --out ./closes --once          # debounced folder auto-close
+omni-one mcp install --client claude && omni-one mcp inspect        # 1-command AI copilot wiring (28 tools · 8 URIs · 4 prompts)
+omni-one serve --port 5003 &                                        # API at /api/docs + PWAs at /
 ```
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/v1/seller/close {"demo":true}` | Daily Close bundle (SKU P&L, Health Score, Playbooks & VCP Proof) |
 | `POST /api/v1/seller/close/upload` (multipart) | **Zero-retention browser upload close** (drop CSVs/DMs/invoice photos; temp dir wiped before return) |
+| `POST /api/v1/seller/audit-packet` | **Self-Verifying Audit Packet** (`format: "json"` manifest + RFC-6962 `packet_merkle_root`, or binary `application/zip` with embedded zero-dependency `verify.py`) |
+| `POST /api/v1/seller/fx` | **Multi-Currency FX Normalization** (12 ISO currencies incl. 0-decimal `JPY`, exact `Decimal` cross-rates, component overrides & 5-point sensitivity matrix) |
 | `POST /api/v1/seller/ledger` | **Double-Entry General Ledger** (penny-exact `Decimal` Debits = Credits, QBO/Xero CSV & Beancount export) |
 | `POST /api/v1/seller/diff` | **Cryptographic Close Diff** (exact Profit Variance Bridge, SKU movers, reorder deltas, VCP chain audit) |
 | `POST /api/v1/seller/verify` | **VCP v1 cryptographic verifier** (SHA-256 Merkle roots, digest, citations, recompute parity) |
@@ -132,14 +142,20 @@ omni-one serve --port 5003 &                       # API at /api/docs + PWAs at 
 | `POST /api/v1/seller/briefing` / `operations` / `scenarios/run` / `photo` | briefing / full loop / 12 decisions / invoice photo OCR |
 | `POST /api/v1/analyze {"records":[...]}` | raw 4-layer pipeline |
 | `GET /metrics` | Prometheus counters (20 stable counters) |
-| MCP `omni-one mcp serve` (`python3 -m omni_one.mcp_server`) | **MCP JSON-RPC 2.0 v2.2** (`2024-11-05` + `2025-03-26`) · **26 tools** + **7 resources** (5 concrete + 2 templates) + **4 grounded prompts** |
+| MCP `omni-one mcp serve` (`python3 -m omni_one.mcp_server`) | **MCP JSON-RPC 2.0 v2.3** (`2024-11-05` + `2025-03-26`) · **28 tools** + **8 resource URIs** (6 concrete incl. `omni://shop/audit-manifest` + 2 templates) + **4 grounded prompts** |
 
-### What's new in v2.2 — Double-Entry Accounting Ledger, Cryptographic Close Diff, Benchmarks & ADRs
+### What's new in v2.3 — Self-Verifying Audit Packets, Multi-Currency FX, Modular MCP v2.3 & Property Proofs
+
+- **Self-Verifying CPA & SBA-Lender Audit Packets** (`src/omni_one/packs/audit_packet.py`, [`ADR-0005`](docs/adr/0005-self-verifying-audit-packets.md)): one command (`omni-one audit-packet --demo --out ./audit_packet --zip ./audit_packet.zip`), `POST /api/v1/seller/audit-packet` (JSON or binary `.zip`), MCP `audit_packet` tool + `omni://shop/audit-manifest` resource, or 1-click download inside [`web/close/`](web/close/index.html). Emits a deterministic **13-file packet** (`manifest.json` with RFC-6962 `packet_merkle_root`, `close.json`, `close.csv`, `proof.json`, `disclosure_proof.json`, `certificate.html`, `morning_brief.html`, `ledger/{journal.json,qbo_journal.csv,xero_journal.csv,close.beancount}`, `VERIFY_README.txt`, and zero-dependency standalone `verify.py` so any CPA or lender can run `python3 verify.py` with ZERO Omni-One installation). Bit-for-bit reproducible ZIP framing (`2025-01-01 00:00:00` normalized timestamps) + in-memory ZIP-slip, symlink & zip-bomb hardening.
+- **Deterministic Multi-Currency FX Normalization** (`src/omni_one/packs/fx_normalize.py`, `omni-one fx`, `POST /api/v1/seller/fx`, MCP `fx_normalize`, `OmniOneClient.fx_normalize()`): 12 global e-commerce currencies (`USD`, `EUR`, `GBP`, `CAD`, `AUD`, `JPY` [0 decimals], `CNY`, `CHF`, `MXN`, `SEK`, `NZD`, `SGD`), exact `Decimal` cross-rates, offline JSON/CSV rate overrides, mixed cross-border component currencies (`--components gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY`), guaranteed minor-unit P&L identity (`true_profit == gmv - fees - shipping - cogs`), and a 5-point FX sensitivity matrix (`-5%` to `+5%`).
+- **Modular `src/omni_one/mcp/` Architecture (MCP v2.3)**: decomposed monolithic 1,796-LOC `mcp_server.py` into 6 cohesive modules (`common.py`, `tools.py`, `resources.py`, `prompts.py`, `protocol.py`, `__init__.py`) behind a 100% backward-compatible `mcp_server.py` facade, expanding to **28 tools** · **8 resource URIs** (6 concrete + 2 templates) · **4 grounded prompts**.
+- **Zero-Warning Multilingual Rendering, 760+ Algebraic Property Proofs, Docs Link Gate & Close PWA Upgrades**: zero `UserWarning`s across multilingual eval shops (`core/vision.py` CJK/emoji glyph isolation), `tests/unit/test_property_invariants.py` proving RFC-6962 tamper sensitivity / RFC-8785 JCS idempotence / double-entry balance / profit-bridge antisymmetry, [`scripts/check_docs_links.py`](scripts/check_docs_links.py) & `make check-docs` validating 113+ internal Markdown links in CI, and 1-click QuickBooks CSV, Xero CSV, Beancount, and Audit Packet `.zip` downloads in [`web/close/`](web/close/index.html) (with byte-exact pure-JS offline fallback).
+
+### Shipped in v2.2 — Double-Entry Accounting Ledger, Cryptographic Close Diff, Benchmarks & ADRs
 
 - **Balanced Double-Entry General Ledger & CPA Exports** (`src/omni_one/packs/accounting_ledger.py`, `omni-one ledger`, `POST /api/v1/seller/ledger`): pure deterministic sidecar using exact `decimal.Decimal` integer-cent math (`total_debits_cents == total_credits_cents` guaranteed on every input), a 9-account Chart of Accounts (`1010..5200`), `[close:kpis]` / `[tax_reserve:...]` citations, VCP `evidence_root` & `close_digest` anchoring, and native QuickBooks Online CSV (`qbo`), Xero Manual Journal CSV (`xero`), and plain-text `beancount` export.
 - **Cryptographic Close Diff & Profit Variance Bridge** (`src/omni_one/packs/close_diff.py`, `omni-one diff`, `POST /api/v1/seller/diff`): `git diff` for financial closes — exact `Decimal` Profit Variance Bridge (`bridge_residual_usd <= $0.01`), basis-point margin delta, per-SKU profit & margin movers, newly urgent / resolved reorder deltas, and VCP hash-chain continuity audit (`CHAIN_INTACT` / `CHAIN_BROKEN` / `UNLINKED`).
-- **MCP Server v2.2** (`src/omni_one/mcp_server.py`): expanded to **26 tools** (adding `accounting_ledger` and `diff_closes`), **7 resources** (adding concrete resource `omni://shop/ledger` alongside 4 existing resources + 2 URI templates), and **4 grounded prompts**.
-- **Reproducible Benchmarks, ADRs & Strict Static Quality**: [`benchmarks/bench_suite.py`](benchmarks/bench_suite.py) + [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) (`16.05 ms` cold import, `9,096 rows/sec` ingest, `9.67 ms` 500-claim Merkle tree, `923.1 roundtrips/sec` verify, `0.636 ms` HTML render), 4 accepted ADRs in [`docs/adr/README.md`](docs/adr/README.md), PEP 561 `src/omni_one/py.typed`, **`0 ruff`** across `src/tests/scripts/benchmarks`, and **`0 mypy --check-untyped-defs`** across all 121 modules.
+- **Reproducible Benchmarks, ADRs & Strict Static Quality**: [`benchmarks/bench_suite.py`](benchmarks/bench_suite.py) + [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) (`16.05 ms` cold import, `9,096 rows/sec` ingest, `9.67 ms` 500-claim Merkle tree, `923.1 roundtrips/sec` verify, `0.636 ms` HTML render), ADRs in [`docs/adr/README.md`](docs/adr/README.md), PEP 561 `src/omni_one/py.typed`, **`0 ruff`**, and **`0 mypy --check-untyped-defs`**.
 
 ### Shipped in v2.1 — Zero-Friction Daily Adoption & Pure Sidecars
 
@@ -168,41 +184,44 @@ omni-one history --shop "Maya's Handmade"
 ```
 
 Python SDK: `from omni_one.client import OmniOneClient; c = OmniOneClient.local()`.
-Methods (local or HTTP parity): `c.close()`, `.accounting_ledger()`, `.diff_closes()`, `.verify_close()`, `.prove_claim()`, `.tax_cash_reserve()`, `.morning_digest_html()`, `.checklist()`, `.simulate_profit()`, `.close_history()`, plus all 11 vertical/ops closes and `.auto(folder)`.
+Methods (local or HTTP parity): `c.close()`, `.audit_packet()`, `.verify_audit_packet()`, `.fx_normalize()`, `.accounting_ledger()`, `.diff_closes()`, `.verify_close()`, `.prove_claim()`, `.tax_cash_reserve()`, `.morning_digest_html()`, `.checklist()`, `.simulate_profit()`, `.close_history()`, plus all 11 vertical/ops closes and `.auto(folder)`.
 
 ## vs. the world
 
-| | Omni-One v2.2 | Shopify reports | LangChain/RAG demo | Enterprise suite |
+| | Omni-One v2.3 | Shopify reports | LangChain/RAG demo | Enterprise suite |
 |---|---|---|---|---|
 | True profit + Safe-to-Spend Tax Vault | yes, `file:line` cited | GMV-centric | no | yes, enterprise cost |
+| Self-Verifying 13-File Audit Packet `.zip` | yes, zero-install `python3 verify.py` | no | no | paid audit module |
+| Multi-Currency FX + 5-Point Sensitivity | yes, 12 currencies (`Decimal` exact) | basic FX only | hallucinates math | $$$ add-on |
 | Balanced Double-Entry GL + Close Diff | yes, QBO/Xero/Beancount + `CHAIN_INTACT` | CSV dump only | hallucinates math | manual setup |
 | Cryptographic Merkle proof + Zero-PII cert | yes, offline SHA-256 (`923/s` verify) | no | no | no |
 | Cash-constrained reorder + What-If | yes, deterministic | alerts only | hallucinates math | custom build |
 | 10-channel + payout reconciliation | yes, no double-count (`9,096 rows/s`) | 1 channel | no | $$$ connectors |
-| Angry-customer drafts + Done-List + MCP | yes, 26 MCP tools · 7 URIs | no | generic chat | no |
+| Angry-customer drafts + Done-List + MCP | yes, 28 MCP tools · 8 URIs | no | generic chat | no |
 | Cost / privacy | $0, laptop-private | subscription + cloud | API $$$ | enterprise $$$ |
 
 ## Verify (robust, offline)
 
 ```bash
-make test      # 1,640+ tests (core + ledger + diff + benchmarks + VCP proofs + sidecars + omnichannel + MCP v2.2 + API/CLI e2e)
-make lint      # 0 ruff across src/tests/scripts/benchmarks + 0 mypy --check-untyped-defs across 121 modules
-make bench     # reproducible offline wall-clock benchmark suite -> docs/BENCHMARKS.md
-make test-all  # + generated-client contracts (py/ts/go), regen check
-make close     # Daily Close bundle -> ./close_today (+ morning_brief.html + proof.json + sku_pnl.csv)
-make e2e       # methodology loop PASSED + golden KPIs (GMV $274 / profit $169.09)
-make eval      # 500-record bypass/cost/latency -> docs/EVAL_REPORT.md
+make test       # 1,700+ tests (core + audit-packet + fx + 760+ property proofs + ledger + diff + VCP + MCP v2.3 + API/CLI e2e)
+make lint       # 0 ruff across src/tests/scripts/benchmarks + 0 mypy --check-untyped-defs across src/omni_one
+make check-docs # verify 113+ internal Markdown links across README, ADRs, Wiki & reference docs
+make bench      # reproducible offline wall-clock benchmark suite -> docs/BENCHMARKS.md
+make test-all   # + generated-client contracts (py/ts/go), regen check
+make close      # Daily Close bundle -> ./close_today (+ morning_brief.html + proof.json + sku_pnl.csv)
+make e2e        # methodology loop PASSED + golden KPIs (GMV $274 / profit $169.09)
+make eval       # 500-record bypass/cost/latency -> docs/EVAL_REPORT.md
 ```
 
-Scale of this repo: **121 typed Python modules (`py.typed`), 1,640+ offline tests, 0 Ruff · 0 Mypy (`check_untyped_defs`)** — 10 channel connectors (58 fixtures),
-Verifiable Close Protocol (VCP v1), 8 pure v2.1–v2.2 sidecars (including Double-Entry General Ledger & Close Diff), 4 accepted ADRs, reproducible benchmark suite, 5-locale i18n (EN/ES/ZH/FR/DE), 80-shop eval corpus + 9 notebooks, TS + Go + generated
-Python/TS/Go clients (18 routes), Start/Guide/Close/Accountant zero-CDN PWAs, full MCP JSON-RPC 2.0 v2.2 (26 tools · 7 resources · 4 prompts), K8s/Helm/Terraform/Grafana,
+Scale of this repo: **127+ typed Python modules (`py.typed`), 1,700+ offline tests + 760+ algebraic property proofs, 0 Ruff · 0 Mypy (`check_untyped_defs`), 0 broken docs links** — 10 channel connectors (58 fixtures),
+Verifiable Close Protocol (VCP v1), 10 pure v2.1–v2.3 sidecars (including Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger & Close Diff), 5 accepted ADRs, reproducible benchmark suite, 5-locale i18n (EN/ES/ZH/FR/DE), 80-shop eval corpus + 9 notebooks, TS + Go + generated
+Python/TS/Go clients, Start/Guide/Close/Accountant zero-CDN PWAs (with 1-click QBO/Xero/Beancount & Audit Packet `.zip` downloads), modular MCP JSON-RPC 2.0 v2.3 (`src/omni_one/mcp/`: 28 tools · 8 resource URIs · 4 prompts), K8s/Helm/Terraform/Grafana,
 ES/ZH docs. See [`docs/wiki/README.md`](docs/wiki/README.md) and [`docs/handbook/00-quick-reference.md`](docs/handbook/00-quick-reference.md).
 
 ## Docs
 
 - **Visual Wiki Portal (start here):** [`docs/wiki/README.md`](docs/wiki/README.md)
-- **Benchmarks & ADRs:** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`..`ADR-0004`)
+- **Benchmarks & ADRs:** [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`..`ADR-0005`)
 - Ritual: [`docs/DAILY_CLOSE.md`](docs/DAILY_CLOSE.md) · VCP Spec: [`docs/VERIFIABLE_CLOSE_PROTOCOL.md`](docs/VERIFIABLE_CLOSE_PROTOCOL.md) · 60s: [`docs/QUICKSTART.md`](docs/QUICKSTART.md) · API: [`docs/API.md`](docs/API.md) · CLI: [`docs/CLI.md`](docs/CLI.md)
 - Deploy/cron/7am: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · Roadmap: [`docs/ROADMAP.md`](docs/ROADMAP.md) · Scenarios: [`docs/SCENARIOS.md`](docs/SCENARIOS.md)
 - Core: [`docs/MULTI_LAYER_ARCHITECTURE.md`](docs/MULTI_LAYER_ARCHITECTURE.md) · [`docs/EVAL_REPORT.md`](docs/EVAL_REPORT.md) · Seller: [`docs/SELLER_OS.md`](docs/SELLER_OS.md)
@@ -210,9 +229,10 @@ ES/ZH docs. See [`docs/wiki/README.md`](docs/wiki/README.md) and [`docs/handbook
 
 ## Roadmap
 
-**v2.2 shipped**: Balanced Double-Entry Accounting Ledger (`qbo`/`xero`/`beancount`), Cryptographic Close Diff & Profit Variance Bridge (`omni-one diff`), MCP Server v2.2 (26 tools · 7 resources including `omni://shop/ledger` · 4 prompts), reproducible wall-clock benchmarks (`docs/BENCHMARKS.md`), 4 accepted Architecture Decision Records (`docs/adr/README.md`), PEP 561 `py.typed`, and zero-warning `ruff` + `mypy --check-untyped-defs`.
+**v2.3 shipped**: Self-Verifying 13-File CPA & SBA-Lender Audit Packets (`omni-one audit-packet`, reproducible `.zip` + zero-dependency standalone `verify.py`, `ADR-0005`), 12-Currency Exact `Decimal` FX Normalization & 5-Point Sensitivity Matrix (`omni-one fx`), Modular `src/omni_one/mcp/` Architecture (28 tools · 8 URIs incl. `omni://shop/audit-manifest` · 4 prompts), zero-warning multilingual rendering (`core/vision.py`), 760+ algebraic property proofs (`tests/unit/test_property_invariants.py`), CI Markdown link gate (`make check-docs`), and 1-click Close PWA QBO/Xero/Beancount/Audit Packet `.zip` downloads.
+**v2.2 shipped**: Balanced Double-Entry Accounting Ledger (`qbo`/`xero`/`beancount`), Cryptographic Close Diff & Profit Variance Bridge (`omni-one diff`), reproducible wall-clock benchmarks (`docs/BENCHMARKS.md`), 4 accepted ADRs (`ADR-0001`..`ADR-0004`), PEP 561 `py.typed`, and zero-warning `ruff` + `mypy --check-untyped-defs`.
 **v2.1 shipped**: Pure-sidecar adoption suite (`onboard`, Tax & Cash Reserve Vault, Zero-PII Selective-Disclosure Proof Cards, zero-CDN Morning Brief HTML Digest, persistent Action Done-List, debounced Folder Watcher), MCP Server & 1-command installer, and Dual-Audience Visual Wiki + Offline Guide.
-**Next (v2.3)**: Hosted close-by-email (forward inbox -> verified close reply), shelf-photo stock counts, review webhooks, supplier PO dispatch network.
+**Next (v2.4)**: Hosted close-by-email (forward inbox -> verified close reply), shelf-photo stock counts, review webhooks, supplier PO dispatch network.
 Propose a scenario: `.github/ISSUE_TEMPLATE/seller_scenario.yml`.
 
 *Apache-2.0. Built for the shop that can't afford a data team — one verifiable close at a time.*

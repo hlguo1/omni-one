@@ -39,6 +39,7 @@ jobs:
         run: |
           ruff check src tests scripts benchmarks
           mypy src/omni_one
+          python3 scripts/check_docs_links.py
           PYTHONPATH=src python3 -W error::UserWarning -c "import time; t0=time.perf_counter(); import omni_one; dt=time.perf_counter()-t0; print(f'cold import: {dt:.4f}s'); assert dt < 0.25"
       - name: Byte-compile
         run: python3 -m compileall -q src/omni_one
@@ -70,8 +71,8 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 26, t['mcp']
-          assert t['mcp']['resources'] == 7 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 28, t['mcp']
+          assert t['mcp']['resources'] == 8 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -86,7 +87,13 @@ jobs:
           assert ldg.status_code == 200 and ldg.json()['balanced'] is True, ldg.text[:300]
           dif = client.post('/api/v1/seller/diff', json={'demo': True})
           assert dif.status_code == 200 and dif.json()['vcp_chain']['chain_intact'] is True, dif.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v2.2 verify/simulate/history/tax-reserve/prove/ledger/diff 200, tools 26, resources 7, counters 20')
+          pkt = client.post('/api/v1/seller/audit-packet', json={'demo': True})
+          assert pkt.status_code == 200 and pkt.json()['packet_merkle_root'] and pkt.json()['ledger_summary']['balanced'] is True, pkt.text[:300]
+          pkt_zip = client.post('/api/v1/seller/audit-packet', json={'demo': True, 'format': 'zip'})
+          assert pkt_zip.status_code == 200 and pkt_zip.content[:2] == b'PK' and pkt_zip.headers.get('X-Packet-Merkle-Root'), (pkt_zip.status_code, dict(pkt_zip.headers))
+          fx = client.post('/api/v1/seller/fx', json={'demo': True, 'base_currency': 'EUR'})
+          assert fx.status_code == 200 and fx.json()['identity_verified'] is True, fx.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v2.3 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx 200, tools 28, resources 8, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -105,6 +112,10 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli prove --verify /tmp/ci_cert.json
           PYTHONPATH=src python3 -m omni_one.cli ledger --demo --format beancount
           PYTHONPATH=src python3 -m omni_one.cli diff --demo
+          PYTHONPATH=src python3 -m omni_one.cli audit-packet --demo --out /tmp/ci_audit --zip /tmp/ci_audit.zip
+          PYTHONPATH=src python3 -m omni_one.cli audit-packet --verify /tmp/ci_audit.zip
+          python3 -I /tmp/ci_audit/verify.py --json
+          PYTHONPATH=src python3 -m omni_one.cli fx --demo --base EUR
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10
           PYTHONPATH=src python3 -m omni_one.cli auto --out /tmp/auto_smoke | tail -n 3

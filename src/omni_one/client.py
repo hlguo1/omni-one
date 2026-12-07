@@ -829,3 +829,135 @@ class OmniOneClient:
             return self._post("/api/v1/seller/diff", payload)
         return self._post_text("/api/v1/seller/diff", payload)
 
+    # ---- v2.3 Audit Packet & Multi-Currency FX Engines (Local + HTTP Parity) ----
+
+    def audit_packet(
+        self,
+        *,
+        close: dict[str, Any] | None = None,
+        proof: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        disclosure_claim_id: str = "kpi:true_profit",
+        income_tax_rate_pct: float = 25.0,
+        out_dir: str | Path | None = None,
+        write_zip: bool = False,
+        zip_path: str | Path | None = None,
+        include_zip_b64: bool = False,
+    ) -> dict[str, Any]:
+        """Build a self-verifying CPA & SBA-lender audit packet. Local or HTTP."""
+        shop_arg = shop if (close is None or shop != "our shop") else None
+        if self.is_local:
+            from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+            from omni_one.packs.audit_packet import build_audit_packet
+            from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+            if close is not None:
+                close_obj = close
+                candidate_proof = proof if isinstance(proof, dict) else close_obj.get("full_proof")
+                if (
+                    isinstance(candidate_proof, dict)
+                    and isinstance(candidate_proof.get("claims"), list)
+                    and bool(candidate_proof.get("claims"))
+                    and candidate_proof.get("close_digest")
+                    and candidate_proof.get("evidence_root")
+                    and candidate_proof.get("chain_hash")
+                ):
+                    proof_obj = candidate_proof
+                else:
+                    prev = str(((close_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+                    proof_obj = build_close_proof(close_obj, chain_prev=prev)
+            else:
+                close_obj, proof_obj = self._local_close_and_proof(
+                    demo=demo,
+                    seed=seed,
+                    shop=shop,
+                )
+
+            tax_res = compute_tax_cash_reserve(
+                close_obj,
+                income_tax_rate_pct=income_tax_rate_pct,
+            )
+            return build_audit_packet(
+                close_obj,
+                proof_obj,
+                tax_reserve=tax_res,
+                disclosure_claim_id=disclosure_claim_id,
+                shop=shop_arg,
+                out_dir=out_dir,
+                write_zip=write_zip,
+                zip_path=zip_path,
+                include_zip_b64=include_zip_b64,
+            )
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "disclosure_claim_id": disclosure_claim_id,
+            "income_tax_rate_pct": income_tax_rate_pct,
+            "format": "json",
+            "include_zip_b64": include_zip_b64,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if close is not None:
+            payload["close"] = close
+        if proof is not None:
+            payload["proof"] = proof
+        return self._post("/api/v1/seller/audit-packet", payload)
+
+    def verify_audit_packet(self, target: str | Path) -> dict[str, Any]:
+        """Independently verify an audit packet directory or .zip archive locally."""
+        from omni_one.packs.audit_packet import verify_audit_packet as _verify_audit_packet
+
+        return _verify_audit_packet(target)
+
+    def fx_normalize(
+        self,
+        *,
+        close: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        base_currency: str = "USD",
+        source_currency: str = "USD",
+        component_currencies: dict[str, str] | None = None,
+        rates: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Normalize a Daily Close into `base_currency` with exact Decimal arithmetic. Local or HTTP."""
+        if self.is_local:
+            from omni_one.packs.fx_normalize import normalize_close_currency
+
+            if close is not None:
+                close_obj = close
+            else:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=demo,
+                    seed=seed,
+                    shop=shop,
+                )
+            return normalize_close_currency(
+                close_obj,
+                base_currency=base_currency,
+                source_currency=source_currency,
+                component_currencies=component_currencies,
+                rates=rates,
+            )
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "base_currency": base_currency,
+            "source_currency": source_currency,
+        }
+        if close is not None:
+            payload["close"] = close
+        if component_currencies is not None:
+            payload["component_currencies"] = component_currencies
+        if rates is not None:
+            payload["rates"] = rates
+        return self._post("/api/v1/seller/fx", payload)
+
+

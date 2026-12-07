@@ -2,6 +2,29 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.3.0] - 2026-12-07
+
+### Added
+- **Self-Verifying CPA & SBA-Lender Audit Packets** `src/omni_one/packs/audit_packet.py` + `docs/adr/0005-self-verifying-audit-packets.md`:
+  - Deterministic **13-file packet** (`manifest.json` with RFC-6962 `packet_merkle_root`, `close.json`, `close.csv`, `proof.json`, `disclosure_proof.json`, `certificate.html`, `morning_brief.html`, `ledger/{journal.json,qbo_journal.csv,xero_journal.csv,close.beancount}`, `VERIFY_README.txt`, and zero-dependency standalone `verify.py`) so any CPA, underwriter, or auditor can run `python3 verify.py` completely offline with ZERO Omni-One installation.
+  - Bit-for-bit reproducible `.zip` framing (`2025-01-01 00:00:00` normalized timestamps, sorted member order) plus pure in-memory ZIP-slip, symlink-escape, duplicate-entry, and decompression-cap hardening (`ADR-0005`).
+  - Wired end-to-end via CLI (`omni-one audit-packet --demo --out ./audit_packet --zip ./audit_packet.zip`, `--verify`), REST API (`POST /api/v1/seller/audit-packet` returning JSON manifest or binary `application/zip`), Python SDK (`OmniOneClient.audit_packet()` / `.verify_audit_packet()`), MCP (`audit_packet` tool + `omni://shop/audit-manifest` resource), and 1-click download in `web/close/`.
+- **Deterministic Multi-Currency FX Normalization** `src/omni_one/packs/fx_normalize.py`:
+  - Supports **12 global e-commerce currencies** (`USD`, `EUR`, `GBP`, `CAD`, `AUD`, `JPY` [0 decimals], `CNY`, `CHF`, `MXN`, `SEK`, `NZD`, `SGD`) with exact `decimal.Decimal` (`ROUND_HALF_UP`) cross-rates and offline JSON/CSV rate overrides (`--rates-file`).
+  - Handles both uniform reporting conversions (`--base EUR`) and mixed cross-border P&L components (`--components gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY`), guaranteeing exact minor-unit P&L identity (`true_profit == gmv - fees - shipping - cogs`), explicit `[fx:FROM->TO@RATE]` citations, and a 5-point FX sensitivity matrix (`-5.0%` to `+5.0%`).
+  - Wired via CLI (`omni-one fx`), REST API (`POST /api/v1/seller/fx`), Python SDK (`OmniOneClient.fx_normalize()`), and MCP (`fx_normalize` tool).
+- **Modular `src/omni_one/mcp/` Architecture (MCP v2.3)**:
+  - Decomposed monolithic 1,796-LOC `mcp_server.py` into 6 cohesive modules (`common.py`, `tools.py`, `resources.py`, `prompts.py`, `protocol.py`, `__init__.py`) behind a 100% backward-compatible `src/omni_one/mcp_server.py` facade.
+  - Expanded surface to **28 tools** (adding `audit_packet` and `fx_normalize`), **8 resource URIs** (6 concrete resources — adding `omni://shop/audit-manifest` — plus 2 URI templates), and **4 grounded prompts**.
+- **Algebraic Property Proofs, CI Docs Link Gate & Close PWA Exports**:
+  - Added `tests/unit/test_property_invariants.py` running **760+ algebraic property proofs** covering RFC-6962 tamper sensitivity, RFC-8785 JCS idempotence, double-entry ledger balance, and profit-bridge antisymmetry.
+  - Added `scripts/check_docs_links.py` & `make check-docs` verifying **113+ internal Markdown links** across README, ADRs, Wiki, and reference docs in CI.
+  - Upgraded `web/close/` PWA with 1-click QuickBooks CSV, Xero CSV, Beancount, and Self-Verifying Audit Packet `.zip` downloads (with byte-exact pure-JS offline fallback).
+  - Upgraded Flagship Showcase (`web/index.html`, `web/assets/docs-data.js`, `web/assets/showcase.js`) to v2.3 with **11 living documentation chapters** (`Doc 11 · Audit Packets & Multi-Currency FX`), **8 CLI Workbench tabs** (adding `07 · audit-packet` & `08 · fx`), and 28-tool MCP v2.3 catalog.
+
+### Fixed
+- **Zero-Warning Multilingual Rendering** `src/omni_one/core/vision.py`: isolated CJK/emoji glyphs cleanly during Matplotlib chart rendering, eliminating all `UserWarning`s across multilingual eval shops.
+
 ## [2.2.0] — Double-Entry Accounting Ledger, Cryptographic Close Diff, Reproducible Benchmarks & ADRs
 
 ### Added

@@ -26,6 +26,7 @@ import contextlib
 import hashlib
 import io
 import re
+import warnings
 from datetime import datetime
 from typing import Any
 
@@ -374,9 +375,15 @@ def data_to_chart_base64(data: dict[str, Any], title: str = "Extracted Data") ->
         # Add values on top
         for bar, val in zip(bars, values, strict=False):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{val:g}", ha="center", va="bottom", fontsize=7)
-        fig.tight_layout()
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=140, bbox_inches="tight")
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message=r"Glyph .* missing from (current )?font",
+                category=UserWarning,
+            )
+            fig.tight_layout()
+            fig.savefig(buf, format="png", dpi=140, bbox_inches="tight")
         plt.close(fig)
         buf.seek(0)
         b64 = base64.b64encode(buf.read()).decode()

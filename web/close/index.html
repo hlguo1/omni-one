@@ -1252,6 +1252,32 @@
     .vault-bar-tax { background: #d97706; transition: width 0.2s; }
     .vault-bar-restock { background: #4f46e5; transition: width 0.2s; }
     .vault-bar-safe { background: #059669; transition: width 0.2s; }
+    /* ======================================================= */
+    /* 17. v2.3 CPA Accounting Ledger & Audit Packet Exports   */
+    /* ======================================================= */
+    .cpa-export-box {
+      margin-top: 0.75rem;
+      border-left: 4px solid var(--brand);
+    }
+    .cpa-export-status {
+      margin-top: 0.35rem;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .cpa-preview {
+      margin: 0.6rem 0 0 0;
+      padding: 0.65rem 0.75rem;
+      max-height: 15rem;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      line-height: 1.45;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      white-space: pre;
+    }
     /* End inline CSS (dependency-free, no @import, no CDN).    */
   </style>
 </head>
@@ -1772,6 +1798,7 @@
         <span id="topPlayBadge" class="tiny muted">Top lever: run close</span>
         <button id="btnVerifyTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem;margin-left:auto">🔐 Verify Proof</button>
         <button id="btnDownloadProofTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem">⬇ proof.json</button>
+        <button id="btnAuditPacketTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem" title="Download self-verifying CPA Audit Packet (.zip)">⬇ Audit Packet (.zip)</button>
       </div>
       <p
         id="loadStatus"
@@ -3058,7 +3085,25 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
         <button id="btnCopyProofDigest" class="btn" type="button">⧉ Copy Digest</button>
         <button id="btnLoadHistory" class="btn" type="button">↻ Refresh Chain History</button>
       </div>
-      <div id="proofMetaGrid" class="ingest-box">
+      <div id="cpaExportBox" class="ingest-box cpa-export-box">
+        <h3>🧾 CPA &amp; Accounting Exports (v2.3)</h3>
+        <p class="tiny muted" style="margin:0 0 0.55rem 0">
+          1-click penny-exact double-entry general ledger exports (<code>Debits = Credits</code>, integer-cent math,
+          works 100% offline) &amp; self-verifying CPA Audit Packet (<code>.zip</code>) anchored to VCP v1 Merkle roots.
+          <span class="cite">[packs/accounting_ledger.py]</span>
+        </p>
+        <div class="toolbar no-print" style="margin-bottom:0.45rem">
+          <button id="btnExportQBO" class="btn no-print" type="button" title="Download QuickBooks Online balanced Journal Entry CSV (POST /api/v1/seller/ledger)">⬇ QuickBooks CSV</button>
+          <button id="btnExportXero" class="btn no-print" type="button" title="Download Xero Manual Journal CSV (POST /api/v1/seller/ledger)">⬇ Xero CSV</button>
+          <button id="btnExportBeancount" class="btn no-print" type="button" title="Download plain-text Beancount ledger with VCP anchor metadata (POST /api/v1/seller/ledger)">⬇ Beancount (.beancount)</button>
+          <button id="btnDownloadAuditPacket" class="btn btn-primary no-print" type="button" title="Download self-verifying CPA Audit Packet .zip bundle (POST /api/v1/seller/audit-packet)">⬇ Audit Packet (.zip)</button>
+        </div>
+        <div id="cpaExportStatus" class="tiny muted cpa-export-status" role="status" aria-live="polite">
+          Run a close to export penny-exact balanced double-entry journals (<code>Debits = Credits</code>) or a self-verifying CPA Audit Packet (<code>.zip</code>).
+        </div>
+        <pre id="cpaExportPreview" class="cpa-preview hidden" aria-label="Accounting ledger export preview"></pre>
+      </div>
+      <div id="proofMetaGrid" class="ingest-box" style="margin-top:0.75rem">
         <h3>Cryptographic Receipt</h3>
         <div class="table-wrap">
           <table aria-label="VCP Proof Metadata">
@@ -3100,6 +3145,8 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
             <code>POST /api/v1/seller/close/upload</code> (zero-retention multi-file drop) ·
             <code>POST /api/v1/seller/verify</code> (VCP v1 Merkle audit) ·
             <code>POST /api/v1/seller/simulate</code> (What-If + budget knapsack) ·
+            <code>POST /api/v1/seller/ledger</code> (QuickBooks/Xero/Beancount double-entry) ·
+            <code>POST /api/v1/seller/audit-packet</code> (CPA .zip audit packet) ·
             <code>GET /api/v1/seller/history</code> ·
             <code>GET /api/v1/seller/close.csv</code>.
             <span class="mono">[index.html:api-contract]</span>

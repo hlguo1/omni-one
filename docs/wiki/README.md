@@ -1,7 +1,7 @@
-# Omni-One v2.1 Wiki — Dual-Audience Visual Guide
+# Omni-One v2.3 Wiki — Dual-Audience Visual Guide
 
 > **Sellers don't live in dashboards. They close the day.**
-> Omni-One turns messy exports from 10 sales channels into exact **True Profit**, your **Safe-to-Spend Tax & Restock Vault**, urgent reorders, copy-paste customer replies, and a **cryptographic SHA-256 proof receipt** — in under 5 minutes, **$0 default**, **100% offline**, and **zero LLM arithmetic**.
+> Omni-One v2.3 turns messy exports from 10 sales channels into exact **True Profit**, **12-currency FX Normalization**, your **Safe-to-Spend Tax & Restock Vault**, balanced **Double-Entry General Ledgers** (QuickBooks/Xero/Beancount), cryptographic **Close Diffs**, urgent reorders, copy-paste customer replies, and a **13-file Self-Verifying Audit Packet** (with zero-dependency standalone `verify.py`) — in under 5 minutes, **$0 default**, **100% offline**, and **zero LLM arithmetic**.
 
 ![Omni-One 5-Minute Morning Close Flow](../assets/diagrams/01-morning-close-flow.svg)
 
@@ -13,32 +13,34 @@ Pick the track that fits what you need right now. Every page is short, visual, a
 
 ### Track A — Shop Owner (No Code · 5-Min Morning Ritual)
 
-> *Best for 1–5 person Shopify, Etsy, Amazon, TikTok, Square, or Instagram shops.*
+> *Best for 1–5 person Shopify, Etsy, Amazon, TikTok, Square, or cross-border shops.*
 
-- **Goal:** Know your real profit, how much cash is safe to draw today, who to reply to in the next 2 hours, and what to reorder before stockout.
+- **Goal:** Know your real profit (in any of 12 global currencies), how much cash is safe to draw today, who to reply to in the next 2 hours, and what to reorder before stockout — with 1-click QuickBooks/Xero/Beancount and Audit Packet `.zip` downloads in `web/close/`.
 - **Start here:**
   1. [01 — Shop Owner 60-Second Start](./01-owner-60-second-start.md) (`omni-one onboard`, drag-and-drop PWA, 2-click export cheat-sheet)
-  2. [02 — Your Money, True Profit & Safe-to-Spend Tax Vault](./02-money-and-tax-vault.md) (waterfall walk, SKU quadrants, What-If simulator)
-  3. [04 — Daily Habits: Auto-Watch, Done-List & 30-Day Streaks](./04-daily-habits-watch-and-done.md) (`watch`, `done`, supplier cost-drift alerts, 3 real routines)
+  2. [02 — Your Money, True Profit & Safe-to-Spend Tax Vault](./02-money-and-tax-vault.md) (waterfall walk, SKU quadrants, What-If simulator, Multi-Currency FX via `omni-one fx`)
+  3. [04 — Daily Habits: Auto-Watch, Done-List & 30-Day Streaks](./04-daily-habits-watch-and-done.md) (`watch`, `done`, `omni-one diff`, supplier cost-drift alerts, 3 real routines)
 
 ### Track B — Accountant, Lender & Auditor (60-Sec Offline Audit)
 
 > *Best for CPAs, bookkeepers, commercial landlords, SBA/working-capital lenders, and wholesale suppliers.*
 
-- **Goal:** Independently verify a shop's profit and `[file:line]` citations **100% offline** in a browser — with zero cloud accounts and zero exposure of customer PII or factory costs.
+- **Goal:** Independently verify a shop's profit, balanced double-entry journal (`qbo`/`xero`/`beancount`), day-over-day Profit Variance Bridge (`omni-one diff`), and `[file:line]` citations **100% offline** — either by running `python3 verify.py` inside a 13-file Self-Verifying Audit Packet `.zip` with ZERO Omni-One installation, or in any browser with zero cloud accounts and zero exposure of customer PII.
 - **Start here:**
   1. [03 — Proof Certificates, Selective Disclosure & CPA Verification](./03-proof-certificates-and-cpa.md) (VCP v1 Merkle proofs, `$1 Tamper Test`, 60-second offline browser audit)
-  2. [02 — Your Money, True Profit & Safe-to-Spend Tax Vault](./02-money-and-tax-vault.md) (reconciled P&L identity & fee benchmarks)
+  2. [ADR-0005 — Self-Verifying Audit Packets & Zero-Dependency `verify.py`](../adr/0005-self-verifying-audit-packets.md) (13-file packet, reproducible `.zip`, 5-layer tamper verification, ZIP-slip hardening)
+  3. [02 — Your Money, True Profit & Safe-to-Spend Tax Vault](./02-money-and-tax-vault.md) (reconciled P&L identity, Double-Entry GL `omni-one ledger`, fee benchmarks)
 
-### Track C — Developer & AI Agent Builder (CLI / MCP / API / Sidecars)
+### Track C — Developer & AI Agent Builder (CLI / MCP v2.3 / API / Sidecars)
 
 > *Best for engineers, indie hackers, and Claude / Cursor / Windsurf users connecting AI copilots to deterministic accounting.*
 
-- **Goal:** Wire Claude/Cursor/Windsurf in 10 seconds with zero-hallucination math, extend pure sidecars without breaking VCP digests, or call the Python SDK / FastAPI routes.
+- **Goal:** Wire Claude/Cursor/Windsurf in 10 seconds with zero-hallucination math (`src/omni_one/mcp/`: **28 tools, 6 concrete resources + 2 templates, 4 grounded prompts**), extend pure sidecars (`audit_packet.py`, `fx_normalize.py`, `accounting_ledger.py`, `close_diff.py`) without breaking VCP digests, or call the typed Python SDK / FastAPI routes.
 - **Start here:**
-  1. [05 — MCP AI Copilot Guide (Claude, Cursor & Windsurf)](./05-mcp-ai-copilot-guide.md) (`omni-one mcp install`, 24 tools, 4 resources + 2 templates, 4 grounded prompts)
-  2. [06 — Systems Architecture, Pure Sidecars & VCP Internals](./06-architecture-and-sidecars.md) (4-layer pipeline, sidecar isolation invariant, DuckDB + atomic JSON, extension recipes)
-  3. [07 — Complete CLI, HTTP API & Python SDK Reference](./07-cli-api-sdk-reference.md) (copy-paste v2.1 command & route cheat-sheet + 30-second quick fixes)
+  1. [05 — MCP AI Copilot Guide (Claude, Cursor & Windsurf)](./05-mcp-ai-copilot-guide.md) (`omni-one mcp install`, 28 tools, 6 resources + 2 templates, 4 grounded prompts)
+  2. [06 — Systems Architecture, Pure Sidecars & VCP Internals](./06-architecture-and-sidecars.md) (4-layer pipeline, sidecar isolation invariant, modular `src/omni_one/mcp/`, DuckDB + atomic JSON)
+  3. [07 — Complete CLI, HTTP API & Python SDK Reference](./07-cli-api-sdk-reference.md) + [CLI Reference](../CLI.md) + [HTTP API Reference](../API.md)
+  4. [Verified Benchmarks](../BENCHMARKS.md) & [Architecture Decision Records (`ADR-0001`..`ADR-0005`)](../adr/README.md)
 
 ---
 
@@ -50,7 +52,7 @@ Pick the track that fits what you need right now. Every page is short, visual, a
 | **02** | [Money, True Profit & Tax Vault](./02-money-and-tax-vault.md) | Shop Owners & CPAs | Safe-to-Spend Waterfall SVG + SKU 2×2 Matrix | 4 min |
 | **03** | [Proof Certificates & CPA Audit](./03-proof-certificates-and-cpa.md) | CPAs, Lenders & Owners | VCP Merkle Selective Disclosure SVG + Verification Sequence | 4 min |
 | **04** | [Daily Habits: Watch, Done & Streaks](./04-daily-habits-watch-and-done.md) | Shop Owners & Ops | Day 1 → Day 30 Loop Mermaid + 3 Persona Routines | 4 min |
-| **05** | [MCP AI Copilot Guide](./05-mcp-ai-copilot-guide.md) | Developers & AI Users | MCP v2.1 Architecture SVG + Tool Call Sequence | 5 min |
+| **05** | [MCP AI Copilot Guide](./05-mcp-ai-copilot-guide.md) | Developers & AI Users | MCP Architecture SVG + Tool Call Sequence (v2.3: 28 tools · 8 URIs · 4 prompts) | 5 min |
 | **06** | [Architecture & Pure Sidecars](./06-architecture-and-sidecars.md) | Developers & Contributors | 4-Layer Pipeline Flowchart + LocalStore ER Diagram | 6 min |
 | **07** | [CLI, HTTP API & SDK Reference](./07-cli-api-sdk-reference.md) | Everyone (Cheat Sheet) | Command Matrix + 30-Second Quick Fixes | 3 min |
 
@@ -62,9 +64,9 @@ Every web app works **without external CDNs, Google Fonts, or cloud logins** —
 
 | App | File Path | What It Does |
 |---|---|---|
-| **Start Portal** | [`web/index.html`](../../web/index.html) | 3-door launcher + Golden Demo walk + copy-paste CLI 1-liners |
+| **Flagship Showcase & 11-Chapter Docs** | [`web/index.html`](../../web/index.html) | Live Close Workbench, FIPS 180-4 Merkle tamper lab, Safe-to-Spend studio, 8 CLI Workbench tabs (`audit-packet`, `fx`, `ledger`, `diff`) & 11-chapter living docs |
 | **Visual 3-Min Guide** | [`web/guide/index.html`](../../web/guide/index.html) | Offline (`file://`) interactive guide + Safe-to-Spend calculator |
-| **Daily Close PWA** | [`web/close/index.html`](../../web/close/index.html) | Zero-retention drag-and-drop close, Simple/CFO view toggle, Tax Vault, What-If & Selective Disclosure |
+| **Daily Close PWA** | [`web/close/index.html`](../../web/close/index.html) | Zero-retention drag-and-drop close, Simple/CFO toggle, Tax Vault, What-If, Selective Disclosure & 1-click QuickBooks/Xero/Beancount/Audit Packet `.zip` downloads |
 | **Accountant Verifier PWA** | [`web/accountant/index.html`](../../web/accountant/index.html) | 100% offline SHA-256 verifier (Web Crypto + Pure-JS FIPS 180-4 fallback) for `proof.json` & `disclosure_proof.json` |
 
 ---
@@ -72,6 +74,6 @@ Every web app works **without external CDNs, Google Fonts, or cloud logins** —
 ## Core Design Principles
 
 1. **$0 Default, Offline-First:** Runs locally on a laptop with WiFi turned off — no SaaS seat fee, no required LLM API key.
-2. **Zero LLM Arithmetic:** LLMs never add dollars, compute margins, or invent counts. Every number comes from deterministic Python math and carries a `[file:line]` citation.
-3. **Verifiable by Math, Not Trust:** Every close emits an RFC-6962 SHA-256 Merkle receipt (`proof.json`) and supports privacy-preserving selective disclosure (`disclosure_proof.json`).
-4. **Pure-Sidecar Isolation:** Adoption features (Safe-to-Spend Tax Vault, Morning Brief HTML, Done-List, Watch Mode, Proof Cards) read close outputs without mutating golden KPIs or `close_accounting_payload`.
+2. **Zero LLM Arithmetic:** LLMs never add dollars, compute margins, convert currencies, or invent counts. Every number comes from deterministic Python `Decimal` math and carries a `[file:line]` or `[fx:FROM->TO@RATE]` citation.
+3. **Verifiable by Math, Not Trust:** Every close emits an RFC-6962 SHA-256 Merkle receipt (`proof.json`), supports privacy-preserving selective disclosure (`disclosure_proof.json`), and packages into a reproducible 13-file Audit Packet `.zip` with an embedded zero-dependency `verify.py`.
+4. **Pure-Sidecar Isolation:** Adoption features (Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry Ledger, Close Diff, Safe-to-Spend Tax Vault, Morning Brief HTML, Done-List, Watch Mode, Proof Cards) read close outputs without mutating golden KPIs or `close_accounting_payload`.

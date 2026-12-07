@@ -174,8 +174,8 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "26 tools" in p_insp.stdout
-    assert "5 concrete resources" in p_insp.stdout
+    assert "28 tools" in p_insp.stdout
+    assert "6 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -280,4 +280,113 @@ def test_cli_diff_demo_and_files(tmp_path: Path):
     pair_obj = json.loads(p_pair.stdout)
     assert pair_obj["vcp_chain"]["chain_status"] == "CHAIN_INTACT"
     assert pair_obj["profit_bridge"]["true_profit_delta_usd"] == diff_obj["profit_bridge"]["true_profit_delta_usd"]
+
+
+def test_cli_audit_packet_build_verify_and_isolated_script(tmp_path: Path):
+    """omni-one audit-packet builds folder+zip, verifies zip/folder, passes isolated verify.py, and rejects tamper."""
+    env = _cli_env(tmp_path)
+    pkt_dir = tmp_path / "cli_audit"
+    pkt_zip = tmp_path / "cli_audit.zip"
+
+    # 1) Build both folder + deterministic zip with JSON output
+    p_build = _run_cli(
+        [
+            "audit-packet",
+            "--demo",
+            "--shop",
+            "Audit CLI Shop",
+            "--out",
+            str(pkt_dir),
+            "--zip",
+            str(pkt_zip),
+            "--json",
+        ],
+        env,
+    )
+    assert p_build.returncode == 0, p_build.stderr + p_build.stdout
+    meta = json.loads(p_build.stdout)
+    assert meta["shop"] == "Audit CLI Shop"
+    assert meta["packet_merkle_root"]
+    assert meta["ledger_summary"]["balanced"] is True
+    assert pkt_dir.is_dir() and (pkt_dir / "verify.py").is_file()
+    assert pkt_zip.is_file()
+
+    # 2) Verify .zip via CLI
+    p_ver_zip = _run_cli(["audit-packet", "--verify", str(pkt_zip)], env)
+    assert p_ver_zip.returncode == 0, p_ver_zip.stderr + p_ver_zip.stdout
+    assert "VERIFIED" in p_ver_zip.stdout
+
+    # 3) Verify extracted folder via standalone isolated Python (-I, zero omni_one imports)
+    p_iso = subprocess.run(
+        [sys.executable, "-I", str(pkt_dir / "verify.py"), "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert p_iso.returncode == 0, p_iso.stderr + p_iso.stdout
+    iso_report = json.loads(p_iso.stdout)
+    assert iso_report["verified"] is True
+    assert iso_report["packet_merkle_root"] == meta["packet_merkle_root"]
+
+    # 4) Tamper one byte in close.csv -> both CLI verify and standalone verify.py fail with exit 1
+    csv_path = pkt_dir / "close.csv"
+    csv_path.write_text(csv_path.read_text(encoding="utf-8") + "\ntampered,1\n", encoding="utf-8")
+    p_bad = _run_cli(["audit-packet", "--verify", str(pkt_dir), "--json"], env)
+    assert p_bad.returncode == 1
+    bad_report = json.loads(p_bad.stdout)
+    assert bad_report["verified"] is False
+    assert "close.csv" in bad_report["tampered_files"]
+
+
+def test_cli_fx_uniform_components_markdown_json_and_errors(tmp_path: Path):
+    """omni-one fx supports uniform EUR, --components, --markdown, --json, --rates-file, and exits 1 on bad currency."""
+    env = _cli_env(tmp_path)
+
+    # 1) Uniform EUR terminal report
+    p_eur = _run_cli(["fx", "--demo", "--base", "EUR"], env)
+    assert p_eur.returncode == 0, p_eur.stderr + p_eur.stdout
+    assert "NORMALIZED P&L (EUR)" in p_eur.stdout
+    assert "VERIFIED" in p_eur.stdout
+
+    # 2) Cross-border --components + --json
+    p_mix = _run_cli(
+        [
+            "fx",
+            "--demo",
+            "--base",
+            "USD",
+            "--components",
+            "gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY",
+            "--json",
+        ],
+        env,
+    )
+    assert p_mix.returncode == 0, p_mix.stderr + p_mix.stdout
+    mix = json.loads(p_mix.stdout)
+    assert mix["mode"] == "mixed_cross_border"
+    assert mix["identity_verified"] is True
+    assert set(mix["exposure"]["non_base_currencies"]) == {"CNY", "EUR", "GBP"}
+
+    # 3) GFM Markdown output (including zero-decimal JPY)
+    p_md = _run_cli(["fx", "--demo", "--base", "JPY", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Multi-Currency FX Normalization" in p_md.stdout
+    assert "`JPY`" in p_md.stdout
+
+    # 4) Custom offline --rates-file
+    rates_path = tmp_path / "custom_rates.json"
+    rates_path.write_text(json.dumps({"EUR": "1.12", "GBP": "1.30"}), encoding="utf-8")
+    p_rates = _run_cli(
+        ["fx", "--demo", "--base", "EUR", "--rates-file", str(rates_path), "--json"],
+        env,
+    )
+    assert p_rates.returncode == 0, p_rates.stderr + p_rates.stdout
+    r_obj = json.loads(p_rates.stdout)
+    assert r_obj["rates_source"] == "file:custom_rates.json"
+    assert r_obj["identity_verified"] is True
+
+    # 5) Invalid currency -> friendly error & exit 1
+    p_bad = _run_cli(["fx", "--demo", "--base", "INVALID"], env)
+    assert p_bad.returncode == 1
+
 

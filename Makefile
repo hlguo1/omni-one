@@ -1,4 +1,4 @@
-.PHONY: install install-dev demo briefing test test-cov e2e serve docker lint typecheck bench format doctor eval clean auto closes
+.PHONY: install install-dev demo briefing test test-cov e2e serve docker lint typecheck bench check-docs format doctor eval clean auto closes
 
 PY ?= python3
 SRC = PYTHONPATH=src
@@ -64,7 +64,7 @@ docker:
 	curl -sf http://localhost:5003/health | head -c 300; echo
 
 lint:
-	ruff check src tests scripts
+	ruff check src tests scripts benchmarks
 	mypy src/omni_one
 	$(PY) -m compileall -q src/omni_one
 
@@ -74,8 +74,11 @@ typecheck:
 bench:
 	$(SRC) $(PY) benchmarks/bench_suite.py
 
+check-docs:
+	$(PY) scripts/check_docs_links.py
+
 format:
-	ruff check --fix src tests scripts || true
+	ruff check --fix src tests scripts benchmarks || true
 
 doctor:
 	$(SRC) $(PY) -m omni_one.cli doctor

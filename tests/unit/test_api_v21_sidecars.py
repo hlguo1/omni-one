@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 26 MCP tools + 7 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 28 MCP tools + 8 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -40,8 +40,8 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     data = r.json()
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
-    assert data["mcp"]["tools"] == 26
-    assert data["mcp"]["resources"] == 7
+    assert data["mcp"]["tools"] == 28
+    assert data["mcp"]["resources"] == 8
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
 
@@ -331,4 +331,178 @@ def test_sdk_v22_ledger_and_diff_local_and_http_parity(
         d_http = http_sdk.diff_closes(demo=True, format=fmt)
         assert isinstance(d_local, str) and isinstance(d_http, str)
         assert d_local == d_http
+
+
+def test_api_seller_audit_packet_json_zip_pwa_and_errors(api_client: TestClient, tmp_path: Path):
+    """POST /api/v1/seller/audit-packet supports JSON, verifiable ZIP downloads, PWA payloads, and 400 on bad format."""
+    import base64
+    import hashlib
+
+    from omni_one.packs.audit_packet import verify_audit_packet
+
+    # 1) JSON metadata + base64 ZIP
+    r_json = api_client.post(
+        "/api/v1/seller/audit-packet",
+        json={"demo": True, "income_tax_rate_pct": 25.0, "include_zip_b64": True},
+    )
+    assert r_json.status_code == 200, r_json.text
+    meta = r_json.json()
+    assert meta["packet_merkle_root"]
+    assert meta["ledger_summary"]["balanced"] is True
+    assert meta["file_count"] == 12
+    assert meta["zip_bytes_b64"]
+    b64_zip = tmp_path / "from_b64.zip"
+    b64_zip.write_bytes(base64.b64decode(meta["zip_bytes_b64"]))
+    v_b64 = verify_audit_packet(b64_zip)
+    assert v_b64["verified"] is True, v_b64
+
+    # 2) Direct ZIP binary download + cryptographic headers
+    r_zip = api_client.post(
+        "/api/v1/seller/audit-packet",
+        json={"demo": True, "format": "zip", "income_tax_rate_pct": 25.0},
+    )
+    assert r_zip.status_code == 200
+    assert "application/zip" in r_zip.headers["content-type"]
+    assert r_zip.content[:2] == b"PK"
+    assert "attachment; filename=" in r_zip.headers.get("content-disposition", "")
+    assert r_zip.headers.get("x-packet-merkle-root") == meta["packet_merkle_root"]
+    expected_sha = hashlib.sha256(r_zip.content).hexdigest()
+    assert r_zip.headers.get("x-packet-zip-sha256") == expected_sha
+    assert r_zip.headers.get("x-zip-sha256") == expected_sha
+
+    dl_zip = tmp_path / "downloaded.zip"
+    dl_zip.write_bytes(r_zip.content)
+    v_dl = verify_audit_packet(dl_zip)
+    assert v_dl["verified"] is True, v_dl
+    assert v_dl["packet_merkle_root"] == meta["packet_merkle_root"]
+
+    # 3) Exact PWA flow: POST /api/v1/seller/close -> POST /api/v1/seller/audit-packet with summary close.proof
+    r_close = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "PWA Shop"})
+    assert r_close.status_code == 200
+    close_data = r_close.json()
+    r_pwa = api_client.post(
+        "/api/v1/seller/audit-packet",
+        json={
+            "close": close_data,
+            "proof": close_data.get("proof"),
+            "shop": close_data["shop"],
+            "format": "zip",
+            "income_tax_rate_pct": 20.0,
+        },
+    )
+    assert r_pwa.status_code == 200
+    pwa_zip = tmp_path / "pwa_packet.zip"
+    pwa_zip.write_bytes(r_pwa.content)
+    v_pwa = verify_audit_packet(pwa_zip)
+    assert v_pwa["verified"] is True, v_pwa
+
+    # 4) Close supplied without proof builds proof automatically
+    r_noproof = api_client.post(
+        "/api/v1/seller/audit-packet",
+        json={"close": close_data, "format": "json"},
+    )
+    assert r_noproof.status_code == 200, r_noproof.text
+    assert r_noproof.json()["ledger_summary"]["balanced"] is True
+
+    # 5) Invalid format -> 400
+    r_bad = api_client.post("/api/v1/seller/audit-packet", json={"demo": True, "format": "tar"})
+    assert r_bad.status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_fx_uniform_cross_border_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/fx supports uniform EUR, mixed cross-border components, custom rates, and 400 errors."""
+    # 1) Uniform USD -> EUR conversion
+    r_eur = api_client.post("/api/v1/seller/fx", json={"demo": True, "base_currency": "EUR"})
+    assert r_eur.status_code == 200, r_eur.text
+    eur = r_eur.json()
+    assert eur["base_currency"] == "EUR"
+    assert eur["mode"] == "uniform"
+    assert eur["identity_verified"] is True
+    assert eur["identity_residual_minor"] == 0
+    assert eur["normalized_kpis"]["gmv"] > 0
+
+    # 2) Cross-border mixed currencies
+    r_mix = api_client.post(
+        "/api/v1/seller/fx",
+        json={
+            "demo": True,
+            "base_currency": "USD",
+            "component_currencies": {
+                "gmv": "EUR",
+                "fees": "EUR",
+                "shipping": "GBP",
+                "cogs": "CNY",
+            },
+        },
+    )
+    assert r_mix.status_code == 200, r_mix.text
+    mix = r_mix.json()
+    assert mix["mode"] == "mixed_cross_border"
+    assert mix["identity_verified"] is True
+    assert mix["exposure"]["has_fx_exposure"] is True
+    assert set(mix["exposure"]["non_base_currencies"]) == {"CNY", "EUR", "GBP"}
+    assert len(mix["sensitivity_matrix"]) == 5
+
+    # 3) Custom rates override
+    r_custom = api_client.post(
+        "/api/v1/seller/fx",
+        json={"demo": True, "base_currency": "EUR", "rates": {"EUR": "1.10"}},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    assert r_custom.json()["identity_verified"] is True
+
+    # 4) Invalid currency & invalid rate -> HTTP 400
+    assert api_client.post("/api/v1/seller/fx", json={"demo": True, "base_currency": "NOPE"}).status_code == 400
+    assert (
+        api_client.post("/api/v1/seller/fx", json={"demo": True, "base_currency": "EUR", "rates": {"EUR": -1}}).status_code
+        == 400
+    )
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v23_audit_packet_and_fx_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    """OmniOneClient audit_packet, verify_audit_packet, and fx_normalize achieve full local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Audit packet parity (JSON + base64 zip)
+    pkt_local = local_sdk.audit_packet(demo=True, income_tax_rate_pct=25.0, include_zip_b64=True)
+    pkt_http = http_sdk.audit_packet(demo=True, income_tax_rate_pct=25.0, include_zip_b64=True)
+    assert pkt_local["packet_merkle_root"] == pkt_http["packet_merkle_root"]
+    assert pkt_local["zip_sha256"] == pkt_http["zip_sha256"]
+    assert pkt_local["zip_bytes_b64"] == pkt_http["zip_bytes_b64"]
+    assert pkt_local["ledger_summary"] == pkt_http["ledger_summary"]
+    assert pkt_local["ledger_summary"]["balanced"] is True
+
+    # Local write + verify_audit_packet helper
+    out_dir = tmp_path / "sdk_pkt"
+    out_zip = tmp_path / "sdk_pkt.zip"
+    pkt_written = local_sdk.audit_packet(demo=True, out_dir=out_dir, write_zip=True, zip_path=out_zip)
+    assert out_dir.is_dir() and out_zip.is_file()
+    assert pkt_written["zip_sha256"] == pkt_local["zip_sha256"]
+    assert local_sdk.verify_audit_packet(out_dir)["verified"] is True
+    assert local_sdk.verify_audit_packet(out_zip)["verified"] is True
+
+    # FX normalization parity (uniform + mixed cross-border)
+    fx_local = local_sdk.fx_normalize(demo=True, base_currency="EUR")
+    fx_http = http_sdk.fx_normalize(demo=True, base_currency="EUR")
+    assert fx_local["identity_verified"] is True
+    assert fx_local == fx_http
+
+    comp = {"gmv": "EUR", "fees": "EUR", "shipping": "GBP", "cogs": "CNY"}
+    fx_mix_local = local_sdk.fx_normalize(demo=True, base_currency="USD", component_currencies=comp)
+    fx_mix_http = http_sdk.fx_normalize(demo=True, base_currency="USD", component_currencies=comp)
+    assert fx_mix_local["mode"] == "mixed_cross_border"
+    assert fx_mix_local == fx_mix_http
+
 

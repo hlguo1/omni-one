@@ -213,6 +213,8 @@ var API_VERIFY = "/api/v1/seller/verify";
 var API_PROVE = "/api/v1/seller/prove";
 var API_SIMULATE = "/api/v1/seller/simulate";
 var API_HISTORY = "/api/v1/seller/history";
+var API_LEDGER = "/api/v1/seller/ledger";
+var API_AUDIT_PACKET = "/api/v1/seller/audit-packet";
 
 /** Tab ids in order (keyboard 1..9). cite: [app.js:tabs] */
 var TAB_ORDER = ["today", "reorder", "replies", "leaks", "listings", "files", "sku", "simulate", "proof"];
@@ -3022,10 +3024,12 @@ function runWhatIfSimulation() {
 function renderProofPanel(close) {
   var body = byId("proofMetaBody");
   if (!body) {
+    renderCpaExportReady(close);
     return;
   }
   if (!close || !close.proof) {
     body.innerHTML = '<tr><td class="muted">Run a close to generate a VCP v1 proof receipt.</td></tr>';
+    renderCpaExportReady(close);
     return;
   }
   var p = close.proof || {};
@@ -3042,6 +3046,7 @@ function renderProofPanel(close) {
   body.innerHTML = rows.map(function (r) {
     return "<tr><th style=\"width:170px\">" + esc(r[0]) + '</th><td class="mono" style="word-break:break-all">' + esc(r[1]) + "</td></tr>";
   }).join("");
+  renderCpaExportReady(close);
 }
 
 /**
@@ -3516,8 +3521,957 @@ function exportSelectiveDisclosureCert() {
   });
 }
 
+/* --------------------------------------------------------------------- */
+/* 15c. v2.3 Accounting Ledger Exports & Self-Verifying Audit Packet     */
+/*   - API-first POST /api/v1/seller/ledger (qbo | xero | beancount)     */
+/*   - 100% offline penny-exact integer-cent double-entry fallback       */
+/*   - API-first POST /api/v1/seller/audit-packet (binary zip & base64)  */
+/*   - Offline fallback to proof.json with clear toast & status note     */
+/* cite: [app.js:v23-cpa-exports]                                        */
+/* --------------------------------------------------------------------- */
+
+var _LEDGER_COA = {
+  "1010": { code: "1010", name: "Assets:MarketplaceClearing", account_type: "Asset", normal_balance: "debit" },
+  "1020": { code: "1020", name: "Assets:TaxReserveVault", account_type: "Asset", normal_balance: "debit" },
+  "1200": { code: "1200", name: "Assets:Inventory", account_type: "Asset", normal_balance: "debit" },
+  "2100": { code: "2100", name: "Liabilities:SalesTaxPayable", account_type: "Liability", normal_balance: "credit" },
+  "2200": { code: "2200", name: "Liabilities:EstimatedIncomeTax", account_type: "Liability", normal_balance: "credit" },
+  "4000": { code: "4000", name: "Income:GrossMerchandiseSales", account_type: "Income", normal_balance: "credit" },
+  "5000": { code: "5000", name: "Expenses:CostOfGoodsSold", account_type: "Expense", normal_balance: "debit" },
+  "5100": { code: "5100", name: "Expenses:PlatformAndPaymentFees", account_type: "Expense", normal_balance: "debit" },
+  "5200": { code: "5200", name: "Expenses:OutboundShipping", account_type: "Expense", normal_balance: "debit" },
+};
+
 /**
- * Wire v2/v2.1 buttons, sliders, tax vault, view mode, and proof actions.
+ * Convert any numeric value to exact integer cents using ROUND_HALF_UP.
+ * Avoids IEEE-754 float drift on `.xx5` values.
+ * @param {unknown} val Numeric or string dollar amount.
+ * @returns {number} Integer cents.
+ * cite: [app.js:v23-cpa-exports]
+ */
+function _ledgerToCents(val) {
+  if (val === null || val === undefined || typeof val === "boolean") {
+    return 0;
+  }
+  var raw;
+  if (typeof val === "number") {
+    if (!isFinite(val)) {
+      return 0;
+    }
+    raw = (Math.abs(val) >= 1e21 || (val !== 0 && Math.abs(val) < 1e-6))
+      ? val.toFixed(6)
+      : String(val);
+  } else {
+    raw = String(val).trim().replace(/,/g, "");
+  }
+  if (!raw) {
+    return 0;
+  }
+  if (/[eE]/.test(raw)) {
+    var num = Number(raw);
+    if (!isFinite(num)) {
+      return 0;
+    }
+    raw = num.toFixed(6);
+  }
+  var m = raw.match(/^([+-]?)(\d*)(?:\.(\d*))?$/);
+  if (!m || (!m[2] && !m[3])) {
+    return 0;
+  }
+  var neg = m[1] === "-";
+  var intPart = m[2] || "0";
+  var fracPart = m[3] || "";
+  var padded = (fracPart + "000").slice(0, 3);
+  var whole = parseInt(intPart, 10) || 0;
+  var cents2 = parseInt(padded.slice(0, 2), 10) || 0;
+  var roundDigit = parseInt(padded.charAt(2), 10) || 0;
+  var total = whole * 100 + cents2 + (roundDigit >= 5 ? 1 : 0);
+  return neg && total !== 0 ? -total : total;
+}
+
+/**
+ * Format integer cents to fixed 2-decimal string using pure integer arithmetic.
+ * @param {number} cents Integer cents.
+ * @returns {string}
+ * cite: [app.js:v23-cpa-exports]
+ */
+function _ledgerCentsToStr(cents) {
+  var n = Math.round(Number(cents) || 0);
+  var neg = n < 0;
+  var abs = Math.abs(n);
+  var dollars = Math.floor(abs / 100);
+  var rem = abs % 100;
+  return (neg ? "-" : "") + String(dollars) + "." + (rem < 10 ? "0" : "") + String(rem);
+}
+
+function _ledgerSlug(text) {
+  var s = String(text || "shop").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s || "shop";
+}
+
+function _ledgerCleanLine(text) {
+  return String(text || "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function _ledgerEscapeBeancount(text) {
+  return _ledgerCleanLine(text).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function _ledgerCsvEscape(val) {
+  var s = String(val == null ? "" : val);
+  if (/[",\r\n]/.test(s)) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
+}
+
+function _ledgerNormalizeDate(rawDate) {
+  var s = String(rawDate || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    return s;
+  }
+  if (s.length >= 10 && /^\d{4}-\d{2}-\d{2}$/.test(s.slice(0, 10))) {
+    return s.slice(0, 10);
+  }
+  var d = new Date();
+  var yyyy = d.getFullYear();
+  var mm = String(d.getMonth() + 1);
+  var dd = String(d.getDate());
+  return yyyy + "-" + (mm.length < 2 ? "0" + mm : mm) + "-" + (dd.length < 2 ? "0" + dd : dd);
+}
+
+function _ledgerPadRight(s, width) {
+  var out = String(s || "");
+  while (out.length < width) { out += " "; }
+  return out;
+}
+
+function _ledgerPadLeft(s, width) {
+  var out = String(s || "");
+  while (out.length < width) { out = " " + out; }
+  return out;
+}
+
+function _ledgerUtf8Bytes(str) {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(str);
+  }
+  var s = unescape(encodeURIComponent(String(str || "")));
+  var out = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) {
+    out[i] = s.charCodeAt(i) & 0xff;
+  }
+  return out;
+}
+
+function _ledgerComputeDigest(close) {
+  var p = (close && close.proof) || {};
+  if (p.close_digest && String(p.close_digest).trim()) {
+    return String(p.close_digest).trim();
+  }
+  try {
+    return _closePureSha256Hex(_ledgerUtf8Bytes(_closeCanonicalJSON(close || {})));
+  } catch (e) {
+    return "00000000";
+  }
+}
+
+function _ledgerMakeEntry(code, debitCents, creditCents, memo, citation, group) {
+  var acct = _LEDGER_COA[code];
+  return {
+    account_code: acct.code,
+    account_name: acct.name,
+    account_type: acct.account_type,
+    debit_usd: debitCents / 100,
+    credit_usd: creditCents / 100,
+    debit_cents: debitCents,
+    credit_cents: creditCents,
+    memo: _ledgerCleanLine(memo),
+    citation: _ledgerCleanLine(citation),
+    entry_group: group,
+  };
+}
+
+function _ledgerAppendSigned(entries, code, signedDebitCents, debitMemo, creditMemo, citation, group) {
+  if (!signedDebitCents) {
+    return;
+  }
+  if (signedDebitCents > 0) {
+    entries.push(_ledgerMakeEntry(code, signedDebitCents, 0, debitMemo, citation, group));
+  } else {
+    entries.push(_ledgerMakeEntry(code, 0, -signedDebitCents, creditMemo, citation, group));
+  }
+}
+
+/**
+ * Build a penny-exact, mathematically balanced double-entry journal in pure JS.
+ * Mirrors `src/omni_one/packs/accounting_ledger.py:build_double_entry_journal`.
+ * @param {Object} close Close bundle.
+ * @param {Object} [opts] Optional { includeTaxEntries, incomeTaxPct, salesTaxPct, currency, shop, date }.
+ * @returns {Object} Balanced journal object with `total_debits_cents === total_credits_cents`.
+ * cite: [app.js:v23-cpa-exports]
+ */
+function buildLocalDoubleEntryJournal(close, opts) {
+  var o = opts || {};
+  var c = close || {};
+  var kpis = c.kpis || {};
+  var proof = c.proof || {};
+
+  var resolvedShop = _ledgerCleanLine(o.shop || c.shop || getShop() || "our shop") || "our shop";
+  var resolvedDate = _ledgerNormalizeDate(o.date || c.date || "");
+  var resolvedCurrency = String(o.currency || "USD").trim().toUpperCase().replace(/[^A-Z0-9._-]/g, "") || "USD";
+  var evidenceRoot = String(proof.evidence_root || "").trim();
+  var closeDigest = _ledgerComputeDigest(c);
+  var journalId = "JE-" + resolvedDate.replace(/-/g, "") + "-" + closeDigest.slice(0, 8);
+
+  var gmvCents = _ledgerToCents(kpis.gmv);
+  var feesCents = _ledgerToCents(kpis.fees);
+  var shippingCents = _ledgerToCents(kpis.shipping);
+  var cogsCents = _ledgerToCents(kpis.cogs);
+  var netPayoutCents = gmvCents - feesCents - shippingCents;
+
+  var entries = [];
+
+  // Operating Close (sum of signed debits == 0 identically in integer cents)
+  _ledgerAppendSigned(entries, "1010", netPayoutCents,
+    "Net marketplace clearing payout receivable",
+    "Net marketplace clearing deficit payable",
+    "[close:kpis]", "operating_close");
+  _ledgerAppendSigned(entries, "5100", feesCents,
+    "Marketplace platform and payment processing fees",
+    "Marketplace fee rebate / credit adjustment",
+    "[close:kpis]", "operating_close");
+  _ledgerAppendSigned(entries, "5200", shippingCents,
+    "Outbound order fulfillment and shipping labels",
+    "Outbound shipping carrier refund / credit",
+    "[close:kpis]", "operating_close");
+  _ledgerAppendSigned(entries, "4000", -gmvCents,
+    "Gross merchandise sales reversal / net refunds",
+    "Gross merchandise sales revenue",
+    "[close:kpis]", "operating_close");
+  _ledgerAppendSigned(entries, "5000", cogsCents,
+    "Cost of goods sold for settled orders",
+    "Cost of goods sold reversal / returned units",
+    "[close:kpis]", "operating_close");
+  _ledgerAppendSigned(entries, "1200", -cogsCents,
+    "Inventory restocked from returns adjustment",
+    "Inventory relief for units sold",
+    "[close:kpis]", "operating_close");
+
+  // Optional Tax Reserve Vault transfer (strictly equal debit/credit pairs)
+  var includeTax = o.includeTaxEntries !== false;
+  var taxIncluded = false;
+  if (includeTax) {
+    var taxReserve = c.tax_reserve && typeof c.tax_reserve === "object" ? c.tax_reserve : null;
+    var salesTaxCents = 0;
+    var incomeTaxCents = 0;
+    if (taxReserve) {
+      salesTaxCents = Math.max(0, _ledgerToCents(taxReserve.sales_tax_escrow_usd));
+      incomeTaxCents = Math.max(0, _ledgerToCents(taxReserve.income_tax_reserve_usd));
+    } else {
+      var salesPct = isFinite(Number(o.salesTaxPct)) ? Math.max(0, Math.min(25, Number(o.salesTaxPct))) : 0;
+      var incomePct = isFinite(Number(o.incomeTaxPct)) ? Math.max(0, Math.min(60, Number(o.incomeTaxPct))) : getTaxVaultPct();
+      var profitVal = kpis.true_profit != null && isFinite(Number(kpis.true_profit))
+        ? Number(kpis.true_profit)
+        : (gmvCents - feesCents - shippingCents - cogsCents) / 100;
+      var gmvVal = gmvCents / 100;
+      if (gmvVal > 0 && salesPct > 0) {
+        salesTaxCents = _ledgerToCents(gmvVal * salesPct / 100);
+      }
+      if (profitVal > 0 && incomePct > 0) {
+        incomeTaxCents = _ledgerToCents(profitVal * incomePct / 100);
+      }
+    }
+    if (salesTaxCents > 0) {
+      entries.push(_ledgerMakeEntry("1020", salesTaxCents, 0,
+        "Transfer sales tax escrow to Tax Reserve Vault",
+        "[tax_reserve:sales_tax_escrow]", "tax_reserve"));
+      entries.push(_ledgerMakeEntry("2100", 0, salesTaxCents,
+        "Accrue sales tax payable liability",
+        "[tax_reserve:sales_tax_escrow]", "tax_reserve"));
+      taxIncluded = true;
+    }
+    if (incomeTaxCents > 0) {
+      entries.push(_ledgerMakeEntry("1020", incomeTaxCents, 0,
+        "Transfer estimated income tax reserve to Tax Reserve Vault",
+        "[tax_reserve:income_tax_reserve]", "tax_reserve"));
+      entries.push(_ledgerMakeEntry("2200", 0, incomeTaxCents,
+        "Accrue estimated quarterly income tax liability",
+        "[tax_reserve:income_tax_reserve]", "tax_reserve"));
+      taxIncluded = true;
+    }
+  }
+
+  var totalDebitsCents = 0;
+  var totalCreditsCents = 0;
+  for (var i = 0; i < entries.length; i++) {
+    totalDebitsCents += entries[i].debit_cents;
+    totalCreditsCents += entries[i].credit_cents;
+  }
+
+  return {
+    journal_id: journalId,
+    shop: resolvedShop,
+    date: resolvedDate,
+    currency: resolvedCurrency,
+    balanced: totalDebitsCents === totalCreditsCents,
+    total_debits_usd: totalDebitsCents / 100,
+    total_credits_usd: totalCreditsCents / 100,
+    total_debits_cents: totalDebitsCents,
+    total_credits_cents: totalCreditsCents,
+    entry_count: entries.length,
+    tax_entries_included: taxIncluded,
+    entries: entries,
+    vcp_anchor: {
+      evidence_root: evidenceRoot,
+      close_digest: closeDigest,
+    },
+    deterministic: true,
+    free: true,
+    offline: true,
+  };
+}
+
+function _ledgerEntryCents(entry) {
+  var d = entry && entry.debit_cents != null ? Math.round(Number(entry.debit_cents) || 0) : _ledgerToCents(entry && entry.debit_usd);
+  var cr = entry && entry.credit_cents != null ? Math.round(Number(entry.credit_cents) || 0) : _ledgerToCents(entry && entry.credit_usd);
+  return { debit: d, credit: cr };
+}
+
+function _journalToQboCsv(journal) {
+  var j = journal || {};
+  var rows = [
+    ["JournalNo", "JournalDate", "AccountName", "Debits", "Credits", "Description", "Name"].map(_ledgerCsvEscape).join(","),
+  ];
+  var jNo = String(j.journal_id || "");
+  var jDate = String(j.date || "");
+  var shopName = String(j.shop || "");
+  var entries = Array.isArray(j.entries) ? j.entries : [];
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i] || {};
+    var c = _ledgerEntryCents(e);
+    var desc = (_ledgerCleanLine(e.memo) + " " + _ledgerCleanLine(e.citation)).trim();
+    rows.push([
+      jNo,
+      jDate,
+      String(e.account_name || ""),
+      c.debit > 0 ? _ledgerCentsToStr(c.debit) : "",
+      c.credit > 0 ? _ledgerCentsToStr(c.credit) : "",
+      desc,
+      shopName,
+    ].map(_ledgerCsvEscape).join(","));
+  }
+  return rows.join("\n") + "\n";
+}
+
+function _journalToXeroCsv(journal) {
+  var j = journal || {};
+  var rows = [
+    ["*Narration", "*Date", "Description", "*AccountCode", "*TaxRate", "*Amount"].map(_ledgerCsvEscape).join(","),
+  ];
+  var jId = String(j.journal_id || "");
+  var jDate = String(j.date || "");
+  var shopName = String(j.shop || "");
+  var narration = ("Omni-One Daily Close " + jDate + " - " + shopName + " (" + jId + ")").trim();
+  var entries = Array.isArray(j.entries) ? j.entries : [];
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i] || {};
+    var c = _ledgerEntryCents(e);
+    var desc = (_ledgerCleanLine(e.memo) + " " + _ledgerCleanLine(e.citation)).trim();
+    rows.push([
+      narration,
+      jDate,
+      desc,
+      String(e.account_code || ""),
+      "Tax Exempt (0%)",
+      _ledgerCentsToStr(c.debit - c.credit),
+    ].map(_ledgerCsvEscape).join(","));
+  }
+  return rows.join("\n") + "\n";
+}
+
+function _journalToBeancount(journal) {
+  var j = journal || {};
+  var jDate = _ledgerNormalizeDate(j.date);
+  var shop = _ledgerEscapeBeancount(j.shop || "our shop");
+  var jId = _ledgerEscapeBeancount(j.journal_id || "JE-CLOSE");
+  var currency = String(j.currency || "USD").trim().toUpperCase().replace(/[^A-Z0-9._-]/g, "") || "USD";
+  var balancedBool = j.balanced ? "TRUE" : "FALSE";
+  var anchor = j.vcp_anchor || {};
+  var evidenceRoot = _ledgerEscapeBeancount(anchor.evidence_root || "");
+  var closeDigest = _ledgerEscapeBeancount(anchor.close_digest || "");
+  var entries = Array.isArray(j.entries) ? j.entries : [];
+
+  var lines = [
+    "; Omni-One Verifiable Double-Entry Close Ledger (" + jId + ")",
+    "; Shop: " + shop + " | Date: " + jDate + " | Currency: " + currency + " | Balanced: " + balancedBool,
+    "",
+  ];
+
+  var acctSet = {};
+  var usedAccounts = [];
+  for (var i = 0; i < entries.length; i++) {
+    var name = String((entries[i] && entries[i].account_name) || "");
+    if (name && !acctSet[name]) {
+      acctSet[name] = true;
+      usedAccounts.push(name);
+    }
+  }
+  usedAccounts.sort();
+  if (usedAccounts.length) {
+    for (var u = 0; u < usedAccounts.length; u++) {
+      lines.push(jDate + " open " + usedAccounts[u] + " " + currency);
+    }
+    lines.push("");
+  }
+
+  function emitTxn(narration, txId, groupEntries) {
+    lines.push(jDate + ' * "' + shop + '" "' + _ledgerEscapeBeancount(narration) + '"');
+    lines.push('  journal_id: "' + txId + '"');
+    lines.push('  evidence_root: "' + evidenceRoot + '"');
+    lines.push('  close_digest: "' + closeDigest + '"');
+    lines.push("  balanced: " + balancedBool);
+    var maxLen = 32;
+    for (var k = 0; k < groupEntries.length; k++) {
+      var nm = String((groupEntries[k] && groupEntries[k].account_name) || "");
+      if (nm.length > maxLen) { maxLen = nm.length; }
+    }
+    var padWidth = Math.max(34, maxLen + 2);
+    for (var k2 = 0; k2 < groupEntries.length; k2++) {
+      var e = groupEntries[k2] || {};
+      var acct = String(e.account_name || "");
+      var c = _ledgerEntryCents(e);
+      var amtStr = _ledgerCentsToStr(c.debit - c.credit);
+      var comment = (_ledgerCleanLine(e.memo) + " " + _ledgerCleanLine(e.citation)).trim();
+      var suffix = comment ? "  ; " + comment : "";
+      lines.push("  " + _ledgerPadRight(acct, padWidth) + " " + _ledgerPadLeft(amtStr, 12) + " " + currency + suffix);
+    }
+    lines.push("");
+  }
+
+  if (!entries.length) {
+    lines.push(jDate + ' event "omni-one-close" "Zero-activity close (' + jId + ')"');
+    lines.push('  journal_id: "' + jId + '"');
+    lines.push('  evidence_root: "' + evidenceRoot + '"');
+    lines.push('  close_digest: "' + closeDigest + '"');
+    lines.push("  balanced: " + balancedBool);
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  var opEntries = entries.filter(function (e) { return e && e.entry_group !== "tax_reserve"; });
+  var taxEntries = entries.filter(function (e) { return e && e.entry_group === "tax_reserve"; });
+  if (opEntries.length) {
+    emitTxn("Omni-One Daily Close (" + jId + ")", jId, opEntries);
+  }
+  if (taxEntries.length) {
+    emitTxn("Omni-One Tax Reserve Vault (" + jId + "-TAX)", jId + "-TAX", taxEntries);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Pure-JS 100% offline double-entry export builder (`qbo` | `xero` | `beancount`).
+ * Guarantees `total_debits_cents === total_credits_cents` (penny-exact).
+ * @param {Object} close Close bundle.
+ * @param {string} fmt Format: "qbo" | "xero" | "beancount".
+ * @param {Object} [opts] Optional journal options.
+ * @returns {Object} Export descriptor `{ format, filename, mime, text, journal, balanced, total_debits_cents, total_credits_cents, ... }`.
+ * cite: [app.js:v23-cpa-exports]
+ */
+function buildLocalDoubleEntryExport(close, fmt, opts) {
+  var normFmt = String(fmt || "qbo").trim().toLowerCase();
+  if (normFmt !== "qbo" && normFmt !== "xero" && normFmt !== "beancount") {
+    normFmt = "qbo";
+  }
+  var journal = buildLocalDoubleEntryJournal(close, opts);
+  var slug = _ledgerSlug(journal.shop);
+  var filename, mime, text;
+  if (normFmt === "xero") {
+    filename = "xero_journal_" + slug + ".csv";
+    mime = "text/csv;charset=utf-8";
+    text = _journalToXeroCsv(journal);
+  } else if (normFmt === "beancount") {
+    filename = "close_" + slug + ".beancount";
+    mime = "text/plain;charset=utf-8";
+    text = _journalToBeancount(journal);
+  } else {
+    filename = "qbo_journal_" + slug + ".csv";
+    mime = "text/csv;charset=utf-8";
+    text = _journalToQboCsv(journal);
+  }
+  return {
+    format: normFmt,
+    filename: filename,
+    mime: mime,
+    text: text,
+    journal: journal,
+    journal_id: journal.journal_id,
+    balanced: journal.balanced,
+    total_debits_cents: journal.total_debits_cents,
+    total_credits_cents: journal.total_credits_cents,
+    total_debits_usd: journal.total_debits_usd,
+    total_credits_usd: journal.total_credits_usd,
+    entry_count: journal.entry_count,
+  };
+}
+
+function _parseCsvRow(line) {
+  var cells = [];
+  var cur = "";
+  var inQuotes = false;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line.charAt(i);
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < line.length && line.charAt(i + 1) === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      cells.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur);
+  return cells;
+}
+
+/**
+ * Independently verify penny-exact Debits == Credits directly on exported ledger text.
+ * @param {string} text Exported QBO CSV, Xero CSV, or Beancount content.
+ * @param {string} fmt Format: "qbo" | "xero" | "beancount".
+ * @returns {Object} `{ debitsCents, creditsCents, balanced, lineCount }`
+ * cite: [app.js:v23-cpa-exports]
+ */
+function _inspectLedgerExportBalance(text, fmt) {
+  var lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  var debitsCents = 0;
+  var creditsCents = 0;
+  var lineCount = 0;
+  var i, cells, amt;
+  if (fmt === "qbo") {
+    for (i = 1; i < lines.length; i++) {
+      if (!lines[i].trim()) { continue; }
+      cells = _parseCsvRow(lines[i]);
+      if (cells.length >= 5) {
+        debitsCents += _ledgerToCents(cells[3]);
+        creditsCents += _ledgerToCents(cells[4]);
+        lineCount++;
+      }
+    }
+  } else if (fmt === "xero") {
+    for (i = 1; i < lines.length; i++) {
+      if (!lines[i].trim()) { continue; }
+      cells = _parseCsvRow(lines[i]);
+      if (cells.length >= 6) {
+        amt = _ledgerToCents(cells[5]);
+        if (amt > 0) { debitsCents += amt; } else if (amt < 0) { creditsCents += -amt; }
+        lineCount++;
+      }
+    }
+  } else if (fmt === "beancount") {
+    var postRe = /^\s+[A-Z][A-Za-z0-9:_-]+\s+([+-]?\d+(?:\.\d+)?)\s+[A-Z0-9._-]+/;
+    for (i = 0; i < lines.length; i++) {
+      var m = lines[i].match(postRe);
+      if (m) {
+        amt = _ledgerToCents(m[1]);
+        if (amt > 0) { debitsCents += amt; } else if (amt < 0) { creditsCents += -amt; }
+        lineCount++;
+      }
+    }
+  }
+  return {
+    debitsCents: debitsCents,
+    creditsCents: creditsCents,
+    balanced: debitsCents === creditsCents,
+    lineCount: lineCount,
+  };
+}
+
+function _setCpaExportUI(statusHtml, previewText) {
+  var st = byId("cpaExportStatus");
+  var pre = byId("cpaExportPreview");
+  if (st && statusHtml != null) {
+    st.innerHTML = statusHtml;
+  }
+  if (pre) {
+    if (previewText && String(previewText).trim()) {
+      var allLines = String(previewText).replace(/\r\n/g, "\n").split("\n");
+      var shown = allLines.slice(0, 18).join("\n");
+      if (allLines.length > 18) {
+        shown += "\n… (" + (allLines.length - 18) + " more lines)";
+      }
+      pre.textContent = shown;
+      pre.classList.remove("hidden");
+    } else {
+      pre.textContent = "";
+      pre.classList.add("hidden");
+    }
+  }
+}
+
+/**
+ * Render the ready/preview balanced double-entry summary in #panel-proof.
+ * cite: [app.js:v23-cpa-exports]
+ */
+function renderCpaExportReady(close) {
+  if (!close || !close.kpis) {
+    _setCpaExportUI(
+      "Run a close to export penny-exact balanced double-entry journals (<code>Debits = Credits</code>) or a self-verifying CPA Audit Packet (<code>.zip</code>).",
+      ""
+    );
+    return;
+  }
+  var j = buildLocalDoubleEntryJournal(close);
+  var balPill = j.balanced ? '<span class="pill-ok">READY · BALANCED ✓</span>' : '<span class="pill-warn">CHECK BALANCE</span>';
+  _setCpaExportUI(
+    balPill + " Double-entry preview: <strong>Debits $" + esc(_ledgerCentsToStr(j.total_debits_cents)) +
+    " = Credits $" + esc(_ledgerCentsToStr(j.total_credits_cents)) + "</strong> (penny-exact · " +
+    esc(String(j.entry_count)) + " lines · <code>" + esc(j.journal_id) +
+    "</code>) — click any format above to download.",
+    ""
+  );
+}
+
+function saveBinaryBlob(filename, blob) {
+  try {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      try { document.body.removeChild(a); } catch (e) { /* ignore */ }
+      try { URL.revokeObjectURL(url); } catch (e2) { /* ignore */ }
+    }, 1000);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function _base64ToBytes(b64) {
+  var clean = String(b64 || "").replace(/\s+/g, "");
+  var bin = atob(clean);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function _filenameFromDisposition(header, fallback) {
+  var h = String(header || "");
+  var m = h.match(/filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i);
+  if (m && m[1]) {
+    try {
+      return decodeURIComponent(m[1].trim());
+    } catch (e) {
+      return m[1].trim();
+    }
+  }
+  return fallback;
+}
+
+function _fetchWithTimeout(url, opts, timeoutMs) {
+  var ms = timeoutMs || 15000;
+  return new Promise(function (resolve, reject) {
+    var done = false;
+    var timer = setTimeout(function () {
+      if (!done) {
+        done = true;
+        reject(new Error("timeout after " + ms + "ms"));
+      }
+    }, ms);
+    fetch(url, opts).then(function (r) {
+      if (done) { return; }
+      done = true;
+      clearTimeout(timer);
+      resolve(r);
+    }).catch(function (e) {
+      if (done) { return; }
+      done = true;
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
+/**
+ * Export balanced double-entry general ledger in QuickBooks CSV, Xero CSV, or Beancount.
+ * API-first (`POST /api/v1/seller/ledger`, supports both PlainTextResponse and JSON payloads),
+ * with 100% offline penny-exact pure-JS fallback (`buildLocalDoubleEntryExport`).
+ * @param {"qbo"|"xero"|"beancount"} fmt Target accounting format.
+ * @returns {Promise<Object|null>}
+ * cite: [app.js:v23-cpa-exports]
+ */
+function exportLedgerFormat(fmt) {
+  var normFmt = String(fmt || "qbo").trim().toLowerCase();
+  if (normFmt !== "qbo" && normFmt !== "xero" && normFmt !== "beancount") {
+    normFmt = "qbo";
+  }
+  if (!state.close) {
+    toast("Run a close first to export accounting ledgers.");
+    renderCpaExportReady(null);
+    return Promise.resolve(null);
+  }
+  var shop = state.close.shop || getShop() || "our shop";
+  var slug = _ledgerSlug(shop);
+  var defaultFilename = normFmt === "xero"
+    ? ("xero_journal_" + slug + ".csv")
+    : (normFmt === "beancount" ? ("close_" + slug + ".beancount") : ("qbo_journal_" + slug + ".csv"));
+  var mime = normFmt === "beancount" ? "text/plain;charset=utf-8" : "text/csv;charset=utf-8";
+  var label = normFmt === "xero" ? "Xero CSV" : (normFmt === "beancount" ? "Beancount" : "QuickBooks CSV");
+
+  _setCpaExportUI("⏳ Exporting " + esc(label) + " double-entry journal via <code>POST " + esc(API_LEDGER) + "</code>…", "");
+
+  function completeLedgerDownload(text, filename, stats, originLabel, journalId) {
+    saveTextFile(filename, text, mime);
+    var balPill = stats.balanced ? '<span class="pill-ok">BALANCED ✓</span>' : '<span class="pill-warn">CHECK BALANCE</span>';
+    var jTag = journalId ? (" · <code>" + esc(journalId) + "</code>") : "";
+    _setCpaExportUI(
+      balPill + " <strong>Debits $" + esc(_ledgerCentsToStr(stats.debitsCents)) +
+      " = Credits $" + esc(_ledgerCentsToStr(stats.creditsCents)) + "</strong> (penny-exact · " +
+      esc(String(stats.lineCount)) + " lines" + jTag + ") · Downloaded <code>" + esc(filename) +
+      "</code> <span class=\"muted\">(" + esc(originLabel) + ")</span>",
+      text
+    );
+    toast("Downloaded " + filename + " (Debits = Credits ✓)");
+    return {
+      ok: true,
+      format: normFmt,
+      filename: filename,
+      text: text,
+      source: originLabel,
+      balanced: stats.balanced,
+      debits_cents: stats.debitsCents,
+      credits_cents: stats.creditsCents,
+      line_count: stats.lineCount,
+    };
+  }
+
+  var payload = {
+    close: state.close,
+    format: normFmt,
+    shop: shop,
+    include_tax_entries: true,
+    income_tax_rate_pct: getTaxVaultPct(),
+  };
+
+  return _fetchWithTimeout(
+    apiURL(API_LEDGER),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: safeStringify(payload),
+    },
+    15000
+  ).then(function (r) {
+    if (!r.ok) {
+      throw new Error("HTTP " + r.status + " POST " + API_LEDGER);
+    }
+    var ct = String(r.headers.get("content-type") || "").toLowerCase();
+    var disp = r.headers.get("content-disposition");
+    return r.text().then(function (rawText) {
+      var trimmed = String(rawText || "").trim();
+      if (!trimmed) {
+        throw new Error("Empty ledger response");
+      }
+      var exportText = rawText;
+      var filename = _filenameFromDisposition(disp, defaultFilename);
+      var stats = null;
+      var journalId = "";
+      if (ct.indexOf("application/json") >= 0 || trimmed.charAt(0) === "{") {
+        var res = JSON.parse(rawText);
+        if (normFmt === "qbo") {
+          exportText = res.qbo_csv || res.export_text || res.content || res.text || "";
+        } else if (normFmt === "xero") {
+          exportText = res.xero_csv || res.export_text || res.content || res.text || "";
+        } else {
+          exportText = res.beancount || res.export_text || res.content || res.text || "";
+        }
+        if (!exportText && Array.isArray(res.entries)) {
+          exportText = normFmt === "xero"
+            ? _journalToXeroCsv(res)
+            : (normFmt === "beancount" ? _journalToBeancount(res) : _journalToQboCsv(res));
+        }
+        if (!exportText) {
+          throw new Error("Ledger JSON missing export text");
+        }
+        if (res.filename) { filename = String(res.filename); }
+        if (res.journal_id) { journalId = String(res.journal_id); }
+        if (typeof res.total_debits_cents === "number" && typeof res.total_credits_cents === "number") {
+          stats = {
+            debitsCents: Math.round(res.total_debits_cents),
+            creditsCents: Math.round(res.total_credits_cents),
+            balanced: Math.round(res.total_debits_cents) === Math.round(res.total_credits_cents),
+            lineCount: typeof res.entry_count === "number"
+              ? res.entry_count
+              : _inspectLedgerExportBalance(exportText, normFmt).lineCount,
+          };
+        } else if (typeof res.total_debits_usd === "number" && typeof res.total_credits_usd === "number") {
+          var dc = _ledgerToCents(res.total_debits_usd);
+          var cc = _ledgerToCents(res.total_credits_usd);
+          stats = {
+            debitsCents: dc,
+            creditsCents: cc,
+            balanced: dc === cc,
+            lineCount: _inspectLedgerExportBalance(exportText, normFmt).lineCount,
+          };
+        }
+      }
+      if (!stats) {
+        stats = _inspectLedgerExportBalance(exportText, normFmt);
+      }
+      return completeLedgerDownload(exportText, filename, stats, "POST " + API_LEDGER, journalId);
+    });
+  }).catch(function () {
+    var local = buildLocalDoubleEntryExport(state.close, normFmt);
+    return completeLedgerDownload(
+      local.text,
+      local.filename,
+      {
+        debitsCents: local.total_debits_cents,
+        creditsCents: local.total_credits_cents,
+        balanced: local.balanced,
+        lineCount: local.entry_count,
+      },
+      "100% offline pure-JS integer-cent fallback",
+      local.journal_id
+    );
+  });
+}
+
+/**
+ * Download a self-verifying CPA Audit Packet (.zip) via `POST /api/v1/seller/audit-packet`.
+ * Cleanly handles both binary `application/zip` blobs and JSON `{ zip_base64, filename, packet_merkle_root }`.
+ * When offline or server is unreachable, gracefully downloads `proof.json` and notifies via toast.
+ * @returns {Promise<Object|null>}
+ * cite: [app.js:v23-cpa-exports]
+ */
+function downloadAuditPacketZip() {
+  if (!state.close) {
+    toast("Run a close first to download a CPA Audit Packet.");
+    renderCpaExportReady(null);
+    return Promise.resolve(null);
+  }
+  var shop = state.close.shop || getShop() || "our shop";
+  var slug = _ledgerSlug(shop);
+  var defaultFilename = "omni-audit-packet-" + slug + ".zip";
+  var proofObj = state.close.full_proof || state.close.proof || null;
+
+  _setCpaExportUI("⏳ Building self-verifying CPA Audit Packet (<code>.zip</code>) via <code>POST " + esc(API_AUDIT_PACKET) + "</code>…", "");
+
+  var payload = {
+    close: state.close,
+    proof: proofObj,
+    shop: shop,
+    format: "zip",
+    income_tax_rate_pct: getTaxVaultPct(),
+  };
+
+  function finishZipDownload(blob, filename, merkleRoot, fileCount, originLabel, zipSha) {
+    saveBinaryBlob(filename, blob);
+    var sizeKb = (blob.size / 1024).toFixed(1) + " KB";
+    var filesMeta = fileCount != null ? (" · " + esc(String(fileCount)) + " files") : "";
+    var rootHtml = merkleRoot
+      ? (' · <code>packet_merkle_root</code>: <code class="mono">' + esc(merkleRoot) + "</code>")
+      : "";
+    var previewLines = [
+      "CPA Audit Packet: " + filename + " (" + sizeKb + (fileCount != null ? (", " + fileCount + " files") : "") + ")",
+      "packet_merkle_root: " + (merkleRoot || "(see manifest.json inside archive)"),
+    ];
+    if (zipSha) {
+      previewLines.push("zip_sha256: " + zipSha);
+    }
+    previewLines.push("Offline verify (0 deps): unzip " + filename + " -d packet && python3 packet/verify.py");
+    _setCpaExportUI(
+      '<span class="pill-ok">AUDIT PACKET ✓</span> Downloaded <code>' + esc(filename) +
+      "</code> (" + esc(sizeKb) + filesMeta + ")" + rootHtml +
+      ' <span class="muted">(' + esc(originLabel) + ")</span>",
+      previewLines.join("\n")
+    );
+    toast("Downloaded " + filename + " ✓");
+    return {
+      ok: true,
+      filename: filename,
+      packet_merkle_root: merkleRoot || "",
+      zip_sha256: zipSha || "",
+      size_bytes: blob.size,
+      source: originLabel,
+    };
+  }
+
+  return _fetchWithTimeout(
+    apiURL(API_AUDIT_PACKET),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: safeStringify(payload),
+    },
+    20000
+  ).then(function (r) {
+    if (!r.ok) {
+      throw new Error("HTTP " + r.status + " POST " + API_AUDIT_PACKET);
+    }
+    var ct = String(r.headers.get("content-type") || "").toLowerCase();
+    var disp = r.headers.get("content-disposition");
+    var headerRoot =
+      r.headers.get("x-packet-merkle-root") ||
+      r.headers.get("x-omni-packet-merkle-root") ||
+      r.headers.get("x-audit-packet-root") ||
+      r.headers.get("x-merkle-root") ||
+      "";
+    var headerSha = r.headers.get("x-zip-sha256") || r.headers.get("x-packet-sha256") || "";
+    if (ct.indexOf("application/json") >= 0) {
+      return r.json().then(function (res) {
+        var b64 = (res && (res.zip_base64 || res.zip_bytes_b64 || res.packet_base64 || res.archive_base64 || res.zip_b64 || res.content_base64)) || "";
+        if (!b64) {
+          throw new Error("Audit packet JSON response missing zip_base64/zip_bytes_b64");
+        }
+        var bytes = _base64ToBytes(b64);
+        var blob = new Blob([bytes], { type: "application/zip" });
+        var filename = (res && (res.filename || res.packet_filename)) || _filenameFromDisposition(disp, defaultFilename);
+        var root = (res && (res.packet_merkle_root || (res.manifest && res.manifest.packet_merkle_root) || res.merkle_root)) || headerRoot;
+        var sha = (res && res.zip_sha256) || headerSha;
+        var count = res && (res.file_count != null ? res.file_count : (res.manifest && Array.isArray(res.manifest.files) ? res.manifest.files.length : null));
+        return finishZipDownload(blob, filename, root, count, "POST " + API_AUDIT_PACKET + " · base64", sha);
+      });
+    }
+    return r.arrayBuffer().then(function (buf) {
+      if (!buf || !buf.byteLength) {
+        throw new Error("Empty audit packet zip response");
+      }
+      var blob = new Blob([buf], { type: "application/zip" });
+      var filename = _filenameFromDisposition(disp, defaultFilename);
+      return finishZipDownload(blob, filename, headerRoot, null, "POST " + API_AUDIT_PACKET + " · zip", headerSha);
+    });
+  }).catch(function () {
+    var fallbackFile = proofObj ? "proof.json" : "close.json";
+    saveTextFile(fallbackFile, safeStringify(proofObj || state.close), "application/json");
+    _setCpaExportUI(
+      '<span class="pill-warn">OFFLINE FALLBACK</span> Downloaded <code>' + esc(fallbackFile) +
+      "</code>. Full self-verifying <code>.zip</code> CPA audit packets require local <code>omni-one serve</code> or <code>omni-one audit-packet</code>.",
+      ""
+    );
+    toast("Offline: downloaded " + fallbackFile + ". Full .zip packets require local omni-one serve or omni-one audit-packet.");
+    return { ok: false, fallback: fallbackFile };
+  });
+}
+
+/**
+ * Wire v2/v2.1/v2.3 buttons, sliders, tax vault, view mode, and proof/CPA actions.
  * cite: [app.js:v2-init]
  */
 function initV2Controls() {
@@ -3544,15 +4498,21 @@ function initV2Controls() {
       var v = Math.max(0, Math.min(50, Number(taxInp.value) || 0));
       try { localStorage.setItem(LS.taxPct, String(v)); } catch (e) { /* ignore */ }
       renderSafeToSpend(state.close);
+      renderCpaExportReady(state.close);
     };
     taxInp.addEventListener("input", onTaxChange);
     taxInp.addEventListener("change", onTaxChange);
   }
   bindClick("btnVerifyTop", function () { switchTab("proof"); verifyCurrentClose(); });
   bindClick("btnDownloadProofTop", downloadProofJSON);
+  bindClick("btnAuditPacketTop", downloadAuditPacketZip);
   bindClick("btnVerifyProof", verifyCurrentClose);
   bindClick("btnDownloadProof", downloadProofJSON);
   bindClick("btnExportDisclosure", exportSelectiveDisclosureCert);
+  bindClick("btnExportQBO", function () { exportLedgerFormat("qbo"); });
+  bindClick("btnExportXero", function () { exportLedgerFormat("xero"); });
+  bindClick("btnExportBeancount", function () { exportLedgerFormat("beancount"); });
+  bindClick("btnDownloadAuditPacket", downloadAuditPacketZip);
   bindClick("btnCopyProofDigest", function () {
     var dig = state.close && state.close.proof && state.close.proof.close_digest;
     copyText(dig || "");
@@ -3713,6 +4673,10 @@ try {
     uploadCloseFiles: uploadCloseFiles,
     verifyCurrentClose: verifyCurrentClose,
     exportSelectiveDisclosureCert: exportSelectiveDisclosureCert,
+    exportLedgerFormat: exportLedgerFormat,
+    downloadAuditPacketZip: downloadAuditPacketZip,
+    buildLocalDoubleEntryJournal: buildLocalDoubleEntryJournal,
+    buildLocalDoubleEntryExport: buildLocalDoubleEntryExport,
     computeSafeToSpend: computeSafeToSpend,
     toggleViewMode: toggleViewMode,
     runWhatIfSimulation: runWhatIfSimulation,
