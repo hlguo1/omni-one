@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.6 (29 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.7 (31 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -180,6 +180,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/shipping-audit",
         "name": "Parcel Shipping Carrier DIM-Weight & GSR Refund Audit",
         "description": "Deterministic 16-shipment, 4-carrier (UPS/FedEx/USPS/DHL) parcel invoice audit uncovering GSR late deliveries, duplicate charges, erroneous accessorial surcharges, ROUND_CEILING DIM-weight traps, and rate-shopping overpays with 0c conservation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/cap-table",
+        "name": "Cap Table, SAFE/Note Dilution & Exit Waterfall",
+        "description": "Deterministic Series A cap table simulation with 2 YC Post-Money SAFEs, Bridge Convertible Note, pre-closing option-pool shuffle, exact integer share conservation, Hamilton 10000 bps ownership conservation, iterative Nash 0c exit waterfalls, and RFC-6962 cap_table_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/intercompany",
+        "name": "Multi-Entity Intercompany & ASC 830 FX Consolidation",
+        "description": "Deterministic 3-entity holding group consolidation (US OpCo USD, UK SubCo GBP, IP HoldCo USD) under ASC 830 multi-rate FX translation + exact CTA plug, balanced ASC 810 double-entry eliminations including unrealized inventory profit on both IS & BS, reciprocal mismatch 1190 suspense isolation, 5-way 0c conservation, and RFC-6962 consolidation_merkle_root.",
         "mimeType": "application/json",
     },
     {
@@ -820,6 +832,34 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(shipping_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/cap-table":
+        from omni_one.packs.cap_table import simulate_cap_table
+
+        cap_table_report = simulate_cap_table(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(cap_table_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/intercompany":
+        from omni_one.packs.intercompany_consolidation import consolidate_intercompany
+
+        interco_report = consolidate_intercompany(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(interco_report, indent=2, default=str),
                 }
             ]
         }

@@ -2026,7 +2026,778 @@
   renderVcpStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 23-Chapter Living Documentation Reader
+     7F. Chapter III-F — Live Startup Cap Table, SAFE/Note Dilution & Exit
+         Waterfall Studio (#captable-studio · v3.7)
+         Pure-JS exact BigInt rational fixed-point + Hamilton Largest-Remainder
+         10,000 bps + iterative Nash exit waterfall matching packs/cap_table.py.
+     ------------------------------------------------------------------------ */
+  function capGcd(a, b) {
+    a = a < 0n ? -a : a;
+    b = b < 0n ? -b : b;
+    while (b !== 0n) {
+      var t = a % b;
+      a = b;
+      b = t;
+    }
+    return a === 0n ? 1n : a;
+  }
+  function capFrac(n, d) {
+    if (d === undefined) d = 1n;
+    if (d < 0n) { n = -n; d = -d; }
+    if (n === 0n) return { n: 0n, d: 1n };
+    var g = capGcd(n, d);
+    return { n: n / g, d: d / g };
+  }
+  function capAdd(a, b) { return capFrac(a.n * b.d + b.n * a.d, a.d * b.d); }
+  function capSub(a, b) { return capFrac(a.n * b.d - b.n * a.d, a.d * b.d); }
+  function capMul(a, b) { return capFrac(a.n * b.n, a.d * b.d); }
+  function capDiv(a, b) { return capFrac(a.n * b.d, a.d * b.n); }
+  function capCmp(a, b) {
+    var l = a.n * b.d;
+    var r = b.n * a.d;
+    return l < r ? -1 : (l > r ? 1 : 0);
+  }
+  function capRoundHalfUp(f) {
+    if (f.n < 0n) return -capRoundHalfUp({ n: -f.n, d: f.d });
+    var q = f.n / f.d;
+    var r = f.n % f.d;
+    return (2n * r >= f.d) ? q + 1n : q;
+  }
+  function capApportionHamilton(totalBig, weightsBig) {
+    var n = weightsBig.length;
+    if (n === 0 || totalBig === 0n) return weightsBig.map(function () { return 0n; });
+    var sumW = 0n;
+    var i;
+    for (i = 0; i < n; i++) sumW += weightsBig[i];
+    if (sumW === 0n) {
+      weightsBig = weightsBig.map(function () { return 1n; });
+      sumW = BigInt(n);
+    }
+    var floors = [];
+    var rems = [];
+    var sumF = 0n;
+    for (i = 0; i < n; i++) {
+      var num = totalBig * weightsBig[i];
+      var fl = num / sumW;
+      var rm = num % sumW;
+      floors.push(fl);
+      rems.push({ rm: rm, idx: i });
+      sumF += fl;
+    }
+    var left = Number(totalBig - sumF);
+    rems.sort(function (a, b) {
+      if (a.rm !== b.rm) return a.rm > b.rm ? -1 : 1;
+      return a.idx - b.idx;
+    });
+    for (i = 0; i < left; i++) floors[rems[i].idx] += 1n;
+    return floors;
+  }
+
+  var CAP_PRE_HOLDERS = [
+    { id: "H-001", name: "Founder & CEO", shareClass: "COMMON", isFounder: true, isPool: false, shares: 5200000n },
+    { id: "H-002", name: "Founder & CTO", shareClass: "COMMON", isFounder: true, isPool: false, shares: 3300000n },
+    { id: "H-003", name: "Employee Options", shareClass: "OPTION_ISSUED", isFounder: false, isPool: false, shares: 700000n },
+    { id: "H-004", name: "Unallocated Pool", shareClass: "OPTION_POOL_UNALLOCATED", isFounder: false, isPool: true, shares: 800000n }
+  ];
+  var CAP_INSTRUMENTS = [
+    { id: "SAFE-001", type: "SAFE", name: "Pre-Seed SAFE", postMoney: true, balCents: 50000000n, capCents: 500000000n, discPct: 20n },
+    { id: "SAFE-002", type: "SAFE", name: "Seed SAFE", postMoney: true, balCents: 75000000n, capCents: 900000000n, discPct: 20n },
+    { id: "NOTE-001", type: "NOTE", name: "Bridge Note", postMoney: true, balCents: 26500000n, capCents: 1000000000n, discPct: 20n }
+  ];
+  var CAP_PRESETS = {
+    yc_series_a: { preMoney: 12000000, newMoney: 3000000, poolPct: 10, exitVal: 20000000, participating: false },
+    down_round:  { preMoney: 12000000, newMoney: 3000000, poolPct: 10, exitVal: 8000000,  participating: false },
+    hypergrowth: { preMoney: 20000000, newMoney: 5000000, poolPct: 10, exitVal: 100000000, participating: false }
+  };
+
+  function capEvalInstrument(inst, s0, sConv, pps) {
+    var capP = null;
+    if (inst.capCents !== null) {
+      var capUsd = capFrac(inst.capCents, 100n);
+      var denom = inst.postMoney ? capAdd(capFrac(s0, 1n), sConv) : capFrac(s0, 1n);
+      capP = capDiv(capUsd, denom);
+    }
+    var discP = null;
+    if (inst.discPct > 0n) {
+      discP = capMul(pps, capFrac(100n - inst.discPct, 100n));
+    }
+    if (capP !== null && capCmp(capP, pps) < 0 && (discP === null || capCmp(capP, discP) <= 0)) {
+      return { eff: capP, trig: "VALUATION_CAP" };
+    }
+    if (discP !== null && capCmp(discP, pps) < 0) {
+      return { eff: discP, trig: "DISCOUNT" };
+    }
+    return { eff: pps, trig: "PRICED_ROUND" };
+  }
+
+  function capSolveLinearRegime(s0, u0, vPreUsd, vPostUsd, pPool, triggers, poolActive) {
+    var beta = capDiv(capMul(pPool, vPostUsd), vPreUsd);
+    var aPm = capFrac(0n, 1n), fPre = capFrac(0n, 1n), dDisc = capFrac(0n, 1n);
+    for (var i = 0; i < CAP_INSTRUMENTS.length; i++) {
+      var inst = CAP_INSTRUMENTS[i];
+      var trig = triggers[i];
+      var balUsd = capFrac(inst.balCents, 100n);
+      if (trig === "VALUATION_CAP") {
+        var ratio = capDiv(balUsd, capFrac(inst.capCents, 100n));
+        if (inst.postMoney) aPm = capAdd(aPm, ratio);
+        else fPre = capAdd(fPre, ratio);
+      } else if (trig === "DISCOUNT") {
+        var df = capFrac(100n - inst.discPct, 100n);
+        dDisc = capAdd(dDisc, capDiv(balUsd, capMul(vPreUsd, df)));
+      } else {
+        dDisc = capAdd(dDisc, capDiv(balUsd, vPreUsd));
+      }
+    }
+    var s0f = capFrac(s0, 1n), u0f = capFrac(u0, 1n), one = capFrac(1n, 1n);
+    var sConv, cPre, topUp;
+    if (poolActive) {
+      var oneMinusBeta = capSub(one, beta);
+      var dEff = capDiv(dDisc, oneMinusBeta);
+      var denom = capSub(capSub(one, aPm), dEff);
+      sConv = capDiv(capAdd(capMul(capAdd(aPm, fPre), s0f), capMul(dEff, capSub(s0f, u0f))), denom);
+      cPre = capDiv(capAdd(capSub(s0f, u0f), sConv), oneMinusBeta);
+      topUp = capSub(capMul(beta, cPre), u0f);
+    } else {
+      var denom2 = capSub(capSub(one, aPm), dDisc);
+      sConv = capDiv(capMul(capAdd(capAdd(aPm, dDisc), fPre), s0f), denom2);
+      topUp = capFrac(0n, 1n);
+      cPre = capAdd(s0f, sConv);
+    }
+    var pps = capDiv(vPreUsd, cPre);
+    return { sConv: sConv, topUp: topUp, cPre: cPre, pps: pps };
+  }
+
+  function capSolveEquilibrium(s0, u0, vPreCents, mNewCents, poolPctInt) {
+    var vPreUsd = capFrac(vPreCents, 100n);
+    var vPostUsd = capFrac(vPreCents + mNewCents, 100n);
+    var pPool = capFrac(BigInt(poolPctInt), 100n);
+    var beta = capDiv(capMul(pPool, vPostUsd), vPreUsd);
+    var triggers = CAP_INSTRUMENTS.map(function (inst) {
+      var effDisc = capMul(capFrac(vPreCents, 1n), capFrac(100n - inst.discPct, 100n));
+      if (inst.capCents !== null && inst.capCents < vPreCents && (inst.discPct === 0n || capCmp(capFrac(inst.capCents, 1n), effDisc) <= 0)) {
+        return "VALUATION_CAP";
+      }
+      return inst.discPct > 0n ? "DISCOUNT" : "PRICED_ROUND";
+    });
+    var poolActive = poolPctInt > 0 && capCmp(capFrac(u0, 1n), capMul(beta, capFrac(s0, 1n))) < 0;
+    var seen = {};
+    var sol = null;
+    for (var step = 0; step < 32; step++) {
+      var stKey = triggers.join(",") + "|" + String(poolActive);
+      if (seen[stKey]) break;
+      seen[stKey] = true;
+      sol = capSolveLinearRegime(s0, u0, vPreUsd, vPostUsd, pPool, triggers, poolActive);
+      var nextPool = poolPctInt > 0 && capCmp(capMul(beta, sol.cPre), capFrac(u0, 1n)) > 0;
+      if (poolActive && sol.topUp.n <= 0n) nextPool = false;
+      var nextTrigs = CAP_INSTRUMENTS.map(function (inst) {
+        return capEvalInstrument(inst, s0, sol.sConv, sol.pps).trig;
+      });
+      if (nextTrigs.join(",") === triggers.join(",") && nextPool === poolActive) {
+        if (sol.topUp.n < 0n) sol.topUp = capFrac(0n, 1n);
+        return sol;
+      }
+      triggers = nextTrigs;
+      poolActive = nextPool;
+    }
+    if (sol && sol.topUp.n < 0n) sol.topUp = capFrac(0n, 1n);
+    return sol;
+  }
+
+  function capClassKey(h) {
+    var r = h.shares > 0n ? capFrac(h.lpCents, h.shares) : capFrac(0n, 1n);
+    return h.shareClass + "|S1|" + r.n.toString() + "/" + r.d.toString();
+  }
+
+  function capDistributeExit(exitCents, issued, takingSet) {
+    var prefPay = {};
+    var resPay = {};
+    var i, h;
+    for (i = 0; i < issued.length; i++) {
+      prefPay[issued[i].id] = 0n;
+      resPay[issued[i].id] = 0n;
+    }
+    if (exitCents <= 0n) return { prefPay: prefPay, resPay: resPay };
+    var remaining = exitCents;
+    var takers = issued.filter(function (x) {
+      return x.isPref && x.lpCents > 0n && (x.participating || takingSet[capClassKey(x)]);
+    });
+    if (takers.length > 0 && remaining > 0n) {
+      var totalLp = 0n;
+      for (i = 0; i < takers.length; i++) totalLp += takers[i].lpCents;
+      if (remaining >= totalLp) {
+        for (i = 0; i < takers.length; i++) prefPay[takers[i].id] = takers[i].lpCents;
+        remaining -= totalLp;
+      } else {
+        var allocLp = capApportionHamilton(remaining, takers.map(function (x) { return x.lpCents; }));
+        for (i = 0; i < takers.length; i++) prefPay[takers[i].id] = allocLp[i];
+        remaining = 0n;
+      }
+    }
+    if (remaining > 0n) {
+      var resPool = issued.filter(function (x) {
+        return (!x.isPref) || x.participating || (!takingSet[capClassKey(x)]);
+      });
+      if (resPool.length === 0) resPool = issued.slice();
+      var allocRes = capApportionHamilton(remaining, resPool.map(function (x) { return x.shares; }));
+      for (i = 0; i < resPool.length; i++) resPay[resPool[i].id] = allocRes[i];
+    }
+    return { prefPay: prefPay, resPay: resPay };
+  }
+
+  function computeCapTableStudio(preMoneyUsd, newMoneyUsd, poolPct, exitValUsd, participating) {
+    var s0 = 10000000n;
+    var u0 = 800000n;
+    var vPreCents = BigInt(Math.round(preMoneyUsd)) * 100n;
+    var mNewCents = BigInt(Math.round(newMoneyUsd)) * 100n;
+    var exitCents = BigInt(Math.round(exitValUsd)) * 100n;
+    var sol = capSolveEquilibrium(s0, u0, vPreCents, mNewCents, poolPct);
+
+    var topUpRaw = capRoundHalfUp(sol.topUp);
+    var topUpShares = topUpRaw > 0n ? topUpRaw : 0n;
+
+    var convHolders = [];
+    var safeShares = 0n;
+    var noteShares = 0n;
+    for (var i = 0; i < CAP_INSTRUMENTS.length; i++) {
+      var inst = CAP_INSTRUMENTS[i];
+      var ev = capEvalInstrument(inst, s0, sol.sConv, sol.pps);
+      var sh = capRoundHalfUp(capDiv(capFrac(inst.balCents, 100n), ev.eff));
+      if (inst.type === "SAFE") safeShares += sh;
+      else noteShares += sh;
+      convHolders.push({
+        id: inst.id,
+        name: inst.name,
+        shareClass: inst.type === "SAFE" ? "SAFE_PREFERRED" : "NOTE_PREFERRED",
+        group: "conv",
+        isFounder: false,
+        isPool: false,
+        isPref: true,
+        shares: sh,
+        investedCents: inst.balCents,
+        lpCents: inst.balCents,
+        participating: participating,
+        trigger: ev.trig
+      });
+    }
+
+    var preMoneySharesInt = s0 + topUpShares + safeShares + noteShares;
+    var ppsFinal = capDiv(capFrac(vPreCents, 100n), capFrac(preMoneySharesInt, 1n));
+    var ppsUsd6 = Number(capRoundHalfUp(capMul(ppsFinal, capFrac(1000000n, 1n)))) / 1000000;
+
+    // Scale demo 5:1 Lead VC ($2.5M) / Co-Investor ($0.5M) via exact Hamilton apportionment
+    var invSplits = capApportionHamilton(mNewCents, [250000000n, 50000000n]);
+    var invMeta = [
+      { id: "INV-001", name: "Series A Lead VC", amt: invSplits[0] },
+      { id: "INV-002", name: "Series A Co-Investor", amt: invSplits[1] }
+    ];
+    var seriesAHolders = [];
+    var newInvShares = 0n;
+    for (i = 0; i < invMeta.length; i++) {
+      if (invMeta[i].amt <= 0n) continue;
+      var invSh = capRoundHalfUp(capDiv(capFrac(invMeta[i].amt, 100n), ppsFinal));
+      newInvShares += invSh;
+      seriesAHolders.push({
+        id: invMeta[i].id,
+        name: invMeta[i].name,
+        shareClass: "SERIES_A_PREFERRED",
+        group: "seriesA",
+        isFounder: false,
+        isPool: false,
+        isPref: true,
+        shares: invSh,
+        investedCents: invMeta[i].amt,
+        lpCents: invMeta[i].amt,
+        participating: participating
+      });
+    }
+
+    var totalFd = preMoneySharesInt + newInvShares;
+    var postHolders = CAP_PRE_HOLDERS.map(function (h) {
+      var sh = h.isPool ? h.shares + topUpShares : h.shares;
+      return {
+        id: h.id,
+        name: h.name,
+        shareClass: h.shareClass,
+        group: h.isFounder ? "founders" : (h.isPool ? "pool" : "team"),
+        isFounder: h.isFounder,
+        isPool: h.isPool,
+        isPref: false,
+        shares: sh,
+        investedCents: 0n,
+        lpCents: 0n,
+        participating: false
+      };
+    }).concat(convHolders).concat(seriesAHolders);
+
+    var postBps = capApportionHamilton(10000n, postHolders.map(function (h) { return h.shares; }));
+    var bpsSum = 0n;
+    var shSum = 0n;
+    for (i = 0; i < postHolders.length; i++) {
+      postHolders[i].bps = Number(postBps[i]);
+      bpsSum += postBps[i];
+      shSum += postHolders[i].shares;
+    }
+
+    var groupBps = { founders: 0, team: 0, pool: 0, conv: 0, seriesA: 0 };
+    var groupShares = { founders: 0n, team: 0n, pool: 0n, conv: 0n, seriesA: 0n };
+    var prefStackCents = 0n;
+    for (i = 0; i < postHolders.length; i++) {
+      var ph = postHolders[i];
+      groupBps[ph.group] += ph.bps;
+      groupShares[ph.group] += ph.shares;
+      if (ph.isPref) prefStackCents += ph.lpCents;
+    }
+
+    // Solve rational Nash conversion exit waterfall (unallocated pool cancels to $0)
+    var issued = postHolders.filter(function (h) { return (!h.isPool) && (h.shares > 0n || h.lpCents > 0n); });
+    var nonPartMap = {};
+    var nonPartKeys = [];
+    for (i = 0; i < issued.length; i++) {
+      if (issued[i].isPref && !issued[i].participating && issued[i].lpCents > 0n) {
+        var ck = capClassKey(issued[i]);
+        if (!nonPartMap[ck]) {
+          nonPartMap[ck] = [];
+          nonPartKeys.push(ck);
+        }
+        nonPartMap[ck].push(issued[i]);
+      }
+    }
+
+    var takingSet = {};
+    if (exitCents > 0n && nonPartKeys.length > 0) {
+      var seenExit = {};
+      var maxIter = nonPartKeys.length * 3 + 4;
+      for (var it = 0; it < maxIter; it++) {
+        var sk = Object.keys(takingSet).filter(function (k) { return takingSet[k]; }).sort().join("|");
+        if (seenExit[sk]) break;
+        seenExit[sk] = true;
+        var curDist = capDistributeExit(exitCents, issued, takingSet);
+        var toTake = [];
+        for (var kIdx = 0; kIdx < nonPartKeys.length; kIdx++) {
+          var key = nonPartKeys[kIdx];
+          if (takingSet[key]) continue;
+          var members = nonPartMap[key];
+          var curS = 0n;
+          for (var mIdx = 0; mIdx < members.length; mIdx++) {
+            curS += curDist.prefPay[members[mIdx].id] + curDist.resPay[members[mIdx].id];
+          }
+          var altSet = Object.assign({}, takingSet);
+          altSet[key] = true;
+          var altDist = capDistributeExit(exitCents, issued, altSet);
+          var altS = 0n;
+          for (mIdx = 0; mIdx < members.length; mIdx++) {
+            altS += altDist.prefPay[members[mIdx].id] + altDist.resPay[members[mIdx].id];
+          }
+          if (altS > curS) {
+            var lpM = 0n, shM = 0n;
+            for (mIdx = 0; mIdx < members.length; mIdx++) { lpM += members[mIdx].lpCents; shM += members[mIdx].shares; }
+            toTake.push({ pps: capFrac(lpM, shM), key: key });
+          }
+        }
+        if (toTake.length > 0) {
+          toTake.sort(function (a, b) {
+            var c = capCmp(b.pps, a.pps);
+            return c !== 0 ? c : (a.key < b.key ? -1 : 1);
+          });
+          takingSet[toTake[0].key] = true;
+          continue;
+        }
+        var toConv = [];
+        for (kIdx = 0; kIdx < nonPartKeys.length; kIdx++) {
+          key = nonPartKeys[kIdx];
+          if (!takingSet[key]) continue;
+          members = nonPartMap[key];
+          curS = 0n;
+          for (mIdx = 0; mIdx < members.length; mIdx++) {
+            curS += curDist.prefPay[members[mIdx].id] + curDist.resPay[members[mIdx].id];
+          }
+          altSet = Object.assign({}, takingSet);
+          delete altSet[key];
+          altDist = capDistributeExit(exitCents, issued, altSet);
+          altS = 0n;
+          for (mIdx = 0; mIdx < members.length; mIdx++) {
+            altS += altDist.prefPay[members[mIdx].id] + altDist.resPay[members[mIdx].id];
+          }
+          if (altS > curS) {
+            lpM = 0n; shM = 0n;
+            for (mIdx = 0; mIdx < members.length; mIdx++) { lpM += members[mIdx].lpCents; shM += members[mIdx].shares; }
+            toConv.push({ pps: capFrac(lpM, shM), key: key });
+          }
+        }
+        if (toConv.length > 0) {
+          toConv.sort(function (a, b) {
+            var c = capCmp(a.pps, b.pps);
+            return c !== 0 ? c : (a.key < b.key ? -1 : 1);
+          });
+          delete takingSet[toConv[0].key];
+          continue;
+        }
+        break;
+      }
+    }
+
+    var finalDist = capDistributeExit(exitCents, issued, takingSet);
+    var payoutsRaw = [];
+    var founderExitCents = 0n;
+    var prefExitCents = 0n;
+    var teamExitCents = 0n;
+    var safe1ExitCents = 0n;
+    var leadExitCents = 0n;
+    var leadInvCents = 0n;
+    var prefTakingCnt = 0;
+    var prefConvertingCnt = 0;
+    var prefPartCnt = 0;
+    for (i = 0; i < postHolders.length; i++) {
+      ph = postHolders[i];
+      var totC = ph.isPool ? 0n : (finalDist.prefPay[ph.id] + finalDist.resPay[ph.id]);
+      payoutsRaw.push(totC);
+      if (ph.isFounder) founderExitCents += totC;
+      else if (ph.isPref) prefExitCents += totC;
+      else if (!ph.isPool) teamExitCents += totC;
+      if (ph.id === "SAFE-001") safe1ExitCents = totC;
+      if (ph.id === "INV-001") { leadExitCents = totC; leadInvCents = ph.investedCents; }
+      if (ph.isPref) {
+        if (ph.participating) prefPartCnt += 1;
+        else if (takingSet[capClassKey(ph)]) prefTakingCnt += 1;
+        else prefConvertingCnt += 1;
+      }
+    }
+    var payoutBps = exitCents > 0n ? capApportionHamilton(10000n, payoutsRaw) : payoutsRaw.map(function () { return 0n; });
+    var founderExitBps = 0;
+    var prefExitBps = 0;
+    var teamExitBps = 0;
+    var totalPayoutCents = 0n;
+    for (i = 0; i < postHolders.length; i++) {
+      totalPayoutCents += payoutsRaw[i];
+      if (postHolders[i].isFounder) founderExitBps += Number(payoutBps[i]);
+      else if (postHolders[i].isPref) prefExitBps += Number(payoutBps[i]);
+      else if (!postHolders[i].isPool) teamExitBps += Number(payoutBps[i]);
+    }
+
+    var exitMode = "CONVERT_TO_COMMON";
+    if (participating) exitMode = "PARTICIPATING";
+    else if (prefTakingCnt > 0 && prefConvertingCnt === 0) exitMode = "TAKE_PREFERENCE";
+    else if (prefTakingCnt > 0 && prefConvertingCnt > 0) exitMode = "MIXED_NASH";
+
+    var foundersPct = groupBps.founders / 100;
+    var founderDilution = Math.round((85.0 - foundersPct) * 100) / 100;
+    var status = (foundersPct < 50.0 || founderDilution >= 40.0)
+      ? "CONTROL_ALERT"
+      : ((foundersPct < 60.0 || founderDilution >= 25.0) ? "DILUTION_WATCH" : "HEALTHY");
+
+    var safe1Moic = Number(capRoundHalfUp(capFrac(safe1ExitCents * 100n, 50000000n))) / 100;
+    var seriesAMoic = leadInvCents > 0n ? Number(capRoundHalfUp(capFrac(leadExitCents * 100n, leadInvCents))) / 100 : 0;
+
+    return {
+      preMoneyUsd: preMoneyUsd,
+      newMoneyUsd: newMoneyUsd,
+      postMoneyUsd: preMoneyUsd + newMoneyUsd,
+      poolPct: poolPct,
+      exitValUsd: exitValUsd,
+      participating: participating,
+      totalFdShares: Number(totalFd),
+      topUpShares: Number(topUpShares),
+      ppsUsd: ppsUsd6,
+      groupBps: groupBps,
+      groupShares: {
+        founders: Number(groupShares.founders),
+        team: Number(groupShares.team),
+        pool: Number(groupShares.pool),
+        conv: Number(groupShares.conv),
+        seriesA: Number(groupShares.seriesA)
+      },
+      foundersPct: foundersPct,
+      founderDilution: founderDilution,
+      status: status,
+      prefStackCents: Number(prefStackCents),
+      exitMode: exitMode,
+      founderExitCents: Number(founderExitCents),
+      prefExitCents: Number(prefExitCents),
+      teamExitCents: Number(teamExitCents),
+      founderExitPct: founderExitBps / 100,
+      prefExitPct: prefExitBps / 100,
+      teamExitPct: teamExitBps / 100,
+      safe1Moic: safe1Moic,
+      seriesAMoic: seriesAMoic,
+      shareConserved: shSum === totalFd,
+      bpsConserved: bpsSum === 10000n,
+      exitConserved: totalPayoutCents === exitCents
+    };
+  }
+
+  function fmtCapShortUsd(cents) {
+    var usd = cents / 100;
+    if (usd >= 1000000) return "$" + (usd / 1000000).toFixed(2) + "M";
+    if (usd >= 1000) return "$" + (usd / 1000).toFixed(1) + "K";
+    return "$" + usd.toFixed(0);
+  }
+  function fmtCapShortSh(sh) {
+    return (sh / 1000000).toFixed(2) + "M";
+  }
+
+  var capSvg = document.getElementById("captable-svg");
+  var capPresetBtnsEl = document.getElementById("capPresetBtns");
+  var capLiqBtnsEl = document.getElementById("capLiqBtns");
+  var capPreSlider = document.getElementById("cap-pre-money");
+  var capNewSlider = document.getElementById("cap-new-money");
+  var capPoolSlider = document.getElementById("cap-pool-pct");
+  var capExitSlider = document.getElementById("cap-exit-val");
+
+  var activeCapPreset = "yc_series_a";
+  var capState = {
+    preMoney: 12000000,
+    newMoney: 3000000,
+    poolPct: 10,
+    exitVal: 20000000,
+    participating: false
+  };
+
+  function drawCapTableSvg(m) {
+    if (!capSvg) return;
+    var W = 640, H = 310;
+    var padX = 16;
+    var barW = W - padX * 2; // 608
+    var parts = [];
+
+    parts.push('<defs><clipPath id="capOwnClip"><rect x="' + padX + '" y="36" width="' + barW + '" height="34" rx="5"/></clipPath></defs>');
+
+    // Top band header
+    parts.push('<text x="' + padX + '" y="22" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--ink-secondary)">POST-ROUND FULLY DILUTED (' + m.totalFdShares.toLocaleString("en-US") + ' SH · $' + m.ppsUsd.toFixed(4) + '/SH)</text>');
+    parts.push('<rect x="444" y="9" width="180" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
+    parts.push('<text x="534" y="21.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">10,000 / 10,000 bps · 0 SH DRIFT</text>');
+
+    var segs = [
+      { key: "founders", label: "Founders",   bps: m.groupBps.founders, sh: m.groupShares.founders, fill: "var(--emerald)" },
+      { key: "team",     label: "Team Opt",   bps: m.groupBps.team,     sh: m.groupShares.team,     fill: "var(--brass)" },
+      { key: "pool",     label: "Pool ($0)",  bps: m.groupBps.pool,     sh: m.groupShares.pool,     fill: "var(--ink-muted)" },
+      { key: "conv",     label: "SAFEs+Note", bps: m.groupBps.conv,     sh: m.groupShares.conv,     fill: "var(--copper)" },
+      { key: "seriesA",  label: "Series A",   bps: m.groupBps.seriesA,  sh: m.groupShares.seriesA,  fill: "var(--crimson)" }
+    ];
+
+    // Stacked horizontal ownership bar
+    parts.push('<g clip-path="url(#capOwnClip)">');
+    var curX = padX;
+    for (var i = 0; i < segs.length; i++) {
+      var sg = segs[i];
+      var sw = (i === segs.length - 1) ? Math.max(0, (padX + barW) - curX) : (sg.bps / 10000) * barW;
+      parts.push('<rect x="' + curX.toFixed(2) + '" y="36" width="' + sw.toFixed(2) + '" height="34" fill="' + sg.fill + '" fill-opacity="0.92"/>');
+      if (i > 0 && sw > 1) {
+        parts.push('<line x1="' + curX.toFixed(2) + '" y1="36" x2="' + curX.toFixed(2) + '" y2="70" stroke="var(--bg)" stroke-width="1.2"/>');
+      }
+      if (sw >= 48) {
+        parts.push('<text x="' + (curX + sw / 2).toFixed(1) + '" y="56.5" text-anchor="middle" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="#fdfcf8">' + (sg.bps / 100).toFixed(1) + '%</text>');
+      }
+      curX += sw;
+    }
+    parts.push("</g>");
+
+    // 5 non-overlapping stakeholder breakdown cards below bar
+    var cardGap = 7;
+    var cardW = (barW - cardGap * 4) / 5; // 116px
+    for (i = 0; i < segs.length; i++) {
+      sg = segs[i];
+      var cx = padX + i * (cardW + cardGap);
+      parts.push('<rect x="' + cx.toFixed(1) + '" y="80" width="' + cardW.toFixed(1) + '" height="50" rx="5" fill="var(--bg-sunken)" stroke="var(--line)" stroke-width="1"/>');
+      parts.push('<circle cx="' + (cx + 10).toFixed(1) + '" cy="93" r="3.4" fill="' + sg.fill + '"/>');
+      parts.push('<text x="' + (cx + 18).toFixed(1) + '" y="96.2" font-family="var(--sans)" font-size="9.3" font-weight="600" fill="var(--ink-secondary)">' + sg.label + "</text>");
+      parts.push('<text x="' + (cx + 8).toFixed(1) + '" y="112" font-family="var(--mono)" font-size="10.8" font-weight="700" fill="var(--ink)">' + (sg.bps / 100).toFixed(2) + "%</text>");
+      parts.push('<text x="' + (cx + 8).toFixed(1) + '" y="124.2" font-family="var(--mono)" font-size="8.2" fill="var(--ink-muted)">' + fmtCapShortSh(sg.sh) + " · " + sg.bps + "b</text>");
+    }
+
+    // Divider line
+    parts.push('<line x1="' + padX + '" y1="144" x2="' + (W - padX) + '" y2="144" stroke="var(--line-strong)" stroke-width="1"/>');
+
+    // Bottom band: Exit Proceeds Waterfall
+    var exitM = "$" + (m.exitValUsd / 1000000).toFixed(0) + "M";
+    parts.push('<text x="' + padX + '" y="166" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--ink-secondary)">EXIT WATERFALL (' + exitM + ' EXIT · POOL CANCELED)</text>');
+
+    var modeBg = "var(--emerald-soft)", modeStroke = "var(--emerald)", modeText = "var(--emerald)";
+    if (m.exitMode === "TAKE_PREFERENCE") {
+      modeBg = "var(--crimson-soft)"; modeStroke = "var(--crimson)"; modeText = "var(--crimson)";
+    } else if (m.exitMode === "PARTICIPATING" || m.exitMode === "MIXED_NASH") {
+      modeBg = "var(--copper-soft)"; modeStroke = "var(--copper)"; modeText = "var(--copper)";
+    }
+    parts.push('<rect x="382" y="153" width="166" height="18" rx="4" fill="' + modeBg + '" stroke="' + modeStroke + '" stroke-opacity="0.45" stroke-width="0.9"/>');
+    parts.push('<text x="465" y="165.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="' + modeText + '">' + m.exitMode + "</text>");
+    parts.push('<rect x="554" y="153" width="70" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
+    parts.push('<text x="589" y="165.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">0c DRIFT</text>');
+
+    var exitRows = [
+      { label: "Founders",  sub: fmtCapShortSh(m.groupShares.founders), cents: m.founderExitCents, pct: m.founderExitPct, fill: "var(--emerald)" },
+      { label: "Preferred", sub: fmtCapShortSh(m.groupShares.conv + m.groupShares.seriesA), cents: m.prefExitCents, pct: m.prefExitPct, fill: m.exitMode === "TAKE_PREFERENCE" ? "var(--crimson)" : "var(--copper)" },
+      { label: "Team Opt",  sub: fmtCapShortSh(m.groupShares.team), cents: m.teamExitCents, pct: m.teamExitPct, fill: "var(--brass)" }
+    ];
+
+    var trackX = 132, trackW = 342, rowStart = 186, rowStep = 33, rowBarH = 21;
+    var exitTotalC = Math.max(1, m.exitValUsd * 100);
+    for (i = 0; i < exitRows.length; i++) {
+      var er = exitRows[i];
+      var ry = rowStart + i * rowStep;
+      var cy = ry + rowBarH / 2 + 3.5;
+      var fw = Math.max(4, (er.cents / exitTotalC) * trackW);
+
+      parts.push('<text x="' + (trackX - 10) + '" y="' + cy.toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="var(--ink)">' + er.label + ' <tspan font-weight="500" font-size="8.4" fill="var(--ink-muted)">' + er.sub + "</tspan></text>");
+      parts.push('<rect x="' + trackX + '" y="' + ry + '" width="' + trackW + '" height="' + rowBarH + '" rx="4" fill="currentColor" fill-opacity="0.06"/>');
+      parts.push('<rect x="' + trackX + '" y="' + ry + '" width="' + fw.toFixed(1) + '" height="' + rowBarH + '" rx="4" fill="' + er.fill + '" fill-opacity="0.92"/>');
+      parts.push('<text x="' + (trackX + trackW + 10) + '" y="' + cy.toFixed(1) + '" text-anchor="start" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="' + er.fill + '">' + fmtCapShortUsd(er.cents) + " (" + er.pct.toFixed(2) + "%)</text>");
+    }
+
+    // Bottom telemetry line
+    parts.push('<line x1="' + padX + '" y1="286" x2="' + (W - padX) + '" y2="286" stroke="var(--line)" stroke-width="1"/>');
+    parts.push('<text x="' + padX + '" y="302" font-family="var(--mono)" font-size="8.6" fill="var(--ink-muted)">Pref Stack: ' + fmtCentsUsd(m.prefStackCents) + ' (' + (m.participating ? "1.0x Part." : "1.0x Non-Part") + ') · Pre-Seed SAFE: ' + m.safe1Moic.toFixed(2) + 'x · Series A: ' + m.seriesAMoic.toFixed(2) + "x</text>");
+    parts.push('<text x="' + (W - padX) + '" y="302" text-anchor="end" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">Sum = ' + fmtCapShortUsd(m.founderExitCents + m.prefExitCents + m.teamExitCents) + " (0c)</text>");
+
+    capSvg.innerHTML = parts.join("");
+  }
+
+  function renderCapTableStudio() {
+    if (!capSvg) return;
+    var m = computeCapTableStudio(capState.preMoney, capState.newMoney, capState.poolPct, capState.exitVal, capState.participating);
+
+    var elPreOut = document.getElementById("capPreMoneyOut");
+    var elNewOut = document.getElementById("capNewMoneyOut");
+    var elPoolOut = document.getElementById("capPoolPctOut");
+    var elExitOut = document.getElementById("capExitValOut");
+    if (elPreOut) elPreOut.textContent = "$" + (m.preMoneyUsd / 1000000).toFixed(1) + "M";
+    if (elNewOut) elNewOut.textContent = "$" + (m.newMoneyUsd / 1000000).toFixed(2) + "M";
+    if (elPoolOut) elPoolOut.textContent = m.poolPct + "%";
+    if (elExitOut) elExitOut.textContent = "$" + (m.exitValUsd / 1000000).toFixed(0) + "M";
+
+    var badge = document.getElementById("capConservationBadge");
+    if (badge) {
+      badge.textContent = "share_conservation_verified: " + String(m.shareConserved && m.bpsConserved && m.exitConserved) + " · 10,000/10,000 bps · 0c exit drift";
+    }
+
+    var pill = document.getElementById("capStatusPill");
+    var banner = document.getElementById("capBanner");
+    var dirTxt = document.getElementById("capDirectiveText");
+    var statusCls = m.status === "CONTROL_ALERT" ? "control" : (m.status === "DILUTION_WATCH" ? "watch" : "healthy");
+    if (pill) {
+      pill.textContent = m.status;
+      pill.className = "cap-status-pill " + statusCls;
+    }
+    if (banner) {
+      banner.className = "directive-banner" + (m.status === "CONTROL_ALERT" ? " deficit" : (m.status === "DILUTION_WATCH" ? " tight" : ""));
+    }
+    if (dirTxt) {
+      dirTxt.textContent = "Founders dilute 85.00% → " + m.foundersPct.toFixed(2) + "% (−" + m.founderDilution.toFixed(2) + " pp) · $" + (m.exitValUsd / 1000000).toFixed(0) + "M Exit: " + m.exitMode + " · Founders " + fmtCentsUsd(m.founderExitCents) + " (" + m.founderExitPct.toFixed(2) + "%)";
+    }
+
+    var liqNote = document.getElementById("capLiqModeNote");
+    if (liqNote) liqNote.textContent = m.participating ? "1.0x Participating (Double-Dip)" : "1.0x Non-Participating";
+
+    var elFd = document.getElementById("capMetricFd");
+    var elPps = document.getElementById("capMetricPps");
+    var elFPct = document.getElementById("capMetricFoundersPct");
+    var elFDil = document.getElementById("capMetricDilution");
+    var elEMode = document.getElementById("capMetricExitMode");
+    var elPrefS = document.getElementById("capMetricPrefStack");
+    var elFExit = document.getElementById("capMetricFounderExit");
+    var elFExitSub = document.getElementById("capMetricFounderExitSub");
+
+    if (elFd) elFd.textContent = m.totalFdShares.toLocaleString("en-US");
+    if (elPps) elPps.textContent = "$" + m.ppsUsd.toFixed(4) + "/sh · +" + m.topUpShares.toLocaleString("en-US") + " pool";
+    if (elFPct) {
+      elFPct.textContent = m.foundersPct.toFixed(2) + "%";
+      elFPct.className = "vmetric-v tabular " + (m.foundersPct < 50 ? "bad" : (m.foundersPct < 60 ? "warn" : "safe"));
+    }
+    if (elFDil) elFDil.textContent = "85.00% → " + m.foundersPct.toFixed(2) + "% (−" + m.founderDilution.toFixed(2) + " pp)";
+    if (elEMode) {
+      elEMode.textContent = m.exitMode;
+      elEMode.className = "vmetric-v tabular " + (m.exitMode === "CONVERT_TO_COMMON" ? "safe" : (m.exitMode === "TAKE_PREFERENCE" ? "bad" : "warn"));
+    }
+    if (elPrefS) elPrefS.textContent = "Pref Stack $" + Math.round(m.prefStackCents / 100).toLocaleString("en-US");
+    if (elFExit) {
+      elFExit.textContent = fmtCentsUsd(m.founderExitCents);
+      elFExit.className = "vmetric-v tabular " + (m.founderExitPct >= 50 ? "safe" : "warn");
+    }
+    if (elFExitSub) elFExitSub.textContent = m.founderExitPct.toFixed(2) + "% · SAFE-001 " + m.safe1Moic.toFixed(2) + "x";
+
+    if (capPresetBtnsEl) {
+      var pBtns = capPresetBtnsEl.querySelectorAll("[data-cap-preset]");
+      for (var i = 0; i < pBtns.length; i++) {
+        var isAct = pBtns[i].getAttribute("data-cap-preset") === activeCapPreset;
+        pBtns[i].classList.toggle("active", isAct);
+        pBtns[i].setAttribute("aria-pressed", String(isAct));
+      }
+    }
+    if (capLiqBtnsEl) {
+      var lBtns = capLiqBtnsEl.querySelectorAll("[data-cap-liq]");
+      var activeLiqKey = capState.participating ? "participating" : "non_part";
+      for (var j = 0; j < lBtns.length; j++) {
+        var isL = lBtns[j].getAttribute("data-cap-liq") === activeLiqKey;
+        lBtns[j].classList.toggle("active", isL);
+        lBtns[j].setAttribute("aria-pressed", String(isL));
+      }
+    }
+
+    drawCapTableSvg(m);
+  }
+
+  if (capPresetBtnsEl) {
+    capPresetBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-cap-preset]");
+      if (!btn) return;
+      var k = btn.getAttribute("data-cap-preset");
+      var pr = CAP_PRESETS[k];
+      if (!pr) return;
+      activeCapPreset = k;
+      capState = {
+        preMoney: pr.preMoney,
+        newMoney: pr.newMoney,
+        poolPct: pr.poolPct,
+        exitVal: pr.exitVal,
+        participating: pr.participating
+      };
+      if (capPreSlider) capPreSlider.value = String(pr.preMoney);
+      if (capNewSlider) capNewSlider.value = String(pr.newMoney);
+      if (capPoolSlider) capPoolSlider.value = String(pr.poolPct);
+      if (capExitSlider) capExitSlider.value = String(pr.exitVal);
+      renderCapTableStudio();
+    });
+  }
+  if (capLiqBtnsEl) {
+    capLiqBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-cap-liq]");
+      if (!btn) return;
+      var mode = btn.getAttribute("data-cap-liq");
+      capState.participating = mode === "participating";
+      activeCapPreset = "";
+      renderCapTableStudio();
+    });
+  }
+  if (capPreSlider) {
+    capPreSlider.addEventListener("input", function () {
+      capState.preMoney = parseInt(capPreSlider.value, 10);
+      activeCapPreset = "";
+      renderCapTableStudio();
+    });
+  }
+  if (capNewSlider) {
+    capNewSlider.addEventListener("input", function () {
+      capState.newMoney = parseInt(capNewSlider.value, 10);
+      activeCapPreset = "";
+      renderCapTableStudio();
+    });
+  }
+  if (capPoolSlider) {
+    capPoolSlider.addEventListener("input", function () {
+      capState.poolPct = parseInt(capPoolSlider.value, 10);
+      activeCapPreset = "";
+      renderCapTableStudio();
+    });
+  }
+  if (capExitSlider) {
+    capExitSlider.addEventListener("input", function () {
+      capState.exitVal = parseInt(capExitSlider.value, 10);
+      activeCapPreset = "";
+      renderCapTableStudio();
+    });
+  }
+  renderCapTableStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 24-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -2151,7 +2922,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.6 (52 Tools · 31 URIs) & CLI Command Theater (32 Interactive Sessions)
+     10. Chapter VI — MCP v3.7 (54 Tools · 33 URIs) & CLI Command Theater (34 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -2168,13 +2939,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.6.0 stdio handshake (52 Tools · 31 URIs)</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.7.0 stdio handshake (54 Tools · 33 URIs)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 52 tools · 31 URIs (incl. <span class="hl-key">omni://shop/payroll</span> &amp; <span class="hl-key">omni://shop/shipping-audit</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/payroll</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">payroll-1.0</span>", "fully_loaded_usd": <span class="hl-ok">42543.86</span>, "ler": <span class="hl-ok">9.33</span>,\n' +
-        '   "payroll_conservation_verified": <span class="hl-ok">true</span>, "journal_balanced": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 54 tools · 33 URIs (incl. <span class="hl-key">omni://shop/cap-table</span> &amp; <span class="hl-key">omni://shop/intercompany</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/cap-table</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">captable-1.0</span>", "fd_shares": <span class="hl-ok">17014513</span>, "founders_post_pct": <span class="hl-ok">49.96</span>,\n' +
+        '   "share_conservation_verified": <span class="hl-ok">true</span>, "ownership_conservation_verified": <span class="hl-ok">true</span>, "exit_conservation_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -2193,7 +2964,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205.9ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/payroll</span>, <span class="hl-key">omni://shop/shipping-audit</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/cap-table</span>, <span class="hl-key">omni://shop/intercompany</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -2525,6 +3296,28 @@
         '  DIM Traps:   3 traps <span class="hl-key">$42.00 (+33 lb billed air)</span> — DHL <span class="hl-key">SHP-1008 $23.50</span> (+14lb) · FedEx <span class="hl-key">SHP-1007 $10.25</span> (+10lb) · UPS <span class="hl-key">SHP-1006 $8.25</span> (+9lb)\n' +
         '  Rate-Shop:   2 switches <span class="hl-ok">$13.50</span> — FedEx→USPS <span class="hl-dim">SHP-1010 $7.10 [ship:10]</span> · UPS→USPS <span class="hl-dim">SHP-1009 $6.40 [ship:9]</span>\n' +
         '<span class="hl-ok">✓</span> Non-Overlapping Bound: <span class="hl-ok">recoverable ($205.10) &lt;= billed ($537.00)</span> · 5 claim tickets ready before 15d GSR deadlines'
+    },
+    "cap-table": {
+      cmd: "omni-one cap-table --demo",
+      output:
+        '<span class="hl-dim"># Startup Cap Table, SAFE/Note Dilution &amp; Exit Waterfall Simulator (captable-1.0 · ADR-0018 · exact rational &amp; 10,000 bps Hamilton)</span>\n' +
+        '<span class="hl-key">OMNI-ONE CAP TABLE</span> · Series A · <span class="hl-key">CONTROL_ALERT</span> · <span class="hl-ok">share_conservation_verified: TRUE</span> · <span class="hl-ok">ownership_conservation_verified: TRUE</span> · <span class="hl-ok">exit_conservation_verified: TRUE</span>\n' +
+        '  Round Math:  Pre <span class="hl-dim">$12,000,000.00</span> + New <span class="hl-ok">$3,000,000.00</span> = Post <span class="hl-ok">$15,000,000.00</span> · Round PPS <span class="hl-ok">$0.8816</span> · FD <span class="hl-ok">17,014,513 sh</span> (10,000 bps)\n' +
+        '  Issuances:   +901,451 Pool Top-Up (10.00%) · +2,334,423 SAFEs (<span class="hl-key">SAFE-001</span> 1,271,016 7.47% CAP · <span class="hl-key">SAFE-002</span> 1,063,407 6.25% DISC) · +375,737 Note · +3,402,902 Ser A (20.00%)\n' +
+        '  Founders:    <span class="hl-dim">85.00% pre</span> → <span class="hl-key">49.96% post</span> (<span class="hl-key">-35.04 pp</span>; CEO 30.56% · CTO 19.40%) · Liq Pref Stack <span class="hl-key">$4,515,000.00</span> (1.0x Non-Part)\n' +
+        '  Exits (0c):  <span class="hl-key">$8M TAKE_PREFERENCE</span> (Pref $4,515,000 · Founders <span class="hl-key">$3,219,836.96</span> 40.25%) · <span class="hl-ok">$20M CONVERT_TO_COMMON</span> (Founders <span class="hl-ok">$11,101,633.37</span> 55.51% · SAFE-001 <span class="hl-ok">3.32x</span>)\n' +
+        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">$50M Founders $27,754,083.41 (8.30x) · $100M $55,508,166.82 (16.60x) · root 8cb0ac8b93e8d127…e37c921c</span>'
+    },
+    intercompany: {
+      cmd: "omni-one intercompany --demo",
+      output:
+        '<span class="hl-dim"># Multi-Entity Intercompany Elimination &amp; ASC 830 FX Consolidation (interco-1.0 · ADR-0018 · 5-way 0c conservation)</span>\n' +
+        '<span class="hl-key">OMNI-ONE INTERCOMPANY</span> · 3 entities (<span class="hl-dim">US-OPCO USD · UK-SUBCO GBP 1.27/1.30/1.22 · IP-HOLDCO USD</span>) · <span class="hl-key">RECONCILIATION_ACTION_NEEDED</span>\n' +
+        '  5-Way Proof: <span class="hl-ok">all_entities_balanced</span> · <span class="hl-ok">eliminations_balanced</span> · <span class="hl-ok">consolidated_balanced</span> · <span class="hl-ok">consolidation_conservation_verified</span> · <span class="hl-ok">cta_conservation_verified</span>\n' +
+        '  P&amp;L Roll-Up: Combined Rev <span class="hl-dim">$566,800.00</span> → Consol Rev <span class="hl-ok">$503,800.00</span> (<span class="hl-key">-$63,000.00</span> elim) · Combined NI <span class="hl-dim">$133,560.00</span> → Consol NI <span class="hl-ok">$129,360.00</span> (<span class="hl-key">-$4,200.00 UIP</span> · GM 68.21% · NM 25.68%)\n' +
+        '  Elims &amp; CTA: Total Eliminations <span class="hl-ok">$129,550.00</span> (6 balanced DR == CR entries) · ASC 830 FX CTA <span class="hl-ok">+$7,400.00</span>\n' +
+        '  Consol BS:   Assets <span class="hl-ok">$762,800.00</span> == Liabilities <span class="hl-key">$166,000.00</span> + Equity <span class="hl-ok">$596,800.00</span> (0c drift) · <span class="hl-key">IC-03 $350.00 mismatch</span> ($12,350 AR vs $12,000 AP → <span class="hl-key">1190 Suspense</span>)\n' +
+        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">merkle_root eb7fc51640ae3d61592a23efeafcfa47…42b1f7c · live in #captable-studio &amp; omni://shop/intercompany</span>'
     }
   };
 
@@ -2584,6 +3377,18 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Live Startup Cap Table, SAFE & Exit Waterfall Studio (#captable-studio)", sub: "Exact BigInt rational + 10,000 bps Hamilton solver: 17,014,513 FD sh, 49.96% Founders, $8M TAKE_PREFERENCE vs $20M CONVERT_TO_COMMON", cat: "Action", run: function () {
+      var el = document.getElementById("captable-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Startup Cap Table & Exit Waterfall Simulator (33 · cap-table)", sub: "Pre $12M + $3M Series A = $15M Post · $0.8816 PPS · 17,014,513 FD sh · Founders 49.96% · $20M Exit $11,101,633.37 (0c)", cat: "Action", run: function () {
+      renderSession("cap-table");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Multi-Entity Intercompany Consolidation (34 · intercompany)", sub: "US-OPCO / UK-SUBCO (GBP) / IP-HOLDCO · Consol Rev $503,800 · NI $129,360 (-$4,200 UIP) · CTA +$7,400 · Assets $762,800 (0c)", cat: "Action", run: function () {
+      renderSession("intercompany");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Live Browser RFC-6962 Cryptographic Tamper & Merkle Proof Playground (#vcp-studio)", sub: "Pure-JS FIPS 180-4 SHA-256 over real kpi:true_profit ($169.09) 6-hop proof — flip +$0.01 and watch VERIFIED → TAMPERED", cat: "Action", run: function () {
       var el = document.getElementById("vcp-studio");
       if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -2732,7 +3537,7 @@
     }}
   ];
 
-  // Index all 23 Living Docs chapters
+  // Index all 24 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -2745,7 +3550,7 @@
     });
   });
 
-  // Index all 52 MCP tools (v3.6)
+  // Index all 54 MCP tools (v3.7)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -2774,7 +3579,9 @@
     budget_variance: "budget-variance",
     suppliers: "suppliers",
     payroll: "payroll",
-    shipping_audit: "shipping-audit"
+    shipping_audit: "shipping-audit",
+    cap_table: "cap-table",
+    intercompany: "intercompany"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

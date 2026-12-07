@@ -1,13 +1,15 @@
-# CLI Reference (Omni-One v3.6)
+# CLI Reference (Omni-One v3.7)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture documented in [`ARCHITECTURE.md`](../ARCHITECTURE.md) and [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)–[ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (**34 deterministic engine workloads**), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0017`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture documented in [`ARCHITECTURE.md`](../ARCHITECTURE.md) and [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)–[ADR-0018](./adr/0018-cap-table-and-intercompany-consolidation.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) (**ALL 7/7 handbooks**), [Performance Benchmarks](./BENCHMARKS.md) (**36 deterministic engine workloads**), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0018`).
 
-## Core Daily Adoption Commands (v3.6)
+## Core Daily Adoption Commands (v3.7)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
+| `omni-one cap-table --demo [--file PATH] [--pre-money 12000000] [--new-money 3000000] [--pool-pct 10.0] [--participating] [--markdown\|--json]` | **Startup Cap Table, Post-Money SAFE / Convertible Note Dilution & Rational Exit Waterfall Engine (`captable-1.0`)** ([ADR-0018](./adr/0018-cap-table-and-intercompany-consolidation.md)): exact `Fraction` coupled YC Post-Money SAFE + note accrued interest + analytical pre-closing option-pool top-up (`share_conservation_verified=True`), exact Hamilton `10,000` bps ownership (`ownership_conservation_verified=True`), iterative Nash convert-vs-preference `0c` exit waterfalls (`exit_conservation_verified=True`, canceling unallocated pool to `$0`), and RFC-6962 `cap_table_merkle_root`; demo (`CONTROL_ALERT`): `$12M` pre + `$3M` new = **`$15M` post @ `$0.8816/sh`**, `10,000,000` pre + `901,451` pool top-up + `2,334,423` SAFE (`SAFE-001` `1,271,016` `VALUATION_CAP` `7.47%`; `SAFE-002` `1,063,407` `DISCOUNT` `6.25%`) + `375,737` Note (`NOTE-001` `$265k` `DISCOUNT` `2.21%`) + `3,402,902` Series A (`20.00%`) = **`17,014,513` FD shares**, Founders `85.00%` → **`49.96%`** (`-35.04` pp), Pref Stack **`$4,515,000.00`** (`1.0x` non-participating), `$8M` `TAKE_PREFERENCE` (Founders `$3,219,836.96` `40.25%`) / `$20M` `CONVERT_TO_COMMON` (Founders `$11,101,633.37` `55.51%`, SAFE-001 `3.32x`) (plus live **`#captable-studio`** in `web/index.html`) |
+| `omni-one intercompany --demo [--file PATH] [--group NAME] [--currency USD] [--period 2026-Q4] [--markdown\|--json]` | **Multi-Entity Intercompany Elimination & ASC 830 FX Consolidation Engine (`interco-1.0`)** ([ADR-0018](./adr/0018-cap-table-and-intercompany-consolidation.md)): exact integer-cent ASC 830 Current Rate FX translation (`avg` IS / `closing` BS / `historical` equity + exact CTA plug without masking locally unbalanced entities), balanced ASC 810 double-entry eliminations (`eliminations_balanced=True`, `DR == CR`) including unrealized inventory profit deferral on BOTH IS & BS (`DR 5000 / CR 1200`), transparent reciprocal mismatch isolation into `1190` Suspense, 5-way `0c` conservation, and RFC-6962 `consolidation_merkle_root`; demo (`RECONCILIATION_ACTION_NEEDED`, `3` entities `US-OPCO`/`UK-SUBCO` GBP `1.27/1.30/1.22`/`IP-HOLDCO`): Combined Rev `$566,800.00` → Consolidated **`$503,800.00`** (`-$63,000`), Combined NI `$133,560.00` → Consolidated **`$129,360.00`** (`-$4,200` UIP; GM `68.21%`, NM `25.68%`), Eliminations **`$129,550.00`** (`6` entries), CTA **`+$7,400.00`**, Assets **`$762,800.00` == L `$166,000.00` + E `$596,800.00`** (`0c` drift), `IC-03` **`$350.00`** mismatch → `1190` Suspense |
 | `omni-one payroll --demo [--file PATH] [--period 2026-11] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Employer Payroll Burden, Marginal Commissions & Labor Efficiency Ratio (`LER`) Engine (`payroll-1.0`)** ([ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)): exact integer-cent YTD wage-cap FICA SS (`$168.6k`) & FUTA (`$7.0k`), marginal commission refund clawbacks, `LER`, and balanced CPA accrual journal; demo (`seed=42`, `2026-11`, `6` employees / `5.5` FTE): Base `$29,900.00` + Overtime `$1,152.00` + Net Commissions `$5,500.00` (`$440.00` saved via refund clawbacks) = Gross **`$36,552.00`** + Employer Burden **`$5,991.86`** (`16.39%` effective) = **Fully Loaded Total `$42,543.86`**, `Payroll % of Revenue 28.75%` (`LABOR_RATIO_ALERT`), **`LER = 9.33`**, Rev/FTE `$26,909.09`, balanced accrual journal Debits == Credits == **`$42,543.86`** (`payroll_conservation_verified=True`, `journal_balanced=True`, `0c` drift), verbatim `[payroll:row]` citations |
 | `omni-one shipping-audit --demo [--file PATH] [--dim-divisor 139] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **Parcel Shipping Carrier DIM-Weight & GSR Invoice Auditor (`shipping-1.0`)** ([ADR-0017](./adr/0017-payroll-burden-and-shipping-dim-auditor.md)): exact integer-cent GSR late-delivery claims, duplicate billing, residential/DAS surcharge disputes, exact `ROUND_CEILING` DIM-weight air traps & non-overlapping rate-shop optimization; demo (`seed=42`, `16` shipments across `UPS`, `FedEx`, `USPS`, `DHL`): Total Billed **`$537.00`** → Claimable Carrier Refunds **`$149.60`** (`5` claim tickets: `2` GSR late `$102.70`, `1` duplicate `$18.75`, `2` surcharge disputes `$28.15`) + Recurring Optimization Savings **`$55.50`** (`3` DIM traps `$42.00` / `+33 lb` billed air + `2` rate-shop switches `$13.50`) = **Total Recoverable `$205.10` (`38.19%`)**, `shipping_conservation_verified=True` (`0c` drift, `recoverable <= billed`), verbatim `[ship:row]` citations |
 | `omni-one budget-variance --demo [--file PATH] [--material-threshold 5.0] [--shop "our shop"] [--seed 42] [--markdown\|--json]` | **FP&A Operating Budget-vs-Actuals, Price/Volume Variance & Rolling Full-Year Reforecast (`budget-1.0`)** ([ADR-0016](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)): exact integer-cent BvA variance (`FAVORABLE`/`UNFAVORABLE`/`ON_BUDGET`), exact 2-factor SKU Price/Volume decomposition (`volume_variance + price_variance == total_variance`), rolling Full-Year Reforecast (`YTD Actual + Remaining Budget`), and ranked material drivers; demo (`seed=42`, FY2026 `2026-YTD-Q3`, 9 completed months): **YTD Revenue Budget `$1,200,000.00` vs Actual `$1,264,850.00`** (`+$64,850.00` `+5.40%` `FAVORABLE` = **Volume `+$123,000.00`** + **Price `-$58,150.00`**, `0c` drift), **YTD Net Income Budget `$116,280.00` vs Actual `$100,859.60`** (`-$15,420.40` / `-13.26%`, `BUDGET_OVERRUN_ALERT`, `6` material drivers led by Paid Marketing `-$44,460` & COGS `-$36,000`), **FY Budget NI `$170,392.00` → FY Reforecast NI `$154,971.60`** (`$100,859.60 + $54,112.00`), 3-way conservation verified (`variance_conservation_verified=True`, `pv_conservation_verified=True`, `reforecast_conservation_verified=True`), verbatim `[bva:row]` / `[pv:row]` citations |
@@ -48,6 +50,42 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md) 
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## Startup Cap Table, SAFE / Note Dilution & Exit Waterfall (`omni-one cap-table`)
+
+Simulate a priced equity round with coupled YC Post-Money SAFEs, convertible-note simple accrued interest, analytical pre-closing option-pool shuffles, Hamilton Largest-Remainder `10,000` bps ownership conservation, iterative rational Nash convert-vs-preference `0c` exit waterfalls (canceling unallocated pool to `$0`), and an RFC-6962 `cap_table_merkle_root` (`captable-1.0`):
+
+```bash
+# 1. Run built-in Series A cap table & exit waterfall demo (CONTROL_ALERT)
+#    (Pre $12M + New $3M = Post $15M @ $0.8816/sh | 10M pre + 901,451 pool + 2,334,423 SAFE + 375,737 Note + 3,402,902 Ser A = 17,014,513 FD)
+#    (Founders: 85.00% -> 49.96% [-35.04 pp] | Pool: 10.00% | Pref Stack: $4,515,000.00 [1.0x non-participating])
+#    ($8M Exit: TAKE_PREFERENCE [Founders $3,219,836.96 · 40.25%] | $20M Exit: CONVERT_TO_COMMON [Founders $11,101,633.37 · 55.51% · SAFE-001 3.32x])
+omni-one cap-table --demo
+
+# 2. Override valuation / raise / pool target / participating preferred or emit Markdown / JSON
+omni-one cap-table --demo --pre-money 20000000 --new-money 5000000 --pool-pct 10.0 --markdown
+omni-one cap-table --demo --json
+```
+
+See [ADR-0018: Startup Cap Table (SAFE / Option-Pool Shuffle / Exit Waterfall) & Multi-Entity ASC 830 Intercompany Consolidation Architecture](./adr/0018-cap-table-and-intercompany-consolidation.md) and the live browser studio `#captable-studio` in [`web/index.html`](../web/index.html).
+
+## Multi-Entity Intercompany Elimination & ASC 830 FX Consolidation (`omni-one intercompany`)
+
+Consolidate multi-entity parent and international subsidiary trial balances in exact integer-cent `Decimal` arithmetic (`interco-1.0`): ASC 830 Current Rate FX translation (`avg` IS, `closing` BS, `historical` equity + exact CTA plug without masking locally unbalanced source entities), balanced ASC 810 double-entry eliminations (`DR == CR`) including unrealized inventory profit deferral on BOTH IS & BS (`DR 5000 / CR 1200`), transparent reciprocal mismatch isolation into `1190 Reconciling Intercompany Suspense`, 5-way `0c` line-by-line conservation, and an RFC-6962 `consolidation_merkle_root`:
+
+```bash
+# 1. Run built-in 3-entity holding-company consolidation demo (US-OPCO USD · UK-SUBCO GBP 1.27/1.30/1.22 · IP-HOLDCO USD)
+#    (Combined Rev $566,800.00 -> Consolidated $503,800.00 [-$63k] | Combined NI $133,560 -> Consolidated $129,360 [-$4.2k UIP; GM 68.21%, NM 25.68%])
+#    (Eliminations: $129,550.00 [6 balanced entries] | Total CTA: +$7,400.00 | Assets $762,800.00 == L $166,000 + E $596,800 · 0c drift)
+#    (IC-03 Mismatch: $350.00 [US-OPCO $12,350 AR vs UK-SUBCO $12,000 AP] -> isolated into 1190 Reconciling Interco Suspense)
+omni-one intercompany --demo
+
+# 2. Emit Markdown CPA workpaper or machine-readable JSON with Merkle root
+omni-one intercompany --demo --markdown
+omni-one intercompany --demo --json
+```
+
+See [ADR-0018: Startup Cap Table (SAFE / Option-Pool Shuffle / Exit Waterfall) & Multi-Entity ASC 830 Intercompany Consolidation Architecture](./adr/0018-cap-table-and-intercompany-consolidation.md).
 
 ## Employer Payroll Burden, Marginal Commissions & LER (`omni-one payroll`)
 
@@ -502,14 +540,14 @@ omni-one fx --demo --base EUR --components gmv=EUR,fees=EUR,shipping=GBP,cogs=CN
 omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 ```
 
-## MCP Server & IDE Wiring (`omni-one mcp ...` — MCP v3.6)
+## MCP Server & IDE Wiring (`omni-one mcp ...` — MCP v3.7)
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **52 tools** incl. `payroll`, `shipping_audit`, `budget_variance`, `suppliers`, `ar_aging`, `promo_audit`, `statements`, `rebalance`, `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **31 resource URIs** — 29 concrete incl. `omni://shop/payroll`, `omni://shop/shipping-audit`, `omni://shop/budget-variance`, `omni://shop/suppliers`, `omni://shop/ar-aging`, `omni://shop/promo-audit`, `omni://shop/statements`, `omni://shop/rebalance`, `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **54 tools** incl. `cap_table`, `intercompany`, `payroll`, `shipping_audit`, `budget_variance`, `suppliers`, `ar_aging`, `promo_audit`, `statements`, `rebalance`, `payouts`, `chargebacks`, `subscriptions`, `nexus`, `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **33 resource URIs** — 31 concrete incl. `omni://shop/cap-table`, `omni://shop/intercompany`, `omni://shop/payroll`, `omni://shop/shipping-audit`, `omni://shop/budget-variance`, `omni://shop/suppliers`, `omni://shop/ar-aging`, `omni://shop/promo-audit`, `omni://shop/statements`, `omni://shop/rebalance`, `omni://shop/payouts`, `omni://shop/chargebacks`, `omni://shop/subscriptions`, `omni://shop/nexus`, `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.6 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.6.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.7 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.7.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -524,9 +562,9 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one operations` | Full methodology loop: briefing → ontology → workshop → AIP → governance audit |
 | `omni-one export --demo --out briefing.csv` | Export briefing KPIs + actions to CSV |
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
-| `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/#cfoStudio`, GAAP 3-Statement Lender Pack Studio at `/accountant/#statementsStudio`, Showcase Edition 3.6 with 4 Live Studios `#runway-studio`/`#poas-studio`/`#nexus-studio`/`#vcp-studio` at `/showcase/`) |
+| `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`, Browser CFO Studio at `/close/#cfoStudio`, GAAP 3-Statement Lender Pack Studio at `/accountant/#statementsStudio`, Showcase Edition 3.7 with 5 Live Studios `#runway-studio`/`#poas-studio`/`#nexus-studio`/`#vcp-studio`/`#captable-studio` at `/showcase/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible **34-engine** offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible **36-engine** offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make verify|demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (`make verify` runs the complete offline OSS gate: strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + **3,564+ algebraic property proofs** + TS SDK v3.6 checks (`282/282`) + docs link check + zero `DeprecationWarning`s).
+`make verify|demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (`make verify` runs the complete offline OSS gate: strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + **3,844+ algebraic property proofs** + TS SDK v3.7 checks (`308/308`) + docs link check + zero `DeprecationWarning`s).

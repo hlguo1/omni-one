@@ -1,9 +1,17 @@
 """
-Omni-One MCP server v3.6 — backward-compatible facade over `omni_one.mcp` (52 Tools).
+Omni-One MCP server v3.7 — backward-compatible facade over `omni_one.mcp` (54 Tools).
 
-Exposes Seller OS, Employer Payroll Burden, Tiered Marginal Commissions & Labor Efficiency
-Ratio Engine (exact wage-capped FICA SS/FUTA employer taxes, zero-cliff marginal brackets,
-refund clawback netting, LER & balanced double-entry accrual journal with 0c conservation),
+Exposes Seller OS, Startup Cap Table, Post-Money SAFE / Convertible Note Dilution &
+Rational Exit Waterfall Engine (coupled exact-Fraction SAFE/note conversion & pre-closing
+option-pool shuffle, exact integer share conservation, Hamilton 10000 bps ownership
+conservation, iterative Nash 0c exit waterfalls & RFC-6962 cap_table_merkle_root),
+Multi-Entity Intercompany Elimination & ASC 830 FX Consolidation Engine (avg/closing/
+historical multi-rate FX translation + exact CTA plug, balanced ASC 810 double-entry
+eliminations including unrealized inventory profit on both IS & BS, reciprocal mismatch
+1190 suspense isolation, 5-way 0c line conservation & RFC-6962 consolidation_merkle_root),
+Employer Payroll Burden, Tiered Marginal Commissions & Labor Efficiency Ratio Engine
+(exact wage-capped FICA SS/FUTA employer taxes, zero-cliff marginal brackets, refund
+clawback netting, LER & balanced double-entry accrual journal with 0c conservation),
 Parcel Carrier Invoice, Dimensional-Weight (DIM) & Guaranteed Service Refund (GSR) Auditor
 (exact ROUND_CEILING DIM math, non-double-counted recovery bounds, 0c conservation & ready-
 to-file UPS/FedEx/USPS/DHL claim tickets), FP&A Operating Budget-vs-Actuals, Price/Volume
@@ -47,9 +55,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (52 tools, full JSON Schema per tool)
+       - tools/list               (54 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (29 concrete omni:// resources)
+       - resources/list           (31 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -110,6 +118,7 @@ from omni_one.mcp.tools import (
     tool_audit_packet,
     tool_auto,
     tool_budget_variance,
+    tool_cap_table,
     tool_cash_runway,
     tool_cashflow_close,
     tool_cfo_brief,
@@ -121,6 +130,7 @@ from omni_one.mcp.tools import (
     tool_fee_audit,
     tool_forecast_close,
     tool_fx_normalize,
+    tool_intercompany,
     tool_landed_cost,
     tool_margin_sentinel,
     tool_micro_close,
@@ -197,6 +207,7 @@ __all__ = [
     "tool_audit_packet",
     "tool_auto",
     "tool_budget_variance",
+    "tool_cap_table",
     "tool_cash_runway",
     "tool_cashflow_close",
     "tool_cfo_brief",
@@ -208,6 +219,7 @@ __all__ = [
     "tool_fee_audit",
     "tool_forecast_close",
     "tool_fx_normalize",
+    "tool_intercompany",
     "tool_landed_cost",
     "tool_margin_sentinel",
     "tool_micro_close",

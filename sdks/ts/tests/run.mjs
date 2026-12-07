@@ -360,20 +360,20 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.6 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.7 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.6.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.6.0");
+await ok("package.json bumped to 3.7.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.7.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.6.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.6\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.7.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.7\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -455,6 +455,11 @@ const V36_ENDPOINTS = {
   sellerShippingAudit: "/api/v1/seller/shipping-audit",
 };
 
+const V37_ENDPOINTS = {
+  sellerCapTable: "/api/v1/seller/cap-table",
+  sellerIntercompany: "/api/v1/seller/intercompany",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -469,6 +474,7 @@ const ALL_ENDPOINTS = {
   ...V34_ENDPOINTS,
   ...V35_ENDPOINTS,
   ...V36_ENDPOINTS,
+  ...V37_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -579,6 +585,28 @@ await ok("close.ts re-exports all 7 v3.6 payroll burden & shipping DIM/GSR audit
   }
 });
 
+await ok("close.ts re-exports all 14 v3.7 cap table & intercompany consolidation types", async () => {
+  for (const sym of [
+    "CapTableRequest",
+    "CapTableRoundTerms",
+    "CapTableHolderRow",
+    "CapTableConversionItem",
+    "CapTableExitPayoutRow",
+    "CapTableExitScenario",
+    "CapTableResponse",
+    "IntercompanyRequest",
+    "IntercompanyEntityRow",
+    "IntercompanyEliminationItem",
+    "IntercompanyMismatchItem",
+    "IntercompanyIncomeStatement",
+    "IntercompanyBalanceSheet",
+    "IntercompanyResponse",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
 const V24_INTERFACES = [
   "VerifyCloseResult",
   "SimulateProfitResult",
@@ -669,6 +697,13 @@ const V36_INTERFACES = [
   "PayrollBurdenReport",
   "ShippingAuditRequest",
   "ShippingAuditReport",
+];
+
+const V37_INTERFACES = [
+  "CapTableRequest",
+  "CapTableResponse",
+  "IntercompanyRequest",
+  "IntercompanyResponse",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -798,6 +833,23 @@ const V36_SUB_INTERFACES = {
   ],
 };
 
+const V37_SUB_INTERFACES = {
+  CapTableResponse: [
+    "CapTableRoundTerms",
+    "CapTableHolderRow",
+    "CapTableConversionItem",
+    "CapTableExitPayoutRow",
+    "CapTableExitScenario",
+  ],
+  IntercompanyResponse: [
+    "IntercompanyEntityRow",
+    "IntercompanyEliminationItem",
+    "IntercompanyMismatchItem",
+    "IntercompanyIncomeStatement",
+    "IntercompanyBalanceSheet",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -808,6 +860,7 @@ const SUB_INTERFACES = {
   ...V34_SUB_INTERFACES,
   ...V35_SUB_INTERFACES,
   ...V36_SUB_INTERFACES,
+  ...V37_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -823,6 +876,7 @@ for (const iface of [
   ...V34_INTERFACES,
   ...V35_INTERFACES,
   ...V36_INTERFACES,
+  ...V37_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -904,6 +958,11 @@ const V36_METHODS = [
   "auditShippingInvoices",
 ];
 
+const V37_METHODS = [
+  "simulateCapTable",
+  "consolidateIntercompany",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -917,6 +976,7 @@ for (const method of [
   ...V34_METHODS,
   ...V35_METHODS,
   ...V36_METHODS,
+  ...V37_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1151,21 +1211,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerShippingAudit, body, req);
     }
+    simulateCapTable(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerCapTable, body, req);
+    }
+    consolidateIntercompany(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerIntercompany, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.6.0",
+    SDK_VERSION: "3.7.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.6.0" and all 39 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.6.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 39);
+await ok(`runtime SDK_VERSION === "3.7.0" and all 41 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.7.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 41);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1188,6 +1256,8 @@ await ok(`runtime SDK_VERSION === "3.6.0" and all 39 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerSuppliers, "/api/v1/seller/suppliers");
   assert.equal(sdk.ENDPOINTS.sellerPayroll, "/api/v1/seller/payroll");
   assert.equal(sdk.ENDPOINTS.sellerShippingAudit, "/api/v1/seller/shipping-audit");
+  assert.equal(sdk.ENDPOINTS.sellerCapTable, "/api/v1/seller/cap-table");
+  assert.equal(sdk.ENDPOINTS.sellerIntercompany, "/api/v1/seller/intercompany");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1232,6 +1302,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes analyzeBudgetVariance() an
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditPayrollBurden() and auditShippingInvoices()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.auditPayrollBurden, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.auditShippingInvoices, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes simulateCapTable() and consolidateIntercompany()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.simulateCapTable, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.consolidateIntercompany, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -10989,6 +11068,2510 @@ await ok("sidecar roundtrip: auditShippingInvoices fails fast on 400 (1 attempt)
   );
   await assert.rejects(client.auditShippingInvoices({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on auditShippingInvoices must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// v3.7 Sidecars: Cap Table & Dilution Simulator (captable-1.0) +
+//                Multi-Entity ASC 830 Intercompany Consolidation (interco-1.0)
+// ---------------------------------------------------------------------------
+
+function goldenCapTablePayload() {
+  return (
+    {
+      "schema_version": "captable-1.0",
+      "shop_name": "our shop",
+      "round_name": "Series A",
+      "generated_at": "2026-12-07T21:02:16.527436+00:00",
+      "status": "CONTROL_ALERT",
+      "summary": "our shop Series A (CONTROL_ALERT): $12,000,000.00 pre + $3,000,000.00 new = $15,000,000.00 post @ $0.8816/sh | FD Shares: 17,014,513 | Founders: 85.00% -> 49.96% (-35.04 pp) | Pool: 10.00% (+901,451 top-up)",
+      "summary_text": "our shop Series A (CONTROL_ALERT): $12,000,000.00 pre + $3,000,000.00 new = $15,000,000.00 post @ $0.8816/sh | FD Shares: 17,014,513 | Founders: 85.00% -> 49.96% (-35.04 pp) | Pool: 10.00% (+901,451 top-up). 3 convertible instrument(s) convert into 2,710,160 shares ($1,515,000.00 converting balance); new investors receive 3,402,902 shares. Exit waterfall verified to 0c across 4 scenario(s) ($8M Exit to $100M Exit); 4 executive alert(s) raised.",
+      "round_terms": {
+        "pre_money_valuation_cents": 1200000000,
+        "pre_money_valuation_usd": 12000000.0,
+        "new_money_cents": 300000000,
+        "new_money_usd": 3000000.0,
+        "post_money_valuation_cents": 1500000000,
+        "post_money_valuation_usd": 15000000.0,
+        "price_per_share_usd": 0.8816,
+        "total_pre_round_shares": 10000000,
+        "existing_unallocated_pool_shares": 800000,
+        "option_pool_top_up_shares": 901451,
+        "post_round_unallocated_pool_shares": 1701451,
+        "safe_conversion_shares": 2334423,
+        "note_conversion_shares": 375737,
+        "new_investor_shares": 3402902,
+        "total_fully_diluted_shares": 17014513,
+        "founder_pre_shares": 8500000,
+        "founder_post_shares": 8500000,
+        "founder_pre_pct": 85.0,
+        "founder_post_pct": 49.96,
+        "founder_dilution_pct": 35.04,
+        "founder_relative_dilution_pct": 41.22,
+        "target_option_pool_pct": 10.0,
+        "actual_unallocated_pool_pct": 10.0,
+        "liquidation_preference_multiple": 1.0,
+        "participating_preferred": false,
+        "total_liquidation_preference_cents": 451500000,
+        "total_liquidation_preference_usd": 4515000.0,
+        "total_converting_balance_cents": 151500000,
+        "total_converting_balance_usd": 1515000.0,
+        "total_capital_raised_cents": 450000000,
+        "total_capital_raised_usd": 4500000.0
+      },
+      "pre_round_holders": [
+        {
+          "holder_id": "H-001",
+          "name": "Founder CEO",
+          "share_class": "COMMON",
+          "category": "FOUNDER",
+          "is_founder": true,
+          "is_unallocated_pool": false,
+          "shares": 5200000,
+          "ownership_bps": 5200,
+          "ownership_pct": 52.0
+        },
+        {
+          "holder_id": "H-002",
+          "name": "Founder CTO",
+          "share_class": "COMMON",
+          "category": "FOUNDER",
+          "is_founder": true,
+          "is_unallocated_pool": false,
+          "shares": 3300000,
+          "ownership_bps": 3300,
+          "ownership_pct": 33.0
+        },
+        {
+          "holder_id": "H-003",
+          "name": "Issued Employee Options",
+          "share_class": "OPTIONS_ISSUED",
+          "category": "EMPLOYEE",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "shares": 700000,
+          "ownership_bps": 700,
+          "ownership_pct": 7.0
+        },
+        {
+          "holder_id": "H-004",
+          "name": "Unallocated Option Pool",
+          "share_class": "OPTION_POOL_UNALLOCATED",
+          "category": "OPTION_POOL",
+          "is_founder": false,
+          "is_unallocated_pool": true,
+          "shares": 800000,
+          "ownership_bps": 800,
+          "ownership_pct": 8.0
+        }
+      ],
+      "instrument_conversions": [
+        {
+          "instrument_id": "SAFE-001",
+          "instrument_type": "SAFE",
+          "name": "Pre-Seed SAFE (YC Post-Money)",
+          "post_money": true,
+          "principal_cents": 50000000,
+          "principal_usd": 500000.0,
+          "interest_rate_pct": 0.0,
+          "days_outstanding": 0,
+          "accrued_interest_cents": 0,
+          "accrued_interest_usd": 0.0,
+          "converting_balance_cents": 50000000,
+          "converting_balance_usd": 500000.0,
+          "valuation_cap_cents": 500000000,
+          "valuation_cap_usd": 5000000.0,
+          "discount_pct": 20.0,
+          "cap_price_usd": 0.393386,
+          "discount_price_usd": 0.70528,
+          "priced_round_price_usd": 0.8816,
+          "effective_price_usd": 0.393386,
+          "conversion_trigger": "VALUATION_CAP",
+          "shares_issued": 1271016,
+          "post_round_ownership_bps": 747,
+          "post_round_ownership_pct": 7.47,
+          "implied_value_at_round_cents": 112052806,
+          "implied_value_at_round_usd": 1120528.06,
+          "paper_gain_cents": 62052806,
+          "paper_gain_usd": 620528.06,
+          "effective_discount_pct": 55.38
+        },
+        {
+          "instrument_id": "SAFE-002",
+          "instrument_type": "SAFE",
+          "name": "Seed SAFE (YC Post-Money)",
+          "post_money": true,
+          "principal_cents": 75000000,
+          "principal_usd": 750000.0,
+          "interest_rate_pct": 0.0,
+          "days_outstanding": 0,
+          "accrued_interest_cents": 0,
+          "accrued_interest_usd": 0.0,
+          "converting_balance_cents": 75000000,
+          "converting_balance_usd": 750000.0,
+          "valuation_cap_cents": 900000000,
+          "valuation_cap_usd": 9000000.0,
+          "discount_pct": 20.0,
+          "cap_price_usd": 0.708095,
+          "discount_price_usd": 0.70528,
+          "priced_round_price_usd": 0.8816,
+          "effective_price_usd": 0.70528,
+          "conversion_trigger": "DISCOUNT",
+          "shares_issued": 1063407,
+          "post_round_ownership_bps": 625,
+          "post_round_ownership_pct": 6.25,
+          "implied_value_at_round_cents": 93749990,
+          "implied_value_at_round_usd": 937499.9,
+          "paper_gain_cents": 18749990,
+          "paper_gain_usd": 187499.9,
+          "effective_discount_pct": 20.0
+        },
+        {
+          "instrument_id": "NOTE-001",
+          "instrument_type": "CONVERTIBLE_NOTE",
+          "name": "Bridge Convertible Note",
+          "post_money": false,
+          "principal_cents": 25000000,
+          "principal_usd": 250000.0,
+          "interest_rate_pct": 6.0,
+          "days_outstanding": 365,
+          "accrued_interest_cents": 1500000,
+          "accrued_interest_usd": 15000.0,
+          "converting_balance_cents": 26500000,
+          "converting_balance_usd": 265000.0,
+          "valuation_cap_cents": 1000000000,
+          "valuation_cap_usd": 10000000.0,
+          "discount_pct": 20.0,
+          "cap_price_usd": 1.0,
+          "discount_price_usd": 0.70528,
+          "priced_round_price_usd": 0.8816,
+          "effective_price_usd": 0.70528,
+          "conversion_trigger": "DISCOUNT",
+          "shares_issued": 375737,
+          "post_round_ownership_bps": 221,
+          "post_round_ownership_pct": 2.21,
+          "implied_value_at_round_cents": 33124984,
+          "implied_value_at_round_usd": 331249.84,
+          "paper_gain_cents": 6624984,
+          "paper_gain_usd": 66249.84,
+          "effective_discount_pct": 20.0
+        }
+      ],
+      "post_round_holders": [
+        {
+          "holder_id": "H-001",
+          "name": "Founder CEO",
+          "share_class": "COMMON",
+          "category": "FOUNDER",
+          "is_founder": true,
+          "is_unallocated_pool": false,
+          "is_preferred": false,
+          "pre_round_shares": 5200000,
+          "new_shares": 0,
+          "shares": 5200000,
+          "pre_ownership_bps": 5200,
+          "pre_ownership_pct": 52.0,
+          "ownership_bps": 3056,
+          "ownership_pct": 30.56,
+          "dilution_bps": -2144,
+          "dilution_pct": -21.44,
+          "invested_cents": 0,
+          "invested_usd": 0.0,
+          "liquidation_preference_cents": 0,
+          "liquidation_preference_usd": 0.0,
+          "liquidation_preference_multiple": 0.0,
+          "participating": false,
+          "seniority": 0,
+          "post_money_value_cents": 458432163,
+          "post_money_value_usd": 4584321.63
+        },
+        {
+          "holder_id": "H-002",
+          "name": "Founder CTO",
+          "share_class": "COMMON",
+          "category": "FOUNDER",
+          "is_founder": true,
+          "is_unallocated_pool": false,
+          "is_preferred": false,
+          "pre_round_shares": 3300000,
+          "new_shares": 0,
+          "shares": 3300000,
+          "pre_ownership_bps": 3300,
+          "pre_ownership_pct": 33.0,
+          "ownership_bps": 1940,
+          "ownership_pct": 19.4,
+          "dilution_bps": -1360,
+          "dilution_pct": -13.6,
+          "invested_cents": 0,
+          "invested_usd": 0.0,
+          "liquidation_preference_cents": 0,
+          "liquidation_preference_usd": 0.0,
+          "liquidation_preference_multiple": 0.0,
+          "participating": false,
+          "seniority": 0,
+          "post_money_value_cents": 290928104,
+          "post_money_value_usd": 2909281.04
+        },
+        {
+          "holder_id": "H-003",
+          "name": "Issued Employee Options",
+          "share_class": "OPTIONS_ISSUED",
+          "category": "EMPLOYEE",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "is_preferred": false,
+          "pre_round_shares": 700000,
+          "new_shares": 0,
+          "shares": 700000,
+          "pre_ownership_bps": 700,
+          "pre_ownership_pct": 7.0,
+          "ownership_bps": 411,
+          "ownership_pct": 4.11,
+          "dilution_bps": -289,
+          "dilution_pct": -2.89,
+          "invested_cents": 0,
+          "invested_usd": 0.0,
+          "liquidation_preference_cents": 0,
+          "liquidation_preference_usd": 0.0,
+          "liquidation_preference_multiple": 0.0,
+          "participating": false,
+          "seniority": 0,
+          "post_money_value_cents": 61712022,
+          "post_money_value_usd": 617120.22
+        },
+        {
+          "holder_id": "H-004",
+          "name": "Unallocated Option Pool",
+          "share_class": "OPTION_POOL_UNALLOCATED",
+          "category": "OPTION_POOL",
+          "is_founder": false,
+          "is_unallocated_pool": true,
+          "is_preferred": false,
+          "pre_round_shares": 800000,
+          "new_shares": 901451,
+          "shares": 1701451,
+          "pre_ownership_bps": 800,
+          "pre_ownership_pct": 8.0,
+          "ownership_bps": 1000,
+          "ownership_pct": 10.0,
+          "dilution_bps": 200,
+          "dilution_pct": 2.0,
+          "invested_cents": 0,
+          "invested_usd": 0.0,
+          "liquidation_preference_cents": 0,
+          "liquidation_preference_usd": 0.0,
+          "liquidation_preference_multiple": 0.0,
+          "participating": false,
+          "seniority": 0,
+          "post_money_value_cents": 149999974,
+          "post_money_value_usd": 1499999.74
+        },
+        {
+          "holder_id": "SAFE-001",
+          "name": "Pre-Seed SAFE (YC Post-Money)",
+          "share_class": "SAFE_PREFERRED",
+          "category": "SAFE_INVESTOR",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "is_preferred": true,
+          "pre_round_shares": 0,
+          "new_shares": 1271016,
+          "shares": 1271016,
+          "pre_ownership_bps": 0,
+          "pre_ownership_pct": 0.0,
+          "ownership_bps": 747,
+          "ownership_pct": 7.47,
+          "dilution_bps": 747,
+          "dilution_pct": 7.47,
+          "invested_cents": 50000000,
+          "invested_usd": 500000.0,
+          "liquidation_preference_cents": 50000000,
+          "liquidation_preference_usd": 500000.0,
+          "liquidation_preference_multiple": 1.0,
+          "participating": false,
+          "seniority": 1,
+          "post_money_value_cents": 112052810,
+          "post_money_value_usd": 1120528.1
+        },
+        {
+          "holder_id": "SAFE-002",
+          "name": "Seed SAFE (YC Post-Money)",
+          "share_class": "SAFE_PREFERRED",
+          "category": "SAFE_INVESTOR",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "is_preferred": true,
+          "pre_round_shares": 0,
+          "new_shares": 1063407,
+          "shares": 1063407,
+          "pre_ownership_bps": 0,
+          "pre_ownership_pct": 0.0,
+          "ownership_bps": 625,
+          "ownership_pct": 6.25,
+          "dilution_bps": 625,
+          "dilution_pct": 6.25,
+          "invested_cents": 75000000,
+          "invested_usd": 750000.0,
+          "liquidation_preference_cents": 75000000,
+          "liquidation_preference_usd": 750000.0,
+          "liquidation_preference_multiple": 1.0,
+          "participating": false,
+          "seniority": 1,
+          "post_money_value_cents": 93749994,
+          "post_money_value_usd": 937499.94
+        },
+        {
+          "holder_id": "NOTE-001",
+          "name": "Bridge Convertible Note",
+          "share_class": "NOTE_PREFERRED",
+          "category": "NOTE_INVESTOR",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "is_preferred": true,
+          "pre_round_shares": 0,
+          "new_shares": 375737,
+          "shares": 375737,
+          "pre_ownership_bps": 0,
+          "pre_ownership_pct": 0.0,
+          "ownership_bps": 221,
+          "ownership_pct": 2.21,
+          "dilution_bps": 221,
+          "dilution_pct": 2.21,
+          "invested_cents": 26500000,
+          "invested_usd": 265000.0,
+          "liquidation_preference_cents": 26500000,
+          "liquidation_preference_usd": 265000.0,
+          "liquidation_preference_multiple": 1.0,
+          "participating": false,
+          "seniority": 1,
+          "post_money_value_cents": 33124986,
+          "post_money_value_usd": 331249.86
+        },
+        {
+          "holder_id": "INV-001",
+          "name": "Lead VC (Series A)",
+          "share_class": "SERIES_A_PREFERRED",
+          "category": "NEW_INVESTOR",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "is_preferred": true,
+          "pre_round_shares": 0,
+          "new_shares": 2835752,
+          "shares": 2835752,
+          "pre_ownership_bps": 0,
+          "pre_ownership_pct": 0.0,
+          "ownership_bps": 1667,
+          "ownership_pct": 16.67,
+          "dilution_bps": 1667,
+          "dilution_pct": 16.67,
+          "invested_cents": 250000000,
+          "invested_usd": 2500000.0,
+          "liquidation_preference_cents": 250000000,
+          "liquidation_preference_usd": 2500000.0,
+          "liquidation_preference_multiple": 1.0,
+          "participating": false,
+          "seniority": 1,
+          "post_money_value_cents": 249999985,
+          "post_money_value_usd": 2499999.85
+        },
+        {
+          "holder_id": "INV-002",
+          "name": "Strategic Co-Investor (Series A)",
+          "share_class": "SERIES_A_PREFERRED",
+          "category": "NEW_INVESTOR",
+          "is_founder": false,
+          "is_unallocated_pool": false,
+          "is_preferred": true,
+          "pre_round_shares": 0,
+          "new_shares": 567150,
+          "shares": 567150,
+          "pre_ownership_bps": 0,
+          "pre_ownership_pct": 0.0,
+          "ownership_bps": 333,
+          "ownership_pct": 3.33,
+          "dilution_bps": 333,
+          "dilution_pct": 3.33,
+          "invested_cents": 50000000,
+          "invested_usd": 500000.0,
+          "liquidation_preference_cents": 50000000,
+          "liquidation_preference_usd": 500000.0,
+          "liquidation_preference_multiple": 1.0,
+          "participating": false,
+          "seniority": 1,
+          "post_money_value_cents": 49999962,
+          "post_money_value_usd": 499999.62
+        }
+      ],
+      "exit_waterfall": [
+        {
+          "scenario_label": "$8M Exit",
+          "exit_valuation_cents": 800000000,
+          "exit_valuation_usd": 8000000.0,
+          "total_payout_cents": 800000000,
+          "total_payout_usd": 8000000.0,
+          "preferred_payout_cents": 451500000,
+          "preferred_payout_usd": 4515000.0,
+          "common_payout_cents": 348500000,
+          "common_payout_usd": 3485000.0,
+          "founder_payout_cents": 321983696,
+          "founder_payout_usd": 3219836.96,
+          "founder_payout_pct": 40.25,
+          "preferred_taking_preference_count": 5,
+          "preferred_converting_count": 0,
+          "preferred_participating_count": 0,
+          "conservation_verified": true,
+          "payouts": [
+            {
+              "holder_id": "H-001",
+              "name": "Founder CEO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 5200000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 196978261,
+              "residual_payout_usd": 1969782.61,
+              "payout_cents": 196978261,
+              "payout_usd": 1969782.61,
+              "payout_bps": 2462,
+              "payout_pct": 24.62,
+              "moic": null
+            },
+            {
+              "holder_id": "H-002",
+              "name": "Founder CTO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 3300000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 125005435,
+              "residual_payout_usd": 1250054.35,
+              "payout_cents": 125005435,
+              "payout_usd": 1250054.35,
+              "payout_bps": 1563,
+              "payout_pct": 15.63,
+              "moic": null
+            },
+            {
+              "holder_id": "H-003",
+              "name": "Issued Employee Options",
+              "share_class": "OPTIONS_ISSUED",
+              "category": "EMPLOYEE",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 700000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 26516304,
+              "residual_payout_usd": 265163.04,
+              "payout_cents": 26516304,
+              "payout_usd": 265163.04,
+              "payout_bps": 331,
+              "payout_pct": 3.31,
+              "moic": null
+            },
+            {
+              "holder_id": "H-004",
+              "name": "Unallocated Option Pool",
+              "share_class": "OPTION_POOL_UNALLOCATED",
+              "category": "OPTION_POOL",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 1701451,
+              "election": "UNALLOCATED_CANCELED",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 0,
+              "payout_usd": 0.0,
+              "payout_bps": 0,
+              "payout_pct": 0.0,
+              "moic": null
+            },
+            {
+              "holder_id": "SAFE-001",
+              "name": "Pre-Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1271016,
+              "election": "TAKE_PREFERENCE",
+              "preference_payout_cents": 50000000,
+              "preference_payout_usd": 500000.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 50000000,
+              "payout_usd": 500000.0,
+              "payout_bps": 625,
+              "payout_pct": 6.25,
+              "moic": 1.0
+            },
+            {
+              "holder_id": "SAFE-002",
+              "name": "Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1063407,
+              "election": "TAKE_PREFERENCE",
+              "preference_payout_cents": 75000000,
+              "preference_payout_usd": 750000.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 75000000,
+              "payout_usd": 750000.0,
+              "payout_bps": 938,
+              "payout_pct": 9.38,
+              "moic": 1.0
+            },
+            {
+              "holder_id": "NOTE-001",
+              "name": "Bridge Convertible Note",
+              "share_class": "NOTE_PREFERRED",
+              "category": "NOTE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 375737,
+              "election": "TAKE_PREFERENCE",
+              "preference_payout_cents": 26500000,
+              "preference_payout_usd": 265000.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 26500000,
+              "payout_usd": 265000.0,
+              "payout_bps": 331,
+              "payout_pct": 3.31,
+              "moic": 1.0
+            },
+            {
+              "holder_id": "INV-001",
+              "name": "Lead VC (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 2835752,
+              "election": "TAKE_PREFERENCE",
+              "preference_payout_cents": 250000000,
+              "preference_payout_usd": 2500000.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 250000000,
+              "payout_usd": 2500000.0,
+              "payout_bps": 3125,
+              "payout_pct": 31.25,
+              "moic": 1.0
+            },
+            {
+              "holder_id": "INV-002",
+              "name": "Strategic Co-Investor (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 567150,
+              "election": "TAKE_PREFERENCE",
+              "preference_payout_cents": 50000000,
+              "preference_payout_usd": 500000.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 50000000,
+              "payout_usd": 500000.0,
+              "payout_bps": 625,
+              "payout_pct": 6.25,
+              "moic": 1.0
+            }
+          ]
+        },
+        {
+          "scenario_label": "$20M Exit",
+          "exit_valuation_cents": 2000000000,
+          "exit_valuation_usd": 20000000.0,
+          "total_payout_cents": 2000000000,
+          "total_payout_usd": 20000000.0,
+          "preferred_payout_cents": 798411447,
+          "preferred_payout_usd": 7984114.47,
+          "common_payout_cents": 1201588553,
+          "common_payout_usd": 12015885.53,
+          "founder_payout_cents": 1110163337,
+          "founder_payout_usd": 11101633.37,
+          "founder_payout_pct": 55.51,
+          "preferred_taking_preference_count": 0,
+          "preferred_converting_count": 5,
+          "preferred_participating_count": 0,
+          "conservation_verified": true,
+          "payouts": [
+            {
+              "holder_id": "H-001",
+              "name": "Founder CEO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 5200000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 679158747,
+              "residual_payout_usd": 6791587.47,
+              "payout_cents": 679158747,
+              "payout_usd": 6791587.47,
+              "payout_bps": 3396,
+              "payout_pct": 33.96,
+              "moic": null
+            },
+            {
+              "holder_id": "H-002",
+              "name": "Founder CTO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 3300000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 431004590,
+              "residual_payout_usd": 4310045.9,
+              "payout_cents": 431004590,
+              "payout_usd": 4310045.9,
+              "payout_bps": 2155,
+              "payout_pct": 21.55,
+              "moic": null
+            },
+            {
+              "holder_id": "H-003",
+              "name": "Issued Employee Options",
+              "share_class": "OPTIONS_ISSUED",
+              "category": "EMPLOYEE",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 700000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 91425216,
+              "residual_payout_usd": 914252.16,
+              "payout_cents": 91425216,
+              "payout_usd": 914252.16,
+              "payout_bps": 457,
+              "payout_pct": 4.57,
+              "moic": null
+            },
+            {
+              "holder_id": "H-004",
+              "name": "Unallocated Option Pool",
+              "share_class": "OPTION_POOL_UNALLOCATED",
+              "category": "OPTION_POOL",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 1701451,
+              "election": "UNALLOCATED_CANCELED",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 0,
+              "payout_usd": 0.0,
+              "payout_bps": 0,
+              "payout_pct": 0.0,
+              "moic": null
+            },
+            {
+              "holder_id": "SAFE-001",
+              "name": "Pre-Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1271016,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 166004160,
+              "residual_payout_usd": 1660041.6,
+              "payout_cents": 166004160,
+              "payout_usd": 1660041.6,
+              "payout_bps": 830,
+              "payout_pct": 8.3,
+              "moic": 3.32
+            },
+            {
+              "holder_id": "SAFE-002",
+              "name": "Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1063407,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 138888878,
+              "residual_payout_usd": 1388888.78,
+              "payout_cents": 138888878,
+              "payout_usd": 1388888.78,
+              "payout_bps": 695,
+              "payout_pct": 6.95,
+              "moic": 1.85
+            },
+            {
+              "holder_id": "NOTE-001",
+              "name": "Bridge Convertible Note",
+              "share_class": "NOTE_PREFERRED",
+              "category": "NOTE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 375737,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 49074052,
+              "residual_payout_usd": 490740.52,
+              "payout_cents": 49074052,
+              "payout_usd": 490740.52,
+              "payout_bps": 245,
+              "payout_pct": 2.45,
+              "moic": 1.85
+            },
+            {
+              "holder_id": "INV-001",
+              "name": "Lead VC (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 2835752,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 370370341,
+              "residual_payout_usd": 3703703.41,
+              "payout_cents": 370370341,
+              "payout_usd": 3703703.41,
+              "payout_bps": 1852,
+              "payout_pct": 18.52,
+              "moic": 1.48
+            },
+            {
+              "holder_id": "INV-002",
+              "name": "Strategic Co-Investor (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 567150,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 74074016,
+              "residual_payout_usd": 740740.16,
+              "payout_cents": 74074016,
+              "payout_usd": 740740.16,
+              "payout_bps": 370,
+              "payout_pct": 3.7,
+              "moic": 1.48
+            }
+          ]
+        },
+        {
+          "scenario_label": "$50M Exit",
+          "exit_valuation_cents": 5000000000,
+          "exit_valuation_usd": 50000000.0,
+          "total_payout_cents": 5000000000,
+          "total_payout_usd": 50000000.0,
+          "preferred_payout_cents": 1996028619,
+          "preferred_payout_usd": 19960286.19,
+          "common_payout_cents": 3003971381,
+          "common_payout_usd": 30039713.81,
+          "founder_payout_cents": 2775408341,
+          "founder_payout_usd": 27754083.41,
+          "founder_payout_pct": 55.51,
+          "preferred_taking_preference_count": 0,
+          "preferred_converting_count": 5,
+          "preferred_participating_count": 0,
+          "conservation_verified": true,
+          "payouts": [
+            {
+              "holder_id": "H-001",
+              "name": "Founder CEO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 5200000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 1697896867,
+              "residual_payout_usd": 16978968.67,
+              "payout_cents": 1697896867,
+              "payout_usd": 16978968.67,
+              "payout_bps": 3396,
+              "payout_pct": 33.96,
+              "moic": null
+            },
+            {
+              "holder_id": "H-002",
+              "name": "Founder CTO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 3300000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 1077511474,
+              "residual_payout_usd": 10775114.74,
+              "payout_cents": 1077511474,
+              "payout_usd": 10775114.74,
+              "payout_bps": 2155,
+              "payout_pct": 21.55,
+              "moic": null
+            },
+            {
+              "holder_id": "H-003",
+              "name": "Issued Employee Options",
+              "share_class": "OPTIONS_ISSUED",
+              "category": "EMPLOYEE",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 700000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 228563040,
+              "residual_payout_usd": 2285630.4,
+              "payout_cents": 228563040,
+              "payout_usd": 2285630.4,
+              "payout_bps": 457,
+              "payout_pct": 4.57,
+              "moic": null
+            },
+            {
+              "holder_id": "H-004",
+              "name": "Unallocated Option Pool",
+              "share_class": "OPTION_POOL_UNALLOCATED",
+              "category": "OPTION_POOL",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 1701451,
+              "election": "UNALLOCATED_CANCELED",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 0,
+              "payout_usd": 0.0,
+              "payout_bps": 0,
+              "payout_pct": 0.0,
+              "moic": null
+            },
+            {
+              "holder_id": "SAFE-001",
+              "name": "Pre-Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1271016,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 415010401,
+              "residual_payout_usd": 4150104.01,
+              "payout_cents": 415010401,
+              "payout_usd": 4150104.01,
+              "payout_bps": 830,
+              "payout_pct": 8.3,
+              "moic": 8.3
+            },
+            {
+              "holder_id": "SAFE-002",
+              "name": "Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1063407,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 347222195,
+              "residual_payout_usd": 3472221.95,
+              "payout_cents": 347222195,
+              "payout_usd": 3472221.95,
+              "payout_bps": 695,
+              "payout_pct": 6.95,
+              "moic": 4.63
+            },
+            {
+              "holder_id": "NOTE-001",
+              "name": "Bridge Convertible Note",
+              "share_class": "NOTE_PREFERRED",
+              "category": "NOTE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 375737,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 122685130,
+              "residual_payout_usd": 1226851.3,
+              "payout_cents": 122685130,
+              "payout_usd": 1226851.3,
+              "payout_bps": 245,
+              "payout_pct": 2.45,
+              "moic": 4.63
+            },
+            {
+              "holder_id": "INV-001",
+              "name": "Lead VC (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 2835752,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 925925853,
+              "residual_payout_usd": 9259258.53,
+              "payout_cents": 925925853,
+              "payout_usd": 9259258.53,
+              "payout_bps": 1852,
+              "payout_pct": 18.52,
+              "moic": 3.7
+            },
+            {
+              "holder_id": "INV-002",
+              "name": "Strategic Co-Investor (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 567150,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 185185040,
+              "residual_payout_usd": 1851850.4,
+              "payout_cents": 185185040,
+              "payout_usd": 1851850.4,
+              "payout_bps": 370,
+              "payout_pct": 3.7,
+              "moic": 3.7
+            }
+          ]
+        },
+        {
+          "scenario_label": "$100M Exit",
+          "exit_valuation_cents": 10000000000,
+          "exit_valuation_usd": 100000000.0,
+          "total_payout_cents": 10000000000,
+          "total_payout_usd": 100000000.0,
+          "preferred_payout_cents": 3992057239,
+          "preferred_payout_usd": 39920572.39,
+          "common_payout_cents": 6007942761,
+          "common_payout_usd": 60079427.61,
+          "founder_payout_cents": 5550816682,
+          "founder_payout_usd": 55508166.82,
+          "founder_payout_pct": 55.51,
+          "preferred_taking_preference_count": 0,
+          "preferred_converting_count": 5,
+          "preferred_participating_count": 0,
+          "conservation_verified": true,
+          "payouts": [
+            {
+              "holder_id": "H-001",
+              "name": "Founder CEO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 5200000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 3395793735,
+              "residual_payout_usd": 33957937.35,
+              "payout_cents": 3395793735,
+              "payout_usd": 33957937.35,
+              "payout_bps": 3396,
+              "payout_pct": 33.96,
+              "moic": null
+            },
+            {
+              "holder_id": "H-002",
+              "name": "Founder CTO",
+              "share_class": "COMMON",
+              "category": "FOUNDER",
+              "is_founder": true,
+              "is_preferred": false,
+              "shares": 3300000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 2155022947,
+              "residual_payout_usd": 21550229.47,
+              "payout_cents": 2155022947,
+              "payout_usd": 21550229.47,
+              "payout_bps": 2155,
+              "payout_pct": 21.55,
+              "moic": null
+            },
+            {
+              "holder_id": "H-003",
+              "name": "Issued Employee Options",
+              "share_class": "OPTIONS_ISSUED",
+              "category": "EMPLOYEE",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 700000,
+              "election": "COMMON_PRO_RATA",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 457126079,
+              "residual_payout_usd": 4571260.79,
+              "payout_cents": 457126079,
+              "payout_usd": 4571260.79,
+              "payout_bps": 457,
+              "payout_pct": 4.57,
+              "moic": null
+            },
+            {
+              "holder_id": "H-004",
+              "name": "Unallocated Option Pool",
+              "share_class": "OPTION_POOL_UNALLOCATED",
+              "category": "OPTION_POOL",
+              "is_founder": false,
+              "is_preferred": false,
+              "shares": 1701451,
+              "election": "UNALLOCATED_CANCELED",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 0,
+              "residual_payout_usd": 0.0,
+              "payout_cents": 0,
+              "payout_usd": 0.0,
+              "payout_bps": 0,
+              "payout_pct": 0.0,
+              "moic": null
+            },
+            {
+              "holder_id": "SAFE-001",
+              "name": "Pre-Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1271016,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 830020802,
+              "residual_payout_usd": 8300208.02,
+              "payout_cents": 830020802,
+              "payout_usd": 8300208.02,
+              "payout_bps": 830,
+              "payout_pct": 8.3,
+              "moic": 16.6
+            },
+            {
+              "holder_id": "SAFE-002",
+              "name": "Seed SAFE (YC Post-Money)",
+              "share_class": "SAFE_PREFERRED",
+              "category": "SAFE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 1063407,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 694444390,
+              "residual_payout_usd": 6944443.9,
+              "payout_cents": 694444390,
+              "payout_usd": 6944443.9,
+              "payout_bps": 695,
+              "payout_pct": 6.95,
+              "moic": 9.26
+            },
+            {
+              "holder_id": "NOTE-001",
+              "name": "Bridge Convertible Note",
+              "share_class": "NOTE_PREFERRED",
+              "category": "NOTE_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 375737,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 245370260,
+              "residual_payout_usd": 2453702.6,
+              "payout_cents": 245370260,
+              "payout_usd": 2453702.6,
+              "payout_bps": 245,
+              "payout_pct": 2.45,
+              "moic": 9.26
+            },
+            {
+              "holder_id": "INV-001",
+              "name": "Lead VC (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 2835752,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 1851851707,
+              "residual_payout_usd": 18518517.07,
+              "payout_cents": 1851851707,
+              "payout_usd": 18518517.07,
+              "payout_bps": 1852,
+              "payout_pct": 18.52,
+              "moic": 7.41
+            },
+            {
+              "holder_id": "INV-002",
+              "name": "Strategic Co-Investor (Series A)",
+              "share_class": "SERIES_A_PREFERRED",
+              "category": "NEW_INVESTOR",
+              "is_founder": false,
+              "is_preferred": true,
+              "shares": 567150,
+              "election": "CONVERT_TO_COMMON",
+              "preference_payout_cents": 0,
+              "preference_payout_usd": 0.0,
+              "residual_payout_cents": 370370080,
+              "residual_payout_usd": 3703700.8,
+              "payout_cents": 370370080,
+              "payout_usd": 3703700.8,
+              "payout_bps": 370,
+              "payout_pct": 3.7,
+              "moic": 7.41
+            }
+          ]
+        }
+      ],
+      "alerts": [
+        {
+          "code": "FOUNDER_DILUTION_ALERT",
+          "severity": "HIGH",
+          "title": "Founder Ownership Dilution & Control Watch",
+          "message": "Founder ownership dilutes from 85.00% to 49.96% (-35.04 pp). Founders fall below 50.00% voting majority control.",
+          "metric_value": 49.96
+        },
+        {
+          "code": "SAFE_CAP_COMPRESSION",
+          "severity": "HIGH",
+          "title": "SAFE / Note Valuation Cap Compression",
+          "message": "1 instrument(s) (Pre-Seed SAFE (YC Post-Money)) convert on valuation cap with up to 55.38% effective discount to round PPS; all converting instruments take 15.93% post-round ($874,277.80 paper value uplift).",
+          "metric_value": 55.38
+        },
+        {
+          "code": "POOL_SHUFFLE_IMPACT",
+          "severity": "HIGH",
+          "title": "Pre-Closing Option Pool Shuffle Dilution",
+          "message": "Option pool top-up adds 901,451 shares (5.30% of post-round FD) out of pre-money capitalization to hit 10.00% unallocated pool, reducing round PPS from $0.9441 to $0.8816 (-6.62%).",
+          "metric_value": 5.3
+        },
+        {
+          "code": "LIQUIDATION_OVERHANG",
+          "severity": "MEDIUM",
+          "title": "Preferred Liquidation Preference Overhang",
+          "message": "Total preferred liquidation preference stack is $4,515,000.00 (1.00x, non-participating) At $8M Exit, 5 preferred holder(s) elect TAKE_PREFERENCE, capturing $4,515,000.00 (56.44% of exit proceeds).",
+          "metric_value": 4515000.0
+        }
+      ],
+      "share_conservation_verified": true,
+      "ownership_conservation_verified": true,
+      "exit_conservation_verified": true,
+      "cap_table_merkle_root": "6f3ac85c708d7c1c29c84230fdcfb7298d1737ca00ea45696e2505baddeee66f",
+      "deterministic": true,
+      "offline": true,
+      "free": true,
+      "rendered_markdown": "## Omni-One Cap Table, SAFE/Note Dilution & Exit Waterfall: our shop \u2014 Series A\n\n> **our shop Series A (CONTROL_ALERT): $12,000,000.00 pre + $3,000,000.00 new = $15,000,000.00 post @ $0.8816/sh | FD Shares: 17,014,513 | Founders: 85.00% -> 49.96% (-35.04 pp) | Pool: 10.00% (+901,451 top-up)**\n\n- **Status**: `CONTROL_ALERT` | **Schema**: `captable-1.0` | **Shares**: VERIFIED | **Ownership**: VERIFIED (`10,000` bps) | **Exit Waterfall**: VERIFIED (`0c` drift)\n- **Valuation & Pricing**: Pre-Money **`$12,000,000.00`** + New Money **`$3,000,000.00`** = Post-Money **`$15,000,000.00`** | Round PPS **`$0.8816`**\n- **Founder Ownership & Pool**: Founders `85.00%` -> **`49.96%`** (Dilution `-35.04%`) | Unallocated Pool Target `10.00%` -> Actual **`10.00%`** (`+901,451` top-up shares)\n- **Preference Stack**: `1.00x` Non-Participating Preferred | Total Preference Stack **`$4,515,000.00`**"
+    }
+  );
+}
+
+function goldenIntercompanyPayload() {
+  return (
+    {
+      "schema_version": "interco-1.0",
+      "group_name": "Omni-One Holdings Inc.",
+      "reporting_currency": "USD",
+      "period": "2026-Q4",
+      "generated_at": "2026-12-07T21:02:16.530515+00:00",
+      "status": "RECONCILIATION_ACTION_NEEDED",
+      "summary": "Omni-One Holdings Inc. (2026-Q4, USD) [RECONCILIATION_ACTION_NEEDED]: Consolidated 3 legal entities \u2014 Combined Revenue $566,800.00 -> Consolidated Revenue $503,800.00 | Net Income $129,360.00 | Total Eliminations $129,550.00 (Unrealized Inventory Profit $4,200.00) | Total CTA +$7,400.00 | Consolidated Assets $762,800.00 == L+E $762,800.00 | Mismatches: 1 ($350.00).",
+      "summary_text": "Omni-One Holdings Inc. (2026-Q4, USD) [RECONCILIATION_ACTION_NEEDED]: Consolidated 3 legal entities \u2014 Combined Revenue $566,800.00 -> Consolidated Revenue $503,800.00 | Net Income $129,360.00 | Total Eliminations $129,550.00 (Unrealized Inventory Profit $4,200.00) | Total CTA +$7,400.00 | Consolidated Assets $762,800.00 == L+E $762,800.00 | Mismatches: 1 ($350.00).",
+      "entity_count": 3,
+      "entities": [
+        {
+          "entity_id": "US-OPCO",
+          "name": "US OpCo LLC",
+          "functional_currency": "USD",
+          "avg_fx_rate": 1.0,
+          "closing_fx_rate": 1.0,
+          "historical_fx_rate": 1.0,
+          "cta_cents": 0,
+          "cta_usd": 0.0,
+          "local_balanced": true,
+          "local_imbalance": 0.0,
+          "imbalance_cents": 0,
+          "imbalance_usd": 0.0,
+          "balanced": true,
+          "local_income_statement": {
+            "revenue": 320000.0,
+            "interco_revenue": 45000.0,
+            "cogs": 128000.0,
+            "interco_cogs": 0.0,
+            "opex": 112000.0,
+            "interco_opex": 18000.0,
+            "interest_tax": 25000.0,
+            "total_revenue": 365000.0,
+            "total_cogs": 128000.0,
+            "gross_profit": 237000.0,
+            "total_opex": 130000.0,
+            "operating_income": 107000.0,
+            "net_income": 82000.0
+          },
+          "local_balance_sheet": {
+            "cash": 145000.0,
+            "accounts_receivable": 52650.0,
+            "interco_receivable": 12350.0,
+            "inventory": 85000.0,
+            "fixed_assets": 110000.0,
+            "accounts_payable": 48000.0,
+            "interco_payable": 0.0,
+            "interco_debt": 0.0,
+            "external_debt": 75000.0,
+            "contributed_capital": 150000.0,
+            "retained_earnings": 132000.0,
+            "total_assets": 405000.0,
+            "total_liabilities": 123000.0,
+            "total_equity": 282000.0,
+            "total_liabilities_and_equity": 405000.0,
+            "imbalance": 0.0
+          },
+          "translated_income_statement": {
+            "revenue_cents": 32000000,
+            "revenue_usd": 320000.0,
+            "interco_revenue_cents": 4500000,
+            "interco_revenue_usd": 45000.0,
+            "total_revenue_cents": 36500000,
+            "total_revenue_usd": 365000.0,
+            "cogs_cents": 12800000,
+            "cogs_usd": 128000.0,
+            "interco_cogs_cents": 0,
+            "interco_cogs_usd": 0.0,
+            "total_cogs_cents": 12800000,
+            "total_cogs_usd": 128000.0,
+            "gross_profit_cents": 23700000,
+            "gross_profit_usd": 237000.0,
+            "opex_cents": 11200000,
+            "opex_usd": 112000.0,
+            "interco_opex_cents": 1800000,
+            "interco_opex_usd": 18000.0,
+            "total_opex_cents": 13000000,
+            "total_opex_usd": 130000.0,
+            "operating_income_cents": 10700000,
+            "operating_income_usd": 107000.0,
+            "interest_tax_cents": 2500000,
+            "interest_tax_usd": 25000.0,
+            "net_income_cents": 8200000,
+            "net_income_usd": 82000.0,
+            "gross_margin_pct": 64.93,
+            "operating_margin_pct": 29.32,
+            "net_margin_pct": 22.47
+          },
+          "translated_balance_sheet": {
+            "cash_cents": 14500000,
+            "cash_usd": 145000.0,
+            "accounts_receivable_cents": 5265000,
+            "accounts_receivable_usd": 52650.0,
+            "interco_receivable_cents": 1235000,
+            "interco_receivable_usd": 12350.0,
+            "inventory_cents": 8500000,
+            "inventory_usd": 85000.0,
+            "fixed_assets_cents": 11000000,
+            "fixed_assets_usd": 110000.0,
+            "reconciling_interco_suspense_cents": 0,
+            "reconciling_interco_suspense_usd": 0.0,
+            "total_assets_cents": 40500000,
+            "total_assets_usd": 405000.0,
+            "accounts_payable_cents": 4800000,
+            "accounts_payable_usd": 48000.0,
+            "interco_payable_cents": 0,
+            "interco_payable_usd": 0.0,
+            "interco_debt_cents": 0,
+            "interco_debt_usd": 0.0,
+            "external_debt_cents": 7500000,
+            "external_debt_usd": 75000.0,
+            "total_liabilities_cents": 12300000,
+            "total_liabilities_usd": 123000.0,
+            "contributed_capital_cents": 15000000,
+            "contributed_capital_usd": 150000.0,
+            "retained_earnings_cents": 13200000,
+            "retained_earnings_usd": 132000.0,
+            "cta_cents": 0,
+            "cta_usd": 0.0,
+            "total_equity_cents": 28200000,
+            "total_equity_usd": 282000.0,
+            "total_liabilities_and_equity_cents": 40500000,
+            "total_liabilities_and_equity_usd": 405000.0,
+            "imbalance_cents": 0,
+            "imbalance_usd": 0.0,
+            "balanced": true
+          }
+        },
+        {
+          "entity_id": "UK-SUBCO",
+          "name": "UK SubCo Ltd",
+          "functional_currency": "GBP",
+          "avg_fx_rate": 1.27,
+          "closing_fx_rate": 1.3,
+          "historical_fx_rate": 1.22,
+          "cta_cents": 740000,
+          "cta_usd": 7400.0,
+          "local_balanced": true,
+          "local_imbalance": 0.0,
+          "imbalance_cents": 0,
+          "imbalance_usd": 0.0,
+          "balanced": true,
+          "local_income_statement": {
+            "revenue": 140000.0,
+            "interco_revenue": 0.0,
+            "cogs": 22000.0,
+            "interco_cogs": 35433.07,
+            "opex": 46000.0,
+            "interco_opex": 0.0,
+            "interest_tax": 8566.93,
+            "total_revenue": 140000.0,
+            "total_cogs": 57433.07,
+            "gross_profit": 82566.93,
+            "total_opex": 46000.0,
+            "operating_income": 36566.93,
+            "net_income": 28000.0
+          },
+          "local_balance_sheet": {
+            "cash": 62000.0,
+            "accounts_receivable": 28000.0,
+            "interco_receivable": 0.0,
+            "inventory": 42000.0,
+            "fixed_assets": 55692.31,
+            "accounts_payable": 18000.0,
+            "interco_payable": 9230.77,
+            "interco_debt": 38461.54,
+            "external_debt": 12000.0,
+            "contributed_capital": 70000.0,
+            "retained_earnings": 40000.0,
+            "total_assets": 187692.31,
+            "total_liabilities": 77692.31,
+            "total_equity": 110000.0,
+            "total_liabilities_and_equity": 187692.31,
+            "imbalance": 0.0
+          },
+          "translated_income_statement": {
+            "revenue_cents": 17780000,
+            "revenue_usd": 177800.0,
+            "interco_revenue_cents": 0,
+            "interco_revenue_usd": 0.0,
+            "total_revenue_cents": 17780000,
+            "total_revenue_usd": 177800.0,
+            "cogs_cents": 2794000,
+            "cogs_usd": 27940.0,
+            "interco_cogs_cents": 4500000,
+            "interco_cogs_usd": 45000.0,
+            "total_cogs_cents": 7294000,
+            "total_cogs_usd": 72940.0,
+            "gross_profit_cents": 10486000,
+            "gross_profit_usd": 104860.0,
+            "opex_cents": 5842000,
+            "opex_usd": 58420.0,
+            "interco_opex_cents": 0,
+            "interco_opex_usd": 0.0,
+            "total_opex_cents": 5842000,
+            "total_opex_usd": 58420.0,
+            "operating_income_cents": 4644000,
+            "operating_income_usd": 46440.0,
+            "interest_tax_cents": 1088000,
+            "interest_tax_usd": 10880.0,
+            "net_income_cents": 3556000,
+            "net_income_usd": 35560.0,
+            "gross_margin_pct": 58.98,
+            "operating_margin_pct": 26.12,
+            "net_margin_pct": 20.0
+          },
+          "translated_balance_sheet": {
+            "cash_cents": 8060000,
+            "cash_usd": 80600.0,
+            "accounts_receivable_cents": 3640000,
+            "accounts_receivable_usd": 36400.0,
+            "interco_receivable_cents": 0,
+            "interco_receivable_usd": 0.0,
+            "inventory_cents": 5460000,
+            "inventory_usd": 54600.0,
+            "fixed_assets_cents": 7240000,
+            "fixed_assets_usd": 72400.0,
+            "reconciling_interco_suspense_cents": 0,
+            "reconciling_interco_suspense_usd": 0.0,
+            "total_assets_cents": 24400000,
+            "total_assets_usd": 244000.0,
+            "accounts_payable_cents": 2340000,
+            "accounts_payable_usd": 23400.0,
+            "interco_payable_cents": 1200000,
+            "interco_payable_usd": 12000.0,
+            "interco_debt_cents": 5000000,
+            "interco_debt_usd": 50000.0,
+            "external_debt_cents": 1560000,
+            "external_debt_usd": 15600.0,
+            "total_liabilities_cents": 10100000,
+            "total_liabilities_usd": 101000.0,
+            "contributed_capital_cents": 8540000,
+            "contributed_capital_usd": 85400.0,
+            "retained_earnings_cents": 5020000,
+            "retained_earnings_usd": 50200.0,
+            "cta_cents": 740000,
+            "cta_usd": 7400.0,
+            "total_equity_cents": 14300000,
+            "total_equity_usd": 143000.0,
+            "total_liabilities_and_equity_cents": 24400000,
+            "total_liabilities_and_equity_usd": 244000.0,
+            "imbalance_cents": 0,
+            "imbalance_usd": 0.0,
+            "balanced": true
+          }
+        },
+        {
+          "entity_id": "IP-HOLDCO",
+          "name": "IP HoldCo Inc",
+          "functional_currency": "USD",
+          "avg_fx_rate": 1.0,
+          "closing_fx_rate": 1.0,
+          "historical_fx_rate": 1.0,
+          "cta_cents": 0,
+          "cta_usd": 0.0,
+          "local_balanced": true,
+          "local_imbalance": 0.0,
+          "imbalance_cents": 0,
+          "imbalance_usd": 0.0,
+          "balanced": true,
+          "local_income_statement": {
+            "revenue": 6000.0,
+            "interco_revenue": 18000.0,
+            "cogs": 0.0,
+            "interco_cogs": 0.0,
+            "opex": 4500.0,
+            "interco_opex": 0.0,
+            "interest_tax": 3500.0,
+            "total_revenue": 24000.0,
+            "total_cogs": 0.0,
+            "gross_profit": 24000.0,
+            "total_opex": 4500.0,
+            "operating_income": 19500.0,
+            "net_income": 16000.0
+          },
+          "local_balance_sheet": {
+            "cash": 42000.0,
+            "accounts_receivable": 3000.0,
+            "interco_receivable": 50000.0,
+            "inventory": 0.0,
+            "fixed_assets": 85000.0,
+            "accounts_payable": 4000.0,
+            "interco_payable": 0.0,
+            "interco_debt": 0.0,
+            "external_debt": 0.0,
+            "contributed_capital": 120000.0,
+            "retained_earnings": 56000.0,
+            "total_assets": 180000.0,
+            "total_liabilities": 4000.0,
+            "total_equity": 176000.0,
+            "total_liabilities_and_equity": 180000.0,
+            "imbalance": 0.0
+          },
+          "translated_income_statement": {
+            "revenue_cents": 600000,
+            "revenue_usd": 6000.0,
+            "interco_revenue_cents": 1800000,
+            "interco_revenue_usd": 18000.0,
+            "total_revenue_cents": 2400000,
+            "total_revenue_usd": 24000.0,
+            "cogs_cents": 0,
+            "cogs_usd": 0.0,
+            "interco_cogs_cents": 0,
+            "interco_cogs_usd": 0.0,
+            "total_cogs_cents": 0,
+            "total_cogs_usd": 0.0,
+            "gross_profit_cents": 2400000,
+            "gross_profit_usd": 24000.0,
+            "opex_cents": 450000,
+            "opex_usd": 4500.0,
+            "interco_opex_cents": 0,
+            "interco_opex_usd": 0.0,
+            "total_opex_cents": 450000,
+            "total_opex_usd": 4500.0,
+            "operating_income_cents": 1950000,
+            "operating_income_usd": 19500.0,
+            "interest_tax_cents": 350000,
+            "interest_tax_usd": 3500.0,
+            "net_income_cents": 1600000,
+            "net_income_usd": 16000.0,
+            "gross_margin_pct": 100.0,
+            "operating_margin_pct": 81.25,
+            "net_margin_pct": 66.67
+          },
+          "translated_balance_sheet": {
+            "cash_cents": 4200000,
+            "cash_usd": 42000.0,
+            "accounts_receivable_cents": 300000,
+            "accounts_receivable_usd": 3000.0,
+            "interco_receivable_cents": 5000000,
+            "interco_receivable_usd": 50000.0,
+            "inventory_cents": 0,
+            "inventory_usd": 0.0,
+            "fixed_assets_cents": 8500000,
+            "fixed_assets_usd": 85000.0,
+            "reconciling_interco_suspense_cents": 0,
+            "reconciling_interco_suspense_usd": 0.0,
+            "total_assets_cents": 18000000,
+            "total_assets_usd": 180000.0,
+            "accounts_payable_cents": 400000,
+            "accounts_payable_usd": 4000.0,
+            "interco_payable_cents": 0,
+            "interco_payable_usd": 0.0,
+            "interco_debt_cents": 0,
+            "interco_debt_usd": 0.0,
+            "external_debt_cents": 0,
+            "external_debt_usd": 0.0,
+            "total_liabilities_cents": 400000,
+            "total_liabilities_usd": 4000.0,
+            "contributed_capital_cents": 12000000,
+            "contributed_capital_usd": 120000.0,
+            "retained_earnings_cents": 5600000,
+            "retained_earnings_usd": 56000.0,
+            "cta_cents": 0,
+            "cta_usd": 0.0,
+            "total_equity_cents": 17600000,
+            "total_equity_usd": 176000.0,
+            "total_liabilities_and_equity_cents": 18000000,
+            "total_liabilities_and_equity_usd": 180000.0,
+            "imbalance_cents": 0,
+            "imbalance_usd": 0.0,
+            "balanced": true
+          }
+        }
+      ],
+      "eliminations": [
+        {
+          "entry_id": "IC-01",
+          "pair_id": "IC-01",
+          "entry_type": "interco_inventory_sale",
+          "description": "Wholesale inventory sales from US OpCo to UK SubCo (with ending unrealized profit deferral)",
+          "seller_entity_id": "US-OPCO",
+          "buyer_entity_id": "UK-SUBCO",
+          "debits_cents": 4500000,
+          "credits_cents": 4500000,
+          "debits_usd": 45000.0,
+          "credits_usd": 45000.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "4150",
+              "account_name": "Intercompany Revenue",
+              "statement": "income_statement",
+              "line_item": "interco_revenue",
+              "normal_balance": "credit",
+              "debit_cents": 4500000,
+              "credit_cents": 0,
+              "debit_usd": 45000.0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "5150",
+              "account_name": "Intercompany Cost of Goods Sold",
+              "statement": "income_statement",
+              "line_item": "interco_cogs",
+              "normal_balance": "debit",
+              "debit_cents": 0,
+              "credit_cents": 4500000,
+              "debit_usd": 0.0,
+              "credit_usd": 45000.0
+            }
+          ]
+        },
+        {
+          "entry_id": "IC-01-UIP",
+          "pair_id": "IC-01",
+          "entry_type": "unrealized_inventory_profit",
+          "description": "Defer unrealized profit in ending intercompany inventory (US-OPCO -> UK-SUBCO)",
+          "seller_entity_id": "US-OPCO",
+          "buyer_entity_id": "UK-SUBCO",
+          "debits_cents": 420000,
+          "credits_cents": 420000,
+          "debits_usd": 4200.0,
+          "credits_usd": 4200.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "5000",
+              "account_name": "Cost of Goods Sold",
+              "statement": "income_statement",
+              "line_item": "cogs",
+              "normal_balance": "debit",
+              "debit_cents": 420000,
+              "credit_cents": 0,
+              "debit_usd": 4200.0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "1200",
+              "account_name": "Inventory",
+              "statement": "balance_sheet",
+              "line_item": "inventory",
+              "normal_balance": "debit",
+              "debit_cents": 0,
+              "credit_cents": 420000,
+              "debit_usd": 0.0,
+              "credit_usd": 4200.0
+            }
+          ]
+        },
+        {
+          "entry_id": "IC-02",
+          "pair_id": "IC-02",
+          "entry_type": "interco_royalty",
+          "description": "Brand IP royalty charged by IP HoldCo to US OpCo",
+          "seller_entity_id": "IP-HOLDCO",
+          "buyer_entity_id": "US-OPCO",
+          "debits_cents": 1800000,
+          "credits_cents": 1800000,
+          "debits_usd": 18000.0,
+          "credits_usd": 18000.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "4150",
+              "account_name": "Intercompany Revenue",
+              "statement": "income_statement",
+              "line_item": "interco_revenue",
+              "normal_balance": "credit",
+              "debit_cents": 1800000,
+              "credit_cents": 0,
+              "debit_usd": 18000.0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "6150",
+              "account_name": "Intercompany Operating Expenses",
+              "statement": "income_statement",
+              "line_item": "interco_opex",
+              "normal_balance": "debit",
+              "debit_cents": 0,
+              "credit_cents": 1800000,
+              "debit_usd": 0.0,
+              "credit_usd": 18000.0
+            }
+          ]
+        },
+        {
+          "entry_id": "IC-03",
+          "pair_id": "IC-03",
+          "entry_type": "interco_ar_ap",
+          "description": "Intercompany trade AR (US OpCo) vs AP (UK SubCo) with $350.00 FX/cutoff timing variance",
+          "seller_entity_id": "US-OPCO",
+          "buyer_entity_id": "UK-SUBCO",
+          "debits_cents": 1200000,
+          "credits_cents": 1200000,
+          "debits_usd": 12000.0,
+          "credits_usd": 12000.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "2150",
+              "account_name": "Intercompany Payables",
+              "statement": "balance_sheet",
+              "line_item": "interco_payable",
+              "normal_balance": "credit",
+              "debit_cents": 1200000,
+              "credit_cents": 0,
+              "debit_usd": 12000.0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "1150",
+              "account_name": "Intercompany Receivables",
+              "statement": "balance_sheet",
+              "line_item": "interco_receivable",
+              "normal_balance": "debit",
+              "debit_cents": 0,
+              "credit_cents": 1200000,
+              "debit_usd": 0.0,
+              "credit_usd": 12000.0
+            }
+          ]
+        },
+        {
+          "entry_id": "IC-03-SUSP",
+          "pair_id": "IC-03",
+          "entry_type": "interco_mismatch_suspense",
+          "description": "Reclassify unresolved IC-03 reciprocal timing/FX variance (+$350.00) to reconciling intercompany suspense",
+          "seller_entity_id": "US-OPCO",
+          "buyer_entity_id": "UK-SUBCO",
+          "debits_cents": 35000,
+          "credits_cents": 35000,
+          "debits_usd": 350.0,
+          "credits_usd": 350.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "1190",
+              "account_name": "Reconciling Intercompany Suspense",
+              "statement": "balance_sheet",
+              "line_item": "reconciling_interco_suspense",
+              "normal_balance": "debit",
+              "debit_cents": 35000,
+              "credit_cents": 0,
+              "debit_usd": 350.0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "1150",
+              "account_name": "Intercompany Receivables",
+              "statement": "balance_sheet",
+              "line_item": "interco_receivable",
+              "normal_balance": "debit",
+              "debit_cents": 0,
+              "credit_cents": 35000,
+              "debit_usd": 0.0,
+              "credit_usd": 350.0
+            }
+          ]
+        },
+        {
+          "entry_id": "IC-04",
+          "pair_id": "IC-04",
+          "entry_type": "interco_loan",
+          "description": "Intercompany working-capital note receivable (IP HoldCo) vs debt payable (UK SubCo)",
+          "seller_entity_id": "IP-HOLDCO",
+          "buyer_entity_id": "UK-SUBCO",
+          "debits_cents": 5000000,
+          "credits_cents": 5000000,
+          "debits_usd": 50000.0,
+          "credits_usd": 50000.0,
+          "balanced": true,
+          "lines": [
+            {
+              "account_code": "2550",
+              "account_name": "Intercompany Debt Payable",
+              "statement": "balance_sheet",
+              "line_item": "interco_debt",
+              "normal_balance": "credit",
+              "debit_cents": 5000000,
+              "credit_cents": 0,
+              "debit_usd": 50000.0,
+              "credit_usd": 0.0
+            },
+            {
+              "account_code": "1150",
+              "account_name": "Intercompany Receivables",
+              "statement": "balance_sheet",
+              "line_item": "interco_receivable",
+              "normal_balance": "debit",
+              "debit_cents": 0,
+              "credit_cents": 5000000,
+              "debit_usd": 0.0,
+              "credit_usd": 50000.0
+            }
+          ]
+        }
+      ],
+      "total_eliminations_cents": 12955000,
+      "total_eliminations_usd": 129550.0,
+      "total_elim_debits_cents": 12955000,
+      "total_elim_credits_cents": 12955000,
+      "total_elim_debits_usd": 129550.0,
+      "total_elim_credits_usd": 129550.0,
+      "unrealized_inventory_profit_cents": 420000,
+      "unrealized_inventory_profit_usd": 4200.0,
+      "total_cta_cents": 740000,
+      "total_cta_usd": 7400.0,
+      "total_mismatch_cents": 35000,
+      "total_mismatch_usd": 350.0,
+      "combined_income_statement": {
+        "revenue_cents": 50380000,
+        "revenue_usd": 503800.0,
+        "interco_revenue_cents": 6300000,
+        "interco_revenue_usd": 63000.0,
+        "total_revenue_cents": 56680000,
+        "total_revenue_usd": 566800.0,
+        "cogs_cents": 15594000,
+        "cogs_usd": 155940.0,
+        "interco_cogs_cents": 4500000,
+        "interco_cogs_usd": 45000.0,
+        "total_cogs_cents": 20094000,
+        "total_cogs_usd": 200940.0,
+        "gross_profit_cents": 36586000,
+        "gross_profit_usd": 365860.0,
+        "opex_cents": 17492000,
+        "opex_usd": 174920.0,
+        "interco_opex_cents": 1800000,
+        "interco_opex_usd": 18000.0,
+        "total_opex_cents": 19292000,
+        "total_opex_usd": 192920.0,
+        "operating_income_cents": 17294000,
+        "operating_income_usd": 172940.0,
+        "interest_tax_cents": 3938000,
+        "interest_tax_usd": 39380.0,
+        "net_income_cents": 13356000,
+        "net_income_usd": 133560.0,
+        "gross_margin_pct": 64.55,
+        "operating_margin_pct": 30.51,
+        "net_margin_pct": 23.56
+      },
+      "combined_balance_sheet": {
+        "cash_cents": 26760000,
+        "cash_usd": 267600.0,
+        "accounts_receivable_cents": 9205000,
+        "accounts_receivable_usd": 92050.0,
+        "interco_receivable_cents": 6235000,
+        "interco_receivable_usd": 62350.0,
+        "inventory_cents": 13960000,
+        "inventory_usd": 139600.0,
+        "fixed_assets_cents": 26740000,
+        "fixed_assets_usd": 267400.0,
+        "reconciling_interco_suspense_cents": 0,
+        "reconciling_interco_suspense_usd": 0.0,
+        "total_assets_cents": 82900000,
+        "total_assets_usd": 829000.0,
+        "accounts_payable_cents": 7540000,
+        "accounts_payable_usd": 75400.0,
+        "interco_payable_cents": 1200000,
+        "interco_payable_usd": 12000.0,
+        "interco_debt_cents": 5000000,
+        "interco_debt_usd": 50000.0,
+        "external_debt_cents": 9060000,
+        "external_debt_usd": 90600.0,
+        "total_liabilities_cents": 22800000,
+        "total_liabilities_usd": 228000.0,
+        "contributed_capital_cents": 35540000,
+        "contributed_capital_usd": 355400.0,
+        "retained_earnings_cents": 23820000,
+        "retained_earnings_usd": 238200.0,
+        "cta_cents": 740000,
+        "cta_usd": 7400.0,
+        "total_equity_cents": 60100000,
+        "total_equity_usd": 601000.0,
+        "total_liabilities_and_equity_cents": 82900000,
+        "total_liabilities_and_equity_usd": 829000.0,
+        "imbalance_cents": 0,
+        "imbalance_usd": 0.0,
+        "balanced": true
+      },
+      "consolidated_income_statement": {
+        "revenue_cents": 50380000,
+        "revenue_usd": 503800.0,
+        "interco_revenue_cents": 0,
+        "interco_revenue_usd": 0.0,
+        "total_revenue_cents": 50380000,
+        "total_revenue_usd": 503800.0,
+        "cogs_cents": 16014000,
+        "cogs_usd": 160140.0,
+        "interco_cogs_cents": 0,
+        "interco_cogs_usd": 0.0,
+        "total_cogs_cents": 16014000,
+        "total_cogs_usd": 160140.0,
+        "gross_profit_cents": 34366000,
+        "gross_profit_usd": 343660.0,
+        "opex_cents": 17492000,
+        "opex_usd": 174920.0,
+        "interco_opex_cents": 0,
+        "interco_opex_usd": 0.0,
+        "total_opex_cents": 17492000,
+        "total_opex_usd": 174920.0,
+        "operating_income_cents": 16874000,
+        "operating_income_usd": 168740.0,
+        "interest_tax_cents": 3938000,
+        "interest_tax_usd": 39380.0,
+        "net_income_cents": 12936000,
+        "net_income_usd": 129360.0,
+        "gross_margin_pct": 68.21,
+        "operating_margin_pct": 33.49,
+        "net_margin_pct": 25.68,
+        "combined_cents": {
+          "revenue": 50380000,
+          "interco_revenue": 6300000,
+          "total_revenue": 56680000,
+          "cogs": 15594000,
+          "interco_cogs": 4500000,
+          "total_cogs": 20094000,
+          "gross_profit": 36586000,
+          "opex": 17492000,
+          "interco_opex": 1800000,
+          "total_opex": 19292000,
+          "operating_income": 17294000,
+          "interest_tax": 3938000,
+          "net_income": 13356000
+        },
+        "elimination_cents": {
+          "revenue": 0,
+          "interco_revenue": -6300000,
+          "total_revenue": -6300000,
+          "cogs": 420000,
+          "interco_cogs": -4500000,
+          "total_cogs": -4080000,
+          "gross_profit": -2220000,
+          "opex": 0,
+          "interco_opex": -1800000,
+          "total_opex": -1800000,
+          "operating_income": -420000,
+          "interest_tax": 0,
+          "net_income": -420000
+        },
+        "consolidated_cents": {
+          "revenue": 50380000,
+          "interco_revenue": 0,
+          "total_revenue": 50380000,
+          "cogs": 16014000,
+          "interco_cogs": 0,
+          "total_cogs": 16014000,
+          "gross_profit": 34366000,
+          "opex": 17492000,
+          "interco_opex": 0,
+          "total_opex": 17492000,
+          "operating_income": 16874000,
+          "interest_tax": 3938000,
+          "net_income": 12936000
+        }
+      },
+      "consolidated_balance_sheet": {
+        "cash_cents": 26760000,
+        "cash_usd": 267600.0,
+        "accounts_receivable_cents": 9205000,
+        "accounts_receivable_usd": 92050.0,
+        "interco_receivable_cents": 0,
+        "interco_receivable_usd": 0.0,
+        "inventory_cents": 13540000,
+        "inventory_usd": 135400.0,
+        "fixed_assets_cents": 26740000,
+        "fixed_assets_usd": 267400.0,
+        "reconciling_interco_suspense_cents": 35000,
+        "reconciling_interco_suspense_usd": 350.0,
+        "total_assets_cents": 76280000,
+        "total_assets_usd": 762800.0,
+        "accounts_payable_cents": 7540000,
+        "accounts_payable_usd": 75400.0,
+        "interco_payable_cents": 0,
+        "interco_payable_usd": 0.0,
+        "interco_debt_cents": 0,
+        "interco_debt_usd": 0.0,
+        "external_debt_cents": 9060000,
+        "external_debt_usd": 90600.0,
+        "total_liabilities_cents": 16600000,
+        "total_liabilities_usd": 166000.0,
+        "contributed_capital_cents": 35540000,
+        "contributed_capital_usd": 355400.0,
+        "retained_earnings_cents": 23400000,
+        "retained_earnings_usd": 234000.0,
+        "cta_cents": 740000,
+        "cta_usd": 7400.0,
+        "total_equity_cents": 59680000,
+        "total_equity_usd": 596800.0,
+        "total_liabilities_and_equity_cents": 76280000,
+        "total_liabilities_and_equity_usd": 762800.0,
+        "imbalance_cents": 0,
+        "imbalance_usd": 0.0,
+        "balanced": true,
+        "combined_cents": {
+          "cash": 26760000,
+          "accounts_receivable": 9205000,
+          "interco_receivable": 6235000,
+          "inventory": 13960000,
+          "fixed_assets": 26740000,
+          "reconciling_interco_suspense": 0,
+          "total_assets": 82900000,
+          "accounts_payable": 7540000,
+          "interco_payable": 1200000,
+          "interco_debt": 5000000,
+          "external_debt": 9060000,
+          "total_liabilities": 22800000,
+          "contributed_capital": 35540000,
+          "retained_earnings": 23820000,
+          "cta": 740000,
+          "total_equity": 60100000,
+          "total_liabilities_and_equity": 82900000
+        },
+        "elimination_cents": {
+          "cash": 0,
+          "accounts_receivable": 0,
+          "interco_receivable": -6235000,
+          "inventory": -420000,
+          "fixed_assets": 0,
+          "reconciling_interco_suspense": 35000,
+          "total_assets": -6620000,
+          "accounts_payable": 0,
+          "interco_payable": -1200000,
+          "interco_debt": -5000000,
+          "external_debt": 0,
+          "total_liabilities": -6200000,
+          "contributed_capital": 0,
+          "retained_earnings": -420000,
+          "cta": 0,
+          "total_equity": -420000,
+          "total_liabilities_and_equity": -6620000
+        },
+        "consolidated_cents": {
+          "cash": 26760000,
+          "accounts_receivable": 9205000,
+          "interco_receivable": 0,
+          "inventory": 13540000,
+          "fixed_assets": 26740000,
+          "reconciling_interco_suspense": 35000,
+          "total_assets": 76280000,
+          "accounts_payable": 7540000,
+          "interco_payable": 0,
+          "interco_debt": 0,
+          "external_debt": 9060000,
+          "total_liabilities": 16600000,
+          "contributed_capital": 35540000,
+          "retained_earnings": 23400000,
+          "cta": 740000,
+          "total_equity": 59680000,
+          "total_liabilities_and_equity": 76280000
+        }
+      },
+      "mismatches": [
+        {
+          "pair_id": "IC-03",
+          "pair_type": "ar_ap",
+          "seller_entity_id": "US-OPCO",
+          "buyer_entity_id": "UK-SUBCO",
+          "seller_amount_cents": 1235000,
+          "seller_amount_usd": 12350.0,
+          "buyer_amount_cents": 1200000,
+          "buyer_amount_usd": 12000.0,
+          "matched_amount_cents": 1200000,
+          "matched_amount_usd": 12000.0,
+          "difference_cents": 35000,
+          "difference_usd": 350.0,
+          "abs_difference_cents": 35000,
+          "abs_difference_usd": 350.0,
+          "resolution": "reclassified_to_interco_suspense",
+          "description": "Intercompany trade AR (US OpCo) vs AP (UK SubCo) with $350.00 FX/cutoff timing variance"
+        }
+      ],
+      "alerts": [
+        {
+          "code": "UNREALIZED_INVENTORY_PROFIT",
+          "severity": "info",
+          "entity_id": "UK-SUBCO",
+          "pair_id": "IC-01",
+          "amount_cents": 420000,
+          "amount_usd": 4200.0,
+          "message": "Deferred $4,200.00 unrealized profit in ending intercompany inventory (US-OPCO -> UK-SUBCO): DR COGS / CR Inventory (reduces Consolidated Net Income & Retained Earnings by $4,200.00)."
+        },
+        {
+          "code": "IC_RECIPROCAL_MISMATCH",
+          "severity": "warning",
+          "entity_id": "US-OPCO",
+          "pair_id": "IC-03",
+          "amount_cents": 35000,
+          "amount_usd": 350.0,
+          "message": "Reciprocal mismatch on IC-03 (ar_ap): US-OPCO booked $12,350.00 vs UK-SUBCO translated $12,000.00 (variance +$350.00; matched $12,000.00 eliminated, resolution=reclassified_to_interco_suspense)."
+        },
+        {
+          "code": "FX_CTA_MATERIALITY",
+          "severity": "info",
+          "entity_id": null,
+          "pair_id": null,
+          "amount_cents": 740000,
+          "amount_usd": 7400.0,
+          "message": "Cumulative Translation Adjustment (CTA) of +$7,400.00 represents 1.24% of consolidated equity ($596,800.00); review ASC 830 FX exposure."
+        }
+      ],
+      "all_entities_balanced": true,
+      "eliminations_balanced": true,
+      "consolidated_balanced": true,
+      "consolidation_conservation_verified": true,
+      "cta_conservation_verified": true,
+      "merkle_leaf_count": 13,
+      "consolidation_merkle_root": "eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c",
+      "deterministic": true,
+      "offline": true,
+      "free": true,
+      "rendered_markdown": "## Omni-One Multi-Entity Intercompany Consolidation: Omni-One Holdings Inc.\n\n> **Omni-One Holdings Inc. (2026-Q4, USD) [RECONCILIATION_ACTION_NEEDED]: Consolidated 3 legal entities \u2014 Combined Revenue $566,800.00 -> Consolidated Revenue $503,800.00 | Net Income $129,360.00 | Total Eliminations $129,550.00 (Unrealized Inventory Profit $4,200.00) | Total CTA +$7,400.00 | Consolidated Assets $762,800.00 == L+E $762,800.00 | Mismatches: 1 ($350.00).**\n\n- **Status**: `RECONCILIATION_ACTION_NEEDED` | **Period**: `2026-Q4` | **Reporting Currency**: `USD` | **Entities**: `3` | **Schema**: `interco-1.0`\n- **Consolidated Headline**: Revenue **`$503,800.00`** | Net Income **`$129,360.00`** | Total Assets **`$762,800.00`** == L+E **`$762,800.00`**\n- **Eliminations & FX**: Total Eliminations **`$129,550.00`** | Unrealized Inventory Profit **`$4,200.00`** | Total CTA **`+$7,400.00`** | Reciprocal Mismatches: `1`\n- **5-Way Exact-Cent Proofs**: Entities PASS (`0c`) | Eliminations PASS (`0c`) | Consolidated BS PASS (`0c`) | Line Conservation PASS (`0c`) | CTA Conservation PASS (`0c`)"
+    }
+  );
+}
+
+await ok("sidecar roundtrip: simulateCapTable default arg sends { demo: true } to POST /api/v1/seller/cap-table", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenCapTablePayload()));
+  const res = await client.simulateCapTable();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/cap-table");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "captable-1.0");
+  assert.equal(res.share_conservation_verified, true);
+  assert.equal(res.ownership_conservation_verified, true);
+  assert.equal(res.exit_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: simulateCapTable forwards custom valuation, option pool, SAFE/note payload & exit overrides + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenCapTablePayload()));
+  const customPayload = { pre_round_holders: [{ holder_id: "H-001", name: "Founder CEO", shares: 5200000 }] };
+  const res = await client.simulateCapTable({
+    demo: false,
+    cap_table_payload: customPayload,
+    shop_name: "our shop",
+    round_name: "Series A",
+    pre_money_valuation_usd: 12000000,
+    new_money_usd: 3000000,
+    target_option_pool_pct: 10.0,
+    exit_valuations_usd: [8000000, 20000000, 50000000, 100000000],
+    liquidation_preference_multiple: 1.0,
+    participating_preferred: false,
+    timeoutMs: 9000,
+    apiKey: "captable-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/cap-table");
+  assert.equal(requests[0].headers["X-API-Key"], "captable-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into cap-table JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into cap-table JSON body");
+  assert.deepEqual(requests[0].body.cap_table_payload, customPayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.round_name, "Series A");
+  assert.equal(requests[0].body.pre_money_valuation_usd, 12000000);
+  assert.equal(requests[0].body.new_money_usd, 3000000);
+  assert.equal(requests[0].body.target_option_pool_pct, 10.0);
+  assert.deepEqual(requests[0].body.exit_valuations_usd, [8000000, 20000000, 50000000, 100000000]);
+  assert.equal(requests[0].body.liquidation_preference_multiple, 1.0);
+  assert.equal(requests[0].body.participating_preferred, false);
+  assert.equal(res.round_name, "Series A");
+  assert.equal(res.shop_name, "our shop");
+});
+
+await ok("sidecar roundtrip: simulateCapTable verifies exact integer share conservation (share_conservation_verified) & option-pool shuffle math", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenCapTablePayload()));
+  const res = await client.simulateCapTable({ demo: true });
+  assert.equal(res.share_conservation_verified, true);
+  assert.equal(
+    res.round_terms.pre_money_valuation_cents + res.round_terms.new_money_cents,
+    res.round_terms.post_money_valuation_cents,
+  );
+  const preSum = res.pre_round_holders.reduce((acc, h) => {
+    assert.ok(Number.isInteger(h.shares) && h.shares >= 0, `fractional shares on ${h.name}`);
+    return acc + h.shares;
+  }, 0);
+  const convSum = res.instrument_conversions.reduce((acc, c) => {
+    assert.ok(Number.isInteger(c.shares_issued) && c.shares_issued > 0, `fractional conversion shares on ${c.name}`);
+    assert.equal(c.principal_cents + c.accrued_interest_cents, c.converting_balance_cents);
+    return acc + c.shares_issued;
+  }, 0);
+  const postSum = res.post_round_holders.reduce((acc, h) => {
+    assert.ok(Number.isInteger(h.shares) && h.shares >= 0, `fractional post-round shares on ${h.name}`);
+    return acc + h.shares;
+  }, 0);
+  assert.equal(preSum, res.round_terms.total_pre_round_shares);
+  assert.equal(convSum, res.round_terms.safe_conversion_shares + res.round_terms.note_conversion_shares);
+  assert.equal(
+    preSum +
+      res.round_terms.option_pool_top_up_shares +
+      res.round_terms.safe_conversion_shares +
+      res.round_terms.note_conversion_shares +
+      res.round_terms.new_investor_shares,
+    postSum,
+    "exact integer share conservation failed",
+  );
+  assert.equal(postSum, res.round_terms.total_fully_diluted_shares);
+  assert.equal(res.round_terms.total_fully_diluted_shares, 17014513);
+  const postPool = res.post_round_holders.find((h) => h.is_unallocated_pool);
+  assert.ok(postPool);
+  assert.equal(postPool.ownership_pct, res.round_terms.target_option_pool_pct);
+  assert.equal(postPool.shares, 1701451);
+});
+
+await ok("sidecar roundtrip: simulateCapTable verifies Hamilton Largest-Remainder 10000 bps ownership conservation (ownership_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenCapTablePayload()));
+  const res = await client.simulateCapTable({ demo: true });
+  assert.equal(res.ownership_conservation_verified, true);
+  const preBps = res.pre_round_holders.reduce((acc, h) => {
+    assert.ok(Number.isInteger(h.ownership_bps), `non-integer pre-round bps on ${h.name}`);
+    return acc + h.ownership_bps;
+  }, 0);
+  const postBps = res.post_round_holders.reduce((acc, h) => {
+    assert.ok(Number.isInteger(h.ownership_bps), `non-integer post-round bps on ${h.name}`);
+    assert.equal(h.ownership_pct, h.ownership_bps / 100);
+    return acc + h.ownership_bps;
+  }, 0);
+  assert.equal(preBps, 10000, "pre-round ownership bps must sum to exactly 10000");
+  assert.equal(postBps, 10000, "post-round Hamilton ownership bps must sum to exactly 10000");
+  assert.equal(res.round_terms.founder_pre_pct, 85.0);
+  assert.equal(res.round_terms.founder_post_pct, 49.96);
+});
+
+await ok("sidecar roundtrip: simulateCapTable verifies iterative rational convert-vs-preference 0c exit waterfall conservation (exit_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenCapTablePayload()));
+  const res = await client.simulateCapTable({ demo: true });
+  assert.equal(res.exit_conservation_verified, true);
+  assert.equal(res.exit_waterfall.length, 4);
+  for (const scenario of res.exit_waterfall) {
+    assert.equal(scenario.conservation_verified, true);
+    const sumPayoutCents = scenario.payouts.reduce((acc, p) => {
+      assert.ok(Number.isInteger(p.payout_cents) && p.payout_cents >= 0);
+      assert.equal(p.preference_payout_cents + p.residual_payout_cents, p.payout_cents);
+      assert.equal(p.payout_usd, p.payout_cents / 100);
+      return acc + p.payout_cents;
+    }, 0);
+    assert.equal(sumPayoutCents, scenario.exit_valuation_cents, `exit waterfall 0c drift at ${scenario.scenario_label}`);
+    assert.equal(sumPayoutCents, scenario.total_payout_cents);
+    assert.equal(scenario.preferred_payout_cents + scenario.common_payout_cents, scenario.exit_valuation_cents);
+    const unalloc = scenario.payouts.find((p) => p.election === "UNALLOCATED_CANCELED");
+    assert.ok(unalloc && unalloc.payout_cents === 0, "unallocated pool must cancel to $0 at exit");
+  }
+  // Downside ($8M): all 5 preferred elect TAKE_PREFERENCE; Upside ($20M+): all 5 convert to common
+  assert.equal(res.exit_waterfall[0].preferred_taking_preference_count, 5);
+  assert.equal(res.exit_waterfall[0].preferred_converting_count, 0);
+  assert.equal(res.exit_waterfall[1].preferred_taking_preference_count, 0);
+  assert.equal(res.exit_waterfall[1].preferred_converting_count, 5);
+  assert.equal(res.exit_waterfall[3].preferred_converting_count, 5);
+});
+
+await ok("sidecar roundtrip: simulateCapTable verifies RFC-6962 cap_table_merkle_root, alerts & rendered_markdown", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenCapTablePayload()));
+  const res = await client.simulateCapTable({ demo: true });
+  assert.match(res.cap_table_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 cap_table_merkle_root");
+  assert.equal(res.status, "CONTROL_ALERT");
+  assert.ok(typeof res.summary === "string" && res.summary.includes("17,014,513"));
+  assert.ok(typeof res.summary_text === "string" && res.summary_text.includes("Exit waterfall verified to 0c"));
+  assert.ok(typeof res.rendered_markdown === "string" && res.rendered_markdown.includes("captable-1.0"));
+  const alertCodes = res.alerts.map((a) => a.code);
+  assert.ok(alertCodes.includes("FOUNDER_DILUTION_ALERT"));
+  assert.ok(alertCodes.includes("SAFE_CAP_COMPRESSION"));
+  assert.ok(alertCodes.includes("POOL_SHUFFLE_IMPACT"));
+  assert.ok(alertCodes.includes("LIQUIDATION_OVERHANG"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: simulateCapTable retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenCapTablePayload());
+  });
+  const res = await client.simulateCapTable({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on simulateCapTable");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/cap-table");
+  assert.equal(res.share_conservation_verified, true);
+  assert.equal(res.ownership_conservation_verified, true);
+  assert.equal(res.exit_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: simulateCapTable fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide cap_table_payload or set demo=true." }),
+  );
+  await assert.rejects(client.simulateCapTable({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on simulateCapTable must not retry");
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany default arg sends { demo: true } to POST /api/v1/seller/intercompany", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenIntercompanyPayload()));
+  const res = await client.consolidateIntercompany();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/intercompany");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "interco-1.0");
+  assert.equal(res.all_entities_balanced, true);
+  assert.equal(res.eliminations_balanced, true);
+  assert.equal(res.consolidated_balanced, true);
+  assert.equal(res.consolidation_conservation_verified, true);
+  assert.equal(res.cta_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany forwards custom consolidation_payload, group_name, reporting_currency & period + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenIntercompanyPayload()));
+  const customPayload = { entities: [{ entity_id: "US-OPCO", functional_currency: "USD" }] };
+  const res = await client.consolidateIntercompany({
+    demo: false,
+    consolidation_payload: customPayload,
+    group_name: "Omni-One Holdings Inc.",
+    reporting_currency: "USD",
+    period: "2026-Q4",
+    timeoutMs: 9500,
+    apiKey: "interco-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/intercompany");
+  assert.equal(requests[0].headers["X-API-Key"], "interco-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into intercompany JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into intercompany JSON body");
+  assert.deepEqual(requests[0].body.consolidation_payload, customPayload);
+  assert.equal(requests[0].body.group_name, "Omni-One Holdings Inc.");
+  assert.equal(requests[0].body.reporting_currency, "USD");
+  assert.equal(requests[0].body.period, "2026-Q4");
+  assert.equal(res.group_name, "Omni-One Holdings Inc.");
+  assert.equal(res.reporting_currency, "USD");
+  assert.equal(res.period, "2026-Q4");
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany verifies ASC 830 avg/closing/historical FX translation & exact CTA plug conservation (all_entities_balanced, cta_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenIntercompanyPayload()));
+  const res = await client.consolidateIntercompany({ demo: true });
+  assert.equal(res.all_entities_balanced, true);
+  assert.equal(res.cta_conservation_verified, true);
+  assert.equal(res.entities.length, res.entity_count);
+  assert.equal(res.entity_count, 3);
+
+  let sumCtaCents = 0;
+  for (const ent of res.entities) {
+    assert.equal(ent.local_balanced, true, `entity ${ent.entity_id} locally unbalanced`);
+    assert.equal(ent.balanced, true, `entity ${ent.entity_id} failed ASC 830 BS balance`);
+    assert.equal(ent.imbalance_cents, 0);
+    const bs = ent.translated_balance_sheet;
+    const is = ent.translated_income_statement;
+    assert.equal(bs.total_assets_cents, bs.total_liabilities_cents + bs.total_equity_cents);
+    assert.equal(bs.total_assets_cents, bs.total_liabilities_and_equity_cents);
+    assert.equal(is.total_revenue_cents - is.total_cogs_cents, is.gross_profit_cents);
+    assert.equal(is.gross_profit_cents - is.total_opex_cents, is.operating_income_cents);
+    assert.equal(is.operating_income_cents - is.interest_tax_cents, is.net_income_cents);
+    sumCtaCents += ent.cta_cents;
+  }
+  assert.equal(sumCtaCents, res.total_cta_cents, "sum(entity CTA) !== total_cta_cents");
+  assert.equal(sumCtaCents, res.consolidated_balance_sheet.cta_cents, "CTA conservation mismatch on consolidated BS");
+  assert.equal(res.total_cta_usd, 7400.0);
+  const uk = res.entities.find((e) => e.entity_id === "UK-SUBCO");
+  assert.ok(uk && uk.functional_currency === "GBP" && uk.cta_cents === 740000);
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany verifies balanced intercompany eliminations & unrealized inventory profit adjustment on IS and BS (eliminations_balanced)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenIntercompanyPayload()));
+  const res = await client.consolidateIntercompany({ demo: true });
+  assert.equal(res.eliminations_balanced, true);
+  assert.equal(res.eliminations.length, 6);
+
+  let sumDebits = 0;
+  let sumCredits = 0;
+  let uipCents = 0;
+  for (const elim of res.eliminations) {
+    assert.equal(elim.balanced, true, `elimination ${elim.entry_id} unbalanced`);
+    assert.equal(elim.debits_cents, elim.credits_cents, `elimination ${elim.entry_id} DR !== CR`);
+    const lineDr = elim.lines.reduce((acc, l) => acc + Number(l.debit_cents), 0);
+    const lineCr = elim.lines.reduce((acc, l) => acc + Number(l.credit_cents), 0);
+    assert.equal(lineDr, elim.debits_cents);
+    assert.equal(lineCr, elim.credits_cents);
+    sumDebits += elim.debits_cents;
+    sumCredits += elim.credits_cents;
+    if (elim.entry_type === "unrealized_inventory_profit") {
+      uipCents += elim.debits_cents;
+    }
+  }
+  assert.equal(sumDebits, sumCredits);
+  assert.equal(sumDebits, res.total_eliminations_cents);
+  assert.equal(uipCents, res.unrealized_inventory_profit_cents);
+  assert.equal(res.unrealized_inventory_profit_usd, 4200.0);
+  // Unrealized profit deferral adjusts BOTH IS (COGS +$4,200 / NI -$4,200) and BS (Inventory -$4,200 / RE -$4,200)
+  assert.equal(res.consolidated_income_statement.elimination_cents.cogs, 420000);
+  assert.equal(res.consolidated_income_statement.elimination_cents.net_income, -420000);
+  assert.equal(res.consolidated_balance_sheet.elimination_cents.inventory, -420000);
+  assert.equal(res.consolidated_balance_sheet.elimination_cents.retained_earnings, -420000);
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany verifies line-by-line 0c consolidated BS/IS tie-out (consolidated_balanced, consolidation_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenIntercompanyPayload()));
+  const res = await client.consolidateIntercompany({ demo: true });
+  assert.equal(res.consolidated_balanced, true);
+  assert.equal(res.consolidation_conservation_verified, true);
+
+  const is = res.consolidated_income_statement;
+  const bs = res.consolidated_balance_sheet;
+  for (const [line, consolidatedVal] of Object.entries(is.consolidated_cents)) {
+    assert.equal(
+      is.combined_cents[line] + is.elimination_cents[line],
+      consolidatedVal,
+      `IS line-by-line 0c conservation failed on ${line}`,
+    );
+  }
+  for (const [line, consolidatedVal] of Object.entries(bs.consolidated_cents)) {
+    assert.equal(
+      bs.combined_cents[line] + bs.elimination_cents[line],
+      consolidatedVal,
+      `BS line-by-line 0c conservation failed on ${line}`,
+    );
+  }
+  assert.equal(is.interco_revenue_cents, 0);
+  assert.equal(is.interco_cogs_cents, 0);
+  assert.equal(is.interco_opex_cents, 0);
+  assert.equal(bs.interco_receivable_cents, 0);
+  assert.equal(bs.interco_payable_cents, 0);
+  assert.equal(bs.interco_debt_cents, 0);
+  assert.equal(bs.balanced, true);
+  assert.equal(bs.imbalance_cents, 0);
+  assert.equal(bs.total_assets_cents, bs.total_liabilities_cents + bs.total_equity_cents);
+  assert.equal(bs.total_assets_usd, 762800.0);
+  assert.equal(is.net_income_usd, 129360.0);
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany isolates reciprocal counterparty mismatches & verifies RFC-6962 consolidation_merkle_root + alerts", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenIntercompanyPayload()));
+  const res = await client.consolidateIntercompany({ demo: true });
+  assert.equal(res.status, "RECONCILIATION_ACTION_NEEDED");
+  assert.equal(res.mismatches.length, 1);
+  const mis = res.mismatches[0];
+  assert.equal(mis.pair_id, "IC-03");
+  assert.equal(mis.seller_amount_cents - mis.buyer_amount_cents, mis.difference_cents);
+  assert.equal(mis.difference_usd, 350.0);
+  assert.equal(mis.resolution, "reclassified_to_interco_suspense");
+  assert.equal(res.consolidated_balance_sheet.reconciling_interco_suspense_cents, mis.abs_difference_cents);
+
+  assert.match(res.consolidation_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 consolidation_merkle_root");
+  assert.ok(typeof res.summary === "string" && res.summary.includes("Total CTA +$7,400.00"));
+  assert.ok(typeof res.rendered_markdown === "string" && res.rendered_markdown.includes("interco-1.0"));
+  const alertCodes = res.alerts.map((a) => a.code);
+  assert.ok(alertCodes.includes("UNREALIZED_INVENTORY_PROFIT"));
+  assert.ok(alertCodes.includes("IC_RECIPROCAL_MISMATCH"));
+  assert.ok(alertCodes.includes("FX_CTA_MATERIALITY"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenIntercompanyPayload());
+  });
+  const res = await client.consolidateIntercompany({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on consolidateIntercompany");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/intercompany");
+  assert.equal(res.consolidated_balanced, true);
+  assert.equal(res.consolidation_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: consolidateIntercompany fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide consolidation_payload or set demo=true." }),
+  );
+  await assert.rejects(client.consolidateIntercompany({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on consolidateIntercompany must not retry");
 });
 
 // ---------------------------------------------------------------------------

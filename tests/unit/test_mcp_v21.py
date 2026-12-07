@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.6."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.7."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_52_tools_and_explicit_schemas():
-    """All 52 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 52
+def test_mcp_54_tools_and_explicit_schemas():
+    """All 54 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 54
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 52
+    assert len(tools) == 54
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -68,6 +68,8 @@ def test_mcp_52_tools_and_explicit_schemas():
         "suppliers",
         "payroll",
         "shipping_audit",
+        "cap_table",
+        "intercompany",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -86,7 +88,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.6.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.7.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -317,11 +319,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (29), resources/templates/list (2), resources/read for all 31 + -32002 unknown URI."""
+    """resources/list (31), resources/templates/list (2), resources/read for all 33 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 29
+    assert len(resources) == 31
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -352,6 +354,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/suppliers",
         "omni://shop/payroll",
         "omni://shop/shipping-audit",
+        "omni://shop/cap-table",
+        "omni://shop/intercompany",
         "omni://vcp/spec",
     ]
 
@@ -359,13 +363,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 31
+    assert len(resources) + len(templates) == 33
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 29 concrete resources
+    # Read all 31 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -752,6 +756,41 @@ def test_mcp_resources_list_templates_and_read():
     assert sa_obj["carrier_count"] == 4
     assert sa_obj["total_billed_usd"] == 537.0
     assert sa_obj["total_recoverable_usd"] == 205.1
+
+    # Read omni://shop/cap-table (Startup Cap Table, SAFE/Note Dilution & Exit Waterfall)
+    r_ct = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 366, "method": "resources/read", "params": {"uri": "omni://shop/cap-table"}}
+    )
+    assert r_ct is not None
+    ct_content = r_ct["result"]["contents"][0]
+    assert ct_content["mimeType"] == "application/json"
+    ct_obj = json.loads(ct_content["text"])
+    assert ct_obj["schema_version"] == "captable-1.0"
+    assert ct_obj["status"] == "CONTROL_ALERT"
+    assert ct_obj["share_conservation_verified"] is True
+    assert ct_obj["ownership_conservation_verified"] is True
+    assert ct_obj["exit_conservation_verified"] is True
+    assert ct_obj["round_terms"]["total_fully_diluted_shares"] == 17_014_513
+    assert len(ct_obj["cap_table_merkle_root"]) == 64
+
+    # Read omni://shop/intercompany (Multi-Entity Intercompany & ASC 830 FX Consolidation)
+    r_ic = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 367, "method": "resources/read", "params": {"uri": "omni://shop/intercompany"}}
+    )
+    assert r_ic is not None
+    ic_content = r_ic["result"]["contents"][0]
+    assert ic_content["mimeType"] == "application/json"
+    ic_obj = json.loads(ic_content["text"])
+    assert ic_obj["schema_version"] == "interco-1.0"
+    assert ic_obj["status"] == "RECONCILIATION_ACTION_NEEDED"
+    assert ic_obj["entity_count"] == 3
+    assert ic_obj["all_entities_balanced"] is True
+    assert ic_obj["eliminations_balanced"] is True
+    assert ic_obj["consolidated_balanced"] is True
+    assert ic_obj["consolidation_conservation_verified"] is True
+    assert ic_obj["cta_conservation_verified"] is True
+    assert ic_obj["consolidated_balance_sheet"]["total_assets_usd"] == 762_800.0
+    assert len(ic_obj["consolidation_merkle_root"]) == 64
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1258,7 +1297,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.6.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.7.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1292,6 +1331,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_suppliers is mcp_tools.tool_suppliers
     assert mcp.tool_payroll is mcp_tools.tool_payroll
     assert mcp.tool_shipping_audit is mcp_tools.tool_shipping_audit
+    assert mcp.tool_cap_table is mcp_tools.tool_cap_table
+    assert mcp.tool_intercompany is mcp_tools.tool_intercompany
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1316,13 +1357,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_suppliers is mcp_tools.tool_suppliers
     assert mcp_pkg.tool_payroll is mcp_tools.tool_payroll
     assert mcp_pkg.tool_shipping_audit is mcp_tools.tool_shipping_audit
-    assert len(mcp_tools.list_mcp_tools()) == 52
+    assert mcp_pkg.tool_cap_table is mcp_tools.tool_cap_table
+    assert mcp_pkg.tool_intercompany is mcp_tools.tool_intercompany
+    assert len(mcp_tools.list_mcp_tools()) == 54
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 29
+    assert len(mcp_resources.list_mcp_resources()) == 31
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -4235,6 +4278,230 @@ def test_mcp_v36_shipping_audit_tool():
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "shipping_audit", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v37_cap_table_tool():
+    """cap_table MCP tool computes exact-Fraction SAFE/note dilution, Hamilton 10000 bps ownership & 0c Nash exit waterfalls."""
+    from omni_one.packs.cap_table import demo_cap_table_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 630,
+            "method": "tools/call",
+            "params": {
+                "name": "cap_table",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP Venture Co",
+                    "round_name": "Series A",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    ct = r_demo["result"]["structuredContent"]
+    assert ct["schema_version"] == "captable-1.0"
+    assert ct["shop_name"] == "MCP Venture Co"
+    assert ct["round_name"] == "Series A"
+    assert ct["status"] == "CONTROL_ALERT"
+    assert ct["share_conservation_verified"] is True
+    assert ct["ownership_conservation_verified"] is True
+    assert ct["exit_conservation_verified"] is True
+    assert len(ct["cap_table_merkle_root"]) == 64
+    assert ct["round_terms"]["total_fully_diluted_shares"] == 17_014_513
+    assert ct["round_terms"]["option_pool_top_up_shares"] == 901_451
+    assert ct["round_terms"]["founder_pre_pct"] == 85.0
+    assert ct["round_terms"]["founder_post_pct"] == 49.96
+    assert sum(h["ownership_bps"] for h in ct["post_round_holders"]) == 10_000
+    assert len(ct["instrument_conversions"]) == 3
+    assert len(ct["exit_waterfall"]) == 4
+
+    # 2) Explicit custom cap_table_payload + participating override
+    custom = demo_cap_table_payload()
+    custom["shop_name"] = "Custom MCP Startup"
+    custom["round_name"] = "Series Seed"
+    custom["safes"] = []
+    custom["convertible_notes"] = []
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 631,
+            "method": "tools/call",
+            "params": {
+                "name": "cap_table",
+                "arguments": {
+                    "cap_table_payload": custom,
+                    "pre_money_valuation_usd": 10_000_000.0,
+                    "new_money_usd": 2_500_000.0,
+                    "target_option_pool_pct": 10.0,
+                    "participating_preferred": True,
+                    "exit_valuations_usd": [10_000_000.0, 40_000_000.0],
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP Startup"
+    assert rc["round_name"] == "Series Seed"
+    assert rc["round_terms"]["post_money_valuation_usd"] == 12_500_000.0
+    assert rc["round_terms"]["participating_preferred"] is True
+    assert rc["instrument_conversions"] == []
+    assert len(rc["exit_waterfall"]) == 2
+    assert rc["share_conservation_verified"] is True
+    assert rc["ownership_conservation_verified"] is True
+    assert rc["exit_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Cap Table, SAFE/Note Dilution & Exit Waterfall"),
+        ("terminal", "OMNI-ONE CAP TABLE, SAFE/NOTE DILUTION & EXIT WATERFALL"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 632,
+                "method": "tools/call",
+                "params": {"name": "cap_table", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (633, {"demo": False}),
+        (634, {"demo": "yes"}),
+        (635, {"cap_table_payload": "not-a-dict"}),
+        (636, {"demo": True, "pre_money_valuation_usd": -10}),
+        (637, {"demo": True, "target_option_pool_pct": 100}),
+        (638, {"demo": True, "participating_preferred": "yes"}),
+        (639, {"demo": True, "exit_valuations_usd": "not-a-list"}),
+        (640, {"demo": True, "seed": True}),
+        (641, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "cap_table", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v37_intercompany_tool():
+    """intercompany MCP tool runs ASC 830 multi-rate FX translation, ASC 810 eliminations & 5-way 0c proofs."""
+    from omni_one.packs.intercompany_consolidation import demo_intercompany_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 650,
+            "method": "tools/call",
+            "params": {
+                "name": "intercompany",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "group_name": "MCP Global Holdings",
+                    "period": "2026-Q4",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    ic = r_demo["result"]["structuredContent"]
+    assert ic["schema_version"] == "interco-1.0"
+    assert ic["group_name"] == "MCP Global Holdings"
+    assert ic["reporting_currency"] == "USD"
+    assert ic["period"] == "2026-Q4"
+    assert ic["status"] == "RECONCILIATION_ACTION_NEEDED"
+    assert ic["entity_count"] == 3
+    assert ic["all_entities_balanced"] is True
+    assert ic["eliminations_balanced"] is True
+    assert ic["consolidated_balanced"] is True
+    assert ic["consolidation_conservation_verified"] is True
+    assert ic["cta_conservation_verified"] is True
+    assert ic["total_eliminations_usd"] == 129_550.0
+    assert ic["unrealized_inventory_profit_usd"] == 4_200.0
+    assert ic["total_cta_usd"] == 7_400.0
+    assert ic["consolidated_income_statement"]["total_revenue_usd"] == 503_800.0
+    assert ic["consolidated_income_statement"]["net_income_usd"] == 129_360.0
+    assert ic["consolidated_balance_sheet"]["total_assets_usd"] == 762_800.0
+    assert len(ic["consolidation_merkle_root"]) == 64
+
+    # 2) Explicit clean consolidation_payload preserves embedded group_name & period
+    clean = demo_intercompany_payload()
+    clean["group_name"] = "Clean MCP Group"
+    clean["period"] = "2027-Q1"
+    clean["intercompany_pairs"][2]["buyer_amount_local"] = 9500.0
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 651,
+            "method": "tools/call",
+            "params": {
+                "name": "intercompany",
+                "arguments": {"consolidation_payload": clean},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["group_name"] == "Clean MCP Group"
+    assert rc["period"] == "2027-Q1"
+    assert rc["status"] == "CONSOLIDATED_CLEAN"
+    assert rc["mismatches"] == []
+    assert rc["all_entities_balanced"] is True
+    assert rc["eliminations_balanced"] is True
+    assert rc["consolidated_balanced"] is True
+    assert rc["consolidation_conservation_verified"] is True
+    assert rc["cta_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Entity Intercompany Consolidation"),
+        ("terminal", "OMNI-ONE MULTI-ENTITY INTERCOMPANY & ASC 830 FX CONSOLIDATION"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 652,
+                "method": "tools/call",
+                "params": {"name": "intercompany", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (653, {"demo": False}),
+        (654, {"demo": "yes"}),
+        (655, {"consolidation_payload": "not-a-dict"}),
+        (656, {"consolidation_payload": {"entities": []}}),
+        (657, {"demo": True, "group_name": 123}),
+        (658, {"demo": True, "reporting_currency": True}),
+        (659, {"demo": True, "seed": True}),
+        (660, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "intercompany", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args

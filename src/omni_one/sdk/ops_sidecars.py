@@ -1,7 +1,9 @@
-"""Omni-One Python SDK v2.4-v3.5 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging, promo margin auditor, FP&A budget variance & supplier OTIF scorecard sidecars mixin."""
+"""Omni-One Python SDK v2.4-v3.7 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging, promo margin auditor, FP&A budget variance, supplier OTIF scorecard, employer payroll burden, shipping DIM/GSR auditor, startup cap table & multi-entity ASC 830 intercompany consolidation sidecars mixin."""
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +11,7 @@ from omni_one.sdk.transport import OmniOneTransportBase
 
 
 class OpsSidecarsMixin(OmniOneTransportBase):
-    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging, promo margin auditor, FP&A budget variance & supplier OTIF scorecard."""
+    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials, multi-warehouse rebalancer, B2B wholesale AR aging, promo margin auditor, FP&A budget variance, supplier OTIF scorecard, employer payroll burden, shipping DIM/GSR auditor, startup cap table & multi-entity ASC 830 intercompany consolidation."""
 
     # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
 
@@ -2244,7 +2246,415 @@ class OpsSidecarsMixin(OmniOneTransportBase):
             payload["invoices"] = invoices
         return self._post("/api/v1/seller/shipping-audit", payload)
 
+    # ---- v3.7 Startup Cap Table & Multi-Entity ASC 830 Intercompany Consolidation (Local + HTTP Parity) ----
+
+    def simulate_cap_table(
+        self,
+        *,
+        cap_table_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop_name: str = "our shop",
+        round_name: str = "Series A",
+        pre_money_valuation_usd: float | Decimal | None = None,
+        new_money_usd: float | Decimal | None = None,
+        target_option_pool_pct: float | Decimal | None = None,
+        exit_valuations_usd: Sequence[float | Decimal] | None = None,
+        liquidation_preference_multiple: float | Decimal | None = None,
+        participating_preferred: bool | None = None,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Simulate priced equity rounds, YC Post-Money SAFEs, convertible notes, option-pool shuffle & exit waterfalls. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(shop_name, str):
+            raise ValueError("shop_name must be a string")
+        if not isinstance(round_name, str):
+            raise ValueError("round_name must be a string")
+        if cap_table_payload is not None and not isinstance(cap_table_payload, dict):
+            raise ValueError("cap_table_payload must be a dict")
+        if participating_preferred is not None and not isinstance(participating_preferred, bool):
+            raise ValueError("participating_preferred must be a boolean")
+        if exit_valuations_usd is not None and (
+            isinstance(exit_valuations_usd, (str, bytes))
+            or not isinstance(exit_valuations_usd, Sequence)
+        ):
+            raise ValueError("exit_valuations_usd must be a sequence of numbers")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported cap-table format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.cap_table import (
+                format_cap_table_markdown,
+            )
+            from omni_one.packs.cap_table import (
+                simulate_cap_table as _simulate_cap_table,
+            )
+
+            exits_arg: list[float | Decimal] | None = (
+                list(exit_valuations_usd) if exit_valuations_usd is not None else None
+            )
+            if cap_table_payload is not None:
+                res = _simulate_cap_table(
+                    cap_table_payload,
+                    demo=False,
+                    shop_name=shop_name,
+                    round_name=round_name,
+                    pre_money_valuation_usd=pre_money_valuation_usd,
+                    new_money_usd=new_money_usd,
+                    target_option_pool_pct=target_option_pool_pct,
+                    exit_valuations_usd=exits_arg,
+                    liquidation_preference_multiple=liquidation_preference_multiple,
+                    participating_preferred=participating_preferred,
+                )
+            elif demo:
+                res = _simulate_cap_table(
+                    None,
+                    demo=True,
+                    shop_name=shop_name,
+                    round_name=round_name,
+                    pre_money_valuation_usd=pre_money_valuation_usd,
+                    new_money_usd=new_money_usd,
+                    target_option_pool_pct=target_option_pool_pct,
+                    exit_valuations_usd=exits_arg,
+                    liquidation_preference_multiple=liquidation_preference_multiple,
+                    participating_preferred=participating_preferred,
+                )
+            else:
+                raise ValueError("Provide cap_table_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(res.get("rendered_markdown") or format_cap_table_markdown(res))
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_cap_table_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if cap_table_payload is None else False,
+            "seed": seed,
+            "shop_name": shop_name,
+            "round_name": round_name,
+            "format": fmt,
+        }
+        if cap_table_payload is not None:
+            payload["cap_table_payload"] = cap_table_payload
+        if pre_money_valuation_usd is not None:
+            payload["pre_money_valuation_usd"] = (
+                float(pre_money_valuation_usd)
+                if isinstance(pre_money_valuation_usd, Decimal)
+                else pre_money_valuation_usd
+            )
+        if new_money_usd is not None:
+            payload["new_money_usd"] = (
+                float(new_money_usd) if isinstance(new_money_usd, Decimal) else new_money_usd
+            )
+        if target_option_pool_pct is not None:
+            payload["target_option_pool_pct"] = (
+                float(target_option_pool_pct)
+                if isinstance(target_option_pool_pct, Decimal)
+                else target_option_pool_pct
+            )
+        if exit_valuations_usd is not None:
+            payload["exit_valuations_usd"] = [
+                float(v) if isinstance(v, Decimal) else v for v in exit_valuations_usd
+            ]
+        if liquidation_preference_multiple is not None:
+            payload["liquidation_preference_multiple"] = (
+                float(liquidation_preference_multiple)
+                if isinstance(liquidation_preference_multiple, Decimal)
+                else liquidation_preference_multiple
+            )
+        if participating_preferred is not None:
+            payload["participating_preferred"] = participating_preferred
+        return self._post("/api/v1/seller/cap-table", payload)
+
+    def consolidate_intercompany(
+        self,
+        *,
+        consolidation_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        group_name: str = "Omni-One Holdings Inc.",
+        reporting_currency: str = "USD",
+        period: str = "2026-Q4",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Consolidate multi-entity group financials under ASC 830 FX translation & ASC 810 intercompany eliminations. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(group_name, str):
+            raise ValueError("group_name must be a string")
+        if not isinstance(reporting_currency, str):
+            raise ValueError("reporting_currency must be a string")
+        if not isinstance(period, str):
+            raise ValueError("period must be a string")
+        if consolidation_payload is not None and not isinstance(consolidation_payload, dict):
+            raise ValueError("consolidation_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported intercompany format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.intercompany_consolidation import (
+                consolidate_intercompany as _consolidate_intercompany,
+            )
+            from omni_one.packs.intercompany_consolidation import (
+                format_intercompany_markdown,
+            )
+
+            if consolidation_payload is not None:
+                res = _consolidate_intercompany(
+                    consolidation_payload,
+                    demo=False,
+                    group_name=group_name,
+                    reporting_currency=reporting_currency,
+                    period=period,
+                )
+            elif demo:
+                res = _consolidate_intercompany(
+                    None,
+                    demo=True,
+                    group_name=group_name,
+                    reporting_currency=reporting_currency,
+                    period=period,
+                )
+            else:
+                raise ValueError("Provide consolidation_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_intercompany_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_intercompany_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if consolidation_payload is None else False,
+            "seed": seed,
+            "group_name": group_name,
+            "reporting_currency": reporting_currency,
+            "period": period,
+            "format": fmt,
+        }
+        if consolidation_payload is not None:
+            payload["consolidation_payload"] = consolidation_payload
+        return self._post("/api/v1/seller/intercompany", payload)
+
+
+def _fmt_money_usd(amount: Any, *, signed: bool = False) -> str:
+    val = float(amount or 0.0)
+    if not math.isfinite(val):
+        return "$0.00"
+    if signed:
+        prefix = "+" if val >= 0 else "-"
+        return f"{prefix}${abs(val):,.2f}"
+    prefix = "-" if val < 0 else ""
+    return f"{prefix}${abs(val):,.2f}"
+
+
+def _dict_or_empty(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _render_cap_table_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for a `captable-1.0` result."""
+    rt = _dict_or_empty(result.get("round_terms"))
+    conversions = [c for c in (result.get("instrument_conversions") or []) if isinstance(c, dict)]
+    holders = [h for h in (result.get("post_round_holders") or []) if isinstance(h, dict)]
+    exits = [sc for sc in (result.get("exit_waterfall") or []) if isinstance(sc, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    shop = str(result.get("shop_name") or "our shop")
+    rnd = str(result.get("round_name") or "Series A")
+    status = str(result.get("status") or "HEALTHY")
+    schema = str(result.get("schema_version") or "captable-1.0")
+    merkle = str(result.get("cap_table_merkle_root") or "")
+
+    share_ok = "VERIFIED" if bool(result.get("share_conservation_verified")) else "FAILED"
+    own_ok = "VERIFIED (10000 bps)" if bool(result.get("ownership_conservation_verified")) else "FAILED"
+    exit_ok = "VERIFIED (0c)" if bool(result.get("exit_conservation_verified")) else "FAILED"
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE CAP TABLE, SAFE/NOTE DILUTION & EXIT WATERFALL — {shop} ({rnd})",
+        "==============================================================================",
+        f"Status: {status} | Schema: {schema} | Proofs: Shares={share_ok}, Ownership={own_ok}, Exits={exit_ok}",
+        (
+            f"Valuation: Pre {_fmt_money_usd(rt.get('pre_money_valuation_usd'))} + "
+            f"New {_fmt_money_usd(rt.get('new_money_usd'))} = "
+            f"Post {_fmt_money_usd(rt.get('post_money_valuation_usd'))} "
+            f"@ ${float(rt.get('price_per_share_usd', 0.0) or 0.0):,.4f}/sh"
+        ),
+        (
+            f"Shares: Pre {int(rt.get('total_pre_round_shares', 0) or 0):,} + "
+            f"Pool Top-Up {int(rt.get('option_pool_top_up_shares', 0) or 0):,} + "
+            f"SAFEs {int(rt.get('safe_conversion_shares', 0) or 0):,} + "
+            f"Notes {int(rt.get('note_conversion_shares', 0) or 0):,} + "
+            f"New {int(rt.get('new_investor_shares', 0) or 0):,} = "
+            f"{int(rt.get('total_fully_diluted_shares', 0) or 0):,} FD"
+        ),
+        (
+            f"Founders: {float(rt.get('founder_pre_pct', 0.0) or 0.0):.2f}% -> "
+            f"{float(rt.get('founder_post_pct', 0.0) or 0.0):.2f}% "
+            f"(-{float(rt.get('founder_dilution_pct', 0.0) or 0.0):.2f} pp) | "
+            f"Pool: {float(rt.get('actual_unallocated_pool_pct', 0.0) or 0.0):.2f}% "
+            f"(target {float(rt.get('target_option_pool_pct', 0.0) or 0.0):.2f}%)"
+        ),
+        (
+            f"Preference: {float(rt.get('liquidation_preference_multiple', 1.0) or 1.0):.2f}x "
+            f"{'Participating' if bool(rt.get('participating_preferred', False)) else 'Non-Participating'} | "
+            f"Stack {_fmt_money_usd(rt.get('total_liquidation_preference_usd'))}"
+        ),
+        "",
+        f"Convertible Conversions ({len(conversions)}):",
+    ]
+    for c in conversions:
+        lines.append(
+            f"  - {c.get('instrument_id')} {c.get('name')} [{c.get('conversion_trigger')}]: "
+            f"{_fmt_money_usd(c.get('converting_balance_usd'))} @ "
+            f"${float(c.get('effective_price_usd', 0.0) or 0.0):,.4f}/sh -> "
+            f"{int(c.get('shares_issued', 0) or 0):,} sh ({float(c.get('post_round_ownership_pct', 0.0) or 0.0):.2f}%)"
+        )
+    lines.append("")
+    lines.append(f"Post-Round Cap Table ({len(holders)} holders):")
+    for h in holders:
+        lines.append(
+            f"  - {h.get('name')} [{h.get('share_class')}]: "
+            f"{int(h.get('shares', 0) or 0):,} sh | "
+            f"{float(h.get('ownership_pct', 0.0) or 0.0):.2f}% "
+            f"({float(h.get('dilution_pct', 0.0) or 0.0):+.2f} pp) | "
+            f"Value {_fmt_money_usd(h.get('post_money_value_usd'))}"
+        )
+    lines.append("")
+    lines.append(f"Exit Waterfall ({len(exits)} scenarios):")
+    for sc in exits:
+        lines.append(
+            f"  - {sc.get('scenario_label')} ({_fmt_money_usd(sc.get('exit_valuation_usd'))}): "
+            f"Pref {_fmt_money_usd(sc.get('preferred_payout_usd'))} | "
+            f"Common {_fmt_money_usd(sc.get('common_payout_usd'))} | "
+            f"Founders {_fmt_money_usd(sc.get('founder_payout_usd'))} "
+            f"({float(sc.get('founder_payout_pct', 0.0) or 0.0):.2f}%)"
+        )
+    if alerts:
+        lines.append("")
+        lines.append(f"Alerts ({len(alerts)}):")
+        for a in alerts:
+            lines.append(f"  - [{a.get('severity')}] {a.get('code')}: {a.get('title')}")
+    lines.append("")
+    lines.append(f"Cap Table Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
+def _render_intercompany_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for an `interco-1.0` result."""
+    group = str(result.get("group_name") or "Omni-One Holdings Inc.")
+    period = str(result.get("period") or "2026-Q4")
+    ccy = str(result.get("reporting_currency") or "USD")
+    status = str(result.get("status") or "CONSOLIDATED_CLEAN")
+    schema = str(result.get("schema_version") or "interco-1.0")
+    merkle = str(result.get("consolidation_merkle_root") or "")
+
+    entities = [e for e in (result.get("entities") or []) if isinstance(e, dict)]
+    elims = [e for e in (result.get("eliminations") or []) if isinstance(e, dict)]
+    mismatches = [m for m in (result.get("mismatches") or []) if isinstance(m, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    comb_is = _dict_or_empty(result.get("combined_income_statement"))
+    cons_is = _dict_or_empty(result.get("consolidated_income_statement"))
+    cons_bs = _dict_or_empty(result.get("consolidated_balance_sheet"))
+
+    def _b(flag: Any) -> str:
+        return "PASS" if bool(flag) else "FAIL"
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE MULTI-ENTITY INTERCOMPANY & ASC 830 FX CONSOLIDATION — {group}",
+        "==============================================================================",
+        f"Status: {status} | Period: {period} | Currency: {ccy} | Entities: {len(entities)} | Schema: {schema}",
+        (
+            f"Income Statement: Combined Rev {_fmt_money_usd(comb_is.get('total_revenue_usd'))} -> "
+            f"Consolidated Rev {_fmt_money_usd(cons_is.get('total_revenue_usd'))} | "
+            f"Net Income {_fmt_money_usd(cons_is.get('net_income_usd'))}"
+        ),
+        (
+            f"Balance Sheet: Assets {_fmt_money_usd(cons_bs.get('total_assets_usd'))} == "
+            f"Liabilities {_fmt_money_usd(cons_bs.get('total_liabilities_usd'))} + "
+            f"Equity {_fmt_money_usd(cons_bs.get('total_equity_usd'))} "
+            f"(Imbalance {_fmt_money_usd(cons_bs.get('imbalance_usd'))})"
+        ),
+        (
+            f"Eliminations & FX: Total Elim {_fmt_money_usd(result.get('total_eliminations_usd'))} "
+            f"({len(elims)} entries) | UIP Deferred {_fmt_money_usd(result.get('unrealized_inventory_profit_usd'))} | "
+            f"Total CTA {_fmt_money_usd(result.get('total_cta_usd'), signed=True)} | "
+            f"Mismatches: {len(mismatches)} ({_fmt_money_usd(result.get('total_mismatch_usd'))})"
+        ),
+        (
+            f"5-Way 0c Proofs: Entities={_b(result.get('all_entities_balanced'))} | "
+            f"Elims={_b(result.get('eliminations_balanced'))} | "
+            f"ConsBS={_b(result.get('consolidated_balanced'))} | "
+            f"LineCons={_b(result.get('consolidation_conservation_verified'))} | "
+            f"CTA={_b(result.get('cta_conservation_verified'))}"
+        ),
+        "",
+        f"Legal Entities ({len(entities)}):",
+    ]
+    for ent in entities:
+        e_is = _dict_or_empty(ent.get("translated_income_statement"))
+        e_bs = _dict_or_empty(ent.get("translated_balance_sheet"))
+        lines.append(
+            f"  - {ent.get('entity_id')} ({ent.get('name')}, {ent.get('functional_currency')}): "
+            f"Rev {_fmt_money_usd(e_is.get('total_revenue_usd'))} | "
+            f"NI {_fmt_money_usd(e_is.get('net_income_usd'))} | "
+            f"Assets {_fmt_money_usd(e_bs.get('total_assets_usd'))} | "
+            f"CTA {_fmt_money_usd(ent.get('cta_usd'), signed=True)} | "
+            f"Balanced={'YES' if ent.get('balanced') else 'NO'}"
+        )
+    if mismatches:
+        lines.append("")
+        lines.append(f"Reciprocal Mismatches ({len(mismatches)}):")
+        for mm in mismatches:
+            lines.append(
+                f"  - {mm.get('pair_id')} ({mm.get('pair_type')}): "
+                f"{mm.get('seller_entity_id')} {_fmt_money_usd(mm.get('seller_amount_usd'))} vs "
+                f"{mm.get('buyer_entity_id')} {_fmt_money_usd(mm.get('buyer_amount_usd'))} | "
+                f"Diff {_fmt_money_usd(mm.get('difference_usd'), signed=True)} ({mm.get('resolution')})"
+            )
+    if alerts:
+        lines.append("")
+        lines.append(f"Audit Alerts ({len(alerts)}):")
+        for a in alerts:
+            lines.append(f"  - [{str(a.get('severity') or '').upper()}] {a.get('code')}: {a.get('message')}")
+    lines.append("")
+    lines.append(f"Consolidation Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
 
 __all__ = [
     "OpsSidecarsMixin",
+    "_render_cap_table_terminal",
+    "_render_intercompany_terminal",
 ]

@@ -15,7 +15,11 @@ MRR/ARR Waterfall & Dunning Recovery, US 50-State (+DC) Economic Sales-Tax Nexus
 Monitor, Multi-Processor Payout Reconciliation, Visa VAMP/Mastercard ECP Chargeback
 & Return-Fraud Shield, GAAP 3-Statement Financial Package & Strict-CSP HTML Lender
 Pack, Multi-Warehouse Inventory Rebalancer & Safety-Stock Planner, B2B Wholesale AR
-Aging & CECL Credit Shield, Promo & Discount-Stacking Margin-Erosion Auditor, Action
+Aging & CECL Credit Shield, Promo & Discount-Stacking Margin-Erosion Auditor, FP&A
+Operating Budget-vs-Actuals & Price/Volume Variance, Supplier OTIF Scorecard & Unit
+Cost-Creep Auditor, Employer Payroll Burden & Tiered Commissions, Parcel Shipping
+Carrier DIM-Weight & GSR Auditor, Startup Cap Table / SAFE / Option-Pool Shuffle &
+Exit Waterfall Simulator, Multi-Entity ASC 830 FX Intercompany Consolidation, Action
 Checklist (GET/POST), What-If Simulator, Longitudinal History, and Daily Close CSV export.
 $0, offline-first.
 """
@@ -25,6 +29,7 @@ import json
 import math
 import re
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +37,220 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from omni_one.api.routes.meta import bump
+
+
+@dataclass(frozen=True)
+class CapTableRequest:
+    """Validated request schema matching TypeScript `CapTableRequest` (`POST /api/v1/seller/cap-table`)."""
+
+    demo: bool
+    seed: int
+    cap_table_payload: dict[str, Any] | None
+    shop_name: str
+    round_name: str
+    pre_money_valuation_usd: Any
+    new_money_usd: Any
+    target_option_pool_pct: Any
+    exit_valuations_usd: list[Any] | None
+    liquidation_preference_multiple: Any
+    participating_preferred: bool | None
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> CapTableRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported cap-table format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_shop = (
+            payload.get("shop_name")
+            if payload.get("shop_name") is not None
+            else payload.get("shop")
+        )
+        if raw_shop is not None and not isinstance(raw_shop, str):
+            raise HTTPException(status_code=400, detail="shop_name must be a string")
+        shop_name = raw_shop if raw_shop is not None else "our shop"
+
+        raw_round = payload.get("round_name")
+        if raw_round is not None and not isinstance(raw_round, str):
+            raise HTTPException(status_code=400, detail="round_name must be a string")
+        round_name = raw_round if raw_round is not None else "Series A"
+
+        raw_part = payload.get("participating_preferred")
+        if raw_part is not None and not isinstance(raw_part, bool):
+            raise HTTPException(
+                status_code=400, detail="participating_preferred must be a boolean"
+            )
+
+        raw_exits = payload.get("exit_valuations_usd")
+        if raw_exits is not None and not isinstance(raw_exits, list):
+            raise HTTPException(
+                status_code=400, detail="exit_valuations_usd must be a list of numbers"
+            )
+
+        cap_payload: dict[str, Any] | None
+        use_demo: bool
+        if "cap_table_payload" in payload and payload["cap_table_payload"] is not None:
+            raw_cp = payload["cap_table_payload"]
+            if not isinstance(raw_cp, dict):
+                raise HTTPException(
+                    status_code=400, detail="cap_table_payload must be a JSON object"
+                )
+            cap_payload = raw_cp
+            use_demo = False
+        elif any(
+            k in payload and payload[k] is not None
+            for k in ("pre_round_holders", "existing_holders", "holders")
+        ):
+            cap_payload = {}
+            for k in (
+                "shop_name",
+                "round_name",
+                "pre_round_holders",
+                "existing_holders",
+                "holders",
+                "safes",
+                "convertible_notes",
+                "round_terms",
+                "new_investors",
+                "exit_valuations_usd",
+            ):
+                if k in payload and payload[k] is not None:
+                    cap_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            cap_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide cap_table_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            cap_table_payload=cap_payload,
+            shop_name=shop_name,
+            round_name=round_name,
+            pre_money_valuation_usd=payload.get("pre_money_valuation_usd"),
+            new_money_usd=payload.get("new_money_usd"),
+            target_option_pool_pct=payload.get("target_option_pool_pct"),
+            exit_valuations_usd=raw_exits,
+            liquidation_preference_multiple=payload.get("liquidation_preference_multiple"),
+            participating_preferred=raw_part,
+            format=fmt,
+        )
+
+
+@dataclass(frozen=True)
+class IntercompanyRequest:
+    """Validated request schema matching TypeScript `IntercompanyRequest` (`POST /api/v1/seller/intercompany`)."""
+
+    demo: bool
+    seed: int
+    consolidation_payload: dict[str, Any] | None
+    group_name: str
+    reporting_currency: str
+    period: str
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> IntercompanyRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported intercompany format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_group = payload.get("group_name")
+        if raw_group is not None and not isinstance(raw_group, str):
+            raise HTTPException(status_code=400, detail="group_name must be a string")
+        group_name = raw_group if raw_group is not None else "Omni-One Holdings Inc."
+
+        raw_ccy = (
+            payload.get("reporting_currency")
+            if payload.get("reporting_currency") is not None
+            else payload.get("currency")
+        )
+        if raw_ccy is not None and not isinstance(raw_ccy, str):
+            raise HTTPException(status_code=400, detail="reporting_currency must be a string")
+        reporting_currency = raw_ccy if raw_ccy is not None else "USD"
+
+        raw_period = payload.get("period")
+        if raw_period is not None and not isinstance(raw_period, str):
+            raise HTTPException(status_code=400, detail="period must be a string")
+        period = raw_period if raw_period is not None else "2026-Q4"
+
+        cons_payload: dict[str, Any] | None
+        use_demo: bool
+        if "consolidation_payload" in payload and payload["consolidation_payload"] is not None:
+            raw_cp = payload["consolidation_payload"]
+            if not isinstance(raw_cp, dict):
+                raise HTTPException(
+                    status_code=400, detail="consolidation_payload must be a JSON object"
+                )
+            cons_payload = raw_cp
+            use_demo = False
+        elif "entities" in payload and payload["entities"] is not None:
+            cons_payload = {}
+            for k in (
+                "group_name",
+                "reporting_currency",
+                "period",
+                "entities",
+                "intercompany_pairs",
+            ):
+                if k in payload and payload[k] is not None:
+                    cons_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            cons_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide consolidation_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            consolidation_payload=cons_payload,
+            group_name=group_name,
+            reporting_currency=reporting_currency,
+            period=period,
+            format=fmt,
+        )
+
 
 _UPLOAD_ALLOWED_EXT = {
     ".csv", ".tsv", ".txt", ".json", ".eml", ".md", ".log",
@@ -3151,6 +3370,89 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/cap-table",
+        tags=["Seller OS"],
+        summary="CAP TABLE, SAFE/NOTE DILUTION & EXIT WATERFALL: coupled exact-Fraction solver, 10000 bps Hamilton & 0c Nash exits ($0)",
+    )
+    async def seller_cap_table(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Simulate priced equity rounds, YC Post-Money SAFEs, convertible notes, option-pool shuffle & exit waterfalls."""
+        from omni_one.packs.cap_table import (
+            format_cap_table_markdown,
+            simulate_cap_table,
+        )
+        from omni_one.sdk.ops_sidecars import _render_cap_table_terminal
+
+        req = CapTableRequest.from_payload(payload)
+        try:
+            res = simulate_cap_table(
+                req.cap_table_payload,
+                demo=req.demo,
+                shop_name=req.shop_name,
+                round_name=req.round_name,
+                pre_money_valuation_usd=req.pre_money_valuation_usd,
+                new_money_usd=req.new_money_usd,
+                target_option_pool_pct=req.target_option_pool_pct,
+                exit_valuations_usd=req.exit_valuations_usd,
+                liquidation_preference_multiple=req.liquidation_preference_multiple,
+                participating_preferred=req.participating_preferred,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(res.get("rendered_markdown") or format_cap_table_markdown(res))
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_cap_table_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/intercompany",
+        tags=["Seller OS"],
+        summary="MULTI-ENTITY INTERCOMPANY & ASC 830 FX CONSOLIDATION: multi-rate CTA, balanced eliminations & 5-way 0c proofs ($0)",
+    )
+    async def seller_intercompany(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Consolidate multi-entity group financials under ASC 830 FX translation and ASC 810 intercompany eliminations."""
+        from omni_one.packs.intercompany_consolidation import (
+            consolidate_intercompany,
+            format_intercompany_markdown,
+        )
+        from omni_one.sdk.ops_sidecars import _render_intercompany_terminal
+
+        req = IntercompanyRequest.from_payload(payload)
+        try:
+            res = consolidate_intercompany(
+                req.consolidation_payload,
+                demo=req.demo,
+                group_name=req.group_name,
+                reporting_currency=req.reporting_currency,
+                period=req.period,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_intercompany_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_intercompany_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],
@@ -3313,6 +3615,8 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
 
 
 __all__ = [
+    "CapTableRequest",
+    "IntercompanyRequest",
     "_UPLOAD_ALLOWED_EXT",
     "_UPLOAD_MAX_FILES",
     "_UPLOAD_MAX_FILE_BYTES",

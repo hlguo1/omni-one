@@ -1,13 +1,15 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.6).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.7).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-1,984 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+2,264 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
 promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
 supplier OTIF scorecard & unit cost-creep, employer payroll burden & marginal-bracket commission,
-and parcel carrier DIM-weight & GSR recovery invariants across ALL 16 Omni-One v2.8–v3.6
-engines in < 11s (pushing Omni-One's combined platform mathematical proof suite past 3,564+ trials):
+parcel carrier DIM-weight & GSR recovery, startup cap table SAFE/note dilution & exit waterfall,
+and multi-entity intercompany elimination & ASC 830 FX consolidation invariants across ALL 18
+Omni-One v2.8–v3.7 engines in < 14s (pushing Omni-One's combined platform mathematical proof
+suite past 3,844+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -215,6 +217,40 @@ engines in < 11s (pushing Omni-One's combined platform mathematical proof suite 
         `dim_divisor` from `139` -> `166` monotonically decreases or preserves `dim_weight_lbs`
         and `billable_weight_lbs` for EVERY shipment.
       - Strict `copy.deepcopy` non-mutation of inputs.
+17. **Startup Cap Table, SAFE/Convertible Note Dilution & Exit Waterfall** (140 trials):
+    - Across 140 randomized priced financing rounds (randomized pre-round holder share counts,
+      0–3 post-money & pre-money SAFEs with varying caps & discounts, 0–2 convertible notes with
+      varying principal/interest/days, pre-money valuations `$3M–$50M`, new money `$500k–$15M`,
+      target option pools `0%–20%`, liquidation preference multiples `1.0x–2.0x`, participating
+      vs non-participating preferred, and multiple exit scenarios `$0` / down-round / mid-exit /
+      hypergrowth exit):
+      - Exact integer share conservation (`share_conservation_verified is True`,
+        `sum(h["shares"] for h in post_round_holders) == total_fully_diluted_shares`,
+        `option_pool_top_up_shares >= 0`).
+      - Exact Hamilton `10,000` bps ownership conservation (`ownership_conservation_verified is True`,
+        `sum(h["ownership_bps"] for h in post_round_holders) == 10000`).
+      - Exact `0c` exit waterfall proceeds conservation across every exit scenario
+        (`exit_conservation_verified is True`, `sum(p["payout_cents"]) == exit_valuation_cents`,
+        all `payout_cents >= 0`).
+      - Deterministic 64-hex RFC-6962 `cap_table_merkle_root` across repeated calls.
+      - Founder Payout Monotonicity (every trial's sorted exit ladder plus dedicated 28-sample
+        paired probe): `payout(exit_hi) >= payout(exit_lo)` with zero regression.
+      - Strict `copy.deepcopy` non-mutation of inputs.
+18. **Multi-Entity Intercompany Elimination & ASC 830 FX Consolidation** (140 trials):
+    - Across 140 randomized multi-entity corporate consolidations (2–4 locally balanced legal
+      entities spanning `USD`, `GBP`, `EUR`, `CAD`, `JPY`, randomized `avg_fx_rate`,
+      `closing_fx_rate`, and `historical_fx_rate`, balanced local IS & BS accounts including
+      accumulated deficits, and randomized intercompany pairs across `inventory_sale` +
+      `unrealized_inventory_profit`, `royalty`, matched & mismatched `ar_ap`, and `loan`):
+      - Exact 5-way `0c` accounting proofs: `all_entities_balanced is True`,
+        `eliminations_balanced is True` (`total_elim_debits_cents == total_elim_credits_cents`),
+        `consolidated_balanced is True` (`consolidated_assets == consolidated_liabilities + equity`),
+        `consolidation_conservation_verified is True` (entity sum + elimination == consolidated
+        line-by-line across every IS & BS line), and `cta_conservation_verified is True`
+        (`consolidated_cta_cents == sum(entity_cta_cents)`).
+      - Deterministic 64-hex RFC-6962 `consolidation_merkle_root` invariant to repeated calls
+        AND arbitrary permutations of `entities` and `intercompany_pairs`.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -255,6 +291,14 @@ from omni_one.packs.budget_variance import (
     VARIANCE_DIRECTIONS,
     analyze_budget_variance,
 )
+from omni_one.packs.cap_table import (
+    CAP_TABLE_STATUSES,
+    CONVERSION_TRIGGERS,
+    simulate_cap_table,
+)
+from omni_one.packs.cap_table import (
+    SCHEMA_VERSION as CAP_TABLE_SCHEMA_VERSION,
+)
 from omni_one.packs.cfo_orchestrator import (
     build_cfo_brief,
     verify_cfo_brief,
@@ -276,6 +320,15 @@ from omni_one.packs.dead_stock import (
 from omni_one.packs.financial_statements import (
     STATEMENTS_SCHEMA_VERSION,
     build_financial_statements,
+)
+from omni_one.packs.intercompany_consolidation import (
+    ALERT_CODES as INTERCO_ALERT_CODES,
+)
+from omni_one.packs.intercompany_consolidation import (
+    CONSOLIDATION_STATUSES,
+    ELIMINATION_CHART_OF_ACCOUNTS,
+    INTERCO_SCHEMA_VERSION,
+    consolidate_intercompany,
 )
 from omni_one.packs.landed_cost import (
     DEFAULT_TARIFF_SCHEDULES,
@@ -498,6 +551,60 @@ _CARRIER_SERVICES: dict[str, tuple[str, str]] = {
     "USPS": ("USPS Ground Advantage", "USPS Priority Mail Express"),
     "DHL": ("DHL eCommerce Ground", "DHL Express Worldwide"),
 }
+_CAP_TABLE_ROUND_NAMES: tuple[str, ...] = (
+    "Seed",
+    "Series A",
+    "Series A-1",
+    "Series B",
+)
+_INTERCO_CURRENCIES: tuple[str, ...] = ("USD", "GBP", "EUR", "CAD", "JPY")
+_INTERCO_FX_RANGES: dict[str, tuple[float, float]] = {
+    "USD": (1.0, 1.0),
+    "GBP": (1.18, 1.38),
+    "EUR": (1.02, 1.18),
+    "CAD": (0.68, 0.80),
+    "JPY": (0.0060, 0.0075),
+}
+_INTERCO_ENTITY_TEMPLATES: tuple[tuple[str, str], ...] = (
+    ("OPCO", "Operating Co LLC"),
+    ("SUBCO", "Regional SubCo Ltd"),
+    ("HOLDCO", "IP HoldCo Inc"),
+    ("DISTCO", "Fulfillment DistCo GmbH"),
+)
+_INTERCO_IS_LINES: tuple[str, ...] = (
+    "revenue",
+    "interco_revenue",
+    "total_revenue",
+    "cogs",
+    "interco_cogs",
+    "total_cogs",
+    "gross_profit",
+    "opex",
+    "interco_opex",
+    "total_opex",
+    "operating_income",
+    "interest_tax",
+    "net_income",
+)
+_INTERCO_BS_LINES: tuple[str, ...] = (
+    "cash",
+    "accounts_receivable",
+    "interco_receivable",
+    "inventory",
+    "fixed_assets",
+    "reconciling_interco_suspense",
+    "total_assets",
+    "accounts_payable",
+    "interco_payable",
+    "interco_debt",
+    "external_debt",
+    "total_liabilities",
+    "contributed_capital",
+    "retained_earnings",
+    "cta",
+    "total_equity",
+    "total_liabilities_and_equity",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -7900,3 +8007,1349 @@ def test_shipping_auditor_dim_ceiling_and_non_overlapping_recovery_140_trials() 
     assert strict_dim_weight_drops == 28
     assert strict_billable_weight_drops == 28
 
+
+# ---------------------------------------------------------------------------
+# 17. Startup Cap Table, SAFE/Note Dilution & Exit Waterfall (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def _assert_all_finite_numbers(obj: Any) -> None:
+    """Recursively assert every float scalar in a result structure is finite."""
+    if isinstance(obj, float):
+        assert math.isfinite(obj), f"Non-finite float encountered: {obj!r}"
+    elif isinstance(obj, dict):
+        for val in obj.values():
+            _assert_all_finite_numbers(val)
+    elif isinstance(obj, list):
+        for item in obj:
+            _assert_all_finite_numbers(item)
+
+
+def _round_half_up_frac(frac: Fraction) -> int:
+    """Exact rational ROUND_HALF_UP integer rounding matching cap_table."""
+    if frac < 0:
+        return -_round_half_up_frac(-frac)
+    quotient, remainder = divmod(frac.numerator, frac.denominator)
+    return quotient + 1 if 2 * remainder >= frac.denominator else quotient
+
+
+def test_cap_table_dilution_waterfall_invariants_140_trials() -> None:
+    rng = random.Random(20260918)
+
+    seen_statuses: set[str] = set()
+    seen_triggers: set[str] = set()
+    seen_safe_counts: set[int] = set()
+    seen_note_counts: set[int] = set()
+    seen_elections: set[str] = set()
+
+    post_money_safe_count = 0
+    pre_money_safe_count = 0
+    participating_trials = 0
+    non_participating_trials = 0
+    zero_top_up_trials = 0
+    positive_top_up_trials = 0
+    no_initial_pool_trials = 0
+    liq_mult_above_1x_trials = 0
+    liq_mult_2x_trials = 0
+    zero_exit_scenarios = 0
+    common_wipeout_scenarios = 0
+
+    monotonicity_samples = 0
+    strict_founder_payout_increases = 0
+
+    for trial in range(140):
+        round_name = _CAP_TABLE_ROUND_NAMES[trial % len(_CAP_TABLE_ROUND_NAMES)]
+
+        if trial == 0:
+            # Rich showcase (also monotonicity sample #1):
+            # 2 post-money SAFEs (CAP + DISCOUNT), 1 pre-money SAFE (PRICED_ROUND),
+            # 2 convertible notes, positive pool top-up, 1.0x non-participating.
+            pre_money_usd = 12_000_000.0
+            new_money_usd = 3_000_000.0
+            target_pool_pct = 15.0
+            liq_mult = 1.0
+            participating = False
+            pre_holders = [
+                {
+                    "holder_id": "F-001",
+                    "name": "Founder CEO",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 5_200_000,
+                },
+                {
+                    "holder_id": "F-002",
+                    "name": "Founder CTO",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 3_300_000,
+                },
+                {
+                    "holder_id": "EMP-001",
+                    "name": "Issued Employee Options",
+                    "share_class": "OPTIONS_ISSUED",
+                    "category": "EMPLOYEE",
+                    "is_founder": False,
+                    "is_unallocated_pool": False,
+                    "shares": 700_000,
+                },
+                {
+                    "holder_id": "POOL-000",
+                    "name": "Unallocated Option Pool",
+                    "share_class": "OPTION_POOL_UNALLOCATED",
+                    "category": "OPTION_POOL",
+                    "is_founder": False,
+                    "is_unallocated_pool": True,
+                    "shares": 800_000,
+                },
+            ]
+            safes = [
+                {
+                    "instrument_id": "SAFE-001",
+                    "name": "Pre-Seed Cap SAFE",
+                    "principal_usd": 450_000.0,
+                    "valuation_cap_usd": 6_000_000.0,
+                    "discount_pct": 20.0,
+                    "post_money": True,
+                    "seniority": 1,
+                },
+                {
+                    "instrument_id": "SAFE-002",
+                    "name": "Seed Discount SAFE",
+                    "principal_usd": 350_000.0,
+                    "valuation_cap_usd": None,
+                    "discount_pct": 20.0,
+                    "post_money": True,
+                    "seniority": 1,
+                },
+                {
+                    "instrument_id": "SAFE-003",
+                    "name": "Uncapped Flat Pre-Money SAFE",
+                    "principal_usd": 200_000.0,
+                    "valuation_cap_usd": 20_000_000.0,
+                    "discount_pct": 0.0,
+                    "post_money": False,
+                    "seniority": 1,
+                },
+            ]
+            notes = [
+                {
+                    "instrument_id": "NOTE-001",
+                    "name": "Bridge Note A",
+                    "principal_usd": 250_000.0,
+                    "interest_rate_pct": 6.0,
+                    "days_outstanding": 180,
+                    "valuation_cap_usd": 9_000_000.0,
+                    "discount_pct": 15.0,
+                    "post_money": False,
+                    "seniority": 1,
+                },
+                {
+                    "instrument_id": "NOTE-002",
+                    "name": "Bridge Note B",
+                    "principal_usd": 150_000.0,
+                    "interest_rate_pct": 8.0,
+                    "days_outstanding": 365,
+                    "valuation_cap_usd": None,
+                    "discount_pct": 20.0,
+                    "post_money": True,
+                    "seniority": 1,
+                },
+            ]
+            new_investors = [
+                {"holder_id": "INV-001", "name": "Lead VC", "investment_usd": 2_250_000.0, "seniority": 1},
+                {"holder_id": "INV-002", "name": "Co-Lead VC", "investment_usd": 750_000.0, "seniority": 1},
+            ]
+            exit_vals = [0.0, 4_000_000.0, 15_000_000.0, 45_000_000.0, 120_000_000.0]
+        elif trial == 1:
+            # Clean HEALTHY round: 0 SAFEs, 0 notes, existing pool already exceeds target (top_up == 0).
+            pre_money_usd = 25_000_000.0
+            new_money_usd = 2_000_000.0
+            target_pool_pct = 10.0
+            liq_mult = 1.0
+            participating = False
+            pre_holders = [
+                {
+                    "holder_id": "F-001",
+                    "name": "Founder A",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 4_800_000,
+                },
+                {
+                    "holder_id": "F-002",
+                    "name": "Founder B",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 3_200_000,
+                },
+                {
+                    "holder_id": "POOL-000",
+                    "name": "Unallocated Option Pool",
+                    "share_class": "OPTION_POOL_UNALLOCATED",
+                    "category": "OPTION_POOL",
+                    "is_founder": False,
+                    "is_unallocated_pool": True,
+                    "shares": 2_000_000,
+                },
+            ]
+            safes = []
+            notes = []
+            new_investors = [
+                {"holder_id": "INV-001", "name": "Growth Fund", "investment_usd": 2_000_000.0, "seniority": 1},
+            ]
+            exit_vals = [0.0, 1_500_000.0, 27_000_000.0, 100_000_000.0]
+        elif trial == 2:
+            # Participating 2.0x preferred + NO pre-round unallocated pool row (creates POOL-001).
+            pre_money_usd = 8_000_000.0
+            new_money_usd = 4_000_000.0
+            target_pool_pct = 12.0
+            liq_mult = 2.0
+            participating = True
+            pre_holders = [
+                {
+                    "holder_id": "F-001",
+                    "name": "Founder 1",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 3_333_333,
+                },
+                {
+                    "holder_id": "F-002",
+                    "name": "Founder 2",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 3_333_333,
+                },
+                {
+                    "holder_id": "F-003",
+                    "name": "Founder 3",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 3_333_334,
+                },
+            ]
+            safes = [
+                {
+                    "instrument_id": "SAFE-001",
+                    "name": "Angel Post-Money SAFE",
+                    "principal_usd": 500_000.0,
+                    "valuation_cap_usd": 5_000_000.0,
+                    "discount_pct": 15.0,
+                    "post_money": True,
+                    "seniority": 1,
+                },
+            ]
+            notes = [
+                {
+                    "instrument_id": "NOTE-001",
+                    "name": "Convertible Note",
+                    "principal_usd": 200_000.0,
+                    "interest_rate_pct": 10.0,
+                    "days_outstanding": 270,
+                    "valuation_cap_usd": 6_000_000.0,
+                    "discount_pct": 20.0,
+                    "post_money": False,
+                    "seniority": 1,
+                },
+            ]
+            new_investors = [
+                {"holder_id": "INV-001", "name": "Lead Venture", "investment_usd": 4_000_000.0, "seniority": 1},
+            ]
+            exit_vals = [0.0, 6_000_000.0, 20_000_000.0, 80_000_000.0]
+        elif trial == 3:
+            # Lower valuation extreme ($3M pre + $15M new money) -> CONTROL_ALERT, feasible beta=0.30.
+            pre_money_usd = 3_000_000.0
+            new_money_usd = 15_000_000.0
+            target_pool_pct = 5.0
+            liq_mult = 1.5
+            participating = False
+            pre_holders = [
+                {
+                    "holder_id": "F-001",
+                    "name": "Solo Founder",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 8_500_000,
+                },
+                {
+                    "holder_id": "EMP-001",
+                    "name": "Key Hire Options",
+                    "share_class": "OPTIONS_ISSUED",
+                    "category": "EMPLOYEE",
+                    "is_founder": False,
+                    "is_unallocated_pool": False,
+                    "shares": 1_000_000,
+                },
+                {
+                    "holder_id": "POOL-000",
+                    "name": "Unallocated Option Pool",
+                    "share_class": "OPTION_POOL_UNALLOCATED",
+                    "category": "OPTION_POOL",
+                    "is_founder": False,
+                    "is_unallocated_pool": True,
+                    "shares": 500_000,
+                },
+            ]
+            safes = [
+                {
+                    "instrument_id": "SAFE-001",
+                    "name": "Discount Pre-Money SAFE",
+                    "principal_usd": 250_000.0,
+                    "valuation_cap_usd": None,
+                    "discount_pct": 20.0,
+                    "post_money": False,
+                    "seniority": 1,
+                },
+            ]
+            notes = []
+            new_investors = [
+                {"holder_id": "INV-001", "name": "Mega Lead", "investment_usd": 10_000_000.0, "seniority": 1},
+                {"holder_id": "INV-002", "name": "Syndicate", "investment_usd": 5_000_000.0, "seniority": 1},
+            ]
+            exit_vals = [0.0, 12_000_000.0, 30_000_000.0, 150_000_000.0]
+        elif trial == 4:
+            # Upper valuation extreme ($50M pre + $500k new money, 0% pool, multi-seniority 2.0x).
+            pre_money_usd = 50_000_000.0
+            new_money_usd = 500_000.0
+            target_pool_pct = 0.0
+            liq_mult = 2.0
+            participating = False
+            pre_holders = [
+                {
+                    "holder_id": "F-001",
+                    "name": "Founder CEO",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 6_000_000,
+                },
+                {
+                    "holder_id": "F-002",
+                    "name": "Founder COO",
+                    "share_class": "COMMON",
+                    "category": "FOUNDER",
+                    "is_founder": True,
+                    "is_unallocated_pool": False,
+                    "shares": 2_000_000,
+                },
+                {
+                    "holder_id": "SEED-001",
+                    "name": "Existing Seed Preferred",
+                    "share_class": "SEED_PREFERRED",
+                    "category": "EXISTING_INVESTOR",
+                    "is_founder": False,
+                    "is_unallocated_pool": False,
+                    "is_preferred": True,
+                    "shares": 1_500_000,
+                    "invested_usd": 3_000_000.0,
+                    "liquidation_preference_multiple": 1.0,
+                    "participating": False,
+                    "seniority": 1,
+                },
+                {
+                    "holder_id": "EMP-001",
+                    "name": "Employee Pool Issued",
+                    "share_class": "OPTIONS_ISSUED",
+                    "category": "EMPLOYEE",
+                    "is_founder": False,
+                    "is_unallocated_pool": False,
+                    "shares": 500_000,
+                },
+            ]
+            safes = [
+                {
+                    "instrument_id": "SAFE-001",
+                    "name": "Late Bridge SAFE",
+                    "principal_usd": 1_000_000.0,
+                    "valuation_cap_usd": 35_000_000.0,
+                    "discount_pct": 15.0,
+                    "post_money": True,
+                    "seniority": 1,
+                },
+            ]
+            notes = [
+                {
+                    "instrument_id": "NOTE-001",
+                    "name": "Zero-Day Note",
+                    "principal_usd": 500_000.0,
+                    "interest_rate_pct": 5.0,
+                    "days_outstanding": 0,
+                    "valuation_cap_usd": None,
+                    "discount_pct": 0.0,
+                    "post_money": False,
+                    "seniority": 1,
+                },
+            ]
+            new_investors = [
+                {
+                    "holder_id": "INV-001",
+                    "name": "Senior Series B Lead",
+                    "investment_usd": 500_000.0,
+                    "seniority": 2,
+                },
+            ]
+            exit_vals = [0.0, 2_000_000.0, 15_000_000.0, 60_000_000.0, 250_000_000.0]
+        else:
+            # Randomized trials spanning full parameter space:
+            # Pre-money: $3M-$50M, New money: $500k-$15M, Pool: 0%-20%, Liq mult: 1.0x-2.0x.
+            pre_money_usd = float(rng.randint(30, 500) * 100_000)  # $3.0M .. $50.0M
+            max_new_cap = min(15_000_000, int(pre_money_usd * 1.5))
+            new_money_usd = float(rng.randint(5, max(5, max_new_cap // 100_000)) * 100_000)
+
+            post_money_usd = pre_money_usd + new_money_usd
+            max_feasible_pool = min(20.0, (pre_money_usd / post_money_usd) * 55.0)
+            pool_choices = [p for p in (0.0, 5.0, 10.0, 15.0, 20.0) if p <= max_feasible_pool]
+            if rng.random() < 0.45 and pool_choices:
+                target_pool_pct = rng.choice(pool_choices)
+            else:
+                target_pool_pct = round(rng.uniform(0.0, max_feasible_pool), 1)
+
+            liq_mult = rng.choice([1.0, 1.0, 1.25, 1.5, 1.75, 2.0, round(rng.uniform(1.0, 2.0), 2)])
+            participating = (trial % 2 == 1) if rng.random() < 0.7 else rng.choice([True, False])
+
+            # Pre-round holders: 1-3 founders, optional issued options, optional pool, optional seed pref.
+            n_founders = rng.randint(1, 3)
+            pre_holders = []
+            for f_idx in range(n_founders):
+                shares = rng.randint(500_000, 9_500_000) + rng.choice([0, 1, 7, 13, 333])
+                pre_holders.append(
+                    {
+                        "holder_id": f"F-{f_idx + 1:03d}",
+                        "name": f"Founder #{f_idx + 1}",
+                        "share_class": "COMMON",
+                        "category": "FOUNDER",
+                        "is_founder": True,
+                        "is_unallocated_pool": False,
+                        "shares": shares,
+                    }
+                )
+            if rng.random() < 0.75:
+                pre_holders.append(
+                    {
+                        "holder_id": "EMP-001",
+                        "name": "Issued Employee Options",
+                        "share_class": "OPTIONS_ISSUED",
+                        "category": "EMPLOYEE",
+                        "is_founder": False,
+                        "is_unallocated_pool": False,
+                        "shares": rng.randint(100_000, 2_000_000),
+                    }
+                )
+            if rng.random() < 0.85:
+                pre_holders.append(
+                    {
+                        "holder_id": "POOL-000",
+                        "name": "Unallocated Option Pool",
+                        "share_class": "OPTION_POOL_UNALLOCATED",
+                        "category": "OPTION_POOL",
+                        "is_founder": False,
+                        "is_unallocated_pool": True,
+                        "shares": rng.choice([0, rng.randint(100_000, 3_500_000)]),
+                    }
+                )
+            if rng.random() < 0.20:
+                pre_holders.append(
+                    {
+                        "holder_id": "SEED-001",
+                        "name": "Prior Seed Preferred",
+                        "share_class": "SEED_PREFERRED",
+                        "category": "EXISTING_INVESTOR",
+                        "is_founder": False,
+                        "is_unallocated_pool": False,
+                        "is_preferred": True,
+                        "shares": rng.randint(300_000, 1_800_000),
+                        "invested_usd": float(rng.randint(2, 20) * 100_000),
+                        "liquidation_preference_multiple": rng.choice([1.0, 1.5]),
+                        "participating": rng.choice([False, True]),
+                        "seniority": 1,
+                    }
+                )
+
+            # 0-3 SAFEs (post-money & pre-money) + 0-2 Convertible Notes within exact feasibility budget.
+            n_safes = rng.randint(0, 3)
+            n_notes = rng.randint(0, 2)
+            beta_approx = (target_pool_pct / 100.0) * (post_money_usd / pre_money_usd)
+            conv_budget = min(0.45, 0.65 * (1.0 - beta_approx))
+            n_inst = n_safes + n_notes
+            per_inst_cap_weight = (conv_budget / max(1, n_inst)) * 0.85
+
+            safes = []
+            for s_idx in range(n_safes):
+                is_pm = rng.choice([True, False])
+                mode = rng.choice(["cap", "discount", "both_cap", "priced"])
+                if mode == "cap":
+                    val_cap: float | None = float(
+                        max(1_000_000, int(pre_money_usd * rng.uniform(0.35, 0.85)) // 50_000 * 50_000)
+                    )
+                    disc_pct = rng.choice([0.0, 10.0, 15.0, 20.0])
+                elif mode == "both_cap":
+                    val_cap = float(
+                        max(1_000_000, int(pre_money_usd * rng.uniform(0.50, 1.15)) // 50_000 * 50_000)
+                    )
+                    disc_pct = rng.choice([15.0, 20.0, 25.0])
+                elif mode == "discount":
+                    val_cap = None
+                    disc_pct = rng.choice([10.0, 15.0, 20.0, 25.0, 30.0])
+                else:
+                    val_cap = (
+                        float(int(pre_money_usd * rng.uniform(1.15, 1.60)) // 50_000 * 50_000)
+                        if rng.random() < 0.5
+                        else None
+                    )
+                    disc_pct = 0.0
+
+                eff_val = min(
+                    val_cap if val_cap is not None else pre_money_usd,
+                    pre_money_usd * (1.0 - disc_pct / 100.0),
+                )
+                max_prin = max(25_000, int(eff_val * per_inst_cap_weight))
+                principal = float(rng.randint(25_000, min(max_prin, 2_500_000)) // 1_000 * 1_000)
+                principal = max(25_000.0, principal)
+                safes.append(
+                    {
+                        "instrument_id": f"SAFE-{s_idx + 1:03d}",
+                        "name": f"SAFE #{s_idx + 1} ({'Post' if is_pm else 'Pre'})",
+                        "principal_usd": principal,
+                        "valuation_cap_usd": val_cap,
+                        "discount_pct": disc_pct,
+                        "post_money": is_pm,
+                        "seniority": 1,
+                    }
+                )
+
+            notes = []
+            for n_idx in range(n_notes):
+                is_pm = rng.choice([False, True])
+                rate_pct = rng.choice([0.0, 5.0, 6.0, 8.0, 10.0, 12.0])
+                days = rng.choice([0, 90, 180, 270, 365, 540, 730])
+                val_cap = (
+                    float(max(1_000_000, int(pre_money_usd * rng.uniform(0.45, 1.25)) // 50_000 * 50_000))
+                    if rng.random() < 0.7
+                    else None
+                )
+                disc_pct = rng.choice([0.0, 10.0, 15.0, 20.0, 25.0])
+                eff_val = min(
+                    val_cap if val_cap is not None else pre_money_usd,
+                    pre_money_usd * (1.0 - disc_pct / 100.0),
+                )
+                accrual_factor = 1.0 + (rate_pct / 100.0) * (days / 365.0)
+                max_prin = max(25_000, int((eff_val * per_inst_cap_weight) / accrual_factor))
+                principal = float(rng.randint(25_000, min(max_prin, 1_500_000)) // 1_000 * 1_000)
+                principal = max(25_000.0, principal)
+                notes.append(
+                    {
+                        "instrument_id": f"NOTE-{n_idx + 1:03d}",
+                        "name": f"Convertible Note #{n_idx + 1}",
+                        "principal_usd": principal,
+                        "interest_rate_pct": rate_pct,
+                        "days_outstanding": days,
+                        "valuation_cap_usd": val_cap,
+                        "discount_pct": disc_pct,
+                        "post_money": is_pm,
+                        "seniority": 1,
+                    }
+                )
+
+            # 1-3 new investors (occasionally omitted to test synthetic default investor).
+            new_investors = []
+            if rng.random() < 0.85:
+                n_invs = rng.randint(1, 3)
+                rem_c = int(round(new_money_usd * 100))
+                for i_idx in range(n_invs):
+                    if i_idx == n_invs - 1:
+                        amt_c = rem_c
+                    else:
+                        amt_c = rng.randint(100_000, max(100_000, rem_c // 2))
+                        rem_c -= amt_c
+                    new_investors.append(
+                        {
+                            "holder_id": f"INV-{i_idx + 1:03d}",
+                            "name": f"{round_name} Investor #{i_idx + 1}",
+                            "investment_usd": _cents_to_usd(amt_c),
+                            "seniority": rng.choice([1, 1, 2]) if n_invs == 1 else 1,
+                        }
+                    )
+
+            # Multi-regime exit valuations: $0, down-round, mid-exit, hypergrowth exit.
+            down_exit = round(post_money_usd * rng.uniform(0.15, 0.70), 2)
+            mid_exit = round(post_money_usd * rng.uniform(1.10, 2.80), 2)
+            hyper_exit = round(post_money_usd * rng.uniform(4.00, 12.00), 2)
+            exit_vals = sorted([0.0, down_exit, mid_exit, hyper_exit])
+
+        seen_safe_counts.add(len(safes))
+        seen_note_counts.add(len(notes))
+        for sf in safes:
+            if sf["post_money"]:
+                post_money_safe_count += 1
+            else:
+                pre_money_safe_count += 1
+        if participating:
+            participating_trials += 1
+        else:
+            non_participating_trials += 1
+        if liq_mult > 1.0:
+            liq_mult_above_1x_trials += 1
+        if liq_mult >= 2.0:
+            liq_mult_2x_trials += 1
+        if not any(h["is_unallocated_pool"] for h in pre_holders):
+            no_initial_pool_trials += 1
+
+        payload: dict[str, Any] = {
+            "shop_name": f"Venture Co #{trial}",
+            "round_name": round_name,
+            "pre_round_holders": pre_holders,
+            "safes": safes,
+            "convertible_notes": notes,
+            "round_terms": {
+                "pre_money_valuation_usd": pre_money_usd,
+                "new_money_usd": new_money_usd,
+                "target_option_pool_pct": target_pool_pct,
+                "liquidation_preference_multiple": liq_mult,
+                "participating_preferred": participating,
+            },
+            "new_investors": new_investors,
+            "exit_valuations_usd": exit_vals,
+        }
+
+        payload_snap = copy.deepcopy(payload)
+        res = simulate_cap_table(payload)
+
+        # 1) Zero input mutation (copy.deepcopy check)
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == CAP_TABLE_SCHEMA_VERSION
+        assert res["status"] in CAP_TABLE_STATUSES
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        rt = res["round_terms"]
+        pre_out = res["pre_round_holders"]
+        post_out = res["post_round_holders"]
+        convs = res["instrument_conversions"]
+        exits = res["exit_waterfall"]
+
+        # 2) Exact integer share conservation & non-negative option pool top-up
+        assert res["share_conservation_verified"] is True
+        assert int(rt["option_pool_top_up_shares"]) >= 0
+        if int(rt["option_pool_top_up_shares"]) == 0:
+            zero_top_up_trials += 1
+        else:
+            positive_top_up_trials += 1
+
+        assert sum(int(h["shares"]) for h in pre_out) == int(rt["total_pre_round_shares"])
+        assert sum(int(h["shares"]) for h in post_out) == int(rt["total_fully_diluted_shares"])
+        assert int(rt["total_fully_diluted_shares"]) == (
+            int(rt["total_pre_round_shares"])
+            + int(rt["option_pool_top_up_shares"])
+            + int(rt["safe_conversion_shares"])
+            + int(rt["note_conversion_shares"])
+            + int(rt["new_investor_shares"])
+        )
+        for h in post_out:
+            assert int(h["shares"]) >= 0
+            assert int(h["shares"]) == int(h["pre_round_shares"]) + int(h["new_shares"])
+
+        # 3) Exact Hamilton 10,000 bps ownership conservation & post-money value conservation
+        assert res["ownership_conservation_verified"] is True
+        assert sum(int(h["ownership_bps"]) for h in pre_out) == 10_000
+        assert sum(int(h["ownership_bps"]) for h in post_out) == 10_000
+        assert int(rt["post_money_valuation_cents"]) == (
+            int(rt["pre_money_valuation_cents"]) + int(rt["new_money_cents"])
+        )
+        assert sum(int(h["post_money_value_cents"]) for h in post_out) == int(
+            rt["post_money_valuation_cents"]
+        )
+
+        # 4) Exact SAFE / Convertible Note conversion schedule & exact simple accrued interest
+        assert len(convs) == len(safes) + len(notes)
+        note_by_id = {n["instrument_id"]: n for n in notes}
+        for conv in convs:
+            assert conv["conversion_trigger"] in CONVERSION_TRIGGERS
+            seen_triggers.add(str(conv["conversion_trigger"]))
+            assert int(conv["shares_issued"]) >= 0
+            assert int(conv["converting_balance_cents"]) == (
+                int(conv["principal_cents"]) + int(conv["accrued_interest_cents"])
+            )
+            if conv["instrument_type"] == "CONVERTIBLE_NOTE":
+                raw_n = note_by_id[conv["instrument_id"]]
+                expected_interest = _round_half_up_frac(
+                    Fraction(int(conv["principal_cents"]))
+                    * Fraction(Decimal(str(raw_n["interest_rate_pct"])))
+                    * Fraction(int(raw_n["days_outstanding"]))
+                    / Fraction(100 * 365)
+                )
+                assert int(conv["accrued_interest_cents"]) == expected_interest
+
+        # 5) Exact 0c exit waterfall conservation across EVERY exit scenario
+        assert res["exit_conservation_verified"] is True
+        assert len(exits) == len(exit_vals)
+        prev_exit_c = -1
+        prev_founder_payout_c = -1
+        for sc in exits:
+            ex_c = int(sc["exit_valuation_cents"])
+            payouts = sc["payouts"]
+            assert sc["conservation_verified"] is True
+            assert len(payouts) == len(post_out)
+            assert sum(int(p["payout_cents"]) for p in payouts) == ex_c
+            assert int(sc["total_payout_cents"]) == ex_c
+            assert int(sc["preferred_payout_cents"]) + int(sc["common_payout_cents"]) == ex_c
+            assert all(int(p["payout_cents"]) >= 0 for p in payouts)
+            for p, h in zip(payouts, post_out, strict=True):
+                seen_elections.add(str(p["election"]))
+                assert int(p["payout_cents"]) == (
+                    int(p["preference_payout_cents"]) + int(p["residual_payout_cents"])
+                )
+                if h["is_unallocated_pool"]:
+                    assert int(p["payout_cents"]) == 0
+                    assert p["election"] == "UNALLOCATED_CANCELED"
+            if ex_c == 0:
+                zero_exit_scenarios += 1
+                assert all(int(p["payout_cents"]) == 0 for p in payouts)
+                assert sum(int(p["payout_bps"]) for p in payouts) == 0
+            else:
+                assert sum(int(p["payout_bps"]) for p in payouts) == 10_000
+                if int(sc["common_payout_cents"]) == 0:
+                    common_wipeout_scenarios += 1
+
+            # Sorted-exit founder payout monotonicity on EVERY trial
+            if ex_c >= prev_exit_c and prev_founder_payout_c >= 0:
+                assert int(sc["founder_payout_cents"]) >= prev_founder_payout_c
+            prev_exit_c = ex_c
+            prev_founder_payout_c = int(sc["founder_payout_cents"])
+
+        # 6) 64-hex RFC-6962 Merkle root validity & determinism across repeated calls
+        merkle_root = res["cap_table_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = simulate_cap_table(payload)
+        assert payload == payload_snap
+        assert res_repeat["cap_table_merkle_root"] == merkle_root
+        assert res_repeat["round_terms"] == rt
+        assert res_repeat["exit_waterfall"] == exits
+
+        # 7) Dedicated founder payout monotonicity probe (every 5th trial, 28/28 samples)
+        if trial % 5 == 0:
+            monotonicity_samples += 1
+            total_lp_usd = _cents_to_usd(int(rt["total_liquidation_preference_cents"]))
+            post_m_usd = _cents_to_usd(int(rt["post_money_valuation_cents"]))
+            exit_lo = round(max(0.0, post_m_usd * rng.uniform(0.25, 1.50)), 2)
+            exit_hi = round(
+                max(exit_lo + rng.randint(1_000_000, 20_000_000), total_lp_usd + 2_500_000.0),
+                2,
+            )
+            assert exit_hi > exit_lo
+            rep_mono = simulate_cap_table(payload, exit_valuations_usd=[exit_lo, exit_hi])
+            assert payload == payload_snap
+            assert rep_mono["exit_conservation_verified"] is True
+            payout_lo = int(rep_mono["exit_waterfall"][0]["founder_payout_cents"])
+            payout_hi = int(rep_mono["exit_waterfall"][1]["founder_payout_cents"])
+            assert payout_hi >= payout_lo
+            if payout_hi > payout_lo:
+                strict_founder_payout_increases += 1
+
+    assert seen_statuses == set(CAP_TABLE_STATUSES)
+    assert seen_triggers == set(CONVERSION_TRIGGERS)
+    assert seen_safe_counts == {0, 1, 2, 3}
+    assert seen_note_counts == {0, 1, 2}
+    assert {"TAKE_PREFERENCE", "CONVERT_TO_COMMON", "PARTICIPATING", "COMMON_PRO_RATA"} <= seen_elections
+    assert post_money_safe_count >= 50
+    assert pre_money_safe_count >= 50
+    assert participating_trials >= 45
+    assert non_participating_trials >= 45
+    assert zero_top_up_trials >= 10
+    assert positive_top_up_trials >= 50
+    assert no_initial_pool_trials >= 10
+    assert liq_mult_above_1x_trials >= 70
+    assert liq_mult_2x_trials >= 15
+    assert zero_exit_scenarios == 140
+    assert common_wipeout_scenarios >= 5
+    assert monotonicity_samples == 28
+    assert strict_founder_payout_increases == 28
+
+
+# ---------------------------------------------------------------------------
+# 18. Multi-Entity Intercompany Elimination & ASC 830 FX (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def _interco_fx_cents(local_dec: Decimal, fx_dec: Decimal) -> int:
+    """Exact ASC 830 integer-cent FX translation matching intercompany_consolidation."""
+    return int((local_dec * fx_dec).quantize(_CENT, rounding=ROUND_HALF_UP) * _HUNDRED)
+
+
+def _interco_local_for_usd_cents(target_cents: int, fx_dec: Decimal) -> Decimal:
+    """Invert USD cents into a 2-dp local currency Decimal close to `target_cents / fx_dec`."""
+    raw = (Decimal(target_cents) / _HUNDRED) / fx_dec
+    best = raw.quantize(_CENT, rounding=ROUND_HALF_UP)
+    if _interco_fx_cents(best, fx_dec) == target_cents:
+        return best
+    for delta in (Decimal("0.01"), Decimal("-0.01"), Decimal("0.02"), Decimal("-0.02")):
+        cand = best + delta
+        if cand >= 0 and _interco_fx_cents(cand, fx_dec) == target_cents:
+            return cand
+    return max(Decimal("0.00"), best)
+
+
+def _build_balanced_interco_entity(
+    *,
+    entity_id: str,
+    name: str,
+    currency: str,
+    avg_fx: Decimal,
+    closing_fx: Decimal,
+    historical_fx: Decimal,
+    ic_accum: dict[str, Decimal],
+    rng: random.Random,
+    force_deficit: bool = False,
+    force_tax_benefit: bool = False,
+) -> dict[str, Any]:
+    """Construct a locally balanced (0.00 drift) legal entity in exact Decimal cents."""
+    # Scale local-currency magnitudes inversely with FX rate so JPY books are realistic.
+    scale = Decimal("100") if currency == "JPY" else Decimal("1")
+
+    def _rand_amt(low_usd: int, high_usd: int) -> Decimal:
+        base_c = rng.randint(low_usd * 100, high_usd * 100)
+        return ((Decimal(base_c) / _HUNDRED) * scale).quantize(_CENT, rounding=ROUND_HALF_UP)
+
+    ext_rev = _rand_amt(25_000, 450_000)
+    ic_rev = ic_accum["interco_revenue"]
+    ext_cogs = _rand_amt(8_000, 180_000)
+    ic_cogs = ic_accum["interco_cogs"]
+    ext_opex = _rand_amt(10_000, 140_000)
+    ic_opex = ic_accum["interco_opex"]
+    interest_tax = -_rand_amt(500, 12_000) if force_tax_benefit else _rand_amt(0, 35_000)
+
+    cash = _rand_amt(15_000, 260_000)
+    ar = _rand_amt(5_000, 110_000)
+    ic_ar = ic_accum["interco_receivable"]
+    inventory = ic_accum["inventory_floor"] + _rand_amt(5_000, 130_000)
+    fixed_assets = _rand_amt(20_000, 300_000)
+
+    ap = _rand_amt(4_000, 95_000)
+    ic_ap = ic_accum["interco_payable"]
+    ic_debt = ic_accum["interco_debt"]
+    ext_debt = _rand_amt(0, 120_000)
+
+    total_assets = cash + ar + ic_ar + inventory + fixed_assets
+    total_liabs = ap + ic_ap + ic_debt + ext_debt
+    net_equity = total_assets - total_liabs
+
+    if force_deficit:
+        contributed_capital = max(
+            _rand_amt(50_000, 200_000),
+            net_equity + _rand_amt(10_000, 80_000),
+        )
+    else:
+        max_cc_c = max(10_000, int((total_assets * _HUNDRED) // 2))
+        contributed_capital = (Decimal(rng.randint(10_000, max_cc_c)) / _HUNDRED).quantize(
+            _CENT, rounding=ROUND_HALF_UP
+        )
+
+    retained_earnings = (total_assets - total_liabs - contributed_capital).quantize(
+        _CENT, rounding=ROUND_HALF_UP
+    )
+    assert total_assets == total_liabs + contributed_capital + retained_earnings
+
+    return {
+        "entity_id": entity_id,
+        "name": name,
+        "functional_currency": currency,
+        "avg_fx_rate": float(avg_fx),
+        "closing_fx_rate": float(closing_fx),
+        "historical_fx_rate": float(historical_fx),
+        "income_statement": {
+            "revenue": float(ext_rev),
+            "interco_revenue": float(ic_rev),
+            "cogs": float(ext_cogs),
+            "interco_cogs": float(ic_cogs),
+            "opex": float(ext_opex),
+            "interco_opex": float(ic_opex),
+            "interest_tax": float(interest_tax),
+        },
+        "balance_sheet": {
+            "cash": float(cash),
+            "accounts_receivable": float(ar),
+            "interco_receivable": float(ic_ar),
+            "inventory": float(inventory),
+            "fixed_assets": float(fixed_assets),
+            "accounts_payable": float(ap),
+            "interco_payable": float(ic_ap),
+            "interco_debt": float(ic_debt),
+            "external_debt": float(ext_debt),
+            "contributed_capital": float(contributed_capital),
+            "retained_earnings": float(retained_earnings),
+        },
+    }
+
+
+def test_intercompany_consolidation_invariants_140_trials() -> None:
+    rng = random.Random(20260919)
+
+    seen_currencies: set[str] = set()
+    seen_entity_counts: set[int] = set()
+    seen_pair_types: set[str] = set()
+    seen_statuses: set[str] = set()
+    seen_elim_accounts: set[str] = set()
+
+    uip_positive_trials = 0
+    matched_ar_ap_pairs = 0
+    mismatched_ar_ap_seller_hi = 0
+    mismatched_ar_ap_buyer_hi = 0
+    positive_cta_entities = 0
+    negative_cta_entities = 0
+    zero_pair_trials = 0
+    accumulated_deficit_entities = 0
+    permutation_invariance_verified = 0
+
+    for trial in range(140):
+        # Determine entity count & currencies
+        if trial == 0:
+            currencies = ["USD", "GBP", "EUR", "JPY"]
+        elif trial == 1:
+            currencies = ["USD", "CAD", "GBP"]
+        elif trial == 2:
+            currencies = ["USD", "EUR"]
+        elif trial == 3:
+            currencies = ["USD", "JPY", "CAD"]
+        elif trial == 4:
+            currencies = ["GBP", "EUR"]
+        else:
+            n_ent = rng.randint(2, 4)
+            currencies = [rng.choice(_INTERCO_CURRENCIES) for _ in range(n_ent)]
+            # Guarantee non-USD exposure on most trials while keeping all-USD edge cases.
+            if trial % 15 != 0 and all(c == "USD" for c in currencies):
+                currencies[-1] = rng.choice(["GBP", "EUR", "CAD", "JPY"])
+
+        n_entities = len(currencies)
+        seen_entity_counts.add(n_entities)
+
+        entity_specs: list[dict[str, Any]] = []
+        ic_accums: dict[str, dict[str, Decimal]] = {}
+        for idx, ccy in enumerate(currencies):
+            seen_currencies.add(ccy)
+            tpl_id, tpl_name = _INTERCO_ENTITY_TEMPLATES[idx]
+            eid = f"{ccy}-{tpl_id}-{idx + 1}"
+            if ccy == "USD":
+                avg_fx = closing_fx = historical_fx = Decimal("1.0")
+            else:
+                lo, hi = _INTERCO_FX_RANGES[ccy]
+                dp = Decimal("0.000001") if ccy == "JPY" else Decimal("0.0001")
+                # Alternate closing > historical vs closing < historical to exercise +/- CTA.
+                r1 = Decimal(str(rng.uniform(lo, hi))).quantize(dp, rounding=ROUND_HALF_UP)
+                r2 = Decimal(str(rng.uniform(lo, hi))).quantize(dp, rounding=ROUND_HALF_UP)
+                r3 = Decimal(str(rng.uniform(lo, hi))).quantize(dp, rounding=ROUND_HALF_UP)
+                if (trial + idx) % 2 == 0:
+                    historical_fx, closing_fx = min(r1, r2), max(r1, r2)
+                    if closing_fx == historical_fx:
+                        closing_fx = (closing_fx + dp * 10).quantize(dp, rounding=ROUND_HALF_UP)
+                else:
+                    closing_fx, historical_fx = min(r1, r2), max(r1, r2)
+                    if closing_fx == historical_fx:
+                        historical_fx = (historical_fx + dp * 10).quantize(dp, rounding=ROUND_HALF_UP)
+                avg_fx = r3
+
+            entity_specs.append(
+                {
+                    "entity_id": eid,
+                    "name": f"{ccy} {tpl_name}",
+                    "currency": ccy,
+                    "avg_fx": avg_fx,
+                    "closing_fx": closing_fx,
+                    "historical_fx": historical_fx,
+                }
+            )
+            ic_accums[eid] = {
+                "interco_revenue": Decimal("0.00"),
+                "interco_cogs": Decimal("0.00"),
+                "interco_opex": Decimal("0.00"),
+                "interco_receivable": Decimal("0.00"),
+                "interco_payable": Decimal("0.00"),
+                "interco_debt": Decimal("0.00"),
+                "inventory_floor": Decimal("0.00"),
+            }
+
+        # Build intercompany pairs
+        pairs: list[dict[str, Any]] = []
+        if trial == 0:
+            pair_plan = [
+                ("inventory_sale", 0, 1, True, True),
+                ("royalty", 2, 0, True, False),
+                ("ar_ap", 0, 1, True, False),
+                ("ar_ap", 1, 2, False, True),   # seller > buyer mismatch
+                ("ar_ap", 2, 3, False, False),  # buyer > seller mismatch
+                ("loan", 0, 3, True, False),
+            ]
+        elif trial == 1:
+            # Clean consolidation: 0 mismatches
+            pair_plan = [
+                ("inventory_sale", 0, 1, True, True),
+                ("royalty", 2, 0, True, False),
+                ("ar_ap", 0, 2, True, False),
+                ("loan", 1, 2, True, False),
+            ]
+        elif trial == 2:
+            # Zero intercompany pairs edge case
+            pair_plan = []
+        elif trial == 3:
+            pair_plan = [
+                ("inventory_sale", 0, 1, True, True),
+                ("loan", 0, 2, False, True),
+                ("ar_ap", 1, 2, False, False),
+            ]
+        elif trial == 4:
+            pair_plan = [
+                ("inventory_sale", 0, 1, True, False),
+                ("royalty", 1, 0, True, False),
+                ("ar_ap", 0, 1, False, True),
+            ]
+        else:
+            force_clean = trial % 5 == 1
+            n_pairs = 0 if trial % 23 == 0 else rng.randint(1, 6)
+            pair_plan = []
+            for _p_i in range(n_pairs):
+                p_type = rng.choice(["inventory_sale", "royalty", "ar_ap", "loan"])
+                s_idx = rng.randrange(n_entities)
+                b_idx = rng.choice([i for i in range(n_entities) if i != s_idx])
+                if force_clean:
+                    is_matched = True
+                elif p_type == "ar_ap":
+                    is_matched = rng.random() < 0.45
+                elif p_type == "loan":
+                    is_matched = rng.random() < 0.70
+                else:
+                    is_matched = rng.random() < 0.80
+                extra_flag = rng.choice([True, False])
+                pair_plan.append((p_type, s_idx, b_idx, is_matched, extra_flag))
+
+        if not pair_plan:
+            zero_pair_trials += 1
+
+        for p_idx, (p_type, s_idx, b_idx, is_matched, extra_flag) in enumerate(pair_plan):
+            seen_pair_types.add(p_type)
+            s_spec = entity_specs[s_idx]
+            b_spec = entity_specs[b_idx]
+            s_id = str(s_spec["entity_id"])
+            b_id = str(b_spec["entity_id"])
+            fx_key = "closing_fx" if p_type in {"ar_ap", "loan"} else "avg_fx"
+            s_fx: Decimal = s_spec[fx_key]
+            b_fx: Decimal = b_spec[fx_key]
+
+            base_usd_c = rng.randint(300_000, 9_500_000)  # $3,000 .. $95,000
+            use_usd_legs = (trial == 3 and p_idx == 1) or (is_matched and rng.random() < 0.35)
+
+            if use_usd_legs and is_matched:
+                seller_c = buyer_c = base_usd_c
+                s_local = _interco_local_for_usd_cents(seller_c, s_fx)
+                b_local = _interco_local_for_usd_cents(buyer_c, b_fx)
+                pair_row: dict[str, Any] = {
+                    "pair_id": f"IC-{trial:03d}-{p_idx + 1:02d}",
+                    "pair_type": p_type,
+                    "seller_entity_id": s_id,
+                    "buyer_entity_id": b_id,
+                    "seller_amount_usd": _cents_to_usd(seller_c),
+                    "buyer_amount_usd": _cents_to_usd(buyer_c),
+                }
+            else:
+                s_local = _interco_local_for_usd_cents(base_usd_c, s_fx)
+                seller_c = _interco_fx_cents(s_local, s_fx)
+                if is_matched:
+                    b_local = _interco_local_for_usd_cents(seller_c, b_fx)
+                    buyer_c = _interco_fx_cents(b_local, b_fx)
+                    # Guarantee exact 0c match when FX grid rounding leaves 1c residual.
+                    if buyer_c != seller_c:
+                        buyer_c = seller_c
+                        pair_row = {
+                            "pair_id": f"IC-{trial:03d}-{p_idx + 1:02d}",
+                            "pair_type": p_type,
+                            "seller_entity_id": s_id,
+                            "buyer_entity_id": b_id,
+                            "seller_amount_usd": _cents_to_usd(seller_c),
+                            "buyer_amount_usd": _cents_to_usd(buyer_c),
+                        }
+                    else:
+                        pair_row = {
+                            "pair_id": f"IC-{trial:03d}-{p_idx + 1:02d}",
+                            "pair_type": p_type,
+                            "seller_entity_id": s_id,
+                            "buyer_entity_id": b_id,
+                            "seller_amount_local": float(s_local),
+                            "buyer_amount_local": float(b_local),
+                        }
+                else:
+                    delta_c = rng.randint(5_000, max(10_000, min(250_000, seller_c // 4)))
+                    target_b_c = (
+                        max(10_000, seller_c - delta_c)
+                        if extra_flag
+                        else (seller_c + delta_c)
+                    )
+                    b_local = _interco_local_for_usd_cents(target_b_c, b_fx)
+                    buyer_c = _interco_fx_cents(b_local, b_fx)
+                    if buyer_c == seller_c:
+                        b_local = (b_local + Decimal("100.00")).quantize(_CENT, rounding=ROUND_HALF_UP)
+                        buyer_c = _interco_fx_cents(b_local, b_fx)
+                    pair_row = {
+                        "pair_id": f"IC-{trial:03d}-{p_idx + 1:02d}",
+                        "pair_type": p_type,
+                        "seller_entity_id": s_id,
+                        "buyer_entity_id": b_id,
+                        "seller_amount_local": float(s_local),
+                        "buyer_amount_local": float(b_local),
+                    }
+
+            matched_c = min(seller_c, buyer_c)
+
+            if p_type == "inventory_sale":
+                ic_accums[s_id]["interco_revenue"] += s_local
+                ic_accums[b_id]["interco_cogs"] += b_local
+                if extra_flag and matched_c >= 1_000:
+                    uip_mode = (trial + p_idx) % 3
+                    if uip_mode == 0 or (trial == 0 and p_idx == 0):
+                        uip_c = rng.randint(500, max(500, int(matched_c * 0.40)))
+                        pair_row["unrealized_profit_usd"] = _cents_to_usd(uip_c)
+                    elif uip_mode == 1 or (trial == 1 and p_idx == 0):
+                        end_inv_c = rng.randint(1_000, max(1_000, int(matched_c * 0.70)))
+                        gm_pct = rng.randint(15, 45)
+                        pair_row["ending_interco_inventory_usd"] = _cents_to_usd(end_inv_c)
+                        pair_row["gross_margin_pct"] = float(gm_pct)
+                        uip_c = int(
+                            ((Decimal(end_inv_c) * Decimal(gm_pct)) / _HUNDRED).quantize(
+                                _ONE, rounding=ROUND_HALF_UP
+                            )
+                        )
+                    else:
+                        uip_target_c = rng.randint(500, max(500, int(matched_c * 0.35)))
+                        uip_local = _interco_local_for_usd_cents(uip_target_c, s_spec["avg_fx"])
+                        while _interco_fx_cents(uip_local, s_spec["avg_fx"]) > matched_c:
+                            uip_local = max(Decimal("0.00"), uip_local - Decimal("0.01"))
+                        pair_row["unrealized_profit_local"] = float(uip_local)
+                        uip_c = _interco_fx_cents(uip_local, s_spec["avg_fx"])
+                    ic_accums[b_id]["inventory_floor"] += _interco_local_for_usd_cents(
+                        uip_c + 10_000, b_spec["closing_fx"]
+                    )
+            elif p_type == "royalty":
+                ic_accums[s_id]["interco_revenue"] += s_local
+                ic_accums[b_id]["interco_opex"] += b_local
+            elif p_type == "ar_ap":
+                ic_accums[s_id]["interco_receivable"] += s_local
+                ic_accums[b_id]["interco_payable"] += b_local
+                if seller_c == buyer_c:
+                    matched_ar_ap_pairs += 1
+                elif seller_c > buyer_c:
+                    mismatched_ar_ap_seller_hi += 1
+                else:
+                    mismatched_ar_ap_buyer_hi += 1
+            else:  # loan
+                ic_accums[s_id]["interco_receivable"] += s_local
+                ic_accums[b_id]["interco_debt"] += b_local
+
+            pairs.append(pair_row)
+
+        entities = [
+            _build_balanced_interco_entity(
+                entity_id=str(spec["entity_id"]),
+                name=str(spec["name"]),
+                currency=str(spec["currency"]),
+                avg_fx=spec["avg_fx"],
+                closing_fx=spec["closing_fx"],
+                historical_fx=spec["historical_fx"],
+                ic_accum=ic_accums[str(spec["entity_id"])],
+                rng=rng,
+                force_deficit=(trial == 2 and idx == 0) or (trial > 4 and (trial + idx) % 13 == 0),
+                force_tax_benefit=(trial == 2 and idx == 1) or (trial > 4 and (trial + idx) % 17 == 0),
+            )
+            for idx, spec in enumerate(entity_specs)
+        ]
+
+        payload: dict[str, Any] = {
+            "group_name": f"Omni Holdings Group #{trial}",
+            "reporting_currency": "USD",
+            "period": f"2026-Q{(trial % 4) + 1}",
+            "entities": entities,
+            "intercompany_pairs": pairs,
+        }
+
+        payload_snap = copy.deepcopy(payload)
+        res = consolidate_intercompany(payload)
+
+        # 1) Zero input mutation (copy.deepcopy check)
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == INTERCO_SCHEMA_VERSION
+        assert res["status"] in CONSOLIDATION_STATUSES
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        if int(res["unrealized_inventory_profit_cents"]) > 0:
+            uip_positive_trials += 1
+
+        ents_out = res["entities"]
+        elims_out = res["eliminations"]
+        mismatches_out = res["mismatches"]
+        alerts_out = res["alerts"]
+        comb_is = res["combined_income_statement"]
+        comb_bs = res["combined_balance_sheet"]
+        cons_is = res["consolidated_income_statement"]
+        cons_bs = res["consolidated_balance_sheet"]
+
+        assert int(res["entity_count"]) == len(ents_out) == n_entities
+
+        # 2) All entities balanced locally AND post-ASC-830 translation (0c drift)
+        assert res["all_entities_balanced"] is True
+        for ent in ents_out:
+            assert ent["local_balanced"] is True
+            assert ent["balanced"] is True
+            assert int(ent["imbalance_cents"]) == 0
+            tbs = ent["translated_balance_sheet"]
+            assert tbs["balanced"] is True
+            assert int(tbs["imbalance_cents"]) == 0
+            assert int(tbs["total_assets_cents"]) == (
+                int(tbs["total_liabilities_cents"]) + int(tbs["total_equity_cents"])
+            )
+            assert int(tbs["total_assets_cents"]) == int(tbs["total_liabilities_and_equity_cents"])
+            if int(ent["cta_cents"]) > 0:
+                positive_cta_entities += 1
+            elif int(ent["cta_cents"]) < 0:
+                negative_cta_entities += 1
+            if float(ent["local_balance_sheet"]["retained_earnings"]) < 0:
+                accumulated_deficit_entities += 1
+
+        # 3) Double-entry elimination balance (total_elim_debits_cents == total_elim_credits_cents)
+        assert res["eliminations_balanced"] is True
+        assert int(res["total_elim_debits_cents"]) == int(res["total_elim_credits_cents"])
+        assert int(res["total_eliminations_cents"]) == int(res["total_elim_debits_cents"])
+        sum_dr = 0
+        sum_cr = 0
+        for entry in elims_out:
+            assert entry["balanced"] is True
+            e_dr = sum(int(line["debit_cents"]) for line in entry["lines"])
+            e_cr = sum(int(line["credit_cents"]) for line in entry["lines"])
+            assert e_dr == e_cr == int(entry["debits_cents"]) == int(entry["credits_cents"])
+            sum_dr += e_dr
+            sum_cr += e_cr
+            for line in entry["lines"]:
+                acct_code = str(line["account_code"])
+                assert acct_code in ELIMINATION_CHART_OF_ACCOUNTS
+                seen_elim_accounts.add(acct_code)
+        assert sum_dr == sum_cr == int(res["total_elim_debits_cents"])
+
+        # 4) Consolidated Balance Sheet balance (0c drift)
+        assert res["consolidated_balanced"] is True
+        assert cons_bs["balanced"] is True
+        assert int(cons_bs["imbalance_cents"]) == 0
+        assert int(cons_bs["total_assets_cents"]) == (
+            int(cons_bs["total_liabilities_cents"]) + int(cons_bs["total_equity_cents"])
+        )
+        assert int(cons_bs["total_assets_cents"]) == int(
+            cons_bs["total_liabilities_and_equity_cents"]
+        )
+
+        # 5) Line-by-line consolidation conservation (entity sum + elimination == consolidated, 0c)
+        assert res["consolidation_conservation_verified"] is True
+        for line in _INTERCO_IS_LINES:
+            ent_sum = sum(int(e["translated_income_statement"][f"{line}_cents"]) for e in ents_out)
+            elim_delta = int(cons_is["elimination_cents"][line])
+            cons_val = int(cons_is[f"{line}_cents"])
+            assert ent_sum == int(comb_is[f"{line}_cents"]) == int(cons_is["combined_cents"][line])
+            assert ent_sum + elim_delta == cons_val == int(cons_is["consolidated_cents"][line])
+        for line in _INTERCO_BS_LINES:
+            ent_sum = sum(int(e["translated_balance_sheet"][f"{line}_cents"]) for e in ents_out)
+            elim_delta = int(cons_bs["elimination_cents"][line])
+            cons_val = int(cons_bs[f"{line}_cents"])
+            assert ent_sum == int(comb_bs[f"{line}_cents"]) == int(cons_bs["combined_cents"][line])
+            assert ent_sum + elim_delta == cons_val == int(cons_bs["consolidated_cents"][line])
+
+        # 6) Exact CTA conservation (consolidated_cta_cents == sum(entity_cta_cents))
+        assert res["cta_conservation_verified"] is True
+        entity_cta_sum = sum(int(e["cta_cents"]) for e in ents_out)
+        assert int(cons_bs["cta_cents"]) == entity_cta_sum
+        assert int(res["total_cta_cents"]) == entity_cta_sum
+
+        # Status, mismatches & alerts coherence
+        expected_status = "RECONCILIATION_ACTION_NEEDED" if mismatches_out else "CONSOLIDATED_CLEAN"
+        assert res["status"] == expected_status
+        assert int(res["total_mismatch_cents"]) == sum(
+            int(m["abs_difference_cents"]) for m in mismatches_out
+        )
+        for alert in alerts_out:
+            assert str(alert["code"]) in INTERCO_ALERT_CODES
+
+        # 7) 64-hex RFC-6962 Merkle root: determinism + entity/pair permutation invariance
+        merkle_root = res["consolidation_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = consolidate_intercompany(payload)
+        assert payload == payload_snap
+        assert res_repeat["consolidation_merkle_root"] == merkle_root
+
+        perm_payload = copy.deepcopy(payload)
+        # Rotate/shuffle both entities and intercompany pairs to guarantee a distinct input ordering.
+        perm_entities = list(perm_payload["entities"])
+        rng.shuffle(perm_entities)
+        if perm_entities == perm_payload["entities"]:
+            perm_entities.reverse()
+        perm_payload["entities"] = perm_entities
+
+        perm_pairs = list(perm_payload["intercompany_pairs"])
+        if len(perm_pairs) >= 2:
+            rng.shuffle(perm_pairs)
+            if perm_pairs == perm_payload["intercompany_pairs"]:
+                perm_pairs.reverse()
+            perm_payload["intercompany_pairs"] = perm_pairs
+
+        perm_snap = copy.deepcopy(perm_payload)
+        res_perm = consolidate_intercompany(perm_payload)
+        assert perm_payload == perm_snap
+        assert res_perm["consolidation_merkle_root"] == merkle_root
+        assert res_perm["consolidated_income_statement"]["consolidated_cents"] == (
+            cons_is["consolidated_cents"]
+        )
+        assert res_perm["consolidated_balance_sheet"]["consolidated_cents"] == (
+            cons_bs["consolidated_cents"]
+        )
+        assert int(res_perm["total_cta_cents"]) == int(res["total_cta_cents"])
+        assert int(res_perm["total_elim_debits_cents"]) == int(res["total_elim_debits_cents"])
+        assert res_perm["status"] == res["status"]
+        permutation_invariance_verified += 1
+
+    assert seen_currencies == set(_INTERCO_CURRENCIES)
+    assert seen_entity_counts == {2, 3, 4}
+    assert seen_pair_types == {"inventory_sale", "royalty", "ar_ap", "loan"}
+    assert {"CONSOLIDATED_CLEAN", "RECONCILIATION_ACTION_NEEDED"} <= seen_statuses
+    assert seen_elim_accounts == set(ELIMINATION_CHART_OF_ACCOUNTS.keys())
+    assert uip_positive_trials >= 40
+    assert matched_ar_ap_pairs >= 20
+    assert mismatched_ar_ap_seller_hi >= 15
+    assert mismatched_ar_ap_buyer_hi >= 15
+    assert positive_cta_entities >= 40
+    assert negative_cta_entities >= 40
+    assert zero_pair_trials >= 1
+    assert accumulated_deficit_entities >= 10
+    assert permutation_invariance_verified == 140

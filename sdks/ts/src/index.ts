@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.6.0";
+export const SDK_VERSION = "3.7.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.6 Sidecar Response Interfaces
+// v2.0–v3.7 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -4704,6 +4704,460 @@ export interface ShippingAuditReport {
   [extra: string]: unknown;
 }
 
+/**
+ * Financing round pricing, option-pool shuffle, and preference terms inside
+ * `CapTableResponse.round_terms` (`captable-1.0`).
+ */
+export interface CapTableRoundTerms {
+  pre_money_valuation_cents: number;
+  pre_money_valuation_usd: number;
+  new_money_cents: number;
+  new_money_usd: number;
+  post_money_valuation_cents: number;
+  post_money_valuation_usd: number;
+  /** Exact priced-round price per share in USD. */
+  price_per_share_usd: number;
+  total_pre_round_shares: number;
+  existing_unallocated_pool_shares?: number;
+  /** Non-negative pre-closing option pool top-up shares (`T >= 0`). */
+  option_pool_top_up_shares: number;
+  post_round_unallocated_pool_shares?: number;
+  safe_conversion_shares: number;
+  note_conversion_shares: number;
+  new_investor_shares: number;
+  total_fully_diluted_shares: number;
+  founder_pre_shares?: number;
+  founder_post_shares?: number;
+  founder_pre_pct?: number;
+  founder_post_pct?: number;
+  founder_dilution_pct?: number;
+  founder_relative_dilution_pct?: number;
+  /** Target post-closing unallocated option pool percentage (option-pool shuffle). */
+  target_option_pool_pct: number;
+  actual_unallocated_pool_pct?: number;
+  /** Preferred liquidation preference multiple (e.g. `1.0`, `1.5`, `2.0`). */
+  liquidation_preference_multiple: number;
+  /** True iff preferred shares participate pro-rata after liquidation preference. */
+  participating_preferred: boolean;
+  total_liquidation_preference_cents?: number;
+  total_liquidation_preference_usd?: number;
+  total_converting_balance_cents?: number;
+  total_converting_balance_usd?: number;
+  total_capital_raised_cents?: number;
+  total_capital_raised_usd?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Pre-round or post-round equity holder line inside `CapTableResponse` (`captable-1.0`).
+ * Integer `shares` conserve identically and `ownership_bps` across all holders
+ * sums to exactly `10000` bps (`100.00%`) via Hamilton Largest-Remainder apportionment.
+ */
+export interface CapTableHolderRow {
+  holder_id: string;
+  name: string;
+  share_class:
+    | "COMMON"
+    | "OPTIONS_ISSUED"
+    | "OPTION_POOL_UNALLOCATED"
+    | "SAFE_PREFERRED"
+    | "NOTE_PREFERRED"
+    | "SERIES_A_PREFERRED"
+    | string;
+  category?: "FOUNDER" | "EMPLOYEE" | "OPTION_POOL" | "SAFE_INVESTOR" | "NOTE_INVESTOR" | "NEW_INVESTOR" | string;
+  is_founder?: boolean;
+  is_unallocated_pool?: boolean;
+  is_preferred?: boolean;
+  pre_round_shares?: number;
+  new_shares?: number;
+  /** Exact integer share count (never fractional). */
+  shares: number;
+  pre_ownership_bps?: number;
+  pre_ownership_pct?: number;
+  /** Exact integer basis points (`0..10000`, summing strictly to `10000` across holders). */
+  ownership_bps: number;
+  /** Ownership percentage (`ownership_bps / 100`). */
+  ownership_pct: number;
+  dilution_bps?: number;
+  dilution_pct?: number;
+  invested_cents?: number;
+  invested_usd?: number;
+  liquidation_preference_cents?: number;
+  liquidation_preference_usd?: number;
+  liquidation_preference_multiple?: number;
+  participating?: boolean;
+  seniority?: number;
+  post_money_value_cents?: number;
+  post_money_value_usd?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * YC Post-Money SAFE or convertible-note conversion line inside
+ * `CapTableResponse.instrument_conversions` (`captable-1.0`).
+ */
+export interface CapTableConversionItem {
+  instrument_id: string;
+  instrument_type: "SAFE" | "CONVERTIBLE_NOTE" | string;
+  name: string;
+  post_money: boolean;
+  principal_cents: number;
+  principal_usd: number;
+  interest_rate_pct?: number;
+  days_outstanding?: number;
+  accrued_interest_cents: number;
+  accrued_interest_usd: number;
+  converting_balance_cents: number;
+  converting_balance_usd: number;
+  valuation_cap_cents?: number | null;
+  valuation_cap_usd?: number | null;
+  discount_pct?: number | null;
+  cap_price_usd?: number | null;
+  discount_price_usd?: number | null;
+  priced_round_price_usd?: number;
+  /** Effective conversion price per share (`min(cap_price, discount_price, priced_round_price)`). */
+  effective_price_usd: number;
+  conversion_trigger: "VALUATION_CAP" | "DISCOUNT" | "PRICED_ROUND" | string;
+  /** Exact integer shares issued upon conversion. */
+  shares_issued: number;
+  post_round_ownership_bps: number;
+  post_round_ownership_pct: number;
+  implied_value_at_round_cents?: number;
+  implied_value_at_round_usd?: number;
+  paper_gain_cents?: number;
+  paper_gain_usd?: number;
+  effective_discount_pct?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-holder exit proceeds row inside `CapTableExitScenario.payouts` (`captable-1.0`).
+ */
+export interface CapTableExitPayoutRow {
+  holder_id: string;
+  name: string;
+  share_class: string;
+  category?: string;
+  is_founder?: boolean;
+  is_preferred?: boolean;
+  shares: number;
+  /** Rational convert-vs-preference Nash equilibrium election. */
+  election:
+    | "TAKE_PREFERENCE"
+    | "CONVERT_TO_COMMON"
+    | "PARTICIPATING"
+    | "COMMON_PRO_RATA"
+    | "UNALLOCATED_CANCELED"
+    | string;
+  preference_payout_cents: number;
+  preference_payout_usd: number;
+  residual_payout_cents: number;
+  residual_payout_usd: number;
+  /** Exact integer-cent exit payout (`sum(payout_cents) === exit_valuation_cents`, `0c` drift). */
+  payout_cents: number;
+  payout_usd: number;
+  payout_bps: number;
+  payout_pct: number;
+  /** Multiple on invested capital (`payout_usd / invested_usd`, null for founders/pool). */
+  moic: number | null;
+  [extra: string]: unknown;
+}
+
+/**
+ * Single exit valuation waterfall scenario inside
+ * `CapTableResponse.exit_waterfall` (`captable-1.0`).
+ * Satisfies exact `0c` exit conservation via iterative rational convert-vs-preference resolution.
+ */
+export interface CapTableExitScenario {
+  scenario_label: string;
+  exit_valuation_cents: number;
+  exit_valuation_usd: number;
+  total_payout_cents: number;
+  total_payout_usd: number;
+  preferred_payout_cents: number;
+  preferred_payout_usd: number;
+  common_payout_cents: number;
+  common_payout_usd: number;
+  founder_payout_cents: number;
+  founder_payout_usd: number;
+  founder_payout_pct: number;
+  preferred_taking_preference_count: number;
+  preferred_converting_count: number;
+  preferred_participating_count: number;
+  conservation_verified: boolean;
+  payouts: CapTableExitPayoutRow[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Cap Table, Dilution, SAFE/Note Conversion & Exit Waterfall Simulator response
+ * (`captable-1.0`, POST /api/v1/seller/cap-table).
+ * Enforces exact integer share conservation (`share_conservation_verified`),
+ * exact Hamilton Largest-Remainder `10000` bps ownership conservation
+ * (`ownership_conservation_verified`), exact `0c` iterative rational
+ * convert-vs-preference exit waterfall conservation (`exit_conservation_verified`),
+ * and seals the output under an RFC-6962 `cap_table_merkle_root`.
+ */
+export interface CapTableResponse {
+  schema_version: string;
+  shop_name: string;
+  round_name: string;
+  generated_at?: string;
+  status: "HEALTHY" | "DILUTION_WATCH" | "CONTROL_ALERT" | string;
+  summary: string;
+  summary_text: string;
+  round_terms: CapTableRoundTerms;
+  pre_round_holders: CapTableHolderRow[];
+  instrument_conversions: CapTableConversionItem[];
+  post_round_holders: CapTableHolderRow[];
+  exit_waterfall: CapTableExitScenario[];
+  alerts: Array<Record<string, unknown>>;
+  /** True iff `pre_round_shares + option_pool_top_up + safe_shares + note_shares + new_investor_shares === total_fully_diluted_shares`. */
+  share_conservation_verified: boolean;
+  /** True iff Hamilton Largest-Remainder `ownership_bps` sums to exactly `10000` bps pre- and post-round. */
+  ownership_conservation_verified: boolean;
+  /** True iff every exit waterfall scenario distributes `exit_valuation_cents` with `0c` residual. */
+  exit_conservation_verified: boolean;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root committing to the simulated cap table & waterfall. */
+  cap_table_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Consolidated or translated entity Income Statement (`interco-1.0`).
+ */
+export interface IntercompanyIncomeStatement {
+  revenue_cents: number;
+  revenue_usd: number;
+  interco_revenue_cents: number;
+  interco_revenue_usd: number;
+  total_revenue_cents: number;
+  total_revenue_usd: number;
+  cogs_cents: number;
+  cogs_usd: number;
+  interco_cogs_cents: number;
+  interco_cogs_usd: number;
+  total_cogs_cents: number;
+  total_cogs_usd: number;
+  gross_profit_cents: number;
+  gross_profit_usd: number;
+  opex_cents: number;
+  opex_usd: number;
+  interco_opex_cents: number;
+  interco_opex_usd: number;
+  total_opex_cents: number;
+  total_opex_usd: number;
+  operating_income_cents: number;
+  operating_income_usd: number;
+  interest_tax_cents: number;
+  interest_tax_usd: number;
+  net_income_cents: number;
+  net_income_usd: number;
+  gross_margin_pct?: number;
+  operating_margin_pct?: number;
+  net_margin_pct?: number;
+  combined_cents?: Record<string, number>;
+  elimination_cents?: Record<string, number>;
+  consolidated_cents?: Record<string, number>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Consolidated or translated entity Balance Sheet (`interco-1.0`).
+ */
+export interface IntercompanyBalanceSheet {
+  cash_cents: number;
+  cash_usd: number;
+  accounts_receivable_cents: number;
+  accounts_receivable_usd: number;
+  interco_receivable_cents: number;
+  interco_receivable_usd: number;
+  inventory_cents: number;
+  inventory_usd: number;
+  fixed_assets_cents: number;
+  fixed_assets_usd: number;
+  reconciling_interco_suspense_cents: number;
+  reconciling_interco_suspense_usd: number;
+  total_assets_cents: number;
+  total_assets_usd: number;
+  accounts_payable_cents: number;
+  accounts_payable_usd: number;
+  interco_payable_cents: number;
+  interco_payable_usd: number;
+  interco_debt_cents: number;
+  interco_debt_usd: number;
+  external_debt_cents: number;
+  external_debt_usd: number;
+  total_liabilities_cents: number;
+  total_liabilities_usd: number;
+  contributed_capital_cents: number;
+  contributed_capital_usd: number;
+  retained_earnings_cents: number;
+  retained_earnings_usd: number;
+  cta_cents: number;
+  cta_usd: number;
+  total_equity_cents: number;
+  total_equity_usd: number;
+  total_liabilities_and_equity_cents: number;
+  total_liabilities_and_equity_usd: number;
+  imbalance_cents: number;
+  imbalance_usd: number;
+  /** True iff `total_assets_cents === total_liabilities_cents + total_equity_cents` (`0c` drift). */
+  balanced: boolean;
+  combined_cents?: Record<string, number>;
+  elimination_cents?: Record<string, number>;
+  consolidated_cents?: Record<string, number>;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 830 FX-translated subsidiary entity row inside
+ * `IntercompanyResponse.entities` (`interco-1.0`).
+ * Translates IS lines at `avg_fx_rate`, BS assets/liabilities at `closing_fx_rate`,
+ * equity at `historical_fx_rate`, and isolates the exact Cumulative Translation
+ * Adjustment (`cta_usd` / `cta_cents`) so every balanced local entity balances post-translation with `0c` drift.
+ */
+export interface IntercompanyEntityRow {
+  entity_id: string;
+  name: string;
+  functional_currency: string;
+  avg_fx_rate: number;
+  closing_fx_rate: number;
+  historical_fx_rate: number;
+  /** Exact ASC 830 Cumulative Translation Adjustment plug (`Assets - Liabilities - Pre-CTA Equity`). */
+  cta_cents: number;
+  cta_usd: number;
+  local_balanced: boolean;
+  local_imbalance?: number;
+  imbalance_cents: number;
+  imbalance_usd: number;
+  /** True iff translated `total_assets_cents === total_liabilities_cents + total_equity_cents` (`0c` drift). */
+  balanced: boolean;
+  translated_income_statement: IntercompanyIncomeStatement;
+  translated_balance_sheet: IntercompanyBalanceSheet;
+  local_income_statement?: Record<string, unknown>;
+  local_balance_sheet?: Record<string, unknown>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry intercompany elimination journal entry inside
+ * `IntercompanyResponse.eliminations` (`interco-1.0`).
+ * Covers intercompany inventory sales, unrealized inventory profit deferral,
+ * royalties/service fees, AR/AP, intercompany loans, and mismatch suspense reclassification.
+ */
+export interface IntercompanyEliminationItem {
+  entry_id: string;
+  pair_id: string;
+  entry_type:
+    | "interco_inventory_sale"
+    | "unrealized_inventory_profit"
+    | "interco_royalty"
+    | "interco_ar_ap"
+    | "interco_mismatch_suspense"
+    | "interco_loan"
+    | string;
+  description: string;
+  seller_entity_id: string;
+  buyer_entity_id: string;
+  debits_cents: number;
+  credits_cents: number;
+  debits_usd: number;
+  credits_usd: number;
+  balanced: boolean;
+  lines: Array<Record<string, unknown>>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Isolated reciprocal intercompany mismatch row inside
+ * `IntercompanyResponse.mismatches` (`interco-1.0`).
+ * Unreconciled counterparty variances are isolated and reclassified cleanly
+ * to `1190 Reconciling Intercompany Suspense` for CPA action rather than silently plugged.
+ */
+export interface IntercompanyMismatchItem {
+  pair_id: string;
+  pair_type: string;
+  seller_entity_id: string;
+  buyer_entity_id: string;
+  seller_amount_cents: number;
+  seller_amount_usd: number;
+  buyer_amount_cents: number;
+  buyer_amount_usd: number;
+  matched_amount_cents: number;
+  matched_amount_usd: number;
+  difference_cents: number;
+  difference_usd: number;
+  abs_difference_cents: number;
+  abs_difference_usd: number;
+  resolution: string;
+  description: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-Entity Intercompany Elimination & ASC 830 FX Consolidation response
+ * (`interco-1.0`, POST /api/v1/seller/intercompany).
+ * Enforces ASC 830 multi-rate translation (average IS, closing BS, historical
+ * equity + exact CTA plug), balanced double-entry intercompany eliminations
+ * including unrealized profit in ending inventory on both IS & BS, explicit
+ * reciprocal mismatch isolation, line-by-line `0c` conservation, and an
+ * RFC-6962 `consolidation_merkle_root`.
+ */
+export interface IntercompanyResponse {
+  schema_version: string;
+  group_name: string;
+  reporting_currency: string;
+  period: string;
+  generated_at?: string;
+  status: "CONSOLIDATED_CLEAN" | "RECONCILIATION_ACTION_NEEDED" | "UNBALANCED_ENTITY_ERROR" | string;
+  summary: string;
+  summary_text: string;
+  entity_count: number;
+  entities: IntercompanyEntityRow[];
+  eliminations: IntercompanyEliminationItem[];
+  total_eliminations_cents?: number;
+  total_eliminations_usd: number;
+  total_elim_debits_cents?: number;
+  total_elim_credits_cents?: number;
+  total_elim_debits_usd?: number;
+  total_elim_credits_usd?: number;
+  unrealized_inventory_profit_cents?: number;
+  unrealized_inventory_profit_usd: number;
+  total_cta_cents?: number;
+  total_cta_usd: number;
+  total_mismatch_cents?: number;
+  total_mismatch_usd?: number;
+  combined_income_statement?: IntercompanyIncomeStatement;
+  combined_balance_sheet?: IntercompanyBalanceSheet;
+  consolidated_income_statement: IntercompanyIncomeStatement;
+  consolidated_balance_sheet: IntercompanyBalanceSheet;
+  mismatches: IntercompanyMismatchItem[];
+  alerts: Array<Record<string, unknown>>;
+  /** True iff every local & ASC 830 translated entity balance sheet balances to `0c`. */
+  all_entities_balanced: boolean;
+  /** True iff every intercompany elimination entry and aggregate satisfies `debits_cents === credits_cents`. */
+  eliminations_balanced: boolean;
+  /** True iff `consolidated_balance_sheet.total_assets_cents === total_liabilities_cents + total_equity_cents` (`0c`). */
+  consolidated_balanced: boolean;
+  /** True iff line-by-line `sum(entities) + eliminations === consolidated` holds for EVERY IS & BS line with `0c` drift. */
+  consolidation_conservation_verified: boolean;
+  /** True iff `sum(entity.cta_cents) === total_cta_cents === consolidated_balance_sheet.cta_cents` (`0c` drift). */
+  cta_conservation_verified: boolean;
+  merkle_leaf_count?: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing entities, eliminations & consolidated statements. */
+  consolidation_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -5398,6 +5852,39 @@ export interface ShippingAuditRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for simulateCapTable (POST /api/v1/seller/cap-table).
+ */
+export interface CapTableRequest extends RequestOptions {
+  demo?: boolean;
+  cap_table_payload?: Record<string, unknown>;
+  shop_name?: string;
+  round_name?: string;
+  pre_money_valuation_usd?: number;
+  new_money_usd?: number;
+  target_option_pool_pct?: number;
+  exit_valuations_usd?: number[];
+  liquidation_preference_multiple?: number;
+  participating_preferred?: boolean;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for consolidateIntercompany (POST /api/v1/seller/intercompany).
+ */
+export interface IntercompanyRequest extends RequestOptions {
+  demo?: boolean;
+  consolidation_payload?: Record<string, unknown>;
+  group_name?: string;
+  reporting_currency?: string;
+  period?: string;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -5700,10 +6187,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.6):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.7):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.6 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.7 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -5716,7 +6203,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        buildFinancialStatements, planWarehouseRebalance,
  *        auditArAging, auditPromoMargins,
  *        analyzeBudgetVariance, auditSuppliers,
- *        auditPayrollBurden, auditShippingInvoices.
+ *        auditPayrollBurden, auditShippingInvoices,
+ *        simulateCapTable, consolidateIntercompany.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -6486,6 +6974,43 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<ShippingAuditReport>(ENDPOINTS.sellerShippingAudit, body, transportOpts);
   }
+
+  // -- v3.7 Sidecar Engines (Cap Table Simulator & Intercompany Consolidation) -
+
+  /**
+   * Simulate priced equity rounds, SAFE / convertible-note conversions, pre-money
+   * option-pool shuffles, and liquidation-preference exit waterfalls (`captable-1.0`)
+   * with exact integer share conservation (`share_conservation_verified`),
+   * Hamilton Largest-Remainder `10000` bps ownership conservation
+   * (`ownership_conservation_verified`), iterative rational convert-vs-preference
+   * `0c` exit conservation (`exit_conservation_verified`), and an RFC-6962
+   * `cap_table_merkle_root`.
+   * POST /api/v1/seller/cap-table.
+   */
+  async simulateCapTable(
+    req: CapTableRequest = { demo: true },
+  ): Promise<CapTableResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<CapTableResponse>(ENDPOINTS.sellerCapTable, body, transportOpts);
+  }
+
+  /**
+   * Consolidate multi-entity group financials under ASC 830 (`interco-1.0`) using
+   * average-rate Income Statement, closing-rate Balance Sheet, and historical-rate
+   * equity FX translation with exact CTA plugs (`cta_conservation_verified`),
+   * balanced intercompany eliminations (`eliminations_balanced`) including
+   * unrealized profit in ending inventory on both IS & BS, explicit reciprocal
+   * mismatch isolation (`mismatches`), line-by-line `0c` conservation
+   * (`consolidation_conservation_verified`), and an RFC-6962
+   * `consolidation_merkle_root`.
+   * POST /api/v1/seller/intercompany.
+   */
+  async consolidateIntercompany(
+    req: IntercompanyRequest = { demo: true },
+  ): Promise<IntercompanyResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<IntercompanyResponse>(ENDPOINTS.sellerIntercompany, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -6506,7 +7031,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.6 parity — 39 endpoints)
+ * ENDPOINT MAP (v3.7 parity — 41 endpoints)
  *  POST /api/v1/seller/briefing         { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run    { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations       { demo, seed }                -> OperationsResult
@@ -6546,6 +7071,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/suppliers        { demo | pos | folder }       -> SupplierScorecardReport
  *  POST /api/v1/seller/payroll          { demo | employees | folder } -> PayrollBurdenReport
  *  POST /api/v1/seller/shipping-audit   { demo | shipments | folder } -> ShippingAuditReport
+ *  POST /api/v1/seller/cap-table        { demo | cap_table_payload }  -> CapTableResponse
+ *  POST /api/v1/seller/intercompany     { demo | consolidation_payload } -> IntercompanyResponse
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -6594,6 +7121,8 @@ export const ENDPOINTS = {
   sellerSuppliers: "/api/v1/seller/suppliers",
   sellerPayroll: "/api/v1/seller/payroll",
   sellerShippingAudit: "/api/v1/seller/shipping-audit",
+  sellerCapTable: "/api/v1/seller/cap-table",
+  sellerIntercompany: "/api/v1/seller/intercompany",
 } as const;
 
 /** Endpoint path union type. */

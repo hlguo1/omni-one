@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.6.0" in p_insp.stdout
-    assert "52 tools" in p_insp.stdout
-    assert "29 concrete resources" in p_insp.stdout
+    assert "server=3.7.0" in p_insp.stdout
+    assert "54 tools" in p_insp.stdout
+    assert "31 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -592,6 +592,12 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "rebalance" in p.stdout
         assert "ar-aging" in p.stdout
         assert "promo-audit" in p.stdout
+        assert "budget-variance" in p.stdout
+        assert "suppliers" in p.stdout
+        assert "payroll" in p.stdout
+        assert "shipping-audit" in p.stdout
+        assert "cap-table" in p.stdout
+        assert "intercompany" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -604,7 +610,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.6 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.7 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -612,17 +618,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.6.0" in lines[0]
-    assert "52 tools" in lines[0]
+    assert "3.7.0" in lines[0]
+    assert "54 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.6.0"
-    assert v["mcp_version"] == "3.6.0"
-    assert v["mcp_tools"] == 52
-    assert v["mcp_resources"] == 31
+    assert v["edition"] == "3.7.0"
+    assert v["mcp_version"] == "3.7.0"
+    assert v["mcp_tools"] == 54
+    assert v["mcp_resources"] == 33
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -639,7 +645,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.6.0"
+    assert d["edition"] == "3.7.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -2356,5 +2362,187 @@ def test_cli_shipping_audit_demo_file_flags_markdown_json_and_errors(tmp_path: P
     assert _run_cli(["shipping-audit", "--no-demo"], env).returncode == 1
     assert _run_cli(["shipping-audit", "--demo", "--dim-divisor", "0"], env).returncode == 1
     assert _run_cli(["shipping-audit", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_cap_table_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one cap-table supports --demo, --input JSON, round flags, --participating, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.cap_table import demo_cap_table_payload
+
+    assert cli_facade.cap_table_command is cli_cmds.cap_table_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["cap-table", "--demo", "--shop-name", "CLI Startup Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE CAP TABLE, SAFE/NOTE DILUTION & EXIT WATERFALL" in p_term.stdout
+    assert "CLI Startup Co" in p_term.stdout
+    assert "CONTROL_ALERT" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with custom round flags + --participating + --out
+    json_out_path = tmp_path / "cap_table_out.json"
+    p_json = _run_cli(
+        [
+            "cap-table",
+            "--demo",
+            "--shop-name",
+            "JSON Startup Co",
+            "--round-name",
+            "Series A-Prime",
+            "--pre-money",
+            "16000000",
+            "--new-money",
+            "4000000",
+            "--pool-pct",
+            "12.0",
+            "--participating",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "captable-1.0"
+    assert obj["shop_name"] == "JSON Startup Co"
+    assert obj["round_name"] == "Series A-Prime"
+    assert obj["round_terms"]["pre_money_valuation_usd"] == 16_000_000.0
+    assert obj["round_terms"]["new_money_usd"] == 4_000_000.0
+    assert obj["round_terms"]["post_money_valuation_usd"] == 20_000_000.0
+    assert obj["round_terms"]["target_option_pool_pct"] == 12.0
+    assert obj["round_terms"]["participating_preferred"] is True
+    assert obj["share_conservation_verified"] is True
+    assert obj["ownership_conservation_verified"] is True
+    assert obj["exit_conservation_verified"] is True
+    assert len(obj["cap_table_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "cap_table_report.md"
+    p_md_out = _run_cli(["cap-table", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    md_text = md_out_path.read_text(encoding="utf-8")
+    assert "## Omni-One Cap Table, SAFE/Note Dilution & Exit Waterfall" in md_text
+
+    p_md = _run_cli(["cap-table", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Cap Table, SAFE/Note Dilution & Exit Waterfall" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_cap_table_payload()
+    custom_payload["shop_name"] = "File Equity Inc."
+    custom_payload["round_name"] = "Series Seed"
+    custom_payload["safes"] = []
+    custom_payload["convertible_notes"] = []
+    ct_json = tmp_path / "cap_table_input.json"
+    ct_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["cap-table", "--input", str(ct_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File Equity Inc."
+    assert fobj["round_name"] == "Series Seed"
+    assert fobj["instrument_conversions"] == []
+    assert fobj["share_conservation_verified"] is True
+    assert fobj["ownership_conservation_verified"] is True
+    assert fobj["exit_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["cap-table", "--no-demo"], env).returncode == 1
+    assert _run_cli(["cap-table", "--demo", "--pre-money", "-5"], env).returncode == 1
+    assert _run_cli(["cap-table", "--demo", "--pool-pct", "100"], env).returncode == 1
+    assert _run_cli(["cap-table", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_intercompany_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one intercompany supports --demo, --input JSON, --group-name, --currency, --period, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.intercompany_consolidation import demo_intercompany_payload
+
+    assert cli_facade.intercompany_command is cli_cmds.intercompany_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["intercompany", "--demo", "--group-name", "CLI Holdings Group"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE MULTI-ENTITY INTERCOMPANY & ASC 830 FX CONSOLIDATION" in p_term.stdout
+    assert "CLI Holdings Group" in p_term.stdout
+    assert "RECONCILIATION_ACTION_NEEDED" in p_term.stdout
+
+    # 2) Demo --json with custom --group-name, --currency, --period, --out
+    json_out_path = tmp_path / "interco_out.json"
+    p_json = _run_cli(
+        [
+            "intercompany",
+            "--demo",
+            "--group-name",
+            "JSON Holdings Corp",
+            "--currency",
+            "USD",
+            "--period",
+            "2026-FY",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "interco-1.0"
+    assert obj["group_name"] == "JSON Holdings Corp"
+    assert obj["reporting_currency"] == "USD"
+    assert obj["period"] == "2026-FY"
+    assert obj["entity_count"] == 3
+    assert obj["all_entities_balanced"] is True
+    assert obj["eliminations_balanced"] is True
+    assert obj["consolidated_balanced"] is True
+    assert obj["consolidation_conservation_verified"] is True
+    assert obj["cta_conservation_verified"] is True
+    assert obj["consolidated_income_statement"]["total_revenue_usd"] == 503_800.0
+    assert obj["consolidated_balance_sheet"]["total_assets_usd"] == 762_800.0
+    assert len(obj["consolidation_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "interco_report.md"
+    p_md_out = _run_cli(["intercompany", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One Multi-Entity Intercompany Consolidation" in md_out_path.read_text(encoding="utf-8")
+
+    p_md = _run_cli(["intercompany", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Multi-Entity Intercompany Consolidation" in p_md.stdout
+
+    # 4) Custom --input JSON file (clean balanced consolidation)
+    clean_payload = demo_intercompany_payload()
+    clean_payload["group_name"] = "File Global Holdings"
+    clean_payload["period"] = "2027-Q1"
+    clean_payload["intercompany_pairs"][2]["buyer_amount_local"] = 9500.0
+    ic_json = tmp_path / "interco_input.json"
+    ic_json.write_text(json.dumps(clean_payload), encoding="utf-8")
+    p_file = _run_cli(["intercompany", "--input", str(ic_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["group_name"] == "File Global Holdings"
+    assert fobj["period"] == "2027-Q1"
+    assert fobj["status"] == "CONSOLIDATED_CLEAN"
+    assert fobj["mismatches"] == []
+    assert fobj["consolidated_balanced"] is True
+    assert fobj["consolidation_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["intercompany", "--no-demo"], env).returncode == 1
+    bad_json = tmp_path / "bad_interco.json"
+    bad_json.write_text(json.dumps({"entities": []}), encoding="utf-8")
+    assert _run_cli(["intercompany", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["intercompany", "--input", str(tmp_path / "missing.json")], env).returncode == 1
 
 
