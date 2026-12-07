@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v2.4 (7 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v2.5 (9 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -48,6 +48,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/sentinel",
         "name": "Margin Sentinel Early Warning",
         "description": "Longitudinal MAD/IQR/OLS margin-drift early-warning analysis with 30-day dollar drag estimates and VCP chain audit.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/fee-audit",
+        "name": "Marketplace Fee Schedule Audit",
+        "description": "8-platform deterministic fee overcharge audit with recoverable 30d/annual leakage and copy-paste dispute tickets.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://portfolio/consolidated",
+        "name": "Consolidated Multi-Shop Portfolio",
+        "description": "Multi-currency cross-border portfolio consolidation with RFC-6962 portfolio_merkle_root, shop rankings, and balanced consolidated ledger.",
         "mimeType": "application/json",
     },
     {
@@ -247,6 +259,51 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/fee-audit":
+        from omni_one.packs.fee_auditor import (
+            audit_marketplace_fees,
+            make_demo_fee_audit_events,
+        )
+
+        fee_report = audit_marketplace_fees(
+            make_demo_fee_audit_events(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(fee_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://portfolio/consolidated":
+        from omni_one.packs.portfolio_consolidator import (
+            consolidate_portfolio,
+            make_demo_portfolio,
+            verify_portfolio_rollup,
+        )
+
+        portfolio_report = consolidate_portfolio(
+            make_demo_portfolio(seed=42),
+            base_currency="USD",
+            include_ledger=True,
+            portfolio_name="Demo Cross-Border Portfolio",
+        )
+        portfolio_payload: dict[str, Any] = dict(portfolio_report)
+        portfolio_payload["verification"] = verify_portfolio_rollup(portfolio_report)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(portfolio_payload, indent=2, default=str),
                 }
             ]
         }

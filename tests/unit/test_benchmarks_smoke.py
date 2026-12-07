@@ -18,6 +18,14 @@ EXPECTED_BENCHMARKS = [
     "vcp_merkle_tree_500_claims_ms",
     "vcp_selective_disclosure_verify_per_sec",
     "morning_brief_html_ms",
+    "accounting_ledger",
+    "close_diff",
+    "audit_packet_zip",
+    "fx_normalize",
+    "margin_sentinel",
+    "notify_formats",
+    "fee_auditor",
+    "portfolio_consolidator",
 ]
 
 
@@ -42,8 +50,10 @@ def quick_report(bench_mod: ModuleType):
     return bench_mod.run_benchmarks(quick=True)
 
 
-def test_run_benchmarks_quick_all_six_workloads(quick_report) -> None:
-    """All 6 genuine Omni-One workloads execute and return sane positive timings & throughput."""
+def test_run_benchmarks_quick_all_fourteen_workloads(bench_mod: ModuleType, quick_report) -> None:
+    """All 14 genuine Omni-One v2.0-v2.5 workloads execute and return sane positive timings & throughput."""
+    assert list(bench_mod.BENCHMARK_IDS) == EXPECTED_BENCHMARKS
+    assert len(EXPECTED_BENCHMARKS) == 14
     assert quick_report.suite == "omni-one-core-benchmarks"
     assert quick_report.mode == "quick"
     assert quick_report.total_elapsed_s > 0.0
@@ -71,9 +81,10 @@ def test_run_benchmarks_quick_all_six_workloads(quick_report) -> None:
 
 
 def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
-    """ASCII table, JSON payload, and Markdown document are well-formed and complete."""
+    """ASCII table, JSON payload, and Markdown document are well-formed and include all 14 benchmarks."""
     ascii_table = bench_mod.format_ascii_table(quick_report)
     assert "Omni-One Benchmark Suite" in ascii_table
+    assert "Completed 14 workloads" in ascii_table
     for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
         assert col in ascii_table
     for name in EXPECTED_BENCHMARKS:
@@ -82,7 +93,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     raw_json = bench_mod.render_json(quick_report)
     parsed = json.loads(raw_json)
     assert parsed["mode"] == "quick"
-    assert len(parsed["results"]) == 6
+    assert len(parsed["results"]) == 14
     assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
     assert parsed["environment"]["cpu_count"] >= 1
 
@@ -114,15 +125,39 @@ def test_cli_main_writes_json_and_markdown(
     captured = capsys.readouterr()
     assert "cold_import_ms" in captured.out
     assert "morning_brief_html_ms" in captured.out
+    assert "portfolio_consolidator" in captured.out
 
     assert json_out.exists()
     loaded = json.loads(json_out.read_text(encoding="utf-8"))
-    assert len(loaded["results"]) == 6
+    assert len(loaded["results"]) == 14
 
     assert md_out.exists()
     md_text = md_out.read_text(encoding="utf-8")
     assert "## Summary Results" in md_text
     assert "morning_brief_html_ms" in md_text
+    assert "portfolio_consolidator" in md_text
+
+
+def test_cli_filter_and_list_flags(
+    bench_mod: ModuleType,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CLI supports --list and --filter (including clean non-zero exit on unmatched filter)."""
+    rc_list = bench_mod.main(["--list"])
+    assert rc_list == 0
+    listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert listed == EXPECTED_BENCHMARKS
+
+    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="fee_auditor,portfolio_consolidator")
+    assert [r.name for r in filtered.results] == ["fee_auditor", "portfolio_consolidator"]
+    for res in filtered.results:
+        assert res.min_ms > 0.0
+        assert res.throughput > 0.0
+
+    rc_bad = bench_mod.main(["--quick", "--filter", "nonexistent_engine_xyz"])
+    assert rc_bad == 2
+    err = capsys.readouterr().err
+    assert "No benchmarks matched" in err
 
 
 def test_percentile_helper_edge_cases(bench_mod: ModuleType) -> None:

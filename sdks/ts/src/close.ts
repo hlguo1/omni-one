@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v2.4 sidecar response types
+  // v2.0–v2.5 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -64,6 +64,17 @@ export type {
   MarginSentinelAlert,
   MarginSentinelResult,
   NotifyPayloadResult,
+  FeeOverchargeItem,
+  FeeWatchItem,
+  FeeAuditChannelSummary,
+  FeeRootCauseSummary,
+  FeeAuditResult,
+  PortfolioShopEntry,
+  PortfolioShopRanking,
+  PortfolioMerkleLeaf,
+  PortfolioConsolidatedKpis,
+  PortfolioEliminationsSummary,
+  PortfolioConsolidationResult,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -79,6 +90,8 @@ export type {
   FxNormalizeOptions,
   MarginSentinelOptions,
   NotifyPayloadOptions,
+  FeeAuditRequest,
+  PortfolioConsolidationRequest,
   EndpointPath,
 } from "./index.js";
 

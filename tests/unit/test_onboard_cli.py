@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=2.4.0" in p_insp.stdout
-    assert "30 tools" in p_insp.stdout
-    assert "7 concrete resources" in p_insp.stdout
+    assert "server=2.5.0" in p_insp.stdout
+    assert "32 tools" in p_insp.stdout
+    assert "9 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -483,3 +483,151 @@ def test_cli_notify_all_channels_sentinel_out_html_only_and_errors(tmp_path: Pat
     assert p_bad_html.returncode == 1
 
 
+def test_cli_fee_audit_demo_folder_tickets_markdown_json_and_errors(tmp_path: Path):
+    """omni-one fee-audit supports --demo, --folder, --tickets, --markdown, --json, and exits 1 on bad params."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["fee-audit", "--demo", "--shop", "CLI Fee Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE MARKETPLACE FEE AUDITOR" in p_term.stdout
+    assert "CLI Fee Shop" in p_term.stdout
+    assert "OVERCHARGED" in p_term.stdout
+
+    # 2) Demo --json with custom period-days
+    p_json = _run_cli(["fee-audit", "--demo", "--period-days", "7", "--json"], env)
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "fee-audit-1.0"
+    assert obj["period_days"] == 7
+    assert obj["total_overcharge_usd"] > 0
+    assert {"etsy", "stripe"} <= set(obj["dispute_tickets"])
+
+    # 3) --tickets copy-paste mode
+    p_tix = _run_cli(["fee-audit", "--demo", "--tickets"], env)
+    assert p_tix.returncode == 0, p_tix.stderr + p_tix.stdout
+    assert "DISPUTE TICKET" in p_tix.stdout
+    assert "Subject: Fee Overcharge Dispute" in p_tix.stdout
+
+    # 4) --markdown mode
+    p_md = _run_cli(["fee-audit", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Marketplace Fee Audit" in p_md.stdout
+
+    # 5) Real --folder mode
+    shop_dir = make_seller_demo_folder(tmp_path / "fee_cli_shop", seed=42)
+    p_dir = _run_cli(["fee-audit", "--folder", str(shop_dir), "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    assert json.loads(p_dir.stdout)["orders_audited"] > 0
+
+    # 6) Invalid params -> exit 1
+    assert _run_cli(["fee-audit", "--demo", "--period-days", "0"], env).returncode == 1
+    assert _run_cli(["fee-audit", "--demo", "--tolerance-usd", "-1"], env).returncode == 1
+    assert _run_cli(["fee-audit", "--demo", "--tolerance-bps", "-5"], env).returncode == 1
+
+
+def test_cli_portfolio_demo_base_verify_no_ledger_markdown_json_and_errors(tmp_path: Path):
+    """omni-one portfolio supports --demo, --base EUR, --verify, --no-ledger, --markdown, --json, and error exits."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo EUR with --verify (terminal)
+    p_term = _run_cli(
+        ["portfolio", "--demo", "--base", "EUR", "--name", "CLI Euro Group", "--verify"],
+        env,
+    )
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE MULTI-SHOP PORTFOLIO CONSOLIDATION" in p_term.stdout
+    assert "CLI Euro Group" in p_term.stdout
+    assert "VERIFICATION: VERIFIED" in p_term.stdout
+
+    # 2) Demo --json --verify --no-ledger
+    p_json = _run_cli(
+        ["portfolio", "--demo", "--base", "USD", "--no-ledger", "--verify", "--json"],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "portfolio-1.0"
+    assert obj["shop_count"] == 3
+    assert obj["identity_verified"] is True
+    assert obj["consolidated_ledger"] is None
+    assert len(obj["portfolio_merkle_root"]) == 64
+    assert obj["verification"]["verified"] is True
+
+    # 3) Demo --markdown --verify
+    p_md = _run_cli(["portfolio", "--demo", "--base", "GBP", "--markdown", "--verify"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Multi-Shop Portfolio Consolidation" in p_md.stdout
+    assert "VERIFIED" in p_md.stdout
+
+    # 4) Invalid base currency -> exit 1
+    assert _run_cli(["portfolio", "--demo", "--base", "NOPE"], env).returncode == 1
+
+
+def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
+    """omni-one completion generates bash/zsh/fish scripts, --install-hint, and exits 1 on bad shell."""
+    env = _cli_env(tmp_path)
+
+    for sh, marker in (
+        ("bash", "complete -F _omni_one_completions omni-one"),
+        ("zsh", "#compdef omni-one"),
+        ("fish", "complete -c omni-one -f"),
+    ):
+        p = _run_cli(["completion", sh], env)
+        assert p.returncode == 0, p.stderr + p.stdout
+        assert marker in p.stdout
+        assert "fee-audit" in p.stdout
+        assert "portfolio" in p.stdout
+        assert "completion" in p.stdout
+        assert "version" in p.stdout
+
+        p_hint = _run_cli(["completion", sh, "--install-hint"], env)
+        assert p_hint.returncode == 0, p_hint.stderr + p_hint.stdout
+        assert f"completion {sh}" in p_hint.stdout
+
+    p_bad = _run_cli(["completion", "tcsh"], env)
+    assert p_bad.returncode == 1
+
+
+def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.5 metadata."""
+    env = _cli_env(tmp_path)
+
+    # 1) version plain 1-line summary
+    p_ver = _run_cli(["version"], env)
+    assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
+    lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
+    assert len(lines) == 1
+    assert "2.5.0" in lines[0]
+    assert "32 tools" in lines[0]
+
+    # 2) version --json
+    p_ver_json = _run_cli(["version", "--json"], env)
+    assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
+    v = json.loads(p_ver_json.stdout)
+    assert v["edition"] == "2.5.0"
+    assert v["mcp_version"] == "2.5.0"
+    assert v["mcp_tools"] == 32
+    assert v["mcp_resources"] == 11
+    assert v["vcp_version"] == "vcp-1.0"
+    assert v["closes"] == 12
+    assert isinstance(v["package_version"], str) and v["package_version"]
+    assert isinstance(v["python"], str) and v["python"]
+    assert isinstance(v["platform"], str) and v["platform"]
+
+    # 3) doctor plain rich output preserved
+    p_doc = _run_cli(["doctor"], env)
+    assert p_doc.returncode == 0, p_doc.stderr + p_doc.stdout
+    assert "omni-one doctor" in p_doc.stdout
+    assert "pipeline smoke" in p_doc.stdout
+
+    # 4) doctor --json emits machine-readable JSON diagnostics
+    p_doc_json = _run_cli(["doctor", "--json"], env)
+    assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
+    d = json.loads(p_doc_json.stdout)
+    assert d["edition"] == "2.5.0"
+    assert isinstance(d["python"], str) and d["python"]
+    assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
+    assert d["pipeline_smoke"]["ok"] is True
+    assert d["pipeline_smoke"]["llm_bypassed"] is True
+    assert isinstance(d["checks"], list) and len(d["checks"]) >= 6

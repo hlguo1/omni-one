@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 30 MCP tools + 9 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 32 MCP tools + 11 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,12 +41,15 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["tools"] == 30
-    assert data["mcp"]["resources"] == 9
+    assert data["mcp"]["tools"] == 32
+    assert data["mcp"]["resources"] == 11
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
     assert "margin_sentinel_early_warning" in data["v2_4_capabilities"]
+    assert "v2_5_capabilities" in data
+    assert "marketplace_fee_schedule_auditor_and_dispute_tickets" in data["v2_5_capabilities"]
+    assert "multi_shop_multi_currency_portfolio_merkle_consolidation" in data["v2_5_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -700,3 +703,205 @@ def test_sdk_v24_sentinel_and_notify_local_and_http_parity(
         assert n_local["schema_version"] == "notify-1.0"
 
 
+def test_api_seller_fee_audit_demo_events_close_schedules_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/fee-audit supports demo, custom events, close fallback, custom schedules, formats & 400 errors."""
+    from omni_one.packs.fee_auditor import make_demo_fee_audit_events
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Demo stream -> OVERCHARGED with Etsy + Stripe dispute tickets
+    r_demo = api_client.post(
+        "/api/v1/seller/fee-audit",
+        json={"demo": True, "seed": 42, "shop": "Fee API Shop", "period_days": 7},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "fee-audit-1.0"
+    assert d["shop"] == "Fee API Shop"
+    assert d["status"] == "OVERCHARGED"
+    assert d["period_days"] == 7
+    assert d["total_overcharge_usd"] > 0
+    assert d["estimated_30d_recoverable_usd"] > 0
+    assert d["estimated_annual_recoverable_usd"] > d["estimated_30d_recoverable_usd"]
+    assert {"etsy", "stripe"} <= set(d["dispute_tickets"])
+
+    # 2) Explicit events + custom schedule override suppressing Etsy overcharges
+    events = make_demo_fee_audit_events(seed=42, shop="Custom Sched Shop")
+    r_sched = api_client.post(
+        "/api/v1/seller/fee-audit",
+        json={
+            "events": events,
+            "shop": "Custom Sched Shop",
+            "schedules": {"etsy": {"rate_pct": "24.50", "fixed_usd": "0.45"}},
+        },
+    )
+    assert r_sched.status_code == 200, r_sched.text
+    s_obj = r_sched.json()
+    assert "etsy" not in s_obj["dispute_tickets"]
+    assert "stripe" in s_obj["dispute_tickets"]
+
+    # 3) Sealed close dict fallback
+    close_data = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "Close Fee Shop"}).json()
+    r_close = api_client.post("/api/v1/seller/fee-audit", json={"close": close_data, "shop": "Close Fee Shop"})
+    assert r_close.status_code == 200, r_close.text
+    assert r_close.json()["orders_audited"] > 0
+
+    # 4) Safe folder inside /tmp works; disallowed folder returns 400
+    demo_dir = make_seller_demo_folder(tmp_path / "fee_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/fee-audit", json={"folder": str(demo_dir), "demo": False})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["orders_audited"] > 0
+    assert api_client.post("/api/v1/seller/fee-audit", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 5) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200 and "text/plain" in r_md.headers["content-type"]
+    assert "## Omni-One Marketplace Fee Audit" in r_md.text
+
+    r_term = api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200 and "text/plain" in r_term.headers["content-type"]
+    assert "OMNI-ONE MARKETPLACE FEE AUDITOR" in r_term.text
+
+    # 6) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"events": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "period_days": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "tolerance_usd": -1}).status_code == 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "tolerance_bps": -5}).status_code == 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "schedules": "nope"}).status_code == 400
+    assert api_client.post("/api/v1/seller/fee-audit", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_portfolio_demo_base_eliminations_verify_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/portfolio consolidates multi-currency shops, verifies Merkle root, supports eliminations & 400s."""
+    from omni_one.packs.portfolio_consolidator import make_demo_portfolio
+
+    # 1) Demo portfolio in EUR with verification enabled
+    r_eur = api_client.post(
+        "/api/v1/seller/portfolio",
+        json={
+            "demo": True,
+            "seed": 42,
+            "base_currency": "EUR",
+            "portfolio_name": "Euro Holding Co",
+            "verify": True,
+        },
+    )
+    assert r_eur.status_code == 200, r_eur.text
+    eur = r_eur.json()
+    assert eur["schema_version"] == "portfolio-1.0"
+    assert eur["portfolio_name"] == "Euro Holding Co"
+    assert eur["base_currency"] == "EUR"
+    assert eur["shop_count"] == 3
+    assert eur["identity_verified"] is True
+    assert len(eur["portfolio_merkle_root"]) == 64
+    assert eur["consolidated_ledger"]["balanced"] is True
+    assert eur["verification"]["verified"] is True
+
+    # 2) Explicit shops + symmetric intercompany elimination (zero profit impact) + include_ledger=False
+    shops = make_demo_portfolio(seed=42)
+    r_elim = api_client.post(
+        "/api/v1/seller/portfolio",
+        json={
+            "shops": shops,
+            "base_currency": "USD",
+            "intercompany_eliminations": [
+                {
+                    "from_shop": "Northstar Goods US",
+                    "to_shop": "Atelier Berlin EU",
+                    "amount": "500.00",
+                    "currency": "USD",
+                    "memo": "Inter-brand wholesale transfer",
+                }
+            ],
+            "include_ledger": False,
+            "verify": True,
+        },
+    )
+    assert r_elim.status_code == 200, r_elim.text
+    el = r_elim.json()
+    assert el["identity_verified"] is True
+    assert el["consolidated_ledger"] is None
+    assert el["intercompany_eliminations"]["count"] == 1
+    assert el["intercompany_eliminations"]["net_profit_impact_minor"] == 0
+    assert el["gross_kpis"]["minor_units"]["true_profit"] == el["consolidated_kpis"]["minor_units"]["true_profit"]
+    assert el["verification"]["verified"] is True
+
+    # 3) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/portfolio", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200 and "text/plain" in r_md.headers["content-type"]
+    assert "## Omni-One Multi-Shop Portfolio Consolidation" in r_md.text
+
+    r_term = api_client.post("/api/v1/seller/portfolio", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200 and "text/plain" in r_term.headers["content-type"]
+    assert "OMNI-ONE MULTI-SHOP PORTFOLIO CONSOLIDATION" in r_term.text
+
+    # 4) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/portfolio", json={"demo": True, "base_currency": "INVALID"}).status_code == 400
+    assert api_client.post("/api/v1/seller/portfolio", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/portfolio", json={"shops": "not-a-list"}).status_code == 400
+    assert api_client.post("/api/v1/seller/portfolio", json={"demo": True, "rates": {"EUR": -1}}).status_code == 400
+    assert api_client.post("/api/v1/seller/portfolio", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v25_fee_audit_and_portfolio_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient fee_audit and consolidate_portfolio achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Fee Audit parity (demo + period_days + custom schedule)
+    fa_local = local_sdk.fee_audit(demo=True, seed=42, shop="Parity Fee Shop", period_days=7)
+    fa_http = http_sdk.fee_audit(demo=True, seed=42, shop="Parity Fee Shop", period_days=7)
+    assert fa_local == fa_http
+    assert fa_local["status"] == "OVERCHARGED"
+    assert fa_local["total_overcharge_usd"] > 0
+
+    custom_sched = {"stripe": {"rate_pct": "5.50", "fixed_usd": "0.30"}}
+    fa_s_local = local_sdk.fee_audit(demo=True, seed=42, schedules=custom_sched)
+    fa_s_http = http_sdk.fee_audit(demo=True, seed=42, schedules=custom_sched)
+    assert fa_s_local == fa_s_http
+    assert "stripe" not in fa_s_local["dispute_tickets"]
+
+    # Portfolio Consolidation parity (USD, EUR, verify=True, eliminations)
+    elims = [
+        {
+            "from_shop": "Northstar Goods US",
+            "to_shop": "Atelier Berlin EU",
+            "amount": "250.00",
+            "currency": "USD",
+            "memo": "SDK parity elim",
+        }
+    ]
+    for base_ccy in ("USD", "EUR"):
+        pf_local = local_sdk.consolidate_portfolio(
+            demo=True,
+            seed=42,
+            base_currency=base_ccy,
+            intercompany_eliminations=elims,
+            portfolio_name="SDK Parity Portfolio",
+            verify=True,
+        )
+        pf_http = http_sdk.consolidate_portfolio(
+            demo=True,
+            seed=42,
+            base_currency=base_ccy,
+            intercompany_eliminations=elims,
+            portfolio_name="SDK Parity Portfolio",
+            verify=True,
+        )
+        assert pf_local == pf_http, f"portfolio parity mismatch on base_currency={base_ccy}"
+        assert pf_local["identity_verified"] is True
+        assert pf_local["verification"]["verified"] is True
+        assert len(pf_local["portfolio_merkle_root"]) == 64

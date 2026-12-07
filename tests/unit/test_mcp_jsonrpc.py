@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "2.4.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "2.5.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 30
-    assert len(TOOLS) == 30
+    assert len(tools) == 32
+    assert len(TOOLS) == 32
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -53,24 +53,28 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "fx_normalize",
         "margin_sentinel",
         "notify_payload",
+        "fee_audit",
+        "portfolio_consolidate",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 30
+    assert len(list_mcp_tools()) == 32
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 7
+    assert len(rl["result"]["resources"]) == 9
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
     assert "omni://shop/sentinel" in res_uris
+    assert "omni://shop/fee-audit" in res_uris
+    assert "omni://portfolio/consolidated" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
-    """tools/call executes seller_close, verify_close, simulate_profit, close_history, audit_packet, fx_normalize, margin_sentinel, and notify_payload."""
+    """tools/call executes v2.0–v2.5 tools including fee_audit and portfolio_consolidate."""
     # 1) seller_close
     c_resp = handle_message({
         "jsonrpc": "2.0",
@@ -197,7 +201,35 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert ntf_data["schema_version"] == "notify-1.0"
     assert len(ntf_data["blocks"]) >= 3
 
-    # 7) resources/read omni://shop/audit-manifest & omni://shop/sentinel via omni_one.mcp.protocol directly
+    # 7) v2.5 fee_audit & portfolio_consolidate via JSON-RPC
+    fa_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 23,
+        "method": "tools/call",
+        "params": {"name": "fee_audit", "arguments": {"demo": True, "seed": 42}},
+    })
+    assert fa_resp is not None and fa_resp["result"]["isError"] is False
+    fa_data = fa_resp["result"]["structuredContent"]
+    assert fa_data["schema_version"] == "fee-audit-1.0"
+    assert fa_data["status"] == "OVERCHARGED"
+    assert fa_data["total_overcharge_usd"] > 0
+    assert len(fa_data["dispute_tickets"]) >= 2
+
+    pf_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 24,
+        "method": "tools/call",
+        "params": {"name": "portfolio_consolidate", "arguments": {"demo": True, "base_currency": "EUR"}},
+    })
+    assert pf_resp is not None and pf_resp["result"]["isError"] is False
+    pf_data = pf_resp["result"]["structuredContent"]
+    assert pf_data["schema_version"] == "portfolio-1.0"
+    assert pf_data["base_currency"] == "EUR"
+    assert pf_data["identity_verified"] is True
+    assert len(pf_data["portfolio_merkle_root"]) == 64
+    assert pf_data["verification"]["verified"] is True
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v2.5 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -224,7 +256,30 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert sentinel_res_payload["vcp_chain"]["chain_intact"] is True
     assert len(sentinel_res_payload["alerts"]) > 0
 
-    # 8) Unknown method & unknown tool error codes
+    rfa = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 25,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/fee-audit"},
+    })
+    assert rfa is not None and "result" in rfa
+    fee_res_payload = json.loads(rfa["result"]["contents"][0]["text"])
+    assert fee_res_payload["schema_version"] == "fee-audit-1.0"
+    assert fee_res_payload["total_overcharge_usd"] > 0
+
+    rpf = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 26,
+        "method": "resources/read",
+        "params": {"uri": "omni://portfolio/consolidated"},
+    })
+    assert rpf is not None and "result" in rpf
+    port_res_payload = json.loads(rpf["result"]["contents"][0]["text"])
+    assert port_res_payload["schema_version"] == "portfolio-1.0"
+    assert port_res_payload["identity_verified"] is True
+    assert port_res_payload["verification"]["verified"] is True
+
+    # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
     unk_t = handle_message({"jsonrpc": "2.0", "id": 15, "method": "tools/call", "params": {"name": "does_not_exist"}})
@@ -256,6 +311,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "2.4.0"
-    assert len(lines[1]["result"]["tools"]) == 30
+    assert lines[0]["result"]["serverInfo"]["version"] == "2.5.0"
+    assert len(lines[1]["result"]["tools"]) == 32
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

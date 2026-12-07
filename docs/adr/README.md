@@ -14,6 +14,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 | [ADR-0004](./0004-lock-free-atomic-snapshots.md) | **Lock-Free Atomic Snapshots & DuckDB Contention Isolation** | Accepted | `src/omni_one/infra/store.py`, `src/omni_one/packs/watcher.py`, `src/omni_one/packs/action_checklist.py`, `src/omni_one/packs/close_memory.py` |
 | [ADR-0005](./0005-self-verifying-audit-packets.md) | **Self-Verifying Audit Packets & Zero-Dependency Standalone `verify.py`** | Accepted | `src/omni_one/packs/audit_packet.py`, `src/omni_one/core/proof.py`, `src/omni_one/packs/accounting_ledger.py`, `src/omni_one/packs/proof_card.py` |
 | [ADR-0006](./0006-robust-mad-iqr-margin-sentinel.md) | **Robust MAD / IQR / OLS Margin Sentinel Over VCP Hash-Chained Closes** | Accepted | `src/omni_one/packs/margin_sentinel.py`, `src/omni_one/packs/close_memory.py`, `src/omni_one/core/proof.py` |
+| [ADR-0007](./0007-portfolio-merkle-consolidation.md) | **Hierarchical RFC-6962 Portfolio Merkle Consolidation, Minor-Unit FX Aggregation & Intercompany Elimination** | Accepted | `src/omni_one/packs/portfolio_consolidator.py`, `src/omni_one/packs/fx_normalize.py`, `src/omni_one/core/proof.py`, `src/omni_one/packs/accounting_ledger.py` |
 
 ## Guiding Principles
 
@@ -23,6 +24,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 4. **Zero-drama local concurrency.** Background watchers, HTTP API servers, MCP stdio servers, and ad-hoc CLI commands must coexist safely on a laptop filesystem without DuckDB write locks or torn JSON reads (ADR-0004).
 5. **No vendor lock-in at audit time.** Reproducible Audit Packet `.zip` archives embed a stdlib-only `verify.py` so CPAs, underwriters, and auditors can independently verify manifests, Merkle roots, selective disclosures, and double-entry ledger balance without installing Omni-One (ADR-0005).
 6. **Outlier-resistant longitudinal anomaly detection.** Margin erosion and cost shocks across small-shop close histories are detected via deterministic, high-breakdown robust statistics (Median/MAD Modified Z-Score, Tukey IQR fences, and OLS drift slope) anchored to the VCP hash chain — never fragile Gaussian mean/stddev or stochastic LLM guessing (ADR-0006).
+7. **Verifiable multi-entity consolidation without rounding drift.** Multi-shop holding-company roll-ups compose child VCP digests into a canonical RFC-6962 `portfolio_merkle_root` with `O(log K)` subsidiary inclusion proofs, exact integer minor-unit FX aggregation (`true_profit == gmv - fees - shipping - cogs`), and profit-neutral symmetric intercompany revenue/COGS elimination (ADR-0007).
 
 ## Adding a New ADR
 

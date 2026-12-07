@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.4)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.5)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.4.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.5.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.4 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.5 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v2.4 Sidecar Examples
+## v2.0–v2.5 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -137,6 +137,37 @@ const notify = await client.notifyPayload({
 console.log(notify.channel, notify.text, notify.blocks);
 ```
 
+### Marketplace Fee Auditor & Multi-Shop Portfolio Consolidation (`auditFees`, `consolidatePortfolio`)
+
+```ts
+// Audit marketplace fees against published/custom schedules & generate cited dispute tickets
+const feeAudit = await client.auditFees({
+  demo: true,
+  shop: "our shop",
+  tolerance_usd: 0.05,
+  tolerance_bps: 25,
+});
+console.log(
+  feeAudit.status,
+  feeAudit.total_overcharge_usd,
+  feeAudit.estimated_30d_recoverable_usd,
+  feeAudit.overcharges[0]?.citation,
+);
+console.log(feeAudit.dispute_tickets.etsy); // copy-paste ticket with verbatim [file:line] citations
+
+// Consolidate multi-shop closes into a base-currency P&L with RFC-6962 Merkle root
+const portfolio = await client.consolidatePortfolio({
+  demo: true,
+  base_currency: "USD",
+  include_ledger: true,
+});
+console.log(
+  portfolio.portfolio_merkle_root,
+  portfolio.identity_verified,
+  portfolio.consolidated_kpis.true_profit,
+);
+```
+
 ## API Surface
 
 ### Core Seller OS
@@ -153,7 +184,7 @@ console.log(notify.channel, notify.text, notify.blocks);
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v2.4 Sidecars
+### v2.0–v2.5 Sidecars
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -169,14 +200,22 @@ console.log(notify.channel, notify.text, notify.blocks);
 | `fxNormalize(payload)` | `POST /api/v1/seller/fx` | `FxNormalizeResult` |
 | `marginSentinel(payload)` | `POST /api/v1/seller/sentinel` | `MarginSentinelResult` |
 | `notifyPayload(payload)` | `POST /api/v1/seller/notify` | `NotifyPayloadResult` |
+| `auditFees(payload)` | `POST /api/v1/seller/fee-audit` | `FeeAuditResult` |
+| `consolidatePortfolio(payload)` | `POST /api/v1/seller/portfolio` | `PortfolioConsolidationResult` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult` (plus typed request option interfaces for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult` (plus typed request option interfaces for every method).
 
 Close & sidecar types subpath:
 
 ```ts
 import { closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
-import type { CloseBundle, MarginSentinelResult, NotifyPayloadResult } from "@omni-one/sdk-ts/close";
+import type {
+  CloseBundle,
+  FeeAuditRequest,
+  FeeAuditResult,
+  PortfolioConsolidationRequest,
+  PortfolioConsolidationResult,
+} from "@omni-one/sdk-ts/close";
 ```
 
 ## Reliability
@@ -198,7 +237,7 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, v2.4 endpoints,
+# spins local expectations only; asserts method shapes, v2.5 endpoints,
 # sidecar mock-HTTP roundtrips, citation preservation, and retry logic
 ```
 

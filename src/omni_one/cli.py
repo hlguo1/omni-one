@@ -10,6 +10,10 @@ omni-one CLI — local-first, $0.
   omni-one fx --demo --base EUR    multi-currency FX normalization, cross-border exposure & sensitivity
   omni-one sentinel --demo         longitudinal MAD/IQR/OLS Margin Sentinel early-warning drift & VCP audit
   omni-one notify --demo           deterministic Slack/Discord/Teams/Email close notification payloads
+  omni-one fee-audit --demo        8-platform exact Decimal fee overcharge audit & dispute ticket generator
+  omni-one portfolio --demo        multi-shop multi-currency consolidation with RFC-6962 Merkle root & ledger
+  omni-one completion bash         dynamic shell completion script generator (bash|zsh|fish)
+  omni-one version --json          version, MCP capability & VCP metadata
   omni-one digest --demo           generate standalone zero-CDN Morning Brief HTML
   omni-one watch --folder <dir>    watch shop folder and auto-close on debounced changes
   omni-one checklist [action]      persistent per-shop Action Done-List (list|sync|done|undo|clear)
@@ -17,7 +21,7 @@ omni-one CLI — local-first, $0.
   omni-one mcp [serve|install|uninstall|inspect]   MCP JSON-RPC 2.0 server & desktop IDE setup
   omni-one simulate --demo         counterfactual What-If profit simulator + reorder optimizer
   omni-one history                 longitudinal close journal, streaks & supplier cost catalog
-  omni-one doctor                  environment + deps check
+  omni-one doctor [--json]         environment + deps check
   omni-one demo                    Seller OS demo briefing (golden KPIs)
   omni-one briefing --demo         same, --folder /path --json out.json
   omni-one scenarios --demo        run 12 scenarios -> Workshop queue
@@ -138,28 +142,37 @@ def _render_checklist_table(summary: dict[str, Any]) -> None:
 
 
 @app.command()
-def doctor():
+def doctor(
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON diagnostics"),
+):
     """Check python, deps, OCR, folders."""
     import shutil
 
-    console.print("[bold]omni-one doctor[/bold] ($0 local-first)")
-    rows = [
-        ("python", sys.version.split()[0]),
-        ("tesseract", shutil.which("tesseract") or "MISSING (brew install tesseract / apt-get install tesseract-ocr)"),
-        ("DUCKDB_PATH", os.getenv("DUCKDB_PATH", "./data/omni.duckdb")),
-        ("AUDIT_PATH", os.getenv("AUDIT_PATH", "./data/audit.jsonl")),
+    py_ver = sys.version.split()[0]
+    tesseract_path = shutil.which("tesseract")
+    duckdb_path = os.getenv("DUCKDB_PATH", "./data/omni.duckdb")
+    audit_path = os.getenv("AUDIT_PATH", "./data/audit.jsonl")
+
+    rows: list[tuple[str, str]] = [
+        ("python", py_ver),
+        ("tesseract", tesseract_path or "MISSING (brew install tesseract / apt-get install tesseract-ocr)"),
+        ("DUCKDB_PATH", duckdb_path),
+        ("AUDIT_PATH", audit_path),
     ]
+    deps: dict[str, str] = {}
     for mod in ["fastapi", "pandas", "duckdb", "PIL", "matplotlib", "sklearn"]:
         try:
             __import__(mod if mod != "PIL" else "PIL.Image")
             rows.append((f"dep:{mod}", "ok"))
+            deps[mod] = "ok"
         except Exception as e:
             rows.append((f"dep:{mod}", f"MISSING: {e}"))
-    t = Table("check", "status")
-    for k, v in rows:
-        t.add_row(k, str(v)[:90])
-    console.print(t)
-    # quick pipeline smoke
+            deps[mod] = f"MISSING: {e}"
+
+    smoke_ok = False
+    smoke_records = 0
+    smoke_bypassed: bool | None = None
+    smoke_error: str | None = None
     try:
         from omni_one.core.cache import SemanticCache
         from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline
@@ -169,9 +182,102 @@ def doctor():
         res, _ = pipe.process_batch(
             [{"timestamp": "2024-01-01", "source": "doctor", "entity_id": "d1", "value": "hello", "metadata": {}}]
         )
-        console.print(f"[green]pipeline smoke OK: {len(res)} record(s), bypass={res[0].llm_bypassed}[/green]")
+        smoke_ok = True
+        smoke_records = len(res)
+        smoke_bypassed = bool(res[0].llm_bypassed)
     except Exception as e:
-        console.print(f"[yellow]pipeline smoke skipped: {e}[/yellow]")
+        smoke_error = str(e)
+
+    if json_out:
+        diag = {
+            "ok": all(v == "ok" for v in deps.values()) and smoke_ok,
+            "edition": "2.5.0",
+            "python": py_ver,
+            "tesseract": tesseract_path or "MISSING",
+            "tesseract_available": bool(tesseract_path),
+            "duckdb_path": duckdb_path,
+            "audit_path": audit_path,
+            "dependencies": deps,
+            "pipeline_smoke": {
+                "ok": smoke_ok,
+                "records": smoke_records,
+                "llm_bypassed": smoke_bypassed,
+                "error": smoke_error,
+            },
+            "checks": [{"check": k, "status": v} for k, v in rows],
+        }
+        typer.echo(json.dumps(diag, indent=2, sort_keys=True))
+        return
+
+    console.print("[bold]omni-one doctor[/bold] ($0 local-first)")
+    t = Table("check", "status")
+    for k, v in rows:
+        t.add_row(k, str(v)[:90])
+    console.print(t)
+    # quick pipeline smoke
+    if smoke_ok:
+        console.print(f"[green]pipeline smoke OK: {smoke_records} record(s), bypass={smoke_bypassed}[/green]")
+    else:
+        console.print(f"[yellow]pipeline smoke skipped: {smoke_error}[/yellow]")
+
+
+@app.command(name="version")
+def version_command(
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable version metadata JSON"),
+) -> None:
+    """VERSION: print Omni-One edition, package, MCP, VCP, and runtime metadata."""
+    import platform as _platform
+
+    import omni_one
+    from omni_one.core.proof import VCP_VERSION
+    from omni_one.mcp_server import MCP_RESOURCE_TEMPLATES, MCP_RESOURCES, SERVER_INFO, TOOLS
+
+    info: dict[str, Any] = {
+        "package_version": str(getattr(omni_one, "__version__", "1.0.0")),
+        "edition": "2.5.0",
+        "mcp_version": str(SERVER_INFO["version"]),
+        "mcp_tools": len(TOOLS),
+        "mcp_resources": len(MCP_RESOURCES) + len(MCP_RESOURCE_TEMPLATES),
+        "vcp_version": VCP_VERSION,
+        "python": _platform.python_version(),
+        "platform": _platform.platform(),
+        "closes": 12,
+    }
+    if json_out:
+        typer.echo(json.dumps(info, indent=2, sort_keys=True))
+        return
+    typer.echo(
+        f"omni-one v{info['edition']} (pkg {info['package_version']}) | "
+        f"MCP {info['mcp_version']} ({info['mcp_tools']} tools, {info['mcp_resources']} resources) | "
+        f"{info['vcp_version']} | {info['closes']} closes | Python {info['python']}"
+    )
+
+
+@app.command(name="completion")
+def completion_command(
+    shell: str = typer.Argument("bash", help="Shell: bash|zsh|fish"),
+    install_hint_flag: bool = typer.Option(
+        False, "--install-hint", help="Print 1-line copy-paste shell install snippet"
+    ),
+) -> None:
+    """COMPLETION: generate dynamic shell completion scripts for bash, zsh, or fish."""
+    from omni_one.packs.shell_completion import (
+        collect_cli_commands,
+        generate_completion_script,
+        install_hint,
+    )
+
+    try:
+        if install_hint_flag:
+            typer.echo(install_hint(shell))
+            return
+        commands = collect_cli_commands(app)
+        script = generate_completion_script(shell, commands=commands)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(script, nl=False)
 
 
 @app.command()
@@ -1246,6 +1352,138 @@ def notify_command(
     typer.echo(rendered, nl=False)
 
 
+@app.command(name="fee-audit")
+def fee_audit_command(
+    folder: str | None = typer.Option(None, "--folder", help="Seller data folder with order/payout CSVs"),
+    demo: bool = typer.Option(False, "--demo", help="Audit deterministic multi-channel demo fee stream"),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    period_days: int = typer.Option(
+        1, "--period-days", help="Period length in days for 30-day and annual recovery projections"
+    ),
+    tolerance_usd: float = typer.Option(
+        0.05, "--tolerance-usd", help="Minimum USD overcharge tolerance per order"
+    ),
+    tolerance_bps: int = typer.Option(
+        25, "--tolerance-bps", help="Minimum excess basis-points tolerance"
+    ),
+    tickets: bool = typer.Option(False, "--tickets", help="Print copy-paste platform dispute tickets"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """FEE-AUDIT: 8-platform exact Decimal marketplace fee overcharge audit & dispute ticket generator ($0)."""
+    from omni_one.packs.fee_auditor import (
+        audit_marketplace_fees,
+        make_demo_fee_audit_events,
+        render_fee_audit_markdown,
+        render_fee_audit_terminal,
+    )
+
+    if period_days < 1:
+        console.print("[red]--period-days must be >= 1[/red]")
+        raise typer.Exit(code=1)
+    if tolerance_usd < 0:
+        console.print("[red]--tolerance-usd must be >= 0[/red]")
+        raise typer.Exit(code=1)
+    if tolerance_bps < 0:
+        console.print("[red]--tolerance-bps must be >= 0[/red]")
+        raise typer.Exit(code=1)
+
+    if folder and not demo:
+        ingest, _, _ = _seller_mods()
+        p = _resolve_folder(folder, False, seed)
+        events, _ = ingest(p)
+    else:
+        events = make_demo_fee_audit_events(seed=seed, shop=shop)
+
+    report = audit_marketplace_fees(
+        events,
+        tolerance_usd=tolerance_usd,
+        tolerance_bps=tolerance_bps,
+        period_days=period_days,
+        shop=shop,
+    )
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif tickets:
+        dispute_tickets = report.get("dispute_tickets") or {}
+        if not dispute_tickets:
+            typer.echo("No dispute tickets generated (no fee overcharges above tolerance).")
+            return
+        blocks = [
+            f"=== {ch.upper()} DISPUTE TICKET ===\n{dispute_tickets[ch]}"
+            for ch in sorted(dispute_tickets.keys())
+        ]
+        typer.echo("\n\n".join(blocks))
+    elif markdown:
+        typer.echo(render_fee_audit_markdown(report), nl=False)
+    else:
+        typer.echo(render_fee_audit_terminal(report), nl=False)
+
+
+@app.command(name="portfolio")
+def portfolio_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Consolidate deterministic 3-shop cross-border demo portfolio (USD/EUR/GBP)",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    base: str = typer.Option("USD", "--base", help="Target reporting base currency (e.g. USD, EUR, GBP, JPY)"),
+    name: str = typer.Option("Consolidated Portfolio", "--name", help="Portfolio display name"),
+    no_ledger: bool = typer.Option(False, "--no-ledger", help="Omit consolidated double-entry ledger"),
+    verify: bool = typer.Option(
+        False,
+        "--verify",
+        help="Verify RFC-6962 portfolio Merkle root, P&L identity & ledger (exits 1 if tampered)",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """PORTFOLIO: multi-shop multi-currency consolidation with RFC-6962 portfolio Merkle root & ledger ($0)."""
+    from omni_one.packs.portfolio_consolidator import (
+        consolidate_portfolio,
+        make_demo_portfolio,
+        render_portfolio_markdown,
+        render_portfolio_terminal,
+        verify_portfolio_rollup,
+    )
+
+    shops = make_demo_portfolio(seed=seed) if demo else []
+    try:
+        report = consolidate_portfolio(
+            shops,
+            base_currency=base,
+            include_ledger=not no_ledger,
+            portfolio_name=name,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    verification: dict[str, Any] | None = None
+    if verify:
+        verification = verify_portfolio_rollup(report)
+
+    if json_out:
+        out_payload: dict[str, Any] = dict(report)
+        if verification is not None:
+            out_payload["verification"] = verification
+        typer.echo(json.dumps(out_payload, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_portfolio_markdown(report), nl=False)
+        if verification is not None:
+            typer.echo(f"\n> **Verification**: `{verification['summary']}`\n", nl=False)
+    else:
+        typer.echo(render_portfolio_terminal(report), nl=False)
+        if verification is not None:
+            typer.echo(f"VERIFICATION: {verification['summary']}")
+
+    if verification is not None and not verification.get("verified"):
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def watch(
     folder: str = typer.Option(..., "--folder", help="Local shop folder to watch"),
@@ -1518,7 +1756,7 @@ def mcp_inspect() -> None:
             "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
-            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.4.0"}},
+            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.5.0"}},
         }
     )
     init_res = (init or {}).get("result") or {}
@@ -1527,7 +1765,7 @@ def mcp_inspect() -> None:
             "initialize",
             init_res.get("protocolVersion") == MCP_PROTOCOL_VERSION
             and (init_res.get("serverInfo") or {}).get("name") == "omni-one"
-            and (init_res.get("serverInfo") or {}).get("version") == "2.4.0",
+            and (init_res.get("serverInfo") or {}).get("version") == "2.5.0",
             f"protocol={init_res.get('protocolVersion')} server={(init_res.get('serverInfo') or {}).get('version')}",
         )
     )
@@ -1537,11 +1775,11 @@ def mcp_inspect() -> None:
 
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tools = ((tl or {}).get("result") or {}).get("tools") or []
-    checks.append(("tools/list", len(tools) == len(TOOLS) == 30, f"{len(tools)} tools"))
+    checks.append(("tools/list", len(tools) == len(TOOLS) == 32, f"{len(tools)} tools"))
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     resources = ((rl or {}).get("result") or {}).get("resources") or []
-    checks.append(("resources/list", len(resources) == 7, f"{len(resources)} concrete resources"))
+    checks.append(("resources/list", len(resources) == 9, f"{len(resources)} concrete resources"))
 
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     templates = ((rt or {}).get("result") or {}).get("resourceTemplates") or []
