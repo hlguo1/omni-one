@@ -6,6 +6,8 @@ omni-one CLI — local-first, $0.
   omni-one prove --demo            issue or verify a zero-PII selective-disclosure proof certificate
   omni-one ledger --demo           balanced double-entry general ledger & CPA exports (QBO/Xero/Beancount)
   omni-one diff --demo             cryptographic close diff & exact profit variance bridge
+  omni-one audit-packet --demo     self-verifying CPA & SBA-lender audit packet (.zip / folder + verify.py)
+  omni-one fx --demo --base EUR    multi-currency FX normalization, cross-border exposure & sensitivity
   omni-one digest --demo           generate standalone zero-CDN Morning Brief HTML
   omni-one watch --folder <dir>    watch shop folder and auto-close on debounced changes
   omni-one checklist [action]      persistent per-shop Action Done-List (list|sync|done|undo|clear)
@@ -908,6 +910,174 @@ def diff(
     typer.echo(rendered, nl=False)
 
 
+@app.command(name="audit-packet")
+def audit_packet(
+    folder: str | None = typer.Option(None, help="Seller data folder"),
+    demo: bool = typer.Option(False, "--demo", help="Run on the golden demo shop"),
+    seed: int = typer.Option(42, help="Demo seed"),
+    shop: str = typer.Option("our shop", help="Shop name"),
+    out: str | None = typer.Option(None, "--out", help="Output directory for extracted packet"),
+    zip_out: str | None = typer.Option(None, "--zip", help="Output path for deterministic .zip packet"),
+    claim: str = typer.Option("kpi:true_profit", "--claim", help="Selective-disclosure claim_id"),
+    income_tax_rate: float = typer.Option(25.0, "--tax-rate", help="Estimated income tax reserve %"),
+    verify: str | None = typer.Option(None, "--verify", help="Verify an existing audit packet folder or .zip"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """AUDIT PACKET: build or offline-verify a self-verifying CPA & SBA-lender audit packet."""
+    from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+    from omni_one.packs.audit_packet import (
+        build_audit_packet,
+        render_audit_packet_terminal,
+        verify_audit_packet,
+    )
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    if verify:
+        res = verify_audit_packet(Path(verify).expanduser())
+        if json_out:
+            typer.echo(json.dumps(res, indent=2, sort_keys=True, default=str))
+        else:
+            typer.echo(render_audit_packet_terminal(res), nl=False)
+        if not res.get("verified"):
+            raise typer.Exit(code=1)
+        return
+
+    if folder and not demo:
+        ingest, build, _ = _seller_mods()
+        p = _resolve_folder(folder, False, seed)
+        events, _ = ingest(p)
+        c = build_daily_close(
+            events,
+            build(events),
+            run_all_scenarios(events),
+            shop=shop,
+            source_folder=p,
+        )
+        prev = str(((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+        fp = build_close_proof(c, events=events, source_folder=p, chain_prev=prev)
+    else:
+        c, fp = _build_demo_close_bundle_mem(seed=seed, shop=shop)
+
+    tax_res = compute_tax_cash_reserve(c, income_tax_rate_pct=income_tax_rate)
+    out_path = Path(out).expanduser() if out else None
+    zip_path = Path(zip_out).expanduser() if zip_out else None
+    res = build_audit_packet(
+        c,
+        fp,
+        tax_reserve=tax_res,
+        disclosure_claim_id=claim,
+        shop=shop,
+        out_dir=out_path,
+        write_zip=bool(zip_path),
+        zip_path=zip_path,
+    )
+    if json_out:
+        typer.echo(json.dumps(res, indent=2, sort_keys=True, default=str))
+    else:
+        typer.echo(render_audit_packet_terminal(res), nl=False)
+
+
+@app.command(name="fx")
+def fx_command(
+    folder: str | None = typer.Option(None, help="Seller data folder"),
+    demo: bool = typer.Option(False, "--demo", help="Run on the golden demo shop"),
+    seed: int = typer.Option(42, help="Demo seed"),
+    shop: str = typer.Option("our shop", help="Shop name"),
+    base: str = typer.Option("USD", "--base", help="Target reporting currency (e.g. USD, EUR, GBP, JPY)"),
+    source: str = typer.Option("USD", "--from", help="Source currency for uniform close conversion"),
+    components: str | None = typer.Option(
+        None,
+        "--components",
+        help="Per-component currencies, e.g. gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY",
+    ),
+    rates_file: str | None = typer.Option(None, "--rates-file", help="Offline JSON or CSV FX rates file"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """FX: multi-currency P&L normalization, cross-border exposure & sensitivity matrix ($0, exact Decimal)."""
+    from omni_one.packs.fx_normalize import (
+        load_fx_rates_file,
+        normalize_close_currency,
+        render_fx_markdown,
+        render_fx_terminal,
+    )
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+
+    component_currencies: dict[str, str] | None = None
+    if components is not None and components.strip():
+        parsed_components: dict[str, str] = {}
+        for raw_pair in components.split(","):
+            pair = raw_pair.strip()
+            if not pair:
+                continue
+            if "=" not in pair:
+                console.print(
+                    f"[red]Invalid --components entry {pair!r}. Expected key=CCY (e.g. gmv=EUR,cogs=CNY).[/red]"
+                )
+                raise typer.Exit(code=1)
+            k, v = pair.split("=", 1)
+            k_clean = k.strip().lower()
+            v_clean = v.strip().upper()
+            if not k_clean or not v_clean:
+                console.print(
+                    f"[red]Invalid --components entry {pair!r}. Expected key=CCY (e.g. gmv=EUR,cogs=CNY).[/red]"
+                )
+                raise typer.Exit(code=1)
+            parsed_components[k_clean] = v_clean
+        component_currencies = parsed_components or None
+
+    rates_override: dict[str, str] | None = None
+    rates_source = "default_static_table"
+    if rates_file:
+        rf_path = Path(rates_file).expanduser()
+        if not rf_path.exists() or not rf_path.is_file():
+            console.print(f"[red]FX rates file not found: {rf_path}[/red]")
+            raise typer.Exit(code=1)
+        try:
+            rates_override = load_fx_rates_file(rf_path)
+        except (OSError, ValueError) as exc:
+            console.print(f"[red]Invalid FX rates file {rf_path}: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+        rates_source = f"file:{rf_path.name}"
+
+    if folder and not demo:
+        ingest, build, _ = _seller_mods()
+        p = _resolve_folder(folder, False, seed)
+        events, _ = ingest(p)
+        c = build_daily_close(
+            events,
+            build(events),
+            run_all_scenarios(events),
+            shop=shop,
+            source_folder=p,
+        )
+    else:
+        c, _ = _build_demo_close_bundle_mem(seed=seed, shop=shop)
+
+    try:
+        report = normalize_close_currency(
+            c,
+            base_currency=base,
+            source_currency=source,
+            component_currencies=component_currencies,
+            rates=rates_override,
+            rates_source=rates_source,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_fx_markdown(report), nl=False)
+    else:
+        typer.echo(render_fx_terminal(report), nl=False)
+
+
 @app.command()
 def watch(
     folder: str = typer.Option(..., "--folder", help="Local shop folder to watch"),
@@ -1180,7 +1350,7 @@ def mcp_inspect() -> None:
             "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
-            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.2.0"}},
+            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "2.3.0"}},
         }
     )
     init_res = (init or {}).get("result") or {}
@@ -1198,11 +1368,11 @@ def mcp_inspect() -> None:
 
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tools = ((tl or {}).get("result") or {}).get("tools") or []
-    checks.append(("tools/list", len(tools) == len(TOOLS) == 26, f"{len(tools)} tools"))
+    checks.append(("tools/list", len(tools) == len(TOOLS) == 28, f"{len(tools)} tools"))
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     resources = ((rl or {}).get("result") or {}).get("resources") or []
-    checks.append(("resources/list", len(resources) == 5, f"{len(resources)} concrete resources"))
+    checks.append(("resources/list", len(resources) == 6, f"{len(resources)} concrete resources"))
 
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     templates = ((rt or {}).get("result") or {}).get("resourceTemplates") or []

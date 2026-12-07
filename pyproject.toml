@@ -53,10 +53,10 @@ mcp = ["mcp>=1.0.0"]
 omni-one = "omni_one.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/garyguo123456789/omni-one"
-Documentation = "https://github.com/garyguo123456789/omni-one#readme"
-Issues = "https://github.com/garyguo123456789/omni-one/issues"
-Changelog = "https://github.com/garyguo123456789/omni-one/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/hlguo1/omni-one"
+Documentation = "https://github.com/hlguo1/omni-one#readme"
+Issues = "https://github.com/hlguo1/omni-one/issues"
+Changelog = "https://github.com/hlguo1/omni-one/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

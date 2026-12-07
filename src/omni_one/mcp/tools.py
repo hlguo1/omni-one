@@ -1,0 +1,1339 @@
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.3 (28 tools)."""
+from __future__ import annotations
+
+import base64
+import contextlib
+import hashlib
+import json
+import tempfile
+from collections.abc import Callable
+from datetime import date as _date
+from pathlib import Path
+from typing import Any
+
+from omni_one.mcp.common import (
+    _build_demo_close_and_proof,
+    _load_close_from_path,
+    _load_or_build_close_and_proof,
+    _resolve_safe_out_dir,
+    _resolve_safe_out_path,
+    _resolve_safe_verify_target,
+    _strip_binary_blobs,
+    _trim,
+)
+from omni_one.packs.fx_normalize import SUPPORTED_CURRENCIES
+
+_SUPPORTED_CURRENCY_CODES: list[str] = sorted(SUPPORTED_CURRENCIES)
+
+
+def tool_seller_briefing(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    folder = args.get("folder")
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+
+    if args.get("demo", True) and not folder:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+            events, report = ingest_seller_folder(d)
+            b = build_seller_briefing(events)
+            b["ingest_report"].update(report)
+            b["ingest_report"]["demo"] = True
+            return _trim(b)
+    from omni_one.infra.security import resolve_seller_folder
+
+    p = resolve_seller_folder(str(folder))
+    events, report = ingest_seller_folder(p)
+    b = build_seller_briefing(events)
+    b["ingest_report"].update(report)
+    return _trim(b)
+
+
+def tool_seller_scenarios(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    folder = args.get("folder")
+    from omni_one.packs.seller_os import ingest_seller_folder, make_seller_demo_folder
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+
+    if folder:
+        from omni_one.infra.security import resolve_seller_folder
+
+        events, _ = ingest_seller_folder(resolve_seller_folder(str(folder)))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+            events, _ = ingest_seller_folder(d)
+    scen = run_all_scenarios(events)
+    scen["decisions"] = scen["decisions"][:20]
+    return scen
+
+
+def tool_seller_operations(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.engine.governance import AuditLog, ingest_workshop
+    from omni_one.engine.ontology import ObjectTypeDef, Ontology, PropertyDef
+    from omni_one.engine.workshop import WorkshopApp
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+        events, _ = ingest_seller_folder(d)
+        b = build_seller_briefing(events)
+        onto = Ontology("mcp")
+        onto.define_object_type(
+            ObjectTypeDef(
+                api_name="Product",
+                display_name="Product",
+                primary_key="sku",
+                title_property="name",
+                properties=[PropertyDef(name="sku", type="string", required=True)],
+            )
+        )
+        wapp = WorkshopApp(onto, "mcp")
+        with contextlib.suppress(Exception):
+            from omni_one.packs.seller_scenarios import run_all_scenarios, scenarios_to_workshop
+
+            scen = run_all_scenarios(events)
+            scenarios_to_workshop(scen, wapp)
+        audit = AuditLog("mcp")
+        ingest_workshop(audit, wapp)
+        return {
+            "kpis": b["kpis"],
+            "workshop": wapp.stats(),
+            "governance": audit.stats(),
+            "verified": audit.verify(),
+            "free": True,
+        }
+
+
+def tool_seller_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    shop = str(args.get("shop", "our shop"))
+    locale = str(args.get("locale", "en"))
+    folder = args.get("folder")
+    cash_budget = args.get("cash_budget_usd")
+    remember = bool(args.get("remember", False))
+    include_full_proof = bool(args.get("include_full_proof", False))
+
+    from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+
+    if folder:
+        from omni_one.infra.security import resolve_seller_folder
+
+        p = resolve_seller_folder(str(folder))
+        events, _ = ingest_seller_folder(p)
+        b = build_seller_briefing(events)
+        scen = run_all_scenarios(events)
+        c = build_daily_close(
+            events,
+            b,
+            scen,
+            shop=shop,
+            locale=locale,
+            source_folder=p,
+            cash_budget_usd=float(cash_budget) if cash_budget is not None else None,
+            remember=remember,
+        )
+        if include_full_proof:
+            prev = str(((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+            c["full_proof"] = build_close_proof(c, events=events, source_folder=p, chain_prev=prev)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+            events, _ = ingest_seller_folder(d)
+            b = build_seller_briefing(events)
+            scen = run_all_scenarios(events)
+            c = build_daily_close(
+                events,
+                b,
+                scen,
+                shop=shop,
+                locale=locale,
+                source_folder=d,
+                cash_budget_usd=float(cash_budget) if cash_budget is not None else None,
+                remember=remember,
+            )
+            if include_full_proof:
+                prev = str(((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+                c["full_proof"] = build_close_proof(c, events=events, source_folder=d, chain_prev=prev)
+    # Preserve po_draft and full accounting payload so close_digest parity holds in verify_close!
+    return _strip_binary_blobs(c)
+
+
+def tool_verify_close(args: dict[str, Any]) -> dict[str, Any]:
+    """Cryptographically verify a VCP close+proof pair or close bundle directory."""
+    from omni_one.core.proof import verify_close_bundle, verify_close_proof
+
+    close_dir = args.get("close_dir")
+    source_folder = args.get("folder")
+    recompute = bool(args.get("recompute", False))
+    expected_prev = args.get("expected_prev_chain")
+    if close_dir:
+        from omni_one.infra.security import resolve_seller_folder
+
+        cdir = resolve_seller_folder(str(close_dir))
+        sdir = resolve_seller_folder(str(source_folder)) if source_folder else None
+        return _trim(
+            verify_close_bundle(
+                cdir,
+                source_folder=sdir,
+                expected_prev_chain=expected_prev,
+                recompute=recompute,
+            )
+        )
+    close_obj = args.get("close")
+    proof_obj = args.get("proof")
+    if isinstance(close_obj, dict) and isinstance(proof_obj, dict):
+        return _trim(verify_close_proof(close_obj, proof_obj, expected_prev_chain=expected_prev))
+    # Default demo self-check so callers with `{}` see live VCP verification
+    from omni_one.core.proof import build_close_proof
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+
+    with tempfile.TemporaryDirectory() as tmp:
+        d = make_seller_demo_folder(Path(tmp) / "d", seed=int(args.get("seed", 42)))
+        events, _ = ingest_seller_folder(d)
+        c = build_daily_close(
+            events, build_seller_briefing(events), run_all_scenarios(events), source_folder=d
+        )
+        fp = build_close_proof(c, events=events, source_folder=d)
+        return _trim(verify_close_proof(c, fp, source_folder=d, recompute=True))
+
+
+def tool_simulate_profit(args: dict[str, Any]) -> dict[str, Any]:
+    """Run deterministic counterfactual What-If profit & working-capital simulation."""
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+    from omni_one.packs.unit_economics import simulate_what_if
+
+    folder = args.get("folder")
+    seed = int(args.get("seed", 42))
+    shop = str(args.get("shop", "our shop"))
+    if folder:
+        from omni_one.infra.security import resolve_seller_folder
+
+        events, _ = ingest_seller_folder(resolve_seller_folder(str(folder)))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+            events, _ = ingest_seller_folder(d)
+    close = build_daily_close(
+        events, build_seller_briefing(events), run_all_scenarios(events), shop=shop
+    )
+    sim = simulate_what_if(
+        events,
+        close,
+        price_change_pct=float(args.get("price_change_pct", 5.0)),
+        cogs_reduction_pct=float(args.get("cogs_reduction_pct", 10.0)),
+        channel_shift_to_direct_pct=float(args.get("channel_shift_to_direct_pct", 30.0)),
+        shipping_recovery_pct=float(args.get("shipping_recovery_pct", 50.0)),
+        reply_rescue_rate=float(args.get("reply_rescue_rate", 0.70)),
+        elasticity=float(args.get("elasticity", -0.5)),
+        cash_budget_usd=(
+            float(args["cash_budget_usd"]) if args.get("cash_budget_usd") is not None else None
+        ),
+    )
+    return _trim(sim)
+
+
+def tool_close_history(args: dict[str, Any]) -> dict[str, Any]:
+    """Return longitudinal close history, margin trend, streak, and supplier cost catalog."""
+    from omni_one.packs.close_memory import CloseMemory
+
+    shop = str(args.get("shop", "our shop"))
+    limit = int(args.get("limit", 30))
+    return _trim(CloseMemory().get_history(shop, limit=limit))
+
+
+def tool_prove_claim(args: dict[str, Any]) -> dict[str, Any]:
+    """Build a zero-PII VCP selective-disclosure Merkle inclusion proof for a single claim."""
+    from omni_one.core.proof import build_close_proof
+    from omni_one.infra.security import resolve_seller_folder
+    from omni_one.infra.store import LocalStore
+    from omni_one.packs.proof_card import (
+        build_selective_disclosure,
+        list_available_claims,
+        render_proof_certificate_html,
+    )
+
+    claim_id = str(args.get("claim_id") or "kpi:true_profit")
+    recipient = str(args.get("recipient") or "")
+    shop = str(args.get("shop") or "our shop")
+    seed = int(args.get("seed", 42))
+
+    proof_obj: dict[str, Any] | None = None
+    if isinstance(args.get("proof"), dict):
+        proof_obj = args["proof"]
+    elif args.get("close_dir"):
+        cdir = resolve_seller_folder(str(args["close_dir"]))
+        p_file = cdir / "proof.json"
+        c_file = cdir / "close.json"
+        if p_file.exists():
+            proof_obj = json.loads(p_file.read_text(encoding="utf-8"))
+        elif c_file.exists():
+            proof_obj = build_close_proof(json.loads(c_file.read_text(encoding="utf-8")))
+        else:
+            raise ValueError(f"Neither proof.json nor close.json found in {cdir}")
+    elif args.get("demo") is False:
+        latest = LocalStore().load_latest_close(shop)
+        if latest:
+            if isinstance(latest.get("proof"), dict) and latest["proof"].get("claims"):
+                proof_obj = latest["proof"]
+            elif isinstance(latest.get("close"), dict):
+                proof_obj = build_close_proof(latest["close"])
+        if proof_obj is None:
+            _, proof_obj = _build_demo_close_and_proof(seed=seed, shop=shop)
+    else:
+        _, proof_obj = _build_demo_close_and_proof(seed=seed, shop=shop)
+
+    if bool(args.get("list_claims", False)):
+        claims = list_available_claims(proof_obj)
+        return {
+            "shop": proof_obj.get("shop", shop),
+            "date": proof_obj.get("date", ""),
+            "evidence_root": proof_obj.get("evidence_root", ""),
+            "claim_count": len(claims),
+            "claims": claims,
+        }
+
+    disclosure = build_selective_disclosure(proof_obj, claim_id, recipient=recipient)
+    if bool(args.get("include_html", False)):
+        disclosure["html"] = render_proof_certificate_html(disclosure)
+    return disclosure
+
+
+def tool_tax_cash_reserve(args: dict[str, Any]) -> dict[str, Any]:
+    """Compute deterministic tax escrow, urgent restock reserve, and Safe-to-Spend cash."""
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    close_obj, _ = _load_or_build_close_and_proof(args)
+    cash_raw = args.get("cash_on_hand_usd")
+    cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+    return compute_tax_cash_reserve(
+        close_obj,
+        sales_tax_rate_pct=float(args.get("sales_tax_rate_pct", 0.0) or 0.0),
+        income_tax_rate_pct=float(
+            args.get("income_tax_rate_pct", 25.0)
+            if args.get("income_tax_rate_pct") is not None
+            else 25.0
+        ),
+        cash_on_hand_usd=cash_val,
+        upcoming_bills_usd=float(args.get("upcoming_bills_usd", 0.0) or 0.0),
+        period_days=int(args.get("period_days", 7) or 7),
+    )
+
+
+def tool_morning_digest(args: dict[str, Any]) -> dict[str, Any]:
+    """Render a zero-CDN, CSP-hardened single-file HTML Morning Brief digest."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.action_checklist import ActionChecklist
+    from omni_one.packs.digest_html import render_morning_brief_html
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    close_obj, proof_obj = _load_or_build_close_and_proof(args)
+    shop = str(args.get("shop") or close_obj.get("shop") or "our shop")
+    cash_raw = args.get("cash_on_hand_usd")
+    cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+    tax_reserve = compute_tax_cash_reserve(
+        close_obj,
+        sales_tax_rate_pct=float(args.get("sales_tax_rate_pct", 0.0) or 0.0),
+        income_tax_rate_pct=float(
+            args.get("income_tax_rate_pct", 25.0)
+            if args.get("income_tax_rate_pct") is not None
+            else 25.0
+        ),
+        cash_on_hand_usd=cash_val,
+    )
+    ck = ActionChecklist().list_items(shop)
+    html_str = render_morning_brief_html(
+        close_obj,
+        tax_reserve=tax_reserve,
+        checklist=ck if ck.get("items") else None,
+        proof=proof_obj,
+    )
+
+    written_path: str | None = None
+    raw_out = args.get("out_path")
+    if raw_out:
+        safe_out = _resolve_safe_out_path(str(raw_out))
+        written_path = atomic_write_text(safe_out, html_str)
+
+    raw_bytes = html_str.encode("utf-8")
+    out: dict[str, Any] = {
+        "bytes": len(raw_bytes),
+        "sha256": hashlib.sha256(raw_bytes).hexdigest(),
+        "headline": str(close_obj.get("headline") or ""),
+        "health_score": (close_obj.get("health_score") or {}).get("score"),
+        "safe_to_spend": tax_reserve.get("safe_to_spend_from_period_usd"),
+        "out_path": written_path,
+    }
+    if bool(args.get("include_html", False)):
+        out["html"] = html_str
+    return out
+
+
+def tool_action_checklist(args: dict[str, Any]) -> dict[str, Any]:
+    """Manage persistent per-shop Action Done-List (list, sync_from_close, mark_done, mark_open, clear)."""
+    from omni_one.packs.action_checklist import ActionChecklist
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    action = str(args.get("action") or "list").strip().lower()
+    shop = str(args.get("shop") or "our shop")
+    ck = ActionChecklist()
+
+    if action == "list":
+        status = args.get("status")
+        return ck.list_items(shop, status=str(status) if status else None)
+    if action == "sync_from_close":
+        close_obj, _ = _load_or_build_close_and_proof(args)
+        tax_reserve = compute_tax_cash_reserve(close_obj)
+        return ck.sync_from_close(shop, close_obj, tax_reserve=tax_reserve)
+    if action == "mark_done":
+        item_id = str(args.get("item_id") or "").strip()
+        if not item_id:
+            raise ValueError("item_id is required for action='mark_done'")
+        return ck.mark_done(shop, item_id, note=str(args.get("note") or ""))
+    if action == "mark_open":
+        item_id = str(args.get("item_id") or "").strip()
+        if not item_id:
+            raise ValueError("item_id is required for action='mark_open'")
+        return ck.mark_open(shop, item_id)
+    if action == "clear":
+        return ck.clear(shop)
+    raise ValueError(
+        f"Unsupported checklist action {action!r}. Use list|sync_from_close|mark_done|mark_open|clear."
+    )
+
+
+def tool_accounting_ledger(args: dict[str, Any]) -> dict[str, Any]:
+    """Build a balanced double-entry general ledger journal (JSON, QBO CSV, Xero CSV, or Beancount)."""
+    from omni_one.packs.accounting_ledger import (
+        build_double_entry_journal,
+        journal_to_beancount,
+        journal_to_qbo_csv,
+        journal_to_xero_csv,
+    )
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    provided_close = args.get("close")
+    if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+        close_obj = provided_close
+    elif args.get("close_path"):
+        close_obj = _load_close_from_path(str(args["close_path"]))
+    else:
+        close_obj, _ = _load_or_build_close_and_proof(args)
+
+    include_tax = bool(args.get("include_tax_entries", True))
+    sales_tax = float(args.get("sales_tax_rate_pct", 0.0) or 0.0)
+    income_tax = float(
+        args["income_tax_rate_pct"] if args.get("income_tax_rate_pct") is not None else 25.0
+    )
+    tax_res = (
+        compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax,
+            income_tax_rate_pct=income_tax,
+        )
+        if include_tax
+        else None
+    )
+
+    journal = build_double_entry_journal(
+        close_obj,
+        tax_reserve=tax_res,
+        shop=str(args.get("shop") or ""),
+        include_tax_entries=include_tax,
+        currency=str(args.get("currency") or "USD"),
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return journal
+    if fmt == "qbo":
+        content = journal_to_qbo_csv(journal)
+    elif fmt == "xero":
+        content = journal_to_xero_csv(journal)
+    elif fmt == "beancount":
+        content = journal_to_beancount(journal)
+    else:
+        raise ValueError(f"Unsupported ledger format {fmt!r}. Use json|qbo|xero|beancount.")
+
+    return {
+        "format": fmt,
+        "journal_id": journal["journal_id"],
+        "shop": journal["shop"],
+        "date": journal["date"],
+        "balanced": journal["balanced"],
+        "entry_count": journal["entry_count"],
+        "total_debits_usd": journal["total_debits_usd"],
+        "total_credits_usd": journal["total_credits_usd"],
+        "tax_entries_included": journal["tax_entries_included"],
+        "vcp_anchor": journal["vcp_anchor"],
+        "content": content,
+    }
+
+
+def tool_diff_closes(args: dict[str, Any]) -> dict[str, Any]:
+    """Compare two close bundles with exact profit variance bridge, SKU movers, and VCP chain audit."""
+    from omni_one.packs.close_diff import (
+        diff_closes,
+        make_demo_diff_pair,
+        render_diff_markdown,
+        render_diff_terminal,
+    )
+
+    raw_a = args.get("close_a")
+    raw_b = args.get("close_b")
+    path_a = args.get("path_a")
+    path_b = args.get("path_b")
+
+    has_a = isinstance(raw_a, dict) or bool(path_a)
+    has_b = isinstance(raw_b, dict) or bool(path_b)
+
+    if has_a or has_b:
+        if not (has_a and has_b):
+            raise ValueError("Provide both close_a/path_a and close_b/path_b, or set demo=True.")
+        close_a = raw_a if isinstance(raw_a, dict) else _load_close_from_path(str(path_a))
+        close_b = raw_b if isinstance(raw_b, dict) else _load_close_from_path(str(path_b))
+    elif args.get("demo", True):
+        close_a, close_b = make_demo_diff_pair()
+    else:
+        raise ValueError("Provide both close_a/path_a and close_b/path_b, or set demo=True.")
+
+    diff_res = diff_closes(
+        close_a,
+        close_b,
+        label_a=str(args.get("label_a") or ""),
+        label_b=str(args.get("label_b") or ""),
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return diff_res
+    if fmt == "markdown":
+        content = render_diff_markdown(diff_res)
+    elif fmt == "terminal":
+        content = render_diff_terminal(diff_res)
+    else:
+        raise ValueError(f"Unsupported diff format {fmt!r}. Use json|markdown|terminal.")
+
+    return {
+        "format": fmt,
+        "label_a": diff_res["label_a"],
+        "label_b": diff_res["label_b"],
+        "headline": diff_res["headline"],
+        "vcp_chain": diff_res["vcp_chain"],
+        "content": content,
+    }
+
+
+def tool_audit_packet(args: dict[str, Any]) -> dict[str, Any]:
+    """Build or cryptographically verify a Self-Verifying CPA & SBA-Lender Audit Packet."""
+    from omni_one.core.proof import build_close_proof
+    from omni_one.infra.security import resolve_seller_folder
+    from omni_one.packs.audit_packet import build_audit_packet, verify_audit_packet
+
+    verify_target = args.get("verify_target")
+    if verify_target:
+        safe_target = _resolve_safe_verify_target(str(verify_target))
+        return verify_audit_packet(safe_target)
+
+    close_obj, proof_obj = _load_or_build_close_and_proof(args)
+    if proof_obj is None:
+        proof_obj = build_close_proof(close_obj)
+
+    tax_reserve: dict[str, Any] | None = None
+    if isinstance(args.get("tax_reserve"), dict):
+        tax_reserve = args["tax_reserve"]
+    elif (
+        bool(args.get("include_tax_entries", False))
+        or args.get("sales_tax_rate_pct") is not None
+        or args.get("income_tax_rate_pct") is not None
+        or args.get("cash_on_hand_usd") not in (None, "")
+        or args.get("upcoming_bills_usd") is not None
+    ):
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        cash_raw = args.get("cash_on_hand_usd")
+        cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+        ref_date: _date | None = None
+        raw_date = str(close_obj.get("date") or proof_obj.get("date") or "").strip()
+        if len(raw_date) >= 10:
+            with contextlib.suppress(ValueError):
+                ref_date = _date.fromisoformat(raw_date[:10])
+        tax_reserve = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=float(args.get("sales_tax_rate_pct", 0.0) or 0.0),
+            income_tax_rate_pct=float(
+                args["income_tax_rate_pct"] if args.get("income_tax_rate_pct") is not None else 25.0
+            ),
+            cash_on_hand_usd=cash_val,
+            upcoming_bills_usd=float(args.get("upcoming_bills_usd", 0.0) or 0.0),
+            period_days=int(args.get("period_days", 7) or 7),
+            today=ref_date,
+        )
+
+    safe_out_dir: Path | None = None
+    raw_out_dir = args.get("out_dir")
+    if raw_out_dir:
+        safe_out_dir = _resolve_safe_out_dir(str(raw_out_dir))
+
+    safe_zip_path: Path | None = None
+    raw_zip_path = args.get("zip_path")
+    if raw_zip_path:
+        raw_zip_str = str(raw_zip_path)
+        zip_p = Path(raw_zip_str).expanduser()
+        if zip_p.exists() and zip_p.is_dir():
+            safe_zip_dir = resolve_seller_folder(str(zip_p))
+            safe_zip_path = safe_zip_dir / "audit_packet.zip"
+        else:
+            safe_zip_path = _resolve_safe_out_path(raw_zip_str)
+            if safe_zip_path.is_symlink() or not safe_zip_path.resolve().is_relative_to(
+                safe_zip_path.parent.resolve()
+            ):
+                raise ValueError(f"Output zip_path escapes allowed root: {raw_zip_path}")
+
+    shop_override = str(args["shop"]).strip() if args.get("shop") else None
+    pkt = build_audit_packet(
+        close_obj,
+        proof_obj,
+        tax_reserve=tax_reserve,
+        disclosure_claim_id=str(args.get("disclosure_claim_id") or "kpi:true_profit"),
+        shop=shop_override,
+        out_dir=safe_out_dir,
+        write_zip=bool(args.get("write_zip", False)),
+        zip_path=safe_zip_path,
+    )
+
+    return {
+        "packet_version": pkt["packet_version"],
+        "shop": pkt["shop"],
+        "date": pkt["date"],
+        "packet_merkle_root": pkt["packet_merkle_root"],
+        "disclosure_claim_id": pkt["disclosure_claim_id"],
+        "file_count": pkt["file_count"],
+        "total_bytes": pkt["total_bytes"],
+        "vcp": pkt["vcp"],
+        "ledger_summary": pkt["ledger_summary"],
+        "files": pkt["files"],
+        "manifest_sha256": pkt["manifest_sha256"],
+        "out_dir": pkt["out_dir"],
+        "zip_path": pkt["zip_path"],
+        "zip_sha256": pkt["zip_sha256"],
+        "zip_size_bytes": pkt["zip_size_bytes"],
+        "deterministic": pkt["deterministic"],
+        "offline": pkt["offline"],
+        "free": pkt["free"],
+    }
+
+
+def tool_fx_normalize(args: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a Daily Close into a base currency with exact Decimal minor-unit arithmetic."""
+    from omni_one.packs.fx_normalize import (
+        normalize_close_currency,
+        render_fx_markdown,
+        render_fx_terminal,
+    )
+
+    provided_close = args.get("close")
+    if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+        close_obj = provided_close
+    elif args.get("close_path"):
+        close_obj = _load_close_from_path(str(args["close_path"]))
+    else:
+        close_obj, _ = _load_or_build_close_and_proof(args)
+
+    kwargs: dict[str, Any] = {
+        "base_currency": str(args.get("base_currency") or "USD"),
+        "source_currency": str(args.get("source_currency") or "USD"),
+        "component_currencies": args.get("component_currencies"),
+        "rates": args.get("rates"),
+    }
+    if args.get("rates_source"):
+        kwargs["rates_source"] = str(args["rates_source"])
+    if args.get("snapshot_date"):
+        kwargs["snapshot_date"] = str(args["snapshot_date"])
+
+    report = normalize_close_currency(close_obj, **kwargs)
+    out: dict[str, Any] = dict(report)
+    out["kpis_base"] = report["normalized_kpis"]
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return out
+    if fmt == "markdown":
+        out["format"] = fmt
+        out["content"] = render_fx_markdown(report)
+        return out
+    if fmt == "terminal":
+        out["format"] = fmt
+        out["content"] = render_fx_terminal(report)
+        return out
+    raise ValueError(f"Unsupported FX format {fmt!r}. Use json|markdown|terminal.")
+
+
+def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
+
+    return _trim(build_pipeline_close(DEMO_RECORDS(seed)))
+
+
+def tool_vision_close(args: dict[str, Any]) -> dict[str, Any]:
+    from omni_one.packs.vision_close import build_vision_close, make_demo_image
+
+    b64 = args.get("image_base64", "")
+    data = base64.b64decode(b64) if b64 else make_demo_image("receipt")
+    c = build_vision_close(data, filename=args.get("filename", "demo_receipt.png"))
+    c.pop("chart", None)
+    return _trim(c)
+
+
+def tool_micro_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs._labs.micro_biz import build_briefing, ingest_folder, make_demo_folder
+    from omni_one.packs.micro_close import build_micro_close
+
+    with tempfile.TemporaryDirectory() as tmp:
+        d = make_demo_folder(Path(tmp) / "m", seed=seed)
+        events, _ = ingest_folder(d)
+        return _trim(
+            build_micro_close(
+                events,
+                build_briefing(events),
+                shop=str(args.get("shop", "Maya's Tacos")),
+                locale=str(args.get("locale", "en")),
+            )
+        )
+
+
+def tool_revops_close(args: dict[str, Any]) -> dict[str, Any]:
+    from omni_one.packs.revops_close import build_revops_close
+
+    return _trim(build_revops_close(None, n=int(args.get("n", 20)), seed=int(args.get("seed", 42))))
+
+
+def tool_ops_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.ops_close import build_ops_close
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+
+    with tempfile.TemporaryDirectory() as tmp:
+        d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+        events, _ = ingest_seller_folder(d)
+        return _trim(
+            build_ops_close(
+                events,
+                build_seller_briefing(events),
+                run_all_scenarios(events),
+                namespace=str(args.get("namespace", "ops-daily")),
+            )
+        )
+
+
+def tool_returns_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.returns_close import DEMO_RETURNS, build_returns_close
+
+    return _trim(build_returns_close(DEMO_RETURNS(seed)))
+
+
+def tool_cashflow_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.cashflow_close import build_cashflow_close
+
+    return _trim(build_cashflow_close(None, None, seed=seed))
+
+
+def tool_reputation_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.reputation_close import DEMO_REVIEWS, build_reputation_close
+
+    return _trim(
+        build_reputation_close(
+            DEMO_REVIEWS(seed), seed=seed, shop=str(args.get("shop", "our shop"))
+        )
+    )
+
+
+def tool_forecast_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.forecast_close import DEMO_SKUS, build_forecast_close
+
+    return _trim(build_forecast_close(DEMO_SKUS(seed), seed=seed))
+
+
+def tool_rollup_close(args: dict[str, Any]) -> dict[str, Any]:
+    seed = int(args.get("seed", 42))
+    from omni_one.packs.rollup_close import DEMO_SHOPS, build_rollup_close
+
+    return _trim(build_rollup_close(DEMO_SHOPS(seed), seed=seed))
+
+
+def tool_auto(args: dict[str, Any]) -> dict[str, Any]:
+    from omni_one.packs.auto_close import run_auto
+
+    folder = args.get("folder")
+    with tempfile.TemporaryDirectory(prefix="omni-auto-") as tmp:
+        return _trim(
+            run_auto(
+                folder,
+                out=tmp,
+                seed=int(args.get("seed", 42)),
+                shop=str(args.get("shop", "our shop")),
+                deep=bool(args.get("deep", False)),
+            )
+        )
+
+
+def tool_pipeline_analyze(args: dict[str, Any]) -> dict[str, Any]:
+    records = args.get("records", [])
+    from omni_one.core.cache import SemanticCache
+    from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline
+    from omni_one.core.model_router import ModelRouter
+
+    pipe = MultiLayerDataPipeline(model_router=ModelRouter(), cache=SemanticCache())
+    results, _ = pipe.process_batch(records)
+    return {
+        "records_processed": len(records),
+        "metrics": pipe.get_metrics_summary(),
+        "sample_bypass": [bool(getattr(r, "llm_bypassed", True)) for r in results[:3]],
+    }
+
+
+def tool_vision_analyze(args: dict[str, Any]) -> dict[str, Any]:
+    b64 = args.get("image_base64", "")
+    filename = args.get("filename", "upload.png")
+    data = base64.b64decode(b64) if b64 else b""
+    if not data:
+        return {"ok": False, "error": "image_base64 required"}
+    from omni_one.core.vision import analyze_photo
+
+    r = analyze_photo(data, filename=filename, run_pipeline=True)
+    r.pop("chart", None)
+    return _trim(r)
+
+
+TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    "seller_briefing": tool_seller_briefing,
+    "seller_scenarios": tool_seller_scenarios,
+    "seller_operations": tool_seller_operations,
+    "seller_close": tool_seller_close,
+    "verify_close": tool_verify_close,
+    "simulate_profit": tool_simulate_profit,
+    "close_history": tool_close_history,
+    "prove_claim": tool_prove_claim,
+    "tax_cash_reserve": tool_tax_cash_reserve,
+    "morning_digest": tool_morning_digest,
+    "action_checklist": tool_action_checklist,
+    "accounting_ledger": tool_accounting_ledger,
+    "diff_closes": tool_diff_closes,
+    "audit_packet": tool_audit_packet,
+    "fx_normalize": tool_fx_normalize,
+    "pipeline_close": tool_pipeline_close,
+    "vision_close": tool_vision_close,
+    "micro_close": tool_micro_close,
+    "revops_close": tool_revops_close,
+    "ops_close": tool_ops_close,
+    "returns_close": tool_returns_close,
+    "cashflow_close": tool_cashflow_close,
+    "reputation_close": tool_reputation_close,
+    "forecast_close": tool_forecast_close,
+    "rollup_close": tool_rollup_close,
+    "auto": tool_auto,
+    "pipeline_analyze": tool_pipeline_analyze,
+    "vision_analyze": tool_vision_analyze,
+}
+
+TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
+    "seller_close": {
+        "description": "Run the 5-minute Daily Close (true profit, SKU unit economics, reorder+PO, reply drafts, payout reconciliation, profit playbooks, VCP SHA-256 Merkle proof). Preserves full accounting payload & po_draft for digest parity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "shop": {"type": "string", "default": "our shop"},
+                "locale": {"type": "string", "enum": ["en", "es", "zh", "fr", "de"], "default": "en"},
+                "seed": {"type": "integer", "default": 42},
+                "cash_budget_usd": {"type": "number", "description": "Optional working-capital cap for optimal reorder allocation"},
+                "remember": {"type": "boolean", "default": False, "description": "Record close in longitudinal DuckDB/JSON chain, cost catalog & latest snapshot"},
+                "include_full_proof": {"type": "boolean", "default": False, "description": "Attach full VCP proof (claims + leaf hashes) so output pipes directly into verify_close"},
+            },
+        },
+    },
+    "verify_close": {
+        "description": "Cryptographically verify a Verifiable Close Protocol (VCP v1) close + proof bundle (SHA-256 Merkle roots, close digest, source files, [file:line] citations, optional deterministic recomputation).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "close_dir": {"type": "string", "description": "Directory containing close.json + proof.json"},
+                "folder": {"type": "string", "description": "Optional raw source folder for SHA-256 file + citation check"},
+                "recompute": {"type": "boolean", "default": False},
+                "expected_prev_chain": {"type": "string"},
+                "close": {"type": "object", "description": "In-memory close dict (from seller_close)"},
+                "proof": {"type": "object", "description": "In-memory full VCP proof dict (from seller_close include_full_proof=True)"},
+                "seed": {"type": "integer", "default": 42},
+            },
+        },
+    },
+    "simulate_profit": {
+        "description": "Deterministic counterfactual What-If profit simulator and cash-constrained reorder optimizer over a shop's exact order ledger.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "folder": {"type": "string"},
+                "shop": {"type": "string", "default": "our shop"},
+                "seed": {"type": "integer", "default": 42},
+                "price_change_pct": {"type": "number", "default": 5.0},
+                "cogs_reduction_pct": {"type": "number", "default": 10.0},
+                "channel_shift_to_direct_pct": {"type": "number", "default": 30.0},
+                "shipping_recovery_pct": {"type": "number", "default": 50.0},
+                "reply_rescue_rate": {"type": "number", "default": 0.7},
+                "elasticity": {"type": "number", "default": -0.5},
+                "cash_budget_usd": {"type": "number"},
+            },
+        },
+    },
+    "close_history": {
+        "description": "Retrieve longitudinal close history, margin trend, zero-risk streak, hash-chain continuity status, and persistent supplier cost catalog for a shop.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "shop": {"type": "string", "default": "our shop"},
+                "limit": {"type": "integer", "default": 30},
+            },
+        },
+    },
+    "prove_claim": {
+        "description": "Create a zero-PII VCP selective-disclosure Merkle inclusion proof (or list available claims) for a single KPI/claim such as kpi:true_profit or kpi:gmv, optionally with a standalone offline-verifying HTML certificate card.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "claim_id": {"type": "string", "default": "kpi:true_profit", "description": "Claim ID to disclose (e.g. kpi:true_profit, kpi:gmv, kpi:margin_pct)"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing proof.json"},
+                "proof": {"type": "object", "description": "Optional full VCP proof object"},
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "recipient": {"type": "string", "default": "", "description": "Optional recipient label on certificate (e.g. 'First Community Bank')"},
+                "list_claims": {"type": "boolean", "default": False, "description": "If true, return all available claim_ids instead of a single disclosure"},
+                "include_html": {"type": "boolean", "default": False, "description": "If true, attach standalone zero-CDN HTML certificate card"},
+            },
+        },
+    },
+    "tax_cash_reserve": {
+        "description": "Compute deterministic Sales Tax Escrow, Quarterly Income Tax Reserve, Urgent Restock Reserve, Dispute Buffer, next IRS quarterly due date, and Safe-to-Spend cash from a shop's Daily Close.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "sales_tax_rate_pct": {"type": "number", "default": 0.0, "description": "Sales tax rate % (clamped 0..25)"},
+                "income_tax_rate_pct": {"type": "number", "default": 25.0, "description": "Estimated income tax reserve % on true profit (clamped 0..60)"},
+                "cash_on_hand_usd": {"type": "number", "description": "Optional current bank cash balance to compute owner draw & cash shortfall"},
+                "upcoming_bills_usd": {"type": "number", "default": 0.0},
+                "period_days": {"type": "integer", "default": 7},
+            },
+        },
+    },
+    "morning_digest": {
+        "description": "Generate a zero-CDN, CSP-hardened, print-ready single-file HTML Morning Brief (inline SVG Health Gauge, P&L-to-Safe-to-Spend Waterfall, SKU Quadrants, Tax Vault, copy-paste replies & PO, VCP receipt).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "folder": {"type": "string"},
+                "close_dir": {"type": "string"},
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "locale": {"type": "string", "enum": ["en", "es", "zh", "fr", "de"], "default": "en"},
+                "sales_tax_rate_pct": {"type": "number", "default": 0.0},
+                "income_tax_rate_pct": {"type": "number", "default": 25.0},
+                "cash_on_hand_usd": {"type": "number"},
+                "out_path": {"type": "string", "description": "Optional output HTML file path inside allowed roots"},
+                "include_html": {"type": "boolean", "default": False, "description": "Include raw HTML string in tool result"},
+            },
+        },
+    },
+    "action_checklist": {
+        "description": "Read or update a shop's persistent lock-free Action Done-List (priority customer replies, urgent reorders, money leaks, and tax transfers) across days.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["list", "sync_from_close", "mark_done", "mark_open", "clear"],
+                    "default": "list",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "item_id": {"type": "string", "description": "Item ID or unambiguous prefix (required for mark_done / mark_open)"},
+                "note": {"type": "string", "default": "", "description": "Optional completion note (e.g. 'Sent tracking #9400')"},
+                "folder": {"type": "string"},
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+            },
+        },
+    },
+    "seller_briefing": {
+        "description": "Build a deterministic Seller OS briefing (GMV, true profit, stockout risk, at-risk messages, [file:line] citations).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "folder": {"type": "string"},
+                "seed": {"type": "integer", "default": 42},
+            },
+        },
+    },
+    "seller_scenarios": {
+        "description": "Run all 12 practical seller scenario detectors with stable IDs and [file:line] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "folder": {"type": "string"},
+                "seed": {"type": "integer", "default": 42},
+            },
+        },
+    },
+    "seller_operations": {
+        "description": "Run full methodology loop: briefing -> ontology twin -> Workshop queue -> hash-chained governance audit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"seed": {"type": "integer", "default": 42}},
+        },
+    },
+    "pipeline_close": {
+        "description": "Run the 4-layer deterministic Pipeline Close (evidence ledger, bypass rate, cost verdict, $0).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"seed": {"type": "integer", "default": 42}},
+        },
+    },
+    "vision_close": {
+        "description": "Run offline Vision Close on a base64 receipt/invoice photo (or synthetic demo receipt): Tesseract OCR + COGS + numbers.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "image_base64": {"type": "string", "description": "Optional base64-encoded image bytes"},
+                "filename": {"type": "string", "default": "demo_receipt.png"},
+            },
+        },
+    },
+    "micro_close": {
+        "description": "Run Micro-Business Daily Close (food/retail shop ritual: revenue, buys, win-backs, vendor SMS, multi-locale).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "Maya's Tacos"},
+                "locale": {"type": "string", "enum": ["en", "es"], "default": "en"},
+            },
+        },
+    },
+    "revops_close": {
+        "description": "Run RevOps Pipeline Close (account tiers, churn dollars at risk, call sheet, top recovery plays).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "n": {"type": "integer", "default": 20, "description": "Number of synthetic accounts"},
+                "seed": {"type": "integer", "default": 42},
+            },
+        },
+    },
+    "ops_close": {
+        "description": "Run Ops Methodology Close (Foundry -> Ontology -> Workshop -> AIP -> hash-chained Governance Audit).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "seed": {"type": "integer", "default": 42},
+                "namespace": {"type": "string", "default": "ops-daily"},
+            },
+        },
+    },
+    "returns_close": {
+        "description": "Run Returns & Refunds Close (refund leaks by reason, restock recovery, customer reply drafts).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"seed": {"type": "integer", "default": 42}},
+        },
+    },
+    "cashflow_close": {
+        "description": "Run Cash-Flow Close (expected payouts in, upcoming bills out, deterministic runway days).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"seed": {"type": "integer", "default": 42}},
+        },
+    },
+    "reputation_close": {
+        "description": "Run Reputation & Reviews Close (star rating repair, gripe themes, prioritized review reply queue).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+            },
+        },
+    },
+    "forecast_close": {
+        "description": "Run Inventory Forecast Close (stockout dates, safety stock targets, prioritized supplier PO).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"seed": {"type": "integer", "default": 42}},
+        },
+    },
+    "rollup_close": {
+        "description": "Run Multi-Shop Portfolio Rollup Close (cross-shop GMV/profit ranking and portfolio plays).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"seed": {"type": "integer", "default": 42}},
+        },
+    },
+    "auto": {
+        "description": "Sniff a shop folder and automatically run the matching closes with cited reasons.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "folder": {"type": "string"},
+                "shop": {"type": "string", "default": "our shop"},
+                "seed": {"type": "integer", "default": 42},
+                "deep": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    "pipeline_analyze": {
+        "description": "Process raw records through the 4-layer deterministic-first pipeline with bypass/cost/evidence telemetry.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"records": {"type": "array", "items": {"type": "object"}}},
+        },
+    },
+    "vision_analyze": {
+        "description": "Run offline local OCR (Tesseract) + chart detection (OpenCV) + pipeline analysis on a base64 image.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "image_base64": {"type": "string"},
+                "filename": {"type": "string", "default": "upload.png"},
+            },
+            "required": ["image_base64"],
+        },
+    },
+    "accounting_ledger": {
+        "description": "Build a penny-exact, mathematically balanced double-entry general ledger journal from a Daily Close (JSON, QuickBooks Online CSV, Xero Manual Journal CSV, or Beancount plain-text ledger).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "close": {"type": "object", "description": "Optional in-memory close dict (from seller_close)"},
+                "close_path": {"type": "string", "description": "Optional close directory (containing close.json) or JSON file path inside allowed roots"},
+                "income_tax_rate_pct": {"type": "number", "default": 25.0, "description": "Estimated income tax reserve % on true profit (0..60)"},
+                "sales_tax_rate_pct": {"type": "number", "default": 0.0, "description": "Sales tax escrow rate % (0..25)"},
+                "include_tax_entries": {"type": "boolean", "default": True, "description": "Include Tax Reserve Vault double-entry lines"},
+                "format": {"type": "string", "enum": ["json", "qbo", "xero", "beancount"], "default": "json"},
+                "shop": {"type": "string", "description": "Optional shop display name override"},
+                "seed": {"type": "integer", "default": 42},
+                "currency": {"type": "string", "default": "USD"},
+            },
+        },
+    },
+    "diff_closes": {
+        "description": "Cryptographic Close Diff ('git diff' for financial closes): exact integer-cent profit variance bridge, per-SKU profit/margin movers, urgent reorder deltas, and VCP hash-chain continuity audit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True, "description": "Compare deterministic 2-day VCP-chained demo close pair"},
+                "close_a": {"type": "object", "description": "Optional baseline close dict"},
+                "close_b": {"type": "object", "description": "Optional comparison close dict"},
+                "path_a": {"type": "string", "description": "Optional baseline close directory or close.json path inside allowed roots"},
+                "path_b": {"type": "string", "description": "Optional comparison close directory or close.json path inside allowed roots"},
+                "format": {"type": "string", "enum": ["json", "markdown", "terminal"], "default": "json"},
+                "label_a": {"type": "string", "description": "Optional display label for close_a"},
+                "label_b": {"type": "string", "description": "Optional display label for close_b"},
+            },
+        },
+    },
+    "audit_packet": {
+        "description": "Build or cryptographically verify a Self-Verifying CPA & SBA-Lender Audit Packet (12 deterministic files + manifest.json with RFC-6962 packet_merkle_root, zero-dep verify.py, QBO/Xero/Beancount ledgers, VCP proof, selective-disclosure certificate, optional reproducible .zip).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "verify_target": {
+                    "type": "string",
+                    "description": "Optional path to an existing audit packet folder or .zip archive (inside allowed roots) to cryptographically verify instead of building",
+                },
+                "demo": {"type": "boolean", "default": True},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing close.json + proof.json"},
+                "close": {"type": "object", "description": "Optional in-memory close dict (from seller_close)"},
+                "proof": {"type": "object", "description": "Optional in-memory full VCP proof dict"},
+                "shop": {"type": "string", "default": "our shop"},
+                "locale": {"type": "string", "enum": ["en", "es", "zh", "fr", "de"], "default": "en"},
+                "seed": {"type": "integer", "default": 42},
+                "disclosure_claim_id": {
+                    "type": "string",
+                    "default": "kpi:true_profit",
+                    "description": "VCP claim ID to embed in disclosure_proof.json and certificate.html",
+                },
+                "include_tax_entries": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Compute and attach deterministic Tax Reserve Vault entries to the double-entry ledger",
+                },
+                "sales_tax_rate_pct": {"type": "number", "description": "Optional sales tax escrow rate % (0..25)"},
+                "income_tax_rate_pct": {"type": "number", "description": "Optional income tax reserve % on true profit (0..60)"},
+                "cash_on_hand_usd": {"type": "number", "description": "Optional current bank cash balance for Tax Reserve Vault"},
+                "upcoming_bills_usd": {"type": "number", "description": "Optional upcoming bills (USD) for Tax Reserve Vault"},
+                "tax_reserve": {"type": "object", "description": "Optional precomputed Tax Reserve Vault dict"},
+                "out_dir": {
+                    "type": "string",
+                    "description": "Optional output directory (inside allowed roots) to write all packet files + manifest.json",
+                },
+                "write_zip": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Build a bit-for-bit reproducible .zip archive (computes zip_sha256; writes to zip_path or <out_dir>.zip)",
+                },
+                "zip_path": {
+                    "type": "string",
+                    "description": "Optional output .zip file path inside allowed roots",
+                },
+            },
+        },
+    },
+    "fx_normalize": {
+        "description": "Normalize an Omni-One Daily Close into a single reporting base currency with exact Decimal minor-unit arithmetic (zero penny/yen drift), cross-border component currencies (EUR sales, GBP shipping, CNY COGS), FX exposure breakdown, 5-point sensitivity matrix, and [fx:FROM->TO@RATE] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing close.json"},
+                "close_path": {"type": "string", "description": "Optional close directory or close.json path inside allowed roots"},
+                "close": {"type": "object", "description": "Optional in-memory close dict (from seller_close)"},
+                "shop": {"type": "string", "default": "our shop"},
+                "seed": {"type": "integer", "default": 42},
+                "base_currency": {
+                    "type": "string",
+                    "enum": _SUPPORTED_CURRENCY_CODES,
+                    "default": "USD",
+                    "description": "Target reporting currency code (12 supported ISO-4217 currencies)",
+                },
+                "source_currency": {
+                    "type": "string",
+                    "enum": _SUPPORTED_CURRENCY_CODES,
+                    "default": "USD",
+                    "description": "Default source currency code for close KPIs",
+                },
+                "component_currencies": {
+                    "type": "object",
+                    "description": "Optional per-component source currency overrides for cross-border P&L (keys: gmv, fees, shipping, cogs)",
+                    "properties": {
+                        "gmv": {"type": "string", "enum": _SUPPORTED_CURRENCY_CODES},
+                        "fees": {"type": "string", "enum": _SUPPORTED_CURRENCY_CODES},
+                        "shipping": {"type": "string", "enum": _SUPPORTED_CURRENCY_CODES},
+                        "cogs": {"type": "string", "enum": _SUPPORTED_CURRENCY_CODES},
+                    },
+                },
+                "rates": {
+                    "type": "object",
+                    "description": "Optional FX rate overrides mapping currency code -> USD per 1 unit (e.g. {'EUR': '1.10'})",
+                },
+                "rates_source": {
+                    "type": "string",
+                    "description": "Optional provenance label for supplied FX rates",
+                },
+                "snapshot_date": {
+                    "type": "string",
+                    "description": "Optional ISO date label for FX rate snapshot",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+}
+
+
+def list_mcp_tools() -> list[dict[str, Any]]:
+    """Return standard MCP tools/list descriptors for every registered tool."""
+    out: list[dict[str, Any]] = []
+    for name in TOOLS:
+        meta = TOOL_SCHEMAS[name]
+        out.append(
+            {
+                "name": name,
+                "description": meta["description"],
+                "inputSchema": meta["inputSchema"],
+            }
+        )
+    return out
+
+
+__all__ = [
+    "TOOLS",
+    "TOOL_SCHEMAS",
+    "list_mcp_tools",
+    "tool_accounting_ledger",
+    "tool_action_checklist",
+    "tool_audit_packet",
+    "tool_auto",
+    "tool_cashflow_close",
+    "tool_close_history",
+    "tool_diff_closes",
+    "tool_forecast_close",
+    "tool_fx_normalize",
+    "tool_micro_close",
+    "tool_morning_digest",
+    "tool_ops_close",
+    "tool_pipeline_analyze",
+    "tool_pipeline_close",
+    "tool_prove_claim",
+    "tool_reputation_close",
+    "tool_returns_close",
+    "tool_revops_close",
+    "tool_rollup_close",
+    "tool_seller_briefing",
+    "tool_seller_close",
+    "tool_seller_operations",
+    "tool_seller_scenarios",
+    "tool_simulate_profit",
+    "tool_tax_cash_reserve",
+    "tool_verify_close",
+    "tool_vision_analyze",
+    "tool_vision_close",
+]

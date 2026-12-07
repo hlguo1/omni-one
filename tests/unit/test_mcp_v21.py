@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.3."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_26_tools_and_explicit_schemas():
-    """All 26 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 26
+def test_mcp_28_tools_and_explicit_schemas():
+    """All 28 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 28
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 26
+    assert len(tools) == 28
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -42,6 +42,8 @@ def test_mcp_26_tools_and_explicit_schemas():
         "action_checklist",
         "accounting_ledger",
         "diff_closes",
+        "audit_packet",
+        "fx_normalize",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -60,7 +62,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.2.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.3.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -291,17 +293,18 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (5), resources/templates/list (2), resources/read for all 7 + -32002 unknown URI."""
+    """resources/list (6), resources/templates/list (2), resources/read for all 8 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 5
+    assert len(resources) == 6
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
         "omni://shop/checklist",
         "omni://shop/tax-reserve",
         "omni://shop/ledger",
+        "omni://shop/audit-manifest",
         "omni://vcp/spec",
     ]
 
@@ -309,12 +312,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
+    assert len(resources) + len(templates) == 8
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 5 concrete resources
+    # Read all 6 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -344,6 +348,24 @@ def test_mcp_resources_list_templates_and_read():
     assert ledger_obj["balanced"] is True
     assert ledger_obj["total_debits_cents"] == ledger_obj["total_credits_cents"] > 0
     assert ledger_obj["tax_entries_included"] is True
+
+    # Read omni://shop/audit-manifest (deterministic CPA & SBA-lender Audit Packet manifest)
+    r_audit = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 342, "method": "resources/read", "params": {"uri": "omni://shop/audit-manifest"}}
+    )
+    assert r_audit is not None
+    audit_content = r_audit["result"]["contents"][0]
+    assert audit_content["mimeType"] == "application/json"
+    audit_obj = json.loads(audit_content["text"])
+    assert audit_obj["packet_version"] == "omni-audit-packet-1.0"
+    assert len(audit_obj["packet_merkle_root"]) == 64
+    assert audit_obj["file_count"] == 12
+    assert len(audit_obj["files"]) == 12
+    assert audit_obj["ledger_summary"]["balanced"] is True
+    assert audit_obj["ledger_summary"]["total_debits_cents"] == audit_obj["ledger_summary"]["total_credits_cents"] > 0
+    assert audit_obj["manifest"]["packet_merkle_root"] == audit_obj["packet_merkle_root"]
+    assert len(audit_obj["vcp"]["close_digest"]) == 64
+    assert len(audit_obj["vcp"]["evidence_root"]) == 64
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -602,3 +624,282 @@ def test_mcp_serve_stdio_stdout_isolation_and_parse_error(monkeypatch: pytest.Mo
     assert out_lines[1]["result"]["structuredContent"] == {"clean": True, "echo": 7}
     # Accidental print went safely to stderr
     assert "ACCIDENTAL_STDOUT_NOISE" in fake_err.getvalue()
+
+
+def test_mcp_v23_audit_packet_tool(tmp_path: Path):
+    """audit_packet MCP tool supports demo build, folder build, zip, verify_target, and path guards."""
+    from omni_one.packs.audit_packet import PACKET_VERSION
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Pure demo build (in-memory summary)
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 230,
+            "method": "tools/call",
+            "params": {"name": "audit_packet", "arguments": {"demo": True}},
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    pkt_demo = r_demo["result"]["structuredContent"]
+    assert pkt_demo["packet_version"] == PACKET_VERSION
+    assert len(pkt_demo["packet_merkle_root"]) == 64
+    assert pkt_demo["file_count"] == 12
+    assert len(pkt_demo["files"]) == 12
+    assert pkt_demo["ledger_summary"]["balanced"] is True
+    assert pkt_demo["out_dir"] is None
+    assert pkt_demo["zip_path"] is None
+    assert pkt_demo["zip_sha256"] is None
+    assert len(pkt_demo["vcp"]["close_digest"]) == 64
+
+    # 2) Folder build -> write out_dir + deterministic .zip with tax reserve entries
+    shop_dir = make_seller_demo_folder(tmp_path / "demo_shop_src", seed=42)
+    packet_dir = tmp_path / "out_packet"
+    zip_file = tmp_path / "out_packet.zip"
+    r_build = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 231,
+            "method": "tools/call",
+            "params": {
+                "name": "audit_packet",
+                "arguments": {
+                    "folder": str(shop_dir),
+                    "shop": "Maya Studio",
+                    "include_tax_entries": True,
+                    "sales_tax_rate_pct": 8.0,
+                    "out_dir": str(packet_dir),
+                    "write_zip": True,
+                    "zip_path": str(zip_file),
+                },
+            },
+        }
+    )
+    assert r_build is not None and r_build["result"]["isError"] is False
+    built = r_build["result"]["structuredContent"]
+    assert built["packet_version"] == PACKET_VERSION
+    assert built["shop"] == "Maya Studio"
+    assert built["file_count"] == 12
+    assert built["out_dir"] == str(packet_dir.resolve())
+    assert built["zip_path"] == str(zip_file.resolve())
+    assert isinstance(built["zip_sha256"], str) and len(built["zip_sha256"]) == 64
+    assert built["ledger_summary"]["balanced"] is True
+    assert built["ledger_summary"]["entry_count"] == 10
+    assert (packet_dir / "manifest.json").is_file()
+    assert (packet_dir / "verify.py").is_file()
+    assert zip_file.is_file()
+
+    # 3) Verify written folder via verify_target
+    r_ver_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 232,
+            "method": "tools/call",
+            "params": {"name": "audit_packet", "arguments": {"verify_target": str(packet_dir)}},
+        }
+    )
+    assert r_ver_dir is not None and r_ver_dir["result"]["isError"] is False
+    ver_dir = r_ver_dir["result"]["structuredContent"]
+    assert ver_dir["verified"] is True
+    assert ver_dir["target_kind"] == "directory"
+    assert ver_dir["packet_merkle_root"] == built["packet_merkle_root"]
+    assert ver_dir["tampered_files"] == []
+
+    # 4) Verify written .zip via verify_target
+    r_ver_zip = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 233,
+            "method": "tools/call",
+            "params": {"name": "audit_packet", "arguments": {"verify_target": str(zip_file)}},
+        }
+    )
+    assert r_ver_zip is not None and r_ver_zip["result"]["isError"] is False
+    ver_zip = r_ver_zip["result"]["structuredContent"]
+    assert ver_zip["verified"] is True
+    assert ver_zip["target_kind"] == "zip"
+    assert ver_zip["packet_merkle_root"] == built["packet_merkle_root"]
+
+    # 5) Tamper detection via verify_target
+    (packet_dir / "close.json").write_text('{"tampered": true}\n', encoding="utf-8")
+    r_tamper = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 234,
+            "method": "tools/call",
+            "params": {"name": "audit_packet", "arguments": {"verify_target": str(packet_dir)}},
+        }
+    )
+    assert r_tamper is not None and r_tamper["result"]["isError"] is False
+    tamper_res = r_tamper["result"]["structuredContent"]
+    assert tamper_res["verified"] is False
+    assert "close.json" in tamper_res["tampered_files"]
+
+    # 6) Path-traversal / disallowed-root rejections
+    for bad_id, bad_args in (
+        (235, {"demo": True, "out_dir": "/etc/omni_evil_packet"}),
+        (236, {"demo": True, "zip_path": "/etc/omni_evil_packet.zip"}),
+        (237, {"verify_target": "/etc"}),
+        (238, {"verify_target": "/etc/passwd"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "audit_packet", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v23_fx_normalize_tool():
+    """fx_normalize MCP tool handles uniform conversion, JPY zero-decimal, and mixed cross-border components."""
+    # 1) Uniform USD -> EUR conversion
+    r_uni = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 240,
+            "method": "tools/call",
+            "params": {
+                "name": "fx_normalize",
+                "arguments": {"demo": True, "source_currency": "USD", "base_currency": "EUR"},
+            },
+        }
+    )
+    assert r_uni is not None and r_uni["result"]["isError"] is False
+    uni = r_uni["result"]["structuredContent"]
+    assert uni["base_currency"] == "EUR"
+    assert uni["source_currency"] == "USD"
+    assert uni["mode"] == "uniform"
+    assert uni["identity_verified"] is True
+    assert uni["kpis_base"] == uni["normalized_kpis"]
+    assert uni["kpis_base"]["currency"] == "EUR"
+    mu = uni["kpis_base"]["minor_units"]
+    assert mu["true_profit"] == mu["gmv"] - mu["fees"] - mu["shipping"] - mu["cogs"]
+    assert uni["exposure"]["has_fx_exposure"] is True
+    assert len(uni["sensitivity_matrix"]) == 5
+    assert any(c.startswith("[fx:USD->EUR@") for c in uni["citations"])
+
+    # 2) Zero-decimal JPY target
+    r_jpy = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 241,
+            "method": "tools/call",
+            "params": {
+                "name": "fx_normalize",
+                "arguments": {"demo": True, "source_currency": "USD", "base_currency": "JPY"},
+            },
+        }
+    )
+    assert r_jpy is not None and r_jpy["result"]["isError"] is False
+    jpy = r_jpy["result"]["structuredContent"]
+    assert jpy["identity_verified"] is True
+    assert jpy["kpis_base"]["decimals"] == 0
+    assert "." not in jpy["kpis_base"]["formatted"]["true_profit"]
+
+    # 3) Mixed cross-border component_currencies (EUR sales, GBP shipping, CNY COGS -> USD) with custom rates
+    r_mix = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 242,
+            "method": "tools/call",
+            "params": {
+                "name": "fx_normalize",
+                "arguments": {
+                    "demo": True,
+                    "base_currency": "USD",
+                    "component_currencies": {
+                        "gmv": "EUR",
+                        "fees": "EUR",
+                        "shipping": "GBP",
+                        "cogs": "CNY",
+                    },
+                    "rates": {"EUR": "1.10", "GBP": "1.30", "CNY": "0.14"},
+                },
+            },
+        }
+    )
+    assert r_mix is not None and r_mix["result"]["isError"] is False
+    mix = r_mix["result"]["structuredContent"]
+    assert mix["base_currency"] == "USD"
+    assert mix["mode"] == "mixed_cross_border"
+    assert mix["identity_verified"] is True
+    assert mix["exposure"]["has_fx_exposure"] is True
+    assert set(mix["exposure"]["non_base_currencies"]) == {"CNY", "EUR", "GBP"}
+    assert len(mix["sensitivity_matrix"]) == 5
+    assert any(c.startswith("[fx:EUR->USD@1.10000000]") for c in mix["citations"])
+    assert any(c.startswith("[fx:GBP->USD@1.30000000]") for c in mix["citations"])
+    assert any(c.startswith("[fx:CNY->USD@0.14000000]") for c in mix["citations"])
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (("markdown", "## Omni-One Multi-Currency FX Normalization"), ("terminal", "NORMALIZED P&L")):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 243,
+                "method": "tools/call",
+                "params": {
+                    "name": "fx_normalize",
+                    "arguments": {"demo": True, "base_currency": "EUR", "format": fmt},
+                },
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+        assert sc["identity_verified"] is True
+
+    # 5) Unsupported currency -> tool error
+    r_bad = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 244,
+            "method": "tools/call",
+            "params": {"name": "fx_normalize", "arguments": {"demo": True, "base_currency": "XYZ"}},
+        }
+    )
+    assert r_bad is not None and r_bad["result"]["isError"] is True
+
+
+def test_mcp_modular_package_and_facade_parity():
+    """Direct imports from omni_one.mcp.* submodules match omni_one.mcp_server facade verbatim."""
+    import omni_one.mcp as mcp_pkg
+    from omni_one.mcp import common as mcp_common
+    from omni_one.mcp import prompts as mcp_prompts
+    from omni_one.mcp import protocol as mcp_protocol
+    from omni_one.mcp import resources as mcp_resources
+    from omni_one.mcp import tools as mcp_tools
+
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.3.0"}
+    assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
+    assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
+    assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
+    assert mcp.ZERO_LLM_ARITHMETIC_RULE == mcp_common.ZERO_LLM_ARITHMETIC_RULE
+
+    assert mcp.TOOLS is mcp_tools.TOOLS
+    assert mcp.TOOL_SCHEMAS is mcp_tools.TOOL_SCHEMAS
+    assert mcp.tool_audit_packet is mcp_tools.tool_audit_packet
+    assert mcp.tool_fx_normalize is mcp_tools.tool_fx_normalize
+    assert len(mcp_tools.list_mcp_tools()) == 28
+
+    assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
+    assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
+    assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
+    assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
+    assert len(mcp_resources.list_mcp_resources()) == 6
+    assert len(mcp_resources.list_mcp_resource_templates()) == 2
+
+    assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
+    assert mcp.PROMPTS is mcp_prompts.MCP_PROMPTS
+    assert len(mcp_prompts.list_mcp_prompts()) == 4
+
+    assert mcp.handle_message is mcp_protocol.handle_message
+    assert mcp.serve_stdio is mcp_protocol.serve_stdio
+    assert mcp._resolve_safe_out_path is mcp_common._resolve_safe_out_path
+    assert mcp._trim is mcp_common._trim
+    assert mcp._strip_binary_blobs is mcp_common._strip_binary_blobs
+    assert mcp_pkg.handle_message is mcp_protocol.handle_message
+    assert mcp_pkg.TOOLS is mcp_tools.TOOLS
+

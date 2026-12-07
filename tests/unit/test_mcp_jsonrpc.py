@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"]["name"] == "omni-one"
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "2.3.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 26
-    assert len(TOOLS) == 26
+    assert len(tools) == 28
+    assert len(TOOLS) == 28
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -49,15 +49,24 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "action_checklist",
         "accounting_ledger",
         "diff_closes",
+        "audit_packet",
+        "fx_normalize",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 26
+    assert len(list_mcp_tools()) == 28
+
+    rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
+    rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
+    assert rl is not None and rt is not None
+    assert len(rl["result"]["resources"]) == 6
+    assert len(rt["result"]["resourceTemplates"]) == 2
+    assert "omni://shop/audit-manifest" in {r["uri"] for r in rl["result"]["resources"]}
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
-    """tools/call executes seller_close, verify_close, simulate_profit, and close_history."""
+    """tools/call executes seller_close, verify_close, simulate_profit, close_history, audit_packet, and fx_normalize."""
     # 1) seller_close
     c_resp = handle_message({
         "jsonrpc": "2.0",
@@ -111,7 +120,66 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert h_resp is not None and h_resp["result"]["isError"] is False
     assert h_resp["result"]["structuredContent"]["total_closes"] == 0
 
-    # 5) Unknown method & unknown tool error codes
+    # 5) audit_packet (build + verify_target) and fx_normalize via JSON-RPC
+    pkt_dir = tmp_path / "jsonrpc_audit_pkt"
+    ap_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 16,
+        "method": "tools/call",
+        "params": {
+            "name": "audit_packet",
+            "arguments": {"folder": str(demo), "out_dir": str(pkt_dir), "write_zip": True},
+        },
+    })
+    assert ap_resp is not None and ap_resp["result"]["isError"] is False
+    ap_data = ap_resp["result"]["structuredContent"]
+    assert ap_data["file_count"] == 12
+    assert len(ap_data["packet_merkle_root"]) == 64
+    assert ap_data["zip_sha256"] and len(ap_data["zip_sha256"]) == 64
+
+    ap_ver = handle_message({
+        "jsonrpc": "2.0",
+        "id": 17,
+        "method": "tools/call",
+        "params": {"name": "audit_packet", "arguments": {"verify_target": str(pkt_dir)}},
+    })
+    assert ap_ver is not None and ap_ver["result"]["isError"] is False
+    assert ap_ver["result"]["structuredContent"]["verified"] is True
+
+    fx_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 18,
+        "method": "tools/call",
+        "params": {
+            "name": "fx_normalize",
+            "arguments": {
+                "demo": True,
+                "base_currency": "USD",
+                "component_currencies": {"gmv": "EUR", "fees": "EUR", "shipping": "GBP", "cogs": "CNY"},
+            },
+        },
+    })
+    assert fx_resp is not None and fx_resp["result"]["isError"] is False
+    fx_data = fx_resp["result"]["structuredContent"]
+    assert fx_data["identity_verified"] is True
+    assert fx_data["base_currency"] == "USD"
+    assert "kpis_base" in fx_data and len(fx_data["sensitivity_matrix"]) == 5
+
+    # 6) resources/read omni://shop/audit-manifest via omni_one.mcp.protocol directly
+    from omni_one.mcp.protocol import handle_message as pkg_handle_message
+
+    rm = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 19,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/audit-manifest"},
+    })
+    assert rm is not None and "result" in rm
+    manifest_payload = json.loads(rm["result"]["contents"][0]["text"])
+    assert len(manifest_payload["packet_merkle_root"]) == 64
+    assert manifest_payload["ledger_summary"]["balanced"] is True
+
+    # 7) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
     unk_t = handle_message({"jsonrpc": "2.0", "id": 15, "method": "tools/call", "params": {"name": "does_not_exist"}})
@@ -143,5 +211,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert len(lines[1]["result"]["tools"]) == 26
+    assert lines[0]["result"]["serverInfo"]["version"] == "2.3.0"
+    assert len(lines[1]["result"]["tools"]) == 28
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

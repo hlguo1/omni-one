@@ -1,0 +1,298 @@
+"""MCP resource definitions and reader for Omni-One v2.3 (6 concrete resources + 2 URI templates)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+from omni_one.mcp.common import (
+    _URI_CLAIM_RE,
+    _URI_HISTORY_RE,
+    _VCP_SPEC_FALLBACK,
+    _build_demo_close_and_proof,
+)
+
+MCP_RESOURCES: list[dict[str, str]] = [
+    {
+        "uri": "omni://shop/latest",
+        "name": "Latest Daily Close",
+        "description": "Latest persisted Daily Close summary for the default shop (or deterministic demo fallback).",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/checklist",
+        "name": "Shop Action Checklist",
+        "description": "Persistent Done-List of customer replies, urgent reorders, money leaks, and tax transfers.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/tax-reserve",
+        "name": "Tax & Cash Reserve Vault",
+        "description": "Deterministic sales/income tax escrow, urgent restock reserve, and Safe-to-Spend cash.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/ledger",
+        "name": "Double-Entry General Ledger Journal",
+        "description": "Balanced double-entry general ledger journal (penny-exact Decimal math + Tax Reserve Vault) for the default shop.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/audit-manifest",
+        "name": "Audit Packet Manifest",
+        "description": "Deterministic CPA & SBA-lender Audit Packet manifest with RFC-6962 packet_merkle_root, per-file SHA-256 digests, VCP anchors, and balanced double-entry ledger summary.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://vcp/spec",
+        "name": "Verifiable Close Protocol (VCP v1) Spec",
+        "description": "RFC-8785 JCS + RFC-6962 SHA-256 Merkle specification for proof-carrying financial closes.",
+        "mimeType": "text/markdown",
+    },
+]
+
+MCP_RESOURCE_TEMPLATES: list[dict[str, str]] = [
+    {
+        "uriTemplate": "omni://shop/{shop}/history",
+        "name": "Shop Longitudinal Close History",
+        "description": "Longitudinal close journal, margin trend, zero-risk streak, and persistent supplier cost catalog for {shop}.",
+        "mimeType": "application/json",
+    },
+    {
+        "uriTemplate": "omni://shop/{shop}/claim/{claim_id}",
+        "name": "Selective-Disclosure Claim Proof",
+        "description": "Zero-PII VCP Merkle inclusion proof for {claim_id} from {shop}'s latest close (or demo fallback).",
+        "mimeType": "application/json",
+    },
+]
+
+# Backward-compatible aliases
+RESOURCES = MCP_RESOURCES
+RESOURCE_TEMPLATES = MCP_RESOURCE_TEMPLATES
+
+
+def list_mcp_resources() -> list[dict[str, str]]:
+    """Return concrete MCP resources/list descriptors."""
+    return [dict(r) for r in MCP_RESOURCES]
+
+
+def list_mcp_resource_templates() -> list[dict[str, str]]:
+    """Return parameterized MCP resources/templates/list descriptors."""
+    return [dict(t) for t in MCP_RESOURCE_TEMPLATES]
+
+
+def read_mcp_resource(uri: str) -> dict[str, Any]:
+    """Read a concrete or templated omni:// MCP resource. Raises KeyError if unknown."""
+    from omni_one.core.proof import build_close_proof
+    from omni_one.infra.store import LocalStore
+    from omni_one.packs.action_checklist import ActionChecklist
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.proof_card import build_selective_disclosure
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    clean_uri = (uri or "").strip()
+
+    if clean_uri == "omni://shop/latest":
+        latest = LocalStore().load_latest_close("our shop")
+        if latest and isinstance(latest.get("close"), dict):
+            c = latest["close"]
+            payload: dict[str, Any] = {
+                "source": "local_store",
+                "shop": c.get("shop", "our shop"),
+                "date": c.get("date", ""),
+                "headline": c.get("headline", ""),
+                "kpis": c.get("kpis", {}),
+                "health_score": c.get("health_score", {}),
+                "do_today": c.get("do_today", []),
+                "proof": c.get("proof", {}),
+            }
+        else:
+            c, _ = _build_demo_close_and_proof(seed=42, shop="our shop")
+            payload = {
+                "source": "demo_fallback",
+                "shop": c.get("shop", "our shop"),
+                "date": c.get("date", ""),
+                "headline": c.get("headline", ""),
+                "kpis": c.get("kpis", {}),
+                "health_score": c.get("health_score", {}),
+                "do_today": c.get("do_today", []),
+                "proof": c.get("proof", {}),
+            }
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(payload, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/checklist":
+        payload = ActionChecklist().list_items("our shop")
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(payload, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/tax-reserve":
+        latest = LocalStore().load_latest_close("our shop")
+        if latest and isinstance(latest.get("close"), dict):
+            c = latest["close"]
+            source = "local_store"
+        else:
+            c, _ = _build_demo_close_and_proof(seed=42, shop="our shop")
+            source = "demo_fallback"
+        tax = compute_tax_cash_reserve(c)
+        tax["source"] = source
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(tax, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/ledger":
+        from omni_one.packs.accounting_ledger import build_double_entry_journal
+
+        latest = LocalStore().load_latest_close("our shop")
+        if latest and isinstance(latest.get("close"), dict):
+            c = latest["close"]
+            source = "local_store"
+        else:
+            c, _ = _build_demo_close_and_proof(seed=42, shop="our shop")
+            source = "demo_fallback"
+        tax = compute_tax_cash_reserve(c)
+        journal = build_double_entry_journal(c, tax_reserve=tax)
+        journal["source"] = source
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(journal, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/audit-manifest":
+        from omni_one.packs.audit_packet import build_audit_packet
+
+        latest = LocalStore().load_latest_close("our shop")
+        if (
+            latest
+            and isinstance(latest.get("close"), dict)
+            and isinstance(latest.get("proof"), dict)
+            and latest["proof"].get("claims")
+        ):
+            c = latest["close"]
+            fp = latest["proof"]
+            source = "local_store"
+        else:
+            c, fp = _build_demo_close_and_proof(seed=42, shop="our shop")
+            source = "demo_fallback"
+        pkt = build_audit_packet(c, fp)
+        audit_payload: dict[str, Any] = {
+            "source": source,
+            "packet_version": pkt["packet_version"],
+            "shop": pkt["shop"],
+            "date": pkt["date"],
+            "packet_merkle_root": pkt["packet_merkle_root"],
+            "file_count": pkt["file_count"],
+            "vcp": pkt["vcp"],
+            "disclosure_claim_id": pkt["disclosure_claim_id"],
+            "ledger_summary": pkt["ledger_summary"],
+            "files": pkt["files"],
+            "manifest_sha256": pkt["manifest_sha256"],
+            "manifest": pkt["manifest"],
+        }
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(audit_payload, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://vcp/spec":
+        parents = Path(__file__).resolve().parents
+        spec_path = parents[3] / "docs" / "VERIFIABLE_CLOSE_PROTOCOL.md" if len(parents) > 3 else None
+        text = (
+            spec_path.read_text(encoding="utf-8")
+            if spec_path is not None and spec_path.exists()
+            else _VCP_SPEC_FALLBACK
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "text/markdown",
+                    "text": text,
+                }
+            ]
+        }
+
+    m_hist = _URI_HISTORY_RE.match(clean_uri)
+    if m_hist:
+        shop = unquote(m_hist.group(1))
+        hist = CloseMemory().get_history(shop)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(hist, indent=2, default=str),
+                }
+            ]
+        }
+
+    m_claim = _URI_CLAIM_RE.match(clean_uri)
+    if m_claim:
+        shop = unquote(m_claim.group(1))
+        claim_id = unquote(m_claim.group(2))
+        latest = LocalStore().load_latest_close(shop)
+        source = "local_store"
+        proof_obj: dict[str, Any] | None = None
+        if latest:
+            if isinstance(latest.get("proof"), dict) and latest["proof"].get("claims"):
+                proof_obj = latest["proof"]
+            elif isinstance(latest.get("close"), dict):
+                proof_obj = build_close_proof(latest["close"])
+        if proof_obj is None:
+            _, proof_obj = _build_demo_close_and_proof(seed=42, shop=shop)
+            source = "demo_fallback"
+        disclosure = build_selective_disclosure(proof_obj, claim_id)
+        disclosure["source"] = source
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(disclosure, indent=2, default=str),
+                }
+            ]
+        }
+
+    raise KeyError(f"Unknown resource URI: {clean_uri}")
+
+
+__all__ = [
+    "MCP_RESOURCES",
+    "MCP_RESOURCE_TEMPLATES",
+    "RESOURCES",
+    "RESOURCE_TEMPLATES",
+    "list_mcp_resource_templates",
+    "list_mcp_resources",
+    "read_mcp_resource",
+]

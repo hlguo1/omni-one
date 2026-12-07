@@ -61,13 +61,18 @@ def test_flagship_showcase_and_assets_served():
         "chain_hash",
         "0 Ruff · 0 Mypy",
         "4-Layer Engineering Contract",
-        "Handbook · 10 Chapters",
-        "26 Tools · 7 URIs · 4 Prompts",
+        "Handbook · 11 Chapters",
+        "28 Tools · 8 URIs · 4 Prompts",
         "omni://shop/ledger",
+        "omni://shop/audit-manifest",
         "05 · ledger",
         "06 · diff",
+        "07 · audit-packet",
+        "08 · fx",
+        "12 FX Currencies",
+        "13-file Audit Packet",
         "16ms",
-        "1,640+",
+        "1,700+",
     ):
         assert marker in showcase.text, marker
 
@@ -91,6 +96,11 @@ def test_flagship_showcase_and_assets_served():
     for marker in (
         "Doc 09",
         "Doc 10",
+        "Doc 11",
+        "Audit Packets & Multi-Currency FX",
+        "audit_packet",
+        "fx_normalize",
+        "omni://shop/audit-manifest",
         "accounting_ledger",
         "diff_closes",
         "16.05 ms",
@@ -100,5 +110,15 @@ def test_flagship_showcase_and_assets_served():
         "0.636 ms",
         "ADR-0001",
         "ADR-0004",
+        "ADR-0005",
     ):
         assert marker in docs_js, marker
+
+    showcase_js = client.get("/assets/showcase.js").text
+    for marker in (
+        "audit-packet",
+        "omni-audit-packet-1.0",
+        "omni-one fx --demo --base EUR",
+        "packet_merkle_root",
+    ):
+        assert marker in showcase_js, marker

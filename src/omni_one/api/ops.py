@@ -235,6 +235,12 @@ def setup_ops_routes(app: FastAPI) -> None:
                 "cryptographic_close_diff",
                 "reproducible_benchmarks",
             ],
+            "v2_3_capabilities": [
+                "self_verifying_cpa_audit_packet",
+                "standalone_offline_verify_py",
+                "multi_currency_fx_normalization",
+                "cross_border_fx_sensitivity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "tools": len(_mcp.TOOLS),
@@ -700,6 +706,122 @@ def setup_ops_routes(app: FastAPI) -> None:
             status_code=400,
             detail=f"Unsupported diff format {fmt!r}. Use json|markdown|terminal.",
         )
+
+    @app.post(
+        "/api/v1/seller/audit-packet",
+        tags=["Seller OS"],
+        summary="SELF-VERIFYING CPA AUDIT PACKET: deterministic JSON metadata or .zip archive with offline verify.py ($0)",
+    )
+    async def seller_audit_packet(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Build a tamper-evident CPA & SBA-lender audit packet (JSON metadata or deterministic .zip)."""
+        from ..core.proof import GENESIS_CHAIN, build_close_proof
+        from ..packs.audit_packet import build_audit_packet, build_audit_packet_zip_bytes
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "zip"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported audit-packet format {fmt!r}. Use json|zip.",
+            )
+
+        raw_tax = payload.get("income_tax_rate_pct")
+        try:
+            income_tax_rate_pct = float(raw_tax) if raw_tax is not None else 25.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid income_tax_rate_pct: {raw_tax!r}",
+            ) from exc
+
+        close_obj, resolved_proof = _resolve_close_and_proof_for_api(payload)
+        candidate_proof = resolved_proof if isinstance(resolved_proof, dict) else close_obj.get("full_proof")
+        if (
+            isinstance(candidate_proof, dict)
+            and isinstance(candidate_proof.get("claims"), list)
+            and bool(candidate_proof.get("claims"))
+            and candidate_proof.get("close_digest")
+            and candidate_proof.get("evidence_root")
+            and candidate_proof.get("chain_hash")
+        ):
+            proof_obj = candidate_proof
+        else:
+            prev = str(((close_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+            proof_obj = build_close_proof(close_obj, chain_prev=prev)
+
+        disclosure_claim_id = str(
+            payload.get("disclosure_claim_id") or payload.get("claim_id") or "kpi:true_profit"
+        )
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        tax_res = compute_tax_cash_reserve(close_obj, income_tax_rate_pct=income_tax_rate_pct)
+
+        if fmt == "zip":
+            zip_bytes, meta = build_audit_packet_zip_bytes(
+                close_obj,
+                proof_obj,
+                tax_reserve=tax_res,
+                disclosure_claim_id=disclosure_claim_id,
+                shop=shop_override,
+            )
+            raw_shop = str(meta.get("shop") or shop_override or "our-shop").strip().lower()
+            slug = re.sub(r"[^a-z0-9]+", "-", raw_shop).strip("-")[:48] or "shop"
+            close_date = re.sub(r"[^0-9\-]", "", str(meta.get("date") or ""))[:10]
+            safe_name = (
+                f"omni-audit-packet-{slug}-{close_date}.zip"
+                if close_date
+                else f"omni-audit-packet-{slug}.zip"
+            )
+            bump("closes_total")
+            return Response(
+                content=zip_bytes,
+                media_type="application/zip",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{safe_name}"',
+                    "X-Packet-Merkle-Root": str(meta["packet_merkle_root"]),
+                    "X-Packet-Zip-Sha256": str(meta["zip_sha256"]),
+                    "X-Zip-Sha256": str(meta["zip_sha256"]),
+                },
+            )
+
+        res = build_audit_packet(
+            close_obj,
+            proof_obj,
+            tax_reserve=tax_res,
+            disclosure_claim_id=disclosure_claim_id,
+            shop=shop_override,
+            include_zip_b64=bool(payload.get("include_zip_b64", False)),
+        )
+        bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/fx",
+        tags=["Seller OS"],
+        summary="MULTI-CURRENCY FX NORMALIZATION: exact Decimal P&L & SKU conversion, cross-border exposure & sensitivity ($0)",
+    )
+    async def seller_fx(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        """Normalize an Omni-One Daily Close into a target base currency with exact minor-unit math."""
+        from ..packs.fx_normalize import normalize_close_currency
+
+        close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        base_currency = payload.get("base_currency", "USD")
+        source_currency = payload.get("source_currency", "USD")
+        component_currencies = payload.get("component_currencies")
+        rates = payload.get("rates")
+
+        try:
+            res = normalize_close_currency(
+                close_obj,
+                base_currency=base_currency,
+                source_currency=source_currency,
+                component_currencies=component_currencies,
+                rates=rates,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        return res
 
     @app.get(
         "/api/v1/seller/checklist",

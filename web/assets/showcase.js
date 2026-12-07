@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.2 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v2.3 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -768,7 +768,7 @@
   renderCashStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 10-Chapter Living Documentation Reader
+     8. Chapter IV — Full 11-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -893,7 +893,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.2 & CLI Command Theater
+     10. Chapter VI — MCP v2.3 & CLI Command Theater (8 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -910,10 +910,10 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + live stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 26 tools · 7 resources (incl. <span class="hl-key">omni://shop/ledger</span>) · 4 prompts\n\n' +
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 28 tools · 8 URIs (incl. <span class="hl-key">omni://shop/audit-manifest</span> &amp; <span class="hl-key">omni://shop/ledger</span>) · 4 prompts\n\n' +
         '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/tax-reserve</span>"}\n' +
         '<span class="hl-dim">←</span> {"true_profit_usd": <span class="hl-ok">169.09</span>, "total_tax_reserve_usd": <span class="hl-key">42.27</span>,\n' +
         '   "safe_to_spend_from_period_usd": <span class="hl-ok">86.82</span>, "llm_arithmetic": <span class="hl-ok">false</span>}'
@@ -935,7 +935,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> &amp; <span class="hl-key">omni://shop/ledger</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> &amp; <span class="hl-key">omni://shop/audit-manifest</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -962,6 +962,30 @@
         '  SKU Movers:  <span class="hl-ok">+Ceramic Mug +$64.21</span> · <span class="hl-ok">+Tote Bag +$36.08</span> · <span class="hl-key">-Knitted Scarf -$15.63</span>\n' +
         '  Reorders:    +Urgent <span class="hl-key">Ceramic Mug</span> · -Resolved <span class="hl-ok">Tote Bag Handmade</span> · Replies <span class="hl-ok">-1</span>\n' +
         '<span class="hl-ok">✓</span> VCP Chain: <span class="hl-ok">CHAIN_INTACT</span> (roots <span class="hl-dim">f4d24d2d637b04f7 → 331a4f732c8be2a0</span>)'
+    },
+    "audit-packet": {
+      cmd: "omni-one audit-packet --demo --out ./audit_packet --zip ./audit_packet.zip",
+      output:
+        '<span class="hl-dim"># 13-file Self-Verifying CPA &amp; SBA-Lender Audit Packet (ADR-0005 · reproducible .zip)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE AUDIT PACKET</span> · <span class="hl-key">omni-audit-packet-1.0</span> · <span class="hl-ok">12 files + manifest.json</span>\n' +
+        '  packet_merkle_root: <span class="hl-ok">2208de6d1869ff18bde8ceedacda6f28…0c640a6c</span>\n' +
+        '  Double-Entry GL:    <span class="hl-ok">BALANCED</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span> (qbo · xero · beancount)\n' +
+        '  Disclosed Claim:    <span class="hl-key">kpi:true_profit</span> · <span class="hl-dim">certificate.html + disclosure_proof.json</span>\n' +
+        '  ZIP Framing:        <span class="hl-dim">2025-01-01 00:00:00 normalized · ZIP-slip &amp; symlink hardened</span>\n' +
+        '<span class="hl-dim">$ python3 ./audit_packet/verify.py   # ZERO Omni-One installation (stdlib only)</span>\n' +
+        '<span class="hl-ok">✓ VERIFIED (5/5 layers)</span> Manifest · Packet Merkle · VCP · Disclosure · GL Balance'
+    },
+    fx: {
+      cmd: "omni-one fx --demo --base EUR --components gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY",
+      output:
+        '<span class="hl-dim"># 12-Currency Exact Decimal FX Normalization + 5-Point Sensitivity Matrix (fx-1.0)</span>\n' +
+        '<span class="hl-ok">FX NORMALIZED (EUR)</span> · <span class="hl-key">mixed_cross_border</span> · <span class="hl-dim">USD EUR GBP CAD AUD JPY CNY CHF MXN SEK NZD SGD</span>\n' +
+        '  GMV        EUR 274.00  <span class="hl-dim">@ 1.00000000</span> → <span class="hl-ok">€274.00</span>  <span class="hl-dim">[fx:EUR->EUR@1.00000000]</span>\n' +
+        '  Fees       EUR  16.71  <span class="hl-dim">@ 1.00000000</span> → <span class="hl-key">€16.71</span>   <span class="hl-dim">[fx:EUR->EUR@1.00000000]</span>\n' +
+        '  Shipping   GBP  24.00  <span class="hl-dim">@ 1.17050691</span> → <span class="hl-key">€28.09</span>   <span class="hl-dim">[fx:GBP->EUR@1.17050691]</span>\n' +
+        '  COGS       CNY  64.20  <span class="hl-dim">@ 0.12718894</span> →  <span class="hl-key">€8.17</span>   <span class="hl-dim">[fx:CNY->EUR@0.12718894]</span>\n' +
+        '  True Profit: <span class="hl-ok">€221.03</span> (80.67%) · Identity: <span class="hl-ok">VERIFIED</span> · Foreign Cost Share: <span class="hl-key">68.45%</span>\n' +
+        '  Sensitivity: <span class="hl-ok">-5% → €222.84 (+66 bps)</span> · <span class="hl-dim">0% → €221.03</span> · <span class="hl-key">+5% → €219.22 (-66 bps)</span>'
     }
   };
 
@@ -1025,6 +1049,14 @@
       document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
     }},
+    { title: "Inspect 13-File Self-Verifying Audit Packet (07 · audit-packet)", sub: "Reproducible .zip + embedded zero-dependency verify.py (ADR-0005)", cat: "Action", run: function () {
+      renderSession("audit-packet");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect 12-Currency FX Normalization (08 · fx)", sub: "Cross-border EUR/GBP/CNY Decimal P&L + 5-point sensitivity matrix (-5%..+5%)", cat: "Action", run: function () {
+      renderSession("fx");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect Balanced Double-Entry GL (05 · ledger)", sub: "QuickBooks, Xero & Beancount export with Decimal cent-exactness & VCP anchor", cat: "Action", run: function () {
       renderSession("ledger");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1041,12 +1073,12 @@
     { title: "Safe-to-Spend & What-If Cash Studio", sub: "Interactive waterfall from Gross Sales to Tax Vault & Safe owner draw", cat: "Jump", run: function () {
       document.getElementById("cash-studio").scrollIntoView({ behavior: "smooth" });
     }},
-    { title: "Inspect Verbatim Source Code Gallery", sub: "core/proof.py, tax_cash_reserve.py, action_checklist.py, mcp_server.py", cat: "Jump", run: function () {
+    { title: "Inspect Verbatim Source Code Gallery", sub: "core/proof.py, tax_cash_reserve.py, action_checklist.py, src/omni_one/mcp/", cat: "Jump", run: function () {
       document.getElementById("code-craft").scrollIntoView({ behavior: "smooth" });
     }}
   ];
 
-  // Index all 10 Living Docs chapters
+  // Index all 11 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1059,7 +1091,7 @@
     });
   });
 
-  // Index all 26 MCP tools
+  // Index all 28 MCP tools
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({
       title: "MCP Tool: " + t.name,
@@ -1067,7 +1099,14 @@
       cat: "MCP",
       run: function () {
         renderMcpTools(t.cat);
-        renderSession(t.name === "accounting_ledger" ? "ledger" : (t.name === "diff_closes" ? "diff" : "mcp"));
+        var sess = t.name === "accounting_ledger"
+          ? "ledger"
+          : (t.name === "diff_closes"
+            ? "diff"
+            : (t.name === "audit_packet"
+              ? "audit-packet"
+              : (t.name === "fx_normalize" ? "fx" : "mcp")));
+        renderSession(sess);
         document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
       }
     });
