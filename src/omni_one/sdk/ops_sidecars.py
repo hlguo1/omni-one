@@ -1,4 +1,4 @@
-"""Omni-One Python SDK v2.4-v3.2 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation & chargeback shield sidecars mixin."""
+"""Omni-One Python SDK v2.4-v3.3 operational, treasury, pricing, landed-cost, liquidation, ad-ROAS, CFO orchestration, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials & multi-warehouse rebalancer sidecars mixin."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from omni_one.sdk.transport import OmniOneTransportBase
 
 
 class OpsSidecarsMixin(OmniOneTransportBase):
-    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation & chargeback shield."""
+    """Margin sentinel, notifications, fee audit, portfolio consolidation, cash runway, cohorts, tax season, pricing, landed costs, dead stock, ad-ROAS, autonomous CFO brief, subscriptions, US economic nexus, payout reconciliation, chargeback shield, GAAP 3-statement financials & multi-warehouse rebalancer."""
 
     # ---- v2.4 Margin Sentinel & Notification Payloads (Local + HTTP Parity) ----
 
@@ -1501,6 +1501,190 @@ class OpsSidecarsMixin(OmniOneTransportBase):
         if events is not None:
             payload["events"] = events
         return self._post("/api/v1/seller/chargebacks", payload)
+
+    # ---- v3.3 GAAP 3-Statement Financial Package & Multi-Warehouse Rebalancer (Local + HTTP Parity) ----
+
+    def build_financial_statements(
+        self,
+        *,
+        period_data: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        include_html: bool = False,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any] | str:
+        """Build a 4-way exact-cent reconciled GAAP 3-statement financial package. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if period_data is not None and not isinstance(period_data, dict):
+            raise ValueError("period_data must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "html", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported statements format {fmt!r}. Use json|html|markdown|terminal."
+            )
+
+        shop_arg = shop if (period_data is None or shop != "our shop") else None
+
+        if self.is_local:
+            from omni_one.packs.financial_statements import (
+                build_financial_statements as _build_financial_statements,
+            )
+            from omni_one.packs.financial_statements import (
+                make_demo_financial_period,
+                render_financial_statements_html,
+                render_financial_statements_markdown,
+                render_financial_statements_terminal,
+            )
+
+            target_period: dict[str, Any]
+            if period_data is not None:
+                target_period = period_data
+            elif demo:
+                target_period = make_demo_financial_period(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide period_data or set demo=True.")
+
+            res = _build_financial_statements(
+                target_period,
+                include_html=include_html,
+                shop=shop_arg,
+            )
+            if fmt == "html":
+                return str(res.get("html_report") or render_financial_statements_html(res))
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_financial_statements_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_financial_statements_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "include_html": include_html,
+            "format": fmt,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if period_data is not None:
+            payload["period_data"] = period_data
+        if fmt == "html":
+            return self._post_text("/api/v1/seller/statements", payload)
+        return self._post("/api/v1/seller/statements", payload)
+
+    def plan_warehouse_rebalance(
+        self,
+        *,
+        network_data: dict[str, Any] | list[dict[str, Any]] | None = None,
+        nodes: list[dict[str, Any]] | None = None,
+        lanes: list[dict[str, Any]] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        service_level: float = 0.95,
+        target_cover_days: int = 30,
+        min_donor_cover_days: int = 35,
+        default_lane_cost_usd: float = 2.50,
+        shop: str = "our shop",
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Compute statistical safety stock, ROP, and ROI-positive inter-warehouse transfers. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if network_data is not None:
+            if isinstance(network_data, list):
+                if not all(isinstance(it, dict) for it in network_data):
+                    raise ValueError("network_data list must contain node-SKU dicts")
+            elif not isinstance(network_data, dict):
+                raise ValueError("network_data must be a dict or a list of node-SKU dicts")
+        if nodes is not None and (
+            not isinstance(nodes, list) or not all(isinstance(it, dict) for it in nodes)
+        ):
+            raise ValueError("nodes must be a list of node-SKU dicts")
+        if lanes is not None and (
+            not isinstance(lanes, list) or not all(isinstance(it, dict) for it in lanes)
+        ):
+            raise ValueError("lanes must be a list of lane dicts")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported rebalance format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.warehouse_rebalancer import (
+                make_demo_warehouse_network,
+                render_rebalance_markdown,
+                render_rebalance_terminal,
+            )
+            from omni_one.packs.warehouse_rebalancer import (
+                plan_warehouse_rebalance as _plan_warehouse_rebalance,
+            )
+
+            target_network: dict[str, Any] | list[dict[str, Any]]
+            if network_data is not None:
+                if isinstance(network_data, list):
+                    target_network = (
+                        {"nodes": network_data, "lanes": lanes}
+                        if lanes is not None
+                        else network_data
+                    )
+                elif lanes is not None and "lanes" not in network_data:
+                    target_network = {**network_data, "lanes": lanes}
+                else:
+                    target_network = network_data
+            elif nodes is not None:
+                target_network = {"nodes": nodes, "lanes": lanes or []}
+            elif demo:
+                target_network = make_demo_warehouse_network(seed=seed, shop=shop)
+            else:
+                raise ValueError("Provide network_data, nodes, or set demo=True.")
+
+            res = _plan_warehouse_rebalance(
+                target_network,
+                service_level=service_level,
+                target_cover_days=target_cover_days,
+                min_donor_cover_days=min_donor_cover_days,
+                default_lane_cost_usd=default_lane_cost_usd,
+                shop=shop,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_rebalance_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_rebalance_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "service_level": service_level,
+            "target_cover_days": target_cover_days,
+            "min_donor_cover_days": min_donor_cover_days,
+            "default_lane_cost_usd": default_lane_cost_usd,
+            "shop": shop,
+            "format": fmt,
+        }
+        if network_data is not None:
+            payload["network_data"] = network_data
+        if nodes is not None:
+            payload["nodes"] = nodes
+        if lanes is not None:
+            payload["lanes"] = lanes
+        return self._post("/api/v1/seller/rebalance", payload)
 
 
 __all__ = [

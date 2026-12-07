@@ -204,6 +204,51 @@ def main() -> int:
     check("/api/v1/seller/close" in html or "/api/v1/seller/close" in js,
           "accountant references Daily Close API (same-origin)")
 
+    # 5j. GAAP 3-Statement Lender Pack Studio (v3.3) + strict zero-CDN / zero-.jpg gates.
+    for dom_id in (
+        "statementsStudio",
+        "btnLoadStatements",
+        "btnDownloadStatementsHtml",
+        "stmtTieOutBadge",
+        "stmtSummaryBody",
+        "stmtRatiosGrid",
+    ):
+        check(
+            re.search(r'id=["\']' + re.escape(dom_id) + r'["\']', html) is not None,
+            f'accountant index.html has id="{dom_id}"',
+        )
+    check("/api/v1/seller/statements" in html, "accountant index.html references /api/v1/seller/statements")
+    check("/api/v1/seller/statements" in js, "accountant app.js calls /api/v1/seller/statements")
+    check("API_STATEMENTS" in js, "accountant app.js defines API_STATEMENTS")
+    check("state.statements" in js, "accountant app.js tracks state.statements")
+    for stmt_fn in (
+        "loadFinancialStatements",
+        "renderFinancialStatements",
+        "downloadStatementsHtml",
+    ):
+        fn_pat = re.compile(r"(async\s+)?function\s+" + re.escape(stmt_fn) + r"\b")
+        check(fn_pat.search(js) is not None, f"accountant app.js defines {stmt_fn}()")
+        exp_pat = re.compile(re.escape(stmt_fn) + r"\s*:\s*" + re.escape(stmt_fn) + r"\b")
+        check(exp_pat.search(js) is not None, f"window.AccountantApp exposes {stmt_fn}")
+    check("_buildOfflineStatements" in js, "accountant app.js defines _buildOfflineStatements fallback")
+    check("_buildOfflineStatementsHtml" in js, "accountant app.js defines _buildOfflineStatementsHtml fallback")
+    check("OFFLINE GAAP PREVIEW" in js and "4/4 TIED OUT" in js, "accountant app.js includes 4-way GAAP tie-out badges")
+    check("omni-financial-statements.html" in js, "accountant app.js downloads omni-financial-statements.html")
+    google_fonts = re.findall(
+        r"fonts\.googleapis\.com|fonts\.gstatic\.com|@import\s+url\([\"']?https?://",
+        html,
+        re.IGNORECASE,
+    )
+    check(len(google_fonts) == 0, f"zero Google Fonts / external CSS @import in accountant index.html (found {len(google_fonts)})")
+    jpg_embeds = re.findall(
+        r'<img[^>]+src=["\'][^"\']*\.jpe?g["\']|url\(["\']?[^)"\']*\.jpe?g["\']?\)|\.jpe?g\b',
+        html + "\n" + js,
+        re.IGNORECASE,
+    )
+    check(len(jpg_embeds) == 0, f"zero .jpg/.jpeg references in accountant index.html/app.js (found {len(jpg_embeds)})")
+    jpg_files = [p.name for p in ACC.rglob("*") if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg"}]
+    check(len(jpg_files) == 0, f"zero .jpg/.jpeg image assets in web/accountant/ (found {len(jpg_files)})")
+
     # 6. Seller page upgrade: preserve + add.
     for i in SELLER_PRESERVE_IDS:
         check(f'id="{i}"' in seller, f"seller.html preserves id={i}")

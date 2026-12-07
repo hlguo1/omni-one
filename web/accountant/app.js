@@ -1525,9 +1525,14 @@ function printReport() {
  * --------------------------------------------------------------------- */
 
 /**
- * Module state: last rendered bundle (for copy/print/summary).
+ * Module state: last rendered bundle (for copy/print/summary) and
+ * GAAP 3-Statement Lender Pack state hook (v3.3).
  * cite: [app.js:render-state]
  */
+var API_STATEMENTS = "/api/v1/seller/statements";
+var state = {
+  statements: null
+};
 var _lastRender = { close: null, pl: null };
 
 /**
@@ -2194,6 +2199,23 @@ function wireUI() {
         resetAuditPacketUI();
       });
       apResetBtn._acctWired = true;
+    }
+  } catch (e) { /* ignore */ }
+  // Wire Section 9: GAAP 3-Statement Lender Pack Studio (v3.3)
+  try {
+    var stmtLoadBtn = accById("btnLoadStatements");
+    if (stmtLoadBtn && !stmtLoadBtn._acctWired) {
+      stmtLoadBtn.addEventListener("click", function () {
+        loadFinancialStatements();
+      });
+      stmtLoadBtn._acctWired = true;
+    }
+    var stmtHtmlBtn = accById("btnDownloadStatementsHtml");
+    if (stmtHtmlBtn && !stmtHtmlBtn._acctWired) {
+      stmtHtmlBtn.addEventListener("click", function () {
+        downloadStatementsHtml();
+      });
+      stmtHtmlBtn._acctWired = true;
     }
   } catch (e) { /* ignore */ }
   // Restore last close hint (best-effort).
@@ -4026,6 +4048,1191 @@ async function loadDemoAuditPacket(options) {
   return res;
 }
 
+/* ---------------------------------------------------------------------
+ * 8d. GAAP 3-Statement Lender Pack Studio (v3.3)
+ * Same-origin POST /api/v1/seller/statements with exact integer-cent
+ * 4-way GAAP tie-out & deterministic zero-error offline fallback.
+ * cite: [app.js:statements-studio]
+ * --------------------------------------------------------------------- */
+
+/**
+ * Format exact integer cents as US currency with thousands separators.
+ * @param {number} cents Exact integer cents.
+ * @param {{signed?: boolean}} [opts] Formatting options.
+ * @returns {string}
+ */
+function _stmtFmtCents(cents, opts) {
+  var n = Number(cents);
+  if (!isFinite(n)) {
+    return "—";
+  }
+  var intCents = Math.round(n);
+  var neg = intCents < 0;
+  var absCents = Math.abs(intCents);
+  var dollars = Math.floor(absCents / 100);
+  var rem = absCents % 100;
+  var dollarStr = String(dollars).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  var remStr = (rem < 10 ? "0" : "") + String(rem);
+  var prefix = neg ? "-" : (opts && opts.signed && intCents > 0 ? "+" : "");
+  return prefix + "$" + dollarStr + "." + remStr;
+}
+
+/**
+ * Format a percentage value with 1 decimal place.
+ * @param {unknown} v Numeric percent (0..100).
+ * @returns {string}
+ */
+function _stmtFmtPct(v) {
+  var n = Number(v);
+  if (!isFinite(n)) {
+    return "—";
+  }
+  return n.toFixed(1) + "%";
+}
+
+/**
+ * Format a financial multiple/ratio (e.g. "4.30x").
+ * @param {unknown} v Numeric ratio.
+ * @returns {string}
+ */
+function _stmtFmtRatio(v) {
+  var n = Number(v);
+  if (!isFinite(n)) {
+    return "—";
+  }
+  return n.toFixed(2) + "x";
+}
+
+/**
+ * Resolve optional API base override (?api= or localStorage.omni_api).
+ * @returns {string}
+ */
+function _stmtApiOverride() {
+  try {
+    var q = "";
+    if (typeof location !== "undefined" && location && location.search && typeof URLSearchParams !== "undefined") {
+      q = new URLSearchParams(location.search).get("api") || "";
+    }
+    var stored = "";
+    if (typeof localStorage !== "undefined" && localStorage) {
+      stored = localStorage.getItem("omni_api") || "";
+    }
+    return String(q || stored || "").trim().replace(/\/+$/, "");
+  } catch (e) {
+    return "";
+  }
+}
+
+/**
+ * Build same-origin (or override) URL for API_STATEMENTS.
+ * @param {string} path Relative endpoint path.
+ * @returns {string}
+ */
+function _stmtApiUrl(path) {
+  var ov = _stmtApiOverride();
+  return ov ? (ov + path) : path;
+}
+
+/**
+ * True when offline, file:// without API override, or fetch unavailable.
+ * @returns {boolean}
+ */
+function _stmtIsOfflineEnv() {
+  try {
+    if (typeof fetch !== "function") {
+      return true;
+    }
+    if (typeof navigator !== "undefined" && navigator && navigator.onLine === false) {
+      return true;
+    }
+    if (typeof location !== "undefined" && location && location.protocol === "file:" && !_stmtApiOverride()) {
+      return true;
+    }
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+/**
+ * Fetch wrapper with AbortController timeout (safe on older engines).
+ * @param {string} url Request URL.
+ * @param {object} init Fetch options.
+ * @param {number} [timeoutMs] Timeout in ms (default 15000).
+ * @returns {Promise<Response>}
+ */
+function _stmtFetchWithTimeout(url, init, timeoutMs) {
+  var ms = timeoutMs || 15000;
+  var opts = Object.assign({}, init || {});
+  var ctrl = null;
+  var timer = null;
+  try {
+    if (typeof AbortController === "function") {
+      ctrl = new AbortController();
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () {
+        try { ctrl.abort(); } catch (e) { /* ignore */ }
+      }, ms);
+    }
+  } catch (e) {
+    ctrl = null;
+  }
+  return fetch(url, opts).then(function (r) {
+    if (timer) { clearTimeout(timer); }
+    return r;
+  }, function (err) {
+    if (timer) { clearTimeout(timer); }
+    throw err;
+  });
+}
+
+/**
+ * Build a deterministic, exact integer-cent 3-Statement GAAP Lender Pack
+ * with programmatically verified 4-way GAAP tie-out (works 100% offline).
+ *
+ * Verified integer-cent GAAP identities:
+ *   1. Assets == Liabilities + Equity ($52,270.00 == $18,457.50 + $33,812.50, Imbalance $0.00)
+ *   2. Beginning RE + Net Income - Distributions == Ending RE ($13,000.00 + $7,312.50 - $1,500.00 == $18,812.50)
+ *   3. Beginning Cash + OCF + ICF + FCF == Ending Cash ($18,500.00 + $8,320.00 - $1,800.00 - $3,000.00 == $22,020.00)
+ *   4. All 3 Statements Tied Out (4/4)
+ *
+ * @param {{shop?: string, period_start?: string, period_end?: string}} [opts]
+ * @returns {object}
+ * cite: [app.js:_buildOfflineStatements]
+ */
+function _buildOfflineStatements(opts) {
+  var o = opts || {};
+  var shop = String(o.shop || (_lastRender && _lastRender.close && _lastRender.close.shop) || "our shop");
+  var periodStart = String(o.period_start || "2026-10-01");
+  var periodEnd = String(o.period_end || (_lastRender && _lastRender.close && _lastRender.close.date) || "2026-10-31");
+
+  // 1) Opening Balance Sheet (exact integer cents)
+  var begCash = 1850000;       // $18,500.00
+  var begAr = 420000;          //  $4,200.00
+  var begInv = 1280000;        // $12,800.00
+  var begPrepaid = 150000;     //  $1,500.00
+  var begPpe = 900000;         //  $9,000.00
+  var begAp = 380000;          //  $3,800.00
+  var begSalesTax = 95000;     //    $950.00
+  var begAccrued = 125000;     //  $1,250.00
+  var begStDebt = 200000;      //  $2,000.00
+  var begLtDebt = 1000000;     // $10,000.00
+  var paidInCapital = 1500000; // $15,000.00
+  var begRe = 1300000;         // $13,000.00
+
+  // 2) Income Statement (exact integer cents)
+  var grossRevenue = 4480000;  // $44,800.00
+  var returnsDiscounts = -230000; // -$2,300.00
+  var netRevenue = grossRevenue + returnsDiscounts; // $42,500.00 (4,250,000c)
+  var cogs = 1445000;          // $14,450.00
+  var grossProfit = netRevenue - cogs; // $28,050.00 (2,805,000c)
+  var opexFees = 259250;       //  $2,592.50
+  var opexShip = 382500;       //  $3,825.00
+  var opexMktg = 510000;       //  $5,100.00
+  var opexGna = 633250;        //  $6,332.50
+  var operatingExpenses = opexFees + opexShip + opexMktg + opexGna; // $17,850.00 (1,785,000c)
+  var ebitda = grossProfit - operatingExpenses; // $10,200.00 (1,020,000c)
+  var deprAmort = 30000;       //    $300.00 (non-cash D&A)
+  var operatingIncome = ebitda - deprAmort; // $9,900.00 (990,000c)
+  var interestExpense = 15000; //    $150.00
+  var preTaxIncome = operatingIncome - interestExpense; // $9,750.00 (975,000c)
+  var taxProvision = 243750;   //  $2,437.50 (25.0%)
+  var netIncome = preTaxIncome - taxProvision; // $7,312.50 (731,250c)
+
+  // 3) Working Capital, CapEx & Financing Movements (exact integer cents)
+  var deltaAr = 55000;         // +$550.00 (cash outflow -$550.00)
+  var deltaInv = 90000;        // +$900.00 (cash outflow -$900.00)
+  var deltaPrepaid = -20000;   // -$200.00 (cash inflow +$200.00)
+  var deltaAp = 45000;         // +$450.00 (cash inflow +$450.00)
+  var deltaSalesTax = 32000;   // +$320.00 (cash inflow +$320.00)
+  var deltaAccrued = 118750;   // +$1,187.50 (cash inflow +$1,187.50)
+  var wcCashAdj = (-deltaAr) + (-deltaInv) + (-deltaPrepaid) + deltaAp + deltaSalesTax + deltaAccrued; // +$707.50
+
+  var capex = 180000;          // $1,800.00 equipment & fulfillment CapEx
+  var stDebtRepay = 25000;     //   $250.00
+  var ltDebtRepay = 125000;    // $1,250.00
+  var distributions = 150000;  // $1,500.00 owner draws
+
+  // 4) Cash Flow Statement (Indirect Method, exact integer cents)
+  var operatingCf = netIncome + deprAmort + wcCashAdj; // $8,320.00 (832,000c)
+  var investingCf = -capex;                            // -$1,800.00 (-180,000c)
+  var financingCf = -(stDebtRepay + ltDebtRepay + distributions); // -$3,000.00 (-300,000c)
+  var netChangeInCash = operatingCf + investingCf + financingCf;  // +$3,520.00 (352,000c)
+  var endingCash = begCash + netChangeInCash;                     // $22,020.00 (2,202,000c)
+
+  // 5) Ending Balance Sheet (exact integer cents)
+  var endAr = begAr + deltaAr;                     //  $4,750.00
+  var endInv = begInv + deltaInv;                  // $13,700.00
+  var endPrepaid = begPrepaid + deltaPrepaid;      //  $1,300.00
+  var totalCurrentAssets = endingCash + endAr + endInv + endPrepaid; // $41,770.00 (4,177,000c)
+  var endPpe = begPpe + capex - deprAmort;         // $10,500.00 (1,050,000c)
+  var totalAssets = totalCurrentAssets + endPpe;   // $52,270.00 (5,227,000c)
+
+  var endAp = begAp + deltaAp;                     //  $4,250.00
+  var endSalesTax = begSalesTax + deltaSalesTax;   //  $1,270.00
+  var endAccrued = begAccrued + deltaAccrued;      //  $2,437.50
+  var endStDebt = begStDebt - stDebtRepay;         //  $1,750.00
+  var totalCurrentLiabilities = endAp + endSalesTax + endAccrued + endStDebt; // $9,707.50 (970,750c)
+  var endLtDebt = begLtDebt - ltDebtRepay;         //  $8,750.00 (875,000c)
+  var totalLiabilities = totalCurrentLiabilities + endLtDebt; // $18,457.50 (1,845,750c)
+
+  var endRe = begRe + netIncome - distributions;   // $18,812.50 (1,881,250c)
+  var totalEquity = paidInCapital + endRe;         // $33,812.50 (3,381,250c)
+  var imbalance = totalAssets - (totalLiabilities + totalEquity); // 0 cents ($0.00)
+
+  // 6) Programmatic 4-Way GAAP Tie-Out Verification
+  var assetsEqLiabEquity = (imbalance === 0) && (totalAssets === totalLiabilities + totalEquity);
+  var reReconciled = (begRe + netIncome - distributions === endRe);
+  var cfReconciled = (begCash + operatingCf + investingCf + financingCf === endingCash) &&
+    (netChangeInCash === operatingCf + investingCf + financingCf);
+  var threeStmtTiedOut = Boolean(assetsEqLiabEquity && reReconciled && cfReconciled);
+  var passedCount = (assetsEqLiabEquity ? 1 : 0) + (reReconciled ? 1 : 0) +
+    (cfReconciled ? 1 : 0) + (threeStmtTiedOut ? 1 : 0);
+
+  // 7) Lender & Investor Ratios
+  var grossMarginPct = netRevenue > 0 ? Math.round((grossProfit / netRevenue) * 1000) / 10 : 0;
+  var ebitdaMarginPct = netRevenue > 0 ? Math.round((ebitda / netRevenue) * 1000) / 10 : 0;
+  var netMarginPct = netRevenue > 0 ? Math.round((netIncome / netRevenue) * 1000) / 10 : 0;
+  var currentRatio = totalCurrentLiabilities > 0 ? Math.round((totalCurrentAssets / totalCurrentLiabilities) * 100) / 100 : 0;
+  var quickRatio = totalCurrentLiabilities > 0 ? Math.round(((endingCash + endAr) / totalCurrentLiabilities) * 100) / 100 : 0;
+  var debtToEquity = totalEquity > 0 ? Math.round((totalLiabilities / totalEquity) * 100) / 100 : 0;
+  var workingCapitalCents = totalCurrentAssets - totalCurrentLiabilities; // $32,062.50 (3,206,250c)
+
+  return {
+    schema_version: "gaap-statements-1.0-offline",
+    mode: "offline_preview",
+    offline_preview: true,
+    source: "offline_fallback",
+    shop: shop,
+    currency: "USD",
+    period_start: periodStart,
+    period_end: periodEnd,
+    period_label: periodStart + " to " + periodEnd,
+    badge_label: "OFFLINE GAAP PREVIEW · " + passedCount + "/4 TIED OUT",
+    income_statement: {
+      gross_revenue_cents: grossRevenue,
+      returns_discounts_cents: returnsDiscounts,
+      net_revenue_cents: netRevenue,
+      net_revenue_usd: netRevenue / 100,
+      cogs_cents: cogs,
+      cogs_usd: cogs / 100,
+      gross_profit_cents: grossProfit,
+      gross_profit_usd: grossProfit / 100,
+      operating_expenses_cents: operatingExpenses,
+      operating_expenses_usd: operatingExpenses / 100,
+      ebitda_cents: ebitda,
+      ebitda_usd: ebitda / 100,
+      depreciation_amortization_cents: deprAmort,
+      operating_income_cents: operatingIncome,
+      interest_expense_cents: interestExpense,
+      pre_tax_income_cents: preTaxIncome,
+      tax_provision_cents: taxProvision,
+      net_income_cents: netIncome,
+      net_income_usd: netIncome / 100
+    },
+    balance_sheet: {
+      ending_cash_cents: endingCash,
+      ending_cash_usd: endingCash / 100,
+      accounts_receivable_cents: endAr,
+      inventory_cents: endInv,
+      prepaid_expenses_cents: endPrepaid,
+      total_current_assets_cents: totalCurrentAssets,
+      net_ppe_cents: endPpe,
+      total_assets_cents: totalAssets,
+      total_assets_usd: totalAssets / 100,
+      accounts_payable_cents: endAp,
+      sales_tax_payable_cents: endSalesTax,
+      accrued_expenses_cents: endAccrued,
+      short_term_debt_cents: endStDebt,
+      total_current_liabilities_cents: totalCurrentLiabilities,
+      long_term_debt_cents: endLtDebt,
+      total_liabilities_cents: totalLiabilities,
+      total_liabilities_usd: totalLiabilities / 100,
+      paid_in_capital_cents: paidInCapital,
+      beginning_retained_earnings_cents: begRe,
+      distributions_cents: distributions,
+      ending_retained_earnings_cents: endRe,
+      total_equity_cents: totalEquity,
+      total_equity_usd: totalEquity / 100,
+      imbalance_cents: imbalance,
+      imbalance_usd: imbalance / 100
+    },
+    cash_flow_statement: {
+      beginning_cash_cents: begCash,
+      beginning_cash_usd: begCash / 100,
+      net_income_cents: netIncome,
+      depreciation_amortization_cents: deprAmort,
+      working_capital_adjustment_cents: wcCashAdj,
+      operating_cf_cents: operatingCf,
+      operating_cf_usd: operatingCf / 100,
+      investing_cf_cents: investingCf,
+      investing_cf_usd: investingCf / 100,
+      financing_cf_cents: financingCf,
+      financing_cf_usd: financingCf / 100,
+      net_change_in_cash_cents: netChangeInCash,
+      net_change_in_cash_usd: netChangeInCash / 100,
+      ending_cash_cents: endingCash,
+      ending_cash_usd: endingCash / 100
+    },
+    ratios: {
+      gross_margin_pct: grossMarginPct,
+      ebitda_margin_pct: ebitdaMarginPct,
+      net_margin_pct: netMarginPct,
+      current_ratio: currentRatio,
+      quick_ratio: quickRatio,
+      debt_to_equity: debtToEquity,
+      working_capital_cents: workingCapitalCents,
+      working_capital_usd: workingCapitalCents / 100
+    },
+    tie_out: {
+      assets_eq_liabilities_plus_equity: assetsEqLiabEquity,
+      retained_earnings_reconciled: reReconciled,
+      cash_flow_reconciled: cfReconciled,
+      three_statement_tied_out: threeStmtTiedOut,
+      all_tied_out: threeStmtTiedOut,
+      passed_count: passedCount,
+      total_checks: 4,
+      imbalance_cents: imbalance
+    },
+    merkle_root: ""
+  };
+}
+
+/**
+ * Helper to extract an integer-cent amount from one or more candidate objects.
+ * Checks `*_cents` keys first, then `*_usd` / plain dollar keys (* 100).
+ * @param {Array<object|null|undefined>} objs Candidate containers.
+ * @param {string[]} centKeys Keys holding integer cents.
+ * @param {string[]} usdKeys Keys holding USD floats.
+ * @param {number|null} fallback Fallback integer cents.
+ * @returns {number|null}
+ */
+function _stmtPickCents(objs, centKeys, usdKeys, fallback) {
+  for (var oi = 0; oi < objs.length; oi++) {
+    var obj = objs[oi];
+    if (!obj || typeof obj !== "object") { continue; }
+    for (var ci = 0; ci < centKeys.length; ci++) {
+      var ck = centKeys[ci];
+      if (obj[ck] != null && typeof obj[ck] !== "boolean" && isFinite(Number(obj[ck]))) {
+        return Math.round(Number(obj[ck]));
+      }
+    }
+    for (var ui = 0; ui < usdKeys.length; ui++) {
+      var uk = usdKeys[ui];
+      if (obj[uk] != null && typeof obj[uk] !== "boolean" && isFinite(Number(obj[uk]))) {
+        return Math.round(Number(obj[uk]) * 100);
+      }
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Helper to extract a finite float metric from candidate objects.
+ * @param {Array<object|null|undefined>} objs Candidate containers.
+ * @param {string[]} keys Candidate keys.
+ * @param {number|null} fallback Fallback value.
+ * @returns {number|null}
+ */
+function _stmtPickNum(objs, keys, fallback) {
+  for (var oi = 0; oi < objs.length; oi++) {
+    var obj = objs[oi];
+    if (!obj || typeof obj !== "object") { continue; }
+    for (var ki = 0; ki < keys.length; ki++) {
+      var k = keys[ki];
+      if (obj[k] != null && typeof obj[k] !== "boolean" && isFinite(Number(obj[k]))) {
+        return Number(obj[k]);
+      }
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Helper to extract a boolean flag from candidate objects.
+ * @param {Array<object|null|undefined>} objs Candidate containers.
+ * @param {string[]} keys Candidate boolean keys.
+ * @param {boolean|null} fallback Fallback value.
+ * @returns {boolean|null}
+ */
+function _stmtPickBool(objs, keys, fallback) {
+  for (var oi = 0; oi < objs.length; oi++) {
+    var obj = objs[oi];
+    if (!obj || typeof obj !== "object") { continue; }
+    for (var ki = 0; ki < keys.length; ki++) {
+      var k = keys[ki];
+      if (typeof obj[k] === "boolean") {
+        return obj[k];
+      }
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Normalize either an offline preview object or a live POST /api/v1/seller/statements
+ * payload into a canonical 3-statement structure for UI rendering & HTML export.
+ * @param {object} raw Raw statement payload.
+ * @param {{offline?: boolean}} [opts]
+ * @returns {object}
+ * cite: [app.js:_normalizeStatementsReport]
+ */
+function _normalizeStatementsReport(raw, opts) {
+  var r = (raw && typeof raw === "object") ? raw : _buildOfflineStatements();
+  var isObj = r.income_statement || r.pnl || r.is || {};
+  var bsObj = r.balance_sheet || r.bs || {};
+  var bsAssets = (bsObj.assets && typeof bsObj.assets === "object") ? bsObj.assets : {};
+  var bsCurAssets = (bsAssets.current && typeof bsAssets.current === "object") ? bsAssets.current :
+    ((bsObj.current_assets && typeof bsObj.current_assets === "object") ? bsObj.current_assets : {});
+  var bsLiab = (bsObj.liabilities && typeof bsObj.liabilities === "object") ? bsObj.liabilities : {};
+  var bsCurLiab = (bsLiab.current && typeof bsLiab.current === "object") ? bsLiab.current :
+    ((bsObj.current_liabilities && typeof bsObj.current_liabilities === "object") ? bsObj.current_liabilities : {});
+  var bsEq = (bsObj.equity && typeof bsObj.equity === "object") ? bsObj.equity : {};
+  var cfObj = r.cash_flow_statement || r.cash_flow || r.cash_flows || r.cf || {};
+  var cfOp = (cfObj.operating && typeof cfObj.operating === "object") ? cfObj.operating :
+    ((cfObj.operating_activities && typeof cfObj.operating_activities === "object") ? cfObj.operating_activities : {});
+  var cfInv = (cfObj.investing && typeof cfObj.investing === "object") ? cfObj.investing :
+    ((cfObj.investing_activities && typeof cfObj.investing_activities === "object") ? cfObj.investing_activities : {});
+  var cfFin = (cfObj.financing && typeof cfObj.financing === "object") ? cfObj.financing :
+    ((cfObj.financing_activities && typeof cfObj.financing_activities === "object") ? cfObj.financing_activities : {});
+  var ratObj = r.ratios || r.lender_ratios || r.financial_ratios || r.metrics || {};
+  var tieObj = r.tie_out || r.tie_outs || r.reconciliation || r.gaap_tie_out || r.verification || {};
+
+  var isOffline = (opts && typeof opts.offline === "boolean")
+    ? opts.offline
+    : Boolean(r.offline_preview || r.mode === "offline_preview" || r.source === "offline_fallback");
+
+  // Income Statement
+  var netRev = _stmtPickCents([isObj, r], ["net_revenue_cents", "revenue_cents", "total_revenue_cents"], ["net_revenue_usd", "net_revenue", "revenue_usd", "revenue"], 0);
+  var cogs = _stmtPickCents([isObj, r], ["cogs_cents", "cost_of_goods_sold_cents"], ["cogs_usd", "cogs", "cost_of_goods_sold_usd"], 0);
+  var grossProfit = _stmtPickCents([isObj, r], ["gross_profit_cents"], ["gross_profit_usd", "gross_profit"], netRev - cogs);
+  var opex = _stmtPickCents([isObj, r], ["operating_expenses_cents", "total_opex_cents", "opex_cents"], ["operating_expenses_usd", "operating_expenses", "opex_usd"], Math.max(0, grossProfit - _stmtPickCents([isObj, r], ["ebitda_cents"], ["ebitda_usd", "ebitda"], 0)));
+  var ebitda = _stmtPickCents([isObj, r], ["ebitda_cents", "operating_income_cents", "ebit_cents"], ["ebitda_usd", "ebitda", "operating_income_usd", "operating_income"], grossProfit - opex);
+  var deprAmort = _stmtPickCents([isObj, cfObj, r], ["depreciation_amortization_cents", "da_cents", "depreciation_cents"], ["depreciation_amortization_usd", "depreciation_usd"], 0);
+  var interest = _stmtPickCents([isObj, r], ["interest_expense_cents"], ["interest_expense_usd", "interest_expense"], 0);
+  var taxProv = _stmtPickCents([isObj, r], ["tax_provision_cents", "income_tax_expense_cents", "income_tax_cents", "tax_expense_cents"], ["tax_provision_usd", "income_tax_expense_usd", "income_tax_usd", "tax_expense_usd"], 0);
+  var netIncome = _stmtPickCents([isObj, r], ["net_income_cents", "net_profit_cents", "true_profit_cents"], ["net_income_usd", "net_income", "net_profit_usd", "net_profit"], ebitda - deprAmort - interest - taxProv);
+
+  // Balance Sheet
+  var endCash = _stmtPickCents(
+    [bsObj, bsAssets, bsCurAssets, cfObj, r],
+    ["ending_cash_cents", "cash_cents", "cash_and_equivalents_cents", "cash_and_cash_equivalents_cents"],
+    ["ending_cash_usd", "ending_cash", "cash_usd", "cash", "cash_and_equivalents_usd"],
+    0
+  );
+  var arCents = _stmtPickCents([bsObj, bsAssets, bsCurAssets], ["accounts_receivable_cents", "ar_cents", "receivables_cents"], ["accounts_receivable_usd", "accounts_receivable", "ar_usd"], 0);
+  var invCents = _stmtPickCents([bsObj, bsAssets, bsCurAssets], ["inventory_cents"], ["inventory_usd", "inventory"], 0);
+  var totalCurAssets = _stmtPickCents(
+    [bsObj, bsAssets, bsCurAssets],
+    ["total_current_assets_cents", "current_assets_cents", "current_assets_total_cents"],
+    ["total_current_assets_usd", "current_assets_usd", "current_assets"],
+    endCash + arCents + invCents
+  );
+  var totalAssets = _stmtPickCents(
+    [bsObj, bsAssets, r],
+    ["total_assets_cents", "assets_total_cents", "total_cents"],
+    ["total_assets_usd", "total_assets", "assets_total_usd"],
+    totalCurAssets
+  );
+  var totalCurLiab = _stmtPickCents(
+    [bsObj, bsLiab, bsCurLiab],
+    ["total_current_liabilities_cents", "current_liabilities_cents", "current_liabilities_total_cents"],
+    ["total_current_liabilities_usd", "current_liabilities_usd", "current_liabilities"],
+    0
+  );
+  var totalLiab = _stmtPickCents(
+    [bsObj, bsLiab, r],
+    ["total_liabilities_cents", "liabilities_total_cents", "total_cents"],
+    ["total_liabilities_usd", "total_liabilities", "liabilities_total_usd"],
+    totalCurLiab
+  );
+  var totalEquity = _stmtPickCents(
+    [bsObj, bsEq, r],
+    ["total_equity_cents", "equity_total_cents", "stockholders_equity_cents", "owners_equity_cents", "total_cents"],
+    ["total_equity_usd", "total_equity", "stockholders_equity_usd", "owners_equity_usd"],
+    totalAssets - totalLiab
+  );
+  var imbalance = _stmtPickCents(
+    [bsObj, tieObj, r],
+    ["imbalance_cents", "balance_imbalance_cents", "accounting_equation_diff_cents"],
+    ["imbalance_usd", "imbalance", "balance_imbalance_usd"],
+    totalAssets - (totalLiab + totalEquity)
+  );
+  var begRe = _stmtPickCents([bsObj, bsEq], ["beginning_retained_earnings_cents", "opening_retained_earnings_cents"], ["beginning_retained_earnings_usd", "opening_retained_earnings_usd"], null);
+  var endRe = _stmtPickCents([bsObj, bsEq], ["ending_retained_earnings_cents", "retained_earnings_cents"], ["ending_retained_earnings_usd", "retained_earnings_usd"], null);
+  var distCents = _stmtPickCents([bsObj, bsEq, cfObj], ["distributions_cents", "owner_distributions_cents", "dividends_cents"], ["distributions_usd", "owner_distributions_usd", "dividends_usd"], 0);
+
+  // Cash Flow Statement
+  var begCash = _stmtPickCents([cfObj, r], ["beginning_cash_cents", "opening_cash_cents", "start_cash_cents"], ["beginning_cash_usd", "beginning_cash", "opening_cash_usd", "opening_cash"], null);
+  var ocf = _stmtPickCents(
+    [cfObj, cfOp, r],
+    ["operating_cf_cents", "operating_cash_flow_cents", "cash_from_operations_cents", "cfo_cents", "net_cash_from_operating_activities_cents", "total_cents"],
+    ["operating_cf_usd", "operating_cf", "operating_cash_flow_usd", "operating_cash_flow", "cfo_usd"],
+    0
+  );
+  var icf = _stmtPickCents(
+    [cfObj, cfInv, r],
+    ["investing_cf_cents", "investing_cash_flow_cents", "cash_from_investing_cents", "cfi_cents", "net_cash_from_investing_activities_cents", "total_cents"],
+    ["investing_cf_usd", "investing_cf", "investing_cash_flow_usd", "investing_cash_flow", "cfi_usd"],
+    0
+  );
+  var fcf = _stmtPickCents(
+    [cfObj, cfFin, r],
+    ["financing_cf_cents", "financing_cash_flow_cents", "cash_from_financing_cents", "cff_cents", "net_cash_from_financing_activities_cents", "total_cents"],
+    ["financing_cf_usd", "financing_cf", "financing_cash_flow_usd", "financing_cash_flow", "cff_usd"],
+    0
+  );
+  var netCashChange = _stmtPickCents(
+    [cfObj, r],
+    ["net_change_in_cash_cents", "net_cash_change_cents", "change_in_cash_cents"],
+    ["net_change_in_cash_usd", "net_change_in_cash", "net_cash_change_usd"],
+    ocf + icf + fcf
+  );
+  var cfEndCash = _stmtPickCents(
+    [cfObj, r],
+    ["ending_cash_cents", "closing_cash_cents"],
+    ["ending_cash_usd", "ending_cash", "closing_cash_usd"],
+    endCash
+  );
+  if (begCash === null) {
+    begCash = cfEndCash - netCashChange;
+  }
+
+  // 4-Way GAAP Tie-Out Flags
+  var bsOk = _stmtPickBool(
+    [tieObj, bsObj, r],
+    ["assets_eq_liabilities_plus_equity", "balance_sheet_balanced", "accounting_equation_balanced", "bs_balanced", "balance_sheet_tied_out"],
+    null
+  );
+  if (bsOk === null) {
+    bsOk = (imbalance === 0) && (totalAssets === totalLiab + totalEquity);
+  }
+  var reOk = _stmtPickBool(
+    [tieObj, bsObj, r],
+    ["retained_earnings_reconciled", "re_reconciled", "equity_rollforward_ok", "retained_earnings_tied_out"],
+    null
+  );
+  if (reOk === null) {
+    if (begRe !== null && endRe !== null) {
+      reOk = (begRe + netIncome - distCents === endRe);
+    } else {
+      reOk = _stmtPickBool([tieObj, r], ["all_tied_out", "three_statement_tied_out", "tied_out", "verified"], bsOk);
+    }
+  }
+  var cfOk = _stmtPickBool(
+    [tieObj, cfObj, r],
+    ["cash_flow_reconciled", "cf_reconciled", "cash_reconciled", "cash_flow_tied_out"],
+    null
+  );
+  if (cfOk === null) {
+    cfOk = (begCash + ocf + icf + fcf === cfEndCash) && (cfEndCash === endCash) && (netCashChange === ocf + icf + fcf);
+  }
+  var allOk = _stmtPickBool(
+    [tieObj, r],
+    ["three_statement_tied_out", "all_tied_out", "statements_tied_out", "tied_out"],
+    null
+  );
+  if (allOk === null) {
+    allOk = Boolean(bsOk && reOk && cfOk);
+  }
+  var passedCount = (bsOk ? 1 : 0) + (reOk ? 1 : 0) + (cfOk ? 1 : 0) + (allOk ? 1 : 0);
+
+  // Ratios
+  var grossMarginPct = _stmtPickNum([ratObj, isObj, r], ["gross_margin_pct"], null);
+  if (grossMarginPct === null) {
+    var gmRaw = _stmtPickNum([ratObj, isObj], ["gross_margin"], null);
+    grossMarginPct = gmRaw !== null ? (Math.abs(gmRaw) <= 1 ? gmRaw * 100 : gmRaw) : (netRev > 0 ? (grossProfit / netRev) * 100 : 0);
+  }
+  var ebitdaMarginPct = _stmtPickNum([ratObj, isObj, r], ["ebitda_margin_pct"], null);
+  if (ebitdaMarginPct === null) {
+    var emRaw = _stmtPickNum([ratObj, isObj], ["ebitda_margin"], null);
+    ebitdaMarginPct = emRaw !== null ? (Math.abs(emRaw) <= 1 ? emRaw * 100 : emRaw) : (netRev > 0 ? (ebitda / netRev) * 100 : 0);
+  }
+  var netMarginPct = _stmtPickNum([ratObj, isObj, r], ["net_margin_pct", "net_profit_margin_pct"], null);
+  if (netMarginPct === null) {
+    var nmRaw = _stmtPickNum([ratObj, isObj], ["net_margin", "net_profit_margin"], null);
+    netMarginPct = nmRaw !== null ? (Math.abs(nmRaw) <= 1 ? nmRaw * 100 : nmRaw) : (netRev > 0 ? (netIncome / netRev) * 100 : 0);
+  }
+  var currentRatio = _stmtPickNum([ratObj, r], ["current_ratio"], totalCurLiab > 0 ? (totalCurAssets / totalCurLiab) : null);
+  var quickRatio = _stmtPickNum([ratObj, r], ["quick_ratio", "acid_test_ratio"], totalCurLiab > 0 ? ((endCash + arCents) / totalCurLiab) : null);
+  var debtToEquity = _stmtPickNum([ratObj, r], ["debt_to_equity", "debt_to_equity_ratio"], totalEquity > 0 ? (totalLiab / totalEquity) : null);
+  var workingCapitalCents = _stmtPickCents(
+    [ratObj, bsObj, r],
+    ["working_capital_cents", "net_working_capital_cents"],
+    ["working_capital_usd", "working_capital", "net_working_capital_usd"],
+    totalCurAssets - totalCurLiab
+  );
+
+  var shop = String(r.shop || r.entity || r.company || "our shop");
+  var periodLabel = String(
+    r.period_label ||
+    (r.period_start && r.period_end ? (r.period_start + " to " + r.period_end) : "") ||
+    r.period ||
+    r.as_of_date ||
+    r.date ||
+    "Current Period"
+  );
+  var merkleRoot = String(
+    r.statements_merkle_root ||
+    r.statement_merkle_root ||
+    r.merkle_root ||
+    (r.vcp_anchor && (r.vcp_anchor.evidence_root || r.vcp_anchor.close_digest)) ||
+    ""
+  );
+  var sourceTag = isOffline ? "OFFLINE GAAP PREVIEW" : "LIVE API";
+  var badgeLabel = (passedCount === 4 && allOk)
+    ? (isOffline ? "OFFLINE GAAP PREVIEW · 4/4 TIED OUT" : "LIVE API · 4/4 TIED OUT")
+    : (sourceTag + " · " + passedCount + "/4 TIED OUT");
+
+  return {
+    shop: shop,
+    currency: String(r.currency || "USD"),
+    period_label: periodLabel,
+    offline_preview: isOffline,
+    source_tag: sourceTag,
+    badge_label: badgeLabel,
+    merkle_root: merkleRoot,
+    income_statement: {
+      net_revenue_cents: netRev,
+      cogs_cents: cogs,
+      gross_profit_cents: grossProfit,
+      operating_expenses_cents: opex,
+      ebitda_cents: ebitda,
+      depreciation_amortization_cents: deprAmort,
+      interest_expense_cents: interest,
+      tax_provision_cents: taxProv,
+      net_income_cents: netIncome
+    },
+    balance_sheet: {
+      ending_cash_cents: endCash,
+      accounts_receivable_cents: arCents,
+      inventory_cents: invCents,
+      total_current_assets_cents: totalCurAssets,
+      total_assets_cents: totalAssets,
+      total_current_liabilities_cents: totalCurLiab,
+      total_liabilities_cents: totalLiab,
+      total_equity_cents: totalEquity,
+      imbalance_cents: imbalance
+    },
+    cash_flow_statement: {
+      beginning_cash_cents: begCash,
+      operating_cf_cents: ocf,
+      investing_cf_cents: icf,
+      financing_cf_cents: fcf,
+      net_change_in_cash_cents: netCashChange,
+      ending_cash_cents: cfEndCash
+    },
+    ratios: {
+      gross_margin_pct: grossMarginPct,
+      ebitda_margin_pct: ebitdaMarginPct,
+      net_margin_pct: netMarginPct,
+      current_ratio: currentRatio,
+      quick_ratio: quickRatio,
+      debt_to_equity: debtToEquity,
+      working_capital_cents: workingCapitalCents
+    },
+    tie_out: {
+      assets_eq_liabilities_plus_equity: Boolean(bsOk),
+      retained_earnings_reconciled: Boolean(reOk),
+      cash_flow_reconciled: Boolean(cfOk),
+      three_statement_tied_out: Boolean(allOk),
+      passed_count: passedCount,
+      total_checks: 4,
+      imbalance_cents: imbalance
+    },
+    raw: r
+  };
+}
+
+/**
+ * Render GAAP 3-Statement Lender Pack into Section 9 (#statementsStudio):
+ *   - #stmtTieOutBadge (4-way GAAP tie-out status strip + live/offline badge)
+ *   - #stmtSummaryBody (Income Statement, Balance Sheet, Cash Flow summary rows)
+ *   - #stmtRatiosGrid  (7 lender & investor ratio cards)
+ *
+ * Safe no-op when DOM nodes are absent (e.g. Node.js unit tests).
+ * @param {object} rep Raw or normalized 3-statement report.
+ * @returns {object} Normalized statement report.
+ * cite: [app.js:renderFinancialStatements]
+ */
+function renderFinancialStatements(rep) {
+  var norm = _normalizeStatementsReport(rep || _buildOfflineStatements());
+  state.statements = rep || norm;
+
+  var badgeEl = accById("stmtTieOutBadge");
+  var bodyEl = accById("stmtSummaryBody");
+  var ratiosEl = accById("stmtRatiosGrid");
+
+  var t = norm.tie_out;
+  var inc = norm.income_statement;
+  var bs = norm.balance_sheet;
+  var cf = norm.cash_flow_statement;
+  var rat = norm.ratios;
+
+  if (badgeEl) {
+    var allPass = t.passed_count === 4 && t.three_statement_tied_out;
+    badgeEl.className = "stmt-tieout-strip " + (allPass ? "stmt-tieout-ok" : "stmt-tieout-fail");
+    var pillCls = allPass ? "stmt-pill ok" : "stmt-pill fail";
+    var checks = [
+      { ok: t.assets_eq_liabilities_plus_equity, label: "Assets == Liab + Equity" },
+      { ok: t.retained_earnings_reconciled, label: "RE Reconciled" },
+      { ok: t.cash_flow_reconciled, label: "CF Reconciled" },
+      { ok: t.three_statement_tied_out, label: "3-Stmt Tied Out" }
+    ];
+    var metaBits = [
+      "Shop: " + norm.shop,
+      "Period: " + norm.period_label,
+      "Imbalance: " + _stmtFmtCents(bs.imbalance_cents)
+    ];
+    if (norm.merkle_root) {
+      metaBits.push("Seal: " + norm.merkle_root.slice(0, 12));
+    }
+    badgeEl.innerHTML =
+      '<div class="stmt-tieout-top">' +
+        '<span class="' + pillCls + '">' + accEsc(norm.badge_label) + "</span>" +
+        '<span class="tiny">' + accEsc(metaBits.join(" · ")) + "</span>" +
+      "</div>" +
+      '<div class="stmt-checks" aria-label="4-Way GAAP Tie-Out Checks">' +
+        checks.map(function (c) {
+          var cls = c.ok ? "stmt-chk ok" : "stmt-chk bad";
+          var icon = c.ok ? "\u2713" : "\u2717";
+          return '<span class="' + cls + '">' + icon + " " + accEsc(c.label) + "</span>";
+        }).join("") +
+      "</div>";
+  }
+
+  if (bodyEl) {
+    var imbalanceOk = bs.imbalance_cents === 0;
+    var imbalanceLabel = imbalanceOk ? "Imbalance $0.00" : ("Imbalance " + _stmtFmtCents(bs.imbalance_cents));
+    var rows = [
+      {
+        sec: "Income Statement", secCls: "stmt-sec-is",
+        item: "Net Revenue",
+        amount: _stmtFmtCents(inc.net_revenue_cents),
+        note: "Gross revenue less returns, refunds & discounts",
+        rowCls: ""
+      },
+      {
+        sec: "Income Statement", secCls: "stmt-sec-is",
+        item: "Gross Profit",
+        amount: _stmtFmtCents(inc.gross_profit_cents),
+        note: _stmtFmtPct(rat.gross_margin_pct) + " Gross Margin (after COGS " + _stmtFmtCents(inc.cogs_cents) + ")",
+        rowCls: ""
+      },
+      {
+        sec: "Income Statement", secCls: "stmt-sec-is",
+        item: "EBITDA",
+        amount: _stmtFmtCents(inc.ebitda_cents),
+        note: _stmtFmtPct(rat.ebitda_margin_pct) + " EBITDA Margin (before D&A, interest & taxes)",
+        rowCls: ""
+      },
+      {
+        sec: "Income Statement", secCls: "stmt-sec-is",
+        item: "Net Income",
+        amount: _stmtFmtCents(inc.net_income_cents),
+        note: _stmtFmtPct(rat.net_margin_pct) + " Net Margin · Ties to Retained Earnings & Operating CF",
+        rowCls: "stmt-row-total"
+      },
+      {
+        sec: "Balance Sheet", secCls: "stmt-sec-bs",
+        item: "Ending Cash",
+        amount: _stmtFmtCents(bs.ending_cash_cents),
+        note: "Ties exactly to Cash Flow Statement Ending Cash (" + _stmtFmtCents(cf.ending_cash_cents) + ")",
+        rowCls: ""
+      },
+      {
+        sec: "Balance Sheet", secCls: "stmt-sec-bs",
+        item: "Total Assets",
+        amount: _stmtFmtCents(bs.total_assets_cents),
+        note: "Current Assets " + _stmtFmtCents(bs.total_current_assets_cents) + " + Non-Current Assets",
+        rowCls: "stmt-row-total"
+      },
+      {
+        sec: "Balance Sheet", secCls: "stmt-sec-bs",
+        item: "Total Liabilities",
+        amount: _stmtFmtCents(bs.total_liabilities_cents),
+        note: "Current Liabilities " + _stmtFmtCents(bs.total_current_liabilities_cents) + " + Long-Term Debt",
+        rowCls: ""
+      },
+      {
+        sec: "Balance Sheet", secCls: "stmt-sec-bs",
+        item: "Total Equity",
+        amount: _stmtFmtCents(bs.total_equity_cents),
+        note: "Paid-In Capital + Ending Retained Earnings",
+        rowCls: "stmt-row-total"
+      },
+      {
+        sec: "Balance Sheet", secCls: "stmt-sec-bs",
+        item: imbalanceLabel,
+        amount: _stmtFmtCents(bs.imbalance_cents),
+        note: imbalanceOk
+          ? "Assets == Liabilities + Equity (" + _stmtFmtCents(bs.total_assets_cents) + " == " + _stmtFmtCents(bs.total_liabilities_cents + bs.total_equity_cents) + ") \u2713"
+          : "Out-of-balance delta — inspect journal entries before lender filing",
+        rowCls: imbalanceOk ? "stmt-row-tie" : "stmt-row-err"
+      },
+      {
+        sec: "Cash Flow Statement", secCls: "stmt-sec-cf",
+        item: "Operating CF",
+        amount: _stmtFmtCents(cf.operating_cf_cents, { signed: true }),
+        note: "Indirect method: Net Income + D&A + Working Capital",
+        rowCls: ""
+      },
+      {
+        sec: "Cash Flow Statement", secCls: "stmt-sec-cf",
+        item: "Investing CF",
+        amount: _stmtFmtCents(cf.investing_cf_cents, { signed: true }),
+        note: "Capital expenditures & fulfillment equipment",
+        rowCls: ""
+      },
+      {
+        sec: "Cash Flow Statement", secCls: "stmt-sec-cf",
+        item: "Financing CF",
+        amount: _stmtFmtCents(cf.financing_cf_cents, { signed: true }),
+        note: "Debt service principal repayments & owner distributions",
+        rowCls: ""
+      },
+      {
+        sec: "Cash Flow Statement", secCls: "stmt-sec-cf",
+        item: "Net Change in Cash",
+        amount: _stmtFmtCents(cf.net_change_in_cash_cents, { signed: true }),
+        note: "Beg Cash " + _stmtFmtCents(cf.beginning_cash_cents) + " + Net Change == End Cash " + _stmtFmtCents(cf.ending_cash_cents),
+        rowCls: "stmt-row-total"
+      }
+    ];
+    bodyEl.innerHTML = rows.map(function (row) {
+      return '<tr' + (row.rowCls ? ' class="' + row.rowCls + '"' : "") + ">" +
+        '<td><span class="stmt-sec-tag ' + row.secCls + '">' + accEsc(row.sec) + "</span></td>" +
+        "<td>" + accEsc(row.item) + "</td>" +
+        '<td class="num">' + accEsc(row.amount) + "</td>" +
+        '<td class="tiny stmt-col-note">' + accEsc(row.note) + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  if (ratiosEl) {
+    var ratioCards = [
+      {
+        label: "Gross Margin",
+        val: _stmtFmtPct(rat.gross_margin_pct),
+        note: "Gross Profit \u00f7 Net Revenue",
+        tag: rat.gross_margin_pct >= 50 ? "Healthy \u2265 50%" : (rat.gross_margin_pct >= 30 ? "Watch" : "Thin"),
+        cls: rat.gross_margin_pct >= 50 ? "" : (rat.gross_margin_pct >= 30 ? "warn" : "bad")
+      },
+      {
+        label: "EBITDA Margin",
+        val: _stmtFmtPct(rat.ebitda_margin_pct),
+        note: "EBITDA \u00f7 Net Revenue",
+        tag: rat.ebitda_margin_pct >= 15 ? "Strong \u2265 15%" : (rat.ebitda_margin_pct >= 5 ? "Moderate" : "Tight"),
+        cls: rat.ebitda_margin_pct >= 15 ? "" : (rat.ebitda_margin_pct >= 5 ? "warn" : "bad")
+      },
+      {
+        label: "Net Margin",
+        val: _stmtFmtPct(rat.net_margin_pct),
+        note: "Net Income \u00f7 Net Revenue",
+        tag: rat.net_margin_pct >= 10 ? "Lender-Grade" : (rat.net_margin_pct >= 0 ? "Positive" : "Net Loss"),
+        cls: rat.net_margin_pct >= 10 ? "" : (rat.net_margin_pct >= 0 ? "warn" : "bad")
+      },
+      {
+        label: "Current Ratio",
+        val: _stmtFmtRatio(rat.current_ratio),
+        note: "Current Assets \u00f7 Current Liab",
+        tag: (rat.current_ratio != null && rat.current_ratio >= 1.25) ? "SBA Target \u2265 1.25x" : "Below 1.25x",
+        cls: (rat.current_ratio != null && rat.current_ratio >= 1.25) ? "" : "warn"
+      },
+      {
+        label: "Quick Ratio",
+        val: _stmtFmtRatio(rat.quick_ratio),
+        note: "(Cash + AR) \u00f7 Current Liab",
+        tag: (rat.quick_ratio != null && rat.quick_ratio >= 1.0) ? "Liquid \u2265 1.00x" : "Inventory-Heavy",
+        cls: (rat.quick_ratio != null && rat.quick_ratio >= 1.0) ? "" : "warn"
+      },
+      {
+        label: "Debt-to-Equity",
+        val: _stmtFmtRatio(rat.debt_to_equity),
+        note: "Total Liab \u00f7 Total Equity",
+        tag: (rat.debt_to_equity != null && rat.debt_to_equity <= 1.5) ? "Conservative \u2264 1.50x" : "Leveraged",
+        cls: (rat.debt_to_equity != null && rat.debt_to_equity <= 1.5) ? "" : "warn"
+      },
+      {
+        label: "Working Capital",
+        val: _stmtFmtCents(rat.working_capital_cents),
+        note: "Current Assets \u2212 Current Liab",
+        tag: rat.working_capital_cents >= 0 ? "Positive Cushion" : "Deficit",
+        cls: rat.working_capital_cents >= 0 ? "" : "bad"
+      }
+    ];
+    ratiosEl.innerHTML = ratioCards.map(function (c) {
+      return '<div class="stmt-ratio-card">' +
+        '<div class="stmt-ratio-lbl">' + accEsc(c.label) + "</div>" +
+        '<div class="stmt-ratio-val">' + accEsc(c.val) + "</div>" +
+        '<div class="stmt-ratio-note">' + accEsc(c.note) + "</div>" +
+        '<span class="stmt-ratio-tag' + (c.cls ? " " + c.cls : "") + '">' + accEsc(c.tag) + "</span>" +
+        "</div>";
+    }).join("");
+  }
+
+  return norm;
+}
+
+/**
+ * Build a self-contained, zero-CDN, strict-CSP, print-ready HTML
+ * 3-Statement GAAP Lender Pack (omni-financial-statements.html) when offline.
+ * Contains ZERO external URLs, ZERO scripts, ZERO Google Fonts, ZERO raster photos.
+ *
+ * @param {object} [rep] Statement report (uses state.statements or offline baseline).
+ * @returns {string} Complete HTML document (>2KB).
+ * cite: [app.js:_buildOfflineStatementsHtml]
+ */
+function _buildOfflineStatementsHtml(rep) {
+  var norm = _normalizeStatementsReport(rep || state.statements || _buildOfflineStatements());
+  var inc = norm.income_statement;
+  var bs = norm.balance_sheet;
+  var cf = norm.cash_flow_statement;
+  var rat = norm.ratios;
+  var t = norm.tie_out;
+  var allPass = t.passed_count === 4 && t.three_statement_tied_out;
+
+  var tieRows = [
+    ["1. Accounting Equation", "Assets == Liabilities + Equity", _stmtFmtCents(bs.total_assets_cents) + " == " + _stmtFmtCents(bs.total_liabilities_cents + bs.total_equity_cents) + " (Imbalance " + _stmtFmtCents(bs.imbalance_cents) + ")", t.assets_eq_liabilities_plus_equity],
+    ["2. Retained Earnings Rollforward", "RE Reconciled", "Beg RE + Net Income (" + _stmtFmtCents(inc.net_income_cents) + ") - Distributions == End RE", t.retained_earnings_reconciled],
+    ["3. Cash Flow Bridge", "CF Reconciled", "Beg Cash (" + _stmtFmtCents(cf.beginning_cash_cents) + ") + OCF + ICF + FCF == End Cash (" + _stmtFmtCents(cf.ending_cash_cents) + ")", t.cash_flow_reconciled],
+    ["4. Cross-Statement Tie-Out", "3-Stmt Tied Out", "Income Statement, Balance Sheet & Cash Flow Statement tied to exact cent", t.three_statement_tied_out]
+  ].map(function (r) {
+    return "<tr><td><strong>" + accEsc(r[0]) + "</strong></td><td><code>" + accEsc(r[1]) + "</code></td><td>" +
+      accEsc(r[2]) + '</td><td class="num"><span class="badge ' + (r[3] ? "ok" : "bad") + '">' +
+      (r[3] ? "PASS \u2713" : "FAIL \u2717") + "</span></td></tr>";
+  }).join("");
+
+  var ratioRows = [
+    ["Gross Margin", _stmtFmtPct(rat.gross_margin_pct), "Gross Profit / Net Revenue"],
+    ["EBITDA Margin", _stmtFmtPct(rat.ebitda_margin_pct), "EBITDA / Net Revenue"],
+    ["Net Margin", _stmtFmtPct(rat.net_margin_pct), "Net Income / Net Revenue"],
+    ["Current Ratio", _stmtFmtRatio(rat.current_ratio), "Current Assets / Current Liabilities"],
+    ["Quick Ratio", _stmtFmtRatio(rat.quick_ratio), "(Cash + Accounts Receivable) / Current Liabilities"],
+    ["Debt-to-Equity", _stmtFmtRatio(rat.debt_to_equity), "Total Liabilities / Total Equity"],
+    ["Working Capital", _stmtFmtCents(rat.working_capital_cents), "Current Assets - Current Liabilities"]
+  ].map(function (r) {
+    return '<div class="rcard"><div class="rlbl">' + accEsc(r[0]) + '</div><div class="rval">' + accEsc(r[1]) +
+      '</div><div class="rnote">' + accEsc(r[2]) + "</div></div>";
+  }).join("");
+
+  return "<!DOCTYPE html>\n" +
+    '<html lang="en">\n' +
+    "<head>\n" +
+    '<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:;\">\n" +
+    "<title>Omni-One GAAP 3-Statement Lender Pack — " + accEsc(norm.shop) + " (" + accEsc(norm.period_label) + ")</title>\n" +
+    "<style>" +
+    "*{box-sizing:border-box}" +
+    "body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;color:#111827;line-height:1.5}" +
+    ".wrap{max-width:980px;margin:0 auto}" +
+    ".card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:18px;margin-bottom:16px}" +
+    ".hero{border-top:4px solid #4f46e5}" +
+    "h1{margin:0 0 6px 0;font-size:21px}h2{margin:0 0 10px 0;font-size:15px;color:#1f2937}" +
+    ".muted{color:#4b5563;font-size:12.5px}" +
+    ".badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}" +
+    ".badge.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}" +
+    ".badge.bad{background:#fef2f2;color:#dc2626;border:1px solid #fecaca}" +
+    ".tbl-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}" +
+    "th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top}" +
+    "th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280}" +
+    "th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}" +
+    "tr.tot td{font-weight:700;background:#f8fafc}" +
+    "tr.tie td{font-weight:700;background:#ecfdf5;color:#047857}" +
+    ".rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}" +
+    ".rcard{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;background:#f8fafc}" +
+    ".rlbl{font-size:10.5px;font-weight:700;text-transform:uppercase;color:#6b7280}" +
+    ".rval{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;margin:2px 0}" +
+    ".rnote{font-size:11px;color:#4b5563}" +
+    "code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}" +
+    "@media print{body{background:#fff;padding:0}.card{break-inside:avoid;box-shadow:none}}" +
+    "</style>\n" +
+    "</head>\n" +
+    "<body>\n" +
+    '<div class="wrap">\n' +
+    '<div class="card hero">' +
+      "<h1>Omni-One GAAP 3-Statement Lender Pack &mdash; " + accEsc(norm.shop) + "</h1>" +
+      '<p class="muted">Reporting Period: <strong>' + accEsc(norm.period_label) + "</strong> &middot; Currency: <strong>" + accEsc(norm.currency) + "</strong> &middot; Basis: US GAAP Exact Integer-Cent Arithmetic</p>" +
+      '<p><span class="badge ' + (allPass ? "ok" : "bad") + '">' + accEsc(norm.badge_label) + "</span></p>" +
+    "</div>\n" +
+    '<div class="card"><h2>4-Way GAAP Tie-Out Verification Schedule</h2>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Check</th><th>Invariant</th><th>Reconciliation Detail</th><th class="num">Status</th></tr></thead>' +
+      "<tbody>" + tieRows + "</tbody></table></div></div>\n" +
+    '<div class="card"><h2>1. Income Statement (Statement of Operations)</h2>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Line Item</th><th class="num">Amount (' + accEsc(norm.currency) + ")</th></tr></thead><tbody>" +
+      "<tr><td>Net Revenue</td><td class=\"num\">" + accEsc(_stmtFmtCents(inc.net_revenue_cents)) + "</td></tr>" +
+      "<tr><td>Less: Cost of Goods Sold (COGS)</td><td class=\"num\">" + accEsc(_stmtFmtCents(-Math.abs(inc.cogs_cents))) + "</td></tr>" +
+      '<tr class="tot"><td>Gross Profit (' + accEsc(_stmtFmtPct(rat.gross_margin_pct)) + ")</td><td class=\"num\">" + accEsc(_stmtFmtCents(inc.gross_profit_cents)) + "</td></tr>" +
+      "<tr><td>Less: Operating Expenses (excl. D&amp;A)</td><td class=\"num\">" + accEsc(_stmtFmtCents(-Math.abs(inc.operating_expenses_cents))) + "</td></tr>" +
+      '<tr class="tot"><td>EBITDA (' + accEsc(_stmtFmtPct(rat.ebitda_margin_pct)) + ")</td><td class=\"num\">" + accEsc(_stmtFmtCents(inc.ebitda_cents)) + "</td></tr>" +
+      "<tr><td>Less: Depreciation &amp; Amortization</td><td class=\"num\">" + accEsc(_stmtFmtCents(-Math.abs(inc.depreciation_amortization_cents))) + "</td></tr>" +
+      "<tr><td>Less: Interest Expense</td><td class=\"num\">" + accEsc(_stmtFmtCents(-Math.abs(inc.interest_expense_cents))) + "</td></tr>" +
+      "<tr><td>Less: Income Tax Provision</td><td class=\"num\">" + accEsc(_stmtFmtCents(-Math.abs(inc.tax_provision_cents))) + "</td></tr>" +
+      '<tr class="tot"><td>Net Income (' + accEsc(_stmtFmtPct(rat.net_margin_pct)) + ")</td><td class=\"num\">" + accEsc(_stmtFmtCents(inc.net_income_cents)) + "</td></tr>" +
+      "</tbody></table></div></div>\n" +
+    '<div class="card"><h2>2. Balance Sheet (Statement of Financial Position)</h2>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Account Category</th><th class="num">Balance (' + accEsc(norm.currency) + ")</th></tr></thead><tbody>" +
+      "<tr><td>Ending Cash &amp; Cash Equivalents</td><td class=\"num\">" + accEsc(_stmtFmtCents(bs.ending_cash_cents)) + "</td></tr>" +
+      "<tr><td>Total Current Assets</td><td class=\"num\">" + accEsc(_stmtFmtCents(bs.total_current_assets_cents)) + "</td></tr>" +
+      '<tr class="tot"><td>Total Assets</td><td class="num">' + accEsc(_stmtFmtCents(bs.total_assets_cents)) + "</td></tr>" +
+      "<tr><td>Total Current Liabilities</td><td class=\"num\">" + accEsc(_stmtFmtCents(bs.total_current_liabilities_cents)) + "</td></tr>" +
+      '<tr class="tot"><td>Total Liabilities</td><td class="num">' + accEsc(_stmtFmtCents(bs.total_liabilities_cents)) + "</td></tr>" +
+      '<tr class="tot"><td>Total Stockholders&rsquo; / Owner&rsquo;s Equity</td><td class="num">' + accEsc(_stmtFmtCents(bs.total_equity_cents)) + "</td></tr>" +
+      '<tr class="tie"><td>Balance Sheet Imbalance (Assets &minus; Liabilities &minus; Equity)</td><td class="num">' + accEsc(_stmtFmtCents(bs.imbalance_cents)) + "</td></tr>" +
+      "</tbody></table></div></div>\n" +
+    '<div class="card"><h2>3. Statement of Cash Flows (Indirect Method)</h2>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Cash Flow Activity</th><th class="num">Amount (' + accEsc(norm.currency) + ")</th></tr></thead><tbody>" +
+      "<tr><td>Beginning Cash Balance</td><td class=\"num\">" + accEsc(_stmtFmtCents(cf.beginning_cash_cents)) + "</td></tr>" +
+      "<tr><td>Operating Cash Flow (Operating CF)</td><td class=\"num\">" + accEsc(_stmtFmtCents(cf.operating_cf_cents, { signed: true })) + "</td></tr>" +
+      "<tr><td>Investing Cash Flow (Investing CF)</td><td class=\"num\">" + accEsc(_stmtFmtCents(cf.investing_cf_cents, { signed: true })) + "</td></tr>" +
+      "<tr><td>Financing Cash Flow (Financing CF)</td><td class=\"num\">" + accEsc(_stmtFmtCents(cf.financing_cf_cents, { signed: true })) + "</td></tr>" +
+      '<tr class="tot"><td>Net Change in Cash</td><td class="num">' + accEsc(_stmtFmtCents(cf.net_change_in_cash_cents, { signed: true })) + "</td></tr>" +
+      '<tr class="tie"><td>Ending Cash Balance (Reconciled to Balance Sheet)</td><td class="num">' + accEsc(_stmtFmtCents(cf.ending_cash_cents)) + "</td></tr>" +
+      "</tbody></table></div></div>\n" +
+    '<div class="card"><h2>4. Lender &amp; Investor Credit Ratios</h2>' +
+      '<div class="rgrid">' + ratioRows + "</div></div>\n" +
+    '<div class="card"><p class="muted">Prepared locally by Omni-One Accountant PWA v3.3 &middot; Zero CDN &middot; Zero external links &middot; Strict CSP &middot; Exact integer-cent US GAAP arithmetic.</p></div>\n' +
+    "</div>\n</body>\n</html>\n";
+}
+
+/**
+ * Load the GAAP 3-Statement Lender Pack via POST /api/v1/seller/statements ({demo: true}).
+ * Degrades cleanly with zero uncaught errors to _buildOfflineStatements() when
+ * offline, opened via file://, or the API endpoint is unreachable (404/405/501/network).
+ *
+ * @param {{demo?: boolean, seed?: number, shop?: string}} [opts]
+ * @returns {Promise<object>} Loaded statement report.
+ * cite: [app.js:loadFinancialStatements]
+ */
+function loadFinancialStatements(opts) {
+  var btn = accById("btnLoadStatements");
+  var badge = accById("stmtTieOutBadge");
+  if (btn) { btn.disabled = true; }
+  if (badge) {
+    badge.className = "stmt-tieout-strip";
+    badge.innerHTML = '<div class="stmt-tieout-top"><span class="stmt-pill">LOADING · 3-STATEMENT LENDER PACK…</span><span class="tiny">Checking POST ' + accEsc(API_STATEMENTS) + "</span></div>";
+  }
+
+  function finish(rep, isOffline) {
+    if (btn) { btn.disabled = false; }
+    var target = rep;
+    if (target && typeof target === "object") {
+      target = Object.assign({}, target, { offline_preview: Boolean(isOffline) });
+    } else {
+      target = _buildOfflineStatements();
+      isOffline = true;
+    }
+    state.statements = target;
+    var norm = renderFinancialStatements(target);
+    setStatus("3-Statement Lender Pack: " + norm.badge_label + " (Net Income " +
+      _stmtFmtCents(norm.income_statement.net_income_cents) + ", Assets " +
+      _stmtFmtCents(norm.balance_sheet.total_assets_cents) + ").");
+    return target;
+  }
+
+  if (_stmtIsOfflineEnv()) {
+    return Promise.resolve(finish(_buildOfflineStatements(), true));
+  }
+
+  var payload = { demo: true };
+  if (opts && typeof opts === "object") {
+    if (opts.seed != null) { payload.seed = opts.seed; }
+    if (opts.shop) { payload.shop = opts.shop; }
+  }
+
+  return _stmtFetchWithTimeout(
+    _stmtApiUrl(API_STATEMENTS),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    },
+    15000
+  ).then(function (r) {
+    if (!r || !r.ok) {
+      throw new Error("HTTP " + (r ? r.status : "0"));
+    }
+    return r.json();
+  }).then(function (data) {
+    if (!data || typeof data !== "object") {
+      throw new Error("Invalid statements payload");
+    }
+    return finish(data, false);
+  }).catch(function () {
+    return finish(_buildOfflineStatements(), true);
+  });
+}
+
+/**
+ * Download self-contained, zero-CDN, strict-CSP GAAP 3-Statement Lender Pack HTML
+ * (`omni-financial-statements.html`) via POST /api/v1/seller/statements
+ * with `{demo: true, format: "html"}`, degrading cleanly to _buildOfflineStatementsHtml()
+ * when offline or when the API is unreachable.
+ *
+ * @param {{demo?: boolean, seed?: number, shop?: string}} [opts]
+ * @returns {Promise<{ok: boolean, filename: string, bytes: number, source: string}>}
+ * cite: [app.js:downloadStatementsHtml]
+ */
+function downloadStatementsHtml(opts) {
+  var filename = "omni-financial-statements.html";
+  var btn = accById("btnDownloadStatementsHtml");
+  if (btn) { btn.disabled = true; }
+
+  function completeHtml(htmlText, source) {
+    if (btn) { btn.disabled = false; }
+    var content = String(htmlText || "");
+    accDownload(filename, content, "text/html;charset=utf-8");
+    setStatus("Downloaded " + filename + " (" + Math.max(1, Math.round(content.length / 1024)) + " KB · " + source + ").");
+    return {
+      ok: true,
+      filename: filename,
+      bytes: content.length,
+      source: source
+    };
+  }
+
+  if (_stmtIsOfflineEnv()) {
+    var offlineHtml = _buildOfflineStatementsHtml(state.statements || _buildOfflineStatements());
+    return Promise.resolve(completeHtml(offlineHtml, "offline-fallback"));
+  }
+
+  var payload = { demo: true, format: "html" };
+  if (opts && typeof opts === "object") {
+    if (opts.seed != null) { payload.seed = opts.seed; }
+    if (opts.shop) { payload.shop = opts.shop; }
+  }
+
+  return _stmtFetchWithTimeout(
+    _stmtApiUrl(API_STATEMENTS),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    },
+    15000
+  ).then(function (r) {
+    if (!r || !r.ok) {
+      throw new Error("HTTP " + (r ? r.status : "0"));
+    }
+    var ct = String((r.headers && r.headers.get && r.headers.get("content-type")) || "").toLowerCase();
+    return r.text().then(function (raw) {
+      var text = String(raw || "");
+      if (ct.indexOf("application/json") >= 0 && text.trim().charAt(0) === "{") {
+        var parsed = JSON.parse(text);
+        text = String(parsed.html_pack || parsed.html_report || parsed.html || parsed.rendered || "");
+      }
+      if (!text || text.length < 200) {
+        throw new Error("Empty statements HTML");
+      }
+      return completeHtml(text, "POST " + API_STATEMENTS);
+    });
+  }).catch(function () {
+    var fallbackHtml = _buildOfflineStatementsHtml(state.statements || _buildOfflineStatements());
+    return completeHtml(fallbackHtml, "offline-fallback");
+  });
+}
+
 /* Boot on DOMContentLoaded (script may load in <head>). */
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
@@ -4058,6 +5265,8 @@ if (typeof document !== "undefined") {
  * cite: [app.js:AccountantApp]
  */
 var AccountantApp = {
+  API_STATEMENTS: API_STATEMENTS,
+  state: state,
   parseCloseCSV: parseCloseCSV,
   parseCloseJSON: parseCloseJSON,
   normalizeCloseObject: normalizeCloseObject,
@@ -4089,7 +5298,12 @@ var AccountantApp = {
   buildDemoAuditPacketFiles: buildDemoAuditPacketFiles,
   loadDemoAuditPacket: loadDemoAuditPacket,
   renderAuditPacketResult: renderAuditPacketResult,
-  VERSION: "2.4.0"
+  _buildOfflineStatements: _buildOfflineStatements,
+  _buildOfflineStatementsHtml: _buildOfflineStatementsHtml,
+  loadFinancialStatements: loadFinancialStatements,
+  renderFinancialStatements: renderFinancialStatements,
+  downloadStatementsHtml: downloadStatementsHtml,
+  VERSION: "3.3.0"
 };
 
 try {

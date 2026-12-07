@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.2.0";
+export const SDK_VERSION = "3.3.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.2 Sidecar Response Interfaces
+// v2.0–v3.3 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -3253,6 +3253,439 @@ export interface ChargebackShieldReport {
   [extra: string]: unknown;
 }
 
+/**
+ * Period GAAP multi-step Income Statement (`statements-1.0`, exact integer cents).
+ * Enforces exact arithmetic:
+ * `net_revenue_cents = gross_revenue_cents - returns_and_discounts_cents`,
+ * `gross_profit_cents = net_revenue_cents - cogs_cents`,
+ * `operating_income_cents = gross_profit_cents - total_opex_cents`,
+ * `ebitda_cents = operating_income_cents + depreciation_cents`, and
+ * `net_income_cents = pre_tax_income_cents - income_tax_expense_cents`.
+ */
+export interface IncomeStatement {
+  gross_revenue_cents: number;
+  gross_revenue_usd: number;
+  returns_and_discounts_cents: number;
+  returns_and_discounts_usd: number;
+  net_revenue_cents: number;
+  net_revenue_usd: number;
+  cogs_cents: number;
+  cogs_usd: number;
+  gross_profit_cents: number;
+  gross_profit_usd: number;
+  fulfillment_shipping_cents: number;
+  fulfillment_shipping_usd: number;
+  marketing_ads_cents: number;
+  marketing_ads_usd: number;
+  payroll_and_ops_cents: number;
+  payroll_and_ops_usd: number;
+  software_and_rent_cents: number;
+  software_and_rent_usd: number;
+  depreciation_cents: number;
+  depreciation_usd: number;
+  operating_expenses?: {
+    fulfillment_shipping_cents: number;
+    fulfillment_shipping_usd: number;
+    marketing_ads_cents: number;
+    marketing_ads_usd: number;
+    payroll_and_ops_cents: number;
+    payroll_and_ops_usd: number;
+    software_and_rent_cents: number;
+    software_and_rent_usd: number;
+    depreciation_cents: number;
+    depreciation_usd: number;
+    total_opex_cents: number;
+    total_opex_usd: number;
+    [extra: string]: unknown;
+  };
+  total_opex_cents: number;
+  total_opex_usd: number;
+  operating_income_cents: number;
+  operating_income_usd: number;
+  ebit_cents: number;
+  ebit_usd: number;
+  ebitda_cents: number;
+  ebitda_usd: number;
+  interest_expense_cents: number;
+  interest_expense_usd: number;
+  gain_loss_on_asset_sale_cents: number;
+  gain_loss_on_asset_sale_usd: number;
+  pre_tax_income_cents: number;
+  pre_tax_income_usd: number;
+  income_tax_rate_pct: number;
+  effective_tax_rate_pct: number;
+  income_tax_expense_cents: number;
+  income_tax_expense_usd: number;
+  net_income_cents: number;
+  net_income_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Comparative GAAP Balance Sheet (`statements-1.0`, exact integer cents).
+ * Enforces exact accounting identity (`total_assets_cents === total_liabilities_cents + total_equity_cents`,
+ * `imbalance_cents === 0`) and retained-earnings rollforward
+ * (`opening_retained_earnings_cents + net_income_cents - owner_draws_cents === ending_retained_earnings_cents`).
+ */
+export interface BalanceSheet {
+  cash_cents: number;
+  cash_usd: number;
+  accounts_receivable_cents: number;
+  accounts_receivable_usd: number;
+  inventory_cents: number;
+  inventory_usd: number;
+  prepaid_expenses_cents: number;
+  prepaid_expenses_usd: number;
+  total_current_assets_cents: number;
+  total_current_assets_usd: number;
+  net_ppe_cents: number;
+  net_ppe_usd: number;
+  total_non_current_assets_cents: number;
+  total_non_current_assets_usd: number;
+  total_assets_cents: number;
+  total_assets_usd: number;
+  accounts_payable_cents: number;
+  accounts_payable_usd: number;
+  accrued_liabilities_cents: number;
+  accrued_liabilities_usd: number;
+  tax_payable_cents: number;
+  tax_payable_usd: number;
+  total_current_liabilities_cents: number;
+  total_current_liabilities_usd: number;
+  long_term_debt_cents: number;
+  long_term_debt_usd: number;
+  total_non_current_liabilities_cents: number;
+  total_non_current_liabilities_usd: number;
+  total_liabilities_cents: number;
+  total_liabilities_usd: number;
+  contributed_capital_cents: number;
+  contributed_capital_usd: number;
+  retained_earnings_cents: number;
+  retained_earnings_usd: number;
+  total_equity_cents: number;
+  total_equity_usd: number;
+  total_liabilities_and_equity_cents: number;
+  total_liabilities_and_equity_usd: number;
+  imbalance_cents: number;
+  balanced: boolean;
+  /** Comparative opening Balance Sheet snapshot (exact integer cents). */
+  opening?: Record<string, unknown>;
+  /** Exact retained-earnings rollforward: `opening + net_income - owner_draws == ending`. */
+  retained_earnings_rollforward: {
+    opening_retained_earnings_cents: number;
+    opening_retained_earnings_usd: number;
+    net_income_cents: number;
+    net_income_usd: number;
+    owner_draws_cents: number;
+    owner_draws_usd: number;
+    ending_retained_earnings_cents: number;
+    ending_retained_earnings_usd: number;
+    [extra: string]: unknown;
+  };
+  /** Exact Net PP&E rollforward: `opening + capex - depreciation - disposal_nbv == ending`. */
+  ppe_rollforward?: {
+    opening_net_ppe_cents: number;
+    opening_net_ppe_usd: number;
+    capex_cents: number;
+    capex_usd: number;
+    depreciation_cents: number;
+    depreciation_usd: number;
+    asset_disposal_nbv_cents: number;
+    asset_disposal_nbv_usd: number;
+    ending_net_ppe_cents: number;
+    ending_net_ppe_usd: number;
+    [extra: string]: unknown;
+  };
+  [extra: string]: unknown;
+}
+
+/**
+ * Indirect-method GAAP Statement of Cash Flows (`statements-1.0`, ASC 230, exact integer cents).
+ * Enforces exact cash rollforward
+ * (`beginning_cash_cents + operating_cash_flow_cents + investing_cash_flow_cents + financing_cash_flow_cents === ending_cash_cents`)
+ * and exact cross-statement tie-out (`ending_cash_cents === balance_sheet.cash_cents`).
+ */
+export interface CashFlowStatement {
+  net_income_cents: number;
+  net_income_usd: number;
+  depreciation_cents: number;
+  depreciation_usd: number;
+  depreciation_addback_cents: number;
+  depreciation_addback_usd: number;
+  gain_loss_on_asset_sale_adjustment_cents: number;
+  gain_loss_on_asset_sale_adjustment_usd: number;
+  delta_ar_cents: number;
+  delta_ar_usd: number;
+  delta_inventory_cents: number;
+  delta_inventory_usd: number;
+  delta_prepaids_cents: number;
+  delta_prepaids_usd: number;
+  delta_ap_cents: number;
+  delta_ap_usd: number;
+  delta_accrued_cents: number;
+  delta_accrued_usd: number;
+  delta_tax_payable_cents: number;
+  delta_tax_payable_usd: number;
+  net_working_capital_cash_impact_cents: number;
+  net_working_capital_cash_impact_usd: number;
+  operating_cash_flow_cents: number;
+  operating_cash_flow_usd: number;
+  capex_cents: number;
+  capex_usd: number;
+  capex_cash_flow_cents: number;
+  capex_cash_flow_usd: number;
+  asset_sale_proceeds_cents: number;
+  asset_sale_proceeds_usd: number;
+  investing_cash_flow_cents: number;
+  investing_cash_flow_usd: number;
+  debt_proceeds_cents: number;
+  debt_proceeds_usd: number;
+  debt_repayments_cents: number;
+  debt_repayments_usd: number;
+  debt_repayments_cash_flow_cents: number;
+  debt_repayments_cash_flow_usd: number;
+  equity_contributions_cents: number;
+  equity_contributions_usd: number;
+  owner_draws_cents: number;
+  owner_draws_usd: number;
+  owner_draws_cash_flow_cents: number;
+  owner_draws_cash_flow_usd: number;
+  financing_cash_flow_cents: number;
+  financing_cash_flow_usd: number;
+  net_change_in_cash_cents: number;
+  net_change_in_cash_usd: number;
+  beginning_cash_cents: number;
+  beginning_cash_usd: number;
+  ending_cash_cents: number;
+  ending_cash_usd: number;
+  free_cash_flow_cents: number;
+  free_cash_flow_usd: number;
+  cash_taxes_paid_cents?: number;
+  cash_taxes_paid_usd?: number;
+  interest_paid_cents?: number;
+  interest_paid_usd?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Lender underwriting, liquidity, leverage, and cash-conversion ratios derived
+ * deterministically from the 3-statement pack (`statements-1.0`).
+ * Zero/non-positive denominators safely return `null` (never `NaN`/`Infinity`).
+ */
+export interface FinancialRatios {
+  gross_margin_pct: number | null;
+  operating_margin_pct: number | null;
+  ebitda_margin_pct: number | null;
+  net_margin_pct: number | null;
+  current_ratio: number | null;
+  quick_ratio: number | null;
+  debt_to_equity: number | null;
+  long_term_debt_to_equity: number | null;
+  working_capital_cents: number;
+  working_capital_usd: number;
+  return_on_equity_pct: number | null;
+  interest_coverage_ratio: number | null;
+  cash_conversion_pct: number | null;
+  free_cash_flow_cents: number;
+  free_cash_flow_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * GAAP 3-Statement Financial Package & SBA Lender Pack (`statements-1.0`,
+ * POST /api/v1/seller/statements).
+ * Enforces exact 4-way integer-cent mathematical tie-out (`0c` drift):
+ * 1. `Assets == Liabilities + Equity` (`balance_sheet_balanced`)
+ * 2. `Beginning RE + Net Income - Draws == Ending RE` (`retained_earnings_reconciled`)
+ * 3. `Beginning Cash + OCF + ICF + FCF == Ending Cash` & `CF.Ending Cash == BS.Cash` (`cash_flow_reconciled`)
+ * 4. All three statements + `Delta Assets == Delta Liabilities + Delta Equity` tied out (`three_statement_tied_out`)
+ * Optionally emits a zero-CDN strict-CSP printable HTML lender pack (`html_report`).
+ */
+export interface FinancialStatementsReport {
+  schema_version: string;
+  shop: string;
+  period_label: string;
+  as_of_date: string;
+  income_statement: IncomeStatement;
+  balance_sheet: BalanceSheet;
+  cash_flow_statement: CashFlowStatement;
+  /** Structured 4-way GAAP tie-out proof table with exact cent imbalances (`0c`). */
+  tie_out?: {
+    opening_balance_sheet_imbalance_cents: number;
+    opening_balance_sheet_balanced: boolean;
+    balance_sheet_imbalance_cents: number;
+    balance_sheet_balanced: boolean;
+    retained_earnings_imbalance_cents: number;
+    retained_earnings_reconciled: boolean;
+    cash_flow_imbalance_cents: number;
+    cash_flow_reconciled: boolean;
+    delta_equation_imbalance_cents: number;
+    ppe_rollforward_imbalance_cents?: number;
+    debt_rollforward_imbalance_cents?: number;
+    three_statement_tied_out: boolean;
+    checks: Array<{
+      id: string;
+      label: string;
+      formula: string;
+      left_cents: number;
+      right_cents: number;
+      imbalance_cents: number;
+      passed: boolean;
+      [extra: string]: unknown;
+    }>;
+    [extra: string]: unknown;
+  };
+  /** True iff `balance_sheet.total_assets_cents === total_liabilities_cents + total_equity_cents` (0c drift). */
+  balance_sheet_balanced: boolean;
+  /** True iff `opening_retained_earnings_cents + net_income_cents - owner_draws_cents === ending_retained_earnings_cents`. */
+  retained_earnings_reconciled: boolean;
+  /** True iff `beginning_cash + OCF + ICF + FCF === ending_cash` AND `cf.ending_cash_cents === bs.cash_cents`. */
+  cash_flow_reconciled: boolean;
+  /** True iff all 4-way GAAP 3-statement tie-out checks pass with exact 0c residual. */
+  three_statement_tied_out: boolean;
+  ratios: FinancialRatios;
+  /** Zero-CDN strict-CSP self-contained printable HTML lender pack when `include_html: true`. */
+  html_report?: string | null;
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * One positive-ROI inter-warehouse SKU transfer order inside
+ * `WarehouseRebalanceReport.transfer_orders` (`rebalance-1.0`).
+ * Every recommended transfer is strictly gated on positive unit contribution margin ROI
+ * (`unit_margin_cents > unit_transfer_cost_cents`, `avoided_stockout_profit_cents > transfer_cost_cents`,
+ * `net_roi_cents > 0`) and preserves verbatim `[inv:row]` source citations (`from_citation`, `to_citation`).
+ */
+export interface WarehouseTransferOrder {
+  transfer_id: string;
+  sku: string;
+  sku_name: string;
+  from_node: string;
+  from_region: string;
+  to_node: string;
+  to_region: string;
+  to_status: "CRITICAL_STOCKOUT" | "REORDER_NEEDED" | string;
+  qty: number;
+  unit_transfer_cost_cents: number;
+  unit_transfer_cost_usd: number;
+  unit_margin_cents: number;
+  unit_margin_usd: number;
+  transfer_cost_cents: number;
+  transfer_cost_usd: number;
+  avoided_stockout_profit_cents: number;
+  avoided_stockout_profit_usd: number;
+  net_roi_cents: number;
+  net_roi_usd: number;
+  roi_multiple: number | null;
+  transit_days: number;
+  lane_source: "explicit" | "default" | string;
+  /** Verbatim donor `[inv:row]` citation — never stripped. */
+  from_citation: string;
+  /** Verbatim recipient `[inv:row]` citation — never stripped. */
+  to_citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-warehouse node pre/post-rebalance inventory, cell-health counts, and transfer ROI
+ * summary inside `WarehouseRebalanceReport.node_summaries` (`rebalance-1.0`).
+ */
+export interface WarehouseNodeSummary {
+  node_id: string;
+  region: string;
+  sku_count: number;
+  before_units: number;
+  after_units: number;
+  units_in: number;
+  units_out: number;
+  net_unit_change: number;
+  critical_stockout_count: number;
+  reorder_needed_count: number;
+  healthy_count: number;
+  excess_donor_count: number;
+  after_critical_stockout_count: number;
+  uncovered_deficit_units: number;
+  transfer_in_cost_cents: number;
+  transfer_in_cost_usd: number;
+  avoided_profit_cents: number;
+  avoided_profit_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-Warehouse Inventory Rebalancing & Statistical Safety-Stock report (`rebalance-1.0`,
+ * POST /api/v1/seller/rebalance).
+ * Uses exact `Decimal.sqrt()` statistical safety stock (`ceil(z * daily_std_dev * sqrt(lead_time_days))`),
+ * strictly enforces exact unit conservation per SKU (`unit_conservation_verified === true`),
+ * exact financial conservation (`financial_conservation_verified === true`),
+ * gates every transfer order on positive contribution margin ROI
+ * (`avoided_stockout_profit_cents > transfer_cost_cents`), and preserves verbatim `[inv:row]` citations.
+ */
+export interface WarehouseRebalanceReport {
+  schema_version: string;
+  shop: string;
+  service_level: number;
+  z_score: number;
+  target_cover_days: number;
+  min_donor_cover_days: number;
+  default_lane_cost_cents: number;
+  default_lane_cost_usd: number;
+  node_count: number;
+  sku_count: number;
+  cell_count: number;
+  critical_stockout_count: number;
+  reorder_needed_count: number;
+  healthy_count: number;
+  excess_donor_count: number;
+  after_critical_stockout_count: number;
+  transfer_count: number;
+  total_units_transferred: number;
+  total_transfer_cost_cents: number;
+  total_transfer_cost_usd: number;
+  total_avoided_profit_cents: number;
+  total_avoided_profit_usd: number;
+  total_net_roi_cents: number;
+  total_net_roi_usd: number;
+  blended_roi_multiple: number | null;
+  rejected_unprofitable_lanes_count: number;
+  /** True iff every SKU conserves exact units (`before_total_units === after_total_units`, 0 units created/lost). */
+  unit_conservation_verified: boolean;
+  /** True iff transfer costs, avoided profits, and net ROI sum exactly with 0c drift. */
+  financial_conservation_verified: boolean;
+  /** Positive-ROI inter-warehouse SKU transfer orders with verbatim `[inv:row]` citations. */
+  transfer_orders: WarehouseTransferOrder[];
+  /** Per `(node_id, sku)` safety-stock, ROP, DOC & cell-health matrix. */
+  cells?: Array<Record<string, unknown>>;
+  /** Per-warehouse pre/post rebalance node summaries. */
+  node_summaries: WarehouseNodeSummary[];
+  /** Per-SKU unit conservation verification table (`delta_units === 0`, `conserved === true`). */
+  sku_conservation: Array<{
+    sku: string;
+    sku_name?: string;
+    before_total_units: number;
+    after_total_units: number;
+    units_transferred: number;
+    delta_units: number;
+    conserved: boolean;
+    [extra: string]: unknown;
+  }>;
+  uncovered_deficit_units: number;
+  status: "NO_DATA" | "REBALANCE_RECOMMENDED" | "BALANCED" | "STOCKOUT_UNCOVERED" | string;
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -3803,6 +4236,45 @@ export interface ChargebackAuditRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for buildFinancialStatements (POST /api/v1/seller/statements).
+ */
+export interface FinancialStatementsRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  period_label?: string;
+  as_of_date?: string;
+  folder?: string;
+  period_data?: Record<string, unknown>;
+  opening_balance_sheet?: Record<string, unknown>;
+  income_activity?: Record<string, unknown>;
+  working_capital_ending?: Record<string, unknown>;
+  capital_and_financing?: Record<string, unknown>;
+  include_html?: boolean;
+  format?: "json" | "markdown" | "terminal" | "html";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for planWarehouseRebalance (POST /api/v1/seller/rebalance).
+ */
+export interface WarehouseRebalanceRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  network_data?: Record<string, unknown> | Array<Record<string, unknown>>;
+  nodes?: Array<Record<string, unknown>>;
+  lanes?: Array<Record<string, unknown>>;
+  service_level?: number;
+  target_cover_days?: number;
+  min_donor_cover_days?: number;
+  default_lane_cost_usd?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -4105,10 +4577,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.2):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.3):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.2 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.3 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -4117,7 +4589,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        computeLandedCosts, analyzeDeadStock,
  *        analyzeAdRoas, cfoBrief,
  *        analyzeSubscriptions, auditNexus,
- *        reconcilePayouts, auditChargebacks.
+ *        reconcilePayouts, auditChargebacks,
+ *        buildFinancialStatements, planWarehouseRebalance.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -4752,6 +5225,38 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<ChargebackShieldReport>(ENDPOINTS.sellerChargebacks, body, transportOpts);
   }
+
+  // -- v3.3 Sidecar Engines (GAAP 3-Statement Pack & Warehouse Rebalancer) --
+
+  /**
+   * Build a 4-way mathematically tied-out GAAP 3-Statement financial pack
+   * (`statements-1.0`: Income Statement, Balance Sheet, Cash Flow Statement &
+   * SBA lender underwriting ratios) with exact integer-cent invariants
+   * (`balance_sheet_balanced`, `retained_earnings_reconciled`,
+   * `cash_flow_reconciled`, `three_statement_tied_out`), optional zero-CDN
+   * strict-CSP printable HTML lender pack, and verbatim evidence citations.
+   * POST /api/v1/seller/statements.
+   */
+  async buildFinancialStatements(
+    req: FinancialStatementsRequest = { demo: true },
+  ): Promise<FinancialStatementsReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<FinancialStatementsReport>(ENDPOINTS.sellerStatements, body, transportOpts);
+  }
+
+  /**
+   * Plan positive-ROI multi-warehouse inventory transfers (`rebalance-1.0`)
+   * using exact `Decimal.sqrt()` statistical safety stock, strict per-SKU unit
+   * conservation (`unit_conservation_verified`), and contribution-margin ROI
+   * gating (`avoided_stockout_profit > transfer_cost`) with verbatim citations.
+   * POST /api/v1/seller/rebalance.
+   */
+  async planWarehouseRebalance(
+    req: WarehouseRebalanceRequest = { demo: true },
+  ): Promise<WarehouseRebalanceReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<WarehouseRebalanceReport>(ENDPOINTS.sellerRebalance, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -4772,7 +5277,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.2 parity — 31 endpoints)
+ * ENDPOINT MAP (v3.3 parity — 33 endpoints)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -4804,6 +5309,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/nexus          { demo | orders | folder }    -> NexusAuditReport
  *  POST /api/v1/seller/payouts        { demo | payouts | deposits } -> PayoutReconcileReport
  *  POST /api/v1/seller/chargebacks    { demo | orders | disputes }  -> ChargebackShieldReport
+ *  POST /api/v1/seller/statements     { demo | close | balances }   -> FinancialStatementsReport
+ *  POST /api/v1/seller/rebalance      { demo | warehouses | lanes } -> WarehouseRebalanceReport
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -4844,6 +5351,8 @@ export const ENDPOINTS = {
   sellerNexus: "/api/v1/seller/nexus",
   sellerPayouts: "/api/v1/seller/payouts",
   sellerChargebacks: "/api/v1/seller/chargebacks",
+  sellerStatements: "/api/v1/seller/statements",
+  sellerRebalance: "/api/v1/seller/rebalance",
 } as const;
 
 /** Endpoint path union type. */

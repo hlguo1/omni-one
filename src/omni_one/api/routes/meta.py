@@ -201,6 +201,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "browser_ad_poas_stop_loss_reallocator_studio_v3_2",
                 "typescript_sdk_v3_2_payouts_and_chargebacks_parity",
             ],
+            "v3_3_capabilities": [
+                "gaap_three_statement_financial_package_and_4_way_exact_cent_tie_out",
+                "multi_warehouse_inventory_rebalancer_and_statistical_safety_stock",
+                "accountant_pwa_v3_3_gaap_three_statement_lender_pack_studio",
+                "typescript_sdk_v3_3_statements_and_rebalance_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

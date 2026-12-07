@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.2 (21 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.3 (23 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -132,6 +132,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/chargebacks",
         "name": "Chargeback VAMP/ECP & Return-Fraud Shield",
         "description": "Visa VAMP (65/90/180 bps) and Mastercard ECP (100/180 bps) chargeback compliance audit with salted SHA-256 zero-PII customer risk clustering (pii_redacted: true), high-defect SKU radar, and open representment queue.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/statements",
+        "name": "GAAP 3-Statement Financial Package",
+        "description": "Deterministic exact-cent GAAP 3-statement financial package (Income Statement, ASC 230 Indirect Cash Flow Statement, Comparative Balance Sheet) with 4-way 0c tie-out proof and SBA lender underwriting ratios.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/rebalance",
+        "name": "Multi-Warehouse Inventory Rebalance Plan",
+        "description": "Deterministic 4-warehouse x 4-SKU statistical safety-stock and positive-ROI inter-warehouse rebalancing plan with exact per-SKU unit and integer-cent financial conservation.",
         "mimeType": "application/json",
     },
     {
@@ -611,6 +623,47 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(chargebacks_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/statements":
+        from omni_one.packs.financial_statements import (
+            build_financial_statements,
+            make_demo_financial_period,
+        )
+
+        statements_report = build_financial_statements(
+            make_demo_financial_period(seed=42, shop="demo"),
+            include_html=False,
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(statements_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/rebalance":
+        from omni_one.packs.warehouse_rebalancer import (
+            make_demo_warehouse_network,
+            plan_warehouse_rebalance,
+        )
+
+        rebalance_report = plan_warehouse_rebalance(
+            make_demo_warehouse_network(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(rebalance_report, indent=2, default=str),
                 }
             ]
         }

@@ -972,6 +972,263 @@
         1px solid #fde68a;
     }
     /* ===================================================== */
+    /* 9c. GAAP 3-Statement Lender Pack Studio (v3.3)        */
+    /* ===================================================== */
+    input[type="file"] {
+      max-width: 100%;
+    }
+    .stmt-studio {
+      border-top: 3px solid var(--brand);
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .stmt-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: .8rem;
+      min-width: 0;
+    }
+    .stmt-title-wrap {
+      flex: 1 1 15rem;
+      min-width: 0;
+    }
+    .stmt-eyebrow {
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin: 0 0 .2rem 0;
+    }
+    .stmt-title-wrap h2 {
+      margin: 0 0 .3rem 0;
+    }
+    .stmt-sub {
+      margin: 0;
+      font-size: .8rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .stmt-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      align-items: center;
+      max-width: 100%;
+    }
+    .stmt-tieout-strip {
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+      padding: .75rem .9rem;
+      border-radius: .6rem;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      margin-bottom: .9rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .stmt-tieout-strip.stmt-tieout-ok {
+      background: var(--green-soft);
+      border-color: #a7f3d0;
+    }
+    .stmt-tieout-strip.stmt-tieout-fail {
+      background: var(--red-soft);
+      border-color: #fecaca;
+    }
+    .stmt-tieout-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      min-width: 0;
+    }
+    .stmt-pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: .74rem;
+      font-weight: 800;
+      letter-spacing: .03em;
+      padding: .22rem .65rem;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #fff;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .stmt-pill.ok {
+      background: var(--green-dark);
+    }
+    .stmt-pill.fail {
+      background: var(--red);
+    }
+    .stmt-pill.idle {
+      background: var(--ink-soft);
+    }
+    .stmt-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      min-width: 0;
+    }
+    .stmt-chk {
+      font-family: var(--mono);
+      font-size: .72rem;
+      font-weight: 600;
+      padding: .18rem .5rem;
+      border-radius: .4rem;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink-soft);
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .stmt-chk.ok {
+      border-color: #6ee7b7;
+      background: #fff;
+      color: var(--green-dark);
+    }
+    .stmt-chk.bad {
+      border-color: #fca5a5;
+      background: #fff;
+      color: var(--red);
+    }
+    .stmt-table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+      margin-top: .35rem;
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+    }
+    table.stmt-table {
+      margin: 0;
+      min-width: 0;
+    }
+    table.stmt-table tr.stmt-row-total td {
+      font-weight: 700;
+      background: var(--bg);
+    }
+    table.stmt-table tr.stmt-row-tie td {
+      background: var(--green-soft);
+      color: var(--green-dark);
+      font-weight: 700;
+    }
+    table.stmt-table tr.stmt-row-err td {
+      background: var(--red-soft);
+      color: var(--red);
+      font-weight: 700;
+    }
+    .stmt-sec-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: .68rem;
+      font-weight: 700;
+      padding: .12rem .42rem;
+      border-radius: .35rem;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    .stmt-sec-is {
+      background: var(--brand-soft);
+      border-color: #c7d2fe;
+      color: var(--brand-dark);
+    }
+    .stmt-sec-bs {
+      background: var(--green-soft);
+      border-color: #a7f3d0;
+      color: var(--green-dark);
+    }
+    .stmt-sec-cf {
+      background: var(--amber-soft);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+    .stmt-ratios-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr));
+      gap: .65rem;
+      margin-top: .45rem;
+      min-width: 0;
+    }
+    .stmt-ratio-card {
+      border: 1px solid var(--border);
+      border-radius: .55rem;
+      padding: .65rem .75rem;
+      background: var(--bg);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .stmt-ratio-lbl {
+      font-size: .7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+      margin-bottom: .2rem;
+    }
+    .stmt-ratio-val {
+      font-size: 1.18rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      line-height: 1.2;
+      margin-bottom: .2rem;
+    }
+    .stmt-ratio-note {
+      font-size: .72rem;
+      color: var(--muted);
+    }
+    .stmt-ratio-tag {
+      display: inline-block;
+      margin-top: .25rem;
+      font-family: var(--mono);
+      font-size: .66rem;
+      font-weight: 700;
+      padding: .1rem .38rem;
+      border-radius: .3rem;
+      background: var(--green-soft);
+      color: var(--green-dark);
+      border: 1px solid #a7f3d0;
+    }
+    .stmt-ratio-tag.warn {
+      background: var(--amber-soft);
+      color: #92400e;
+      border-color: #fde68a;
+    }
+    .stmt-ratio-tag.bad {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: #fecaca;
+    }
+    @media (max-width: 640px) {
+      .stmt-pill {
+        font-size: .66rem;
+        padding: .22rem .55rem;
+        border-radius: .45rem;
+      }
+      table.stmt-table th,
+      table.stmt-table td {
+        padding: .42rem .38rem;
+        font-size: .8rem;
+      }
+      .stmt-sec-tag {
+        font-size: .64rem;
+        padding: .1rem .32rem;
+        white-space: normal;
+        line-height: 1.25;
+      }
+      .stmt-col-note {
+        display: none;
+      }
+    }
+    /* ===================================================== */
     /* 10. Print view                                        */
     /* ----------------------------------------------------- */
     /* @media print: hide interactive chrome (.no-print),    */
@@ -1794,7 +2051,149 @@
         </div>
       </section>
       <!-- =============================================== -->
-      <!-- SECTION 9: how-to / offline / SOP (docs only)  -->
+      <!-- SECTION 9: GAAP 3-Statement Lender Pack Studio  -->
+      <!-- Same-origin POST /api/v1/seller/statements with -->
+      <!-- exact-cent 4-way GAAP tie-out & offline preview -->
+      <!-- =============================================== -->
+      <section
+        id="statementsStudio"
+        class="card stmt-studio"
+        aria-labelledby="statementsStudioTitle"
+      >
+        <div class="stmt-head">
+          <div class="stmt-title-wrap">
+            <p class="stmt-eyebrow">
+              v3.3 · CPA &amp; SBA-Lender GAAP 3-Statement Studio
+            </p>
+            <h2 id="statementsStudioTitle">
+              9. 📊 GAAP 3-Statement Lender Pack Studio
+            </h2>
+            <p class="stmt-sub">
+              Integrated Income Statement, Balance Sheet &amp; Indirect Cash Flow Statement with exact integer-cent 4-way GAAP tie-out and lender credit ratios.
+              Calls <code>POST /api/v1/seller/statements</code> when live; falls back seamlessly to deterministic offline GAAP preview.
+            </p>
+          </div>
+          <div class="stmt-actions no-print">
+            <button
+              id="btnLoadStatements"
+              class="btn btn-p"
+              type="button"
+              title="Load 3-Statement GAAP Lender Pack via POST /api/v1/seller/statements (with offline fallback)"
+            >
+              ▶ Load 3-Statement Lender Pack
+            </button>
+            <button
+              id="btnDownloadStatementsHtml"
+              class="btn btn-g"
+              type="button"
+              title="Download self-contained zero-CDN strict-CSP 3-Statement Lender Pack (omni-financial-statements.html)"
+            >
+              ⬇ Statements Pack (.html)
+            </button>
+          </div>
+        </div>
+        <div
+          id="stmtTieOutBadge"
+          class="stmt-tieout-strip"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="stmt-tieout-top">
+            <span class="stmt-pill idle">READY · 4-WAY GAAP TIE-OUT</span>
+            <span class="tiny">Press “▶ Load 3-Statement Lender Pack” to verify exact integer-cent GAAP tie-out.</span>
+          </div>
+          <div class="stmt-checks" aria-label="4-Way GAAP Tie-Out Checks">
+            <span class="stmt-chk">○ Assets == Liab + Equity</span>
+            <span class="stmt-chk">○ RE Reconciled</span>
+            <span class="stmt-chk">○ CF Reconciled</span>
+            <span class="stmt-chk">○ 3-Stmt Tied Out</span>
+          </div>
+        </div>
+        <h3>
+          Executive 3-Statement Summary (US GAAP · Exact Cents)
+        </h3>
+        <div class="stmt-table-wrap">
+          <table
+            class="data stmt-table"
+            aria-label="Executive 3-Statement GAAP Summary"
+          >
+            <thead>
+              <tr>
+                <th>Statement</th>
+                <th>Line Item</th>
+                <th style="text-align:right">Amount (USD)</th>
+                <th class="stmt-col-note">Tie-Out / Note</th>
+              </tr>
+            </thead>
+            <tbody id="stmtSummaryBody">
+              <tr>
+                <td><span class="stmt-sec-tag stmt-sec-is">Income Statement</span></td>
+                <td>Net Revenue · Gross Profit · EBITDA · Net Income</td>
+                <td class="num">—</td>
+                <td class="muted stmt-col-note">Press “▶ Load 3-Statement Lender Pack” to populate.</td>
+              </tr>
+              <tr>
+                <td><span class="stmt-sec-tag stmt-sec-bs">Balance Sheet</span></td>
+                <td>Ending Cash · Total Assets · Total Liabilities · Total Equity · Imbalance $0.00</td>
+                <td class="num">—</td>
+                <td class="muted stmt-col-note">Assets == Liabilities + Equity verified to $0.00.</td>
+              </tr>
+              <tr>
+                <td><span class="stmt-sec-tag stmt-sec-cf">Cash Flow Statement</span></td>
+                <td>Operating CF · Investing CF · Financing CF · Net Change in Cash</td>
+                <td class="num">—</td>
+                <td class="muted stmt-col-note">Beginning Cash + OCF + ICF + FCF == Ending Cash.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>
+          Lender &amp; Investor Ratios
+        </h3>
+        <div
+          id="stmtRatiosGrid"
+          class="stmt-ratios-grid"
+          aria-label="Lender and investor financial ratios"
+        >
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">Gross Margin</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">Gross Profit ÷ Net Revenue</div>
+          </div>
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">EBITDA Margin</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">EBITDA ÷ Net Revenue</div>
+          </div>
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">Net Margin</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">Net Income ÷ Net Revenue</div>
+          </div>
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">Current Ratio</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">Current Assets ÷ Current Liab</div>
+          </div>
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">Quick Ratio</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">(Cash + AR) ÷ Current Liab</div>
+          </div>
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">Debt-to-Equity</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">Total Liab ÷ Total Equity</div>
+          </div>
+          <div class="stmt-ratio-card">
+            <div class="stmt-ratio-lbl">Working Capital</div>
+            <div class="stmt-ratio-val">—</div>
+            <div class="stmt-ratio-note">Current Assets − Current Liab</div>
+          </div>
+        </div>
+      </section>
+      <!-- =============================================== -->
+      <!-- SECTION 10: how-to / offline / SOP (docs only) -->
       <!-- Static help so the page is useful even before  -->
       <!-- any data loads; also print-friendly reference. -->
       <!-- =============================================== -->
@@ -1803,7 +2202,7 @@
         aria-label="How to use"
       >
         <h2>
-          9. How to use (60-second SOP)
+          10. How to use (60-second SOP)
         </h2>
         <ol
           class="muted"

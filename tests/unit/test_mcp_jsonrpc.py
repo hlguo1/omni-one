@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.2.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.3.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 44
-    assert len(TOOLS) == 44
+    assert len(tools) == 46
+    assert len(TOOLS) == 46
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -67,16 +67,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "nexus",
         "payouts",
         "chargebacks",
+        "statements",
+        "rebalance",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 44
+    assert len(list_mcp_tools()) == 46
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 21
+    assert len(rl["result"]["resources"]) == 23
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -95,6 +97,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/nexus" in res_uris
     assert "omni://shop/payouts" in res_uris
     assert "omni://shop/chargebacks" in res_uris
+    assert "omni://shop/statements" in res_uris
+    assert "omni://shop/rebalance" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -421,7 +425,38 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert cb_data["visa_vamp_status"] == "BREACH"
     assert cb_data["mastercard_ecp_status"] == "BREACH"
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.2 resources)
+    # 7h) v3.3 statements & rebalance via JSON-RPC
+    st_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 51,
+        "method": "tools/call",
+        "params": {"name": "statements", "arguments": {"demo": True, "shop": "JSON-RPC Statements"}},
+    })
+    assert st_resp is not None and st_resp["result"]["isError"] is False
+    st_data = st_resp["result"]["structuredContent"]
+    assert st_data["schema_version"] == "statements-1.0"
+    assert st_data["shop"] == "JSON-RPC Statements"
+    assert st_data["three_statement_tied_out"] is True
+    assert st_data["balance_sheet_balanced"] is True
+    assert st_data["retained_earnings_reconciled"] is True
+    assert st_data["cash_flow_reconciled"] is True
+    assert st_data["income_statement"]["net_income_usd"] == 56627.6
+
+    rb_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 52,
+        "method": "tools/call",
+        "params": {"name": "rebalance", "arguments": {"demo": True, "service_level": 0.95}},
+    })
+    assert rb_resp is not None and rb_resp["result"]["isError"] is False
+    rb_data = rb_resp["result"]["structuredContent"]
+    assert rb_data["schema_version"] == "rebalance-1.0"
+    assert rb_data["unit_conservation_verified"] is True
+    assert rb_data["financial_conservation_verified"] is True
+    assert rb_data["transfer_count"] == 5
+    assert rb_data["after_critical_stockout_count"] == 0
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.3 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -619,6 +654,33 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert cb_res_payload["pii_redacted"] is True
     assert cb_res_payload["visa_vamp_status"] == "BREACH"
 
+    rst = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 53,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/statements"},
+    })
+    assert rst is not None and "result" in rst
+    st_res_payload = json.loads(rst["result"]["contents"][0]["text"])
+    assert st_res_payload["schema_version"] == "statements-1.0"
+    assert st_res_payload["three_statement_tied_out"] is True
+    assert st_res_payload["balance_sheet_balanced"] is True
+    assert st_res_payload["income_statement"]["net_income_usd"] == 56627.6
+
+    rrb = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 54,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/rebalance"},
+    })
+    assert rrb is not None and "result" in rrb
+    rb_res_payload = json.loads(rrb["result"]["contents"][0]["text"])
+    assert rb_res_payload["schema_version"] == "rebalance-1.0"
+    assert rb_res_payload["unit_conservation_verified"] is True
+    assert rb_res_payload["financial_conservation_verified"] is True
+    assert rb_res_payload["transfer_count"] == 5
+    assert rb_res_payload["after_critical_stockout_count"] == 0
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -651,6 +713,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "3.2.0"
-    assert len(lines[1]["result"]["tools"]) == 44
+    assert lines[0]["result"]["serverInfo"]["version"] == "3.3.0"
+    assert len(lines[1]["result"]["tools"]) == 46
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

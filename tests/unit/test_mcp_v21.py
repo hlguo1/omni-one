@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_44_tools_and_explicit_schemas():
-    """All 44 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 44
+def test_mcp_46_tools_and_explicit_schemas():
+    """All 46 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 46
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 44
+    assert len(tools) == 46
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -60,6 +60,8 @@ def test_mcp_44_tools_and_explicit_schemas():
         "nexus",
         "payouts",
         "chargebacks",
+        "statements",
+        "rebalance",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -78,7 +80,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.2.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.3.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -309,11 +311,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (21), resources/templates/list (2), resources/read for all 23 + -32002 unknown URI."""
+    """resources/list (23), resources/templates/list (2), resources/read for all 25 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 21
+    assert len(resources) == 23
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -336,6 +338,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/nexus",
         "omni://shop/payouts",
         "omni://shop/chargebacks",
+        "omni://shop/statements",
+        "omni://shop/rebalance",
         "omni://vcp/spec",
     ]
 
@@ -343,13 +347,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 23
+    assert len(resources) + len(templates) == 25
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 21 concrete resources
+    # Read all 23 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -608,6 +612,37 @@ def test_mcp_resources_list_templates_and_read():
     assert cb_obj["visa_vamp_status"] == "BREACH"
     assert cb_obj["mastercard_ecp_status"] == "BREACH"
     assert "serial.buyer@example.com" not in cb_content["text"]
+
+    # Read omni://shop/statements (GAAP 3-Statement Financial Package)
+    r_stmt = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 358, "method": "resources/read", "params": {"uri": "omni://shop/statements"}}
+    )
+    assert r_stmt is not None
+    stmt_content = r_stmt["result"]["contents"][0]
+    assert stmt_content["mimeType"] == "application/json"
+    stmt_obj = json.loads(stmt_content["text"])
+    assert stmt_obj["schema_version"] == "statements-1.0"
+    assert stmt_obj["three_statement_tied_out"] is True
+    assert stmt_obj["balance_sheet_balanced"] is True
+    assert stmt_obj["retained_earnings_reconciled"] is True
+    assert stmt_obj["cash_flow_reconciled"] is True
+    assert stmt_obj["income_statement"]["net_income_usd"] == 56627.6
+    assert stmt_obj["balance_sheet"]["total_assets_usd"] == 467360.0
+
+    # Read omni://shop/rebalance (Multi-Warehouse Inventory Rebalance Plan)
+    r_reb = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 359, "method": "resources/read", "params": {"uri": "omni://shop/rebalance"}}
+    )
+    assert r_reb is not None
+    reb_content = r_reb["result"]["contents"][0]
+    assert reb_content["mimeType"] == "application/json"
+    reb_obj = json.loads(reb_content["text"])
+    assert reb_obj["schema_version"] == "rebalance-1.0"
+    assert reb_obj["unit_conservation_verified"] is True
+    assert reb_obj["financial_conservation_verified"] is True
+    assert reb_obj["node_count"] == 4
+    assert reb_obj["transfer_count"] == 5
+    assert reb_obj["after_critical_stockout_count"] == 0
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1114,7 +1149,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.2.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.3.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1140,6 +1175,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_nexus is mcp_tools.tool_nexus
     assert mcp.tool_payouts is mcp_tools.tool_payouts
     assert mcp.tool_chargebacks is mcp_tools.tool_chargebacks
+    assert mcp.tool_statements is mcp_tools.tool_statements
+    assert mcp.tool_rebalance is mcp_tools.tool_rebalance
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1156,13 +1193,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_nexus is mcp_tools.tool_nexus
     assert mcp_pkg.tool_payouts is mcp_tools.tool_payouts
     assert mcp_pkg.tool_chargebacks is mcp_tools.tool_chargebacks
-    assert len(mcp_tools.list_mcp_tools()) == 44
+    assert mcp_pkg.tool_statements is mcp_tools.tool_statements
+    assert mcp_pkg.tool_rebalance is mcp_tools.tool_rebalance
+    assert len(mcp_tools.list_mcp_tools()) == 46
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 21
+    assert len(mcp_resources.list_mcp_resources()) == 23
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -3067,3 +3106,257 @@ def test_mcp_v32_chargebacks_tool():
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v33_statements_tool(tmp_path: Path):
+    """statements MCP tool builds 4-way exact-cent GAAP 3-statement pack, supports custom period_data, HTML, formats & errors."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 480,
+            "method": "tools/call",
+            "params": {
+                "name": "statements",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop": "MCP GAAP Brand",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    st = r_demo["result"]["structuredContent"]
+    assert st["schema_version"] == "statements-1.0"
+    assert st["shop"] == "MCP GAAP Brand"
+    assert st["three_statement_tied_out"] is True
+    assert st["balance_sheet_balanced"] is True
+    assert st["retained_earnings_reconciled"] is True
+    assert st["cash_flow_reconciled"] is True
+    assert st["income_statement"]["net_income_usd"] == 56627.6
+    assert st["balance_sheet"]["total_assets_usd"] == 467360.0
+    assert "html_report" not in st
+
+    # 2) include_html=True + html_out file
+    out_html = tmp_path / "mcp_statements.html"
+    r_html_out = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 481,
+            "method": "tools/call",
+            "params": {
+                "name": "statements",
+                "arguments": {
+                    "demo": True,
+                    "include_html": True,
+                    "html_out": str(out_html),
+                },
+            },
+        }
+    )
+    assert r_html_out is not None and r_html_out["result"]["isError"] is False
+    sc_out = r_html_out["result"]["structuredContent"]
+    assert "<!DOCTYPE html>" in sc_out["html_report"]
+    assert out_html.exists()
+    assert sc_out["html_bytes"] > 1000
+    assert len(sc_out["html_sha256"]) == 64
+
+    # 3) Explicit custom period_data
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 482,
+            "method": "tools/call",
+            "params": {
+                "name": "statements",
+                "arguments": {
+                    "period_data": {
+                        "shop": "Custom MCP GAAP",
+                        "period_label": "2026-Q4",
+                        "as_of_date": "2026-12-31",
+                        "opening_balance_sheet": {
+                            "cash_usd": 30000.0,
+                            "contributed_capital_usd": 30000.0,
+                        },
+                        "income_activity": {
+                            "gross_revenue_usd": 20000.0,
+                            "cogs_usd": 8000.0,
+                            "income_tax_rate_pct": 25.0,
+                        },
+                    },
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP GAAP"
+    assert rc["income_statement"]["net_income_usd"] == 9000.0
+    assert rc["three_statement_tied_out"] is True
+
+    # 4) Markdown, terminal & html formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One GAAP 3-Statement Financial Package"),
+        ("terminal", "OMNI-ONE GAAP 3-STATEMENT FINANCIAL PACKAGE"),
+        ("html", "default-src 'none'; style-src 'unsafe-inline'; img-src data:;"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 483,
+                "method": "tools/call",
+                "params": {"name": "statements", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True (including unbalanced opening balance sheet)
+    for bad_id, bad_args in (
+        (484, {"demo": False}),
+        (485, {"period_data": "not-a-dict"}),
+        (
+            486,
+            {
+                "period_data": {
+                    "opening_balance_sheet": {"cash_usd": 100.0, "contributed_capital_usd": 50.0},
+                }
+            },
+        ),
+        (487, {"demo": True, "seed": True}),
+        (488, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "statements", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v33_rebalance_tool():
+    """rebalance MCP tool computes safety stock & ROI-positive transfers, supports nodes+lanes, formats & errors."""
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 490,
+            "method": "tools/call",
+            "params": {
+                "name": "rebalance",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop": "MCP Rebalance Shop",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    rb = r_demo["result"]["structuredContent"]
+    assert rb["schema_version"] == "rebalance-1.0"
+    assert rb["shop"] == "MCP Rebalance Shop"
+    assert rb["node_count"] == 4
+    assert rb["sku_count"] == 4
+    assert rb["transfer_count"] == 5
+    assert rb["total_units_transferred"] == 1350
+    assert rb["after_critical_stockout_count"] == 0
+    assert rb["unit_conservation_verified"] is True
+    assert rb["financial_conservation_verified"] is True
+    assert rb["status"] == "REBALANCE_RECOMMENDED"
+
+    # 2) Explicit nodes + lanes + custom tuning params
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 491,
+            "method": "tools/call",
+            "params": {
+                "name": "rebalance",
+                "arguments": {
+                    "nodes": [
+                        {
+                            "node_id": "WH-1",
+                            "sku": "SKU-Z",
+                            "on_hand": 450,
+                            "daily_demand": 5.0,
+                            "daily_std_dev": 1.0,
+                            "lead_time_days": 6,
+                            "unit_price_usd": 45.0,
+                            "unit_cost_usd": 15.0,
+                        },
+                        {
+                            "node_id": "WH-2",
+                            "sku": "SKU-Z",
+                            "on_hand": 12,
+                            "daily_demand": 10.0,
+                            "daily_std_dev": 2.0,
+                            "lead_time_days": 6,
+                            "unit_price_usd": 45.0,
+                            "unit_cost_usd": 15.0,
+                        },
+                    ],
+                    "lanes": [
+                        {"from_node": "WH-1", "to_node": "WH-2", "unit_transfer_cost_usd": 1.80, "transit_days": 3}
+                    ],
+                    "service_level": 0.99,
+                    "target_cover_days": 25,
+                    "min_donor_cover_days": 30,
+                    "default_lane_cost_usd": 2.75,
+                    "shop": "Custom MCP Rebalance",
+                },
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop"] == "Custom MCP Rebalance"
+    assert rc["service_level"] == 0.99
+    assert rc["z_score"] == 2.33
+    assert rc["transfer_count"] == 1
+    assert rc["unit_conservation_verified"] is True
+    assert rc["financial_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Warehouse Inventory Rebalancer"),
+        ("terminal", "OMNI-ONE MULTI-WAREHOUSE INVENTORY REBALANCER"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 492,
+                "method": "tools/call",
+                "params": {"name": "rebalance", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 4) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (493, {"demo": False}),
+        (494, {"nodes": "not-a-list"}),
+        (495, {"nodes": [123]}),
+        (496, {"lanes": "not-a-list"}),
+        (497, {"demo": True, "service_level": 1.5}),
+        (498, {"demo": True, "target_cover_days": 40, "min_donor_cover_days": 30}),
+        (499, {"demo": True, "seed": True}),
+        (500, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "rebalance", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+

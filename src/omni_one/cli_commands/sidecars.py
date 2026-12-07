@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`)."""
 from __future__ import annotations
 
 import csv
@@ -1586,6 +1586,162 @@ def chargebacks_command(
         typer.echo(render_chargeback_terminal(report), nl=False)
 
 
+def statements_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Build built-in Q3 2026 DTC brand GAAP 3-statement financial package",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help="Path to JSON file containing accounting period_data",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    html_out: str | None = typer.Option(
+        None,
+        "--html-out",
+        help="Optional output path to write zero-CDN strict-CSP statements.html lender pack",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """STATEMENTS: exact-cent GAAP 3-statement package (P&L, Cash Flow, Balance Sheet, 4-way 0c tie-out) ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.financial_statements import (
+        build_financial_statements,
+        make_demo_financial_period,
+        render_financial_statements_html,
+        render_financial_statements_markdown,
+        render_financial_statements_terminal,
+    )
+
+    try:
+        period_data: dict[str, Any]
+        shop_arg: str | None
+        if file:
+            loaded = _load_records_file(file, kind="Financial period")
+            if not isinstance(loaded, dict):
+                raise ValueError(
+                    f"Financial period file must contain a JSON object: {Path(file).expanduser()}"
+                )
+            period_data = loaded
+            shop_arg = shop if shop != "our shop" else None
+        elif demo:
+            period_data = make_demo_financial_period(seed=seed, shop=shop)
+            shop_arg = shop
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to build GAAP 3-statement financials."
+            )
+
+        report = build_financial_statements(
+            period_data,
+            include_html=False,
+            shop=shop_arg,
+        )
+
+        written_html_path: str | None = None
+        if html_out:
+            target = Path(html_out).expanduser()
+            if target.exists() and target.is_dir():
+                target = target / "statements.html"
+            html_doc = render_financial_statements_html(report)
+            written_html_path = atomic_write_text(target, html_doc)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        out_payload: dict[str, Any] = dict(report)
+        if written_html_path is not None:
+            out_payload["html_out"] = written_html_path
+        typer.echo(json.dumps(out_payload, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_financial_statements_markdown(report), nl=False)
+        if written_html_path is not None:
+            typer.echo(f"\n> **HTML Lender Pack**: `{written_html_path}`\n", nl=False)
+    else:
+        typer.echo(render_financial_statements_terminal(report), nl=False)
+        if written_html_path is not None:
+            typer.echo(f"HTML LENDER PACK: {written_html_path}")
+
+
+def rebalance_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Plan transfers for built-in 4-warehouse x 4-SKU demo network",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"nodes": [...], "lanes": [...]} or node-SKU list) or CSV',
+    ),
+    service_level: float = typer.Option(
+        0.95,
+        "--service-level",
+        help="Target cycle service level for statistical safety stock (e.g. 0.90, 0.95, 0.98, 0.99)",
+    ),
+    target_days: int = typer.Option(
+        30,
+        "--target-days",
+        help="Target post-transfer days of cover for deficit nodes (>= 1)",
+    ),
+    min_donor_days: int = typer.Option(
+        35,
+        "--min-donor-days",
+        help="Minimum days of cover a donor node must retain (>= target-days)",
+    ),
+    default_lane_cost: float = typer.Option(
+        2.50,
+        "--default-lane-cost",
+        help="Fallback per-unit transfer cost in USD when no explicit lane is defined (>= 0)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """REBALANCE: multi-warehouse statistical safety stock & positive-ROI inventory transfer planner ($0)."""
+    from omni_one.packs.warehouse_rebalancer import (
+        make_demo_warehouse_network,
+        plan_warehouse_rebalance,
+        render_rebalance_markdown,
+        render_rebalance_terminal,
+    )
+
+    try:
+        network_data: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            network_data = _load_records_file(file, kind="Warehouse network")
+        elif demo:
+            network_data = make_demo_warehouse_network(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to plan multi-warehouse inventory rebalancing."
+            )
+        report = plan_warehouse_rebalance(
+            network_data,
+            service_level=service_level,
+            target_cover_days=target_days,
+            min_donor_cover_days=min_donor_days,
+            default_lane_cost_usd=default_lane_cost,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_rebalance_markdown(report), nl=False)
+    else:
+        typer.echo(render_rebalance_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1610,6 +1766,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="nexus")(nexus_command)
     app.command(name="payouts")(payouts_command)
     app.command(name="chargebacks")(chargebacks_command)
+    app.command(name="statements")(statements_command)
+    app.command(name="rebalance")(rebalance_command)
 
 
 __all__ = [
@@ -1631,9 +1789,11 @@ __all__ = [
     "portfolio_command",
     "pricing_command",
     "prove",
+    "rebalance_command",
     "register_sidecars",
     "runway_command",
     "sentinel_command",
+    "statements_command",
     "subscriptions_command",
     "tax_season_command",
 ]

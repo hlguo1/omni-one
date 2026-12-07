@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v3.2 sidecar response types
+  // v2.0–v3.3 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -142,6 +142,14 @@ export type {
   SkuDefectRow,
   CustomerRiskRow,
   ChargebackShieldReport,
+  IncomeStatement,
+  BalanceSheet,
+  CashFlowStatement,
+  FinancialRatios,
+  FinancialStatementsReport,
+  WarehouseTransferOrder,
+  WarehouseNodeSummary,
+  WarehouseRebalanceReport,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -171,6 +179,8 @@ export type {
   NexusAuditRequest,
   PayoutReconcileRequest,
   ChargebackAuditRequest,
+  FinancialStatementsRequest,
+  WarehouseRebalanceRequest,
   EndpointPath,
 } from "./index.js";
 

@@ -360,20 +360,20 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.2 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.3 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.2.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.2.0");
+await ok("package.json bumped to 3.3.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.3.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.2.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.2\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.3.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.3\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -435,6 +435,11 @@ const V32_ENDPOINTS = {
   sellerChargebacks: "/api/v1/seller/chargebacks",
 };
 
+const V33_ENDPOINTS = {
+  sellerStatements: "/api/v1/seller/statements",
+  sellerRebalance: "/api/v1/seller/rebalance",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -445,6 +450,7 @@ const ALL_ENDPOINTS = {
   ...V30_ENDPOINTS,
   ...V31_ENDPOINTS,
   ...V32_ENDPOINTS,
+  ...V33_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -483,6 +489,24 @@ await ok("close.ts re-exports all 10 v3.2 payout reconciliation & chargeback shi
     "SkuDefectRow",
     "CustomerRiskRow",
     "ChargebackShieldReport",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
+await ok("close.ts re-exports all 10 v3.3 GAAP 3-statement & warehouse rebalancing types", async () => {
+  for (const sym of [
+    "FinancialStatementsRequest",
+    "IncomeStatement",
+    "BalanceSheet",
+    "CashFlowStatement",
+    "FinancialRatios",
+    "FinancialStatementsReport",
+    "WarehouseRebalanceRequest",
+    "WarehouseTransferOrder",
+    "WarehouseNodeSummary",
+    "WarehouseRebalanceReport",
   ]) {
     assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
     assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
@@ -551,6 +575,13 @@ const V32_INTERFACES = [
   "PayoutReconcileReport",
   "ChargebackAuditRequest",
   "ChargebackShieldReport",
+];
+
+const V33_INTERFACES = [
+  "FinancialStatementsRequest",
+  "FinancialStatementsReport",
+  "WarehouseRebalanceRequest",
+  "WarehouseRebalanceReport",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -634,12 +665,26 @@ const V32_SUB_INTERFACES = {
   ],
 };
 
+const V33_SUB_INTERFACES = {
+  FinancialStatementsReport: [
+    "IncomeStatement",
+    "BalanceSheet",
+    "CashFlowStatement",
+    "FinancialRatios",
+  ],
+  WarehouseRebalanceReport: [
+    "WarehouseTransferOrder",
+    "WarehouseNodeSummary",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
   ...V30_SUB_INTERFACES,
   ...V31_SUB_INTERFACES,
   ...V32_SUB_INTERFACES,
+  ...V33_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -651,6 +696,7 @@ for (const iface of [
   ...V30_INTERFACES,
   ...V31_INTERFACES,
   ...V32_INTERFACES,
+  ...V33_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -712,6 +758,11 @@ const V32_METHODS = [
   "auditChargebacks",
 ];
 
+const V33_METHODS = [
+  "buildFinancialStatements",
+  "planWarehouseRebalance",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -721,6 +772,7 @@ for (const method of [
   ...V30_METHODS,
   ...V31_METHODS,
   ...V32_METHODS,
+  ...V33_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -923,21 +975,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerChargebacks, body, req);
     }
+    buildFinancialStatements(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerStatements, body, req);
+    }
+    planWarehouseRebalance(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerRebalance, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.2.0",
+    SDK_VERSION: "3.3.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.2.0" and all 31 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.2.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 31);
+await ok(`runtime SDK_VERSION === "3.3.0" and all 33 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.3.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 33);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -952,6 +1012,8 @@ await ok(`runtime SDK_VERSION === "3.2.0" and all 31 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerNexus, "/api/v1/seller/nexus");
   assert.equal(sdk.ENDPOINTS.sellerPayouts, "/api/v1/seller/payouts");
   assert.equal(sdk.ENDPOINTS.sellerChargebacks, "/api/v1/seller/chargebacks");
+  assert.equal(sdk.ENDPOINTS.sellerStatements, "/api/v1/seller/statements");
+  assert.equal(sdk.ENDPOINTS.sellerRebalance, "/api/v1/seller/rebalance");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -960,6 +1022,15 @@ await ok(`runtime SDK_VERSION === "3.2.0" and all 31 ENDPOINTS match (${sdk.mode
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes reconcilePayouts() and auditChargebacks()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.reconcilePayouts, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.auditChargebacks, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes buildFinancialStatements() and planWarehouseRebalance()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.buildFinancialStatements, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.planWarehouseRebalance, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -5153,6 +5224,878 @@ await ok("sidecar roundtrip: auditChargebacks fails fast on 400 (1 attempt)", as
   );
   await assert.rejects(client.auditChargebacks({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on auditChargebacks must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 5. v3.3 Sidecars: GAAP 3-Statement Financial Pack & Warehouse Rebalancer
+// ---------------------------------------------------------------------------
+
+function goldenFinancialStatementsPayload() {
+  return {
+    schema_version: "statements-1.0",
+    shop: "our shop",
+    period_label: "2026-Q3",
+    as_of_date: "2026-09-30",
+    income_statement: {
+      gross_revenue_cents: 48500000,
+      gross_revenue_usd: 485000.0,
+      returns_and_discounts_cents: 2425000,
+      returns_and_discounts_usd: 24250.0,
+      net_revenue_cents: 46075000,
+      net_revenue_usd: 460750.0,
+      cogs_cents: 16587000,
+      cogs_usd: 165870.0,
+      gross_profit_cents: 29488000,
+      gross_profit_usd: 294880.0,
+      fulfillment_shipping_cents: 4146750,
+      fulfillment_shipping_usd: 41467.5,
+      marketing_ads_cents: 8754250,
+      marketing_ads_usd: 87542.5,
+      payroll_and_ops_cents: 6420000,
+      payroll_and_ops_usd: 64200.0,
+      software_and_rent_cents: 1840000,
+      software_and_rent_usd: 18400.0,
+      depreciation_cents: 640000,
+      depreciation_usd: 6400.0,
+      operating_expenses: {
+        fulfillment_shipping_cents: 4146750,
+        fulfillment_shipping_usd: 41467.5,
+        marketing_ads_cents: 8754250,
+        marketing_ads_usd: 87542.5,
+        payroll_and_ops_cents: 6420000,
+        payroll_and_ops_usd: 64200.0,
+        software_and_rent_cents: 1840000,
+        software_and_rent_usd: 18400.0,
+        depreciation_cents: 640000,
+        depreciation_usd: 6400.0,
+        total_opex_cents: 21801000,
+        total_opex_usd: 218010.0,
+      },
+      total_opex_cents: 21801000,
+      total_opex_usd: 218010.0,
+      operating_income_cents: 7687000,
+      operating_income_usd: 76870.0,
+      ebit_cents: 7687000,
+      ebit_usd: 76870.0,
+      ebitda_cents: 8327000,
+      ebitda_usd: 83270.0,
+      interest_expense_cents: 236000,
+      interest_expense_usd: 2360.0,
+      gain_loss_on_asset_sale_cents: 0,
+      gain_loss_on_asset_sale_usd: 0.0,
+      pre_tax_income_cents: 7451000,
+      pre_tax_income_usd: 74510.0,
+      income_tax_rate_pct: 24.0,
+      effective_tax_rate_pct: 24.0,
+      income_tax_expense_cents: 1788240,
+      income_tax_expense_usd: 17882.4,
+      net_income_cents: 5662760,
+      net_income_usd: 56627.6,
+    },
+    balance_sheet: {
+      cash_cents: 16836000,
+      cash_usd: 168360.0,
+      accounts_receivable_cents: 3960000,
+      accounts_receivable_usd: 39600.0,
+      inventory_cents: 13820000,
+      inventory_usd: 138200.0,
+      prepaid_expenses_cents: 1310000,
+      prepaid_expenses_usd: 13100.0,
+      total_current_assets_cents: 35926000,
+      total_current_assets_usd: 359260.0,
+      net_ppe_cents: 10810000,
+      net_ppe_usd: 108100.0,
+      total_non_current_assets_cents: 10810000,
+      total_non_current_assets_usd: 108100.0,
+      total_assets_cents: 46736000,
+      total_assets_usd: 467360.0,
+      accounts_payable_cents: 5490000,
+      accounts_payable_usd: 54900.0,
+      accrued_liabilities_cents: 2385000,
+      accrued_liabilities_usd: 23850.0,
+      tax_payable_cents: 1548240,
+      tax_payable_usd: 15482.4,
+      total_current_liabilities_cents: 9423240,
+      total_current_liabilities_usd: 94232.4,
+      long_term_debt_cents: 10850000,
+      long_term_debt_usd: 108500.0,
+      total_non_current_liabilities_cents: 10850000,
+      total_non_current_liabilities_usd: 108500.0,
+      total_liabilities_cents: 20273240,
+      total_liabilities_usd: 202732.4,
+      contributed_capital_cents: 12500000,
+      contributed_capital_usd: 125000.0,
+      retained_earnings_cents: 13962760,
+      retained_earnings_usd: 139627.6,
+      total_equity_cents: 26462760,
+      total_equity_usd: 264627.6,
+      total_liabilities_and_equity_cents: 46736000,
+      total_liabilities_and_equity_usd: 467360.0,
+      imbalance_cents: 0,
+      balanced: true,
+      opening: {
+        cash_cents: 14850000,
+        cash_usd: 148500.0,
+        total_assets_cents: 42000000,
+        total_assets_usd: 420000.0,
+        total_liabilities_cents: 20000000,
+        total_liabilities_usd: 200000.0,
+        total_equity_cents: 22000000,
+        total_equity_usd: 220000.0,
+        total_liabilities_and_equity_cents: 42000000,
+        total_liabilities_and_equity_usd: 420000.0,
+        imbalance_cents: 0,
+        balanced: true,
+      },
+      retained_earnings_rollforward: {
+        opening_retained_earnings_cents: 9500000,
+        opening_retained_earnings_usd: 95000.0,
+        net_income_cents: 5662760,
+        net_income_usd: 56627.6,
+        owner_draws_cents: 1200000,
+        owner_draws_usd: 12000.0,
+        ending_retained_earnings_cents: 13962760,
+        ending_retained_earnings_usd: 139627.6,
+      },
+      ppe_rollforward: {
+        opening_net_ppe_cents: 9600000,
+        opening_net_ppe_usd: 96000.0,
+        capex_cents: 1850000,
+        capex_usd: 18500.0,
+        depreciation_cents: 640000,
+        depreciation_usd: 6400.0,
+        asset_disposal_nbv_cents: 0,
+        asset_disposal_nbv_usd: 0.0,
+        ending_net_ppe_cents: 10810000,
+        ending_net_ppe_usd: 108100.0,
+      },
+    },
+    cash_flow_statement: {
+      net_income_cents: 5662760,
+      net_income_usd: 56627.6,
+      depreciation_cents: 640000,
+      depreciation_usd: 6400.0,
+      depreciation_addback_cents: 640000,
+      depreciation_addback_usd: 6400.0,
+      gain_loss_on_asset_sale_adjustment_cents: 0,
+      gain_loss_on_asset_sale_adjustment_usd: 0.0,
+      delta_ar_cents: 540000,
+      delta_ar_usd: 5400.0,
+      delta_inventory_cents: 1140000,
+      delta_inventory_usd: 11400.0,
+      delta_prepaids_cents: -140000,
+      delta_prepaids_usd: -1400.0,
+      delta_ap_cents: 630000,
+      delta_ap_usd: 6300.0,
+      delta_accrued_cents: 245000,
+      delta_accrued_usd: 2450.0,
+      delta_tax_payable_cents: 348240,
+      delta_tax_payable_usd: 3482.4,
+      net_working_capital_cash_impact_cents: -316760,
+      net_working_capital_cash_impact_usd: -3167.6,
+      operating_cash_flow_cents: 5986000,
+      operating_cash_flow_usd: 59860.0,
+      capex_cents: 1850000,
+      capex_usd: 18500.0,
+      capex_cash_flow_cents: -1850000,
+      capex_cash_flow_usd: -18500.0,
+      asset_sale_proceeds_cents: 0,
+      asset_sale_proceeds_usd: 0.0,
+      investing_cash_flow_cents: -1850000,
+      investing_cash_flow_usd: -18500.0,
+      debt_proceeds_cents: 0,
+      debt_proceeds_usd: 0.0,
+      debt_repayments_cents: 950000,
+      debt_repayments_usd: 9500.0,
+      debt_repayments_cash_flow_cents: -950000,
+      debt_repayments_cash_flow_usd: -9500.0,
+      equity_contributions_cents: 0,
+      equity_contributions_usd: 0.0,
+      owner_draws_cents: 1200000,
+      owner_draws_usd: 12000.0,
+      owner_draws_cash_flow_cents: -1200000,
+      owner_draws_cash_flow_usd: -12000.0,
+      financing_cash_flow_cents: -2150000,
+      financing_cash_flow_usd: -21500.0,
+      net_change_in_cash_cents: 1986000,
+      net_change_in_cash_usd: 19860.0,
+      beginning_cash_cents: 14850000,
+      beginning_cash_usd: 148500.0,
+      ending_cash_cents: 16836000,
+      ending_cash_usd: 168360.0,
+      free_cash_flow_cents: 4136000,
+      free_cash_flow_usd: 41360.0,
+      cash_taxes_paid_cents: 1440000,
+      cash_taxes_paid_usd: 14400.0,
+      interest_paid_cents: 236000,
+      interest_paid_usd: 2360.0,
+    },
+    tie_out: {
+      opening_balance_sheet_imbalance_cents: 0,
+      opening_balance_sheet_balanced: true,
+      balance_sheet_imbalance_cents: 0,
+      balance_sheet_balanced: true,
+      retained_earnings_imbalance_cents: 0,
+      retained_earnings_reconciled: true,
+      cash_flow_imbalance_cents: 0,
+      cash_flow_reconciled: true,
+      delta_equation_imbalance_cents: 0,
+      ppe_rollforward_imbalance_cents: 0,
+      debt_rollforward_imbalance_cents: 0,
+      three_statement_tied_out: true,
+      checks: [
+        {
+          id: "balance_sheet_equation",
+          label: "Balance Sheet Equation",
+          formula: "Total Assets == Total Liabilities + Total Equity",
+          left_cents: 46736000,
+          right_cents: 46736000,
+          imbalance_cents: 0,
+          passed: true,
+        },
+        {
+          id: "retained_earnings_rollforward",
+          label: "Retained Earnings Rollforward",
+          formula: "Opening RE + Net Income - Owner Draws == Ending RE",
+          left_cents: 13962760,
+          right_cents: 13962760,
+          imbalance_cents: 0,
+          passed: true,
+        },
+        {
+          id: "cash_flow_bridge",
+          label: "Cash Flow Bridge",
+          formula: "Beginning Cash + OCF + ICF + FCF == Balance Sheet Cash",
+          left_cents: 16836000,
+          right_cents: 16836000,
+          imbalance_cents: 0,
+          passed: true,
+        },
+        {
+          id: "three_statement_cross_tie",
+          label: "3-Statement Integrated Cross-Tie",
+          formula: "Delta Assets == Delta Liabilities + Delta Equity (incl. PP&E & Debt)",
+          left_cents: 4736000,
+          right_cents: 4736000,
+          imbalance_cents: 0,
+          passed: true,
+        },
+      ],
+    },
+    balance_sheet_balanced: true,
+    retained_earnings_reconciled: true,
+    cash_flow_reconciled: true,
+    three_statement_tied_out: true,
+    ratios: {
+      gross_margin_pct: 64.0,
+      operating_margin_pct: 16.68,
+      ebitda_margin_pct: 18.07,
+      net_margin_pct: 12.29,
+      current_ratio: 3.81,
+      quick_ratio: 2.21,
+      debt_to_equity: 0.77,
+      long_term_debt_to_equity: 0.41,
+      working_capital_cents: 26502760,
+      working_capital_usd: 265027.6,
+      return_on_equity_pct: 21.4,
+      interest_coverage_ratio: 32.57,
+      cash_conversion_pct: 105.71,
+      free_cash_flow_cents: 4136000,
+      free_cash_flow_usd: 41360.0,
+    },
+    html_report:
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; "><title>GAAP 3-Statement Lender Pack — our shop (2026-Q3)</title></head><body><h1>GAAP 3-Statement Pack</h1><p>4-Way Tie-Out Verified (0c)</p></body></html>',
+    summary:
+      "our shop (2026-Q3, as of 2026-09-30): Net Rev $460,750.00 | GP $294,880.00 (64.0%) | EBITDA $83,270.00 (18.1%) | Net Income $56,627.60 | OCF $59,860.00 | Ending Cash $168,360.00 | Assets $467,360.00 == L+E (4-Way GAAP Tie-Out VERIFIED, 0c)",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+function goldenWarehouseRebalancePayload() {
+  return {
+    schema_version: "rebalance-1.0",
+    shop: "our shop",
+    service_level: 0.95,
+    z_score: 1.65,
+    target_cover_days: 30,
+    min_donor_cover_days: 35,
+    default_lane_cost_cents: 250,
+    default_lane_cost_usd: 2.5,
+    node_count: 4,
+    sku_count: 4,
+    cell_count: 16,
+    critical_stockout_count: 4,
+    reorder_needed_count: 0,
+    healthy_count: 7,
+    excess_donor_count: 5,
+    after_critical_stockout_count: 0,
+    transfer_count: 5,
+    total_units_transferred: 1350,
+    total_transfer_cost_cents: 169800,
+    total_transfer_cost_usd: 1698.0,
+    total_avoided_profit_cents: 3430000,
+    total_avoided_profit_usd: 34300.0,
+    total_net_roi_cents: 3260200,
+    total_net_roi_usd: 32602.0,
+    blended_roi_multiple: 20.2,
+    rejected_unprofitable_lanes_count: 0,
+    unit_conservation_verified: true,
+    financial_conservation_verified: true,
+    transfer_orders: [
+      {
+        transfer_id: "XFER-001",
+        sku: "SKU-TOTE-BLK",
+        sku_name: "Heavyweight Canvas Tote (Black)",
+        from_node: "US-WEST-LA",
+        from_region: "US-West",
+        to_node: "FBA-ONT8",
+        to_region: "Amazon-FBA-West",
+        to_status: "CRITICAL_STOCKOUT",
+        qty: 440,
+        unit_transfer_cost_cents: 95,
+        unit_transfer_cost_usd: 0.95,
+        unit_margin_cents: 2450,
+        unit_margin_usd: 24.5,
+        transfer_cost_cents: 41800,
+        transfer_cost_usd: 418.0,
+        avoided_stockout_profit_cents: 1078000,
+        avoided_stockout_profit_usd: 10780.0,
+        net_roi_cents: 1036200,
+        net_roi_usd: 10362.0,
+        roi_multiple: 25.79,
+        transit_days: 1,
+        lane_source: "explicit",
+        from_citation: "[inv:1]",
+        to_citation: "[inv:4]",
+      },
+      {
+        transfer_id: "XFER-002",
+        sku: "SKU-HOODIE-M",
+        sku_name: "Organic Fleece Pullover Hoodie (M)",
+        from_node: "US-CENTRAL-TX",
+        from_region: "US-Central",
+        to_node: "US-EAST-NJ",
+        to_region: "US-East",
+        to_status: "CRITICAL_STOCKOUT",
+        qty: 180,
+        unit_transfer_cost_cents: 165,
+        unit_transfer_cost_usd: 1.65,
+        unit_margin_cents: 4700,
+        unit_margin_usd: 47.0,
+        transfer_cost_cents: 29700,
+        transfer_cost_usd: 297.0,
+        avoided_stockout_profit_cents: 846000,
+        avoided_stockout_profit_usd: 8460.0,
+        net_roi_cents: 816300,
+        net_roi_usd: 8163.0,
+        roi_multiple: 28.48,
+        transit_days: 3,
+        lane_source: "explicit",
+        from_citation: "[inv:15]",
+        to_citation: "[inv:14]",
+      },
+      {
+        transfer_id: "XFER-003",
+        sku: "SKU-HOODIE-M",
+        sku_name: "Organic Fleece Pullover Hoodie (M)",
+        from_node: "US-WEST-LA",
+        from_region: "US-West",
+        to_node: "US-EAST-NJ",
+        to_region: "US-East",
+        to_status: "CRITICAL_STOCKOUT",
+        qty: 38,
+        unit_transfer_cost_cents: 260,
+        unit_transfer_cost_usd: 2.6,
+        unit_margin_cents: 4700,
+        unit_margin_usd: 47.0,
+        transfer_cost_cents: 9880,
+        transfer_cost_usd: 98.8,
+        avoided_stockout_profit_cents: 178600,
+        avoided_stockout_profit_usd: 1786.0,
+        net_roi_cents: 168720,
+        net_roi_usd: 1687.2,
+        roi_multiple: 18.08,
+        transit_days: 5,
+        lane_source: "explicit",
+        from_citation: "[inv:13]",
+        to_citation: "[inv:14]",
+      },
+      {
+        transfer_id: "XFER-004",
+        sku: "SKU-TOTE-BLK",
+        sku_name: "Heavyweight Canvas Tote (Black)",
+        from_node: "US-CENTRAL-TX",
+        from_region: "US-Central",
+        to_node: "US-EAST-NJ",
+        to_region: "US-East",
+        to_status: "CRITICAL_STOCKOUT",
+        qty: 324,
+        unit_transfer_cost_cents: 165,
+        unit_transfer_cost_usd: 1.65,
+        unit_margin_cents: 2450,
+        unit_margin_usd: 24.5,
+        transfer_cost_cents: 53460,
+        transfer_cost_usd: 534.6,
+        avoided_stockout_profit_cents: 793800,
+        avoided_stockout_profit_usd: 7938.0,
+        net_roi_cents: 740340,
+        net_roi_usd: 7403.4,
+        roi_multiple: 14.85,
+        transit_days: 3,
+        lane_source: "explicit",
+        from_citation: "[inv:3]",
+        to_citation: "[inv:2]",
+      },
+      {
+        transfer_id: "XFER-005",
+        sku: "SKU-COFFEE-12OZ",
+        sku_name: "Single-Origin Roast Coffee (12oz)",
+        from_node: "US-WEST-LA",
+        from_region: "US-West",
+        to_node: "FBA-ONT8",
+        to_region: "Amazon-FBA-West",
+        to_status: "CRITICAL_STOCKOUT",
+        qty: 368,
+        unit_transfer_cost_cents: 95,
+        unit_transfer_cost_usd: 0.95,
+        unit_margin_cents: 1450,
+        unit_margin_usd: 14.5,
+        transfer_cost_cents: 34960,
+        transfer_cost_usd: 349.6,
+        avoided_stockout_profit_cents: 533600,
+        avoided_stockout_profit_usd: 5336.0,
+        net_roi_cents: 498640,
+        net_roi_usd: 4986.4,
+        roi_multiple: 15.26,
+        transit_days: 1,
+        lane_source: "explicit",
+        from_citation: "[inv:9]",
+        to_citation: "[inv:12]",
+      },
+    ],
+    node_summaries: [
+      {
+        node_id: "FBA-ONT8",
+        region: "Amazon-FBA-West",
+        sku_count: 4,
+        before_units: 592,
+        after_units: 1400,
+        units_in: 808,
+        units_out: 0,
+        net_unit_change: 808,
+        critical_stockout_count: 2,
+        reorder_needed_count: 0,
+        healthy_count: 2,
+        excess_donor_count: 0,
+        after_critical_stockout_count: 0,
+        uncovered_deficit_units: 0,
+        transfer_in_cost_cents: 76760,
+        transfer_in_cost_usd: 767.6,
+        avoided_profit_cents: 1611600,
+        avoided_profit_usd: 16116.0,
+      },
+      {
+        node_id: "US-CENTRAL-TX",
+        region: "US-Central",
+        sku_count: 4,
+        before_units: 1280,
+        after_units: 776,
+        units_in: 0,
+        units_out: 504,
+        net_unit_change: -504,
+        critical_stockout_count: 0,
+        reorder_needed_count: 0,
+        healthy_count: 2,
+        excess_donor_count: 2,
+        after_critical_stockout_count: 0,
+        uncovered_deficit_units: 0,
+        transfer_in_cost_cents: 0,
+        transfer_in_cost_usd: 0.0,
+        avoided_profit_cents: 0,
+        avoided_profit_usd: 0.0,
+      },
+      {
+        node_id: "US-EAST-NJ",
+        region: "US-East",
+        sku_count: 4,
+        before_units: 458,
+        after_units: 1000,
+        units_in: 542,
+        units_out: 0,
+        net_unit_change: 542,
+        critical_stockout_count: 2,
+        reorder_needed_count: 0,
+        healthy_count: 2,
+        excess_donor_count: 0,
+        after_critical_stockout_count: 0,
+        uncovered_deficit_units: 0,
+        transfer_in_cost_cents: 93040,
+        transfer_in_cost_usd: 930.4,
+        avoided_profit_cents: 1818400,
+        avoided_profit_usd: 18184.0,
+      },
+      {
+        node_id: "US-WEST-LA",
+        region: "US-West",
+        sku_count: 4,
+        before_units: 2020,
+        after_units: 1174,
+        units_in: 0,
+        units_out: 846,
+        net_unit_change: -846,
+        critical_stockout_count: 0,
+        reorder_needed_count: 0,
+        healthy_count: 1,
+        excess_donor_count: 3,
+        after_critical_stockout_count: 0,
+        uncovered_deficit_units: 0,
+        transfer_in_cost_cents: 0,
+        transfer_in_cost_usd: 0.0,
+        avoided_profit_cents: 0,
+        avoided_profit_usd: 0.0,
+      },
+    ],
+    sku_conservation: [
+      {
+        sku: "SKU-COFFEE-12OZ",
+        sku_name: "Single-Origin Roast Coffee (12oz)",
+        before_total_units: 1182,
+        after_total_units: 1182,
+        units_transferred: 368,
+        delta_units: 0,
+        conserved: true,
+      },
+      {
+        sku: "SKU-HOODIE-M",
+        sku_name: "Organic Fleece Pullover Hoodie (M)",
+        before_total_units: 892,
+        after_total_units: 892,
+        units_transferred: 218,
+        delta_units: 0,
+        conserved: true,
+      },
+      {
+        sku: "SKU-MUG-CER",
+        sku_name: "Artisan Ceramic Mug (12oz)",
+        before_total_units: 880,
+        after_total_units: 880,
+        units_transferred: 0,
+        delta_units: 0,
+        conserved: true,
+      },
+      {
+        sku: "SKU-TOTE-BLK",
+        sku_name: "Heavyweight Canvas Tote (Black)",
+        before_total_units: 1396,
+        after_total_units: 1396,
+        units_transferred: 764,
+        delta_units: 0,
+        conserved: true,
+      },
+    ],
+    uncovered_deficit_units: 0,
+    status: "REBALANCE_RECOMMENDED",
+    summary:
+      "our shop: 4 warehouse(s), 4 SKU(s) (4 critical stockout(s) -> 0 post-plan) · 5 transfer(s) moving 1,350 units for $1,698.00 -> $34,300.00 avoided profit (net ROI $32,602.00, 20.20x ROI) · 0 uncovered deficit units",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+await ok("sidecar roundtrip: buildFinancialStatements default arg sends { demo: true } to POST /api/v1/seller/statements", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenFinancialStatementsPayload()));
+  const res = await client.buildFinancialStatements();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/statements");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "statements-1.0");
+  assert.equal(res.balance_sheet_balanced, true);
+  assert.equal(res.retained_earnings_reconciled, true);
+  assert.equal(res.cash_flow_reconciled, true);
+  assert.equal(res.three_statement_tied_out, true);
+});
+
+await ok("sidecar roundtrip: buildFinancialStatements enforces exact 4-way GAAP integer-cent tie-out & transport option isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenFinancialStatementsPayload()));
+  const res = await client.buildFinancialStatements({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    period_label: "2026-Q3",
+    include_html: true,
+    timeoutMs: 9500,
+    apiKey: "statements-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/statements");
+  assert.equal(requests[0].headers["X-API-Key"], "statements-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into statements JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into statements JSON body");
+  assert.equal(requests[0].body.period_label, "2026-Q3");
+  assert.equal(requests[0].body.include_html, true);
+
+  const is = res.income_statement;
+  const bs = res.balance_sheet;
+  const cf = res.cash_flow_statement;
+  const re = bs.retained_earnings_rollforward;
+
+  // Multi-step Income Statement exact integer-cent arithmetic
+  assert.equal(is.gross_revenue_cents - is.returns_and_discounts_cents, is.net_revenue_cents);
+  assert.equal(is.net_revenue_cents - is.cogs_cents, is.gross_profit_cents);
+  assert.equal(is.gross_profit_cents - is.total_opex_cents, is.operating_income_cents);
+  assert.equal(is.operating_income_cents + is.depreciation_cents, is.ebitda_cents);
+  assert.equal(is.operating_income_cents - is.interest_expense_cents + is.gain_loss_on_asset_sale_cents, is.pre_tax_income_cents);
+  assert.equal(is.pre_tax_income_cents - is.income_tax_expense_cents, is.net_income_cents);
+  assert.equal(is.net_income_usd, is.net_income_cents / 100);
+
+  // Tie-out 1: Assets == Liabilities + Equity (0c residual)
+  assert.equal(res.balance_sheet_balanced, true);
+  assert.equal(bs.total_current_assets_cents + bs.total_non_current_assets_cents, bs.total_assets_cents);
+  assert.equal(
+    bs.total_current_liabilities_cents + bs.total_non_current_liabilities_cents,
+    bs.total_liabilities_cents,
+  );
+  assert.equal(bs.contributed_capital_cents + bs.retained_earnings_cents, bs.total_equity_cents);
+  assert.equal(bs.total_liabilities_cents + bs.total_equity_cents, bs.total_liabilities_and_equity_cents);
+  assert.equal(bs.total_assets_cents, bs.total_liabilities_and_equity_cents);
+  assert.equal(bs.imbalance_cents, 0);
+
+  // Tie-out 2: Opening RE + Net Income - Owner Draws == Ending RE
+  assert.equal(res.retained_earnings_reconciled, true);
+  assert.equal(re.net_income_cents, is.net_income_cents);
+  assert.equal(
+    re.opening_retained_earnings_cents + is.net_income_cents - re.owner_draws_cents,
+    re.ending_retained_earnings_cents,
+  );
+  assert.equal(re.ending_retained_earnings_cents, bs.retained_earnings_cents);
+
+  // Tie-out 3 & 4: Beginning Cash + OCF + ICF + FCF == Ending Cash AND CF.Ending Cash == BS.Cash
+  assert.equal(res.cash_flow_reconciled, true);
+  assert.equal(cf.net_income_cents, is.net_income_cents);
+  assert.equal(
+    cf.operating_cash_flow_cents + cf.investing_cash_flow_cents + cf.financing_cash_flow_cents,
+    cf.net_change_in_cash_cents,
+  );
+  assert.equal(cf.beginning_cash_cents + cf.net_change_in_cash_cents, cf.ending_cash_cents);
+  assert.equal(cf.ending_cash_cents, bs.cash_cents);
+  assert.equal(cf.operating_cash_flow_cents - cf.capex_cents, cf.free_cash_flow_cents);
+
+  // 4-Way Cross-Tie: Delta Assets == Delta Liabilities + Delta Equity
+  const deltaAssets = bs.total_assets_cents - bs.opening.total_assets_cents;
+  const deltaLiabEq =
+    (bs.total_liabilities_cents - bs.opening.total_liabilities_cents) +
+    (bs.total_equity_cents - bs.opening.total_equity_cents);
+  assert.equal(deltaAssets, deltaLiabEq);
+  assert.equal(res.three_statement_tied_out, true);
+  assert.equal(res.tie_out.checks.length, 4);
+  assert.ok(res.tie_out.checks.every((c) => c.passed && c.imbalance_cents === 0));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: buildFinancialStatements validates underwriting ratios & zero-CDN strict-CSP HTML lender pack", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenFinancialStatementsPayload()));
+  const res = await client.buildFinancialStatements({ demo: true, include_html: true });
+  const r = res.ratios;
+  const bs = res.balance_sheet;
+  assert.equal(r.working_capital_cents, bs.total_current_assets_cents - bs.total_current_liabilities_cents);
+  assert.equal(r.working_capital_usd, r.working_capital_cents / 100);
+  assert.equal(r.free_cash_flow_cents, res.cash_flow_statement.free_cash_flow_cents);
+  assert.ok(r.current_ratio > 1.0);
+  assert.ok(r.quick_ratio > 1.0);
+  assert.ok(r.debt_to_equity >= 0);
+  assert.ok(r.interest_coverage_ratio > 1.0);
+
+  // Printable HTML lender pack must enforce strict CSP & zero external CDN links
+  assert.equal(typeof res.html_report, "string");
+  assert.ok(res.html_report.includes("Content-Security-Policy"));
+  assert.ok(res.html_report.includes("default-src 'none'"));
+  assert.ok(!/https?:\/\//i.test(res.html_report), "html_report must not reference external CDNs");
+});
+
+await ok("sidecar roundtrip: buildFinancialStatements retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenFinancialStatementsPayload());
+  });
+  const res = await client.buildFinancialStatements({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on buildFinancialStatements");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/statements");
+  assert.equal(res.three_statement_tied_out, true);
+});
+
+await ok("sidecar roundtrip: buildFinancialStatements fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Opening balance sheet is out of balance." }),
+  );
+  await assert.rejects(client.buildFinancialStatements({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on buildFinancialStatements must not retry");
+});
+
+await ok("sidecar roundtrip: planWarehouseRebalance default arg sends { demo: true } to POST /api/v1/seller/rebalance", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenWarehouseRebalancePayload()));
+  const res = await client.planWarehouseRebalance();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/rebalance");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "rebalance-1.0");
+  assert.equal(res.unit_conservation_verified, true);
+  assert.equal(res.financial_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: planWarehouseRebalance enforces exact per-SKU & network-wide unit conservation and transport option isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenWarehouseRebalancePayload()));
+  const res = await client.planWarehouseRebalance({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    service_level: 0.95,
+    target_cover_days: 30,
+    min_donor_cover_days: 35,
+    timeoutMs: 9000,
+    apiKey: "rebalance-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/rebalance");
+  assert.equal(requests[0].headers["X-API-Key"], "rebalance-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into rebalance JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into rebalance JSON body");
+  assert.equal(requests[0].body.service_level, 0.95);
+  assert.equal(requests[0].body.target_cover_days, 30);
+
+  // Exact network-wide & node-level unit conservation (zero created/destroyed inventory)
+  assert.equal(res.unit_conservation_verified, true);
+  let sumBefore = 0;
+  let sumAfter = 0;
+  let sumIn = 0;
+  let sumOut = 0;
+  for (const n of res.node_summaries) {
+    assert.equal(n.before_units + n.units_in - n.units_out, n.after_units);
+    assert.equal(n.units_in - n.units_out, n.net_unit_change);
+    sumBefore += n.before_units;
+    sumAfter += n.after_units;
+    sumIn += n.units_in;
+    sumOut += n.units_out;
+  }
+  assert.equal(sumBefore, sumAfter);
+  assert.equal(sumIn, sumOut);
+  assert.equal(sumIn, res.total_units_transferred);
+
+  // Per-SKU unit conservation table (0 units created or lost for every SKU)
+  let skuBeforeSum = 0;
+  let skuAfterSum = 0;
+  let skuXferSum = 0;
+  for (const s of res.sku_conservation) {
+    assert.equal(s.before_total_units, s.after_total_units, `unit conservation failed for ${s.sku}`);
+    assert.equal(s.delta_units, 0);
+    assert.equal(s.conserved, true);
+    skuBeforeSum += s.before_total_units;
+    skuAfterSum += s.after_total_units;
+    skuXferSum += s.units_transferred;
+  }
+  assert.equal(skuBeforeSum, sumBefore);
+  assert.equal(skuAfterSum, sumAfter);
+  assert.equal(skuXferSum, res.total_units_transferred);
+  assert.equal(res.service_level, 0.95);
+  assert.equal(res.z_score, 1.65);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: planWarehouseRebalance gates every transfer order on positive contribution margin ROI with verbatim [inv:row] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenWarehouseRebalancePayload()));
+  const res = await client.planWarehouseRebalance({ demo: true });
+  assert.equal(res.transfer_orders.length, res.transfer_count);
+  assert.equal(res.financial_conservation_verified, true);
+
+  let sumCost = 0;
+  let sumAvoided = 0;
+  let sumNet = 0;
+  let sumQty = 0;
+  for (const t of res.transfer_orders) {
+    assert.ok(t.qty > 0, `${t.transfer_id} qty must be positive`);
+    assert.ok(
+      t.unit_margin_cents > t.unit_transfer_cost_cents,
+      `${t.transfer_id} must satisfy unit_margin > unit_transfer_cost`,
+    );
+    assert.ok(
+      t.avoided_stockout_profit_cents > t.transfer_cost_cents,
+      `${t.transfer_id} must have avoided_stockout_profit > transfer_cost`,
+    );
+    assert.equal(t.qty * t.unit_transfer_cost_cents, t.transfer_cost_cents);
+    assert.equal(t.qty * t.unit_margin_cents, t.avoided_stockout_profit_cents);
+    assert.equal(t.avoided_stockout_profit_cents - t.transfer_cost_cents, t.net_roi_cents);
+    assert.ok(t.net_roi_cents > 0);
+    assert.ok(t.roi_multiple > 1.0);
+    assert.equal(t.transfer_cost_usd, t.transfer_cost_cents / 100);
+    assert.equal(t.avoided_stockout_profit_usd, t.avoided_stockout_profit_cents / 100);
+    assert.equal(t.net_roi_usd, t.net_roi_cents / 100);
+    assert.match(t.from_citation, /^\[inv:\d+\]$/, `verbatim from_citation missing on ${t.transfer_id}`);
+    assert.match(t.to_citation, /^\[inv:\d+\]$/, `verbatim to_citation missing on ${t.transfer_id}`);
+    sumCost += t.transfer_cost_cents;
+    sumAvoided += t.avoided_stockout_profit_cents;
+    sumNet += t.net_roi_cents;
+    sumQty += t.qty;
+  }
+
+  assert.equal(sumQty, res.total_units_transferred);
+  assert.equal(sumCost, res.total_transfer_cost_cents);
+  assert.equal(sumAvoided, res.total_avoided_profit_cents);
+  assert.equal(sumNet, res.total_net_roi_cents);
+  assert.equal(res.total_avoided_profit_cents - res.total_transfer_cost_cents, res.total_net_roi_cents);
+});
+
+await ok("sidecar roundtrip: planWarehouseRebalance surfaces rejected unprofitable lanes when freight exceeds unit margin", async () => {
+  const gatedPayload = {
+    ...goldenWarehouseRebalancePayload(),
+    transfer_count: 0,
+    total_units_transferred: 0,
+    total_transfer_cost_cents: 0,
+    total_transfer_cost_usd: 0.0,
+    total_avoided_profit_cents: 0,
+    total_avoided_profit_usd: 0.0,
+    total_net_roi_cents: 0,
+    total_net_roi_usd: 0.0,
+    blended_roi_multiple: null,
+    rejected_unprofitable_lanes_count: 2,
+    transfer_orders: [],
+    uncovered_deficit_units: 180,
+    status: "STOCKOUT_UNCOVERED",
+  };
+  const { client } = makeMockClient(() => mockResponse(200, gatedPayload));
+  const res = await client.planWarehouseRebalance({ demo: true, default_lane_cost_usd: 99.0 });
+  assert.equal(res.unit_conservation_verified, true);
+  assert.equal(res.financial_conservation_verified, true);
+  assert.equal(res.rejected_unprofitable_lanes_count, 2);
+  assert.equal(res.transfer_orders.length, 0);
+  assert.equal(res.status, "STOCKOUT_UNCOVERED");
+});
+
+await ok("sidecar roundtrip: planWarehouseRebalance retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenWarehouseRebalancePayload());
+  });
+  const res = await client.planWarehouseRebalance({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on planWarehouseRebalance");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/rebalance");
+  assert.equal(res.unit_conservation_verified, true);
+  assert.ok(res.total_net_roi_cents > 0);
+});
+
+await ok("sidecar roundtrip: planWarehouseRebalance fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide warehouse nodes or set demo=true." }),
+  );
+  await assert.rejects(client.planWarehouseRebalance({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on planWarehouseRebalance must not retry");
 });
 
 // ---------------------------------------------------------------------------

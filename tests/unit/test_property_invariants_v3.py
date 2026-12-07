@@ -1,10 +1,11 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.2).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.3).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-884 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
-multi-state tax compliance, multi-processor payout reconciliation, and chargeback-defense
-invariants across ALL Omni-One v2.8–v3.2 engines in < 8s (pushing Omni-One's combined
-platform mathematical proof suite past 2,464+ trials):
+1,144 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
+GAAP 3-statement financial tie-out, and multi-warehouse inventory rebalancing invariants
+across ALL Omni-One v2.8–v3.3 engines in < 9s (pushing Omni-One's combined platform
+mathematical proof suite past 2,724+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -91,6 +92,35 @@ platform mathematical proof suite past 2,464+ trials):
        monotonically non-decreasing; `disputes_until_visa_breach` and
        `disputes_until_mastercard_breach` monotonically non-increasing and `>= 0`).
      - Strict `copy.deepcopy` non-mutation of input `events`.
+9. **GAAP 3-Statement Financial Package & 4-Way Exact-Cent Tie-Out Proof** (130 trials):
+   - Across 130 randomized balanced opening balance sheets (`opening_assets == opening_liabilities
+     + opening_equity`, spanning accumulated deficit negative retained earnings, zero debt,
+     zero current liabilities, asset disposal gains & losses, profitable & net-loss periods,
+     tax rates `0%–45%`, CapEx, debt proceeds/repayments, equity contributions & owner draws):
+     - Exact 4-Way GAAP Tie-Out (`balance_sheet_balanced is True`, `retained_earnings_reconciled
+       is True`, `cash_flow_reconciled is True`, `three_statement_tied_out is True`,
+       `tie_out["balance_sheet_imbalance_cents"] == 0`).
+     - Exact Cash Bridge (`beginning_cash + operating_cf + investing_cf + financing_cf ==
+       ending_cash == balance_sheet.cash`).
+     - Exact Safe Ratios (every non-None ratio is `math.isfinite`, never `NaN`/`Inf`).
+     - Unbalanced-opening rejection on every 10th trial (13 samples): perturbing opening cash
+       by `+$0.01` strictly raises `ValueError`.
+     - Strict `copy.deepcopy` non-mutation of input `period_data`.
+10. **Multi-Warehouse Inventory Rebalancer: Unit Conservation, ROI Gate & Monotonicity** (130 trials):
+    - Across 130 randomized multi-warehouse networks (2–6 fulfillment nodes × 1–6 SKUs,
+      randomized on-hand, demand, volatility, lead times, lane costs, unit prices & costs,
+      all 4 `SERVICE_LEVEL_Z` service levels `0.90/0.95/0.98/0.99`, testing both dict-with-lanes
+      and flat-list modes):
+      - Exact per-SKU unit conservation (`unit_conservation_verified is True` AND independently
+        verified `sum(before_on_hand) == sum(after_on_hand)` with `0` units created/lost).
+      - Exact financial conservation (`financial_conservation_verified is True`,
+        `total_net_roi_cents == total_avoided_profit_cents - total_transfer_cost_cents`).
+      - Strict positive-ROI transfer gate: EVERY recommended transfer satisfies `qty > 0`,
+        `avoided_stockout_profit_cents > transfer_cost_cents`, and `net_roi_cents > 0`.
+      - Service-level monotonicity (sampled every 5th trial, 26 samples): raising
+        `service_level` from `0.90` -> `0.99` monotonically increases or preserves
+        `safety_stock` and `reorder_point` for EVERY `(node_id, sku)` cell.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -130,6 +160,10 @@ from omni_one.packs.dead_stock import (
     STOCK_CLASSIFICATIONS,
     analyze_dead_stock,
 )
+from omni_one.packs.financial_statements import (
+    STATEMENTS_SCHEMA_VERSION,
+    build_financial_statements,
+)
 from omni_one.packs.landed_cost import (
     DEFAULT_TARIFF_SCHEDULES,
     SUPPORTED_ALLOCATION_BASES,
@@ -150,6 +184,13 @@ from omni_one.packs.subscription_metrics import (
     HEALTH_STATUSES,
     SUBSCRIPTION_STATUSES,
     analyze_subscriptions,
+)
+from omni_one.packs.warehouse_rebalancer import (
+    CELL_STATUSES,
+    PLAN_STATUSES,
+    REBALANCE_SCHEMA_VERSION,
+    SERVICE_LEVEL_Z,
+    plan_warehouse_rebalance,
 )
 
 _HEX_CHARS = frozenset("0123456789abcdef")
@@ -211,6 +252,23 @@ _MC_STATUS_RANK: dict[str, int] = {
     "BREACH": 1,
     "EXCESSIVE": 2,
 }
+_SERVICE_LEVELS: tuple[float, ...] = tuple(sorted(SERVICE_LEVEL_Z.keys()))
+_WAREHOUSE_NODES: tuple[tuple[str, str], ...] = (
+    ("US-WEST-LA", "US-West"),
+    ("US-CENTRAL-TX", "US-Central"),
+    ("US-EAST-NJ", "US-East"),
+    ("FBA-ONT8", "Amazon-FBA-West"),
+    ("FBA-ABE8", "Amazon-FBA-East"),
+    ("US-MIDWEST-IL", "US-Midwest"),
+)
+_WAREHOUSE_SKUS: tuple[tuple[str, str], ...] = (
+    ("SKU-TOTE-BLK", "Heavyweight Canvas Tote"),
+    ("SKU-MUG-CER", "Artisan Ceramic Mug"),
+    ("SKU-COFFEE-12OZ", "Single-Origin Coffee"),
+    ("SKU-HOODIE-M", "Organic Fleece Hoodie"),
+    ("SKU-CANDLE-FIG", "Cedar & Fig Candle"),
+    ("SKU-FLASK-24OZ", "Insulated Steel Flask"),
+)
 
 
 # ---------------------------------------------------------------------------
@@ -2467,3 +2525,829 @@ def test_chargeback_shield_loss_conservation_pii_and_vamp_monotonicity_130_trial
     assert strict_bps_increases == 130
     assert strict_visa_headroom_drops >= 20
     assert strict_mc_headroom_drops >= 20
+
+
+# ---------------------------------------------------------------------------
+# 9. GAAP 3-Statement Financial Package & 4-Way Exact-Cent Tie-Out (130 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_financial_statements_four_way_gaap_tie_out_130_trials() -> None:
+    rng = random.Random(20260910)
+
+    accumulated_deficit_trials = 0
+    zero_debt_trials = 0
+    zero_curr_liab_trials = 0
+    nonpositive_equity_trials = 0
+    disposal_gain_trials = 0
+    disposal_loss_trials = 0
+    profitable_trials = 0
+    net_loss_trials = 0
+    zero_revenue_trials = 0
+    zero_tax_rate_trials = 0
+    high_tax_rate_trials = 0
+    capex_trials = 0
+    debt_proceeds_trials = 0
+    debt_repayments_trials = 0
+    equity_contrib_trials = 0
+    owner_draws_trials = 0
+    unbalanced_rejections = 0
+
+    for trial in range(130):
+        # 1) Construct a guaranteed-balanced opening balance sheet (0c imbalance)
+        #    covering edge regimes on trials 0..4 and full randomized space on 5..129.
+        zero_debt_mode = trial == 0 or (trial >= 5 and trial % 5 == 0)
+        zero_curr_liab_mode = trial == 0 or (trial >= 5 and trial % 7 == 0)
+        deficit_mode = trial == 1 or (trial >= 5 and trial % 3 == 0)
+        neg_equity_mode = trial == 1 or (trial >= 5 and trial % 15 == 1)
+        loss_period_mode = trial == 1 or (trial >= 5 and trial % 3 == 1)
+        zero_rev_mode = trial == 2
+
+        open_cash_c = rng.randint(50_000, 25_000_000)
+        open_ar_c = 0 if trial == 0 else rng.randint(0, 8_000_000)
+        open_inv_c = rng.randint(0, 15_000_000)
+        open_prep_c = rng.randint(0, 2_500_000)
+        open_ppe_c = rng.randint(100_000, 20_000_000)
+        open_assets_c = open_cash_c + open_ar_c + open_inv_c + open_prep_c + open_ppe_c
+
+        if zero_curr_liab_mode:
+            open_ap_c = 0
+            open_acc_c = 0
+            open_tax_p_c = 0
+        else:
+            open_ap_c = rng.randint(10_000, 7_000_000)
+            open_acc_c = rng.randint(0, 3_500_000)
+            open_tax_p_c = rng.randint(0, 2_000_000)
+
+        if zero_debt_mode:
+            open_debt_c = 0
+        elif neg_equity_mode:
+            # Force Liabilities > Assets so opening total equity is strictly negative.
+            open_debt_c = open_assets_c + rng.randint(50_000, 2_500_000)
+        else:
+            open_debt_c = rng.randint(50_000, 15_000_000)
+
+        open_liabs_c = open_ap_c + open_acc_c + open_tax_p_c + open_debt_c
+        open_equity_c = open_assets_c - open_liabs_c
+
+        if deficit_mode:
+            open_cc_c = max(0, open_equity_c) + rng.randint(25_000, 4_000_000)
+        elif open_equity_c > 0:
+            open_cc_c = rng.randint(0, open_equity_c)
+        else:
+            open_cc_c = rng.randint(0, 1_500_000)
+        open_re_c = open_equity_c - open_cc_c
+        assert open_assets_c == open_liabs_c + open_cc_c + open_re_c
+
+        # 2) Income activity covering profitable, net-loss, zero-revenue, and 0%-45% tax rates.
+        if zero_rev_mode:
+            gross_rev_c = 0
+            ret_disc_c = 0
+            cogs_c = 0
+        else:
+            gross_rev_c = rng.randint(500_000, 60_000_000)
+            ret_disc_c = rng.randint(0, gross_rev_c // 6)
+            net_rev_tmp = gross_rev_c - ret_disc_c
+            if loss_period_mode:
+                cogs_c = rng.randint(net_rev_tmp // 2, net_rev_tmp + 2_000_000)
+            else:
+                cogs_c = rng.randint(net_rev_tmp // 10, (net_rev_tmp * 4) // 10)
+
+        ship_c = rng.randint(0, 3_500_000)
+        mkt_c = rng.randint(0, 6_000_000)
+        pay_c = rng.randint(0, 5_000_000)
+        soft_rent_c = rng.randint(0, 1_800_000)
+        dep_c = rng.randint(0, min(open_ppe_c // 4, 1_500_000))
+        if not loss_period_mode and not zero_rev_mode:
+            # Ensure profitable trials stay comfortably net-income positive before disposal.
+            max_opex = max(0, (gross_rev_c - ret_disc_c - cogs_c) // 2)
+            ship_c = min(ship_c, max_opex // 5)
+            mkt_c = min(mkt_c, max_opex // 4)
+            pay_c = min(pay_c, max_opex // 4)
+            soft_rent_c = min(soft_rent_c, max_opex // 6)
+            dep_c = min(dep_c, max_opex // 8)
+
+        interest_c = 0 if zero_debt_mode else rng.randint(1_000, 450_000)
+
+        if trial == 0 or trial % 11 == 0:
+            tax_rate_pct = 0.0
+        elif trial in (1, 3) or trial % 13 == 0:
+            tax_rate_pct = 45.0
+        else:
+            tax_rate_pct = round(rng.uniform(0.0, 45.0), 2)
+
+        # 3) Working capital ending balances (omit section on trial 4 to test defaults).
+        if zero_curr_liab_mode:
+            end_ap_c = 0
+            end_acc_c = 0
+            end_tax_p_c = 0
+        else:
+            end_ap_c = rng.randint(0, 8_000_000)
+            end_acc_c = rng.randint(0, 4_000_000)
+            end_tax_p_c = rng.randint(0, 2_500_000)
+
+        end_ar_c = rng.randint(0, 9_000_000)
+        end_inv_c = rng.randint(0, 16_000_000)
+        end_prep_c = rng.randint(0, 3_000_000)
+
+        # 4) CapEx, asset disposal gain/loss, debt proceeds/repayments, equity & draws.
+        capex_c = rng.randint(50_000, 4_000_000) if (trial == 3 or trial % 4 != 0) else 0
+
+        if trial in (2, 3) or (trial >= 5 and trial % 3 == 1):
+            # Asset disposal gain: proceeds > NBV.
+            disp_nbv_c = rng.randint(10_000, max(10_000, open_ppe_c // 3))
+            sale_proc_c = disp_nbv_c + rng.randint(500, 900_000)
+        elif trial == 1 or (trial >= 5 and trial % 3 == 2):
+            # Asset disposal loss: proceeds < NBV.
+            disp_nbv_c = rng.randint(10_000, max(10_000, open_ppe_c // 3))
+            sale_proc_c = rng.randint(0, disp_nbv_c - 500)
+        else:
+            disp_nbv_c = 0
+            sale_proc_c = 0
+
+        if zero_debt_mode:
+            debt_proc_c = 0
+            debt_repay_c = 0
+        else:
+            debt_proc_c = rng.randint(25_000, 3_500_000) if (trial == 3 or trial % 2 == 1) else 0
+            max_repay = open_debt_c + debt_proc_c
+            debt_repay_c = (
+                rng.randint(10_000, min(max_repay, 2_500_000))
+                if (trial == 3 or (max_repay >= 10_000 and trial % 3 != 0))
+                else 0
+            )
+
+        eq_contrib_c = rng.randint(20_000, 5_000_000) if (trial == 3 or trial % 2 == 0) else 0
+        if trial == 0:
+            owner_draws_c = 0
+        elif trial == 3 or trial % 2 == 1:
+            owner_draws_c = rng.randint(10_000, 2_000_000)
+        else:
+            owner_draws_c = 0
+
+        use_cents_opening = trial == 4
+        if use_cents_opening:
+            opening_bs_input: dict[str, Any] = {
+                "cash_cents": open_cash_c,
+                "accounts_receivable_cents": open_ar_c,
+                "inventory_cents": open_inv_c,
+                "prepaid_expenses_cents": open_prep_c,
+                "net_ppe_cents": open_ppe_c,
+                "accounts_payable_cents": open_ap_c,
+                "accrued_liabilities_cents": open_acc_c,
+                "tax_payable_cents": open_tax_p_c,
+                "long_term_debt_cents": open_debt_c,
+                "contributed_capital_cents": open_cc_c,
+                "retained_earnings_cents": open_re_c,
+            }
+        else:
+            opening_bs_input = {
+                "cash_usd": _cents_to_usd(open_cash_c),
+                "accounts_receivable_usd": _cents_to_usd(open_ar_c),
+                "inventory_usd": _cents_to_usd(open_inv_c),
+                "prepaid_expenses_usd": _cents_to_usd(open_prep_c),
+                "net_ppe_usd": _cents_to_usd(open_ppe_c),
+                "accounts_payable_usd": _cents_to_usd(open_ap_c),
+                "accrued_liabilities_usd": _cents_to_usd(open_acc_c),
+                "tax_payable_usd": _cents_to_usd(open_tax_p_c),
+                "long_term_debt_usd": _cents_to_usd(open_debt_c),
+                "contributed_capital_usd": _cents_to_usd(open_cc_c),
+                "retained_earnings_usd": _cents_to_usd(open_re_c),
+            }
+
+        period_data: dict[str, Any] = {
+            "shop": f"GAAP Shop #{trial}",
+            "period_label": f"2026-Q{(trial % 4) + 1}",
+            "as_of_date": f"2026-{(trial % 12) + 1:02d}-{(trial % 28) + 1:02d}",
+            "opening_balance_sheet": opening_bs_input,
+            "income_activity": {
+                "gross_revenue_usd": _cents_to_usd(gross_rev_c),
+                "returns_and_discounts_usd": _cents_to_usd(ret_disc_c),
+                "cogs_usd": _cents_to_usd(cogs_c),
+                "fulfillment_shipping_usd": _cents_to_usd(ship_c),
+                "marketing_ads_usd": _cents_to_usd(mkt_c),
+                "payroll_and_ops_usd": _cents_to_usd(pay_c),
+                "software_and_rent_usd": _cents_to_usd(soft_rent_c),
+                "depreciation_usd": _cents_to_usd(dep_c),
+                "interest_expense_usd": _cents_to_usd(interest_c),
+                "income_tax_rate_pct": tax_rate_pct,
+            },
+            "working_capital_ending": (
+                {}
+                if trial == 4
+                else {
+                    "accounts_receivable_usd": _cents_to_usd(end_ar_c),
+                    "inventory_usd": _cents_to_usd(end_inv_c),
+                    "prepaid_expenses_usd": _cents_to_usd(end_prep_c),
+                    "accounts_payable_usd": _cents_to_usd(end_ap_c),
+                    "accrued_liabilities_usd": _cents_to_usd(end_acc_c),
+                    "tax_payable_usd": _cents_to_usd(end_tax_p_c),
+                }
+            ),
+            "capital_and_financing": {
+                "capex_usd": _cents_to_usd(capex_c),
+                "asset_sale_proceeds_usd": _cents_to_usd(sale_proc_c),
+                "asset_disposal_nbv_usd": _cents_to_usd(disp_nbv_c),
+                "debt_proceeds_usd": _cents_to_usd(debt_proc_c),
+                "debt_repayments_usd": _cents_to_usd(debt_repay_c),
+                "equity_contributions_usd": _cents_to_usd(eq_contrib_c),
+                "owner_draws_usd": _cents_to_usd(owner_draws_c),
+            },
+        }
+
+        period_snap = copy.deepcopy(period_data)
+        report = build_financial_statements(period_data)
+
+        # 1) Exact copy.deepcopy non-mutation of input period_data.
+        assert period_data == period_snap
+        assert report["schema_version"] == STATEMENTS_SCHEMA_VERSION
+
+        # 2) 4-Way Exact-Cent GAAP Tie-Out Proof.
+        assert report["balance_sheet_balanced"] is True
+        assert report["retained_earnings_reconciled"] is True
+        assert report["cash_flow_reconciled"] is True
+        assert report["three_statement_tied_out"] is True
+
+        tie_out = report["tie_out"]
+        assert tie_out["opening_balance_sheet_balanced"] is True
+        assert int(tie_out["opening_balance_sheet_imbalance_cents"]) == 0
+        assert int(tie_out["balance_sheet_imbalance_cents"]) == 0
+        assert int(tie_out["retained_earnings_imbalance_cents"]) == 0
+        assert int(tie_out["cash_flow_imbalance_cents"]) == 0
+        assert int(tie_out["delta_equation_imbalance_cents"]) == 0
+        assert int(tie_out["ppe_rollforward_imbalance_cents"]) == 0
+        assert int(tie_out["debt_rollforward_imbalance_cents"]) == 0
+        assert tie_out["three_statement_tied_out"] is True
+        assert len(tie_out["checks"]) == 4
+        assert all(c["passed"] is True and int(c["imbalance_cents"]) == 0 for c in tie_out["checks"])
+
+        inc = report["income_statement"]
+        bs = report["balance_sheet"]
+        open_bs = bs["opening"]
+        cf = report["cash_flow_statement"]
+        ratios = report["ratios"]
+
+        # Independent Income Statement waterfall verification.
+        assert int(inc["net_revenue_cents"]) == (
+            int(inc["gross_revenue_cents"]) - int(inc["returns_and_discounts_cents"])
+        )
+        assert int(inc["gross_profit_cents"]) == int(inc["net_revenue_cents"]) - int(inc["cogs_cents"])
+        assert int(inc["total_opex_cents"]) == (
+            int(inc["fulfillment_shipping_cents"])
+            + int(inc["marketing_ads_cents"])
+            + int(inc["payroll_and_ops_cents"])
+            + int(inc["software_and_rent_cents"])
+            + int(inc["depreciation_cents"])
+        )
+        assert int(inc["operating_income_cents"]) == (
+            int(inc["gross_profit_cents"]) - int(inc["total_opex_cents"])
+        )
+        assert int(inc["ebit_cents"]) == int(inc["operating_income_cents"])
+        assert int(inc["ebitda_cents"]) == (
+            int(inc["operating_income_cents"]) + int(inc["depreciation_cents"])
+        )
+        assert int(inc["gain_loss_on_asset_sale_cents"]) == sale_proc_c - disp_nbv_c
+        assert int(inc["pre_tax_income_cents"]) == (
+            int(inc["operating_income_cents"])
+            - int(inc["interest_expense_cents"])
+            + int(inc["gain_loss_on_asset_sale_cents"])
+        )
+        if int(inc["pre_tax_income_cents"]) <= 0:
+            assert int(inc["income_tax_expense_cents"]) == 0
+            assert float(inc["effective_tax_rate_pct"]) == 0.0
+        assert int(inc["net_income_cents"]) == (
+            int(inc["pre_tax_income_cents"]) - int(inc["income_tax_expense_cents"])
+        )
+
+        # Independent Balance Sheet, Retained Earnings, PP&E & 3-Statement Delta verification.
+        assert int(bs["total_current_assets_cents"]) == (
+            int(bs["cash_cents"])
+            + int(bs["accounts_receivable_cents"])
+            + int(bs["inventory_cents"])
+            + int(bs["prepaid_expenses_cents"])
+        )
+        assert int(bs["total_assets_cents"]) == (
+            int(bs["total_current_assets_cents"]) + int(bs["net_ppe_cents"])
+        )
+        assert int(bs["total_current_liabilities_cents"]) == (
+            int(bs["accounts_payable_cents"])
+            + int(bs["accrued_liabilities_cents"])
+            + int(bs["tax_payable_cents"])
+        )
+        assert int(bs["total_liabilities_cents"]) == (
+            int(bs["total_current_liabilities_cents"]) + int(bs["long_term_debt_cents"])
+        )
+        assert int(bs["total_equity_cents"]) == (
+            int(bs["contributed_capital_cents"]) + int(bs["retained_earnings_cents"])
+        )
+        assert (
+            int(bs["total_assets_cents"])
+            == int(bs["total_liabilities_cents"]) + int(bs["total_equity_cents"])
+            == int(bs["total_liabilities_and_equity_cents"])
+        )
+        assert int(bs["retained_earnings_cents"]) == (
+            int(open_bs["retained_earnings_cents"])
+            + int(inc["net_income_cents"])
+            - int(cf["owner_draws_cents"])
+        )
+        assert int(bs["net_ppe_cents"]) == (
+            int(open_bs["net_ppe_cents"]) + capex_c - dep_c - disp_nbv_c
+        )
+        assert int(bs["total_assets_cents"]) - int(open_bs["total_assets_cents"]) == (
+            (int(bs["total_liabilities_cents"]) - int(open_bs["total_liabilities_cents"]))
+            + (int(bs["total_equity_cents"]) - int(open_bs["total_equity_cents"]))
+        )
+
+        # 3) Exact Cash Bridge (Beginning + OCF + ICF + FCF == Ending Cash == BS Cash).
+        assert int(cf["beginning_cash_cents"]) == int(open_bs["cash_cents"]) == open_cash_c
+        assert int(cf["net_change_in_cash_cents"]) == (
+            int(cf["operating_cash_flow_cents"])
+            + int(cf["investing_cash_flow_cents"])
+            + int(cf["financing_cash_flow_cents"])
+        )
+        assert (
+            int(cf["beginning_cash_cents"])
+            + int(cf["operating_cash_flow_cents"])
+            + int(cf["investing_cash_flow_cents"])
+            + int(cf["financing_cash_flow_cents"])
+            == int(cf["ending_cash_cents"])
+            == int(bs["cash_cents"])
+        )
+        assert int(cf["free_cash_flow_cents"]) == (
+            int(cf["operating_cash_flow_cents"]) - int(cf["capex_cents"])
+        )
+        assert int(cf["cash_taxes_paid_cents"]) == (
+            int(inc["income_tax_expense_cents"]) - int(cf["delta_tax_payable_cents"])
+        )
+
+        # 4) Exact Safe Ratios: every non-None ratio is finite (never NaN/Inf) & zero-denom safe.
+        for ratio_val in ratios.values():
+            if ratio_val is not None:
+                assert isinstance(ratio_val, (int, float))
+                assert not isinstance(ratio_val, bool)
+                assert math.isfinite(float(ratio_val))
+
+        if int(bs["total_current_liabilities_cents"]) == 0:
+            assert ratios["current_ratio"] is None
+            assert ratios["quick_ratio"] is None
+        if int(bs["total_equity_cents"]) <= 0:
+            assert ratios["debt_to_equity"] is None
+            assert ratios["long_term_debt_to_equity"] is None
+            assert ratios["return_on_equity_pct"] is None
+        if int(inc["interest_expense_cents"]) == 0:
+            assert ratios["interest_coverage_ratio"] is None
+        if int(inc["net_income_cents"]) <= 0:
+            assert ratios["cash_conversion_pct"] is None
+        if int(inc["net_revenue_cents"]) == 0:
+            assert ratios["gross_margin_pct"] == 0.0
+            assert ratios["operating_margin_pct"] == 0.0
+            assert ratios["ebitda_margin_pct"] == 0.0
+            assert ratios["net_margin_pct"] == 0.0
+
+        # 5) Every 10th trial (13 samples): +$0.01 opening cash perturbation raises ValueError.
+        if trial % 10 == 0:
+            perturbed = copy.deepcopy(period_data)
+            if "cash_usd" in perturbed["opening_balance_sheet"]:
+                perturbed["opening_balance_sheet"]["cash_usd"] = _cents_to_usd(open_cash_c + 1)
+            else:
+                perturbed["opening_balance_sheet"]["cash_cents"] = open_cash_c + 1
+            perturbed_snap = copy.deepcopy(perturbed)
+
+            raised_unbalanced = False
+            try:
+                build_financial_statements(perturbed)
+            except ValueError as exc:
+                raised_unbalanced = True
+                assert "unbalanced" in str(exc).lower()
+                assert "+1 cents" in str(exc)
+            assert raised_unbalanced is True
+            assert perturbed == perturbed_snap
+            unbalanced_rejections += 1
+
+        # Telemetry tracking across regimes.
+        if open_re_c < 0:
+            accumulated_deficit_trials += 1
+        if open_debt_c == 0 and debt_proc_c == 0:
+            zero_debt_trials += 1
+        if int(bs["total_current_liabilities_cents"]) == 0:
+            zero_curr_liab_trials += 1
+        if int(bs["total_equity_cents"]) <= 0:
+            nonpositive_equity_trials += 1
+        if int(inc["gain_loss_on_asset_sale_cents"]) > 0:
+            disposal_gain_trials += 1
+        elif int(inc["gain_loss_on_asset_sale_cents"]) < 0:
+            disposal_loss_trials += 1
+        if int(inc["net_income_cents"]) > 0:
+            profitable_trials += 1
+        elif int(inc["net_income_cents"]) < 0:
+            net_loss_trials += 1
+        if int(inc["net_revenue_cents"]) == 0:
+            zero_revenue_trials += 1
+        if tax_rate_pct == 0.0:
+            zero_tax_rate_trials += 1
+        elif tax_rate_pct == 45.0:
+            high_tax_rate_trials += 1
+        if capex_c > 0:
+            capex_trials += 1
+        if debt_proc_c > 0:
+            debt_proceeds_trials += 1
+        if debt_repay_c > 0:
+            debt_repayments_trials += 1
+        if eq_contrib_c > 0:
+            equity_contrib_trials += 1
+        if owner_draws_c > 0:
+            owner_draws_trials += 1
+
+    assert unbalanced_rejections == 13
+    assert accumulated_deficit_trials >= 25
+    assert zero_debt_trials >= 20
+    assert zero_curr_liab_trials >= 15
+    assert nonpositive_equity_trials >= 5
+    assert disposal_gain_trials >= 30
+    assert disposal_loss_trials >= 30
+    assert profitable_trials >= 50
+    assert net_loss_trials >= 30
+    assert zero_revenue_trials >= 1
+    assert zero_tax_rate_trials >= 10
+    assert high_tax_rate_trials >= 10
+    assert capex_trials >= 80
+    assert debt_proceeds_trials >= 40
+    assert debt_repayments_trials >= 40
+    assert equity_contrib_trials >= 50
+    assert owner_draws_trials >= 50
+
+
+# ---------------------------------------------------------------------------
+# 10. Multi-Warehouse Rebalancer: Unit Conservation & ROI Gate (130 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_warehouse_rebalancer_unit_conservation_and_roi_gate_130_trials() -> None:
+    rng = random.Random(20260911)
+
+    seen_service_levels: set[float] = set()
+    seen_cell_statuses: set[str] = set()
+    seen_plan_statuses: set[str] = set()
+    dict_mode_trials = 0
+    flat_list_mode_trials = 0
+    rebalance_trials = 0
+    total_transfers_verified = 0
+    rejected_unprofitable_trials = 0
+    monotonicity_samples = 0
+    strict_ss_increases = 0
+
+    for trial in range(130):
+        service_level = _SERVICE_LEVELS[trial % len(_SERVICE_LEVELS)]
+        seen_service_levels.add(service_level)
+
+        if trial == 0:
+            # Edge: balanced 2-node x 1-SKU network (0 transfers).
+            n_nodes = 2
+            n_skus = 1
+            target_cover_days = 25
+            min_donor_cover_days = 40
+            default_lane_cost_c = 250
+        elif trial == 1:
+            # Edge: max-size 6-node x 6-SKU network.
+            n_nodes = 6
+            n_skus = 6
+            target_cover_days = 30
+            min_donor_cover_days = 35
+            default_lane_cost_c = 225
+        elif trial == 2:
+            # Edge: uncovered stockout where transfer lanes exceed unit margin (ROI gate rejects all).
+            n_nodes = 3
+            n_skus = 2
+            target_cover_days = 30
+            min_donor_cover_days = 35
+            default_lane_cost_c = 2_500
+        else:
+            n_nodes = rng.randint(2, 6)
+            n_skus = rng.randint(1, 6)
+            target_cover_days = rng.randint(14, 35)
+            min_donor_cover_days = target_cover_days + rng.randint(0, 25)
+            default_lane_cost_c = rng.choice([0, 85, 175, 250, 450, 950, 1_800])
+
+        chosen_nodes = list(_WAREHOUSE_NODES[:n_nodes])
+        chosen_skus = list(_WAREHOUSE_SKUS[:n_skus])
+
+        nodes: list[dict[str, Any]] = []
+        expected_before_by_sku: dict[str, int] = {}
+
+        for s_idx, (sku_code, sku_name) in enumerate(chosen_skus):
+            # Mix high-margin, thin-margin, and occasional zero-margin SKUs to stress the ROI gate.
+            if trial == 2 or (trial >= 5 and (trial + s_idx) % 9 == 0):
+                unit_cost_c = rng.randint(800, 2_500)
+                unit_price_c = unit_cost_c + rng.choice([0, 50, 120, 200])
+            else:
+                unit_cost_c = rng.randint(400, 3_000)
+                unit_price_c = unit_cost_c + rng.randint(600, 6_500)
+
+            for n_idx, (node_id, region) in enumerate(chosen_nodes):
+                if trial == 0:
+                    # Strictly HEALTHY: demand=5, lt=5, std=1 -> rop=29, donor_floor=200; on_hand=100.
+                    daily_demand = 5.0
+                    daily_std_dev = 1.0
+                    lead_time_days = 5
+                    on_hand = 100
+                elif trial == 2:
+                    # Explicit deficit + donor on same SKU so the ROI gate rejects expensive lanes.
+                    daily_demand = 10.0
+                    daily_std_dev = 2.0
+                    lead_time_days = 7
+                    if n_idx == 0:
+                        on_hand = 15  # CRITICAL_STOCKOUT
+                    elif n_idx == 1:
+                        on_hand = int(daily_demand * min_donor_cover_days) + 200  # EXCESS_DONOR
+                    else:
+                        on_hand = 200  # HEALTHY
+                else:
+                    # Guarantee a mix of CRITICAL_STOCKOUT, EXCESS_DONOR, REORDER_NEEDED, HEALTHY,
+                    # and zero-demand cells across nodes so rebalancing & ROI gates run heavily.
+                    if trial % 5 == 0 and s_idx == 0 and n_idx == 0:
+                        # Guarantee strictly positive std_dev & lead_time for monotonicity samples.
+                        daily_demand = round(rng.uniform(4.0, 16.0), 2)
+                        daily_std_dev = round(rng.uniform(2.0, 6.0), 2)
+                        lead_time_days = rng.randint(5, 14)
+                        on_hand = rng.randint(0, max(1, int(daily_demand * (lead_time_days - 1))))
+                    else:
+                        # Role 0=CRITICAL_STOCKOUT, 1=EXCESS_DONOR, 2=REORDER_NEEDED, 3=HEALTHY.
+                        # Keeping n_idx=0,1 as deficit+donor ensures even 2-node trials rebalance.
+                        role_mode = n_idx % 4 if s_idx == 0 else (n_idx + s_idx + trial) % 4
+                        lead_time_days = 0 if (trial % 23 == 0 and n_idx == 0) else rng.randint(2, 16)
+                        if role_mode == 3 and trial % 4 == 0:
+                            # Zero-demand donor or zero-stock healthy cell.
+                            daily_demand = 0.0
+                            daily_std_dev = 0.0
+                            on_hand = 0 if (trial + n_idx) % 2 == 0 else rng.randint(25, 300)
+                        else:
+                            daily_demand = round(rng.uniform(1.5, 22.0), 2)
+                            daily_std_dev = round(
+                                rng.uniform(0.4, max(0.8, daily_demand * 0.45)), 2
+                            )
+                            if role_mode == 0:
+                                # CRITICAL_STOCKOUT (< lead_time_days of cover).
+                                on_hand = rng.randint(
+                                    0, max(0, int(daily_demand * max(1, lead_time_days - 1)))
+                                )
+                            elif role_mode == 1:
+                                # EXCESS_DONOR (well above donor floor).
+                                floor_est = int(math.ceil(daily_demand * min_donor_cover_days))
+                                on_hand = floor_est + rng.randint(40, 450)
+                            elif role_mode == 2:
+                                # REORDER_NEEDED / low-cover band.
+                                lo = max(1, int(daily_demand * lead_time_days))
+                                hi = lo + max(10, int(daily_demand * 6))
+                                on_hand = rng.randint(lo, hi)
+                            else:
+                                # HEALTHY / moderate stock.
+                                mid = int(daily_demand * max(lead_time_days + 4, target_cover_days))
+                                on_hand = max(0, rng.randint(mid // 2, mid + 80))
+
+                cell_row: dict[str, Any] = {
+                    "node_id": node_id,
+                    "region": region,
+                    "sku": sku_code,
+                    "sku_name": sku_name,
+                    "on_hand": on_hand,
+                    "daily_demand": daily_demand,
+                    "daily_std_dev": daily_std_dev,
+                    "lead_time_days": lead_time_days,
+                    "citation": f"[inv_{trial}:{len(nodes) + 1}]",
+                }
+                if trial % 17 == 0:
+                    cell_row["unit_price_cents"] = unit_price_c
+                    cell_row["unit_cost_cents"] = unit_cost_c
+                else:
+                    cell_row["unit_price_usd"] = _cents_to_usd(unit_price_c)
+                    cell_row["unit_cost_usd"] = _cents_to_usd(unit_cost_c)
+
+                nodes.append(cell_row)
+                expected_before_by_sku[sku_code] = expected_before_by_sku.get(sku_code, 0) + on_hand
+
+        # Alternate dict-with-lanes (even trials) and flat-list (odd trials) input modes (65/65).
+        use_dict_mode = trial % 2 == 0
+        payload: dict[str, Any] | list[dict[str, Any]]
+        if use_dict_mode:
+            dict_mode_trials += 1
+            lanes: list[dict[str, Any]] = []
+            for src_id, _ in chosen_nodes:
+                for dst_id, _ in chosen_nodes:
+                    if src_id == dst_id:
+                        continue
+                    # Omit ~20% of directed lanes so default_lane_cost_usd fallback is exercised.
+                    if trial >= 5 and rng.random() < 0.20:
+                        continue
+                    if trial == 2:
+                        lane_cost_c = rng.randint(2_600, 4_500)
+                    else:
+                        lane_cost_c = rng.choice([0, 65, 110, 185, 290, 650, 1_500, 3_500])
+                    lane_row: dict[str, Any] = {
+                        "from_node": src_id,
+                        "to_node": dst_id,
+                        "transit_days": rng.randint(1, 6),
+                    }
+                    if trial % 18 == 0:
+                        lane_row["unit_transfer_cost_cents"] = lane_cost_c
+                    else:
+                        lane_row["unit_transfer_cost_usd"] = _cents_to_usd(lane_cost_c)
+                    lanes.append(lane_row)
+            payload = {
+                "shop": f"Rebal Shop #{trial}",
+                "nodes": nodes,
+                "lanes": lanes,
+            }
+        else:
+            flat_list_mode_trials += 1
+            payload = nodes
+
+        payload_snap = copy.deepcopy(payload)
+        report = plan_warehouse_rebalance(
+            payload,
+            service_level=service_level,
+            target_cover_days=target_cover_days,
+            min_donor_cover_days=min_donor_cover_days,
+            default_lane_cost_usd=_cents_to_usd(default_lane_cost_c),
+            shop=f"Rebal Shop #{trial}",
+        )
+
+        # 1) Exact copy.deepcopy non-mutation of inputs.
+        assert payload == payload_snap
+        assert report["schema_version"] == REBALANCE_SCHEMA_VERSION
+        assert report["status"] in PLAN_STATUSES
+        assert float(report["service_level"]) == service_level
+        assert Decimal(str(report["z_score"])) == SERVICE_LEVEL_Z[service_level]
+        seen_plan_statuses.add(str(report["status"]))
+        if trial == 0:
+            assert report["status"] == "BALANCED"
+            assert int(report["transfer_count"]) == 0
+        elif trial == 2:
+            assert report["status"] == "STOCKOUT_UNCOVERED"
+            assert int(report["transfer_count"]) == 0
+            assert int(report["rejected_unprofitable_lanes_count"]) > 0
+
+        cells = report["cells"]
+        transfers = report["transfer_orders"]
+        assert int(report["cell_count"]) == len(cells) == len(nodes)
+        assert int(report["node_count"]) == n_nodes
+        assert int(report["sku_count"]) == n_skus
+        assert int(report["transfer_count"]) == len(transfers)
+        if transfers:
+            rebalance_trials += 1
+        if int(report["rejected_unprofitable_lanes_count"]) > 0:
+            rejected_unprofitable_trials += 1
+
+        # 2) Exact Per-SKU Unit Conservation (engine flag + independent per-SKU sum proof).
+        assert report["unit_conservation_verified"] is True
+        sku_before: dict[str, int] = {}
+        sku_after: dict[str, int] = {}
+        sku_in: dict[str, int] = {}
+        sku_out: dict[str, int] = {}
+
+        for cell in cells:
+            assert cell["status"] in CELL_STATUSES
+            assert cell["after_status"] in CELL_STATUSES
+            seen_cell_statuses.add(str(cell["status"]))
+
+            sku_code = str(cell["sku"])
+            before_u = int(cell["on_hand"])
+            after_u = int(cell["after_on_hand"])
+            u_in = int(cell["units_in"])
+            u_out = int(cell["units_out"])
+
+            assert u_in >= 0 and u_out >= 0
+            assert not (u_in > 0 and u_out > 0)
+            assert after_u == before_u + u_in - u_out >= 0
+            if u_out > 0:
+                assert after_u >= int(cell["donor_floor"])
+
+            sku_before[sku_code] = sku_before.get(sku_code, 0) + before_u
+            sku_after[sku_code] = sku_after.get(sku_code, 0) + after_u
+            sku_in[sku_code] = sku_in.get(sku_code, 0) + u_in
+            sku_out[sku_code] = sku_out.get(sku_code, 0) + u_out
+
+        xfer_qty_by_sku: dict[str, int] = {}
+        for t in transfers:
+            t_sku = str(t["sku"])
+            xfer_qty_by_sku[t_sku] = xfer_qty_by_sku.get(t_sku, 0) + int(t["qty"])
+
+        assert set(sku_before.keys()) == set(expected_before_by_sku.keys())
+        for sku_code, exp_units in expected_before_by_sku.items():
+            assert sku_before[sku_code] == exp_units
+            assert sku_before[sku_code] == sku_after[sku_code]
+            assert sku_in[sku_code] == sku_out[sku_code] == xfer_qty_by_sku.get(sku_code, 0)
+
+        assert len(report["sku_conservation"]) == n_skus
+        for sc_row in report["sku_conservation"]:
+            assert sc_row["conserved"] is True
+            assert int(sc_row["delta_units"]) == 0
+            assert (
+                int(sc_row["before_total_units"])
+                == int(sc_row["after_total_units"])
+                == expected_before_by_sku[str(sc_row["sku"])]
+            )
+
+        node_sums = report["node_summaries"]
+        assert len(node_sums) == n_nodes
+        assert sum(int(ns["before_units"]) for ns in node_sums) == sum(
+            int(ns["after_units"]) for ns in node_sums
+        )
+        assert sum(int(ns["net_unit_change"]) for ns in node_sums) == 0
+        assert (
+            sum(int(ns["units_in"]) for ns in node_sums)
+            == sum(int(ns["units_out"]) for ns in node_sums)
+            == int(report["total_units_transferred"])
+        )
+
+        # 3) Exact Financial Conservation & Strict Positive-ROI Transfer Gate.
+        assert report["financial_conservation_verified"] is True
+        assert int(report["total_net_roi_cents"]) == (
+            int(report["total_avoided_profit_cents"]) - int(report["total_transfer_cost_cents"])
+        )
+        assert sum(int(t["qty"]) for t in transfers) == int(report["total_units_transferred"])
+        assert sum(int(t["transfer_cost_cents"]) for t in transfers) == int(
+            report["total_transfer_cost_cents"]
+        )
+        assert sum(int(t["avoided_stockout_profit_cents"]) for t in transfers) == int(
+            report["total_avoided_profit_cents"]
+        )
+        assert sum(int(t["net_roi_cents"]) for t in transfers) == int(report["total_net_roi_cents"])
+
+        if report["blended_roi_multiple"] is not None:
+            assert math.isfinite(float(report["blended_roi_multiple"]))
+            assert float(report["blended_roi_multiple"]) >= 1.0
+
+        for t in transfers:
+            total_transfers_verified += 1
+            qty = int(t["qty"])
+            unit_cost_xfer = int(t["unit_transfer_cost_cents"])
+            unit_margin = int(t["unit_margin_cents"])
+            xfer_cost_c = int(t["transfer_cost_cents"])
+            avoided_c = int(t["avoided_stockout_profit_cents"])
+            net_roi_c = int(t["net_roi_cents"])
+
+            assert qty > 0
+            assert t["from_node"] != t["to_node"]
+            assert unit_margin > unit_cost_xfer
+            assert xfer_cost_c == qty * unit_cost_xfer
+            assert avoided_c == qty * unit_margin
+            assert avoided_c > xfer_cost_c
+            assert net_roi_c == avoided_c - xfer_cost_c > 0
+            if t["roi_multiple"] is not None:
+                assert math.isfinite(float(t["roi_multiple"]))
+                assert float(t["roi_multiple"]) >= 1.0
+
+        # 4) Service-Level Monotonicity (sampled every 5th trial, 26 samples):
+        #    raising service_level across 0.90 -> 0.95 -> 0.98 -> 0.99 monotonically
+        #    increases or preserves safety_stock and reorder_point for EVERY cell.
+        if trial % 5 == 0:
+            monotonicity_samples += 1
+            sl_reports: list[dict[str, Any]] = []
+            for sl_val in _SERVICE_LEVELS:
+                sl_rep = plan_warehouse_rebalance(
+                    payload,
+                    service_level=sl_val,
+                    target_cover_days=target_cover_days,
+                    min_donor_cover_days=min_donor_cover_days,
+                    default_lane_cost_usd=_cents_to_usd(default_lane_cost_c),
+                    shop=f"Rebal Shop #{trial}",
+                )
+                assert sl_rep["unit_conservation_verified"] is True
+                assert sl_rep["financial_conservation_verified"] is True
+                sl_reports.append(sl_rep)
+            assert payload == payload_snap
+
+            cell_maps = [
+                {(str(c["node_id"]), str(c["sku"])): c for c in rep["cells"]}
+                for rep in sl_reports
+            ]
+            for lo_map, hi_map in zip(cell_maps, cell_maps[1:], strict=False):
+                assert set(lo_map.keys()) == set(hi_map.keys())
+                for cell_key, lo_cell in lo_map.items():
+                    hi_cell = hi_map[cell_key]
+                    ss_lo = int(lo_cell["safety_stock"])
+                    ss_hi = int(hi_cell["safety_stock"])
+                    rop_lo = int(lo_cell["reorder_point"])
+                    rop_hi = int(hi_cell["reorder_point"])
+                    assert ss_hi >= ss_lo
+                    assert rop_hi >= rop_lo
+                    assert (rop_hi - rop_lo) == (ss_hi - ss_lo)
+
+            # Direct 0.90 -> 0.99 strict-increase telemetry check.
+            if any(
+                int(cell_maps[-1][k]["safety_stock"]) > int(cell_maps[0][k]["safety_stock"])
+                for k in cell_maps[0]
+            ):
+                strict_ss_increases += 1
+
+    assert seen_service_levels == set(SERVICE_LEVEL_Z.keys())
+    assert seen_cell_statuses == set(CELL_STATUSES)
+    assert {"REBALANCE_RECOMMENDED", "BALANCED", "STOCKOUT_UNCOVERED"} <= seen_plan_statuses
+    assert dict_mode_trials == 65
+    assert flat_list_mode_trials == 65
+    assert rebalance_trials >= 70
+    assert total_transfers_verified >= 150
+    assert rejected_unprofitable_trials >= 20
+    assert monotonicity_samples == 26
+    assert strict_ss_increases >= 25
+
