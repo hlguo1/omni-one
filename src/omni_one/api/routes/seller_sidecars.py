@@ -9,8 +9,9 @@ Margin Sentinel, Notification Payloads, Marketplace Fee Schedule Auditor,
 Multi-Shop Portfolio Consolidator, Working-Capital Cash Runway, Customer Cohorts
 & RFM/LTV, IRS 1099-K / Schedule C Tax-Season Reconciliation, Unit-Economics
 SKU Pricing & Bundle Optimizer, Landed-Cost & Tariff Margin Shield, Dead-Stock
-& Liquidation Markdown Planner, Action Checklist (GET/POST), What-If Simulator,
-Longitudinal History, and Daily Close CSV export. $0, offline-first.
+& Liquidation Markdown Planner, Ad-Spend POAS & Stop-Loss Reallocator, Unified
+Autonomous CFO Decision Brief Orchestrator, Action Checklist (GET/POST), What-If
+Simulator, Longitudinal History, and Daily Close CSV export. $0, offline-first.
 """
 from __future__ import annotations
 
@@ -1759,6 +1760,198 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             out = dict(res)
             out["format"] = fmt
             out["rendered"] = render_dead_stock_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/ad-roas",
+        tags=["Seller OS"],
+        summary="AD-SPEND POAS & STOP-LOSS REALLOCATOR: break-even ROAS, 4-tier stop-loss verdicts & zero-sum Hamilton reallocation ($0)",
+    )
+    async def seller_ad_roas(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze multi-channel ad-spend POAS, break-even ROAS & zero-sum Hamilton budget reallocation."""
+        from omni_one.packs.ad_roas import (
+            analyze_ad_roas,
+            make_demo_ad_campaigns,
+            render_ad_roas_markdown,
+            render_ad_roas_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported ad-roas format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        campaigns_data: list[dict[str, Any]]
+        if "campaigns" in payload and payload["campaigns"] is not None:
+            raw_campaigns = payload["campaigns"]
+            if not isinstance(raw_campaigns, list) or not all(
+                isinstance(it, dict) for it in raw_campaigns
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="campaigns must be a list of campaign dicts",
+                )
+            campaigns_data = raw_campaigns
+        elif payload.get("demo", True):
+            campaigns_data = make_demo_ad_campaigns(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide campaigns or set demo=true.",
+            )
+
+        close_obj: dict[str, Any] | None = None
+        if "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            close_obj = raw_close
+        elif payload.get("close_dir") or payload.get("folder"):
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+
+        contribution_margin_pct = payload.get("contribution_margin_pct")
+        target_profit_margin_pct = (
+            payload["target_profit_margin_pct"]
+            if payload.get("target_profit_margin_pct") is not None
+            else 15.0
+        )
+        period_days = payload["period_days"] if payload.get("period_days") is not None else 7
+
+        try:
+            res = analyze_ad_roas(
+                campaigns_data,
+                contribution_margin_pct=contribution_margin_pct,
+                close=close_obj,
+                target_profit_margin_pct=target_profit_margin_pct,
+                period_days=period_days,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_ad_roas_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_ad_roas_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/cfo",
+        tags=["Seller OS"],
+        summary="AUTONOMOUS CFO DECISION BRIEF: 10-engine RFC-6962 Merkle-sealed executive plan, 5-pillar score & strict-CSP HTML pack ($0)",
+    )
+    async def seller_cfo(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Orchestrate 10 deterministic engines into a Merkle-sealed CFO Decision Brief (JSON, HTML, Markdown, or terminal)."""
+        from omni_one.packs.cfo_orchestrator import (
+            CFO_HTML_CSP,
+            build_cfo_brief,
+            render_cfo_brief_html,
+            render_cfo_brief_markdown,
+            render_cfo_brief_terminal,
+            verify_cfo_brief,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "html", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported cfo format {fmt!r}. Use json|html|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        opening_cash_usd = (
+            payload["opening_cash_usd"] if payload.get("opening_cash_usd") is not None else 850.0
+        )
+        income_tax_rate_pct = (
+            payload["income_tax_rate_pct"]
+            if payload.get("income_tax_rate_pct") is not None
+            else 25.0
+        )
+        include_html = bool(payload.get("include_html", False))
+        verify = bool(payload.get("verify", False))
+
+        raw_proof = payload.get("proof")
+        if raw_proof is not None and not isinstance(raw_proof, dict):
+            raise HTTPException(status_code=400, detail="proof must be a JSON object")
+
+        close_obj: dict[str, Any] | None = None
+        proof_obj: dict[str, Any] | None = raw_proof
+        use_demo = bool(payload.get("demo", True))
+
+        if "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            close_obj = raw_close
+            use_demo = False
+        elif payload.get("close_dir") or payload.get("folder"):
+            close_obj, loaded_proof = _resolve_close_and_proof_for_api(payload)
+            if proof_obj is None:
+                proof_obj = loaded_proof
+            use_demo = False
+
+        try:
+            res = build_cfo_brief(
+                close=close_obj,
+                proof=proof_obj,
+                demo=use_demo,
+                seed=seed,
+                shop=shop,
+                opening_cash_usd=opening_cash_usd,
+                income_tax_rate_pct=income_tax_rate_pct,
+                include_html=include_html,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if verify:
+            res = dict(res)
+            res["verification"] = verify_cfo_brief(res)
+
+        bump("closes_total")
+        if fmt == "html":
+            html_str = str(res.get("html_brief") or render_cfo_brief_html(res))
+            return HTMLResponse(
+                content=html_str,
+                media_type="text/html; charset=utf-8",
+                headers={"Content-Security-Policy": CFO_HTML_CSP},
+            )
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_cfo_brief_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_cfo_brief_terminal(res)
             return out
         return res
 

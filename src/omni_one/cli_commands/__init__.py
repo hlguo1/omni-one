@@ -59,7 +59,9 @@ from omni_one.cli_commands.mcp_cli import (
     register_mcp_commands,
 )
 from omni_one.cli_commands.sidecars import (
+    ad_roas_command,
     audit_packet,
+    cfo_command,
     cohorts_command,
     dead_stock_command,
     diff,
@@ -98,10 +100,12 @@ __all__ = [
     "_render_checklist_table",
     "_resolve_folder",
     "_seller_mods",
+    "ad_roas_command",
     "audit_packet",
     "auto",
     "briefing",
     "cashflow_close",
+    "cfo_command",
     "checklist",
     "close",
     "cohorts_command",

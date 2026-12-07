@@ -360,19 +360,19 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v2.8 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.0 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 2.8.0 with hlguo1/omni-one repo URL", async () => {
-  assert.equal(pkg.version, "2.8.0");
+await ok("package.json bumped to 3.0.0 with hlguo1/omni-one repo URL", async () => {
+  assert.equal(pkg.version, "3.0.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
 });
 
-await ok('index.ts sets SDK_VERSION = "2.8.0"', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.8\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.0.0"', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.0\.0"/);
 });
 
 const EXISTING_ENDPOINTS = {
@@ -418,6 +418,11 @@ const V28_ENDPOINTS = {
   sellerDeadStock: "/api/v1/seller/dead-stock",
 };
 
+const V30_ENDPOINTS = {
+  sellerAdRoas: "/api/v1/seller/ad-roas",
+  sellerCfo: "/api/v1/seller/cfo",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -425,6 +430,7 @@ const ALL_ENDPOINTS = {
   ...V26_ENDPOINTS,
   ...V27_ENDPOINTS,
   ...V28_ENDPOINTS,
+  ...V30_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -477,6 +483,13 @@ const V28_INTERFACES = [
   "DeadStockResult",
 ];
 
+const V30_INTERFACES = [
+  "AdRoasRequest",
+  "AdRoasResult",
+  "CfoBriefRequest",
+  "CfoBriefResult",
+];
+
 const V27_SUB_INTERFACES = {
   TaxSeasonResult: [
     "TaxSeasonDeductionItem",
@@ -515,9 +528,29 @@ const V28_SUB_INTERFACES = {
   ],
 };
 
+const V30_SUB_INTERFACES = {
+  AdRoasResult: [
+    "AdRoasCampaignInput",
+    "AdRoasCampaignResult",
+    "AdRoasVerdictSummary",
+    "AdRoasChannelSummary",
+    "AdRoasShiftOut",
+    "AdRoasShiftIn",
+    "AdRoasReallocationPlan",
+  ],
+  CfoBriefResult: [
+    "CfoBriefPillars",
+    "CfoBriefExecutiveKpis",
+    "CfoPriorityAction",
+    "CfoEngineCommitment",
+    "CfoBriefVcpAnchor",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
+  ...V30_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -526,6 +559,7 @@ for (const iface of [
   ...V26_INTERFACES,
   ...V27_INTERFACES,
   ...V28_INTERFACES,
+  ...V30_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -572,7 +606,19 @@ const V28_METHODS = [
   "analyzeDeadStock",
 ];
 
-for (const method of [...V24_METHODS, ...V25_METHODS, ...V26_METHODS, ...V27_METHODS, ...V28_METHODS]) {
+const V30_METHODS = [
+  "analyzeAdRoas",
+  "cfoBrief",
+];
+
+for (const method of [
+  ...V24_METHODS,
+  ...V25_METHODS,
+  ...V26_METHODS,
+  ...V27_METHODS,
+  ...V28_METHODS,
+  ...V30_METHODS,
+]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
   });
@@ -750,21 +796,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerDeadStock, body, req);
     }
+    analyzeAdRoas(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerAdRoas, body, req);
+    }
+    cfoBrief(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerCfo, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "2.8.0",
+    SDK_VERSION: "3.0.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "2.8.0" and all 25 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "2.8.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 25);
+await ok(`runtime SDK_VERSION === "3.0.0" and all 27 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.0.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 27);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -773,6 +827,8 @@ await ok(`runtime SDK_VERSION === "2.8.0" and all 25 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerPricing, "/api/v1/seller/pricing");
   assert.equal(sdk.ENDPOINTS.sellerLandedCost, "/api/v1/seller/landed-cost");
   assert.equal(sdk.ENDPOINTS.sellerDeadStock, "/api/v1/seller/dead-stock");
+  assert.equal(sdk.ENDPOINTS.sellerAdRoas, "/api/v1/seller/ad-roas");
+  assert.equal(sdk.ENDPOINTS.sellerCfo, "/api/v1/seller/cfo");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -2640,6 +2696,424 @@ await ok("sidecar roundtrip: analyzeDeadStock fails fast on 400 (1 attempt)", as
     /400/,
   );
   assert.equal(requests.length, 1, "400 on analyzeDeadStock must not retry");
+});
+
+await ok("sidecar roundtrip: analyzeAdRoas (POST /api/v1/seller/ad-roas + budget_conservation_verified, break_even_roas, blended_poas & [ads_export.csv:...] citations)", async () => {
+  const klavCitation = "[ads_export.csv:2]";
+  const googCitation = "[ads_export.csv:3]";
+  const metaCitation = "[ads_export.csv:5]";
+  const pintCitation = "[ads_export.csv:6]";
+  const tiktCitation = "[ads_export.csv:7]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "ad-roas-1.0",
+      shop: "our shop",
+      period_days: 7,
+      contribution_margin_pct: 55.0,
+      contribution_margin_source: "explicit",
+      target_profit_margin_pct: 15.0,
+      break_even_roas: 1.82,
+      target_roas: 2.5,
+      scale_poas_threshold: 1.375,
+      campaign_count: 6,
+      total_orders: 139,
+      total_clicks: 4910,
+      total_spend_cents: 240000,
+      total_spend_usd: 2400.0,
+      total_attributed_revenue_cents: 520600,
+      total_attributed_revenue_usd: 5206.0,
+      total_gross_contribution_cents: 286330,
+      total_gross_contribution_usd: 2863.3,
+      total_net_profit_after_ads_cents: 46330,
+      total_net_profit_after_ads_usd: 463.3,
+      blended_mer: 2.17,
+      blended_roas: 2.17,
+      blended_poas: 1.193,
+      blended_cpa_usd: 17.27,
+      blended_aov_usd: 37.45,
+      wasted_spend_cents: 145000,
+      wasted_spend_usd: 1450.0,
+      wasted_spend_pct: 60.42,
+      reallocated_budget_cents: 97000,
+      reallocated_budget_usd: 970.0,
+      projected_period_profit_lift_usd: 3169.89,
+      projected_30d_profit_lift_usd: 13585.24,
+      by_verdict: {
+        SCALE: { count: 2, spend_cents: 60000, spend_usd: 600.0, spend_share_pct: 25.0, attributed_revenue_cents: 264000, attributed_revenue_usd: 2640.0, gross_contribution_cents: 145200, gross_contribution_usd: 1452.0, net_profit_after_ads_cents: 85200, net_profit_after_ads_usd: 852.0, orders: 66 },
+        OPTIMIZE: { count: 1, spend_cents: 35000, spend_usd: 350.0, spend_share_pct: 14.58, attributed_revenue_cents: 73500, attributed_revenue_usd: 735.0, gross_contribution_cents: 40425, gross_contribution_usd: 404.25, net_profit_after_ads_cents: 5425, net_profit_after_ads_usd: 54.25, orders: 21 },
+        CAP_BUDGET: { count: 1, spend_cents: 64000, spend_usd: 640.0, spend_share_pct: 26.67, attributed_revenue_cents: 102400, attributed_revenue_usd: 1024.0, gross_contribution_cents: 56320, gross_contribution_usd: 563.2, net_profit_after_ads_cents: -7680, net_profit_after_ads_usd: -76.8, orders: 28 },
+        PAUSE_IMMEDIATELY: { count: 2, spend_cents: 81000, spend_usd: 810.0, spend_share_pct: 33.75, attributed_revenue_cents: 80700, attributed_revenue_usd: 807.0, gross_contribution_cents: 44385, gross_contribution_usd: 443.85, net_profit_after_ads_cents: -36615, net_profit_after_ads_usd: -366.15, orders: 24 },
+      },
+      by_channel: {
+        email_klaviyo: { channel: "email_klaviyo", channel_label: "Email (Klaviyo)", campaign_count: 1, spend_cents: 12000, spend_usd: 120.0, attributed_revenue_cents: 96000, attributed_revenue_usd: 960.0, gross_contribution_cents: 52800, gross_contribution_usd: 528.0, net_profit_after_ads_cents: 40800, net_profit_after_ads_usd: 408.0, orders: 24, roas: 8.0, poas: 4.4 },
+        tiktok_ads: { channel: "tiktok_ads", channel_label: "TikTok Ads", campaign_count: 1, spend_cents: 55000, spend_usd: 550.0, attributed_revenue_cents: 49500, attributed_revenue_usd: 495.0, gross_contribution_cents: 27225, gross_contribution_usd: 272.25, net_profit_after_ads_cents: -27775, net_profit_after_ads_usd: -277.75, orders: 15, roas: 0.9, poas: 0.495 },
+      },
+      campaigns: [
+        {
+          campaign_id: "CMP-KLAV-01",
+          channel: "email_klaviyo",
+          channel_label: "Email (Klaviyo)",
+          name: "Klaviyo Abandoned Cart & VIP Flows",
+          spend_cents: 12000,
+          spend_usd: 120.0,
+          revenue_cents: 96000,
+          attributed_revenue_usd: 960.0,
+          gross_contribution_cents: 52800,
+          gross_contribution_usd: 528.0,
+          net_profit_after_ads_cents: 40800,
+          net_profit_after_ads_usd: 408.0,
+          orders: 24,
+          clicks: 410,
+          roas: 8.0,
+          poas: 4.4,
+          cpa_usd: 5.0,
+          aov_usd: 40.0,
+          max_allowable_cpa_usd: 22.0,
+          cpc_usd: 0.29,
+          cvr_pct: 5.85,
+          verdict: "SCALE",
+          recommended_action: "Scale aggressively (POAS 4.400x clears target 2.50x ROAS with excess contribution profit)",
+          citation: klavCitation,
+        },
+        {
+          campaign_id: "CMP-TIKT-06",
+          channel: "tiktok_ads",
+          channel_label: "TikTok Ads",
+          name: "TikTok Spark Ads — Broad Cold Audience",
+          spend_cents: 55000,
+          spend_usd: 550.0,
+          revenue_cents: 49500,
+          attributed_revenue_usd: 495.0,
+          gross_contribution_cents: 27225,
+          gross_contribution_usd: 272.25,
+          net_profit_after_ads_cents: -27775,
+          net_profit_after_ads_usd: -277.75,
+          orders: 15,
+          clicks: 1480,
+          roas: 0.9,
+          poas: 0.495,
+          cpa_usd: 36.67,
+          aov_usd: 33.0,
+          max_allowable_cpa_usd: 18.15,
+          cpc_usd: 0.37,
+          cvr_pct: 1.01,
+          verdict: "PAUSE_IMMEDIATELY",
+          recommended_action: "Pause 100% immediately (POAS 0.495x < 0.85x stop-loss; needs >= 1.82x ROAS to break even)",
+          citation: tiktCitation,
+        },
+      ],
+      reallocation_plan: {
+        mode: "zero_sum_reallocation",
+        recipient_tier: "SCALE",
+        freed_budget_cents: 97000,
+        freed_budget_usd: 970.0,
+        reallocated_budget_cents: 97000,
+        reallocated_budget_usd: 970.0,
+        cash_retained_cents: 0,
+        cash_retained_usd: 0.0,
+        sum_shifts_out_cents: 97000,
+        sum_shifts_out_usd: 970.0,
+        sum_shifts_in_cents: 97000,
+        sum_shifts_in_usd: 970.0,
+        budget_conservation_verified: true,
+        prevented_net_loss_cents: 38535,
+        prevented_net_loss_usd: 385.35,
+        incremental_recipient_profit_cents: 278454,
+        incremental_recipient_profit_usd: 2784.54,
+        projected_period_profit_lift_cents: 316989,
+        projected_period_profit_lift_usd: 3169.89,
+        projected_30d_profit_lift_cents: 1358524,
+        projected_30d_profit_lift_usd: 13585.24,
+        shifts_out: [
+          { campaign_id: "CMP-TIKT-06", channel: "tiktok_ads", name: "TikTok Spark Ads — Broad Cold Audience", verdict: "PAUSE_IMMEDIATELY", poas: 0.495, current_spend_cents: 55000, current_spend_usd: 550.0, shift_cents: 55000, shift_usd: 550.0, cut_pct: 100.0, new_spend_cents: 0, new_spend_usd: 0.0, prevented_net_loss_cents: 27775, prevented_net_loss_usd: 277.75, citation: tiktCitation },
+          { campaign_id: "CMP-PINT-05", channel: "pinterest", name: "Pinterest Seasonal Gift Guide Pins", verdict: "PAUSE_IMMEDIATELY", poas: 0.66, current_spend_cents: 26000, current_spend_usd: 260.0, shift_cents: 26000, shift_usd: 260.0, cut_pct: 100.0, new_spend_cents: 0, new_spend_usd: 0.0, prevented_net_loss_cents: 8840, prevented_net_loss_usd: 88.4, citation: pintCitation },
+          { campaign_id: "CMP-META-04", channel: "meta", name: "Meta Advantage+ Shopping — Prospecting", verdict: "CAP_BUDGET", poas: 0.88, current_spend_cents: 64000, current_spend_usd: 640.0, shift_cents: 16000, shift_usd: 160.0, cut_pct: 25.0, new_spend_cents: 48000, new_spend_usd: 480.0, prevented_net_loss_cents: 1920, prevented_net_loss_usd: 19.2, citation: metaCitation },
+        ],
+        shifts_in: [
+          { campaign_id: "CMP-KLAV-01", channel: "email_klaviyo", name: "Klaviyo Abandoned Cart & VIP Flows", verdict: "SCALE", poas: 4.4, poas_excess: 3.4, allocation_share_pct: 78.61, current_spend_cents: 12000, current_spend_usd: 120.0, shift_cents: 76254, shift_usd: 762.54, new_spend_cents: 88254, new_spend_usd: 882.54, projected_incremental_profit_cents: 259264, projected_incremental_profit_usd: 2592.64, citation: klavCitation },
+          { campaign_id: "CMP-GOOG-02", channel: "google", name: "Google Search — Brand & High-Intent Tote", verdict: "SCALE", poas: 1.925, poas_excess: 0.925, allocation_share_pct: 21.39, current_spend_cents: 48000, current_spend_usd: 480.0, shift_cents: 20746, shift_usd: 207.46, new_spend_cents: 68746, new_spend_usd: 687.46, projected_incremental_profit_cents: 19190, projected_incremental_profit_usd: 191.9, citation: googCitation },
+        ],
+      },
+      budget_conservation_verified: true,
+      summary: "our shop (7d, 6 campaigns): spend $2,400.00 -> rev $5,206.00 (2.17x ROAS, 1.193x POAS, net +$463.30)",
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.analyzeAdRoas({
+    demo: true,
+    shop: "our shop",
+    contribution_margin_pct: 55.0,
+    target_profit_margin_pct: 15.0,
+    period_days: 7,
+    timeoutMs: 8000,
+    apiKey: "ad-roas-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/ad-roas");
+  assert.equal(requests[0].headers["X-API-Key"], "ad-roas-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into ad-roas JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into ad-roas JSON body");
+  assert.equal(requests[0].body.contribution_margin_pct, 55.0);
+  assert.equal(requests[0].body.target_profit_margin_pct, 15.0);
+  assert.equal(requests[0].body.period_days, 7);
+  assert.equal(res.budget_conservation_verified, true);
+  assert.equal(res.reallocation_plan.budget_conservation_verified, true);
+  assert.equal(res.break_even_roas, 1.82);
+  assert.equal(res.target_roas, 2.5);
+  assert.equal(res.blended_poas, 1.193);
+  assert.equal(res.projected_30d_profit_lift_usd, 13585.24);
+  const sumInCents = res.reallocation_plan.shifts_in.reduce((acc, s) => acc + s.shift_cents, 0);
+  const sumOutCents = res.reallocation_plan.shifts_out.reduce((acc, s) => acc + s.shift_cents, 0);
+  assert.equal(sumInCents + res.reallocation_plan.cash_retained_cents, sumOutCents);
+  assert.equal(res.campaigns[0].citation, klavCitation);
+  assert.equal(res.campaigns[1].citation, tiktCitation);
+  assert.equal(res.reallocation_plan.shifts_in[0].citation, klavCitation);
+  assert.equal(res.reallocation_plan.shifts_in[1].citation, googCitation);
+  assert.equal(res.reallocation_plan.shifts_out[0].citation, tiktCitation);
+  assert.match(res.campaigns[0].citation, /^\[ads_export\.csv:\d+\]$/);
+  assert.match(res.campaigns[1].citation, /^\[ads_export\.csv:\d+\]$/);
+});
+
+await ok("sidecar roundtrip: analyzeAdRoas retries 429 then succeeds", async () => {
+  const klavCitation = "[ads_export.csv:2]";
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      schema_version: "ad-roas-1.0",
+      shop: "our shop",
+      period_days: 7,
+      contribution_margin_pct: 55.0,
+      target_profit_margin_pct: 15.0,
+      break_even_roas: 1.82,
+      target_roas: 2.5,
+      scale_poas_threshold: 1.375,
+      campaign_count: 1,
+      total_orders: 24,
+      total_spend_usd: 120.0,
+      total_attributed_revenue_usd: 960.0,
+      total_gross_contribution_usd: 528.0,
+      total_net_profit_after_ads_usd: 408.0,
+      blended_mer: 8.0,
+      blended_roas: 8.0,
+      blended_poas: 4.4,
+      wasted_spend_usd: 0.0,
+      wasted_spend_pct: 0.0,
+      reallocated_budget_usd: 0.0,
+      projected_period_profit_lift_usd: 0.0,
+      projected_30d_profit_lift_usd: 0.0,
+      by_verdict: {
+        SCALE: { count: 1, spend_usd: 120.0, spend_share_pct: 100.0, attributed_revenue_usd: 960.0, gross_contribution_usd: 528.0, net_profit_after_ads_usd: 408.0, orders: 24 },
+      },
+      by_channel: {
+        email_klaviyo: { channel: "email_klaviyo", campaign_count: 1, spend_usd: 120.0, attributed_revenue_usd: 960.0, gross_contribution_usd: 528.0, net_profit_after_ads_usd: 408.0, orders: 24, roas: 8.0, poas: 4.4 },
+      },
+      campaigns: [
+        {
+          campaign_id: "CMP-KLAV-01",
+          channel: "email_klaviyo",
+          name: "Klaviyo Abandoned Cart & VIP Flows",
+          spend_usd: 120.0,
+          attributed_revenue_usd: 960.0,
+          gross_contribution_usd: 528.0,
+          net_profit_after_ads_usd: 408.0,
+          orders: 24,
+          clicks: 410,
+          roas: 8.0,
+          poas: 4.4,
+          cpa_usd: 5.0,
+          aov_usd: 40.0,
+          max_allowable_cpa_usd: 22.0,
+          verdict: "SCALE",
+          recommended_action: "Scale aggressively",
+          citation: klavCitation,
+        },
+      ],
+      reallocation_plan: {
+        mode: "hold_steady",
+        recipient_tier: "SCALE",
+        freed_budget_usd: 0.0,
+        reallocated_budget_usd: 0.0,
+        cash_retained_usd: 0.0,
+        sum_shifts_out_usd: 0.0,
+        sum_shifts_in_usd: 0.0,
+        budget_conservation_verified: true,
+        prevented_net_loss_usd: 0.0,
+        incremental_recipient_profit_usd: 0.0,
+        projected_period_profit_lift_usd: 0.0,
+        projected_30d_profit_lift_usd: 0.0,
+        shifts_out: [],
+        shifts_in: [],
+      },
+      budget_conservation_verified: true,
+    });
+  });
+  const res = await client.analyzeAdRoas({ demo: true, period_days: 7 });
+  assert.equal(requests.length, 2, "expected 429 retry on analyzeAdRoas");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/ad-roas");
+  assert.equal(res.budget_conservation_verified, true);
+  assert.equal(res.break_even_roas, 1.82);
+  assert.equal(res.blended_poas, 4.4);
+  assert.equal(res.campaigns[0].citation, klavCitation);
+  assert.match(res.campaigns[0].citation, /^\[ads_export\.csv:\d+\]$/);
+});
+
+await ok("sidecar roundtrip: cfoBrief (POST /api/v1/seller/cfo + cfo_brief_merkle_root, cfo_health_score, impact_conservation_verified, priority_actions & citations)", async () => {
+  const merkleRoot = "b5df2869947300657ff749e7f340338a8e1d4f929543629495ff8c1fcf256da8";
+  const sentinelCitation = "[sentinel:close_14]";
+  const runwayCitation = "[runway:day_3]";
+  const etsyCitation = "[etsy_settlement.csv:4] Handwoven Linen Throw qty1 gmv$84.00 fees$21.03 net$56.97";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "cfo-brief-1.0",
+      shop: "our shop",
+      as_of_date: "2026-10-10",
+      mode: "demo",
+      seed: 42,
+      cfo_health_score: 48,
+      executive_grade: "D",
+      pillars: {
+        cash_solvency: 3,
+        margin_integrity: 10,
+        fee_cleanliness: 8,
+        ledger_and_proof: 20,
+        inventory_velocity: 7,
+      },
+      executive_kpis: {
+        gmv_usd: 274.0,
+        true_profit_usd: 169.09,
+        margin_pct: 61.7,
+        safe_to_spend_usd: 86.82,
+        tax_vault_usd: 42.27,
+        cash_trough_usd: -173.4,
+        cash_trough_day: 3,
+        ledger_balanced: true,
+        opportunity_30d_usd: 2668.73,
+        opportunity_30d_cents: 266873,
+        active_alerts_count: 18,
+      },
+      priority_actions: [
+        {
+          rank: 1,
+          engine: "margin_sentinel",
+          category: "MARGIN_DEFENSE",
+          urgency: "P0_TODAY",
+          title: "Halt longitudinal margin drift (CRITICAL: margin_erosion, cogs_drift, fee_rate_creep)",
+          impact_30d_cents: 105033,
+          impact_30d_usd: 1050.33,
+          action: "True margin eroded -6.81 pts (61.70% -> 54.89%). Audit fee, shipping, and supplier COGS drivers immediately.",
+          citation: sentinelCitation,
+        },
+        {
+          rank: 2,
+          engine: "cash_runway",
+          category: "CASH_SURVIVAL",
+          urgency: "P0_TODAY",
+          title: "Prevent $173.40 cash deficit on Day 3 (trough -$173.40)",
+          impact_30d_cents: 93440,
+          impact_30d_usd: 934.4,
+          action: "Pause owner draws ($0.00) and negotiate supplier PO from NET0 to NET15 (+$934.40 trough relief -> $761.00).",
+          citation: runwayCitation,
+        },
+        {
+          rank: 3,
+          engine: "fee_auditor",
+          category: "LEAKAGE_RECOVERY",
+          urgency: "P0_TODAY",
+          title: "File Etsy fee overcharge dispute (2 order(s), etsy_offsite_ads_surcharge)",
+          impact_30d_cents: 68400,
+          impact_30d_usd: 684.0,
+          action: "Submit pre-generated Etsy dispute ticket claiming $22.80 immediate credit (est. $684.00/30d recovery).",
+          citation: etsyCitation,
+        },
+      ],
+      total_30d_impact_cents: 266873,
+      total_30d_impact_usd: 2668.73,
+      impact_conservation_verified: true,
+      engines: {
+        accounting_ledger: { schema_version: "ledger-1.0", status: "BALANCED", balanced: true },
+        cash_runway: { schema_version: "runway-1.0", status: "SQUEEZE_RISK", conservation_verified: true },
+        daily_close: { schema_version: "daily-close-1.0", status: "ACTION_REQUIRED", true_profit_usd: 169.09 },
+      },
+      engine_count: 10,
+      engine_commitments: [
+        {
+          engine: "accounting_ledger",
+          schema_version: "ledger-1.0",
+          status: "BALANCED",
+          summary_sha256: "87609eda85adc1d0c833f8572bfffe815995e02fdca66726d187dc6348db2944",
+          leaf_hash: "1798a3b77899153535ae453495230363e56ff2454f54b25bf01bf3c48e2b9154",
+          merkle_proof: [
+            { side: "right", hash: "0253ee93143504b67baa4368d872181afe2c860d95966f6594b188868e4f1349" },
+          ],
+        },
+      ],
+      cfo_brief_merkle_root: merkleRoot,
+      vcp_anchor: {
+        vcp_version: "vcp-1.0",
+        algorithm: "SHA-256-Merkle-RFC6962",
+        close_digest: "21fba89c124c4e32b3772124fdbf1eda9781699fe81caf6cd52b02208bec58c6",
+        evidence_root: "f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d",
+        inputs_root: "f182ec1c6402e92bbbdf6c7891588d2c7d1a1c958af154e951c121d2a1f394f7",
+        chain_prev: "GENESIS",
+        chain_hash: "79e00872bf6787c3bb852e994df4fb672ecaf5f48f423d5642fa68711edfe1fd",
+        claim_count: 42,
+        proof_verified: true,
+      },
+      summary: "CFO Grade D (48/100) · 10 engines sealed (root b5df28699473) · Ledger BALANCED",
+      deterministic: true,
+      llm_arithmetic: false,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.cfoBrief({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    opening_cash_usd: 850.0,
+    income_tax_rate_pct: 25.0,
+    include_html: false,
+    timeoutMs: 9000,
+    apiKey: "cfo-brief-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/cfo");
+  assert.equal(requests[0].headers["X-API-Key"], "cfo-brief-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into cfo JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into cfo JSON body");
+  assert.equal(requests[0].body.opening_cash_usd, 850.0);
+  assert.equal(requests[0].body.income_tax_rate_pct, 25.0);
+  assert.equal(res.cfo_brief_merkle_root, merkleRoot);
+  assert.match(res.cfo_brief_merkle_root, /^[0-9a-f]{64}$/);
+  assert.equal(res.cfo_health_score, 48);
+  assert.equal(res.executive_grade, "D");
+  const pillarSum = Object.values(res.pillars).reduce((acc, v) => acc + v, 0);
+  assert.equal(pillarSum, res.cfo_health_score);
+  assert.equal(res.impact_conservation_verified, true);
+  const actionSumCents = res.priority_actions.reduce((acc, a) => acc + a.impact_30d_cents, 0);
+  assert.equal(actionSumCents, res.total_30d_impact_cents);
+  assert.equal(res.priority_actions.length, 3);
+  assert.equal(res.priority_actions[0].rank, 1);
+  assert.equal(res.priority_actions[0].citation, sentinelCitation);
+  assert.equal(res.priority_actions[1].citation, runwayCitation);
+  assert.equal(res.priority_actions[2].citation, etsyCitation);
+  assert.ok(res.priority_actions[2].citation.includes("etsy_settlement.csv:4"));
+  assert.equal(res.engine_count, 10);
+  assert.equal(res.vcp_anchor.proof_verified, true);
+  assert.equal(res.llm_arithmetic, false);
+});
+
+await ok("sidecar roundtrip: cfoBrief fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide a close dict or set demo=true." }),
+  );
+  await assert.rejects(
+    client.cfoBrief({ demo: false }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on cfoBrief must not retry");
 });
 
 // ---------------------------------------------------------------------------

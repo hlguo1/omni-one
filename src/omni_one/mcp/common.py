@@ -9,7 +9,7 @@ from typing import Any
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS: tuple[str, ...] = ("2024-11-05", "2025-03-26")
-SERVER_INFO = {"name": "omni-one", "version": "2.8.0"}
+SERVER_INFO = {"name": "omni-one", "version": "3.0.0"}
 
 ZERO_LLM_ARITHMETIC_RULE = (
     "ZERO-LLM-ARITHMETIC GROUNDING RULE: Never calculate, estimate, round, or invent "
@@ -69,14 +69,20 @@ def _trim(obj: Any, max_str: int = 2000, depth: int = 0) -> Any:
     return obj
 
 
-def _resolve_safe_out_path(raw_out: str) -> Path:
+def _resolve_safe_out_path(
+    raw_out: str,
+    *,
+    default_filename: str = "morning_brief.html",
+) -> Path:
     """Validate an output file path against resolve_seller_folder allowed roots."""
     from omni_one.infra.security import resolve_seller_folder
 
+    if not str(raw_out or "").strip():
+        raise ValueError("Output path must be a non-empty path")
     p = Path(str(raw_out)).expanduser()
     if p.exists() and p.is_dir():
         safe_dir = resolve_seller_folder(str(p))
-        return safe_dir / "morning_brief.html"
+        return safe_dir / default_filename
     parent = p.parent if str(p.parent) else Path(".")
     probe = parent
     while not probe.exists() and probe != probe.parent:

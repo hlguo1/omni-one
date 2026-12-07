@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v2.8 (15 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.0 (17 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -96,6 +96,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/dead-stock",
         "name": "Dead-Stock & Liquidation Markdown Plan",
         "description": "Days-of-supply & GMROI inventory audit, trapped working capital & carrying bleed, and 5-tier cash-positive liquidation markdown ladder.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/ad-roas",
+        "name": "Ad-Spend POAS & Stop-Loss Reallocation",
+        "description": "Contribution-margin Break-Even ROAS, Profit on Ad Spend (POAS), 4-tier stop-loss verdicts, and zero-sum Hamilton budget reallocation.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/cfo-brief",
+        "name": "Autonomous CFO Executive Brief",
+        "description": "10-engine orchestrated CFO Executive Action Plan sealed with RFC-6962 cfo_brief_merkle_root, 5-pillar health score, and exact 30-day dollar impact conservation.",
         "mimeType": "application/json",
     },
     {
@@ -456,6 +468,45 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(dead_stock_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/ad-roas":
+        from omni_one.packs.ad_roas import (
+            analyze_ad_roas,
+            make_demo_ad_campaigns,
+        )
+
+        ad_roas_report = analyze_ad_roas(
+            make_demo_ad_campaigns(seed=42, shop="demo"),
+            shop="demo",
+        )
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(ad_roas_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/cfo-brief":
+        from omni_one.packs.cfo_orchestrator import (
+            build_cfo_brief,
+            verify_cfo_brief,
+        )
+
+        cfo_brief = build_cfo_brief(demo=True, seed=42, shop="demo")
+        cfo_payload: dict[str, Any] = dict(cfo_brief)
+        cfo_payload["verification"] = verify_cfo_brief(cfo_brief)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(cfo_payload, indent=2, default=str),
                 }
             ]
         }

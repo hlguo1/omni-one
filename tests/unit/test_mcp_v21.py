@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.8."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v3.0."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_38_tools_and_explicit_schemas():
-    """All 38 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 38
+def test_mcp_40_tools_and_explicit_schemas():
+    """All 40 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 40
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 38
+    assert len(tools) == 40
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -54,6 +54,8 @@ def test_mcp_38_tools_and_explicit_schemas():
         "pricing_optimizer",
         "landed_cost",
         "dead_stock",
+        "ad_roas",
+        "cfo_brief",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -72,7 +74,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.8.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.0.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -303,11 +305,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (15), resources/templates/list (2), resources/read for all 17 + -32002 unknown URI."""
+    """resources/list (17), resources/templates/list (2), resources/read for all 19 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 15
+    assert len(resources) == 17
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -324,6 +326,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/pricing",
         "omni://shop/landed-cost",
         "omni://shop/dead-stock",
+        "omni://shop/ad-roas",
+        "omni://shop/cfo-brief",
         "omni://vcp/spec",
     ]
 
@@ -331,13 +335,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 17
+    assert len(resources) + len(templates) == 19
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 15 concrete resources
+    # Read all 17 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -512,6 +516,33 @@ def test_mcp_resources_list_templates_and_read():
     assert ds_obj["sku_count"] == 6
     assert ds_obj["dead_and_slow_capital_usd"] > 0
     assert len(ds_obj["liquidation_candidates"]) >= 2
+
+    # Read omni://shop/ad-roas (Ad-Spend POAS & Stop-Loss Reallocation)
+    r_ad = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 352, "method": "resources/read", "params": {"uri": "omni://shop/ad-roas"}}
+    )
+    assert r_ad is not None
+    ad_content = r_ad["result"]["contents"][0]
+    assert ad_content["mimeType"] == "application/json"
+    ad_obj = json.loads(ad_content["text"])
+    assert ad_obj["schema_version"] == "ad-roas-1.0"
+    assert ad_obj["budget_conservation_verified"] is True
+    assert ad_obj["campaign_count"] == 6
+    assert ad_obj["projected_30d_profit_lift_usd"] > 0
+
+    # Read omni://shop/cfo-brief (Autonomous CFO Executive Brief)
+    r_cfo = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 353, "method": "resources/read", "params": {"uri": "omni://shop/cfo-brief"}}
+    )
+    assert r_cfo is not None
+    cfo_content = r_cfo["result"]["contents"][0]
+    assert cfo_content["mimeType"] == "application/json"
+    cfo_obj = json.loads(cfo_content["text"])
+    assert cfo_obj["schema_version"] == "cfo-brief-1.0"
+    assert cfo_obj["engine_count"] == 10
+    assert cfo_obj["impact_conservation_verified"] is True
+    assert len(cfo_obj["cfo_brief_merkle_root"]) == 64
+    assert cfo_obj["verification"]["verified"] is True
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1018,7 +1049,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.8.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.0.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1038,6 +1069,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_pricing_optimizer is mcp_tools.tool_pricing_optimizer
     assert mcp.tool_landed_cost is mcp_tools.tool_landed_cost
     assert mcp.tool_dead_stock is mcp_tools.tool_dead_stock
+    assert mcp.tool_ad_roas is mcp_tools.tool_ad_roas
+    assert mcp.tool_cfo_brief is mcp_tools.tool_cfo_brief
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1048,13 +1081,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_pricing_optimizer is mcp_tools.tool_pricing_optimizer
     assert mcp_pkg.tool_landed_cost is mcp_tools.tool_landed_cost
     assert mcp_pkg.tool_dead_stock is mcp_tools.tool_dead_stock
-    assert len(mcp_tools.list_mcp_tools()) == 38
+    assert mcp_pkg.tool_ad_roas is mcp_tools.tool_ad_roas
+    assert mcp_pkg.tool_cfo_brief is mcp_tools.tool_cfo_brief
+    assert len(mcp_tools.list_mcp_tools()) == 40
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 15
+    assert len(mcp_resources.list_mcp_resources()) == 17
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -2242,6 +2277,297 @@ def test_mcp_v28_dead_stock_tool(tmp_path: Path):
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "dead_stock", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v30_ad_roas_tool(tmp_path: Path):
+    """ad_roas MCP tool supports demo, campaigns, close, path-guarded folder, formats & error guards."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 6 campaigns across all 4 verdicts, budget conservation verified
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 390,
+            "method": "tools/call",
+            "params": {
+                "name": "ad_roas",
+                "arguments": {"demo": True, "seed": 42, "shop": "MCP AdRoas Shop"},
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    ar = r_demo["result"]["structuredContent"]
+    assert ar["schema_version"] == "ad-roas-1.0"
+    assert ar["shop"] == "MCP AdRoas Shop"
+    assert ar["campaign_count"] == 6
+    assert ar["budget_conservation_verified"] is True
+    assert ar["projected_30d_profit_lift_usd"] > 0
+
+    # 2) Explicit campaigns + explicit contribution_margin_pct
+    r_camp = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 391,
+            "method": "tools/call",
+            "params": {
+                "name": "ad_roas",
+                "arguments": {
+                    "campaigns": [
+                        {
+                            "campaign_id": "G-01",
+                            "channel": "google",
+                            "name": "High Intent",
+                            "spend_usd": 150.0,
+                            "attributed_revenue_usd": 750.0,
+                            "orders": 15,
+                            "clicks": 200,
+                            "citation": "[ads.csv:2]",
+                        },
+                        {
+                            "campaign_id": "T-02",
+                            "channel": "tiktok_ads",
+                            "name": "Cold Broad",
+                            "spend_usd": 200.0,
+                            "attributed_revenue_usd": 140.0,
+                            "orders": 3,
+                            "clicks": 500,
+                            "citation": "[ads.csv:3]",
+                        },
+                    ],
+                    "contribution_margin_pct": 50.0,
+                    "target_profit_margin_pct": 10.0,
+                    "period_days": 14,
+                    "shop": "Custom MCP Ad Shop",
+                },
+            },
+        }
+    )
+    assert r_camp is not None and r_camp["result"]["isError"] is False
+    rc = r_camp["result"]["structuredContent"]
+    assert rc["contribution_margin_source"] == "explicit"
+    assert rc["break_even_roas"] == 2.0
+    assert rc["budget_conservation_verified"] is True
+    assert rc["campaigns"][0]["citation"] == "[ads.csv:2]"
+
+    # 3) Derive contribution margin from close & path-guarded folder inside /tmp (/etc rejected)
+    c_demo, _ = mcp._build_demo_close_and_proof(seed=42, shop="Close Ad Shop")
+    r_cls = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 392,
+            "method": "tools/call",
+            "params": {"name": "ad_roas", "arguments": {"demo": True, "close": c_demo}},
+        }
+    )
+    assert r_cls is not None and r_cls["result"]["isError"] is False
+    assert r_cls["result"]["structuredContent"]["contribution_margin_source"] == "daily_close"
+    assert r_cls["result"]["structuredContent"]["contribution_margin_pct"] == 61.71
+
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_ad_roas_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 393,
+            "method": "tools/call",
+            "params": {"name": "ad_roas", "arguments": {"demo": True, "folder": str(shop_dir)}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["contribution_margin_source"] == "daily_close"
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 394,
+            "method": "tools/call",
+            "params": {"name": "ad_roas", "arguments": {"demo": True, "folder": "/etc"}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Ad-Spend POAS & Stop-Loss Reallocator"),
+        ("terminal", "OMNI-ONE AD-SPEND POAS & STOP-LOSS REALLOCATOR"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 395,
+                "method": "tools/call",
+                "params": {"name": "ad_roas", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (396, {"demo": False}),
+        (397, {"campaigns": "not-a-list"}),
+        (398, {"demo": True, "close": "not-a-dict"}),
+        (399, {"demo": True, "contribution_margin_pct": 0}),
+        (400, {"demo": True, "period_days": 0}),
+        (401, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "ad_roas", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v30_cfo_brief_tool(tmp_path: Path):
+    """cfo_brief MCP tool orchestrates 10 engines, verifies by default, path-guards folder & html_out, and renders formats."""
+    from omni_one.packs.cfo_orchestrator import CFO_HTML_CSP
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 10 engines, Merkle root, impact conservation, verify=True by default
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 410,
+            "method": "tools/call",
+            "params": {
+                "name": "cfo_brief",
+                "arguments": {"demo": True, "seed": 42, "shop": "MCP CFO Shop"},
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    cfo = r_demo["result"]["structuredContent"]
+    assert cfo["schema_version"] == "cfo-brief-1.0"
+    assert cfo["shop"] == "MCP CFO Shop"
+    assert cfo["engine_count"] == 10
+    assert cfo["impact_conservation_verified"] is True
+    assert len(cfo["cfo_brief_merkle_root"]) == 64
+    assert cfo["verification"]["verified"] is True
+    assert "html_brief" not in cfo
+
+    # 2) verify=False omits verification; html_out writes zero-CDN strict-CSP HTML inside /tmp (/etc blocked)
+    out_html = tmp_path / "mcp_cfo_brief.html"
+    r_out = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 411,
+            "method": "tools/call",
+            "params": {
+                "name": "cfo_brief",
+                "arguments": {
+                    "demo": True,
+                    "verify": False,
+                    "include_html": True,
+                    "html_out": str(out_html),
+                },
+            },
+        }
+    )
+    assert r_out is not None and r_out["result"]["isError"] is False
+    ro = r_out["result"]["structuredContent"]
+    assert "verification" not in ro
+    assert "<!DOCTYPE html>" in ro["html_brief"]
+    assert ro["html_out"] == str(out_html)
+    assert ro["html_bytes"] > 1000
+    assert len(ro["html_sha256"]) == 64
+    assert out_html.is_file()
+    html_text = out_html.read_text(encoding="utf-8")
+    assert CFO_HTML_CSP in html_text
+    assert "https://" not in html_text
+
+    r_bad_out = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 412,
+            "method": "tools/call",
+            "params": {
+                "name": "cfo_brief",
+                "arguments": {"demo": True, "html_out": "/etc/evil_cfo.html"},
+            },
+        }
+    )
+    assert r_bad_out is not None and r_bad_out["result"]["isError"] is True
+
+    # 3) Explicit close + proof & path-guarded folder (/etc rejected)
+    c_demo, p_demo = mcp._build_demo_close_and_proof(seed=42, shop="Explicit CFO Shop")
+    r_cls = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 413,
+            "method": "tools/call",
+            "params": {
+                "name": "cfo_brief",
+                "arguments": {"close": c_demo, "proof": p_demo},
+            },
+        }
+    )
+    assert r_cls is not None and r_cls["result"]["isError"] is False
+    rc = r_cls["result"]["structuredContent"]
+    assert rc["shop"] == "Explicit CFO Shop"
+    assert rc["engine_count"] == 10
+    assert rc["verification"]["verified"] is True
+
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_cfo_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 414,
+            "method": "tools/call",
+            "params": {"name": "cfo_brief", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["verification"]["verified"] is True
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 415,
+            "method": "tools/call",
+            "params": {"name": "cfo_brief", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 4) Markdown, terminal & html formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Autonomous CFO Decision Brief"),
+        ("terminal", "OMNI-ONE AUTONOMOUS CFO DECISION BRIEF"),
+        ("html", "<!DOCTYPE html>"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 416,
+                "method": "tools/call",
+                "params": {"name": "cfo_brief", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (417, {"demo": False}),
+        (418, {"close": "not-a-dict"}),
+        (419, {"demo": True, "proof": "not-a-dict"}),
+        (420, {"demo": True, "opening_cash_usd": "bad"}),
+        (421, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "cfo_brief", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args

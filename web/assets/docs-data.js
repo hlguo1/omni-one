@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.8 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * Omni-One v3.0 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
  * ============================================================================
  * Zero external JSON fetches needed: works seamlessly over https://, localhost,
  * and offline file:// with instant search and zero layout shift.
@@ -89,25 +89,25 @@
       id: "unix",
       label: "macOS / Linux",
       time: "~60 seconds",
-      summary: "Install once in a clean virtualenv, run guided setup, stress-test landed costs & tariffs, audit dead-stock liquidation ladders, and enable shell completions.",
+      summary: "Install once in a clean virtualenv, run the 10-engine Autonomous CFO Brief & Ad-Spend POAS Stop-Loss audit, and enable dynamic shell completions.",
       steps: [
         {
           num: "01",
           title: "Clone & install offline core ($0 dependencies)",
           cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
-          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, Triple-Facade modular architecture (ADR-0008/ADR-0009, 6.6 ms CLI import), 1,560+ property proofs & 0 DeprecationWarnings."
+          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, Quad-Facade modular architecture (ADR-0008/0009/0011 · 6.0 ms SDK / 6.6 ms CLI import), 1,580+ property proofs & 0 DeprecationWarnings."
         },
         {
           num: "02",
-          title: "Run guided onboarding & enable zsh/bash completions",
-          cmd: "omni-one onboard && eval \"$(omni-one completion zsh)\"",
-          note: "Creates your inbox folder, seals your first VCP proof, emits morning_brief.html, and wires dynamic zero-dep shell tab-completion."
+          title: "Run 10-engine Autonomous CFO Decision Brief & verify Merkle seal",
+          cmd: "omni-one cfo --demo --verify --html-out ./cfo_brief.html",
+          note: "Composes 10 deterministic engines into ONE $6,526.90/30d globally ranked Priority Action Plan (10 actions · 5-pillar CFO Health Score · RFC-6962 cfo_brief_merkle_root · strict-CSP HTML)."
         },
         {
           num: "03",
-          title: "Shield landed margins & liquidate dead stock",
-          cmd: "omni-one landed-cost --demo && omni-one dead-stock --demo",
-          note: "Exact 0c Hamilton apportionment ($2,344.25 landed · 1413 bps margin illusion · +10%/+25%/+50% tariff stress) + dead-stock liquidation freeing $9,725.97 cash & $699.60 carrying avoided."
+          title: "Stop negative-POAS ad bleed & enable zsh/bash completions",
+          cmd: "omni-one ad-roas --demo && eval \"$(omni-one completion zsh)\"",
+          note: "1.82x Break-Even ROAS, 2.50x Target ROAS, 4-tier stop-loss verdicts, and exact Hamilton zero-sum reallocation shifting $970.00 for +$3,169.89/7d (+$13,585.24/30d) profit lift."
         }
       ]
     },
@@ -115,7 +115,7 @@
       id: "mcp",
       label: "Claude / Cursor MCP",
       time: "~30 seconds",
-      summary: "Attach all 38 tools, 17 live resource URIs (15 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v2.8.0) with atomic config backups.",
+      summary: "Attach all 40 tools, 19 live resource URIs (17 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v3.0.0) with atomic config backups.",
       steps: [
         {
           num: "01",
@@ -125,15 +125,15 @@
         },
         {
           num: "02",
-          title: "Verify all stdio protocol invariants (MCP v2.8)",
+          title: "Verify all stdio protocol invariants (MCP v3.0)",
           cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 38/38 tool schemas (incl. landed_cost & dead_stock), 17 resource URIs (incl. omni://shop/landed-cost & omni://shop/dead-stock), and 4 prompts."
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 40/40 tool schemas (incl. cfo_brief & ad_roas), 19 resource URIs (incl. omni://shop/cfo-brief & omni://shop/ad-roas), and 4 prompts."
         },
         {
           num: "03",
-          title: "Ask Claude grounded questions (zero LLM math)",
-          cmd: "\"Read omni://shop/landed-cost and omni://shop/dead-stock, then quote +50% tariff defend prices and cash-positive clearance tiers verbatim.\"",
-          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, tariff duty, markdown tier, or customer hash."
+          title: "Ask Claude grounded executive questions (zero LLM math)",
+          cmd: "\"Read omni://shop/cfo-brief and omni://shop/ad-roas, then quote the top P0 actions, cfo_brief_merkle_root, and exact $970.00 ad budget shifts verbatim.\"",
+          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, POAS ratio, Merkle root, tariff duty, or customer hash."
         }
       ]
     },
@@ -173,7 +173,7 @@
       id: "docker",
       label: "Docker & Self-Host",
       time: "~90 seconds",
-      summary: "Spin up the full FastAPI REST server (Triple-Facade api/routes/ per ADR-0009), OpenAPI docs, and all offline PWAs in a single verified container.",
+      summary: "Spin up the full FastAPI REST server (Quad-Facade api/routes/ per ADR-0009 & ADR-0011), OpenAPI docs, and all offline PWAs in a single verified container.",
       steps: [
         {
           num: "01",
@@ -189,9 +189,9 @@
         },
         {
           num: "03",
-          title: "Call Landed-Cost, Dead-Stock, Tax Season or Pricing REST APIs",
-          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/landed-cost -H 'Content-Type: application/json' -d '{\"demo\": true}'",
-          note: "1-to-1 parity with Python OmniOneClient and @omni-one/sdk-ts v2.8.0 (143/143 offline checks across 25 typed endpoints)."
+          title: "Call Autonomous CFO Brief or Ad-Spend POAS REST APIs",
+          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/cfo -H 'Content-Type: application/json' -d '{\"demo\": true, \"verify\": true}'",
+          note: "1-to-1 parity with Quad-Facade Python OmniOneClient (52-LOC client.py -> sdk/) and @omni-one/sdk-ts v3.0.0 (155/155 offline checks across 27 typed endpoints)."
         }
       ]
     },
@@ -199,7 +199,7 @@
       id: "windows",
       label: "Windows PowerShell",
       time: "~60 seconds",
-      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP support.",
+      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP v3.0 support.",
       steps: [
         {
           num: "01",
@@ -209,21 +209,21 @@
         },
         {
           num: "02",
-          title: "Run guided onboarding, landed-cost & dead-stock audit",
-          cmd: "omni-one onboard --demo --non-interactive; omni-one landed-cost --demo; omni-one dead-stock --demo",
-          note: "Generates the complete 8-file daily close bundle plus 0c-drift landed costs, tariff shock targets, and cash-positive markdown ladders."
+          title: "Run 10-engine CFO Brief & Ad-Spend POAS Stop-Loss audit",
+          cmd: "omni-one cfo --demo --verify --html-out .\\cfo_brief.html; omni-one ad-roas --demo",
+          note: "Emits RFC-6962 Merkle-sealed cfo_brief.html ($6,526.90/30d across 10 ranked actions) plus Hamilton zero-sum ad reallocation (+$13,585.24/30d lift)."
         },
         {
           num: "03",
           title: "Connect Cursor or Claude Desktop on Windows",
           cmd: "omni-one mcp install --client cursor",
-          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 38 tools & 17 URIs)."
+          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 40 tools & 19 URIs)."
         }
       ]
     }
   };
 
-  /** 16 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  /** 17 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
   var DOCS_CHAPTERS = [
     {
       id: "quickstart",
@@ -241,9 +241,10 @@
           body: "Small omnichannel shops drown in fragmented tabs: Shopify says one revenue number, Etsy withholds fees, Stripe holds a rolling reserve, and an angry DM sits unread on Instagram. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs six concrete morning decisions in under a second."
         },
         {
-          heading: "The 8-file Morning Bundle (+ 13-File Audit Packet)",
+          heading: "The 8-file Morning Bundle (+ 13-File Audit Packet & CFO Brief)",
           bullets: [
             "morning_brief.html — 25.7 KB zero-CDN printable executive card with 3 inline SVG charts and 1-click mailto: POs",
+            "cfo_brief.html — 19.6 KB strict-CSP 10-engine Autonomous CFO Decision Brief sealed with RFC-6962 cfo_brief_merkle_root",
             "close.json & close.csv — Complete cited P&L, KPIs, SKU unit economics, and payout reconciliation",
             "reorder.csv & po.txt — Stockout urgency ranked by profit-at-risk plus ready-to-send supplier purchase orders",
             "replies.txt — Prioritized P0/P1 customer reply drafts citing exact [file:line] order evidence",
@@ -253,7 +254,7 @@
       ],
       codeTitle: "Run your first verified close",
       codeLang: "bash",
-      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Now run on your real folder (any messy CSVs, DMs, invoice photos):\nomni-one close --folder ~/Downloads/today_exports --out ./close_today --shop \"My Shop\""
+      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Or run the 10-engine Autonomous CFO Decision Brief in one shot:\nomni-one cfo --demo --verify --html-out ./cfo_brief.html"
     },
     {
       id: "tax-vault",
@@ -339,82 +340,82 @@
       id: "mcp-copilot",
       num: "Doc 05",
       track: "Developer & AI",
-      title: "Modular MCP v2.8 Copilot Guide (Claude · Cursor · Windsurf)",
+      title: "Modular MCP v3.0 Copilot Guide (Claude · Cursor · Windsurf)",
       readTime: "4 min read",
       sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md · src/omni_one/mcp/",
-      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules exposing 38 schema-complete tools, 17 resource URIs (15 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules exposing 40 schema-complete tools, 19 resource URIs (17 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
       diagram: "./assets/diagrams/03-mcp-architecture.svg",
-      diagramCaption: "Modular MCP v2.8 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      diagramCaption: "Modular MCP v3.0 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
       sections: [
         {
-          heading: "Modular src/omni_one/mcp/ Architecture (Triple-Facade · ADR-0008 / ADR-0009)",
-          body: "Omni-One v2.8 (SERVER_INFO.version == '2.8.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a 183-LOC backward-compatible src/omni_one/mcp_server.py facade (paired with cli_commands/ and api/routes/ in ADR-0009). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
+          heading: "Modular src/omni_one/mcp/ Architecture (Quad-Facade · ADR-0008 / ADR-0009 / ADR-0011)",
+          body: "Omni-One v3.0 (SERVER_INFO.version == '3.0.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a thin backward-compatible src/omni_one/mcp_server.py facade (paired with cli_commands/, api/routes/, and sdk/ in ADR-0011). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
         },
         {
-          heading: "Protocol Negotiation & Live Resources (38 Tools · 17 URIs · 4 Prompts)",
+          heading: "Protocol Negotiation & Live Resources (40 Tools · 19 URIs · 4 Prompts)",
           bullets: [
             "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
-            "38 Tools: adds landed_cost (exact Hamilton Largest-Remainder landed-cost apportionment & +10%/+25%/+50% tariff margin shield) and dead_stock (inventory aging, carrying bleed & 5-tier cash-positive liquidation planner) alongside tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
-            "15 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/checklist, omni://vcp/spec",
+            "40 Tools: adds cfo_brief (10-engine Autonomous CFO Decision Brief Orchestrator with RFC-6962 cfo_brief_merkle_root) and ad_roas (Multi-Channel Ad-Spend POAS, Break-Even ROAS & Hamilton zero-sum stop-loss reallocator) alongside landed_cost, dead_stock, tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
+            "17 Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/ad-roas, omni://shop/cfo-brief, omni://shop/checklist, omni://vcp/spec",
             "2 URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
             "4 Grounded Prompts: morning_close_briefing, draft_customer_replies, draft_supplier_po, audit_and_prove_claim"
           ]
         }
       ],
-      codeTitle: "Install, inspect, and serve Modular MCP v2.8",
+      codeTitle: "Install, inspect, and serve Modular MCP v3.0",
       codeLang: "bash",
-      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (2.8.0), tools/list (38), resources/list (15), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (3.0.0), tools/list (40), resources/list (17), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
     },
     {
       id: "architecture",
       num: "Doc 06",
       track: "Developer & AI",
-      title: "4-Layer Architecture, 21 Pure Sidecars & Triple-Facade Parity (ADR-0009 / ADR-0010)",
+      title: "4-Layer Architecture, 23 Pure Sidecars & Quad-Facade Parity (ADR-0011)",
       readTime: "5 min read",
-      sourcePath: "docs/wiki/06-architecture-and-sidecars.md · ADR-0008 · ADR-0009 · ADR-0010",
-      summary: "How 145+ typed Python modules (PEP 561 py.typed) maintain 2,000+ passing offline tests, 1,560+ full-platform algebraic property proofs, Triple-Facade modularization across MCP/CLI/REST (ADR-0008 & ADR-0009), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
+      sourcePath: "docs/wiki/06-architecture-and-sidecars.md · ADR-0008..0011",
+      summary: "How 150+ typed Python modules (PEP 561 py.typed) maintain 2,000+ passing offline tests, 1,580+ full-platform algebraic property proofs, Quad-Facade modularization across MCP/CLI/REST/SDK (ADR-0011), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
       sections: [
         {
-          heading: "The Pure-Sidecar Rule & Triple-Facade Modular Architecture (ADR-0002..ADR-0010)",
-          body: "Every v2.1–v2.8 capability (21 pure sidecars — adding Landed-Cost & Customs/Tariff Margin Shield and Dead-Stock Liquidation Planner alongside IRS Form 1099-K Tax Season Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV, 8-Channel Marketplace Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Slack/Discord/Teams/Email Digests, Self-Verifying Audit Packets, 12-Currency FX Normalization, Double-Entry General Ledger, Cryptographic Close Diff, Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer) runs behind thin backward-compatible facades across all three user-facing surfaces: MCP (183-LOC mcp_server.py -> mcp/), CLI (149-LOC cli.py -> cli_commands/), and REST API (65-LOC api/ops.py -> api/routes/{meta,seller_sidecars,domain_closes}.py)."
+          heading: "The Pure-Sidecar Rule & Quad-Facade Modular Architecture (ADR-0002..ADR-0011)",
+          body: "Every v2.1–v3.0 capability (23 pure sidecars & orchestrators — adding Unified Autonomous CFO Decision Brief Orchestrator and Multi-Channel Ad-Spend POAS & Stop-Loss Engine alongside Landed-Cost Tariff Shield, Dead-Stock Liquidation Planner, IRS Form 1099-K Tax Season Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway Planner, Privacy-Safe Cohorts & RFM/LTV, 8-Channel Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Digests, Self-Verifying Audit Packets, 12-Currency FX, Double-Entry Ledger, Close Diff, Tax Vault, Morning Brief HTML, Proof Cards, Action Checklists, Folder Watcher, and MCP Installer) runs behind thin backward-compatible facades across ALL FOUR user-facing surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/), REST API (65-LOC api/ops.py -> api/routes/), and Python SDK (52-LOC client.py -> sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py)."
         },
         {
-          heading: "1,560+ Full-Platform Algebraic Property Proofs, Zero DeprecationWarnings & Docs Link Gate",
+          heading: "1,580+ Full-Platform Algebraic Property Proofs, Zero DeprecationWarnings & Docs Link Gate",
           bullets: [
-            "tests/unit/test_property_invariants.py + test_property_invariants_v2.py run 1,560+ deterministic randomized algebraic proofs across VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio Consolidation, Cash Runway, Cohort Zero-PII, Tax Season 1099-K/1040-ES, Pricing Optimizer, Landed-Cost Apportionment, and Dead-Stock Capital Conservation",
-            "ADR-0010 formalizes Exact Hamilton Largest-Remainder Integer-Cent Apportionment & Zero-Penny-Drift invariants (apportionment_residual_cents == 0, capital_conservation_verified == True)",
+            "ADR-0011 completes Quad-Facade Architecture: client.py shrunk 1,952 → 52 LOC (-97.3%) delegating to sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py with 49/49 methods bit-for-bit identical, 0 # type: ignore, and 6.0 ms cold import — plus defines the 10-engine RFC-6962 CFO Brief Orchestration standard",
+            "tests/unit/test_property_invariants.py + test_property_invariants_v2.py run 1,580+ deterministic randomized algebraic proofs across VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio Consolidation, Cash Runway, Cohort Zero-PII, Tax Season 1099-K/1040-ES, Pricing Optimizer, Landed-Cost Apportionment, Dead-Stock Conservation, Ad-Spend Zero-Sum Reallocation & CFO Brief Impact Conservation",
+            "ADR-0010 formalizes Exact Hamilton Largest-Remainder Integer-Cent Apportionment & Zero-Penny-Drift invariants across landed costs, ad reallocation, 1040-ES vouchers & dead stock",
             "ADR-0009 reduced monolithic 1,678-LOC api/ops.py to a 65-LOC facade (-96.1%) over api/routes/{meta,seller_sidecars,domain_closes}.py with bit-for-bit OpenAPI parity and strict singleton COUNTERS (len == 20)",
-            "ADR-0008 modularized 2,056-LOC cli.py into a 149-LOC facade + 5 cohesive modules (common, core_ops, sidecars, mcp_cli, closes) with 6.6 ms cold import and lossless Typer completion introspection",
-            "Zero Omni-One DeprecationWarnings on Python 3.10–3.12 (timezone-aware datetime.now(timezone.utc)) and scripts/check_docs_links.py verifies 215+ internal Markdown links in CI with 0 broken links"
+            "Zero Omni-One DeprecationWarnings on Python 3.10–3.12 (timezone-aware datetime.now(timezone.utc)) and scripts/check_docs_links.py verifies 290+ internal Markdown links in CI with 0 broken links"
           ]
         }
       ],
-      codeTitle: "Verify the entire v2.8 architecture, property proofs & docs gates",
+      codeTitle: "Verify the entire v3.0 architecture, property proofs & docs gates",
       codeLang: "bash",
-      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q\nmake lint && make typecheck && make check-docs # -> 0 ruff · 0 mypy · 0 broken links\nnode sdks/ts/tests/run.mjs                     # -> 143/143 @omni-one/sdk-ts v2.8 checks PASS\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
+      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q\nmake lint && make typecheck && make check-docs # -> 0 ruff · 0 mypy · 0 broken links\nnode sdks/ts/tests/run.mjs                     # -> 155/155 @omni-one/sdk-ts v3.0 checks PASS\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
     },
     {
       id: "cli-api-sdk",
       num: "Doc 07",
       track: "Developer & AI",
-      title: "CLI, REST OpenAPI & Python / TypeScript SDK v2.8 Reference",
+      title: "CLI, REST OpenAPI & Quad-Facade Python / TypeScript SDK v3.0 Reference",
       readTime: "4 min read",
       sourcePath: "docs/wiki/07-cli-api-sdk-reference.md · docs/API.md · sdks/ts/",
-      summary: "One consistent contract across 18 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Triple-Facade FastAPI close & sidecar routes (including /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed local/HTTP Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v2.8.0.",
+      summary: "One consistent contract across 20 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Quad-Facade FastAPI close & sidecar routes (including /cfo, /ad-roas, /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed 52-LOC Quad-Facade Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v3.0.0.",
       sections: [
         {
-          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v2.8)",
+          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v3.0)",
           bullets: [
             "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
-            "18 v2.1–v2.8 Pure-Sidecar Routes: POST /api/v1/seller/{landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
-            "Python SDK (OmniOneClient): transparent local vs. HTTP parity incl. .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
-            "TypeScript SDK (@omni-one/sdk-ts v2.8.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 143/143 offline checks passing across 25 typed endpoints (adding computeLandedCosts and analyzeDeadStock)"
+            "20 v2.1–v3.0 Pure-Sidecar & Orchestration Routes: POST /api/v1/seller/{cfo,ad-roas,landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
+            "Quad-Facade Python SDK (src/omni_one/client.py 52 LOC -> src/omni_one/sdk/, 0 # type: ignore, 6.0 ms cold import): transparent local vs. HTTP parity incl. .cfo_brief(), .analyze_ad_roas(), .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
+            "TypeScript SDK (@omni-one/sdk-ts v3.0.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 155/155 offline checks passing across 27 typed endpoints (adding analyzeAdRoas and cfoBrief)"
           ]
         }
       ],
-      codeTitle: "Local Python SDK & @omni-one/sdk-ts v2.8 parity",
+      codeTitle: "Quad-Facade Python SDK & @omni-one/sdk-ts v3.0 parity",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Python SDK (zero HTTP server required)\nlocal = OmniOneClient.local()\nlanded = local.compute_landed_costs(demo=True, allocation_basis=\"value\")\ndead = local.analyze_dead_stock(demo=True, monthly_carrying_cost_pct=2.0)\nassert landed[\"apportionment_verified\"] is True and landed[\"apportionment_residual_cents\"] == 0\nassert dead[\"capital_conservation_verified\"] is True\n\n# TypeScript SDK (@omni-one/sdk-ts v2.8.0) mirrors every method 1-to-1:\n# const landed = await client.computeLandedCosts({ demo: true, allocation_basis: \"value\" });\n# const dead   = await client.analyzeDeadStock({ demo: true, monthly_carrying_cost_pct: 2.0 });"
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Quad-Facade Python SDK (52-LOC facade -> sdk/, 0 # type: ignore)\nlocal = OmniOneClient.local()\nbrief = local.cfo_brief(demo=True, verify=True)\nads = local.analyze_ad_roas(demo=True)\nassert brief[\"impact_conservation_verified\"] is True\nassert ads[\"budget_conservation_verified\"] is True\n\n# TypeScript SDK (@omni-one/sdk-ts v3.0.0) mirrors every method 1-to-1:\n# const brief = await client.cfoBrief({ demo: true, verify: true });\n# const ads   = await client.analyzeAdRoas({ demo: true });"
     },
     {
       id: "omnichannel",
@@ -473,25 +474,25 @@
       id: "benchmarks-adrs",
       num: "Doc 10",
       track: "Developer & AI",
-      title: "Reproducible 20-Engine Benchmarks & 10 Accepted ADRs (docs/adr/)",
+      title: "Reproducible 22-Engine Benchmarks & 11 Accepted ADRs (docs/adr/)",
       readTime: "4 min read",
       sourcePath: "docs/BENCHMARKS.md · docs/adr/README.md",
-      summary: "Verified offline wall-clock telemetry across 20 deterministic engines captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside ten Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, MAD/IQR/OLS Margin Sentinel, Hierarchical Portfolio Merkle Consolidation, Modular CLI & MCP Facades, Triple-Facade REST API Modularization, and Exact Hamilton Apportionment.",
+      summary: "Verified offline wall-clock telemetry across 22 deterministic engines captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend) alongside eleven Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, MAD/IQR/OLS Margin Sentinel, Hierarchical Portfolio Merkle Consolidation, Modular CLI & MCP Facades, Triple-Facade REST API Modularization, Exact Hamilton Apportionment, and Quad-Facade Python SDK & Autonomous CFO Brief Orchestration.",
       sections: [
         {
-          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 20 Engines)",
+          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 22 Engines)",
           bullets: [
-            "cold_import_ms: 16.05 ms median (6.6 ms modular CLI facade · p95 17.86 ms · 62.3 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
+            "cold_import_ms: 16.05 ms median (6.0 ms Quad-Facade SDK · 6.6 ms modular CLI facade · p95 17.86 ms · 62.3 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
             "omnichannel_ingest_rows_per_sec: 9,096 rows/sec (164.9 ms median) — 1,500 mixed Shopify + Etsy + Stripe CSV rows",
             "daily_close_with_vcp_ms: 205.0 ms median (4.9 closes/sec) — seed-42 briefing, scenarios, SKU P&L, playbooks & VCP sealing",
             "vcp_merkle_tree_500_claims_ms: 9.67 ms median (103.4 trees/sec) — 500 JCS leaf hashes + 9-level RFC-6962 SHA-256 tree",
             "vcp_selective_disclosure_verify_per_sec: 923.1 roundtrips/sec (1.08 ms median) — prove_claim + verify_merkle_proof on depth-9 tree",
             "morning_brief_html_ms: 0.636 ms median (1,571 renders/sec) — single-file 26,885-byte strict-CSP zero-CDN HTML with 3 inline SVGs",
-            "Expanded in v2.8 to 20 deterministic engines covering Ledger, Close Diff, Audit Packets, FX, Margin Sentinel, Notify Formatters, Fee Auditor, Multi-Shop Portfolio Consolidator, Cash Runway Planner, Privacy-Safe Cohort LTV, IRS 1099-K Tax Season Engine, SKU Pricing/Bundle Optimizer, Landed-Cost Tariff Shield & Dead-Stock Liquidation Planner"
+            "Expanded in v3.0 to 22 deterministic engines covering Ledger, Close Diff, Audit Packets, FX, Margin Sentinel, Notify Formatters, Fee Auditor, Multi-Shop Portfolio Consolidator, Cash Runway Planner, Privacy-Safe Cohort LTV, IRS 1099-K Tax Season Engine, SKU Pricing/Bundle Optimizer, Landed-Cost Tariff Shield, Dead-Stock Liquidation Planner, Ad-Spend POAS Stop-Loss Engine & 10-Engine Autonomous CFO Brief Orchestrator"
           ]
         },
         {
-          heading: "Ten Accepted ADRs (docs/adr/) & Static Quality Gates",
+          heading: "Eleven Accepted ADRs (docs/adr/) & Static Quality Gates",
           bullets: [
             "ADR-0001 — Zero-LLM Arithmetic & $0.0 Default Budget Gate (docs/adr/0001-zero-llm-arithmetic.md)",
             "ADR-0002 — Pure-Sidecar Isolation & Golden Contract Stability (docs/adr/0002-pure-sidecar-contract-stability.md)",
@@ -503,13 +504,14 @@
             "ADR-0008 — Modular Facade + Domain-Package Pattern for CLI & MCP Entrypoints (docs/adr/0008-modular-cli-and-mcp-facades.md)",
             "ADR-0009 — Triple-Facade Modular Architecture — REST API Route Decomposition (docs/adr/0009-triple-facade-api-modularization.md)",
             "ADR-0010 — Exact Hamilton Largest-Remainder Apportionment & Zero-Penny-Drift Guarantees (docs/adr/0010-exact-apportionment-and-zero-penny-drift.md)",
-            "Static Gates: 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 1,560+ full-platform property proofs · make check-docs (0 broken links)"
+            "ADR-0011 — Quad-Facade Python SDK Architecture & Autonomous CFO Brief Orchestration (docs/adr/0011-quad-facade-sdk-and-cfo-orchestration.md)",
+            "Static Gates: 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 1,580+ full-platform property proofs · make check-docs (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Reproduce 20-engine benchmarks & 1,560+ property proofs locally",
+      codeTitle: "Reproduce 22-engine benchmarks & 1,580+ property proofs locally",
       codeLang: "bash",
-      code: "# Run full 20-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs, docs links & 1,560+ property proofs\nmake lint && make typecheck && make check-docs\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py -q"
+      code: "# Run full 22-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Verify strict lint, mypy check_untyped_defs, docs links & 1,580+ property proofs\nmake lint && make typecheck && make check-docs\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py -q"
     },
     {
       id: "audit-packet-fx",
@@ -675,6 +677,33 @@
       codeTitle: "Run Landed-Cost Tariff Shield & Dead-Stock Liquidation Planner",
       codeLang: "bash",
       code: "# 1. Exact 0c Hamilton Landed-Cost Apportionment & +10%/+25%/+50% Tariff Stress Tests\nomni-one landed-cost --demo\n# -> SHIP-DEMO-042: factory $1,375 + shared $830 + duty $139.25 = $2,344.25 (1413 bps illusion · 0c residual)\n\n# 2. Dead-Stock Carrying Bleed & 5-Tier Cash-Positive Liquidation Markdown Planner\nomni-one dead-stock --demo\n# -> $7,204 trapped ($5,660 dead+slow) · $144.08/mo bleed -> frees $9,725.97 cash + $699.60 carry avoided"
+    },
+    {
+      id: "cfo-ad-roas-quad-facade",
+      num: "Doc 17",
+      track: "Executive & Growth",
+      title: "17 · Autonomous CFO Orchestrator, Ad-Spend POAS & Quad-Facade SDK",
+      readTime: "5 min read",
+      sourcePath: "packs/cfo_orchestrator.py · ad_roas.py · sdk/ · ADR-0011",
+      summary: "Compose 10 deterministic engines into ONE RFC-6962 Merkle-sealed Autonomous CFO Decision Brief ($6,526.90/30d across 10 ranked actions + strict-CSP HTML), stop negative-POAS ad bleed with exact Hamilton zero-sum budget reallocation (+$13,585.24/30d lift), and complete Omni-One's Quad-Facade Modular Architecture (52-LOC client.py -> sdk/, 0 # type: ignore, 6.0 ms cold import).",
+      sections: [
+        {
+          heading: "Unified Autonomous CFO Decision Brief Orchestrator (cfo-brief-1.0 · ADR-0011)",
+          body: "Implemented as a pure deterministic fan-out/fan-in orchestrator in src/omni_one/packs/cfo_orchestrator.py, Omni-One computes the anchor Daily Close + VCP proof once and orchestrates 10 core deterministic engines (daily_close, tax_cash_reserve, accounting_ledger, cash_runway, margin_sentinel, fee_auditor, pricing_optimizer, dead_stock, cohort_ltv, landed_cost) into ONE globally ranked Priority Action Plan ($6,526.90/30d across 10 actions — 4 P0_TODAY, 6 P1_THIS_WEEK — on demo, impact_conservation_verified: True). It derives a deterministic 5-pillar CFO Health Score (0–100 + executive grade: Cash Solvency, Margin Integrity, Fee Cleanliness, Ledger & Proof, Inventory Velocity), seals every engine commitment into a canonical RFC-6962 cfo_brief_merkle_root (b5df28699473... with O(log M) inclusion proofs and independent 8-check verify_cfo_brief()), and renders a zero-CDN strict-CSP printable cfo_brief.html (19.6 KB)."
+        },
+        {
+          heading: "Multi-Channel Ad-Spend POAS, Break-Even ROAS & Stop-Loss Engine (ad-roas-1.0) + Quad-Facade SDK",
+          bullets: [
+            "True Contribution-Margin POAS & Break-Even ROAS: evaluates 6 paid channels (email_klaviyo, google, etsy_ads, meta, pinterest, tiktok_ads) against exact Break-Even ROAS (1.82x at 55% margin) and Target ROAS (2.50x at 15% target profit), computing blended POAS (1.193x) and 4-tier stop-loss verdicts (SCALE, OPTIMIZE, CAP_BUDGET, PAUSE_IMMEDIATELY)",
+            "Exact Hamilton Zero-Sum Budget Reallocation (budget_conservation_verified: True, 0c drift): shifts $970.00 from 2 paused (TikTok -$550, Pinterest -$260) + 1 capped (Meta -$160) campaigns into 2 SCALE winners (Klaviyo +$762.54, Google +$207.46) for +$3,169.89/7d (+$13,585.24/30d) projected profit lift while preserving verbatim [ads_export.csv:line] citations",
+            "Quad-Facade Modular Architecture (ADR-0011): completes thin-facade decomposition across all 4 surfaces — MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/), REST API (65-LOC api/ops.py -> api/routes/), and Python SDK (client.py 1,952 -> 52 LOC -> sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py, 49/49 methods bit-for-bit identical, 0 # type: ignore, 6.0 ms cold import)",
+            "Full v3.0 Surface Parity: CLI (omni-one cfo / ad-roas), REST (POST /api/v1/seller/cfo & /ad-roas), MCP v3.0 (40 tools · 19 URIs incl. cfo_brief, ad_roas, omni://shop/cfo-brief, omni://shop/ad-roas), Python SDK, @omni-one/sdk-ts v3.0.0 (155/155 offline checks across 27 typed endpoints), 22-engine benchmarks & 1,580+ property proofs"
+          ]
+        }
+      ],
+      codeTitle: "Run 10-Engine Autonomous CFO Brief & Ad-Spend POAS Stop-Loss",
+      codeLang: "bash",
+      code: "# 1. Run 10-engine Autonomous CFO Decision Brief, verify RFC-6962 Merkle root & render strict-CSP HTML\nomni-one cfo --demo --verify --html-out ./cfo_brief.html\n# -> Grade D (48/100) · 10 engines sealed (root b5df28699473) · $6,526.90/30d (10 actions) · VERIFIED (8/8)\n\n# 2. Multi-Channel Ad-Spend POAS, Break-Even ROAS & Hamilton Zero-Sum Budget Reallocation\nomni-one ad-roas --demo\n# -> B/E 1.82x · 1.193x POAS · shifts $970.00 (0c drift) -> +$3,169.89/7d (+$13,585.24/30d) lift"
     }
   ];
 
@@ -709,12 +738,12 @@
     },
     {
       id: "mcp",
-      file: "src/omni_one/mcp/ · cli_commands/ · api/routes/",
-      lines: "Triple-Facade v2.8",
-      badge: "38 Tools · 17 URIs · ADR-0010",
-      title: "Triple-Facade Stdio Guard & Grounded Resources",
-      why: "Omni-One's Triple-Facade Architecture across MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms cold import), and REST API (65-LOC api/ops.py -> api/routes/, ADR-0009), paired with exact 0c Hamilton apportionment (ADR-0010). Redirects stdout to stderr during tool dispatch and serves sub-millisecond snapshots from omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/tax-season, omni://shop/pricing, omni://shop/runway, omni://shop/cohorts, omni://shop/fee-audit, and omni://portfolio/consolidated.",
-      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v2.8 Resource URI Dispatcher (15 concrete + 2 templates = 17 URIs)\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute landed duties, markdown tiers, Schedule C lines, Lerner prices, runway, cohorts, fees, or FX inside the LLM."
+      file: "src/omni_one/mcp/ · cli_commands/ · api/routes/ · sdk/",
+      lines: "Quad-Facade v3.0",
+      badge: "40 Tools · 19 URIs · ADR-0011",
+      title: "Quad-Facade Architecture & MCP v3.0 Resources",
+      why: "Omni-One's Quad-Facade Modular Architecture across all 4 surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms), REST API (65-LOC api/ops.py -> api/routes/, ADR-0009), and Python SDK (52-LOC client.py -> sdk/, 6.0 ms, 0 # type: ignore, ADR-0011). Redirects stdout to stderr during tool dispatch and serves 17 concrete MCP URIs including omni://shop/cfo-brief and omni://shop/ad-roas.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v3.0 Resource URI Dispatcher (17 concrete + 2 templates = 19 URIs)\nRESOURCES = [\n    {\"uri\": \"omni://shop/cfo-brief\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ad-roas\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute CFO rankings, POAS reallocations, landed duties, markdown tiers, or Schedule C lines inside the LLM."
     }
   ];
 
@@ -743,6 +772,8 @@
     { name: "pricing_optimizer", cat: "sidecar", desc: "Decimal break-even floors, Lerner charm prices & shipping-amortized 2/3-pack bundles" },
     { name: "landed_cost", cat: "sidecar", desc: "Exact 0c Hamilton landed-cost apportionment, 8 HTS categories & +10%/+25%/+50% tariff stress tests" },
     { name: "dead_stock", cat: "sidecar", desc: "Exact-cent dead-stock aging, carrying bleed & 5-tier cash-positive liquidation markdown planner" },
+    { name: "ad_roas", cat: "sidecar", desc: "Multi-channel Ad-Spend POAS, Break-Even ROAS (1.82x), 4-tier stop-loss & Hamilton zero-sum reallocation" },
+    { name: "cfo_brief", cat: "sidecar", desc: "10-engine Autonomous CFO Decision Brief Orchestrator with RFC-6962 cfo_brief_merkle_root & strict-CSP HTML" },
     { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
     { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
     { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },

@@ -237,12 +237,16 @@
         1.5rem;
       border:
         1px solid var(--border);
+      min-width:
+        0;
+      overflow-x:
+        auto;
     }
     .grid2 {
       display:
         grid;
       grid-template-columns:
-        1fr;
+        minmax(0, 1fr);
       gap:
         1.5rem;
     }
@@ -250,12 +254,14 @@
     (min-width: 1024px) {
       .grid2 {
         grid-template-columns:
-          1fr 1fr;
+          minmax(0, 1fr) minmax(0, 1fr);
       }
     }
     .stack {
       display:
         grid;
+      grid-template-columns:
+        minmax(0, 1fr);
       gap:
         1.5rem;
       margin-top:

@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.8 (38 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.0 (40 tools)."""
 from __future__ import annotations
 
 import base64
@@ -1552,6 +1552,175 @@ def tool_dead_stock(args: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"Unsupported dead_stock format {fmt!r}. Use json|markdown|terminal.")
 
 
+def tool_ad_roas(args: dict[str, Any]) -> dict[str, Any]:
+    """Analyze multi-channel ad-spend POAS, break-even ROAS & zero-sum Hamilton stop-loss reallocation."""
+    from omni_one.packs.ad_roas import (
+        analyze_ad_roas,
+        make_demo_ad_campaigns,
+        render_ad_roas_markdown,
+        render_ad_roas_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported ad_roas format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    campaigns_data: list[dict[str, Any]]
+    if "campaigns" in args and args["campaigns"] is not None:
+        raw_campaigns = args["campaigns"]
+        if not isinstance(raw_campaigns, list) or not all(
+            isinstance(item, dict) for item in raw_campaigns
+        ):
+            raise ValueError("campaigns must be a list of campaign dicts")
+        campaigns_data = raw_campaigns
+    elif args.get("demo", True):
+        campaigns_data = make_demo_ad_campaigns(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide campaigns or set demo=True.")
+
+    close_obj: dict[str, Any] | None = None
+    if "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        close_obj = raw_close
+    elif args.get("folder") or args.get("close_dir"):
+        close_obj, _ = _load_or_build_close_and_proof(args)
+
+    contribution_margin_pct = args.get("contribution_margin_pct")
+    target_profit_margin_pct = (
+        args["target_profit_margin_pct"]
+        if args.get("target_profit_margin_pct") is not None
+        else 15.0
+    )
+    period_days = args["period_days"] if args.get("period_days") is not None else 7
+
+    report = analyze_ad_roas(
+        campaigns_data,
+        contribution_margin_pct=contribution_margin_pct,
+        close=close_obj,
+        target_profit_margin_pct=target_profit_margin_pct,
+        period_days=period_days,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_ad_roas_markdown(report)
+        if fmt == "markdown"
+        else render_ad_roas_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_cfo_brief(args: dict[str, Any]) -> dict[str, Any]:
+    """Orchestrate 10 deterministic engines into a Merkle-sealed Autonomous CFO Decision Brief."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.cfo_orchestrator import (
+        build_cfo_brief,
+        render_cfo_brief_html,
+        render_cfo_brief_markdown,
+        render_cfo_brief_terminal,
+        verify_cfo_brief,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal", "html"}:
+        raise ValueError(f"Unsupported cfo_brief format {fmt!r}. Use json|markdown|terminal|html.")
+
+    shop = str(args.get("shop") or "our shop")
+    opening_cash_usd = (
+        args["opening_cash_usd"] if args.get("opening_cash_usd") is not None else 850.0
+    )
+    income_tax_rate_pct = (
+        args["income_tax_rate_pct"] if args.get("income_tax_rate_pct") is not None else 25.0
+    )
+    include_html = bool(args.get("include_html", False))
+    verify_flag = True if args.get("verify") is None else bool(args.get("verify"))
+
+    raw_proof = args.get("proof")
+    if raw_proof is not None and not isinstance(raw_proof, dict):
+        raise ValueError("proof must be a dict")
+
+    close_obj: dict[str, Any] | None = None
+    proof_obj: dict[str, Any] | None = raw_proof
+    use_demo = bool(args.get("demo", True))
+
+    if "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        close_obj = raw_close
+        use_demo = False
+    elif args.get("folder") or args.get("close_dir"):
+        close_obj, loaded_proof = _load_or_build_close_and_proof(args)
+        if proof_obj is None:
+            proof_obj = loaded_proof
+        use_demo = False
+
+    brief = build_cfo_brief(
+        close=close_obj,
+        proof=proof_obj,
+        demo=use_demo,
+        seed=seed,
+        shop=shop,
+        opening_cash_usd=opening_cash_usd,
+        income_tax_rate_pct=income_tax_rate_pct,
+        include_html=include_html,
+    )
+
+    out: dict[str, Any] = dict(brief)
+    if verify_flag:
+        out["verification"] = verify_cfo_brief(brief)
+
+    raw_html_out = args.get("html_out")
+    if raw_html_out:
+        safe_out = _resolve_safe_out_path(str(raw_html_out), default_filename="cfo_brief.html")
+        html_doc = str(brief.get("html_brief") or render_cfo_brief_html(brief))
+        written_path = atomic_write_text(safe_out, html_doc)
+        raw_bytes = html_doc.encode("utf-8")
+        out["html_out"] = written_path
+        out["html_bytes"] = len(raw_bytes)
+        out["html_sha256"] = hashlib.sha256(raw_bytes).hexdigest()
+
+    if fmt == "json":
+        return out
+    if fmt == "markdown":
+        rendered = render_cfo_brief_markdown(brief)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "terminal":
+        rendered = render_cfo_brief_terminal(brief)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    rendered_html = str(brief.get("html_brief") or render_cfo_brief_html(brief))
+    out["format"] = fmt
+    out["content"] = rendered_html
+    out["rendered"] = rendered_html
+    out["html_brief"] = rendered_html
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -1725,6 +1894,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "pricing_optimizer": tool_pricing_optimizer,
     "landed_cost": tool_landed_cost,
     "dead_stock": tool_dead_stock,
+    "ad_roas": tool_ad_roas,
+    "cfo_brief": tool_cfo_brief,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -2663,6 +2834,109 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "ad_roas": {
+        "description": "Analyze multi-channel ad-spend POAS (Profit on Ad Spend), exact Break-Even ROAS, Target ROAS, 4-tier stop-loss verdicts (SCALE/OPTIMIZE/CAP_BUDGET/PAUSE_IMMEDIATELY), and zero-sum Hamilton largest-remainder budget reallocation with exact integer-cent budget conservation and verbatim [file:line] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "campaigns": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of ad campaign dicts ([{campaign_id?, channel, name?, spend_usd, attributed_revenue_usd, orders?, clicks?, citation?}])",
+                },
+                "contribution_margin_pct": {
+                    "type": ["number", "null"],
+                    "description": "Explicit contribution margin % (0 < m <= 100); if omitted, derived from close or defaults to 55.0%",
+                },
+                "close": {
+                    "type": "object",
+                    "description": "Optional in-memory Daily Close dict to derive exact contribution margin % from KPIs",
+                },
+                "close_dir": {
+                    "type": "string",
+                    "description": "Optional close bundle directory containing close.json inside allowed roots",
+                },
+                "folder": {
+                    "type": "string",
+                    "description": "Optional local shop folder inside allowed inbox or /tmp to derive contribution margin %",
+                },
+                "target_profit_margin_pct": {
+                    "type": "number",
+                    "default": 15.0,
+                    "description": "Target net profit margin % after ad spend (0 <= t < contribution_margin_pct)",
+                },
+                "period_days": {
+                    "type": "integer",
+                    "default": 7,
+                    "description": "Measurement window in days (>= 1) for 30-day profit lift projection",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "cfo_brief": {
+        "description": "Orchestrate 10 deterministic Omni-One financial, treasury, pricing, landed-cost, fee-audit, cohort, and dead-stock engines into a unified Autonomous CFO Decision Brief sealed with an RFC-6962 SHA-256 Merkle root (cfo_brief_merkle_root), 5-pillar CFO Health Score (0-100), exact 30-day dollar impact conservation, independent cryptographic verification, and optional zero-CDN strict-CSP executive HTML board pack.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "close": {
+                    "type": "object",
+                    "description": "Optional in-memory Daily Close dict",
+                },
+                "proof": {
+                    "type": "object",
+                    "description": "Optional in-memory VCP v1 proof dict matching close",
+                },
+                "close_dir": {
+                    "type": "string",
+                    "description": "Optional close bundle directory containing close.json + proof.json inside allowed roots",
+                },
+                "folder": {
+                    "type": "string",
+                    "description": "Optional local shop folder inside allowed inbox or /tmp",
+                },
+                "opening_cash_usd": {
+                    "type": "number",
+                    "default": 850.0,
+                    "description": "Opening operating cash balance in USD for Tax Vault & Cash Runway engines",
+                },
+                "income_tax_rate_pct": {
+                    "type": "number",
+                    "default": 25.0,
+                    "description": "Estimated income tax reserve rate % (0..60)",
+                },
+                "include_html": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Attach zero-CDN strict-CSP executive board HTML in html_brief",
+                },
+                "verify": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Run independent verify_cfo_brief cryptographic Merkle & conservation verification and attach verification result",
+                },
+                "html_out": {
+                    "type": "string",
+                    "description": "Optional output HTML file path inside allowed roots to write cfo_brief.html",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal", "html"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -2687,10 +2961,12 @@ __all__ = [
     "list_mcp_tools",
     "tool_accounting_ledger",
     "tool_action_checklist",
+    "tool_ad_roas",
     "tool_audit_packet",
     "tool_auto",
     "tool_cash_runway",
     "tool_cashflow_close",
+    "tool_cfo_brief",
     "tool_close_history",
     "tool_cohort_ltv",
     "tool_dead_stock",

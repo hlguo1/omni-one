@@ -1,13 +1,15 @@
-# CLI Reference (Omni-One v2.8)
+# CLI Reference (Omni-One v3.0)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (modular 149-LOC facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Triple-Facade Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md) & [ADR-0009](./adr/0009-triple-facade-api-modularization.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (20 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0010`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (thin modular facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Quad-Facade Modular Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md), [ADR-0009](./adr/0009-triple-facade-api-modularization.md) & [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (22 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0011`).
 
-## Core Daily Adoption Commands (v2.8)
+## Core Daily Adoption Commands (v3.0)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
+| `omni-one cfo --demo --verify [--html-out ./cfo_brief.html] [--opening-cash 850] [--income-tax 25] [--markdown\|--json]` | **Unified Autonomous CFO Decision Brief Orchestrator** ([ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)): composes **10 core deterministic engines** (`daily_close` + VCP proof, `tax_cash_reserve`, `accounting_ledger`, `cash_runway`, `margin_sentinel`, `fee_auditor`, `pricing_optimizer`, `dead_stock`, `cohort_ltv`, `landed_cost`) into ONE globally ranked Priority Action Plan (`$6,526.90/30d` across 10 actions on demo, `impact_conservation_verified: True`), 5-pillar CFO Health Score (`0–100` + executive grade), **RFC-6962 `cfo_brief_merkle_root`** + 8-check `verify_cfo_brief()`, and zero-CDN strict-CSP printable `cfo_brief.html` |
+| `omni-one ad-roas --demo [--margin 55] [--target-profit 15] [--period-days 7] [--markdown\|--json]` | **Multi-Channel Ad-Spend POAS, Break-Even ROAS & Stop-Loss Engine**: contribution-margin Break-Even ROAS (`1.82x`) & Target ROAS (`2.50x`), Profit on Ad Spend (`POAS`, `1.193x` blended), 4-tier stop-loss verdicts (`SCALE`/`OPTIMIZE`/`CAP_BUDGET`/`PAUSE_IMMEDIATELY`) across 6 channels, and exact Hamilton zero-sum budget reallocation (`$970.00` shifted → `+$3,169.89/7d` / `+$13,585.24/30d` profit lift on demo, `budget_conservation_verified: True`) |
 | `omni-one close --demo --out ./close_today` | **Daily Close bundle** (`close.json`, `close.csv`, `sku_pnl.csv`, `reorder.csv`, `replies.txt`, `po.txt`, `proof.json`, `morning_brief.html`); supports `--budget`, `--remember`, `--locale en\|es\|zh\|fr\|de` |
 | `omni-one landed-cost --demo [--basis value\|weight\|units\|volume] [--freight USD] [--brokerage USD] [--insurance USD] [--target-margin 50] [--fee-rate 8.5] [--markdown\|--json]` | **Landed-Cost & Customs/Tariff Margin Shield** ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)): exact Hamilton Largest-Remainder integer-cent apportionment (`apportionment_verified: True`, `apportionment_residual_cents == 0`), 4 allocation bases (`value`/`weight`/`units`/`volume`), 8 HTS tariff categories, naive-vs-true landed margin illusion (`71.46% -> 57.33%` · `1,413 bps` illusion, `$1,375.00` factory → `$2,344.25` landed on demo), `+10%/+25%/+50%` tariff stress tests with margin-defending retail price targets & ready-to-import `CloseMemory` `cost_catalog_patch` |
 | `omni-one dead-stock --demo [--folder PATH] [--carrying-pct 2.0] [--fee-rate 8.5] [--shipping 4.5] [--horizon-months 6] [--markdown\|--json]` | **Dead-Stock, Carrying-Cost & Liquidation Markdown Planner**: exact integer-cent inventory audit (`capital_conservation_verified: True`), 5 stock classifications (`FAST_MOVER`/`HEALTHY`/`OVERSTOCK`/`SLOW_MOVER`/`DEAD_STOCK`), Days of Supply, GMROI, monthly carrying bleed (`$7,204.00` trapped · `$5,660.00` dead+slow · `$144.08/mo` bleed on demo), and 5-tier cash-positive markdown ladder guarded by exact `ROUND_CEILING` `min_cash_positive_clearance_price_usd` (`$9,725.97` cash freed + `$699.60` carrying avoided) |
@@ -34,6 +36,38 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md),
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## Unified Autonomous CFO Decision Brief Orchestrator (`omni-one cfo`)
+
+Compose **10 core deterministic engines** (`daily_close` + VCP proof, `tax_cash_reserve`, `accounting_ledger`, `cash_runway`, `margin_sentinel`, `fee_auditor`, `pricing_optimizer`, `dead_stock`, `cohort_ltv`, `landed_cost`) from a single canonical anchor close into ONE globally ranked Priority Action Plan (**`$6,526.90/30d`** across 10 actions on demo, `impact_conservation_verified: True`), a 5-pillar CFO Health Score (`0–100` + executive grade), an **RFC-6962 `cfo_brief_merkle_root`** with independent 8-check `verify_cfo_brief()`, and a zero-CDN strict-CSP printable `cfo_brief.html`:
+
+```bash
+# 1. Run 10-engine Autonomous CFO Decision Brief, verify RFC-6962 Merkle seal, and write strict-CSP HTML
+#    (Grade D 48/100 · $6,526.90/30d across 10 actions [4 P0 today] · 8/8 checks VERIFIED · cfo_brief.html)
+omni-one cfo --demo --verify --html-out ./cfo_brief.html
+
+# 2. Customize opening cash / tax rate or export Markdown / JSON
+omni-one cfo --demo --opening-cash 1500 --income-tax 25 --markdown
+omni-one cfo --demo --verify --json
+```
+
+See [ADR-0011: Quad-Facade Python SDK Architecture & Autonomous CFO Brief Orchestration](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md).
+
+## Multi-Channel Ad-Spend POAS, Break-Even ROAS & Stop-Loss Engine (`omni-one ad-roas`)
+
+Evaluate paid-acquisition profitability on true contribution margin (`55%` default) rather than vanity ROAS — computing Break-Even ROAS (**`1.82x`**), Target ROAS (**`2.50x`**), Profit on Ad Spend (`POAS`, `1.193x` blended), 4-tier stop-loss verdicts (`SCALE`, `OPTIMIZE`, `CAP_BUDGET`, `PAUSE_IMMEDIATELY`), and exact Hamilton zero-sum budget reallocation (**`$970.00`** shifted → **`+$3,169.89/7d`** / **`+$13,585.24/30d`** profit lift on demo, `budget_conservation_verified: True`, 0¢ drift):
+
+```bash
+# 1. Run built-in 6-channel paid-acquisition POAS & stop-loss demo
+#    (Spend $2,400 -> Rev $5,206 · 2.17x ROAS · 1.193x POAS · B/E 1.82x · shifts $970 -> +$3,169.89/7d / +$13,585.24/30d)
+omni-one ad-roas --demo
+
+# 2. Override contribution margin / target profit margin or emit Markdown / JSON
+omni-one ad-roas --demo --margin 60 --target-profit 15 --markdown
+omni-one ad-roas --demo --json
+```
+
+Every campaign verdict and budget shift preserves verbatim `[ads_export.csv:line]` citations with `budget_conservation_verified: True`.
 
 ## Landed-Cost & Customs/Tariff Margin Shield (`omni-one landed-cost`)
 
@@ -160,9 +194,9 @@ omni-one portfolio --demo --base JPY --json
 
 See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-portfolio-merkle-consolidation.md) for the exact minor-unit aggregation, intercompany elimination neutrality proof, and two-tier Merkle verification specification.
 
-## Shell Completions, Triple-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
+## Shell Completions, Quad-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-Omni-One v2.8 runs on the **Triple-Facade Modular Architecture** across MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` 149-LOC facade → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), and REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
+Omni-One v3.0 runs on the **Quad-Facade Modular Architecture** across all 4 surfaces — MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)), and Python SDK (`src/omni_one/client.py` 52-LOC facade → `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py`, 0 `# type: ignore`, `6.0 ms` cold import — [ADR-0011](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) — paired with platform-wide exact integer-minor-unit & Hamilton apportionment arithmetic ([ADR-0010](./adr/0010-exact-apportionment-and-zero-penny-drift.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -244,10 +278,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **38 tools** incl. `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **17 resource URIs** — 15 concrete incl. `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **40 tools** incl. `cfo_brief`, `ad_roas`, `landed_cost`, `dead_stock`, `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **19 resource URIs** — 17 concrete incl. `omni://shop/cfo-brief`, `omni://shop/ad-roas`, `omni://shop/landed-cost`, `omni://shop/dead-stock`, `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.8 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.8.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v3.0 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "3.0.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -264,7 +298,7 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
 | `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 20-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 22-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 1,560+ algebraic property proofs + zero `DeprecationWarning`s).
+`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + 1,580+ algebraic property proofs + zero `DeprecationWarning`s).

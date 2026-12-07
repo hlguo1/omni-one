@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`)."""
 from __future__ import annotations
 
 import json
@@ -1146,6 +1146,171 @@ def dead_stock_command(
         typer.echo(render_dead_stock_terminal(report), nl=False)
 
 
+def ad_roas_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Analyze built-in 6-campaign multi-channel ad-spend demo spanning all 4 POAS verdicts",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    margin_pct: float | None = typer.Option(
+        None,
+        "--margin-pct",
+        help="Explicit contribution margin % (0 < m <= 100; defaults to 55.0%)",
+    ),
+    target_profit_pct: float = typer.Option(
+        15.0,
+        "--target-profit-pct",
+        help="Target net profit margin % after ad spend (0 <= t < margin)",
+    ),
+    period_days: int = typer.Option(
+        7,
+        "--period-days",
+        help="Campaign measurement window in days (>= 1)",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """AD-ROAS: multi-channel POAS, break-even ROAS & zero-sum Hamilton stop-loss budget reallocator ($0)."""
+    from omni_one.packs.ad_roas import (
+        analyze_ad_roas,
+        make_demo_ad_campaigns,
+        render_ad_roas_markdown,
+        render_ad_roas_terminal,
+    )
+
+    try:
+        if not demo:
+            raise ValueError(
+                "Pass --demo to run the built-in multi-channel ad-spend demo "
+                "(or use REST API / MCP / Python SDK for custom campaign lists)."
+            )
+        campaigns = make_demo_ad_campaigns(seed=seed, shop=shop)
+        report = analyze_ad_roas(
+            campaigns,
+            contribution_margin_pct=margin_pct,
+            target_profit_margin_pct=target_profit_pct,
+            period_days=period_days,
+            shop=shop,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_ad_roas_markdown(report), nl=False)
+    else:
+        typer.echo(render_ad_roas_terminal(report), nl=False)
+
+
+def cfo_command(
+    folder: str | None = typer.Option(
+        None, "--folder", help="Seller data folder to orchestrate Autonomous CFO Brief for"
+    ),
+    demo: bool = typer.Option(
+        False,
+        "--demo",
+        help="Orchestrate 10-engine Autonomous CFO Decision Brief on deterministic demo shop",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    opening_cash: float = typer.Option(
+        850.0, "--opening-cash", help="Opening operating cash balance in USD"
+    ),
+    tax_rate: float = typer.Option(
+        25.0, "--tax-rate", help="Estimated income tax reserve rate % (0..60)"
+    ),
+    verify: bool = typer.Option(
+        False,
+        "--verify",
+        help="Run verify_cfo_brief cryptographic Merkle & conservation verification (exits 1 if tampered)",
+    ),
+    html_out: str | None = typer.Option(
+        None,
+        "--html-out",
+        help="Optional output file path to write zero-CDN strict-CSP cfo_brief.html",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown CFO Decision Brief"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """CFO: 10-engine Autonomous CFO Decision Brief with RFC-6962 Merkle seal & executive HTML pack ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.cfo_orchestrator import (
+        build_cfo_brief,
+        render_cfo_brief_html,
+        render_cfo_brief_markdown,
+        render_cfo_brief_terminal,
+        verify_cfo_brief,
+    )
+
+    try:
+        if folder and not demo:
+            close_obj, proof_obj = _load_close_and_proof(
+                folder=folder,
+                demo=False,
+                seed=seed,
+                shop=shop,
+            )
+            brief = build_cfo_brief(
+                close=close_obj,
+                proof=proof_obj,
+                demo=False,
+                seed=seed,
+                shop=shop,
+                opening_cash_usd=opening_cash,
+                income_tax_rate_pct=tax_rate,
+            )
+        else:
+            brief = build_cfo_brief(
+                demo=True,
+                seed=seed,
+                shop=shop,
+                opening_cash_usd=opening_cash,
+                income_tax_rate_pct=tax_rate,
+            )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    verification: dict[str, Any] | None = None
+    if verify:
+        verification = verify_cfo_brief(brief)
+
+    written_html_path: str | None = None
+    if html_out:
+        target = Path(html_out).expanduser()
+        if target.exists() and target.is_dir():
+            target = target / "cfo_brief.html"
+        html_doc = render_cfo_brief_html(brief)
+        written_html_path = atomic_write_text(target, html_doc)
+
+    if json_out:
+        out_payload: dict[str, Any] = dict(brief)
+        if verification is not None:
+            out_payload["verification"] = verification
+        if written_html_path is not None:
+            out_payload["html_out"] = written_html_path
+        typer.echo(json.dumps(out_payload, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_cfo_brief_markdown(brief), nl=False)
+        if verification is not None:
+            typer.echo(f"\n> **Verification**: `{verification['summary']}`\n", nl=False)
+        if written_html_path is not None:
+            typer.echo(f"\n> **HTML Brief**: `{written_html_path}`\n", nl=False)
+    else:
+        typer.echo(render_cfo_brief_terminal(brief), nl=False)
+        if verification is not None:
+            typer.echo(f"VERIFICATION: {verification['summary']}")
+        if written_html_path is not None:
+            typer.echo(f"HTML BRIEF: {written_html_path}")
+
+    if verification is not None and not verification.get("verified"):
+        raise typer.Exit(code=1)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1164,10 +1329,14 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="pricing")(pricing_command)
     app.command(name="landed-cost")(landed_cost_command)
     app.command(name="dead-stock")(dead_stock_command)
+    app.command(name="ad-roas")(ad_roas_command)
+    app.command(name="cfo")(cfo_command)
 
 
 __all__ = [
+    "ad_roas_command",
     "audit_packet",
+    "cfo_command",
     "cohorts_command",
     "dead_stock_command",
     "diff",

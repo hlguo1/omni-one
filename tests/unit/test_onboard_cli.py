@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=2.8.0" in p_insp.stdout
-    assert "38 tools" in p_insp.stdout
-    assert "15 concrete resources" in p_insp.stdout
+    assert "server=3.0.0" in p_insp.stdout
+    assert "40 tools" in p_insp.stdout
+    assert "17 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -584,6 +584,8 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "pricing" in p.stdout
         assert "landed-cost" in p.stdout
         assert "dead-stock" in p.stdout
+        assert "ad-roas" in p.stdout
+        assert "cfo" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -596,7 +598,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.8 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.0 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -604,17 +606,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "2.8.0" in lines[0]
-    assert "38 tools" in lines[0]
+    assert "3.0.0" in lines[0]
+    assert "40 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "2.8.0"
-    assert v["mcp_version"] == "2.8.0"
-    assert v["mcp_tools"] == 38
-    assert v["mcp_resources"] == 17
+    assert v["edition"] == "3.0.0"
+    assert v["mcp_version"] == "3.0.0"
+    assert v["mcp_tools"] == 40
+    assert v["mcp_resources"] == 19
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -631,7 +633,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "2.8.0"
+    assert d["edition"] == "3.0.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -984,3 +986,144 @@ def test_cli_dead_stock_demo_flags_folder_markdown_json_and_errors(tmp_path: Pat
     assert _run_cli(["dead-stock", "--demo", "--fee-rate", "60"], env).returncode == 1
     assert _run_cli(["dead-stock", "--demo", "--shipping", "-1"], env).returncode == 1
     assert _run_cli(["dead-stock", "--demo", "--horizon-months", "0"], env).returncode == 1
+
+
+def test_cli_ad_roas_demo_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one ad-roas supports default/--demo, --margin-pct, --target-profit-pct, --period-days, --markdown, --json & exit 1 on ValueError."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["ad-roas", "--demo", "--shop", "CLI AdRoas Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE AD-SPEND POAS & STOP-LOSS REALLOCATOR" in p_term.stdout
+    assert "CLI AdRoas Shop" in p_term.stdout
+    assert "VERIFIED (0c drift)" in p_term.stdout
+
+    # 2) Demo --json with custom flags
+    p_json = _run_cli(
+        [
+            "ad-roas",
+            "--demo",
+            "--margin-pct",
+            "60.0",
+            "--target-profit-pct",
+            "12.0",
+            "--period-days",
+            "14",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "ad-roas-1.0"
+    assert obj["budget_conservation_verified"] is True
+    assert obj["contribution_margin_pct"] == 60.0
+    assert obj["contribution_margin_source"] == "explicit"
+    assert obj["target_profit_margin_pct"] == 12.0
+    assert obj["period_days"] == 14
+    assert obj["campaign_count"] == 6
+    assert obj["projected_30d_profit_lift_usd"] > 0
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["ad-roas", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Ad-Spend POAS & Stop-Loss Reallocator" in p_md.stdout
+
+    # 4) Friendly exit 1 on ValueError / --no-demo
+    assert _run_cli(["ad-roas", "--no-demo"], env).returncode == 1
+    assert _run_cli(["ad-roas", "--demo", "--margin-pct", "0"], env).returncode == 1
+    assert _run_cli(["ad-roas", "--demo", "--margin-pct", "120"], env).returncode == 1
+    assert _run_cli(["ad-roas", "--demo", "--target-profit-pct", "60"], env).returncode == 1
+    assert _run_cli(["ad-roas", "--demo", "--period-days", "0"], env).returncode == 1
+
+
+def test_cli_cfo_demo_verify_html_out_folder_markdown_json_and_errors(tmp_path: Path):
+    """omni-one cfo supports --demo, --folder, --verify (exits 1 if tampered), --html-out, --markdown, --json & exit 1 on ValueError."""
+    from typer.testing import CliRunner
+
+    import omni_one.cli as cli_mod
+    import omni_one.packs.cfo_orchestrator as cfo_mod
+
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output with --verify and --html-out
+    html_file = tmp_path / "cfo_brief.html"
+    p_term = _run_cli(
+        [
+            "cfo",
+            "--demo",
+            "--shop",
+            "CLI CFO Shop",
+            "--verify",
+            "--html-out",
+            str(html_file),
+        ],
+        env,
+    )
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE AUTONOMOUS CFO DECISION BRIEF" in p_term.stdout
+    assert "CLI CFO Shop" in p_term.stdout
+    assert "VERIFICATION: VERIFIED" in p_term.stdout
+    assert html_file.is_file()
+    html_text = html_file.read_text(encoding="utf-8")
+    assert "<!DOCTYPE html>" in html_text
+    assert cfo_mod.CFO_HTML_CSP in html_text
+    assert "CLI CFO Shop" in html_text
+    assert "https://" not in html_text and "http://" not in html_text
+
+    # 2) Demo --json with custom --opening-cash, --tax-rate, --verify
+    p_json = _run_cli(
+        [
+            "cfo",
+            "--demo",
+            "--opening-cash",
+            "1200.0",
+            "--tax-rate",
+            "22.0",
+            "--verify",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "cfo-brief-1.0"
+    assert obj["engine_count"] == 10
+    assert obj["impact_conservation_verified"] is True
+    assert len(obj["cfo_brief_merkle_root"]) == 64
+    assert obj["verification"]["verified"] is True
+
+    # 3) Demo --markdown --verify
+    p_md = _run_cli(["cfo", "--demo", "--markdown", "--verify"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Autonomous CFO Decision Brief" in p_md.stdout
+    assert "VERIFIED" in p_md.stdout
+
+    # 4) Real --folder mode
+    shop_dir = make_seller_demo_folder(tmp_path / "cfo_cli_shop", seed=42)
+    p_dir = _run_cli(["cfo", "--folder", str(shop_dir), "--verify", "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    dir_obj = json.loads(p_dir.stdout)
+    assert dir_obj["engine_count"] == 10
+    assert dir_obj["impact_conservation_verified"] is True
+    assert dir_obj["verification"]["verified"] is True
+
+    # 5) Friendly exit 1 on ValueError (non-finite opening cash)
+    assert _run_cli(["cfo", "--demo", "--opening-cash", "nan"], env).returncode == 1
+
+    # 6) --verify exits 1 if tamper is detected
+    runner = CliRunner()
+    orig_verify = cfo_mod.verify_cfo_brief
+    try:
+        cfo_mod.verify_cfo_brief = lambda _brief: {  # type: ignore[assignment]
+            "verified": False,
+            "summary": "TAMPERED / FAILED (cfo_brief_merkle_root)",
+            "failed_checks": ["cfo_brief_merkle_root"],
+            "checks": [],
+        }
+        res_tampered = runner.invoke(cli_mod.app, ["cfo", "--demo", "--verify"])
+        assert res_tampered.exit_code == 1
+        assert "TAMPERED" in res_tampered.stdout
+    finally:
+        cfo_mod.verify_cfo_brief = orig_verify

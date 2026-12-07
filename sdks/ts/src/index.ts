@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "2.8.0";
+export const SDK_VERSION = "3.0.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v2.8 Sidecar Response Interfaces
+// v2.0–v3.0 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -2238,6 +2238,345 @@ export interface DeadStockResult {
   [extra: string]: unknown;
 }
 
+/** Single ad campaign performance input for Ad-Spend POAS & Stop-Loss analysis. */
+export interface AdRoasCampaignInput {
+  campaign_id?: string;
+  channel:
+    | "meta"
+    | "google"
+    | "tiktok_ads"
+    | "etsy_ads"
+    | "pinterest"
+    | "amazon_ppc"
+    | "email_klaviyo"
+    | string;
+  name?: string;
+  spend_usd: number;
+  attributed_revenue_usd?: number;
+  orders?: number;
+  clicks?: number;
+  shop?: string;
+  /** Verbatim [ads_export.csv:line] source citation — never stripped. */
+  citation?: string;
+  [extra: string]: unknown;
+}
+
+/** Per-campaign POAS, ROAS, CPA, AOV & stop-loss verdict row (citation verbatim). */
+export interface AdRoasCampaignResult {
+  campaign_id: string;
+  channel: string;
+  channel_label?: string;
+  name: string;
+  spend_cents?: number;
+  spend_usd: number;
+  revenue_cents?: number;
+  attributed_revenue_usd: number;
+  gross_contribution_cents?: number;
+  gross_contribution_usd: number;
+  net_profit_after_ads_cents?: number;
+  net_profit_after_ads_usd: number;
+  orders: number;
+  clicks: number;
+  roas: number;
+  poas: number;
+  cpa_usd: number;
+  aov_usd: number;
+  max_allowable_cpa_usd: number;
+  cpc_usd?: number;
+  cvr_pct?: number;
+  verdict: "SCALE" | "OPTIMIZE" | "CAP_BUDGET" | "PAUSE_IMMEDIATELY" | string;
+  recommended_action: string;
+  /** Verbatim [ads_export.csv:line] or [ads:<channel>:<id>] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Aggregate ad-spend bucket grouped by stop-loss verdict (`by_verdict`). */
+export interface AdRoasVerdictSummary {
+  count: number;
+  spend_cents?: number;
+  spend_usd: number;
+  spend_share_pct: number;
+  attributed_revenue_cents?: number;
+  attributed_revenue_usd: number;
+  gross_contribution_cents?: number;
+  gross_contribution_usd: number;
+  net_profit_after_ads_cents?: number;
+  net_profit_after_ads_usd: number;
+  orders: number;
+  [extra: string]: unknown;
+}
+
+/** Aggregate ad-spend bucket grouped by advertising channel (`by_channel`). */
+export interface AdRoasChannelSummary {
+  channel: string;
+  channel_label?: string;
+  campaign_count: number;
+  spend_cents?: number;
+  spend_usd: number;
+  attributed_revenue_cents?: number;
+  attributed_revenue_usd: number;
+  gross_contribution_cents?: number;
+  gross_contribution_usd: number;
+  net_profit_after_ads_cents?: number;
+  net_profit_after_ads_usd: number;
+  orders: number;
+  roas: number;
+  poas: number;
+  [extra: string]: unknown;
+}
+
+/** Stop-loss budget cut row inside `reallocation_plan.shifts_out` (citation verbatim). */
+export interface AdRoasShiftOut {
+  campaign_id: string;
+  channel: string;
+  name: string;
+  verdict: "PAUSE_IMMEDIATELY" | "CAP_BUDGET" | string;
+  poas: number;
+  current_spend_cents?: number;
+  current_spend_usd: number;
+  shift_cents?: number;
+  shift_usd: number;
+  cut_pct: number;
+  new_spend_cents?: number;
+  new_spend_usd: number;
+  prevented_net_loss_cents?: number;
+  prevented_net_loss_usd: number;
+  /** Verbatim [ads_export.csv:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Hamilton POAS-weighted budget recipient row inside `reallocation_plan.shifts_in` (citation verbatim). */
+export interface AdRoasShiftIn {
+  campaign_id: string;
+  channel: string;
+  name: string;
+  verdict: "SCALE" | "OPTIMIZE" | string;
+  poas: number;
+  poas_excess: number;
+  allocation_share_pct: number;
+  current_spend_cents?: number;
+  current_spend_usd: number;
+  shift_cents?: number;
+  shift_usd: number;
+  new_spend_cents?: number;
+  new_spend_usd: number;
+  projected_incremental_profit_cents?: number;
+  projected_incremental_profit_usd: number;
+  /** Verbatim [ads_export.csv:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Zero-sum Hamilton Largest-Remainder budget reallocation plan inside an Ad-ROAS report. */
+export interface AdRoasReallocationPlan {
+  mode: "zero_sum_reallocation" | "cash_preservation" | "hold_steady" | string;
+  recipient_tier: "SCALE" | "OPTIMIZE" | "NONE" | string;
+  freed_budget_cents?: number;
+  freed_budget_usd: number;
+  reallocated_budget_cents?: number;
+  reallocated_budget_usd: number;
+  cash_retained_cents?: number;
+  cash_retained_usd: number;
+  sum_shifts_out_cents?: number;
+  sum_shifts_out_usd: number;
+  sum_shifts_in_cents?: number;
+  sum_shifts_in_usd: number;
+  /** True iff sum(shifts_in) + cash_retained === sum(shifts_out) with exact 0c drift. */
+  budget_conservation_verified: boolean;
+  prevented_net_loss_cents?: number;
+  prevented_net_loss_usd: number;
+  incremental_recipient_profit_cents?: number;
+  incremental_recipient_profit_usd: number;
+  projected_period_profit_lift_cents?: number;
+  projected_period_profit_lift_usd: number;
+  projected_30d_profit_lift_cents?: number;
+  projected_30d_profit_lift_usd: number;
+  shifts_out: AdRoasShiftOut[];
+  shifts_in: AdRoasShiftIn[];
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-Channel Ad-Spend POAS, Break-Even ROAS & Stop-Loss Budget Reallocator result
+ * (POST /api/v1/seller/ad-roas).
+ * Translates campaign spend & attributed revenue plus contribution margin into exact
+ * `break_even_roas`, `target_roas`, `blended_poas`, per-campaign stop-loss verdicts,
+ * and a penny-exact Hamilton zero-sum `reallocation_plan` (`budget_conservation_verified`),
+ * preserving verbatim `[ads_export.csv:...]` citations.
+ */
+export interface AdRoasResult {
+  schema_version?: string;
+  shop: string;
+  period_days: number;
+  contribution_margin_pct: number;
+  contribution_margin_source?: "explicit" | "daily_close" | "default" | string;
+  target_profit_margin_pct: number;
+  /** Exact break-even ROAS threshold (`100 / contribution_margin_pct`). */
+  break_even_roas: number;
+  /** Exact target ROAS threshold (`100 / (contribution_margin_pct - target_profit_margin_pct)`). */
+  target_roas: number;
+  scale_poas_threshold: number;
+  campaign_count: number;
+  total_orders: number;
+  total_clicks?: number;
+  total_spend_cents?: number;
+  total_spend_usd: number;
+  total_attributed_revenue_cents?: number;
+  total_attributed_revenue_usd: number;
+  total_gross_contribution_cents?: number;
+  total_gross_contribution_usd: number;
+  total_net_profit_after_ads_cents?: number;
+  total_net_profit_after_ads_usd: number;
+  blended_mer: number;
+  blended_roas: number;
+  /** Portfolio Profit on Ad Spend (`total_gross_contribution / total_spend`). */
+  blended_poas: number;
+  blended_cpa_usd?: number;
+  blended_aov_usd?: number;
+  wasted_spend_cents?: number;
+  wasted_spend_usd: number;
+  wasted_spend_pct: number;
+  reallocated_budget_cents?: number;
+  reallocated_budget_usd: number;
+  projected_period_profit_lift_usd: number;
+  projected_30d_profit_lift_usd: number;
+  by_verdict: Record<string, AdRoasVerdictSummary>;
+  by_channel: Record<string, AdRoasChannelSummary>;
+  /** Per-campaign POAS/ROAS scorecards with verbatim `[ads_export.csv:...]` citations. */
+  campaigns: AdRoasCampaignResult[];
+  /** Penny-exact zero-sum Hamilton budget reallocation plan. */
+  reallocation_plan: AdRoasReallocationPlan;
+  /** True iff reallocation shifts_in + cash_retained === shifts_out with 0c drift. */
+  budget_conservation_verified: boolean;
+  summary?: string;
+  format?: string;
+  rendered?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Transparent 5 x 20-pt integer CFO Health Pillars inside a CFO Decision Brief. */
+export interface CfoBriefPillars {
+  cash_solvency: number;
+  margin_integrity: number;
+  fee_cleanliness: number;
+  ledger_and_proof: number;
+  inventory_velocity: number;
+  [extra: string]: unknown;
+}
+
+/** Consolidated executive KPI snapshot inside a CFO Decision Brief. */
+export interface CfoBriefExecutiveKpis {
+  gmv_usd: number;
+  true_profit_usd: number;
+  margin_pct: number;
+  safe_to_spend_usd: number;
+  tax_vault_usd: number;
+  cash_trough_usd: number;
+  cash_trough_day: number;
+  ledger_balanced: boolean;
+  opportunity_30d_usd: number;
+  opportunity_30d_cents?: number;
+  active_alerts_count: number;
+  [extra: string]: unknown;
+}
+
+/** Globally ranked cross-engine 30-day CFO priority action (citation verbatim). */
+export interface CfoPriorityAction {
+  rank: number;
+  engine: string;
+  category:
+    | "CASH_SURVIVAL"
+    | "LEAKAGE_RECOVERY"
+    | "MARGIN_DEFENSE"
+    | "CAPITAL_LIBERATION"
+    | "GROWTH_LIFT"
+    | string;
+  urgency: "P0_TODAY" | "P1_THIS_WEEK" | "P2_THIS_MONTH" | string;
+  title: string;
+  impact_30d_cents: number;
+  impact_30d_usd: number;
+  action: string;
+  /** Verbatim [file:line] / [runway:...] / [sentinel:...] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Per-engine RFC-6962 cryptographic commitment and O(log M) inclusion proof. */
+export interface CfoEngineCommitment {
+  engine: string;
+  schema_version: string;
+  status: string;
+  summary_sha256: string;
+  leaf_hash: string;
+  merkle_proof: MerklePathStep[];
+  [extra: string]: unknown;
+}
+
+/** VCP cryptographic anchor binding a CFO Decision Brief to the anchor Daily Close. */
+export interface CfoBriefVcpAnchor {
+  vcp_version: string;
+  algorithm?: string;
+  close_digest: string;
+  evidence_root: string;
+  inputs_root?: string;
+  chain_prev?: string;
+  chain_hash?: string;
+  claim_count?: number;
+  proof_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Autonomous CFO Decision Brief & Cryptographically Sealed Cross-Engine Orchestrator result
+ * (POST /api/v1/seller/cfo).
+ * Composes 10 deterministic Omni-One engines in one offline pass, computes the 5-pillar
+ * `cfo_health_score` (0-100), synthesizes globally ranked `priority_actions` with exact
+ * integer-cent conservation (`impact_conservation_verified`), seals all engine summaries
+ * under an RFC-6962 SHA-256 Merkle root (`cfo_brief_merkle_root`), and preserves verbatim
+ * evidence citations across every action.
+ */
+export interface CfoBriefResult {
+  schema_version?: string;
+  shop: string;
+  as_of_date: string;
+  mode?: "demo" | "custom_close" | string;
+  seed?: number | null;
+  /** Composite 5-pillar CFO Health Score (0..100). */
+  cfo_health_score: number;
+  /** Letter grade derived deterministically from `cfo_health_score` ("A" | "B" | "C" | "D"). */
+  executive_grade: "A" | "B" | "C" | "D" | string;
+  pillars: CfoBriefPillars;
+  executive_kpis: CfoBriefExecutiveKpis;
+  /** Globally ranked 30-day CFO priority actions with verbatim citations. */
+  priority_actions: CfoPriorityAction[];
+  total_30d_impact_cents: number;
+  total_30d_impact_usd: number;
+  /** True iff sum(priority_actions[*].impact_30d_cents) === total_30d_impact_cents (0c drift). */
+  impact_conservation_verified: boolean;
+  /** Compact canonical summaries for each orchestrated engine. */
+  engines: Record<string, Record<string, unknown>>;
+  engine_count: number;
+  /** Sorted per-engine RFC-6962 commitments & O(log M) Merkle inclusion proofs. */
+  engine_commitments: CfoEngineCommitment[];
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing all orchestrated engines. */
+  cfo_brief_merkle_root: string;
+  vcp_anchor: CfoBriefVcpAnchor;
+  summary?: string;
+  html_brief?: string;
+  format?: string;
+  rendered?: string;
+  deterministic?: boolean;
+  llm_arithmetic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -2688,6 +3027,42 @@ export interface DeadStockRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for analyzeAdRoas (POST /api/v1/seller/ad-roas).
+ */
+export interface AdRoasRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  campaigns?: AdRoasCampaignInput[];
+  contribution_margin_pct?: number | null;
+  target_profit_margin_pct?: number;
+  period_days?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for cfoBrief (POST /api/v1/seller/cfo).
+ */
+export interface CfoBriefRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  proof?: Record<string, unknown>;
+  opening_cash_usd?: number;
+  income_tax_rate_pct?: number;
+  include_html?: boolean;
+  format?: "json" | "markdown" | "terminal" | "html";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -2990,16 +3365,17 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.8):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.0):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v2.8 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.0 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
  *        simulateCashRunway, analyzeCohorts,
  *        reconcileTaxSeason, optimizePricing,
- *        computeLandedCosts, analyzeDeadStock.
+ *        computeLandedCosts, analyzeDeadStock,
+ *        analyzeAdRoas, cfoBrief.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -3541,6 +3917,33 @@ export class OmniOneClient {
     const { req, payload: body } = splitRequestOptions(payload);
     return this.post<DeadStockResult>(ENDPOINTS.sellerDeadStock, body, req);
   }
+
+  // -- v3.0 Flagship Sidecar Engines (Ad-Spend POAS & Autonomous CFO Brief) --
+
+  /**
+   * Analyze multi-channel ad-spend POAS, break-even ROAS, target ROAS, stop-loss
+   * verdicts (`SCALE` / `OPTIMIZE` / `CAP_BUDGET` / `PAUSE_IMMEDIATELY`), and
+   * zero-sum Hamilton budget reallocation (`budget_conservation_verified`) with
+   * verbatim `[ads_export.csv:...]` citations.
+   * POST /api/v1/seller/ad-roas.
+   */
+  async analyzeAdRoas(payload: AdRoasRequest = {}): Promise<AdRoasResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<AdRoasResult>(ENDPOINTS.sellerAdRoas, body, req);
+  }
+
+  /**
+   * Orchestrate 10 deterministic Omni-One engines into a cryptographically sealed
+   * Autonomous CFO Decision Brief (`cfo_brief_merkle_root`), transparent 5-pillar
+   * `cfo_health_score` (0-100), globally ranked `priority_actions` with exact
+   * integer-cent conservation (`impact_conservation_verified`), and verbatim
+   * evidence citations.
+   * POST /api/v1/seller/cfo.
+   */
+  async cfoBrief(payload: CfoBriefRequest = {}): Promise<CfoBriefResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<CfoBriefResult>(ENDPOINTS.sellerCfo, body, req);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3561,7 +3964,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v2.8 parity)
+ * ENDPOINT MAP (v3.0 parity)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -3587,6 +3990,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/pricing        { demo | close | folder }     -> PricingOptimizerResult
  *  POST /api/v1/seller/landed-cost    { demo | items | shipment }   -> LandedCostResult
  *  POST /api/v1/seller/dead-stock     { demo | close | folder }     -> DeadStockResult
+ *  POST /api/v1/seller/ad-roas        { demo | campaigns | close }  -> AdRoasResult
+ *  POST /api/v1/seller/cfo            { demo | close | folder }     -> CfoBriefResult
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -3621,6 +4026,8 @@ export const ENDPOINTS = {
   sellerPricing: "/api/v1/seller/pricing",
   sellerLandedCost: "/api/v1/seller/landed-cost",
   sellerDeadStock: "/api/v1/seller/dead-stock",
+  sellerAdRoas: "/api/v1/seller/ad-roas",
+  sellerCfo: "/api/v1/seller/cfo",
 } as const;
 
 /** Endpoint path union type. */

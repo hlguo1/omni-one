@@ -2,6 +2,28 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [3.0.0] - 2026-12-07
+
+### Added
+- **Unified Autonomous CFO Decision Brief Orchestrator** `src/omni_one/packs/cfo_orchestrator.py` + `docs/adr/0011-quad-facade-sdk-and-cfo-orchestration.md`:
+  - Pure deterministic, stdlib-only fan-out/fan-in orchestrator (`schema_version: "cfo-brief-1.0"`) composing **10 core deterministic engines** (`daily_close` + VCP proof, `tax_cash_reserve`, `accounting_ledger`, `cash_runway`, `margin_sentinel`, `fee_auditor`, `pricing_optimizer`, `dead_stock`, `cohort_ltv`, `landed_cost`) from a single canonical anchor close with zero LLM arithmetic.
+  - Synthesizes ONE globally ranked Priority Action Plan (**`$6,526.90/30d`** across 10 ranked actions — 4 `P0_TODAY`, 6 `P1_THIS_WEEK` — on demo, `impact_conservation_verified: True`), a 5-pillar CFO Health Score (`0–100` across Cash Solvency, Margin Integrity, Fee Cleanliness, Ledger & Proof, Inventory Velocity + executive grade — `48/100` Grade D on demo), a canonical **RFC-6962 `cfo_brief_merkle_root`** (`b5df28699473...` with per-engine `O(log M)` inclusion proofs and independent 8-check `verify_cfo_brief()`), and a zero-CDN strict-CSP printable `cfo_brief.html`.
+  - Wired end-to-end across CLI (`omni-one cfo --demo --verify --html-out ./cfo_brief.html`), REST API (`POST /api/v1/seller/cfo`), MCP (`cfo_brief` tool + `omni://shop/cfo-brief` resource), Python SDK (`OmniOneClient.cfo_brief()`), and TypeScript SDK (`client.cfoBrief()`).
+- **Multi-Channel Ad-Spend POAS, Break-Even ROAS & Stop-Loss Engine** `src/omni_one/packs/ad_roas.py`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "ad-roas-1.0"`) calculating contribution-margin Break-Even ROAS (**`1.82x`** at `55%` margin) & Target ROAS (**`2.50x`** at `15%` target profit), Profit on Ad Spend (`POAS`, `1.193x` blended across `$2,400.00` spend → `$5,206.00` revenue, `+$463.30` net profit, `$1,450.00` / `60.4%` wasted spend), and 4-tier stop-loss verdicts (`SCALE`, `OPTIMIZE`, `CAP_BUDGET`, `PAUSE_IMMEDIATELY`) across 6 paid channels (`email_klaviyo`, `google`, `etsy_ads`, `meta`, `pinterest`, `tiktok_ads`).
+  - Executes exact Hamilton Largest-Remainder zero-sum budget reallocation (**`$970.00`** shifted from 2 paused + 1 capped campaigns into 2 `SCALE` winners → **`+$3,169.89/7d`** / **`+$13,585.24/30d`** profit lift on demo, `budget_conservation_verified: True`, 0¢ drift) preserving verbatim `[ads_export.csv:line]` citations.
+  - Wired end-to-end across CLI (`omni-one ad-roas --demo`), REST API (`POST /api/v1/seller/ad-roas`), MCP (`ad_roas` tool + `omni://shop/ad-roas` resource), Python SDK (`OmniOneClient.analyze_ad_roas()`), and TypeScript SDK (`client.analyzeAdRoas()`).
+- **Quad-Facade Modular Architecture — Python SDK Decomposition (`ADR-0011`)** `src/omni_one/client.py` + `src/omni_one/sdk/` + `docs/adr/0011-quad-facade-sdk-and-cfo-orchestration.md`:
+  - Completed Omni-One's **Quad-Facade Modular Architecture** across all 4 user-facing surfaces — MCP (`mcp_server.py` → `mcp/`), CLI (`cli.py` → `cli_commands/`), REST API (`api/ops.py` 65 LOC → `api/routes/`), and Python SDK (`src/omni_one/client.py` reduced **1,952 → 52 LOC**, a 97.3% reduction delegating to `src/omni_one/sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py` with 49/49 methods bit-for-bit identical, **0 `# type: ignore`**, and **`6.0 ms`** cold import).
+  - Accepted **ADR-0011** (*Quad-Facade Python SDK Architecture & Autonomous CFO Brief Orchestration* — 11 total ADRs: `ADR-0001`–`ADR-0011`) and expanded algebraic property proofs to **1,580+**.
+- **Modular MCP v3.0** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"3.0.0"` and expanded to **40 tools** (adding `ad_roas` and `cfo_brief`), **19 resource URIs** (17 concrete resources — adding `omni://shop/ad-roas` and `omni://shop/cfo-brief` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v3.0 (`@omni-one/sdk-ts` v3.0.0)** `sdks/ts/`:
+  - Expanded zero-dependency Fetch client (Node 18+ & browsers) to **27 typed endpoints** and **155/155 offline checks passing**, adding `analyzeAdRoas()` (`POST /api/v1/seller/ad-roas`) and `cfoBrief()` (`POST /api/v1/seller/cfo`) with verbatim citation and Merkle root passthrough.
+- **22-Engine Reproducible Benchmarks & Flagship Showcase Edition 3.0**:
+  - Expanded `benchmarks/bench_suite.py` and `docs/BENCHMARKS.md` to **22 deterministic engines** (adding `ad_roas` and `cfo_orchestrator`).
+  - Upgraded `web/index.html`, `web/assets/docs-data.js`, and `web/assets/showcase.js` to **Edition 3.0** (zero `.jpg` images, preserving live `#runway-studio`), expanding to **20 interactive CLI Workbench tabs** (adding `19 · ad-roas` & `20 · cfo`), **17 Living Docs chapters** (adding `Doc 17 · 17 · Autonomous CFO Orchestrator, Ad-Spend POAS & Quad-Facade SDK` + `ADR-0011` in `Doc 10`), and **40-tool / 19-URI MCP v3.0** filterable catalog (`All (40)` · `Core (6)` · `Proof (5)` · `Sidecars (17)` · `Domain (12)`).
+
 ## [2.8.0] - 2026-12-07
 
 ### Added
