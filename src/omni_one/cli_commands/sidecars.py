@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`, `budget-variance`, `suppliers`, `payroll`, `shipping-audit`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`, `budget-variance`, `suppliers`, `payroll`, `shipping-audit`, `cap-table`, `intercompany`)."""
 from __future__ import annotations
 
 import csv
@@ -2211,6 +2211,247 @@ def shipping_audit_command(
         typer.echo(render_shipping_terminal(report), nl=False)
 
 
+def _load_json_object_file(path: str, *, kind: str) -> dict[str, Any]:
+    """Load a JSON object file for CLI input, raising clean ValueError on missing/invalid content."""
+    p = Path(path).expanduser()
+    if not p.exists() or not p.is_file():
+        raise ValueError(f"{kind} file not found: {p}")
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid {kind} JSON in {p}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"{kind} JSON file must contain a JSON object: {p}")
+    return raw
+
+
+def cap_table_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Simulate built-in Series A cap table (2 YC Post-Money SAFEs, Bridge Note & Option Pool Shuffle)",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a cap_table_payload object",
+    ),
+    shop_name: str = typer.Option(
+        "our shop",
+        "--shop-name",
+        "--shop",
+        help="Company / shop display name",
+    ),
+    round_name: str = typer.Option(
+        "Series A",
+        "--round-name",
+        help="Priced financing round name (default 'Series A')",
+    ),
+    pre_money: float | None = typer.Option(
+        None,
+        "--pre-money",
+        help="Override pre-money valuation in USD (> 0)",
+    ),
+    new_money: float | None = typer.Option(
+        None,
+        "--new-money",
+        help="Override new money invested in USD (>= 0)",
+    ),
+    pool_pct: float | None = typer.Option(
+        None,
+        "--pool-pct",
+        help="Override target post-closing unallocated option pool % (0 <= pct < 100)",
+    ),
+    liq_multiple: float | None = typer.Option(
+        None,
+        "--liq-multiple",
+        help="Override liquidation preference multiple (>= 0, e.g. 1.0, 2.0)",
+    ),
+    participating: bool | None = typer.Option(
+        None,
+        "--participating/--non-participating",
+        help="Override participating preferred (double-dip) liquidation preference",
+    ),
+    exits: str | None = typer.Option(
+        None,
+        "--exits",
+        help="Optional comma-separated exit valuations in USD (e.g. '8000000,20000000,50000000')",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """CAP-TABLE: startup cap table, SAFE/note dilution, option-pool shuffle & 0c exit waterfall ($0)."""
+    from decimal import Decimal
+
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.cap_table import (
+        format_cap_table_markdown,
+        simulate_cap_table,
+    )
+    from omni_one.sdk.ops_sidecars import _render_cap_table_terminal
+
+    _ = seed
+    try:
+        exits_list: list[float | Decimal] | None = None
+        if exits is not None:
+            raw_tokens = [tok.strip() for tok in exits.split(",") if tok.strip()]
+            if not raw_tokens:
+                raise ValueError("--exits must contain at least one numeric valuation")
+            exits_list = []
+            for tok in raw_tokens:
+                try:
+                    exits_list.append(float(tok))
+                except ValueError as exc:
+                    raise ValueError(f"Invalid --exits value {tok!r}: expected number") from exc
+
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="Cap table payload")
+            report = simulate_cap_table(
+                payload,
+                demo=False,
+                shop_name=shop_name,
+                round_name=round_name,
+                pre_money_valuation_usd=pre_money,
+                new_money_usd=new_money,
+                target_option_pool_pct=pool_pct,
+                exit_valuations_usd=exits_list,
+                liquidation_preference_multiple=liq_multiple,
+                participating_preferred=participating,
+            )
+        elif demo:
+            report = simulate_cap_table(
+                None,
+                demo=True,
+                shop_name=shop_name,
+                round_name=round_name,
+                pre_money_valuation_usd=pre_money,
+                new_money_usd=new_money,
+                target_option_pool_pct=pool_pct,
+                exit_valuations_usd=exits_list,
+                liquidation_preference_multiple=liq_multiple,
+                participating_preferred=participating,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to simulate a cap table, SAFE conversions & exit waterfall."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_cap_table_markdown(report))
+    else:
+        rendered = _render_cap_table_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
+def intercompany_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Consolidate built-in 3-entity holding group (US-OPCO USD, UK-SUBCO GBP, IP-HOLDCO USD)",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a consolidation_payload object",
+    ),
+    group_name: str = typer.Option(
+        "Omni-One Holdings Inc.",
+        "--group-name",
+        help="Holding group display name",
+    ),
+    currency: str = typer.Option(
+        "USD",
+        "--currency",
+        "--reporting-currency",
+        help="Reporting currency ISO-4217 code (default 'USD')",
+    ),
+    period: str = typer.Option(
+        "2026-Q4",
+        "--period",
+        help="Consolidation reporting period label (default '2026-Q4')",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """INTERCOMPANY: multi-entity ASC 830 FX translation, ASC 810 eliminations & 5-way 0c consolidation ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.intercompany_consolidation import (
+        consolidate_intercompany,
+        format_intercompany_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_intercompany_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="Intercompany consolidation payload")
+            report = consolidate_intercompany(
+                payload,
+                demo=False,
+                group_name=group_name,
+                reporting_currency=currency,
+                period=period,
+            )
+        elif demo:
+            report = consolidate_intercompany(
+                None,
+                demo=True,
+                group_name=group_name,
+                reporting_currency=currency,
+                period=period,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to run multi-entity ASC 830 intercompany consolidation."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_intercompany_markdown(report))
+    else:
+        rendered = _render_intercompany_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -2243,6 +2484,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="suppliers")(suppliers_command)
     app.command(name="payroll")(payroll_command)
     app.command(name="shipping-audit")(shipping_audit_command)
+    app.command(name="cap-table")(cap_table_command)
+    app.command(name="intercompany")(intercompany_command)
 
 
 __all__ = [
@@ -2250,6 +2493,7 @@ __all__ = [
     "ar_aging_command",
     "audit_packet",
     "budget_variance_command",
+    "cap_table_command",
     "cfo_command",
     "chargebacks_command",
     "cohorts_command",
@@ -2258,6 +2502,7 @@ __all__ = [
     "digest",
     "fee_audit_command",
     "fx_command",
+    "intercompany_command",
     "landed_cost_command",
     "ledger",
     "nexus_command",

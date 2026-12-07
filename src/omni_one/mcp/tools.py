@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.5 (50 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.7 (54 tools)."""
 from __future__ import annotations
 
 import base64
@@ -2633,6 +2633,196 @@ def tool_shipping_audit(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_cap_table(args: dict[str, Any]) -> dict[str, Any]:
+    """Simulate priced equity financing rounds, YC Post-Money SAFEs, convertible notes, option-pool shuffle & exit waterfalls."""
+    from omni_one.packs.cap_table import (
+        format_cap_table_markdown,
+        simulate_cap_table,
+    )
+    from omni_one.sdk.ops_sidecars import _render_cap_table_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported cap_table format {fmt!r}. Use json|markdown|terminal.")
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_shop = args.get("shop_name") if args.get("shop_name") is not None else args.get("shop")
+    if raw_shop is not None and not isinstance(raw_shop, str):
+        raise ValueError("shop_name must be a string")
+    shop_name = raw_shop if raw_shop is not None else "our shop"
+
+    raw_round = args.get("round_name")
+    if raw_round is not None and not isinstance(raw_round, str):
+        raise ValueError("round_name must be a string")
+    round_name = raw_round if raw_round is not None else "Series A"
+
+    raw_part = args.get("participating_preferred")
+    if raw_part is not None and not isinstance(raw_part, bool):
+        raise ValueError("participating_preferred must be a boolean")
+
+    raw_exits = args.get("exit_valuations_usd")
+    if raw_exits is not None and not isinstance(raw_exits, list):
+        raise ValueError("exit_valuations_usd must be a list of numbers")
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "cap_table_payload" in args and args["cap_table_payload"] is not None:
+        raw_payload = args["cap_table_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("cap_table_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif any(
+        k in args and args[k] is not None
+        for k in ("pre_round_holders", "existing_holders", "holders")
+    ):
+        payload_obj = {}
+        for k in (
+            "shop_name",
+            "round_name",
+            "pre_round_holders",
+            "existing_holders",
+            "holders",
+            "safes",
+            "convertible_notes",
+            "round_terms",
+            "new_investors",
+            "exit_valuations_usd",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide cap_table_payload or set demo=True.")
+
+    report = simulate_cap_table(
+        payload_obj,
+        demo=use_demo,
+        shop_name=shop_name,
+        round_name=round_name,
+        pre_money_valuation_usd=args.get("pre_money_valuation_usd"),
+        new_money_usd=args.get("new_money_usd"),
+        target_option_pool_pct=args.get("target_option_pool_pct"),
+        exit_valuations_usd=raw_exits,
+        liquidation_preference_multiple=args.get("liquidation_preference_multiple"),
+        participating_preferred=raw_part,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_cap_table_markdown(report))
+        if fmt == "markdown"
+        else _render_cap_table_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_intercompany(args: dict[str, Any]) -> dict[str, Any]:
+    """Consolidate multi-entity group financials under ASC 830 FX translation & ASC 810 intercompany eliminations."""
+    from omni_one.packs.intercompany_consolidation import (
+        consolidate_intercompany,
+        format_intercompany_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_intercompany_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported intercompany format {fmt!r}. Use json|markdown|terminal.")
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_group = args.get("group_name")
+    if raw_group is not None and not isinstance(raw_group, str):
+        raise ValueError("group_name must be a string")
+    group_name = raw_group if raw_group is not None else "Omni-One Holdings Inc."
+
+    raw_ccy = (
+        args.get("reporting_currency")
+        if args.get("reporting_currency") is not None
+        else args.get("currency")
+    )
+    if raw_ccy is not None and not isinstance(raw_ccy, str):
+        raise ValueError("reporting_currency must be a string")
+    reporting_currency = raw_ccy if raw_ccy is not None else "USD"
+
+    raw_period = args.get("period")
+    if raw_period is not None and not isinstance(raw_period, str):
+        raise ValueError("period must be a string")
+    period = raw_period if raw_period is not None else "2026-Q4"
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "consolidation_payload" in args and args["consolidation_payload"] is not None:
+        raw_payload = args["consolidation_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("consolidation_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif "entities" in args and args["entities"] is not None:
+        payload_obj = {}
+        for k in (
+            "group_name",
+            "reporting_currency",
+            "period",
+            "entities",
+            "intercompany_pairs",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide consolidation_payload or set demo=True.")
+
+    report = consolidate_intercompany(
+        payload_obj,
+        demo=use_demo,
+        group_name=group_name,
+        reporting_currency=reporting_currency,
+        period=period,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_intercompany_markdown(report))
+        if fmt == "markdown"
+        else _render_intercompany_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -2820,6 +3010,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "suppliers": tool_suppliers,
     "payroll": tool_payroll,
     "shipping_audit": tool_shipping_audit,
+    "cap_table": tool_cap_table,
+    "intercompany": tool_intercompany,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -4278,6 +4470,74 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "cap_table": {
+        "description": "Simulate a priced equity financing round with coupled YC Post-Money SAFEs, convertible notes (exact simple accrued interest), pre-closing option-pool shuffle, and iterative rational Nash convert-vs-preference liquidation waterfalls (captable-1.0), asserting exact integer share conservation (share_conservation_verified), Hamilton 10000 bps ownership conservation (ownership_conservation_verified), 0c exit proceeds conservation across all exit scenarios (exit_conservation_verified), and an RFC-6962 SHA-256 cap_table_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "cap_table_payload": {
+                    "type": "object",
+                    "description": "Optional structured cap table payload dict ({shop_name?, round_name?, pre_round_holders: [...], safes?: [...], convertible_notes?: [...], round_terms: {...}, new_investors?: [...], exit_valuations_usd?: [...]})",
+                },
+                "shop_name": {"type": "string", "default": "our shop"},
+                "round_name": {"type": "string", "default": "Series A"},
+                "pre_money_valuation_usd": {
+                    "type": "number",
+                    "description": "Optional override for pre-money valuation in USD (> 0)",
+                },
+                "new_money_usd": {
+                    "type": "number",
+                    "description": "Optional override for new priced-round investment in USD (>= 0)",
+                },
+                "target_option_pool_pct": {
+                    "type": "number",
+                    "description": "Optional override for target post-closing unallocated option pool percentage (0 <= pct < 100)",
+                },
+                "exit_valuations_usd": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": "Optional list of exit valuations in USD (>= 0) for liquidation waterfall simulation",
+                },
+                "liquidation_preference_multiple": {
+                    "type": "number",
+                    "description": "Optional override for liquidation preference multiple (>= 0, e.g. 1.0 or 2.0)",
+                },
+                "participating_preferred": {
+                    "type": "boolean",
+                    "description": "Optional override enabling participating preferred (double-dip) liquidation preference",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "intercompany": {
+        "description": "Consolidate multi-entity holding-group financials under ASC 830 Current Rate Method FX translation (avg IS, closing BS A/L, historical equity + exact CTA plug without masking locally unbalanced entities) and balanced ASC 810 double-entry intercompany eliminations (sales, royalties, unrealized inventory profit on both IS & BS, AR/AP, loans, and transparent 1190 suspense mismatch isolation), asserting 5-way 0c conservation (all_entities_balanced, eliminations_balanced, consolidated_balanced, consolidation_conservation_verified, cta_conservation_verified) and an RFC-6962 SHA-256 consolidation_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "consolidation_payload": {
+                    "type": "object",
+                    "description": "Optional structured multi-entity consolidation payload dict ({group_name?, reporting_currency?, period?, entities: [...], intercompany_pairs?: [...]})",
+                },
+                "group_name": {"type": "string", "default": "Omni-One Holdings Inc."},
+                "reporting_currency": {"type": "string", "default": "USD"},
+                "period": {"type": "string", "default": "2026-Q4"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -4307,6 +4567,7 @@ __all__ = [
     "tool_audit_packet",
     "tool_auto",
     "tool_budget_variance",
+    "tool_cap_table",
     "tool_cash_runway",
     "tool_cashflow_close",
     "tool_cfo_brief",
@@ -4318,6 +4579,7 @@ __all__ = [
     "tool_fee_audit",
     "tool_forecast_close",
     "tool_fx_normalize",
+    "tool_intercompany",
     "tool_landed_cost",
     "tool_margin_sentinel",
     "tool_micro_close",

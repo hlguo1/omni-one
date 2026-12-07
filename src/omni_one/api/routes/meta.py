@@ -225,6 +225,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "accountant_pwa_v3_6_verifiable_close_protocol_proof_studio",
                 "mcp_52_tools_and_typescript_sdk_v3_6_parity",
             ],
+            "v3_7_capabilities": [
+                "startup_cap_table_post_money_safe_option_pool_shuffle_and_exit_waterfall",
+                "multi_entity_asc830_fx_intercompany_consolidation_and_eliminations",
+                "accountant_pwa_v3_7_live_cap_table_safe_and_exit_waterfall_studio",
+                "mcp_54_tools_and_typescript_sdk_v3_7_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

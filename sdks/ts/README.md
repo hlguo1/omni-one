@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.6)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.7)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.6.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.7.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.6 sidecars (39 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.7 sidecars (41 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.6 Sidecar Examples
+## v2.0–v3.7 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -549,7 +549,52 @@ console.log(
 );
 ```
 
-## API Surface (39 Endpoints)
+### Cap Table, SAFE / Option-Pool Dilution & Exit Waterfall + Multi-Entity ASC 830 Intercompany Consolidation (`simulateCapTable`, `consolidateIntercompany`)
+
+```ts
+// Simulate priced rounds, YC Post-Money SAFE / convertible-note conversions, pre-closing
+// option-pool shuffles, Hamilton 10000-bps ownership conservation & 0c rational exit waterfalls
+const capTable = await client.simulateCapTable({
+  demo: true,
+  shop_name: "our shop",
+  round_name: "Series A",
+  pre_money_valuation_usd: 12_000_000,
+  new_money_usd: 3_000_000,
+  target_option_pool_pct: 10.0,
+  exit_valuations_usd: [8_000_000, 20_000_000, 50_000_000, 100_000_000],
+  liquidation_preference_multiple: 1.0,
+  participating_preferred: false,
+});
+console.log(
+  capTable.share_conservation_verified, // true (17,014,513 exact integer FD shares @ $0.8816/sh)
+  capTable.ownership_conservation_verified, // true (Hamilton Largest-Remainder === 10000 bps; Founders 85.00% -> 49.96%)
+  capTable.exit_conservation_verified, // true (0c residual across $8M / $20M / $50M / $100M exits)
+  capTable.cap_table_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment
+  capTable.post_round_holders, // post-round ownership table (+901,451 option-pool top-up -> 10.00%)
+  capTable.exit_waterfall, // Nash convert-vs-preference payout matrix (unallocated pool cancels to $0)
+);
+
+// Consolidate multi-entity financials under ASC 830 (avg IS / closing BS / historical equity +
+// exact CTA plug), eliminate IC Revenue/COGS/AR/AP/Loans + unrealized inventory profit, isolate mismatches
+const interco = await client.consolidateIntercompany({
+  demo: true,
+  group_name: "Omni-One Holdings Inc.",
+  reporting_currency: "USD",
+  period: "2026-Q4",
+});
+console.log(
+  interco.all_entities_balanced, // true (US-OPCO, UK-SUBCO GBP, IP-HOLDCO all balanced to 0c)
+  interco.eliminations_balanced, // true (6 elimination entries: $129,550.00 DR === CR)
+  interco.consolidated_balanced, // true (Assets $762,800.00 === L $166,000.00 + E $596,800.00, 0c drift)
+  interco.consolidation_conservation_verified, // true (line-by-line 0c conservation across IS & BS)
+  interco.cta_conservation_verified, // true (UK-SUBCO CTA +$7,400.00 === consolidated CTA)
+  interco.unrealized_inventory_profit_usd, // 4200.0 (deferred on BOTH IS COGS/NI and BS Inventory/RE)
+  interco.mismatches, // 1 reciprocal IC-03 AR/AP variance ($350.00 -> 1190 Reconciling Suspense)
+  interco.consolidation_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment
+);
+```
+
+## API Surface (41 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -565,7 +610,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.6 Sidecars (33 Endpoints)
+### v2.0–v3.7 Sidecars (35 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -603,8 +648,10 @@ console.log(
 | `auditSuppliers(req)` | `POST /api/v1/seller/suppliers` | `SupplierScorecardReport` |
 | `auditPayrollBurden(req)` | `POST /api/v1/seller/payroll` | `PayrollBurdenReport` |
 | `auditShippingInvoices(req)` | `POST /api/v1/seller/shipping-audit` | `ShippingAuditReport` |
+| `simulateCapTable(req)` | `POST /api/v1/seller/cap-table` | `CapTableResponse` |
+| `consolidateIntercompany(req)` | `POST /api/v1/seller/intercompany` | `IntercompanyResponse` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -612,10 +659,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  PayrollBurdenRequest,
-  PayrollBurdenReport,
-  ShippingAuditRequest,
-  ShippingAuditReport,
+  CapTableRequest,
+  CapTableResponse,
+  IntercompanyRequest,
+  IntercompanyResponse,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -638,10 +685,11 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, all 39 v3.6 endpoints,
-# sidecar mock-HTTP roundtrips, exact employer payroll burden / $168,600 SS & $7,000 FUTA wage-cap /
-# balanced accrual journal conservation, exact ROUND_CEILING DIM-weight & non-overlapping GSR shipping
-# recovery conservation, ready-to-file claim ticket citations, and retry logic
+# 300+ offline checks (no network): asserts method shapes, all 41 v3.7 endpoints,
+# sidecar mock-HTTP roundtrips, exact cap table integer share / Hamilton 10000-bps ownership /
+# iterative rational 0c exit waterfall conservation, ASC 830 avg/closing/historical FX translation
+# + exact CTA plug / unrealized inventory profit / reciprocal mismatch isolation / line-by-line 0c
+# consolidation conservation, RFC-6962 Merkle roots, verbatim citations, and retry/error logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

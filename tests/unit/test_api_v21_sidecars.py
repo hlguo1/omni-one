@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 52 MCP tools + 31 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 54 MCP tools + 33 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.6.0"
-    assert data["mcp"]["tools"] == 52
-    assert data["mcp"]["resources"] == 31
+    assert data["mcp"]["version"] == "3.7.0"
+    assert data["mcp"]["tools"] == 54
+    assert data["mcp"]["resources"] == 33
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -84,6 +84,10 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "employer_payroll_burden_tiered_commissions_ler_and_accrual_journal" in data["v3_6_capabilities"]
     assert "parcel_shipping_carrier_dim_weight_and_gsr_refund_auditor" in data["v3_6_capabilities"]
     assert "mcp_52_tools_and_typescript_sdk_v3_6_parity" in data["v3_6_capabilities"]
+    assert "v3_7_capabilities" in data
+    assert "startup_cap_table_post_money_safe_option_pool_shuffle_and_exit_waterfall" in data["v3_7_capabilities"]
+    assert "multi_entity_asc830_fx_intercompany_consolidation_and_eliminations" in data["v3_7_capabilities"]
+    assert "mcp_54_tools_and_typescript_sdk_v3_7_parity" in data["v3_7_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -3925,5 +3929,330 @@ def test_sdk_v36_payroll_and_shipping_audit_local_and_http_parity(
         sh_htt = http_sdk.audit_shipping_invoices(demo=True, seed=42, format=fmt)
         assert sh_loc == sh_htt
         assert marker in sh_loc["rendered"]
+
+
+def test_api_seller_cap_table_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/cap-table supports demo, round overrides, custom payloads, formats, 400/422 errors & counter invariant."""
+    from omni_one.packs.cap_table import demo_cap_table_payload
+
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/cap-table",
+        json={"demo": True, "seed": 42, "shop_name": "API Startup Inc.", "round_name": "Series A"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    ct = r_demo.json()
+    assert ct["schema_version"] == "captable-1.0"
+    assert ct["shop_name"] == "API Startup Inc."
+    assert ct["round_name"] == "Series A"
+    assert ct["status"] == "CONTROL_ALERT"
+    assert ct["share_conservation_verified"] is True
+    assert ct["ownership_conservation_verified"] is True
+    assert ct["exit_conservation_verified"] is True
+    assert len(ct["cap_table_merkle_root"]) == 64
+    rt = ct["round_terms"]
+    assert rt["pre_money_valuation_usd"] == 12_000_000.0
+    assert rt["new_money_usd"] == 3_000_000.0
+    assert rt["post_money_valuation_usd"] == 15_000_000.0
+    assert rt["total_fully_diluted_shares"] == 17_014_513
+    assert rt["option_pool_top_up_shares"] == 901_451
+    assert rt["founder_pre_pct"] == 85.0
+    assert rt["founder_post_pct"] == 49.96
+    assert sum(h["ownership_bps"] for h in ct["post_round_holders"]) == 10_000
+    assert len(ct["exit_waterfall"]) == 4
+
+    # 2) Round parameter overrides (participating preferred + 2x multiple + custom exits + pool)
+    r_ov = api_client.post(
+        "/api/v1/seller/cap-table",
+        json={
+            "demo": True,
+            "pre_money_valuation_usd": 20_000_000.0,
+            "new_money_usd": 5_000_000.0,
+            "target_option_pool_pct": 12.0,
+            "liquidation_preference_multiple": 2.0,
+            "participating_preferred": True,
+            "exit_valuations_usd": [10_000_000.0, 50_000_000.0],
+        },
+    )
+    assert r_ov.status_code == 200, r_ov.text
+    ov = r_ov.json()
+    assert ov["share_conservation_verified"] is True
+    assert ov["ownership_conservation_verified"] is True
+    assert ov["exit_conservation_verified"] is True
+    assert ov["round_terms"]["post_money_valuation_usd"] == 25_000_000.0
+    assert ov["round_terms"]["participating_preferred"] is True
+    assert ov["round_terms"]["liquidation_preference_multiple"] == 2.0
+    assert len(ov["exit_waterfall"]) == 2
+
+    # 3) Custom cap_table_payload preserves embedded shop_name & round_name
+    custom_payload = demo_cap_table_payload()
+    custom_payload["shop_name"] = "Embedded CapTable Co"
+    custom_payload["round_name"] = "Series Seed"
+    custom_payload["safes"] = []
+    custom_payload["convertible_notes"] = []
+    custom_payload["round_terms"]["pre_money_valuation_usd"] = 8_000_000.0
+    custom_payload["round_terms"]["new_money_usd"] = 2_000_000.0
+    custom_payload["new_investors"] = [
+        {"holder_id": "INV-SEED", "name": "Seed Fund", "investment_usd": 2_000_000.0}
+    ]
+    r_custom = api_client.post(
+        "/api/v1/seller/cap-table",
+        json={"cap_table_payload": custom_payload},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop_name"] == "Embedded CapTable Co"
+    assert rc["round_name"] == "Series Seed"
+    assert rc["instrument_conversions"] == []
+    assert rc["round_terms"]["post_money_valuation_usd"] == 10_000_000.0
+    assert rc["share_conservation_verified"] is True
+    assert rc["ownership_conservation_verified"] is True
+    assert rc["exit_conservation_verified"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Cap Table, SAFE/Note Dilution & Exit Waterfall"),
+        ("terminal", "OMNI-ONE CAP TABLE, SAFE/NOTE DILUTION & EXIT WATERFALL"),
+    ):
+        r_fmt = api_client.post(
+            "/api/v1/seller/cap-table",
+            json={"demo": True, "format": fmt},
+        )
+        assert r_fmt.status_code == 200, r_fmt.text
+        fobj = r_fmt.json()
+        assert fobj["format"] == fmt
+        assert marker in fobj["rendered"]
+
+    # 5) Invalid inputs -> HTTP 400 / 422 and COUNTERS untouched
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"seed": True},
+        {"seed": "bad"},
+        {"demo": True, "format": "xml"},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "round_name": True},
+        {"cap_table_payload": "not-a-dict"},
+        {"demo": True, "pre_money_valuation_usd": -100.0},
+        {"demo": True, "new_money_usd": -50.0},
+        {"demo": True, "target_option_pool_pct": 100.0},
+        {"demo": True, "participating_preferred": "yes"},
+        {"demo": True, "exit_valuations_usd": "not-a-list"},
+        {"demo": True, "exit_valuations_usd": [-1.0]},
+    ):
+        r_bad = api_client.post("/api/v1/seller/cap-table", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/cap-table", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_intercompany_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/intercompany supports demo, overrides, custom payloads, formats, 400/422 errors & counter invariant."""
+    from omni_one.packs.intercompany_consolidation import demo_intercompany_payload
+
+    # 1) Demo JSON
+    r_demo = api_client.post(
+        "/api/v1/seller/intercompany",
+        json={"demo": True, "seed": 42, "group_name": "API Holdings Group", "period": "2026-Q4"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    ic = r_demo.json()
+    assert ic["schema_version"] == "interco-1.0"
+    assert ic["group_name"] == "API Holdings Group"
+    assert ic["reporting_currency"] == "USD"
+    assert ic["period"] == "2026-Q4"
+    assert ic["status"] == "RECONCILIATION_ACTION_NEEDED"
+    assert ic["entity_count"] == 3
+    assert ic["all_entities_balanced"] is True
+    assert ic["eliminations_balanced"] is True
+    assert ic["consolidated_balanced"] is True
+    assert ic["consolidation_conservation_verified"] is True
+    assert ic["cta_conservation_verified"] is True
+    assert ic["total_eliminations_usd"] == 129_550.0
+    assert ic["unrealized_inventory_profit_usd"] == 4_200.0
+    assert ic["total_cta_usd"] == 7_400.0
+    assert ic["total_mismatch_usd"] == 350.0
+    assert ic["consolidated_income_statement"]["total_revenue_usd"] == 503_800.0
+    assert ic["consolidated_income_statement"]["net_income_usd"] == 129_360.0
+    assert ic["consolidated_balance_sheet"]["total_assets_usd"] == 762_800.0
+    assert ic["consolidated_balance_sheet"]["imbalance_cents"] == 0
+    assert len(ic["consolidation_merkle_root"]) == 64
+
+    # 2) Custom clean consolidation_payload (no mismatches -> CONSOLIDATED_CLEAN, preserves embedded group_name)
+    clean_payload = demo_intercompany_payload()
+    clean_payload["group_name"] = "Clean Embedded Holdings"
+    clean_payload["period"] = "2027-Q1"
+    # Fix IC-03 mismatch so buyer matches seller ($12,350 / 1.30 = 9500 GBP)
+    clean_payload["intercompany_pairs"][2]["buyer_amount_local"] = 9500.0
+    r_clean = api_client.post(
+        "/api/v1/seller/intercompany",
+        json={"consolidation_payload": clean_payload},
+    )
+    assert r_clean.status_code == 200, r_clean.text
+    cl = r_clean.json()
+    assert cl["group_name"] == "Clean Embedded Holdings"
+    assert cl["period"] == "2027-Q1"
+    assert cl["status"] == "CONSOLIDATED_CLEAN"
+    assert cl["mismatches"] == []
+    assert cl["all_entities_balanced"] is True
+    assert cl["eliminations_balanced"] is True
+    assert cl["consolidated_balanced"] is True
+    assert cl["consolidation_conservation_verified"] is True
+    assert cl["cta_conservation_verified"] is True
+
+    # 3) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Entity Intercompany Consolidation"),
+        ("terminal", "OMNI-ONE MULTI-ENTITY INTERCOMPANY & ASC 830 FX CONSOLIDATION"),
+    ):
+        r_fmt = api_client.post(
+            "/api/v1/seller/intercompany",
+            json={"demo": True, "format": fmt},
+        )
+        assert r_fmt.status_code == 200, r_fmt.text
+        fobj = r_fmt.json()
+        assert fobj["format"] == fmt
+        assert marker in fobj["rendered"]
+
+    # 4) Invalid inputs -> HTTP 400 / 422 and COUNTERS untouched
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"seed": True},
+        {"seed": "bad"},
+        {"demo": True, "format": "xml"},
+        {"demo": True, "group_name": 123},
+        {"demo": True, "reporting_currency": True},
+        {"demo": True, "period": 2026},
+        {"consolidation_payload": "not-a-dict"},
+        {"consolidation_payload": {"entities": []}},
+        {
+            "consolidation_payload": {
+                "entities": [
+                    {
+                        "entity_id": "BAD-FX",
+                        "avg_fx_rate": -1.0,
+                        "income_statement": {},
+                        "balance_sheet": {},
+                    }
+                ]
+            }
+        },
+    ):
+        r_bad = api_client.post("/api/v1/seller/intercompany", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/intercompany", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v37_cap_table_and_intercompany_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient simulate_cap_table and consolidate_intercompany achieve bit-for-bit local + HTTP parity."""
+    from omni_one.packs.cap_table import demo_cap_table_payload
+    from omni_one.packs.intercompany_consolidation import demo_intercompany_payload
+
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient(base_url="http://testserver")
+
+    def _http_post(path: str, payload: dict):
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    def _without_ts(obj: dict) -> dict:
+        out = dict(obj)
+        assert isinstance(out.pop("generated_at", None), str)
+        return out
+
+    # 1) Cap Table parity (demo + overrides + custom payload + markdown + terminal)
+    ct_local = local_sdk.simulate_cap_table(
+        demo=True,
+        seed=42,
+        shop_name="SDK CapTable Co",
+        round_name="Series A",
+        pre_money_valuation_usd=16_000_000.0,
+        new_money_usd=4_000_000.0,
+        target_option_pool_pct=12.0,
+        participating_preferred=True,
+    )
+    ct_http = http_sdk.simulate_cap_table(
+        demo=True,
+        seed=42,
+        shop_name="SDK CapTable Co",
+        round_name="Series A",
+        pre_money_valuation_usd=16_000_000.0,
+        new_money_usd=4_000_000.0,
+        target_option_pool_pct=12.0,
+        participating_preferred=True,
+    )
+    assert _without_ts(ct_local) == _without_ts(ct_http)
+    assert ct_local["cap_table_merkle_root"] == ct_http["cap_table_merkle_root"]
+    assert ct_local["share_conservation_verified"] is True
+    assert ct_local["ownership_conservation_verified"] is True
+    assert ct_local["exit_conservation_verified"] is True
+
+    custom_ct = demo_cap_table_payload()
+    custom_ct["shop_name"] = "Custom SDK Equity"
+    assert _without_ts(
+        local_sdk.simulate_cap_table(cap_table_payload=custom_ct, demo=False)
+    ) == _without_ts(
+        http_sdk.simulate_cap_table(cap_table_payload=custom_ct, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Cap Table, SAFE/Note Dilution & Exit Waterfall"),
+        ("terminal", "OMNI-ONE CAP TABLE, SAFE/NOTE DILUTION & EXIT WATERFALL"),
+    ):
+        c_loc = local_sdk.simulate_cap_table(demo=True, seed=42, format=fmt)
+        c_htt = http_sdk.simulate_cap_table(demo=True, seed=42, format=fmt)
+        assert _without_ts(c_loc) == _without_ts(c_htt)
+        assert marker in c_loc["rendered"]
+
+    # 2) Intercompany consolidation parity (demo + overrides + custom payload + markdown + terminal)
+    ic_local = local_sdk.consolidate_intercompany(
+        demo=True,
+        seed=42,
+        group_name="SDK Global Group",
+        reporting_currency="USD",
+        period="2026-Q4",
+    )
+    ic_http = http_sdk.consolidate_intercompany(
+        demo=True,
+        seed=42,
+        group_name="SDK Global Group",
+        reporting_currency="USD",
+        period="2026-Q4",
+    )
+    assert _without_ts(ic_local) == _without_ts(ic_http)
+    assert ic_local["consolidation_merkle_root"] == ic_http["consolidation_merkle_root"]
+    assert ic_local["all_entities_balanced"] is True
+    assert ic_local["eliminations_balanced"] is True
+    assert ic_local["consolidated_balanced"] is True
+    assert ic_local["consolidation_conservation_verified"] is True
+    assert ic_local["cta_conservation_verified"] is True
+
+    custom_ic = demo_intercompany_payload()
+    custom_ic["group_name"] = "Custom SDK HoldCo"
+    assert _without_ts(
+        local_sdk.consolidate_intercompany(consolidation_payload=custom_ic, demo=False)
+    ) == _without_ts(
+        http_sdk.consolidate_intercompany(consolidation_payload=custom_ic, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Multi-Entity Intercompany Consolidation"),
+        ("terminal", "OMNI-ONE MULTI-ENTITY INTERCOMPANY & ASC 830 FX CONSOLIDATION"),
+    ):
+        i_loc = local_sdk.consolidate_intercompany(demo=True, seed=42, format=fmt)
+        i_htt = http_sdk.consolidate_intercompany(demo=True, seed=42, format=fmt)
+        assert _without_ts(i_loc) == _without_ts(i_htt)
+        assert marker in i_loc["rendered"]
 
 
