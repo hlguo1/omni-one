@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v3.0 sidecar response types
+  // v2.0–v3.1 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -128,6 +128,12 @@ export type {
   CfoEngineCommitment,
   CfoBriefVcpAnchor,
   CfoBriefResult,
+  DunningRecoveryItem,
+  SubscriptionPlanBreakdown,
+  SubscriptionMetricsReport,
+  StateNexusRow,
+  NexusRegistrationItem,
+  NexusAuditReport,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -153,6 +159,8 @@ export type {
   DeadStockRequest,
   AdRoasRequest,
   CfoBriefRequest,
+  SubscriptionMetricsRequest,
+  NexusAuditRequest,
   EndpointPath,
 } from "./index.js";
 

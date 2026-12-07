@@ -1,5 +1,5 @@
 /**
- * Omni-One v3.0 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v3.1 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -1087,7 +1087,7 @@
   renderRunwayStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 17-Chapter Living Documentation Reader
+     8. Chapter IV — Full 18-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -1212,7 +1212,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.0 & CLI Command Theater (20 Interactive Sessions)
+     10. Chapter VI — MCP v3.1 & CLI Command Theater (22 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1229,13 +1229,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.0.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.1.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 40 tools · 19 URIs (incl. <span class="hl-key">omni://shop/cfo-brief</span> &amp; <span class="hl-key">omni://shop/ad-roas</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/cfo-brief</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">cfo-brief-1.0</span>", "engines_sealed": <span class="hl-ok">10</span>, "total_30d_impact_usd": <span class="hl-ok">6526.90</span>,\n' +
-        '   "impact_conservation_verified": <span class="hl-ok">true</span>, "cfo_brief_merkle_root": "<span class="hl-ok">b5df28699473…256da8</span>"}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 42 tools · 21 URIs (incl. <span class="hl-key">omni://shop/subscriptions</span> &amp; <span class="hl-key">omni://shop/nexus</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/subscriptions</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">subscriptions-1.0</span>", "ending_mrr_usd": <span class="hl-ok">1066.0</span>, "arr_usd": <span class="hl-ok">12792.0</span>,\n' +
+        '   "nrr_pct": <span class="hl-ok">113.99</span>, "grr_pct": <span class="hl-ok">93.12</span>, "mrr_conservation_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1254,7 +1254,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/cfo-brief</span> &amp; <span class="hl-key">omni://shop/ad-roas</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/cfo-brief</span>, <span class="hl-key">omni://shop/subscriptions</span> &amp; <span class="hl-key">omni://shop/nexus</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1446,8 +1446,32 @@
         '  #2 [P0] <span class="hl-key">cash_runway</span>         $934.40/30d  Negotiate NET0 → NET15 (+$761 trough) <span class="hl-dim">[runway:day_3]</span>\n' +
         '  #3 [P0] <span class="hl-key">fee_auditor</span>         $684.00/30d  File Etsy offsite-ads dispute <span class="hl-dim">[etsy_settlement.csv:4]</span>\n' +
         '  #5 [P1] <span class="hl-ok">dead_stock</span>        $1,737.60/30d  Liquidate 4 dead/slow SKUs (40%/25%) <span class="hl-dim">[inventory.csv:6]</span>\n' +
-        '  Total 30d Ranked Plan: <span class="hl-ok">$6,526.90/30d</span> (10 actions · 4 P0 today) · HTML: <span class="hl-key">cfo_brief.html</span> (19.6 KB)\n' +
+        '  Total 30d Ranked Plan: <span class="hl-ok">$6,526.90/30d</span> (10 actions · 4 P0 today) · HTML: <span class="hl-key">cfo_brief.html</span> (19.8 KB)\n' +
         '<span class="hl-ok">✓ VERIFIED (8/8 checks)</span> cfo_brief_merkle_root <span class="hl-ok">b5df286994730065…cf256da8</span> (10 O(log M) proofs)'
+    },
+    subscriptions: {
+      cmd: "omni-one subscriptions --demo",
+      output:
+        '<span class="hl-dim"># Subscription &amp; Recurring Revenue Engine (subscriptions-1.0 · ADR-0012 · exact integer cents)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE SUBSCRIPTIONS</span> · 2026-11 · <span class="hl-ok">HYPERGROWTH</span> · <span class="hl-ok">mrr_conservation_verified: TRUE (0c drift)</span>\n' +
+        '  MRR Bridge: Start <span class="hl-dim">$858.00</span> + New <span class="hl-ok">$88.00</span> + Exp <span class="hl-ok">$120.00</span> + React <span class="hl-ok">$59.00</span> - Contr <span class="hl-key">$30.00</span> - Churn <span class="hl-key">$29.00</span> = <span class="hl-ok">$1,066.00</span>\n' +
+        '  Net New MRR: <span class="hl-ok">+$208.00</span> · ARR: <span class="hl-ok">$12,792.00</span> · NRR: <span class="hl-ok">113.99%</span> · GRR: <span class="hl-ok">93.12%</span> · Quick Ratio: <span class="hl-ok">4.53x</span>\n' +
+        '  Unit Econ:   14 active (15 accts · 3 plans) · ARPU <span class="hl-ok">$76.14</span> · Implied LTV <span class="hl-ok">$719.35</span> (@ 65.0% GM)\n' +
+        '  Dunning #1:  <span class="hl-key">SUB-1013</span>  Studio Wholesale  <span class="hl-key">$149.00/mo</span> ($1,788/yr · 11d past due · 3 tries) <span class="hl-dim">[subs:14]</span>\n' +
+        '  Dunning #2:  <span class="hl-key">SUB-1014</span>  Roaster Reserve    <span class="hl-key">$59.00/mo</span>   ($708/yr ·  6d past due · 2 tries) <span class="hl-dim">[subs:15]</span>\n' +
+        '<span class="hl-ok">✓</span> Dunning Queue: <span class="hl-key">$237.00/mo ($2,844.00/yr)</span> at risk across 3 failed-payment accounts (+ SUB-1015 $29/mo)'
+    },
+    nexus: {
+      cmd: "omni-one nexus --demo",
+      output:
+        '<span class="hl-dim"># US 50-State (+DC) Economic Sales-Tax Nexus Monitor — Wayfair Shield (nexus-1.0 · ADR-0012)</span>\n' +
+        '<span class="hl-key">OMNI-ONE NEXUS MONITOR</span> · <span class="hl-key">ACTION_REQUIRED</span> · 51 jurisdictions (9 active · 2,126 orders) · <span class="hl-ok">sales_conservation_verified: TRUE</span>\n' +
+        '  Registry: 5 NOMAD · 1 NY (SALES_AND_TXNS $500k&amp;100) · 19 SALES_OR_TXNS · 26 SALES_ONLY · Gross <span class="hl-ok">$945,400.00</span>\n' +
+        '  [TRIGGERED]   <span class="hl-key">FL Florida</span>       $118,450.00 (118.45% · 264 txns) · Est. Exposure <span class="hl-key">$8,016.84</span> <span class="hl-dim">[nexus:FL]</span>\n' +
+        '  [TRIGGERED]   <span class="hl-key">GA Georgia</span>        $94,620.00 (236 txns · 118.00%) · Est. Exposure <span class="hl-key">$6,774.84</span> <span class="hl-dim">[nexus:GA]</span>\n' +
+        '  [APPROACHING] <span class="hl-dim">WA Washington</span>     $86,420.00 (86.42% · $13,580 headroom) · PA $82,150.00 (82.15%)\n' +
+        '  [SAFE/EXEMPT] NY $185,200 (37.0%) · CA $142,800 (28.6%) · TX $124,500 (24.9%) · OR $48,920 (NOMAD)\n' +
+        '<span class="hl-ok">✓</span> Total Est. Back-Tax Exposure: <span class="hl-key">$14,791.68</span> (2 TRIGGERED · 2 APPROACHING · 0c sales residual)'
     }
   };
 
@@ -1507,6 +1531,14 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Inspect Recurring Revenue & Dunning Engine (21 · subscriptions)", sub: "Exact 0c MRR waterfall ($858→$1,066 · ARR $12,792 · NRR 113.99% · GRR 93.12% · 4.53x QR · $237/mo dunning)", cat: "Action", run: function () {
+      renderSession("subscriptions");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect 51-Jurisdiction US Economic Nexus Monitor (22 · nexus)", sub: "50 states + DC Wayfair Shield ($945,400 gross · FL/GA triggered · WA/PA approaching · $14,791.68 exposure)", cat: "Action", run: function () {
+      renderSession("nexus");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect Autonomous CFO Decision Brief (20 · cfo)", sub: "10 deterministic engines → $6,526.90/30d across 10 actions, 5-pillar score, RFC-6962 cfo_brief_merkle_root & strict-CSP HTML", cat: "Action", run: function () {
       renderSession("cfo");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1592,7 +1624,7 @@
     }}
   ];
 
-  // Index all 17 Living Docs chapters
+  // Index all 18 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1605,7 +1637,7 @@
     });
   });
 
-  // Index all 40 MCP tools
+  // Index all 42 MCP tools
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -1622,7 +1654,9 @@
     landed_cost: "landed-cost",
     dead_stock: "dead-stock",
     ad_roas: "ad-roas",
-    cfo_brief: "cfo"
+    cfo_brief: "cfo",
+    subscriptions: "subscriptions",
+    nexus: "nexus"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

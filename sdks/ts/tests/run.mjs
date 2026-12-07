@@ -360,19 +360,21 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.0 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.1 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.0.0 with hlguo1/omni-one repo URL", async () => {
-  assert.equal(pkg.version, "3.0.0");
+await ok("package.json bumped to 3.1.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.1.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
+  assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.0.0"', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.0\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.1.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.1\.0"/);
+  assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
 const EXISTING_ENDPOINTS = {
@@ -423,6 +425,11 @@ const V30_ENDPOINTS = {
   sellerCfo: "/api/v1/seller/cfo",
 };
 
+const V31_ENDPOINTS = {
+  sellerSubscriptions: "/api/v1/seller/subscriptions",
+  sellerNexus: "/api/v1/seller/nexus",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -431,6 +438,7 @@ const ALL_ENDPOINTS = {
   ...V27_ENDPOINTS,
   ...V28_ENDPOINTS,
   ...V30_ENDPOINTS,
+  ...V31_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -439,6 +447,23 @@ for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
     assert.match(src, re, `missing ENDPOINTS.${key}: "${path}"`);
   });
 }
+
+await ok("close.ts re-exports ENDPOINTS, SDK_VERSION and all v3.1 types", async () => {
+  assert.match(closeSrc, /\bENDPOINTS\b/);
+  assert.match(closeSrc, /\bSDK_VERSION\b/);
+  for (const sym of [
+    "SubscriptionMetricsRequest",
+    "DunningRecoveryItem",
+    "SubscriptionPlanBreakdown",
+    "SubscriptionMetricsReport",
+    "NexusAuditRequest",
+    "StateNexusRow",
+    "NexusRegistrationItem",
+    "NexusAuditReport",
+  ]) {
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
 
 const V24_INTERFACES = [
   "VerifyCloseResult",
@@ -488,6 +513,13 @@ const V30_INTERFACES = [
   "AdRoasResult",
   "CfoBriefRequest",
   "CfoBriefResult",
+];
+
+const V31_INTERFACES = [
+  "SubscriptionMetricsRequest",
+  "SubscriptionMetricsReport",
+  "NexusAuditRequest",
+  "NexusAuditReport",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -547,10 +579,22 @@ const V30_SUB_INTERFACES = {
   ],
 };
 
+const V31_SUB_INTERFACES = {
+  SubscriptionMetricsReport: [
+    "DunningRecoveryItem",
+    "SubscriptionPlanBreakdown",
+  ],
+  NexusAuditReport: [
+    "StateNexusRow",
+    "NexusRegistrationItem",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
   ...V30_SUB_INTERFACES,
+  ...V31_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -560,6 +604,7 @@ for (const iface of [
   ...V27_INTERFACES,
   ...V28_INTERFACES,
   ...V30_INTERFACES,
+  ...V31_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -611,6 +656,11 @@ const V30_METHODS = [
   "cfoBrief",
 ];
 
+const V31_METHODS = [
+  "analyzeSubscriptions",
+  "auditNexus",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -618,6 +668,7 @@ for (const method of [
   ...V27_METHODS,
   ...V28_METHODS,
   ...V30_METHODS,
+  ...V31_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -804,21 +855,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerCfo, body, req);
     }
+    analyzeSubscriptions(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerSubscriptions, body, req);
+    }
+    auditNexus(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerNexus, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.0.0",
+    SDK_VERSION: "3.1.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.0.0" and all 27 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.0.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 27);
+await ok(`runtime SDK_VERSION === "3.1.0" and all 29 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.1.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 29);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -829,6 +888,8 @@ await ok(`runtime SDK_VERSION === "3.0.0" and all 27 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerDeadStock, "/api/v1/seller/dead-stock");
   assert.equal(sdk.ENDPOINTS.sellerAdRoas, "/api/v1/seller/ad-roas");
   assert.equal(sdk.ENDPOINTS.sellerCfo, "/api/v1/seller/cfo");
+  assert.equal(sdk.ENDPOINTS.sellerSubscriptions, "/api/v1/seller/subscriptions");
+  assert.equal(sdk.ENDPOINTS.sellerNexus, "/api/v1/seller/nexus");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -3114,6 +3175,703 @@ await ok("sidecar roundtrip: cfoBrief fails fast on 400 (1 attempt)", async () =
     /400/,
   );
   assert.equal(requests.length, 1, "400 on cfoBrief must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 5. v3.1 Parity: analyzeSubscriptions & auditNexus roundtrips + invariants
+// ---------------------------------------------------------------------------
+
+await ok("sidecar roundtrip: analyzeSubscriptions default arg sends { demo: true } to POST /api/v1/seller/subscriptions", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "subscriptions-1.0",
+      shop: "our shop",
+      period_label: "2026-11",
+      starting_mrr_cents: 85800,
+      new_mrr_cents: 8800,
+      expansion_mrr_cents: 12000,
+      reactivation_mrr_cents: 5900,
+      contraction_mrr_cents: 3000,
+      churned_mrr_cents: 2900,
+      ending_mrr_cents: 106600,
+      ending_mrr_usd: 1066.0,
+      arr_cents: 1279200,
+      arr_usd: 12792.0,
+      mrr_conservation_verified: true,
+      grr_pct: 93.12,
+      nrr_pct: 113.99,
+      quick_ratio: 4.53,
+      dunning_recovery_queue: [],
+      by_plan: [],
+      status: "HYPERGROWTH",
+      summary: "our shop (2026-11, HYPERGROWTH): MRR $1,066.00 (+$208.00 net new) | ARR $12,792.00",
+      deterministic: true,
+      offline: true,
+      free: true,
+    }),
+  );
+  const res = await client.analyzeSubscriptions();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/subscriptions");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.mrr_conservation_verified, true);
+  assert.equal(res.ending_mrr_cents, 106600);
+});
+
+await ok("sidecar roundtrip: analyzeSubscriptions (POST /api/v1/seller/subscriptions + exact MRR waterfall, GRR/NRR bounds, Quick Ratio, by_plan, dunning_recovery_queue & citations)", async () => {
+  const dunningCit1 = "[subs:14]";
+  const dunningCit2 = "[subs:15]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "subscriptions-1.0",
+      shop: "our shop",
+      period_label: "2026-11",
+      gross_margin_pct: 65.0,
+      record_count: 15,
+      starting_mrr_cents: 85800,
+      starting_mrr_usd: 858.0,
+      new_mrr_cents: 8800,
+      new_mrr_usd: 88.0,
+      expansion_mrr_cents: 12000,
+      expansion_mrr_usd: 120.0,
+      reactivation_mrr_cents: 5900,
+      reactivation_mrr_usd: 59.0,
+      contraction_mrr_cents: 3000,
+      contraction_mrr_usd: 30.0,
+      churned_mrr_cents: 2900,
+      churned_mrr_usd: 29.0,
+      net_new_mrr_cents: 20800,
+      net_new_mrr_usd: 208.0,
+      ending_mrr_cents: 106600,
+      ending_mrr_usd: 1066.0,
+      arr_cents: 1279200,
+      arr_usd: 12792.0,
+      mrr_growth_pct: 24.24,
+      mrr_conservation_verified: true,
+      grr_pct: 93.12,
+      nrr_pct: 113.99,
+      logo_churn_pct: 8.33,
+      revenue_churn_pct: 6.88,
+      quick_ratio: 4.53,
+      starting_subscribers: 12,
+      active_subscribers: 14,
+      dunning_subscribers: 2,
+      arpu_cents: 7614,
+      arpu_usd: 76.14,
+      dunning_at_risk_mrr_cents: 20800,
+      dunning_at_risk_mrr_usd: 208.0,
+      dunning_recovery_queue: [
+        {
+          subscriber_id: "SUB-1013",
+          plan: "Studio Wholesale ($149/mo)",
+          mrr_cents: 14900,
+          mrr_usd: 149.0,
+          annual_value_cents: 178800,
+          annual_value_usd: 1788.0,
+          days_past_due: 11,
+          failed_payment_attempts: 3,
+          action: "URGENT: Personal outreach + SMS one-click card update link before involuntary cancel",
+          citation: dunningCit1,
+        },
+        {
+          subscriber_id: "SUB-1014",
+          plan: "Maker Box ($59/mo)",
+          mrr_cents: 5900,
+          mrr_usd: 59.0,
+          annual_value_cents: 70800,
+          annual_value_usd: 708.0,
+          days_past_due: 5,
+          failed_payment_attempts: 2,
+          action: "Send automated dunning email #2 with one-click payment update link",
+          citation: dunningCit2,
+        },
+      ],
+      by_plan: [
+        {
+          plan: "Studio Wholesale ($149/mo)",
+          active_count: 4,
+          dunning_count: 1,
+          mrr_cents: 59600,
+          mrr_usd: 596.0,
+          arr_cents: 715200,
+          arr_usd: 7152.0,
+          share_pct: 55.91,
+        },
+        {
+          plan: "Maker Box ($59/mo)",
+          active_count: 6,
+          dunning_count: 1,
+          mrr_cents: 35400,
+          mrr_usd: 354.0,
+          arr_cents: 424800,
+          arr_usd: 4248.0,
+          share_pct: 33.21,
+        },
+        {
+          plan: "Starter Club ($29/mo)",
+          active_count: 4,
+          dunning_count: 0,
+          mrr_cents: 11600,
+          mrr_usd: 116.0,
+          arr_cents: 139200,
+          arr_usd: 1392.0,
+          share_pct: 10.88,
+        },
+      ],
+      status: "HYPERGROWTH",
+      summary: "our shop (2026-11, HYPERGROWTH): MRR $1,066.00 (+$208.00 net new) | ARR $12,792.00 | NRR 113.99% | GRR 93.12% | Quick Ratio 4.53x",
+      deterministic: true,
+      offline: true,
+      free: true,
+    }),
+  );
+  const res = await client.analyzeSubscriptions({
+    demo: true,
+    shop: "our shop",
+    period_label: "2026-11",
+    gross_margin_pct: 65.0,
+    timeoutMs: 8500,
+    apiKey: "subs-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/subscriptions");
+  assert.equal(requests[0].headers["X-API-Key"], "subs-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into subscriptions JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into subscriptions JSON body");
+  assert.equal(requests[0].body.shop, "our shop");
+  assert.equal(requests[0].body.period_label, "2026-11");
+  assert.equal(requests[0].body.gross_margin_pct, 65.0);
+
+  // Exact integer-cent MRR waterfall identity (0c drift)
+  const expectedEndingCents =
+    res.starting_mrr_cents +
+    res.new_mrr_cents +
+    res.expansion_mrr_cents +
+    res.reactivation_mrr_cents -
+    res.contraction_mrr_cents -
+    res.churned_mrr_cents;
+  assert.equal(expectedEndingCents, res.ending_mrr_cents);
+  assert.equal(res.ending_mrr_usd, res.ending_mrr_cents / 100);
+  assert.equal(res.arr_cents, res.ending_mrr_cents * 12);
+  assert.equal(res.arr_usd, res.arr_cents / 100);
+  assert.equal(res.mrr_conservation_verified, true);
+
+  // Retention bounds & Quick Ratio invariants
+  assert.ok(res.grr_pct >= 0 && res.grr_pct <= 100, `GRR out of [0,100]: ${res.grr_pct}`);
+  assert.ok(res.grr_pct <= res.nrr_pct, `GRR (${res.grr_pct}) > NRR (${res.nrr_pct})`);
+  const expectedQuickRatio =
+    Math.round(
+      ((res.new_mrr_cents + res.expansion_mrr_cents + res.reactivation_mrr_cents) /
+        (res.contraction_mrr_cents + res.churned_mrr_cents)) *
+        100,
+    ) / 100;
+  assert.equal(res.quick_ratio, expectedQuickRatio);
+
+  // Per-plan ending MRR conservation
+  const sumPlanMrrCents = res.by_plan.reduce((acc, p) => acc + p.mrr_cents, 0);
+  assert.equal(sumPlanMrrCents, res.ending_mrr_cents);
+
+  // Prioritized dunning recovery queue & verbatim citations
+  assert.equal(res.dunning_recovery_queue.length, 2);
+  assert.ok(res.dunning_recovery_queue[0].mrr_cents >= res.dunning_recovery_queue[1].mrr_cents);
+  assert.equal(res.dunning_recovery_queue[0].subscriber_id, "SUB-1013");
+  assert.equal(res.dunning_recovery_queue[0].citation, dunningCit1);
+  assert.equal(res.dunning_recovery_queue[1].citation, dunningCit2);
+  assert.match(res.dunning_recovery_queue[0].citation, /^\[subs:\d+\]$/);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: analyzeSubscriptions retries 429 then succeeds", async () => {
+  const cit = "[subs:9]";
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      schema_version: "subscriptions-1.0",
+      shop: "our shop",
+      period_label: "2026-11",
+      starting_mrr_cents: 500000,
+      new_mrr_cents: 100000,
+      expansion_mrr_cents: 25000,
+      reactivation_mrr_cents: 5000,
+      contraction_mrr_cents: 10000,
+      churned_mrr_cents: 20000,
+      ending_mrr_cents: 600000,
+      ending_mrr_usd: 6000.0,
+      arr_cents: 7200000,
+      arr_usd: 72000.0,
+      mrr_conservation_verified: true,
+      grr_pct: 94.0,
+      nrr_pct: 99.0,
+      quick_ratio: 4.33,
+      dunning_recovery_queue: [
+        {
+          subscriber_id: "SUB-1009",
+          plan: "Starter Club ($29/mo)",
+          mrr_cents: 2900,
+          mrr_usd: 29.0,
+          days_past_due: 4,
+          failed_payment_attempts: 1,
+          action: "Send dunning reminder email",
+          citation: cit,
+        },
+      ],
+      by_plan: [
+        {
+          plan: "Starter Club ($29/mo)",
+          active_count: 200,
+          dunning_count: 1,
+          mrr_cents: 600000,
+          mrr_usd: 6000.0,
+          arr_cents: 7200000,
+          arr_usd: 72000.0,
+          share_pct: 100.0,
+        },
+      ],
+      status: "HEALTHY",
+      summary: "Ending MRR $6,000.00",
+      deterministic: true,
+      offline: true,
+      free: true,
+    });
+  });
+  const res = await client.analyzeSubscriptions({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on analyzeSubscriptions");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/subscriptions");
+  assert.equal(res.mrr_conservation_verified, true);
+  assert.equal(res.dunning_recovery_queue[0].citation, cit);
+});
+
+await ok("sidecar roundtrip: analyzeSubscriptions fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide subscription records or set demo=true." }),
+  );
+  await assert.rejects(
+    client.analyzeSubscriptions({ demo: false }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on analyzeSubscriptions must not retry");
+});
+
+await ok("sidecar roundtrip: auditNexus default arg sends { demo: true } to POST /api/v1/seller/nexus", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "nexus-1.0",
+      shop: "our shop",
+      jurisdiction_count: 51,
+      active_state_count: 1,
+      total_gross_sales_cents: 14500000,
+      total_gross_sales_usd: 145000.0,
+      total_orders: 310,
+      sales_conservation_verified: true,
+      triggered_states: [],
+      approaching_states: [],
+      registered_states: [],
+      exempt_states: ["OR"],
+      total_estimated_exposure_cents: 0,
+      total_estimated_exposure_usd: 0.0,
+      states: [
+        {
+          state: "OR",
+          state_name: "Oregon",
+          rule: "NO_STATE_SALES_TAX",
+          registered: false,
+          gross_sales_cents: 14500000,
+          gross_sales_usd: 145000.0,
+          order_count: 310,
+          status: "EXEMPT",
+          estimated_exposure_cents: 0,
+          estimated_exposure_usd: 0.0,
+          citation: "[nexus:OR]",
+        },
+      ],
+      registration_queue: [],
+      overall_status: "COMPLIANT",
+      summary: "our shop: 1/51 US jurisdictions active | 0 triggered",
+      deterministic: true,
+      offline: true,
+      free: true,
+    }),
+  );
+  const res = await client.auditNexus();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/nexus");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.jurisdiction_count, 51);
+  assert.equal(res.sales_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditNexus (POST /api/v1/seller/nexus + 51 jurisdictions, NY SALES_AND_TXNS, NO_STATE_SALES_TAX exempt, exact sales conservation, exposure & citations)", async () => {
+  const flCit = "[nexus:FL]";
+  const gaCit = "[nexus:GA]";
+  const nyCit = "[nexus:NY]";
+  const caCit = "[nexus:CA]";
+  const waCit = "[nexus:WA]";
+  const orCit = "[nexus:OR]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "nexus-1.0",
+      shop: "our shop",
+      jurisdiction_count: 51,
+      active_state_count: 6,
+      approaching_pct: 80.0,
+      total_gross_sales_cents: 137007000,
+      total_gross_sales_usd: 1370070.0,
+      total_orders: 2375,
+      sales_conservation_verified: true,
+      sales_residual_cents: 0,
+      triggered_states: ["FL", "GA", "NY"],
+      approaching_states: ["WA"],
+      registered_states: ["CA"],
+      exempt_states: ["OR"],
+      total_estimated_exposure_cents: 1820368,
+      total_estimated_exposure_usd: 18203.68,
+      states: [
+        {
+          state: "FL",
+          state_name: "Florida",
+          rule: "SALES_ONLY",
+          threshold_spec: "$100,000",
+          sales_threshold_usd: 100000,
+          sales_threshold_cents: 10000000,
+          txn_threshold: null,
+          avg_combined_rate_pct: 7.02,
+          registered: false,
+          gross_sales_cents: 11845000,
+          gross_sales_usd: 118450.0,
+          taxable_sales_cents: 11420000,
+          taxable_sales_usd: 114200.0,
+          order_count: 264,
+          sales_pct_of_threshold: 118.45,
+          max_threshold_pct: 118.45,
+          threshold_exceeded: true,
+          status: "TRIGGERED",
+          estimated_exposure_cents: 801684,
+          estimated_exposure_usd: 8016.84,
+          citations: ["[orders:our-shop:fl:h1]", "[orders:our-shop:fl:h2]"],
+          citation: flCit,
+        },
+        {
+          state: "GA",
+          state_name: "Georgia",
+          rule: "SALES_OR_TXNS",
+          threshold_spec: "$100,000 OR 200 txns",
+          sales_threshold_usd: 100000,
+          sales_threshold_cents: 10000000,
+          txn_threshold: 200,
+          avg_combined_rate_pct: 7.38,
+          registered: false,
+          gross_sales_cents: 9462000,
+          gross_sales_usd: 94620.0,
+          taxable_sales_cents: 9180000,
+          taxable_sales_usd: 91800.0,
+          order_count: 236,
+          sales_pct_of_threshold: 94.62,
+          txn_pct_of_threshold: 118.0,
+          max_threshold_pct: 118.0,
+          threshold_exceeded: true,
+          status: "TRIGGERED",
+          estimated_exposure_cents: 677484,
+          estimated_exposure_usd: 6774.84,
+          citations: ["[orders:our-shop:ga:h1]", "[orders:our-shop:ga:h2]"],
+          citation: gaCit,
+        },
+        {
+          state: "NY",
+          state_name: "New York",
+          rule: "SALES_AND_TXNS",
+          threshold_spec: "$500,000 AND 100 txns",
+          sales_threshold_usd: 500000,
+          sales_threshold_cents: 50000000,
+          txn_threshold: 100,
+          avg_combined_rate_pct: 8.53,
+          registered: false,
+          gross_sales_cents: 54000000,
+          gross_sales_usd: 540000.0,
+          order_count: 185,
+          sales_pct_of_threshold: 108.0,
+          txn_pct_of_threshold: 185.0,
+          max_threshold_pct: 185.0,
+          threshold_exceeded: true,
+          status: "TRIGGERED",
+          estimated_exposure_cents: 341200,
+          estimated_exposure_usd: 3412.0,
+          citations: ["[orders:our-shop:ny:h1]"],
+          citation: nyCit,
+        },
+        {
+          state: "CA",
+          state_name: "California",
+          rule: "SALES_ONLY",
+          threshold_spec: "$500,000",
+          sales_threshold_usd: 500000,
+          sales_threshold_cents: 50000000,
+          txn_threshold: null,
+          avg_combined_rate_pct: 8.85,
+          registered: true,
+          gross_sales_cents: 52500000,
+          gross_sales_usd: 525000.0,
+          order_count: 1420,
+          sales_pct_of_threshold: 105.0,
+          status: "REGISTERED",
+          estimated_exposure_cents: 0,
+          estimated_exposure_usd: 0.0,
+          citations: ["[orders:our-shop:ca:h1]"],
+          citation: caCit,
+        },
+        {
+          state: "WA",
+          state_name: "Washington",
+          rule: "SALES_ONLY",
+          threshold_spec: "$100,000",
+          sales_threshold_usd: 100000,
+          sales_threshold_cents: 10000000,
+          txn_threshold: null,
+          avg_combined_rate_pct: 9.38,
+          registered: false,
+          gross_sales_cents: 8600000,
+          gross_sales_usd: 86000.0,
+          order_count: 190,
+          sales_pct_of_threshold: 86.0,
+          status: "APPROACHING",
+          estimated_exposure_cents: 0,
+          estimated_exposure_usd: 0.0,
+          citations: ["[orders:our-shop:wa:h1]"],
+          citation: waCit,
+        },
+        {
+          state: "OR",
+          state_name: "Oregon",
+          rule: "NO_STATE_SALES_TAX",
+          threshold_spec: "No statewide sales tax",
+          sales_threshold_usd: null,
+          sales_threshold_cents: null,
+          txn_threshold: null,
+          avg_combined_rate_pct: 0.0,
+          registered: false,
+          gross_sales_cents: 600000,
+          gross_sales_usd: 6000.0,
+          order_count: 80,
+          status: "EXEMPT",
+          estimated_exposure_cents: 0,
+          estimated_exposure_usd: 0.0,
+          citations: ["[orders:our-shop:or:h1]"],
+          citation: orCit,
+        },
+      ],
+      registration_queue: [
+        {
+          priority: 1,
+          urgency: "IMMEDIATE",
+          state: "FL",
+          state_name: "Florida",
+          status: "TRIGGERED",
+          rule: "SALES_ONLY",
+          threshold_spec: "$100,000",
+          action: "Register for Florida (FL) sales tax permit immediately; review $8,016.84 est. exposure with CPA",
+          gross_sales_cents: 11845000,
+          gross_sales_usd: 118450.0,
+          order_count: 264,
+          estimated_exposure_cents: 801684,
+          estimated_exposure_usd: 8016.84,
+          citations: ["[orders:our-shop:fl:h1]", "[orders:our-shop:fl:h2]"],
+          citation: flCit,
+        },
+        {
+          priority: 2,
+          urgency: "IMMEDIATE",
+          state: "GA",
+          state_name: "Georgia",
+          status: "TRIGGERED",
+          rule: "SALES_OR_TXNS",
+          threshold_spec: "$100,000 OR 200 txns",
+          action: "Register for Georgia (GA) sales tax permit immediately; review $6,774.84 est. exposure with CPA",
+          gross_sales_cents: 9462000,
+          gross_sales_usd: 94620.0,
+          order_count: 236,
+          estimated_exposure_cents: 677484,
+          estimated_exposure_usd: 6774.84,
+          citations: ["[orders:our-shop:ga:h1]", "[orders:our-shop:ga:h2]"],
+          citation: gaCit,
+        },
+        {
+          priority: 3,
+          urgency: "IMMEDIATE",
+          state: "NY",
+          state_name: "New York",
+          status: "TRIGGERED",
+          rule: "SALES_AND_TXNS",
+          threshold_spec: "$500,000 AND 100 txns",
+          action: "Register for New York (NY) sales tax permit immediately; review $3,412.00 est. exposure with CPA",
+          gross_sales_cents: 54000000,
+          gross_sales_usd: 540000.0,
+          order_count: 185,
+          estimated_exposure_cents: 341200,
+          estimated_exposure_usd: 3412.0,
+          citations: ["[orders:our-shop:ny:h1]"],
+          citation: nyCit,
+        },
+        {
+          priority: 4,
+          urgency: "PREPARE",
+          state: "WA",
+          state_name: "Washington",
+          status: "APPROACHING",
+          rule: "SALES_ONLY",
+          threshold_spec: "$100,000",
+          action: "Prepare Washington (WA) sales tax registration (at 86.0% of $100k threshold)",
+          gross_sales_cents: 8600000,
+          gross_sales_usd: 86000.0,
+          order_count: 190,
+          estimated_exposure_cents: 0,
+          estimated_exposure_usd: 0.0,
+          citations: ["[orders:our-shop:wa:h1]"],
+          citation: waCit,
+        },
+      ],
+      overall_status: "ACTION_REQUIRED",
+      summary: "our shop: 6/51 US jurisdictions active | Gross $1,370,070.00 (2,375 orders) | 3 TRIGGERED (FL, GA, NY), 1 APPROACHING (WA) | Est. Exposure $18,203.68",
+      deterministic: true,
+      offline: true,
+      free: true,
+    }),
+  );
+  const res = await client.auditNexus({
+    demo: true,
+    shop: "our shop",
+    registered_states: ["CA"],
+    approaching_pct: 80.0,
+    timeoutMs: 8500,
+    apiKey: "nexus-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/nexus");
+  assert.equal(requests[0].headers["X-API-Key"], "nexus-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into nexus JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into nexus JSON body");
+  assert.deepEqual(requests[0].body.registered_states, ["CA"]);
+  assert.equal(requests[0].body.approaching_pct, 80.0);
+
+  // 51-jurisdiction registry & statutory rule taxonomy checks
+  assert.equal(res.jurisdiction_count, 51);
+  assert.equal(res.active_state_count, res.states.length);
+  assert.deepEqual(res.exempt_states, ["OR"]);
+  const byCode = Object.fromEntries(res.states.map((s) => [s.state, s]));
+  assert.equal(byCode.NY.rule, "SALES_AND_TXNS");
+  assert.equal(byCode.GA.rule, "SALES_OR_TXNS");
+  assert.equal(byCode.FL.rule, "SALES_ONLY");
+  assert.equal(byCode.CA.rule, "SALES_ONLY");
+  assert.equal(byCode.OR.rule, "NO_STATE_SALES_TAX");
+  assert.equal(byCode.OR.estimated_exposure_cents, 0);
+  assert.equal(byCode.CA.estimated_exposure_cents, 0);
+
+  // Exact integer-cent cross-state gross sales, order, and exposure conservation
+  assert.equal(res.sales_conservation_verified, true);
+  const sumSalesCents = res.states.reduce((acc, s) => acc + s.gross_sales_cents, 0);
+  assert.equal(sumSalesCents, res.total_gross_sales_cents);
+  assert.equal(res.total_gross_sales_usd, res.total_gross_sales_cents / 100);
+  const sumOrders = res.states.reduce((acc, s) => acc + s.order_count, 0);
+  assert.equal(sumOrders, res.total_orders);
+  const sumExposureCents = res.states.reduce((acc, s) => acc + s.estimated_exposure_cents, 0);
+  assert.equal(sumExposureCents, res.total_estimated_exposure_cents);
+  assert.equal(res.total_estimated_exposure_usd, res.total_estimated_exposure_cents / 100);
+
+  // Registration queue prioritization & verbatim citations
+  assert.equal(res.registration_queue.length, 4);
+  assert.equal(res.registration_queue[0].state, "FL");
+  assert.equal(res.registration_queue[1].state, "GA");
+  assert.equal(res.registration_queue[2].state, "NY");
+  assert.equal(res.registration_queue[3].state, "WA");
+  assert.equal(res.registration_queue[0].citation, flCit);
+  assert.equal(res.registration_queue[1].citation, gaCit);
+  assert.equal(res.registration_queue[2].citation, nyCit);
+  assert.equal(res.registration_queue[3].citation, waCit);
+  assert.equal(byCode.CA.citation, caCit);
+  assert.equal(byCode.OR.citation, orCit);
+  assert.match(res.registration_queue[0].citation, /^\[nexus:[A-Z]{2}\]$/);
+  assert.equal(res.overall_status, "ACTION_REQUIRED");
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditNexus retries 429 then succeeds", async () => {
+  const gaCit = "[nexus:GA]";
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      schema_version: "nexus-1.0",
+      shop: "our shop",
+      jurisdiction_count: 51,
+      active_state_count: 1,
+      total_gross_sales_cents: 9462000,
+      total_gross_sales_usd: 94620.0,
+      total_orders: 236,
+      sales_conservation_verified: true,
+      triggered_states: ["GA"],
+      approaching_states: [],
+      registered_states: [],
+      exempt_states: [],
+      total_estimated_exposure_cents: 677484,
+      total_estimated_exposure_usd: 6774.84,
+      states: [
+        {
+          state: "GA",
+          state_name: "Georgia",
+          rule: "SALES_OR_TXNS",
+          registered: false,
+          gross_sales_cents: 9462000,
+          gross_sales_usd: 94620.0,
+          order_count: 236,
+          status: "TRIGGERED",
+          estimated_exposure_cents: 677484,
+          estimated_exposure_usd: 6774.84,
+          citation: gaCit,
+        },
+      ],
+      registration_queue: [
+        {
+          priority: 1,
+          urgency: "IMMEDIATE",
+          state: "GA",
+          state_name: "Georgia",
+          status: "TRIGGERED",
+          rule: "SALES_OR_TXNS",
+          action: "Register for Georgia (GA) sales tax permit immediately",
+          gross_sales_cents: 9462000,
+          gross_sales_usd: 94620.0,
+          order_count: 236,
+          estimated_exposure_cents: 677484,
+          estimated_exposure_usd: 6774.84,
+          citation: gaCit,
+        },
+      ],
+      overall_status: "ACTION_REQUIRED",
+      summary: "1 triggered state (GA)",
+      deterministic: true,
+      offline: true,
+      free: true,
+    });
+  });
+  const res = await client.auditNexus({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditNexus");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/nexus");
+  assert.equal(res.sales_conservation_verified, true);
+  assert.equal(res.registration_queue[0].citation, gaCit);
+});
+
+await ok("sidecar roundtrip: auditNexus fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide order data or set demo=true." }),
+  );
+  await assert.rejects(
+    client.auditNexus({ demo: false }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on auditNexus must not retry");
 });
 
 // ---------------------------------------------------------------------------

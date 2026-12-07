@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.0.0";
+export const SDK_VERSION = "3.1.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.0 Sidecar Response Interfaces
+// v2.0–v3.1 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -2577,6 +2577,287 @@ export interface CfoBriefResult {
   [extra: string]: unknown;
 }
 
+/**
+ * Prioritized failed-payment / past-due subscriber item inside
+ * `SubscriptionMetricsReport.dunning_recovery_queue` (citation verbatim).
+ */
+export interface DunningRecoveryItem {
+  subscriber_id: string;
+  plan: string;
+  mrr_cents: number;
+  mrr_usd: number;
+  annual_value_cents?: number;
+  annual_value_usd?: number;
+  days_past_due: number;
+  failed_payment_attempts: number;
+  action: string;
+  /** Verbatim [subs:line] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Per-plan MRR & retention breakdown row inside `SubscriptionMetricsReport.by_plan`. */
+export interface SubscriptionPlanBreakdown {
+  plan: string;
+  active_count: number;
+  dunning_count: number;
+  mrr_cents: number;
+  mrr_usd: number;
+  arr_cents: number;
+  arr_usd: number;
+  share_pct: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Recurring Revenue, Exact Integer-Cent MRR Waterfall & Dunning Recovery report
+ * (POST /api/v1/seller/subscriptions).
+ * Enforces exact cent conservation
+ * (`starting + new + expansion + reactivation - contraction - churned === ending`),
+ * retention bounds (`0 <= grr_pct <= 100`, `grr_pct <= nrr_pct`), and preserves
+ * verbatim `[subs:...]` / `[file:line]` citations.
+ */
+export interface SubscriptionMetricsReport {
+  schema_version: string;
+  shop: string;
+  period_label: string;
+  gross_margin_pct?: number;
+  record_count?: number;
+  starting_mrr_cents: number;
+  starting_mrr_usd?: number;
+  new_mrr_cents: number;
+  new_mrr_usd?: number;
+  expansion_mrr_cents: number;
+  expansion_mrr_usd?: number;
+  reactivation_mrr_cents: number;
+  reactivation_mrr_usd?: number;
+  contraction_mrr_cents: number;
+  contraction_mrr_usd?: number;
+  churned_mrr_cents: number;
+  churned_mrr_usd?: number;
+  net_new_mrr_cents?: number;
+  net_new_mrr_usd?: number;
+  ending_mrr_cents: number;
+  ending_mrr_usd: number;
+  arr_cents: number;
+  arr_usd: number;
+  mrr_growth_pct?: number;
+  /**
+   * True iff starting_mrr_cents + new_mrr_cents + expansion_mrr_cents +
+   * reactivation_mrr_cents - contraction_mrr_cents - churned_mrr_cents ===
+   * ending_mrr_cents (0c drift).
+   */
+  mrr_conservation_verified: boolean;
+  /** Gross Revenue Retention % (0 <= grr_pct <= 100, grr_pct <= nrr_pct). */
+  grr_pct: number;
+  /** Net Revenue Retention % (nrr_pct >= grr_pct). */
+  nrr_pct: number;
+  logo_churn_pct?: number;
+  revenue_churn_pct?: number;
+  /** Quick Ratio: (new + expansion + reactivation) / (contraction + churned). */
+  quick_ratio: number | null;
+  starting_subscribers?: number;
+  active_subscribers?: number;
+  new_subscribers?: number;
+  reactivated_subscribers?: number;
+  expanded_subscribers?: number;
+  contracted_subscribers?: number;
+  churned_subscribers?: number;
+  dunning_subscribers?: number;
+  arpu_cents?: number;
+  arpu_usd?: number;
+  implied_ltv_cents?: number;
+  implied_ltv_usd?: number;
+  dunning_at_risk_mrr_cents?: number;
+  dunning_at_risk_mrr_usd?: number;
+  dunning_at_risk_arr_cents?: number;
+  dunning_at_risk_arr_usd?: number;
+  /** Prioritized failed-payment dunning recovery queue with verbatim citations. */
+  dunning_recovery_queue: DunningRecoveryItem[];
+  /** Nested MRR waterfall summary object. */
+  waterfall?: Record<string, unknown>;
+  /** Per-plan MRR & ARR breakdown rows. */
+  by_plan: SubscriptionPlanBreakdown[];
+  /** Per-subscriber waterfall classification rows with verbatim citations. */
+  subscribers?: Array<Record<string, unknown>>;
+  status: "HYPERGROWTH" | "HEALTHY" | "WATCH" | "CONTRACTING" | "CRITICAL" | string;
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-state US economic nexus evaluation row inside `NexusAuditReport.states`
+ * (*South Dakota v. Wayfair*, 51-jurisdiction statutory registry: 50 states + DC).
+ */
+export interface StateNexusRow {
+  /** Two-letter USPS jurisdiction code (e.g. "CA", "NY", "TX", "DE", "DC"). */
+  state: string;
+  state_name: string;
+  /**
+   * Statutory economic nexus rule classification:
+   * - `SALES_ONLY`: gross sales threshold only
+   * - `SALES_OR_TXNS`: gross sales OR transaction count threshold
+   * - `SALES_AND_TXNS`: New York conjunctive test ($500k AND 100 transactions)
+   * - `NO_STATE_SALES_TAX`: AK, DE, MT, NH, OR
+   */
+  rule:
+    | "SALES_ONLY"
+    | "SALES_OR_TXNS"
+    | "SALES_AND_TXNS"
+    | "NO_STATE_SALES_TAX"
+    | string;
+  threshold_spec?: string;
+  sales_threshold_usd?: number | null;
+  sales_threshold_cents?: number | null;
+  txn_threshold?: number | null;
+  avg_combined_rate_pct?: number;
+  registered: boolean;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  taxable_sales_cents?: number;
+  taxable_sales_usd?: number;
+  order_count: number;
+  sales_pct_of_threshold?: number | null;
+  txn_pct_of_threshold?: number | null;
+  max_threshold_pct?: number | null;
+  effective_threshold_pct?: number | null;
+  remaining_sales_cents?: number | null;
+  remaining_sales_usd?: number | null;
+  remaining_txns?: number | null;
+  threshold_exceeded?: boolean;
+  status:
+    | "TRIGGERED"
+    | "APPROACHING"
+    | "MONITOR"
+    | "REGISTERED"
+    | "EXEMPT"
+    | "SAFE"
+    | string;
+  trigger_reason?: string;
+  estimated_exposure_cents: number;
+  estimated_exposure_usd: number;
+  /** Verbatim order-batch citations — never stripped. */
+  citations?: string[];
+  /** Verbatim [nexus:STATE] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Prioritized state sales-tax registration action item inside
+ * `NexusAuditReport.registration_queue` (citation verbatim).
+ */
+export interface NexusRegistrationItem {
+  priority: number;
+  urgency: "IMMEDIATE" | "PREPARE" | "MONITOR" | string;
+  state: string;
+  state_name: string;
+  status: "TRIGGERED" | "APPROACHING" | string;
+  rule:
+    | "SALES_ONLY"
+    | "SALES_OR_TXNS"
+    | "SALES_AND_TXNS"
+    | "NO_STATE_SALES_TAX"
+    | string;
+  threshold_spec?: string;
+  action: string;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  taxable_sales_cents?: number;
+  taxable_sales_usd?: number;
+  order_count: number;
+  max_threshold_pct?: number | null;
+  estimated_exposure_cents: number;
+  estimated_exposure_usd: number;
+  remaining_sales_cents?: number | null;
+  remaining_sales_usd?: number | null;
+  remaining_txns?: number | null;
+  headroom?: string;
+  trigger_reason?: string;
+  /** Verbatim order-batch citations — never stripped. */
+  citations?: string[];
+  /** Verbatim [nexus:STATE] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * 51-Jurisdiction US Sales Tax Economic Nexus Audit report
+ * (POST /api/v1/seller/nexus).
+ * Evaluates all 50 US states + DC against deterministic statutory thresholds
+ * (`SALES_ONLY`, `SALES_OR_TXNS`, `SALES_AND_TXNS` for NY, `NO_STATE_SALES_TAX`
+ * for AK/DE/MT/NH/OR), verifies exact cross-state gross sales conservation
+ * (`sales_conservation_verified`), estimates conservative back-tax exposure, and
+ * emits a prioritized `registration_queue` with verbatim citations.
+ */
+export interface NexusAuditReport {
+  schema_version: string;
+  shop: string;
+  /** Total US statutory jurisdictions covered (51: 50 states + DC). */
+  jurisdiction_count: number;
+  /** Jurisdictions with >= 1 order or positive gross sales in the audit window. */
+  active_state_count: number;
+  approaching_pct?: number;
+  total_gross_sales_cents: number;
+  total_gross_sales_usd: number;
+  total_taxable_sales_cents?: number;
+  total_taxable_sales_usd?: number;
+  total_orders: number;
+  mapped_gross_sales_cents?: number;
+  mapped_gross_sales_usd?: number;
+  mapped_taxable_sales_cents?: number;
+  mapped_taxable_sales_usd?: number;
+  mapped_order_count?: number;
+  unmapped_sales_cents?: number;
+  unmapped_sales_usd?: number;
+  unmapped_taxable_sales_cents?: number;
+  unmapped_taxable_sales_usd?: number;
+  unmapped_order_count?: number;
+  unmapped_destinations?: Array<Record<string, unknown>>;
+  /** True iff sum(states[*].gross_sales_cents) + unmapped_sales_cents === total_gross_sales_cents (0c drift). */
+  sales_conservation_verified: boolean;
+  sales_residual_cents?: number;
+  /** Unregistered states that crossed statutory economic nexus thresholds. */
+  triggered_states: string[];
+  /** Unregistered states approaching statutory economic nexus thresholds. */
+  approaching_states: string[];
+  monitor_states?: string[];
+  /** States where the seller is already registered to collect and remit sales tax. */
+  registered_states: string[];
+  configured_registered_states?: string[];
+  /** Active jurisdictions with no statewide general sales tax (subset of AK, DE, MT, NH, OR). */
+  exempt_states: string[];
+  safe_states?: string[];
+  triggered_count?: number;
+  approaching_count?: number;
+  monitor_count?: number;
+  registered_count?: number;
+  exempt_count?: number;
+  safe_count?: number;
+  total_estimated_exposure_cents: number;
+  total_estimated_exposure_usd: number;
+  /** Per-state statutory nexus evaluation rows. */
+  states: StateNexusRow[];
+  /** Prioritized registration & compliance action queue (citations verbatim). */
+  registration_queue: NexusRegistrationItem[];
+  overall_status: "COMPLIANT" | "APPROACHING" | "ACTION_REQUIRED" | "EXPOSURE_ALERT" | string;
+  summary: string;
+  /** Verbatim [nexus:STATE] / [orders:...] audit citations — never stripped. */
+  citations?: string[];
+  disclaimer?: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -3063,6 +3344,39 @@ export interface CfoBriefRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for analyzeSubscriptions (POST /api/v1/seller/subscriptions).
+ */
+export interface SubscriptionMetricsRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  period_label?: string;
+  folder?: string;
+  records?: Array<Record<string, unknown>>;
+  events?: Array<Record<string, unknown>>;
+  subscriptions?: Array<Record<string, unknown>>;
+  gross_margin_pct?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditNexus (POST /api/v1/seller/nexus).
+ */
+export interface NexusAuditRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  orders?: Array<Record<string, unknown>>;
+  state_sales?: Record<string, Record<string, unknown> | number>;
+  registered_states?: string[];
+  approaching_pct?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -3365,17 +3679,18 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.0):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.1):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.0 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.1 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
  *        simulateCashRunway, analyzeCohorts,
  *        reconcileTaxSeason, optimizePricing,
  *        computeLandedCosts, analyzeDeadStock,
- *        analyzeAdRoas, cfoBrief.
+ *        analyzeAdRoas, cfoBrief,
+ *        analyzeSubscriptions, auditNexus.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -3944,6 +4259,41 @@ export class OmniOneClient {
     const { req, payload: body } = splitRequestOptions(payload);
     return this.post<CfoBriefResult>(ENDPOINTS.sellerCfo, body, req);
   }
+
+  // -- v3.1 Sidecar Engines (Recurring Revenue MRR & US Economic Nexus) -----
+
+  /**
+   * Compute exact integer-cent MRR waterfall conservation (`starting + new + expansion +
+   * reactivation - contraction - churned === ending`, `mrr_conservation_verified`),
+   * bounded GRR/NRR & Quick Ratio metrics, per-plan breakdowns, and a prioritized
+   * failed-payment dunning recovery queue with verbatim citations.
+   * POST /api/v1/seller/subscriptions.
+   */
+  async analyzeSubscriptions(
+    req: SubscriptionMetricsRequest = { demo: true },
+  ): Promise<SubscriptionMetricsReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<SubscriptionMetricsReport>(
+      ENDPOINTS.sellerSubscriptions,
+      body,
+      transportOpts,
+    );
+  }
+
+  /**
+   * Audit multi-state US sales tax economic nexus (*South Dakota v. Wayfair*) across
+   * all 51 statutory jurisdictions (`50 states + DC`: `SALES_ONLY`, `SALES_OR_TXNS`,
+   * `SALES_AND_TXNS` for NY, `NO_STATE_SALES_TAX` for AK/DE/MT/NH/OR) with exact
+   * cross-state gross sales conservation (`sales_conservation_verified`), conservative
+   * back-tax exposure estimation, and a prioritized registration queue.
+   * POST /api/v1/seller/nexus.
+   */
+  async auditNexus(
+    req: NexusAuditRequest = { demo: true },
+  ): Promise<NexusAuditReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<NexusAuditReport>(ENDPOINTS.sellerNexus, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3964,7 +4314,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.0 parity)
+ * ENDPOINT MAP (v3.1 parity — 29 endpoints)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -3992,6 +4342,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/dead-stock     { demo | close | folder }     -> DeadStockResult
  *  POST /api/v1/seller/ad-roas        { demo | campaigns | close }  -> AdRoasResult
  *  POST /api/v1/seller/cfo            { demo | close | folder }     -> CfoBriefResult
+ *  POST /api/v1/seller/subscriptions  { demo | events | folder }    -> SubscriptionMetricsReport
+ *  POST /api/v1/seller/nexus          { demo | orders | folder }    -> NexusAuditReport
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -4028,6 +4380,8 @@ export const ENDPOINTS = {
   sellerDeadStock: "/api/v1/seller/dead-stock",
   sellerAdRoas: "/api/v1/seller/ad-roas",
   sellerCfo: "/api/v1/seller/cfo",
+  sellerSubscriptions: "/api/v1/seller/subscriptions",
+  sellerNexus: "/api/v1/seller/nexus",
 } as const;
 
 /** Endpoint path union type. */

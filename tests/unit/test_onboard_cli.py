@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.0.0" in p_insp.stdout
-    assert "40 tools" in p_insp.stdout
-    assert "17 concrete resources" in p_insp.stdout
+    assert "server=3.1.0" in p_insp.stdout
+    assert "42 tools" in p_insp.stdout
+    assert "19 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -586,6 +586,8 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "dead-stock" in p.stdout
         assert "ad-roas" in p.stdout
         assert "cfo" in p.stdout
+        assert "subscriptions" in p.stdout
+        assert "nexus" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -598,7 +600,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.0 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.1 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -606,17 +608,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.0.0" in lines[0]
-    assert "40 tools" in lines[0]
+    assert "3.1.0" in lines[0]
+    assert "42 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.0.0"
-    assert v["mcp_version"] == "3.0.0"
-    assert v["mcp_tools"] == 40
-    assert v["mcp_resources"] == 19
+    assert v["edition"] == "3.1.0"
+    assert v["mcp_version"] == "3.1.0"
+    assert v["mcp_tools"] == 42
+    assert v["mcp_resources"] == 21
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -633,7 +635,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.0.0"
+    assert d["edition"] == "3.1.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -1127,3 +1129,185 @@ def test_cli_cfo_demo_verify_html_out_folder_markdown_json_and_errors(tmp_path: 
         assert "TAMPERED" in res_tampered.stdout
     finally:
         cfo_mod.verify_cfo_brief = orig_verify
+
+
+def test_cli_subscriptions_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one subscriptions supports --demo, --file (JSON & CSV), --gross-margin, --period, --shop, --markdown, --json & error exits."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["subscriptions", "--demo", "--shop", "CLI Subs Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE SUBSCRIPTION & RECURRING REVENUE ENGINE" in p_term.stdout
+    assert "CLI Subs Shop" in p_term.stdout
+    assert "VERIFIED (0c drift)" in p_term.stdout
+
+    # 2) Demo --json with custom --gross-margin and --period
+    p_json = _run_cli(
+        [
+            "subscriptions",
+            "--demo",
+            "--gross-margin",
+            "72.0",
+            "--period",
+            "2026-12",
+            "--shop",
+            "JSON Subs Shop",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "subscriptions-1.0"
+    assert obj["shop"] == "JSON Subs Shop"
+    assert obj["period_label"] == "2026-12"
+    assert obj["gross_margin_pct"] == 72.0
+    assert obj["mrr_conservation_verified"] is True
+    assert obj["ending_mrr_usd"] == 1066.0
+    assert obj["arr_usd"] == 12792.0
+    assert len(obj["dunning_recovery_queue"]) == 3
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["subscriptions", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Subscription & Recurring Revenue Engine" in p_md.stdout
+    assert "### MRR Waterfall" in p_md.stdout
+
+    # 4) Custom --file (JSON & CSV)
+    subs_json = tmp_path / "subs.json"
+    subs_json.write_text(
+        json.dumps(
+            [
+                {
+                    "subscriber_id": "S-10",
+                    "plan": "Roaster ($59/mo)",
+                    "status": "NEW",
+                    "prev_mrr_usd": 0.0,
+                    "curr_mrr_usd": 59.0,
+                    "citation": "[subs.json:1]",
+                },
+                {
+                    "subscriber_id": "S-11",
+                    "plan": "Studio ($149/mo)",
+                    "status": "DUNNING",
+                    "prev_mrr_usd": 149.0,
+                    "curr_mrr_usd": 149.0,
+                    "failed_payment_attempts": 2,
+                    "days_past_due": 6,
+                    "citation": "[subs.json:2]",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["subscriptions", "--file", str(subs_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["mrr_conservation_verified"] is True
+    assert fobj["ending_mrr_usd"] == 208.0
+    assert fobj["dunning_subscribers"] == 1
+
+    subs_csv = tmp_path / "subs.csv"
+    subs_csv.write_text(
+        "subscriber_id,plan,status,prev_mrr_usd,curr_mrr_usd,failed_payment_attempts,days_past_due\n"
+        "C-1,Pro,ACTIVE,99.00,99.00,0,0\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["subscriptions", "--file", str(subs_csv), "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    assert json.loads(p_csv.stdout)["ending_mrr_usd"] == 99.0
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["subscriptions", "--no-demo"], env).returncode == 1
+    assert _run_cli(["subscriptions", "--demo", "--gross-margin", "0"], env).returncode == 1
+    assert _run_cli(["subscriptions", "--demo", "--gross-margin", "120"], env).returncode == 1
+    assert _run_cli(["subscriptions", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_nexus_demo_file_registered_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one nexus supports --demo, --file, comma-separated & repeatable --registered, --approaching, --markdown, --json & error exits."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["nexus", "--demo", "--shop", "CLI Nexus Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE US 50-STATE (+DC) ECONOMIC NEXUS MONITOR" in p_term.stdout
+    assert "CLI Nexus Shop" in p_term.stdout
+    assert "VERIFIED (0c residual)" in p_term.stdout
+
+    # 2) Demo --json with comma-separated --registered NY,CA and --approaching 85
+    p_comma = _run_cli(
+        [
+            "nexus",
+            "--demo",
+            "--registered",
+            "NY,CA",
+            "--approaching",
+            "85.0",
+            "--shop",
+            "Comma Nexus Shop",
+            "--json",
+        ],
+        env,
+    )
+    assert p_comma.returncode == 0, p_comma.stderr + p_comma.stdout
+    obj = json.loads(p_comma.stdout)
+    assert obj["schema_version"] == "nexus-1.0"
+    assert obj["shop"] == "Comma Nexus Shop"
+    assert obj["jurisdiction_count"] == 51
+    assert obj["sales_conservation_verified"] is True
+    assert set(obj["registered_states"]) == {"CA", "NY"}
+    assert obj["triggered_states"] == ["FL", "GA"]
+    assert obj["approaching_states"] == ["WA"]
+
+    # 3) Repeatable --registered FL --registered GA suppresses all triggered exposure
+    p_rep = _run_cli(
+        ["nexus", "--demo", "--registered", "FL", "--registered", "GA", "--json"],
+        env,
+    )
+    assert p_rep.returncode == 0, p_rep.stderr + p_rep.stdout
+    rep_obj = json.loads(p_rep.stdout)
+    assert rep_obj["triggered_states"] == []
+    assert rep_obj["total_estimated_exposure_usd"] == 0.0
+    assert set(rep_obj["registered_states"]) == {"FL", "GA"}
+
+    # 4) Demo --markdown
+    p_md = _run_cli(["nexus", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One US 50-State (+DC) Economic Nexus Monitor" in p_md.stdout
+    assert "### 2. Prioritized Registration Queue" in p_md.stdout
+
+    # 5) Custom --file (JSON & CSV)
+    orders_json = tmp_path / "orders.json"
+    orders_json.write_text(
+        json.dumps(
+            [
+                {"order_id": "O-1", "state": "TX", "gross_sales_usd": 510000.0, "order_count": 400},
+                {"order_id": "O-2", "state": "DE", "gross_sales_usd": 200000.0, "order_count": 250},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["nexus", "--file", str(orders_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["sales_conservation_verified"] is True
+    assert fobj["triggered_states"] == ["TX"]
+    assert fobj["exempt_states"] == ["DE"]
+
+    orders_csv = tmp_path / "orders.csv"
+    orders_csv.write_text(
+        "order_id,state,gross_sales_usd,order_count\n"
+        "C-1,FL,125000.00,150\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["nexus", "--file", str(orders_csv), "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    assert json.loads(p_csv.stdout)["triggered_states"] == ["FL"]
+
+    # 6) Friendly exit 1 on errors
+    assert _run_cli(["nexus", "--no-demo"], env).returncode == 1
+    assert _run_cli(["nexus", "--demo", "--approaching", "0"], env).returncode == 1
+    assert _run_cli(["nexus", "--demo", "--approaching", "100"], env).returncode == 1
+    assert _run_cli(["nexus", "--file", str(tmp_path / "missing.json")], env).returncode == 1

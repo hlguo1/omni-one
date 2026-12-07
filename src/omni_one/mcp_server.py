@@ -1,30 +1,33 @@
 """
-Omni-One MCP server v3.0 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v3.1 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, Unified Autonomous CFO Decision Brief Orchestrator (10-engine
-RFC-6962 Merkle-sealed executive plan), Multi-Channel Ad-Spend POAS & Stop-Loss
-Hamilton Budget Reallocator, Landed-Cost & Tariff Margin Shield (Hamilton
-largest-remainder exact-cent shipment apportionment), Dead-Stock Carrying-Cost &
-Liquidation Markdown Planner, IRS 1099-K <-> Schedule C Tax-Season Reconciliation
-& 1040-ES Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital
-Cash Runway & Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort
-Retention & RFM/LTV Engine, Marketplace Fee Schedule Auditor & Dispute Generator,
-Multi-Shop Multi-Currency Portfolio Consolidation (RFC-6962 Merkle roll-up),
-Margin Sentinel Longitudinal Drift Early Warning, Webhook & Digest Notification
-Payloads (Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender Audit
-Packets, Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs, Tax &
-Cash Reserve Vault, Double-Entry General Ledger & CPA Exports, Cryptographic Close
-Diff, Morning Brief HTML Digest, Action Checklist, What-If Simulator, Longitudinal
-Memory, and all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
+Exposes Seller OS, Subscription & Recurring Revenue (exact integer-cent MRR/ARR
+waterfall, NRR/GRR, Quick Ratio & prioritized dunning recovery), US 50-State
+(+ DC) Economic Sales-Tax Nexus Monitor (South Dakota v. Wayfair shield with
+51-jurisdiction registry & back-tax exposure), Unified Autonomous CFO Decision
+Brief Orchestrator (10-engine RFC-6962 Merkle-sealed executive plan), Multi-Channel
+Ad-Spend POAS & Stop-Loss Hamilton Budget Reallocator, Landed-Cost & Tariff Margin
+Shield (Hamilton largest-remainder exact-cent shipment apportionment), Dead-Stock
+Carrying-Cost & Liquidation Markdown Planner, IRS 1099-K <-> Schedule C Tax-Season
+Reconciliation & 1040-ES Engine, Unit-Economics SKU Pricing & Bundle Optimizer,
+Working-Capital Cash Runway & Supplier Payment-Terms Planner, Privacy-Safe Customer
+Cohort Retention & RFM/LTV Engine, Marketplace Fee Schedule Auditor & Dispute
+Generator, Multi-Shop Multi-Currency Portfolio Consolidation (RFC-6962 Merkle
+roll-up), Margin Sentinel Longitudinal Drift Early Warning, Webhook & Digest
+Notification Payloads (Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender
+Audit Packets, Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs,
+Tax & Cash Reserve Vault, Double-Entry General Ledger & CPA Exports, Cryptographic
+Close Diff, Morning Brief HTML Digest, Action Checklist, What-If Simulator,
+Longitudinal Memory, and all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
 
 Protocol support (stdio, zero extra dependencies):
   1. Standard MCP JSON-RPC 2.0 (protocolVersion 2024-11-05 default; 2025-03-26 negotiated):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (40 tools, full JSON Schema per tool)
+       - tools/list               (42 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (17 concrete omni:// resources)
+       - resources/list           (19 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -97,6 +100,7 @@ from omni_one.mcp.tools import (
     tool_margin_sentinel,
     tool_micro_close,
     tool_morning_digest,
+    tool_nexus,
     tool_notify_payload,
     tool_ops_close,
     tool_pipeline_analyze,
@@ -113,6 +117,7 @@ from omni_one.mcp.tools import (
     tool_seller_operations,
     tool_seller_scenarios,
     tool_simulate_profit,
+    tool_subscriptions,
     tool_tax_cash_reserve,
     tool_tax_season,
     tool_verify_close,
@@ -172,6 +177,7 @@ __all__ = [
     "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",
+    "tool_nexus",
     "tool_notify_payload",
     "tool_ops_close",
     "tool_pipeline_analyze",
@@ -188,6 +194,7 @@ __all__ = [
     "tool_seller_operations",
     "tool_seller_scenarios",
     "tool_simulate_profit",
+    "tool_subscriptions",
     "tool_tax_cash_reserve",
     "tool_tax_season",
     "tool_verify_close",

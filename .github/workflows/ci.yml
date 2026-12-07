@@ -72,8 +72,9 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 40, t['mcp']
-          assert t['mcp']['resources'] == 19 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['version'] == '3.1.0', t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 42, t['mcp']
+          assert t['mcp']['resources'] == 21 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -119,7 +120,11 @@ jobs:
           from omni_one.packs.cfo_orchestrator import verify_cfo_brief
           cfo = client.post('/api/v1/seller/cfo', json={'demo': True, 'verify': True})
           assert cfo.status_code == 200 and cfo.json()['impact_conservation_verified'] is True and len(cfo.json()['cfo_brief_merkle_root']) == 64 and cfo.json()['verification']['verified'] is True and verify_cfo_brief(cfo.json())['verified'] is True, cfo.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v3.0 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock/ad-roas/cfo 200, tools 40, resources 19, counters 20')
+          sub = client.post('/api/v1/seller/subscriptions', json={'demo': True})
+          assert sub.status_code == 200 and sub.json()['mrr_conservation_verified'] is True and sub.json()['ending_mrr_usd'] > 0 and len(sub.json()['dunning_recovery_queue']) == 3, sub.text[:300]
+          nx = client.post('/api/v1/seller/nexus', json={'demo': True})
+          assert nx.status_code == 200 and nx.json()['sales_conservation_verified'] is True and nx.json()['jurisdiction_count'] == 51 and nx.json()['triggered_count'] == 2, nx.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v3.1 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock/ad-roas/cfo/subscriptions/nexus 200, tools 42, resources 21, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -128,8 +133,8 @@ jobs:
       - name: CLI smoke
         run: |
           PYTHONPATH=src python3 -m omni_one.cli doctor
-          PYTHONPATH=src python3 -m omni_one.cli doctor --json
-          PYTHONPATH=src python3 -m omni_one.cli version --json
+          PYTHONPATH=src python3 -m omni_one.cli doctor --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['edition']=='3.1.0', d; print('doctor --json edition:', d['edition'])"
+          PYTHONPATH=src python3 -m omni_one.cli version --json | python3 -c "import json,sys; v=json.load(sys.stdin); assert v['edition']=='3.1.0' and v['mcp_tools']==42 and v['mcp_resources']==21, v; print('version --json OK:', v['edition'], v['mcp_tools'], v['mcp_resources'])"
           PYTHONPATH=src python3 -m omni_one.cli briefing --demo --json /tmp/briefing.json
           PYTHONPATH=src python3 -m omni_one.cli scenarios --demo | head -n 20
           PYTHONPATH=src python3 -m omni_one.cli close --demo --out /tmp/close_today
@@ -156,6 +161,8 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli dead-stock --demo
           PYTHONPATH=src python3 -m omni_one.cli ad-roas --demo
           PYTHONPATH=src python3 -m omni_one.cli cfo --demo --verify --html-out /tmp/ci_cfo_brief.html
+          PYTHONPATH=src python3 -m omni_one.cli subscriptions --demo
+          PYTHONPATH=src python3 -m omni_one.cli nexus --demo
           PYTHONPATH=src python3 -m omni_one.cli completion bash | head -n 5
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10

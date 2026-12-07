@@ -10,8 +10,10 @@ Multi-Shop Portfolio Consolidator, Working-Capital Cash Runway, Customer Cohorts
 & RFM/LTV, IRS 1099-K / Schedule C Tax-Season Reconciliation, Unit-Economics
 SKU Pricing & Bundle Optimizer, Landed-Cost & Tariff Margin Shield, Dead-Stock
 & Liquidation Markdown Planner, Ad-Spend POAS & Stop-Loss Reallocator, Unified
-Autonomous CFO Decision Brief Orchestrator, Action Checklist (GET/POST), What-If
-Simulator, Longitudinal History, and Daily Close CSV export. $0, offline-first.
+Autonomous CFO Decision Brief Orchestrator, Subscription & Recurring Revenue
+MRR/ARR Waterfall & Dunning Recovery, US 50-State (+DC) Economic Sales-Tax Nexus
+Monitor, Action Checklist (GET/POST), What-If Simulator, Longitudinal History,
+and Daily Close CSV export. $0, offline-first.
 """
 from __future__ import annotations
 
@@ -1952,6 +1954,193 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             out = dict(res)
             out["format"] = fmt
             out["rendered"] = render_cfo_brief_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/subscriptions",
+        tags=["Seller OS"],
+        summary="SUBSCRIPTION & RECURRING REVENUE ENGINE: exact-cent MRR/ARR waterfall, NRR/GRR, Quick Ratio & dunning queue ($0)",
+    )
+    async def seller_subscriptions(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze recurring revenue MRR/ARR waterfall, NRR/GRR, churn, implied LTV & dunning recovery."""
+        from omni_one.packs.subscription_metrics import (
+            analyze_subscriptions,
+            make_demo_subscription_ledger,
+            render_subscriptions_markdown,
+            render_subscriptions_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported subscriptions format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        period_label = str(payload.get("period_label") or "2026-11")
+        gross_margin_pct = (
+            payload["gross_margin_pct"] if payload.get("gross_margin_pct") is not None else 65.0
+        )
+
+        records_data: list[dict[str, Any]] | dict[str, Any]
+        if "records" in payload and payload["records"] is not None:
+            raw_records = payload["records"]
+            if isinstance(raw_records, list):
+                if not all(isinstance(it, dict) for it in raw_records):
+                    raise HTTPException(
+                        status_code=400, detail="records must be a list of subscription dicts"
+                    )
+                records_data = raw_records
+            elif isinstance(raw_records, dict):
+                records_data = raw_records
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="records must be a list of subscription dicts or a JSON object",
+                )
+        elif "subscriptions" in payload and payload["subscriptions"] is not None:
+            raw_subs = payload["subscriptions"]
+            if isinstance(raw_subs, list):
+                if not all(isinstance(it, dict) for it in raw_subs):
+                    raise HTTPException(
+                        status_code=400, detail="subscriptions must be a list of subscription dicts"
+                    )
+                records_data = raw_subs
+            elif isinstance(raw_subs, dict):
+                records_data = raw_subs
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="subscriptions must be a list of subscription dicts or a JSON object",
+                )
+        elif payload.get("demo", True):
+            records_data = make_demo_subscription_ledger(seed=seed, shop=shop)
+        else:
+            raise HTTPException(status_code=400, detail="Provide records or set demo=true.")
+
+        try:
+            res = analyze_subscriptions(
+                records_data,
+                gross_margin_pct=gross_margin_pct,
+                period_label=period_label,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_subscriptions_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_subscriptions_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/nexus",
+        tags=["Seller OS"],
+        summary="US 50-STATE (+DC) ECONOMIC NEXUS MONITOR: Wayfair thresholds, sales conservation & exposure shield ($0)",
+    )
+    async def seller_nexus(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit trailing-12-month US multi-state orders across all 51 jurisdictions for economic sales-tax nexus."""
+        from omni_one.packs.nexus_monitor import (
+            audit_economic_nexus,
+            make_demo_nexus_orders,
+            render_nexus_markdown,
+            render_nexus_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported nexus format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        registered_states = payload.get("registered_states")
+        approaching_pct = (
+            payload["approaching_pct"] if payload.get("approaching_pct") is not None else 80.0
+        )
+
+        orders_data: list[dict[str, Any]] | dict[str, Any]
+        if "orders" in payload and payload["orders"] is not None:
+            raw_orders = payload["orders"]
+            if isinstance(raw_orders, list):
+                if not all(isinstance(it, dict) for it in raw_orders):
+                    raise HTTPException(
+                        status_code=400, detail="orders must be a list of order dicts"
+                    )
+                orders_data = raw_orders
+            elif isinstance(raw_orders, dict):
+                orders_data = raw_orders
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="orders must be a list of order dicts or a JSON object",
+                )
+        elif "state_sales" in payload and payload["state_sales"] is not None:
+            raw_ss = payload["state_sales"]
+            if not isinstance(raw_ss, dict):
+                raise HTTPException(
+                    status_code=400,
+                    detail="state_sales must be a JSON object mapping state codes to sales dicts or numbers",
+                )
+            normalized_states: dict[str, dict[str, Any]] = {}
+            for st_key, st_val in raw_ss.items():
+                if isinstance(st_val, dict):
+                    normalized_states[str(st_key)] = dict(st_val)
+                else:
+                    normalized_states[str(st_key)] = {"gross_sales_usd": st_val}
+            orders_data = {"states": normalized_states}
+        elif payload.get("demo", True):
+            orders_data = make_demo_nexus_orders(seed=seed, shop=shop)
+        else:
+            raise HTTPException(status_code=400, detail="Provide orders or set demo=true.")
+
+        try:
+            res = audit_economic_nexus(
+                orders_data,
+                registered_states=registered_states,
+                approaching_pct=approaching_pct,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_nexus_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_nexus_terminal(res)
             return out
         return res
 

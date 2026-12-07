@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.0)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.1)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.0.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.1.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.0 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.1 sidecars (29 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.0 Sidecar Examples
+## v2.0–v3.1 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -317,9 +317,47 @@ console.log(
 );
 ```
 
-## API Surface
+### Recurring Revenue MRR Waterfall & US Economic Nexus Audit (`analyzeSubscriptions`, `auditNexus`)
 
-### Core Seller OS
+```ts
+// Exact integer-cent MRR waterfall, bounded GRR/NRR, Quick Ratio & prioritized dunning recovery
+const subs = await client.analyzeSubscriptions({
+  demo: true,
+  shop: "our shop",
+  gross_margin_pct: 65.0,
+  period_label: "2026-11",
+});
+console.log(
+  subs.mrr_conservation_verified, // true (starting + new + expansion + reactivation - contraction - churned === ending)
+  subs.ending_mrr_usd, // 1066.00 (golden demo)
+  subs.arr_usd, // 12792.00
+  subs.grr_pct, // 93.12 (0 <= grr_pct <= 100)
+  subs.nrr_pct, // 113.99 (grr_pct <= nrr_pct)
+  subs.quick_ratio, // 4.53
+  subs.dunning_recovery_queue[0]?.citation, // verbatim "[subs:14]" citation
+);
+
+// 51-jurisdiction US sales tax economic nexus audit (50 states + DC; South Dakota v. Wayfair)
+const nexus = await client.auditNexus({
+  demo: true,
+  shop: "our shop",
+  registered_states: ["CA"],
+  approaching_pct: 80.0,
+});
+console.log(
+  nexus.jurisdiction_count, // 51 (50 states + DC)
+  nexus.sales_conservation_verified, // true (exact 0c drift across all states)
+  nexus.triggered_states, // e.g. ["FL", "GA"]
+  nexus.approaching_states, // e.g. ["WA", "PA"]
+  nexus.exempt_states, // active NO_STATE_SALES_TAX states (AK, DE, MT, NH, OR)
+  nexus.total_estimated_exposure_usd,
+  nexus.registration_queue[0]?.citation, // verbatim "[nexus:FL]" citation
+);
+```
+
+## API Surface (29 Endpoints)
+
+### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -333,7 +371,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.0 Sidecars
+### v2.0–v3.1 Sidecars (23 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -359,19 +397,21 @@ console.log(
 | `analyzeDeadStock(payload)` | `POST /api/v1/seller/dead-stock` | `DeadStockResult` |
 | `analyzeAdRoas(payload)` | `POST /api/v1/seller/ad-roas` | `AdRoasResult` |
 | `cfoBrief(payload)` | `POST /api/v1/seller/cfo` | `CfoBriefResult` |
+| `analyzeSubscriptions(req)` | `POST /api/v1/seller/subscriptions` | `SubscriptionMetricsReport` |
+| `auditNexus(req)` | `POST /api/v1/seller/nexus` | `NexusAuditReport` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
 ```ts
-import { closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
+import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  AdRoasRequest,
-  AdRoasResult,
-  CfoBriefRequest,
-  CfoBriefResult,
+  SubscriptionMetricsRequest,
+  SubscriptionMetricsReport,
+  NexusAuditRequest,
+  NexusAuditReport,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -394,8 +434,8 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, v3.0 endpoints,
-# sidecar mock-HTTP roundtrips, citation preservation, and retry logic
+# spins local expectations only; asserts method shapes, all 29 v3.1 endpoints,
+# sidecar mock-HTTP roundtrips, MRR/nexus conservation invariants, citation preservation, and retry logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.
