@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.5.0";
+export const SDK_VERSION = "3.6.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.5 Sidecar Response Interfaces
+// v2.0–v3.6 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -4397,6 +4397,313 @@ export interface SupplierScorecardReport {
   [extra: string]: unknown;
 }
 
+/**
+ * Per-employee fully-loaded payroll burden, statutory wage-cap employer tax
+ * (`$168,600` FICA Social Security OASDI / `$7,000` FUTA+SUTA), and continuous
+ * marginal-bracket sales commission row inside `PayrollBurdenReport.employees`
+ * (`payroll-1.0`).
+ * Exact integer-cent conservation (`0c` drift):
+ * - `net_commissionable_sales_cents === max(0, gross_sales_cents - refund_clawback_cents)`
+ * - `clawback_saved_commission_cents === gross_commission_cents - net_commission_cents`
+ * - `base_pay_cents + overtime_pay_cents + net_commission_cents === gross_pay_cents`
+ * - `fica_ss_cents + fica_medicare_cents + futa_suta_cents + workers_comp_cents === employer_taxes_cents`
+ * - `employer_taxes_cents + benefits_match_cents === employer_burden_cents`
+ * - `gross_pay_cents + employer_burden_cents === fully_loaded_cents`
+ */
+export interface EmployeePayrollRow {
+  employee_id: string;
+  name: string;
+  role: string;
+  department: string;
+  fte: number;
+  is_direct_labor: boolean;
+  base_pay_cents: number;
+  base_pay_usd: number;
+  overtime_pay_cents: number;
+  overtime_pay_usd: number;
+  gross_sales_cents: number;
+  gross_sales_usd: number;
+  refund_clawback_cents: number;
+  refund_clawback_usd: number;
+  net_commissionable_sales_cents: number;
+  net_commissionable_sales_usd: number;
+  gross_commission_cents: number;
+  gross_commission_usd: number;
+  /** Continuous piecewise marginal-bracket net commission after refund clawback (zero cliff jumps). */
+  net_commission_cents: number;
+  net_commission_usd: number;
+  clawback_saved_commission_cents: number;
+  clawback_saved_commission_usd: number;
+  effective_commission_rate_pct: number;
+  /** Per-tier marginal commission breakdown (`$0-$25k @ 5%`, `$25k-$75k @ 8%`, `$75k+ @ 12%`). */
+  commission_brackets: Array<Record<string, unknown>>;
+  gross_pay_cents: number;
+  gross_pay_usd: number;
+  /** Cumulative YTD wages prior to this pay period (cents). */
+  ytd_wages_prior_cents: number;
+  ytd_wages_prior_usd: number;
+  /** Cumulative YTD wages after this pay period (`ytd_wages_prior_cents + gross_pay_cents`). */
+  ytd_wages_after_cents: number;
+  ytd_wages_after_usd: number;
+  /** Portion of current gross pay below the `$168,600` Social Security OASDI wage cap (cents). */
+  fica_ss_taxable_cents: number;
+  fica_ss_taxable_usd: number;
+  fica_ss_cents: number;
+  fica_ss_usd: number;
+  fica_ss_capped: boolean;
+  /** Uncapped `1.45%` employer FICA Medicare tax (cents). */
+  fica_medicare_cents: number;
+  fica_medicare_usd: number;
+  /** Portion of current gross pay below the `$7,000` FUTA+SUTA wage cap (cents). */
+  futa_suta_taxable_cents: number;
+  futa_suta_taxable_usd: number;
+  futa_suta_cents: number;
+  futa_suta_usd: number;
+  futa_suta_capped: boolean;
+  /** Employer Workers' Compensation (`1.2%` default on gross pay, cents). */
+  workers_comp_cents: number;
+  workers_comp_usd: number;
+  employer_taxes_cents: number;
+  employer_taxes_usd: number;
+  benefits_match_cents: number;
+  benefits_match_usd: number;
+  employer_burden_cents: number;
+  employer_burden_usd: number;
+  effective_burden_pct: number;
+  fully_loaded_cents: number;
+  fully_loaded_usd: number;
+  /** Verbatim [payroll:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Employer Payroll Burden, Marginal-Bracket Commissions & Balanced Accrual
+ * Journal report (`payroll-1.0`, POST /api/v1/seller/payroll).
+ * Enforces exact integer-cent wage-cap tax math (`$168,600` SS / `$7,000` FUTA),
+ * continuous marginal-bracket commissions with refund clawback (no cliff jumps),
+ * exact `0c` conservation (`payroll_conservation_verified`), and balanced
+ * double-entry payroll accrual journals (`journal_balanced`, `debits_cents === credits_cents`).
+ */
+export interface PayrollBurdenReport {
+  schema_version: string;
+  shop: string;
+  period_label: string;
+  status: "NO_DATA" | "LABOR_RATIO_ALERT" | "WATCH" | "HEALTHY" | string;
+  employee_count: number;
+  direct_labor_headcount: number;
+  total_fte: number;
+  direct_labor_fte: number;
+  net_revenue_cents: number;
+  net_revenue_usd: number;
+  gross_profit_cents: number;
+  gross_profit_usd: number;
+  total_base_pay_cents: number;
+  total_base_pay_usd: number;
+  total_overtime_pay_cents: number;
+  total_overtime_pay_usd: number;
+  total_gross_sales_cents: number;
+  total_gross_sales_usd: number;
+  total_refund_clawback_cents: number;
+  total_refund_clawback_usd: number;
+  total_net_commissionable_sales_cents: number;
+  total_net_commissionable_sales_usd: number;
+  total_gross_commission_cents: number;
+  total_gross_commission_usd: number;
+  total_net_commission_cents: number;
+  total_net_commission_usd: number;
+  total_clawback_saved_commission_cents: number;
+  total_clawback_saved_commission_usd: number;
+  total_gross_pay_cents: number;
+  total_gross_pay_usd: number;
+  total_fica_ss_cents: number;
+  total_fica_ss_usd: number;
+  total_fica_medicare_cents: number;
+  total_fica_medicare_usd: number;
+  total_futa_suta_cents: number;
+  total_futa_suta_usd: number;
+  total_workers_comp_cents: number;
+  total_workers_comp_usd: number;
+  total_employer_taxes_cents: number;
+  total_employer_taxes_usd: number;
+  total_benefits_match_cents: number;
+  total_benefits_match_usd: number;
+  total_employer_burden_cents: number;
+  total_employer_burden_usd: number;
+  total_fully_loaded_cents: number;
+  total_fully_loaded_usd: number;
+  direct_labor_cents: number;
+  direct_labor_usd: number;
+  indirect_labor_cents: number;
+  indirect_labor_usd: number;
+  effective_burden_pct: number;
+  payroll_pct_of_revenue: number | null;
+  /** Labor Efficiency Ratio (`gross_profit / direct_labor`, null if zero direct labor). */
+  labor_efficiency_ratio: number | null;
+  revenue_per_fte_cents: number;
+  revenue_per_fte_usd: number;
+  payroll_cost_per_fte_cents: number;
+  payroll_cost_per_fte_usd: number;
+  /** True iff per-employee, department & direct/indirect labor roll-ups conserve with 0c drift. */
+  payroll_conservation_verified: boolean;
+  /** True iff `accrual_journal.debits_cents === accrual_journal.credits_cents` (`imbalance_cents === 0`). */
+  journal_balanced: boolean;
+  /** Per-employee payroll burden & marginal-bracket commission rows with verbatim citations. */
+  employees: EmployeePayrollRow[];
+  /** Department-level fully-loaded labor burden roll-ups. */
+  by_department: Array<Record<string, unknown>>;
+  /** Aggregate marginal-bracket commission & refund clawback savings summary. */
+  commission_summary: Record<string, unknown>;
+  /** Wage-cap trigger events (`$168,600` FICA SS / `$7,000` FUTA+SUTA partial & full exemptions). */
+  tax_cap_events: Array<Record<string, unknown>>;
+  /** Balanced double-entry payroll accrual journal tie-out (`debits === credits`). */
+  accrual_journal: {
+    balanced: boolean;
+    debits_cents: number;
+    credits_cents: number;
+    debits_usd: number;
+    credits_usd: number;
+    total_debits_cents: number;
+    total_credits_cents: number;
+    total_debits_usd: number;
+    total_credits_usd: number;
+    imbalance_cents: number;
+    entry_count: number;
+    entries: LedgerEntry[];
+    [extra: string]: unknown;
+  };
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Ready-to-file parcel carrier refund / dispute claim ticket inside
+ * `ShippingAuditReport.carrier_claim_tickets` (`shipping-1.0`).
+ * Covers Guaranteed Service Refund (GSR) late deliveries, duplicate tracking
+ * charges, and erroneous accessorial surcharge disputes, preserving verbatim
+ * `[ship:row]` citations and copy-paste `dispute_copy`.
+ */
+export interface ShippingClaimTicket {
+  priority: number;
+  claim_type: "GSR_LATE_DELIVERY" | "DUPLICATE_CHARGE" | "SURCHARGE_DISPUTE" | string;
+  shipment_id: string;
+  tracking_number: string;
+  carrier: "UPS" | "FedEx" | "USPS" | "DHL" | string;
+  service: string;
+  billed_cents: number;
+  billed_usd: number;
+  /** Exact non-overlapping refundable claim amount (`0 < claimable_refund_cents <= billed_cents`). */
+  claimable_refund_cents: number;
+  claimable_refund_usd: number;
+  delivered_late_minutes: number;
+  reason: string;
+  claim_deadline_days: number;
+  claim_deadline_guidance: string;
+  /** Ready-to-file carrier dispute message referencing tracking number and verbatim citation. */
+  dispute_copy: string;
+  /** Verbatim [ship:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-carrier parcel shipping invoice audit summary inside
+ * `ShippingAuditReport.by_carrier` (`shipping-1.0`).
+ * Satisfies exact non-overlapping recovery conservation:
+ * `claimable_refund_cents + optimization_savings_cents === recoverable_cents <= billed_cents`.
+ */
+export interface ShippingCarrierSummary {
+  carrier: "UPS" | "FedEx" | "USPS" | "DHL" | string;
+  shipment_count: number;
+  billed_cents: number;
+  billed_usd: number;
+  claimable_refund_cents: number;
+  claimable_refund_usd: number;
+  optimization_savings_cents: number;
+  optimization_savings_usd: number;
+  recoverable_cents: number;
+  recoverable_usd: number;
+  effective_recovery_pct: number;
+  dim_trapped_count: number;
+  claim_ticket_count: number;
+  optimization_action_count: number;
+  optimal_count: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Parcel Shipping Carrier DIM-Weight & GSR Invoice Auditor report (`shipping-1.0`,
+ * POST /api/v1/seller/shipping-audit).
+ * Computes exact `ROUND_CEILING` dimensional weight (`ceil(L*W*H/139)`),
+ * enforces non-overlapping recovery caps (`claimable_refund + optimization_savings <= billed`,
+ * `shipping_conservation_verified === true`), and emits ready-to-file
+ * `carrier_claim_tickets` and `packaging_rate_actions` anchored to verbatim `[ship:row]` citations.
+ */
+export interface ShippingAuditReport {
+  schema_version: string;
+  shop: string;
+  status: "NO_DATA" | "RECOVERY_ALERT" | "OPTIMIZATION_AVAILABLE" | "OPTIMAL" | string;
+  /** Dimensional-weight divisor (default `139` cubic inches per pound). */
+  dim_divisor: number;
+  parameters?: Record<string, unknown>;
+  shipment_count: number;
+  carrier_count: number;
+  total_billed_cents: number;
+  total_billed_usd: number;
+  /** Total immediate carrier claimable refunds (GSR late delivery + duplicate charges + surcharge disputes). */
+  total_claimable_refund_cents: number;
+  total_claimable_refund_usd: number;
+  /** Non-overlapping carton right-sizing DIM & rate-shopping savings (never double-counted against refunds). */
+  total_optimization_savings_cents: number;
+  total_optimization_savings_usd: number;
+  /** Exact combined recovery (`total_claimable_refund_cents + total_optimization_savings_cents <= total_billed_cents`). */
+  total_recoverable_cents: number;
+  total_recoverable_usd: number;
+  /** Exact post-recovery shipping spend (`total_billed_cents - total_recoverable_cents`). */
+  net_optimized_spend_cents: number;
+  net_optimized_spend_usd: number;
+  effective_recovery_pct: number;
+  claim_ticket_count: number;
+  packaging_rate_action_count: number;
+  dim_trapped_count: number;
+  dim_trap_action_count: number;
+  rate_shop_action_count: number;
+  optimal_shipment_count: number;
+  total_dim_penalty_lbs: number;
+  /**
+   * True iff per-shipment & per-carrier roll-ups conserve with `0c` drift AND
+   * `claimable_refund_cents + optimization_savings_cents <= billed_cents` holds
+   * on every shipment, every carrier, and the portfolio total.
+   */
+  shipping_conservation_verified: boolean;
+  /** Exact integer-cent conservation residual across carrier & shipment roll-ups (strictly 0). */
+  shipping_conservation_residual_cents: number;
+  /** Issue-category rollup summaries (`DUPLICATE_CHARGE`, `GSR_LATE_DELIVERY`, `SURCHARGE_DISPUTE`, `DIM_WEIGHT_TRAP`, `RATE_SHOP_OVERPAY`, `OPTIMAL`). */
+  by_issue_category: Record<string, Record<string, unknown>>;
+  /** Per-carrier invoice audit & recovery summaries. */
+  by_carrier: ShippingCarrierSummary[];
+  /** Ready-to-file carrier claim tickets prioritized by refund amount with verbatim `[ship:row]` citations. */
+  carrier_claim_tickets: ShippingClaimTicket[];
+  /** Prioritized carton right-sizing (DIM trap) & carrier rate-shopping actions with verbatim citations. */
+  packaging_rate_actions: Array<Record<string, unknown>>;
+  /** Audited shipment invoice rows with exact `ROUND_CEILING` DIM-weight math & citations. */
+  audited_shipments: Array<Record<string, unknown>>;
+  /** Verbatim [ship:row] / [file:line] citations — never stripped. */
+  citations: string[];
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -5057,6 +5364,40 @@ export interface SupplierScorecardRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for auditPayrollBurden (POST /api/v1/seller/payroll).
+ */
+export interface PayrollBurdenRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  roster_data?: Record<string, unknown> | Array<Record<string, unknown>>;
+  employees?: Array<Record<string, unknown>>;
+  period_label?: string;
+  net_revenue_usd?: number | null;
+  gross_profit_usd?: number | null;
+  commission_tiers?: Array<Record<string, unknown> | unknown[]>;
+  tax_defaults?: Record<string, number | string>;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditShippingInvoices (POST /api/v1/seller/shipping-audit).
+ */
+export interface ShippingAuditRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  shipments?: Array<Record<string, unknown>> | Record<string, unknown>;
+  invoices?: Array<Record<string, unknown>>;
+  dim_divisor?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -5359,10 +5700,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.5):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.6):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.5 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.6 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -5374,7 +5715,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        reconcilePayouts, auditChargebacks,
  *        buildFinancialStatements, planWarehouseRebalance,
  *        auditArAging, auditPromoMargins,
- *        analyzeBudgetVariance, auditSuppliers.
+ *        analyzeBudgetVariance, auditSuppliers,
+ *        auditPayrollBurden, auditShippingInvoices.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -6109,6 +6451,41 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<SupplierScorecardReport>(ENDPOINTS.sellerSuppliers, body, transportOpts);
   }
+
+  // -- v3.6 Sidecar Engines (Payroll Burden & Shipping DIM/GSR Auditor) -----
+
+  /**
+   * Audit fully-loaded employer payroll burden, statutory wage-cap employer
+   * taxes (`$168,600` Social Security OASDI / `$7,000` FUTA), continuous
+   * marginal-bracket sales commissions (no cliff jumps), and balanced
+   * double-entry payroll accrual journals (`payroll-1.0`) with exact
+   * integer-cent conservation (`payroll_conservation_verified`, `0c` drift),
+   * balanced journal tie-out (`journal_balanced`), and verbatim `[payroll:row]` citations.
+   * POST /api/v1/seller/payroll.
+   */
+  async auditPayrollBurden(
+    req: PayrollBurdenRequest = { demo: true },
+  ): Promise<PayrollBurdenReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<PayrollBurdenReport>(ENDPOINTS.sellerPayroll, body, transportOpts);
+  }
+
+  /**
+   * Audit parcel shipping carrier invoices (UPS, FedEx, USPS, DHL) for
+   * `ROUND_CEILING` DIM-weight overcharges (`ceil(L*W*H/139)`), Guaranteed
+   * Service Refund (GSR) late-delivery credits, duplicate billing, and
+   * non-overlapping packaging optimization savings (`shipping-1.0`), enforcing
+   * exact recovery conservation (`claimable_refund + optimization_savings <= billed`,
+   * `shipping_conservation_verified`) and emitting ready-to-file carrier claim
+   * tickets with verbatim `[ship:row]` citations.
+   * POST /api/v1/seller/shipping-audit.
+   */
+  async auditShippingInvoices(
+    req: ShippingAuditRequest = { demo: true },
+  ): Promise<ShippingAuditReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<ShippingAuditReport>(ENDPOINTS.sellerShippingAudit, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -6129,7 +6506,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.5 parity — 37 endpoints)
+ * ENDPOINT MAP (v3.6 parity — 39 endpoints)
  *  POST /api/v1/seller/briefing         { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run    { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations       { demo, seed }                -> OperationsResult
@@ -6167,6 +6544,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/promo-audit      { demo | orders | promo_rules } -> PromoAuditReport
  *  POST /api/v1/seller/budget-variance  { demo | plan_data | lines }  -> BudgetVarianceReport
  *  POST /api/v1/seller/suppliers        { demo | pos | folder }       -> SupplierScorecardReport
+ *  POST /api/v1/seller/payroll          { demo | employees | folder } -> PayrollBurdenReport
+ *  POST /api/v1/seller/shipping-audit   { demo | shipments | folder } -> ShippingAuditReport
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -6213,6 +6592,8 @@ export const ENDPOINTS = {
   sellerPromoAudit: "/api/v1/seller/promo-audit",
   sellerBudgetVariance: "/api/v1/seller/budget-variance",
   sellerSuppliers: "/api/v1/seller/suppliers",
+  sellerPayroll: "/api/v1/seller/payroll",
+  sellerShippingAudit: "/api/v1/seller/shipping-audit",
 } as const;
 
 /** Endpoint path union type. */

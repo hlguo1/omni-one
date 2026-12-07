@@ -1,5 +1,5 @@
 /**
- * Omni-One v3.3 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v3.6 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -1687,7 +1687,346 @@
   renderNexusStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 22-Chapter Living Documentation Reader
+     7E. Chapter III-E — Live Browser RFC-6962 Cryptographic Tamper & Merkle
+         Proof Playground (#vcp-studio · v3.6)
+         Compact synchronous pure-JS FIPS 180-4 SHA-256 + RFC-6962 0x00/0x01
+         Bit-exact parity with src/omni_one/core/proof.py (kpi:true_profit).
+     ------------------------------------------------------------------------ */
+  var VCP_STUDIO_K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ]);
+
+  function vcpSha256Bytes(bytes) {
+    var len = bytes.length, hi = Math.floor((len * 8) / 0x100000000), lo = (len * 8) >>> 0;
+    var pad = (len + 9 + 63) & ~63, msg = new Uint8Array(pad);
+    msg.set(bytes); msg[len] = 0x80;
+    var dv = new DataView(msg.buffer);
+    dv.setUint32(pad - 8, hi, false); dv.setUint32(pad - 4, lo, false);
+    var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    var h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19, w = new Uint32Array(64);
+    for (var o = 0; o < pad; o += 64) {
+      var i;
+      for (i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4, false);
+      for (i = 16; i < 64; i++) {
+        var s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+        var s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (i = 0; i < 64; i++) {
+        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        var ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + VCP_STUDIO_K[i] + w[i]) >>> 0;
+        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        var maj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map(function (x) { return ("00000000" + x.toString(16)).slice(-8); }).join("");
+  }
+
+  function vcpUtf8Bytes(str) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str);
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    }
+    return new Uint8Array(out);
+  }
+
+  function vcpHexToBytes(hex) {
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return out;
+  }
+
+  function vcpCanonicalJson(val) {
+    if (val === null || typeof val === "boolean") return JSON.stringify(val);
+    if (typeof val === "number") return (Object.is(val, -0) || val === 0) ? "0" : String(val);
+    if (typeof val === "string") return JSON.stringify(val);
+    if (Array.isArray(val)) return "[" + val.map(vcpCanonicalJson).join(",") + "]";
+    return "{" + Object.keys(val).sort().map(function (k) {
+      return JSON.stringify(k) + ":" + vcpCanonicalJson(val[k]);
+    }).join(",") + "}";
+  }
+
+  function vcpHashLeaf(canonicalStr) {
+    var payload = vcpUtf8Bytes(canonicalStr);
+    var buf = new Uint8Array(1 + payload.length);
+    buf[0] = 0x00;
+    buf.set(payload, 1);
+    return vcpSha256Bytes(buf);
+  }
+
+  function vcpHashNode(leftHex, rightHex) {
+    var l = vcpHexToBytes(leftHex), r = vcpHexToBytes(rightHex);
+    var buf = new Uint8Array(1 + l.length + r.length);
+    buf[0] = 0x01;
+    buf.set(l, 1);
+    buf.set(r, 1 + l.length);
+    return vcpSha256Bytes(buf);
+  }
+
+  function vcpHammingBits(hexA, hexB) {
+    var diff = 0;
+    var n = Math.min(hexA.length, hexB.length);
+    for (var i = 0; i < n; i++) {
+      var x = parseInt(hexA.charAt(i), 16) ^ parseInt(hexB.charAt(i), 16);
+      while (x > 0) { diff += x & 1; x >>= 1; }
+    }
+    return diff;
+  }
+
+  // Authentic Golden VCP v1 proof extracted verbatim from Python tool_prove_claim('kpi:true_profit', demo=True)
+  var VCP_STUDIO_SEALED_ROOT = "f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d";
+  var VCP_STUDIO_GOLDEN_VALUE = 169.09;
+  var VCP_STUDIO_LEAF_INDEX = 10;
+  var VCP_STUDIO_PATH = [
+    { side: "right", hash: "8ee2f5fca487bbee6ac7aa733ef4af82db1d335fd690056357d70cbcac0e59cb" },
+    { side: "left",  hash: "ed6dce481393be362159deca3f317b9b6ed07b22a1be22d4ea93e4d243e80bd7" },
+    { side: "right", hash: "868a3d053e62e7be872cbe1505b4c244f30933e0904409c62d729994ccee284f" },
+    { side: "left",  hash: "1dc3ccdfc391d82ffe6f62eaaa2cfd9ebbb83e40809117a60d3eb90d3c7c1138" },
+    { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
+    { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
+  ];
+  var VCP_STUDIO_PRESETS = {
+    golden:        169.09,
+    tamper_cent:   169.10,
+    tamper_dollar: 170.09
+  };
+
+  function computeVcpStudioTrace(rawValue) {
+    var claim = {
+      claim_id: "kpi:true_profit",
+      kind: "kpi",
+      metric: "true_profit",
+      value: rawValue,
+      citation: "[close:kpis]",
+      source_file: "",
+      line: null
+    };
+    var canonical = vcpCanonicalJson(claim);
+    var leafHash = vcpHashLeaf(canonical);
+    var steps = [{ hop: 0, label: "LEAF #10", domain: "0x00", hash: leafHash, siblingSide: null, siblingHash: null }];
+    var cur = leafHash;
+    for (var i = 0; i < VCP_STUDIO_PATH.length; i++) {
+      var st = VCP_STUDIO_PATH[i];
+      cur = st.side === "right" ? vcpHashNode(cur, st.hash) : vcpHashNode(st.hash, cur);
+      steps.push({
+        hop: i + 1,
+        label: i === VCP_STUDIO_PATH.length - 1 ? "ROOT · L6" : "HOP " + (i + 1) + " · L" + (i + 1),
+        domain: "0x01",
+        hash: cur,
+        siblingSide: st.side,
+        siblingHash: st.hash
+      });
+    }
+    var verified = cur === VCP_STUDIO_SEALED_ROOT;
+    return {
+      claim: claim,
+      canonical: canonical,
+      leafHash: leafHash,
+      computedRoot: cur,
+      sealedRoot: VCP_STUDIO_SEALED_ROOT,
+      verified: verified,
+      bitDiff: verified ? 0 : vcpHammingBits(cur, VCP_STUDIO_SEALED_ROOT),
+      steps: steps
+    };
+  }
+
+  var VCP_GOLDEN_REF = computeVcpStudioTrace(VCP_STUDIO_GOLDEN_VALUE);
+
+  var vcpStudioSvg = document.getElementById("vcp-svg");
+  var vcpPresetBtnsEl = document.getElementById("vcpPresetBtns");
+  var vcpClaimInputEl = document.getElementById("vcp-claim-input");
+  var activeVcpPreset = "golden";
+
+  function drawVcpStudioSvg(trace) {
+    if (!vcpStudioSvg) return;
+    var ok = trace.verified;
+    var accent = ok ? "var(--emerald)" : "var(--crimson)";
+    var accentFill = ok ? "rgba(10, 104, 71, 0.11)" : "rgba(168, 40, 40, 0.12)";
+    var parts = [];
+
+    // Header status strip inside SVG
+    parts.push('<text x="14" y="15" font-family="var(--mono)" font-size="9" font-weight="700" fill="var(--ink-muted)">RFC-6962 MERKLE ASCENT · 6 HOPS · 42 LEAVES</text>');
+    parts.push('<text x="626" y="15" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="' + accent + '">' + (ok ? "= SEALED ROOT ✓ (0/256 BIT DIFF)" : "≠ SEALED ROOT ✗ (" + trace.bitDiff + "/256 BITS FLIPPED)") + "</text>");
+
+    var rowYs = [26, 74, 120, 166, 212, 258, 306];
+    var rowHs = [34, 32, 32, 32, 32, 32, 40];
+
+    // Draw upward spine connectors first (behind node rectangles)
+    for (var c = 0; c < 6; c++) {
+      var topEnd = rowYs[c] + rowHs[c];
+      var botStart = rowYs[c + 1];
+      parts.push('<line x1="226" y1="' + botStart + '" x2="226" y2="' + topEnd + '" stroke="' + accent + '" stroke-width="1.8" stroke-opacity="0.72"/>');
+      parts.push('<polygon points="222,' + (topEnd + 5) + ' 230,' + (topEnd + 5) + ' 226,' + topEnd + '" fill="' + accent + '" fill-opacity="0.85"/>');
+    }
+
+    // Draw rows from Root (step 6 -> r=0) down to Leaf (step 0 -> r=6)
+    for (var r = 0; r < 7; r++) {
+      var stepIdx = 6 - r;
+      var st = trace.steps[stepIdx];
+      var refSt = VCP_GOLDEN_REF.steps[stepIdx];
+      var nodeMatches = st.hash === refSt.hash;
+      var nodeCol = nodeMatches ? "var(--emerald)" : "var(--crimson)";
+      var nodeBg = nodeMatches ? "rgba(10, 104, 71, 0.10)" : "rgba(168, 40, 40, 0.11)";
+      var y = rowYs[r];
+      var h = rowHs[r];
+      var cy = y + h / 2;
+
+      // Left level tag
+      parts.push('<rect x="14" y="' + (y + 3) + '" width="78" height="' + (h - 6) + '" rx="4" fill="currentColor" fill-opacity="0.06"/>');
+      parts.push('<text x="53" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="9" font-weight="700" fill="' + (r === 0 || r === 6 ? nodeCol : "var(--ink-secondary)") + '">' + st.label + "</text>");
+
+      // Active computed hash node
+      parts.push('<rect x="102" y="' + y + '" width="248" height="' + h + '" rx="5" fill="' + (r === 0 ? accentFill : nodeBg) + '" stroke="' + nodeCol + '" stroke-width="' + (r === 0 || r === 6 ? "1.6" : "1.15") + '" stroke-opacity="0.82"/>');
+      var hashShort = st.hash.slice(0, 10) + "…" + st.hash.slice(-8);
+      if (r === 6) {
+        parts.push('<text x="112" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="' + nodeCol + '">0x00 || JCS(kpi:true_profit = ' + escHtml(String(trace.claim.value)) + ")</text>");
+        parts.push('<text x="112" y="' + (y + 30) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="var(--ink)">' + hashShort + (nodeMatches ? "  ✓" : "  ✗") + "</text>");
+      } else {
+        parts.push('<text x="112" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="' + (r === 0 ? nodeCol : "var(--ink)") + '">' + st.domain + " · " + hashShort + "</text>");
+        parts.push('<text x="340" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="' + nodeCol + '">' + (nodeMatches ? "✓" : "✗") + "</text>");
+      }
+
+      if (st.siblingHash) {
+        // Combiner connector & sibling node
+        var sideTag = st.siblingSide === "right" ? "R" : "L";
+        parts.push('<line x1="350" y1="' + cy.toFixed(1) + '" x2="416" y2="' + cy.toFixed(1) + '" stroke="var(--brass)" stroke-width="1.2" stroke-dasharray="3 2.5"/>');
+        parts.push('<circle cx="383" cy="' + cy.toFixed(1) + '" r="10.5" fill="var(--bg)" stroke="var(--brass)" stroke-width="1.2"/>');
+        parts.push('<text x="383" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--brass)">⊕</text>');
+
+        parts.push('<rect x="416" y="' + (y + 2) + '" width="210" height="' + (h - 4) + '" rx="4" fill="currentColor" fill-opacity="0.045" stroke="var(--brass)" stroke-opacity="0.45" stroke-width="1"/>');
+        parts.push('<text x="426" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="8.9" font-weight="700" fill="var(--brass)">' + sideTag + ':</text>');
+        parts.push('<text x="444" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="8.9" fill="var(--ink-secondary)">' + st.siblingHash.slice(0, 12) + "…" + st.siblingHash.slice(-6) + "</text>");
+      } else {
+        // Right-hand Sealed Anchor Summary pill beside Leaf #10
+        parts.push('<rect x="416" y="' + y + '" width="210" height="' + h + '" rx="5" fill="currentColor" fill-opacity="0.045" stroke="currentColor" stroke-opacity="0.18" stroke-width="1"/>');
+        parts.push('<text x="426" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.3" font-weight="700" fill="var(--ink-muted)">SEALED ANCHOR (seed=42)</text>');
+        parts.push('<text x="426" y="' + (y + 30) + '" font-family="var(--mono)" font-size="8.9" font-weight="700" fill="var(--ink)">' + VCP_STUDIO_SEALED_ROOT.slice(0, 12) + "…" + VCP_STUDIO_SEALED_ROOT.slice(-8) + "</text>");
+      }
+    }
+
+    vcpStudioSvg.innerHTML = parts.join("");
+  }
+
+  function renderVcpStudio() {
+    if (!vcpStudioSvg || !vcpClaimInputEl) return;
+    var rawText = String(vcpClaimInputEl.value || "").trim();
+    var numVal = Number(rawText);
+    var candidateVal = (rawText !== "" && isFinite(numVal)) ? numVal : rawText;
+    var trace = computeVcpStudioTrace(candidateVal);
+    var ok = trace.verified;
+
+    var verdictEl = document.getElementById("vcp-verdict");
+    var statusPillEl = document.getElementById("vcpStatusPill");
+    var verdictMainEl = document.getElementById("vcpVerdictMain");
+    var parityBadgeEl = document.getElementById("vcpParityBadge");
+    var deltaEl = document.getElementById("vcpDeltaOut");
+    var leafOutEl = document.getElementById("vcpLeafHashOut");
+    var rootOutEl = document.getElementById("vcpComputedRootOut");
+    var sealedOutEl = document.getElementById("vcpSealedRootOut");
+    var hopsEl = document.getElementById("vcpMetricHops");
+    var diffEl = document.getElementById("vcpMetricBitDiff");
+
+    if (verdictEl) verdictEl.className = "directive-banner" + (ok ? "" : " deficit");
+    if (statusPillEl) {
+      statusPillEl.textContent = ok ? "PASS · 6/6" : "FAIL · TAMPERED";
+      statusPillEl.className = "vcp-status-pill " + (ok ? "verified" : "tampered");
+    }
+    if (verdictMainEl) {
+      verdictMainEl.textContent = ok
+        ? "✓ VERIFIED — RFC-6962 MERKLE ROOT MATCHES (6/6 HOPS)"
+        : "✗ TAMPERED — MERKLE ROOT MISMATCH (" + trace.bitDiff + "/256 root bits diverged)";
+    }
+    if (parityBadgeEl) {
+      parityBadgeEl.textContent = ok
+        ? "vcp-1.0 · RFC-6962 · 6/6 hops matched"
+        : "vcp-1.0 · RFC-6962 · ROOT MISMATCH (" + trace.bitDiff + " bits)";
+      parityBadgeEl.style.color = ok ? "var(--emerald)" : "var(--crimson)";
+    }
+    if (deltaEl) {
+      if (typeof candidateVal === "number") {
+        var d = Math.round((candidateVal - VCP_STUDIO_GOLDEN_VALUE) * 100) / 100;
+        deltaEl.textContent = d === 0
+          ? "Δ $0.00 · authentic"
+          : "Δ " + (d > 0 ? "+$" : "−$") + Math.abs(d).toFixed(2) + " · forged";
+        deltaEl.style.color = d === 0 ? "var(--emerald)" : "var(--crimson)";
+      } else {
+        deltaEl.textContent = "non-numeric · forged";
+        deltaEl.style.color = "var(--crimson)";
+      }
+    }
+    vcpClaimInputEl.classList.toggle("is-tampered", !ok);
+
+    if (leafOutEl) {
+      leafOutEl.textContent = trace.leafHash;
+      leafOutEl.className = "vcp-hash-val " + (trace.leafHash === VCP_GOLDEN_REF.leafHash ? "match" : "mismatch");
+    }
+    if (rootOutEl) {
+      rootOutEl.textContent = trace.computedRoot;
+      rootOutEl.className = "vcp-hash-val " + (ok ? "match" : "mismatch");
+    }
+    if (sealedOutEl) sealedOutEl.textContent = trace.sealedRoot;
+
+    if (hopsEl) {
+      hopsEl.textContent = ok ? "6 / 6" : "0 / 6";
+      hopsEl.className = "vmetric-v tabular " + (ok ? "safe" : "bad");
+    }
+    if (diffEl) {
+      diffEl.textContent = trace.bitDiff + " / 256";
+      diffEl.className = "vmetric-v tabular " + (ok ? "safe" : "bad");
+    }
+
+    if (vcpPresetBtnsEl) {
+      var btns = vcpPresetBtnsEl.querySelectorAll("[data-vcp-preset]");
+      for (var i = 0; i < btns.length; i++) {
+        var isAct = btns[i].getAttribute("data-vcp-preset") === activeVcpPreset;
+        btns[i].classList.toggle("active", isAct);
+        btns[i].setAttribute("aria-pressed", String(isAct));
+      }
+    }
+
+    drawVcpStudioSvg(trace);
+  }
+
+  if (vcpPresetBtnsEl) {
+    vcpPresetBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-vcp-preset]");
+      if (!btn || !vcpClaimInputEl) return;
+      var key = btn.getAttribute("data-vcp-preset");
+      if (!(key in VCP_STUDIO_PRESETS)) return;
+      activeVcpPreset = key;
+      vcpClaimInputEl.value = VCP_STUDIO_PRESETS[key].toFixed(2);
+      renderVcpStudio();
+    });
+  }
+  if (vcpClaimInputEl) {
+    vcpClaimInputEl.addEventListener("input", function () {
+      var val = Number(vcpClaimInputEl.value);
+      activeVcpPreset = "";
+      if (val === VCP_STUDIO_PRESETS.golden) activeVcpPreset = "golden";
+      else if (val === VCP_STUDIO_PRESETS.tamper_cent) activeVcpPreset = "tamper_cent";
+      else if (val === VCP_STUDIO_PRESETS.tamper_dollar) activeVcpPreset = "tamper_dollar";
+      renderVcpStudio();
+    });
+  }
+  renderVcpStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 23-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -1812,7 +2151,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.5 (50-Tool Milestone) & CLI Command Theater (30 Interactive Sessions)
+     10. Chapter VI — MCP v3.6 (52 Tools · 31 URIs) & CLI Command Theater (32 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1829,13 +2168,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.5.0 stdio handshake (50-Tool Milestone)</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.6.0 stdio handshake (52 Tools · 31 URIs)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 50 tools · 29 URIs (incl. <span class="hl-key">omni://shop/budget-variance</span> &amp; <span class="hl-key">omni://shop/suppliers</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/budget-variance</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">budget-1.0</span>", "ytd_rev_variance_usd": <span class="hl-ok">64850.00</span>, "volume_variance_usd": <span class="hl-ok">123000.00</span>,\n' +
-        '   "price_variance_usd": <span class="hl-key">-58150.00</span>, "fy_reforecast_ni_usd": <span class="hl-ok">154971.60</span>, "pv_conservation_verified": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 52 tools · 31 URIs (incl. <span class="hl-key">omni://shop/payroll</span> &amp; <span class="hl-key">omni://shop/shipping-audit</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/payroll</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">payroll-1.0</span>", "fully_loaded_usd": <span class="hl-ok">42543.86</span>, "ler": <span class="hl-ok">9.33</span>,\n' +
+        '   "payroll_conservation_verified": <span class="hl-ok">true</span>, "journal_balanced": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1854,7 +2193,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205.9ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/budget-variance</span>, <span class="hl-key">omni://shop/suppliers</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/payroll</span>, <span class="hl-key">omni://shop/shipping-audit</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -2164,6 +2503,28 @@
         '  [B ·  83] <span class="hl-key">SUP-NOVA-ROAST</span>        AUDIT_QUALITY       100.0% OTIF · 6.65% defect ($825.80 recov) <span class="hl-dim">[po:12]..[po:14]</span>\n' +
         '  [B ·  82] <span class="hl-key">SUP-APEX-CERAMICS</span>     NEGOTIATE_REBATE    100.0% OTIF · +856bps creep ($1,164.30 recov) <span class="hl-dim">[po:5]..[po:8]</span>\n' +
         '  [F ·  57] <span class="hl-key">SUP-VALLEY-PACK</span>       DUAL_SOURCE_URGENT    0.0% OTIF · 81.0% fill ($138.60 recov) <span class="hl-dim">[po:9]..[po:11]</span>'
+    },
+    payroll: {
+      cmd: "omni-one payroll --demo",
+      output:
+        '<span class="hl-dim"># Employer Payroll Burden, Wage Caps ($168.6k SS / $7k FUTA), Marginal Commissions &amp; LER (payroll-1.0 · ADR-0017 · 0c drift)</span>\n' +
+        '<span class="hl-key">OMNI-ONE PAYROLL BURDEN</span> · 2026-11 · 6 emp (5.5 FTE) · <span class="hl-key">LABOR_RATIO_ALERT</span> · <span class="hl-ok">payroll_conservation_verified: TRUE</span> · <span class="hl-ok">journal_balanced: TRUE</span>\n' +
+        '  Gross Pay:   Base <span class="hl-dim">$29,900.00</span> + OT <span class="hl-dim">$1,152.00</span> + Net Comm <span class="hl-ok">$5,500.00</span> (<span class="hl-ok">$440.00 clawback saved</span>) = <span class="hl-ok">$36,552.00</span>\n' +
+        '  Burden:      Employer Burden <span class="hl-key">$5,991.86 (16.39%)</span> <span class="hl-dim">[FICA SS $168.6k &amp; FUTA $7k caps · EMP-001, EMP-006]</span> → Fully Loaded <span class="hl-ok">$42,543.86</span>\n' +
+        '  Efficiency:  Payroll % Rev <span class="hl-key">28.75%</span> ($148k rev) · <span class="hl-ok">LER 9.33</span> · Rev/FTE <span class="hl-ok">$26,909.09</span> · Direct $9,911.15 + Indirect $32,632.71\n' +
+        '  Commissions: <span class="hl-ok">EMP-002 Marcus Chen</span> $3,850.00 net ($360.00 saved) <span class="hl-dim">[payroll:3]</span> · <span class="hl-ok">EMP-003 Priya Nair</span> $1,650.00 ($80.00 saved) <span class="hl-dim">[payroll:4]</span>\n' +
+        '<span class="hl-ok">✓</span> Accrual Journal: <span class="hl-ok">BALANCED</span> · Debits <span class="hl-ok">$42,543.86</span> == Credits <span class="hl-ok">$42,543.86</span> (6100/6110/6120 → 2100/2110 · 0c imbalance)'
+    },
+    "shipping-audit": {
+      cmd: "omni-one shipping-audit --demo",
+      output:
+        '<span class="hl-dim"># Parcel Shipping Carrier DIM-Weight (ROUND_CEILING) &amp; GSR Invoice Auditor (shipping-1.0 · ADR-0017 · 0c drift)</span>\n' +
+        '<span class="hl-key">OMNI-ONE SHIPPING AUDITOR</span> · 16 shipments (UPS · FedEx · USPS · DHL · DIM 139) · <span class="hl-key">RECOVERY_ALERT</span> · <span class="hl-ok">shipping_conservation_verified: TRUE</span>\n' +
+        '  Recovery:    Billed <span class="hl-dim">$537.00</span> → Refunds <span class="hl-ok">$149.60 (5 tickets)</span> + Opt <span class="hl-ok">$55.50 (5 actions)</span> = <span class="hl-ok">$205.10 Recoverable (38.19%)</span> · Net $331.90\n' +
+        '  Claimable:   2 GSR Late <span class="hl-key">$102.70</span> (FedEx <span class="hl-key">SHP-1002 $54.20</span> · UPS <span class="hl-key">SHP-1001 $48.50</span>) · 1 Dup <span class="hl-key">$18.75</span> (SHP-1003) · 2 Surcharge <span class="hl-key">$28.15</span>\n' +
+        '  DIM Traps:   3 traps <span class="hl-key">$42.00 (+33 lb billed air)</span> — DHL <span class="hl-key">SHP-1008 $23.50</span> (+14lb) · FedEx <span class="hl-key">SHP-1007 $10.25</span> (+10lb) · UPS <span class="hl-key">SHP-1006 $8.25</span> (+9lb)\n' +
+        '  Rate-Shop:   2 switches <span class="hl-ok">$13.50</span> — FedEx→USPS <span class="hl-dim">SHP-1010 $7.10 [ship:10]</span> · UPS→USPS <span class="hl-dim">SHP-1009 $6.40 [ship:9]</span>\n' +
+        '<span class="hl-ok">✓</span> Non-Overlapping Bound: <span class="hl-ok">recoverable ($205.10) &lt;= billed ($537.00)</span> · 5 claim tickets ready before 15d GSR deadlines'
     }
   };
 
@@ -2223,6 +2584,18 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Live Browser RFC-6962 Cryptographic Tamper & Merkle Proof Playground (#vcp-studio)", sub: "Pure-JS FIPS 180-4 SHA-256 over real kpi:true_profit ($169.09) 6-hop proof — flip +$0.01 and watch VERIFIED → TAMPERED", cat: "Action", run: function () {
+      var el = document.getElementById("vcp-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Employer Payroll Burden & Marginal Commissions (31 · payroll)", sub: "6 emp (5.5 FTE) · Gross $36,552 + Burden $5,991.86 (16.39%) = $42,543.86 · LER 9.33 · Balanced Accrual GL (0c)", cat: "Action", run: function () {
+      renderSession("payroll");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Parcel Shipping Carrier DIM/GSR Auditor (32 · shipping-audit)", sub: "16 shipments (UPS/FedEx/USPS/DHL) · $537 billed → $149.60 refunds + $55.50 DIM/rate opt = $205.10 (38.19% · 0c)", cat: "Action", run: function () {
+      renderSession("shipping-audit");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio)", sub: "Toggle FL/GA/WA/PA/CO/CA/TX/NY registrations & watch $14,791.68 → $6,774.84 → $0.00 exposure recompute live", cat: "Action", run: function () {
       var el = document.getElementById("nexus-studio");
       if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -2359,7 +2732,7 @@
     }}
   ];
 
-  // Index all 22 Living Docs chapters
+  // Index all 23 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -2372,7 +2745,7 @@
     });
   });
 
-  // Index all 50 MCP tools (50-Tool Milestone)
+  // Index all 52 MCP tools (v3.6)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -2399,7 +2772,9 @@
     ar_aging: "ar-aging",
     promo_audit: "promo-audit",
     budget_variance: "budget-variance",
-    suppliers: "suppliers"
+    suppliers: "suppliers",
+    payroll: "payroll",
+    shipping_audit: "shipping-audit"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

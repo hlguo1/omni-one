@@ -2953,6 +2953,204 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/payroll",
+        tags=["Seller OS"],
+        summary="EMPLOYER PAYROLL BURDEN, COMMISSIONS & LER: wage-capped FICA/FUTA, marginal brackets & accrual journal ($0)",
+    )
+    async def seller_payroll(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit employer payroll burden, wage-capped taxes, marginal commissions, LER & balanced accrual journal."""
+        from omni_one.packs.payroll_burden import (
+            audit_payroll_burden,
+            make_demo_payroll_roster,
+            render_payroll_markdown,
+            render_payroll_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported payroll format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        explicit_shop = str(payload["shop"]) if payload.get("shop") is not None else None
+        net_revenue_usd = payload.get("net_revenue_usd")
+        gross_profit_usd = payload.get("gross_profit_usd")
+
+        employees_data: list[dict[str, Any]] | None = None
+        if "employees" in payload and payload["employees"] is not None:
+            raw_emps = payload["employees"]
+            if not isinstance(raw_emps, list) or not all(isinstance(it, dict) for it in raw_emps):
+                raise HTTPException(
+                    status_code=400, detail="employees must be a list of employee dicts"
+                )
+            employees_data = raw_emps
+
+        roster_input: dict[str, Any] | list[dict[str, Any]]
+        shop_arg: str | None
+        if "roster_data" in payload and payload["roster_data"] is not None:
+            raw_rd = payload["roster_data"]
+            if isinstance(raw_rd, dict):
+                roster_dict = dict(raw_rd)
+                if employees_data is not None and "employees" not in roster_dict:
+                    roster_dict["employees"] = employees_data
+                if payload.get("period_label") is not None and "period_label" not in roster_dict:
+                    roster_dict["period_label"] = payload["period_label"]
+                roster_input = roster_dict
+            elif isinstance(raw_rd, list):
+                if not all(isinstance(it, dict) for it in raw_rd):
+                    raise HTTPException(
+                        status_code=400, detail="roster_data list must contain employee dicts"
+                    )
+                roster_input = raw_rd
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="roster_data must be a JSON object or a list of employee dicts",
+                )
+            shop_arg = explicit_shop
+        elif employees_data is not None:
+            roster_dict = {"employees": employees_data}
+            if payload.get("period_label") is not None:
+                roster_dict["period_label"] = payload["period_label"]
+            roster_input = roster_dict
+            shop_arg = explicit_shop
+        elif payload.get("demo", True):
+            roster_input = make_demo_payroll_roster(seed=seed, shop=shop)
+            shop_arg = shop
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide roster_data, employees, or set demo=true."
+            )
+
+        try:
+            res = audit_payroll_burden(
+                roster_input,
+                net_revenue_usd=net_revenue_usd,
+                gross_profit_usd=gross_profit_usd,
+                shop=shop_arg,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_payroll_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_payroll_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/shipping-audit",
+        tags=["Seller OS"],
+        summary="SHIPPING CARRIER DIM-WEIGHT & GSR AUDITOR: parcel invoice refunds, DIM traps & rate-shopping ($0)",
+    )
+    async def seller_shipping_audit(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit parcel carrier invoices for GSR late deliveries, duplicates, surcharges, DIM traps & rate-shop overpays."""
+        from omni_one.packs.shipping_auditor import (
+            DEFAULT_DIM_DIVISOR,
+            audit_shipping_invoices,
+            make_demo_shipping_invoices,
+            render_shipping_markdown,
+            render_shipping_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported shipping-audit format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        dim_divisor = (
+            payload["dim_divisor"] if payload.get("dim_divisor") is not None else DEFAULT_DIM_DIVISOR
+        )
+
+        ship_data: list[dict[str, Any]] | dict[str, Any]
+        if "shipments" in payload and payload["shipments"] is not None:
+            raw_ships = payload["shipments"]
+            if isinstance(raw_ships, list):
+                if not all(isinstance(it, dict) for it in raw_ships):
+                    raise HTTPException(
+                        status_code=400, detail="shipments must be a list of shipment dicts"
+                    )
+                ship_data = raw_ships
+            elif isinstance(raw_ships, dict):
+                ship_data = raw_ships
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="shipments must be a list of shipment dicts or a JSON object",
+                )
+        elif "invoices" in payload and payload["invoices"] is not None:
+            raw_invs = payload["invoices"]
+            if isinstance(raw_invs, list):
+                if not all(isinstance(it, dict) for it in raw_invs):
+                    raise HTTPException(
+                        status_code=400, detail="invoices must be a list of shipment dicts"
+                    )
+                ship_data = raw_invs
+            elif isinstance(raw_invs, dict):
+                ship_data = raw_invs
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="invoices must be a list of shipment dicts or a JSON object",
+                )
+        elif payload.get("demo", True):
+            ship_data = make_demo_shipping_invoices(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide shipments, invoices, or set demo=true."
+            )
+
+        try:
+            res = audit_shipping_invoices(
+                ship_data,
+                dim_divisor=dim_divisor,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_shipping_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_shipping_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],

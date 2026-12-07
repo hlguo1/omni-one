@@ -1,13 +1,18 @@
 """
-Omni-One MCP server v3.5 — backward-compatible facade over `omni_one.mcp` (50-Tool Milestone).
+Omni-One MCP server v3.6 — backward-compatible facade over `omni_one.mcp` (52 Tools).
 
-Exposes Seller OS, FP&A Operating Budget-vs-Actuals, Price/Volume Variance & Full-Year
-Reforecast Engine (exact 3-way 0c conservation across line-item variance, SKU price/volume
-decomposition & FY reforecast bridge), Supplier Performance Scorecard (OTIF, Fill Rate,
-Defects) & Unit Cost-Creep Auditor (100-pt weighted scorecard, exact 0c cost-creep/defect
-conservation & prioritized procurement queue), B2B Wholesale AR Aging, DSO & ASC 326 CECL
-Credit Shield (exact integer-cent bucket & account conservation, automated credit holds &
-prioritized collections queue), Promo, Coupon & Discount-Stacking Margin-Erosion Auditor
+Exposes Seller OS, Employer Payroll Burden, Tiered Marginal Commissions & Labor Efficiency
+Ratio Engine (exact wage-capped FICA SS/FUTA employer taxes, zero-cliff marginal brackets,
+refund clawback netting, LER & balanced double-entry accrual journal with 0c conservation),
+Parcel Carrier Invoice, Dimensional-Weight (DIM) & Guaranteed Service Refund (GSR) Auditor
+(exact ROUND_CEILING DIM math, non-double-counted recovery bounds, 0c conservation & ready-
+to-file UPS/FedEx/USPS/DHL claim tickets), FP&A Operating Budget-vs-Actuals, Price/Volume
+Variance & Full-Year Reforecast Engine (exact 3-way 0c conservation across line-item variance,
+SKU price/volume decomposition & FY reforecast bridge), Supplier Performance Scorecard (OTIF,
+Fill Rate, Defects) & Unit Cost-Creep Auditor (100-pt weighted scorecard, exact 0c cost-creep/
+defect conservation & prioritized procurement queue), B2B Wholesale AR Aging, DSO & ASC 326
+CECL Credit Shield (exact integer-cent bucket & account conservation, automated credit holds
+& prioritized collections queue), Promo, Coupon & Discount-Stacking Margin-Erosion Auditor
 (exact rational Hamilton Largest-Remainder multi-code apportionment, leaked VIP/staff code
 detection & negative-margin bleed recovery), GAAP-Style 3-Statement Financial Package
 Engine (exact integer-cent Income Statement, ASC 230 Indirect Cash Flow Statement,
@@ -42,9 +47,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (50 tools, full JSON Schema per tool)
+       - tools/list               (52 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (27 concrete omni:// resources)
+       - resources/list           (29 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -124,6 +129,7 @@ from omni_one.mcp.tools import (
     tool_notify_payload,
     tool_ops_close,
     tool_payouts,
+    tool_payroll,
     tool_pipeline_analyze,
     tool_pipeline_close,
     tool_portfolio_consolidate,
@@ -139,6 +145,7 @@ from omni_one.mcp.tools import (
     tool_seller_close,
     tool_seller_operations,
     tool_seller_scenarios,
+    tool_shipping_audit,
     tool_simulate_profit,
     tool_statements,
     tool_subscriptions,
@@ -209,6 +216,7 @@ __all__ = [
     "tool_notify_payload",
     "tool_ops_close",
     "tool_payouts",
+    "tool_payroll",
     "tool_pipeline_analyze",
     "tool_pipeline_close",
     "tool_portfolio_consolidate",
@@ -224,6 +232,7 @@ __all__ = [
     "tool_seller_close",
     "tool_seller_operations",
     "tool_seller_scenarios",
+    "tool_shipping_audit",
     "tool_simulate_profit",
     "tool_statements",
     "tool_subscriptions",

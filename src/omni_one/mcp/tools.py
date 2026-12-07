@@ -2488,6 +2488,151 @@ def tool_suppliers(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_payroll(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit employer payroll burden, wage-capped taxes, marginal commissions, LER & balanced accrual journal."""
+    from omni_one.packs.payroll_burden import (
+        audit_payroll_burden,
+        make_demo_payroll_roster,
+        render_payroll_markdown,
+        render_payroll_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported payroll format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    explicit_shop = str(args["shop"]) if args.get("shop") is not None else None
+    net_revenue_usd = args.get("net_revenue_usd")
+    gross_profit_usd = args.get("gross_profit_usd")
+
+    employees_data: list[dict[str, Any]] | None = None
+    if "employees" in args and args["employees"] is not None:
+        raw_emps = args["employees"]
+        if not isinstance(raw_emps, list) or not all(isinstance(it, dict) for it in raw_emps):
+            raise ValueError("employees must be a list of employee dicts")
+        employees_data = raw_emps
+
+    roster_input: dict[str, Any] | list[dict[str, Any]]
+    shop_arg: str | None
+    if "roster_data" in args and args["roster_data"] is not None:
+        raw_rd = args["roster_data"]
+        if isinstance(raw_rd, dict):
+            roster_dict = dict(raw_rd)
+            if employees_data is not None and "employees" not in roster_dict:
+                roster_dict["employees"] = employees_data
+            if args.get("period_label") is not None and "period_label" not in roster_dict:
+                roster_dict["period_label"] = args["period_label"]
+            roster_input = roster_dict
+        elif isinstance(raw_rd, list):
+            if not all(isinstance(it, dict) for it in raw_rd):
+                raise ValueError("roster_data list must contain employee dicts")
+            roster_input = raw_rd
+        else:
+            raise ValueError("roster_data must be a dict or a list of employee dicts")
+        shop_arg = explicit_shop
+    elif employees_data is not None:
+        roster_dict = {"employees": employees_data}
+        if args.get("period_label") is not None:
+            roster_dict["period_label"] = args["period_label"]
+        roster_input = roster_dict
+        shop_arg = explicit_shop
+    elif args.get("demo", True):
+        roster_input = make_demo_payroll_roster(seed=seed, shop=shop)
+        shop_arg = shop
+    else:
+        raise ValueError("Provide roster_data, employees, or set demo=True.")
+
+    report = audit_payroll_burden(
+        roster_input,
+        net_revenue_usd=net_revenue_usd,
+        gross_profit_usd=gross_profit_usd,
+        shop=shop_arg,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = render_payroll_markdown(report) if fmt == "markdown" else render_payroll_terminal(report)
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_shipping_audit(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit parcel shipping invoices for GSR late deliveries, duplicates, surcharges, DIM traps & rate-shop overpays."""
+    from omni_one.packs.shipping_auditor import (
+        DEFAULT_DIM_DIVISOR,
+        audit_shipping_invoices,
+        make_demo_shipping_invoices,
+        render_shipping_markdown,
+        render_shipping_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(
+            f"Unsupported shipping_audit format {fmt!r}. Use json|markdown|terminal."
+        )
+
+    shop = str(args.get("shop") or "our shop")
+    dim_divisor = args["dim_divisor"] if args.get("dim_divisor") is not None else DEFAULT_DIM_DIVISOR
+
+    ship_data: list[dict[str, Any]] | dict[str, Any]
+    if "shipments" in args and args["shipments"] is not None:
+        raw_ships = args["shipments"]
+        if isinstance(raw_ships, list):
+            if not all(isinstance(it, dict) for it in raw_ships):
+                raise ValueError("shipments must be a list of shipment dicts")
+            ship_data = raw_ships
+        elif isinstance(raw_ships, dict):
+            ship_data = raw_ships
+        else:
+            raise ValueError("shipments must be a list of shipment dicts or a wrapper dict")
+    elif "invoices" in args and args["invoices"] is not None:
+        raw_invs = args["invoices"]
+        if isinstance(raw_invs, list):
+            if not all(isinstance(it, dict) for it in raw_invs):
+                raise ValueError("invoices must be a list of shipment dicts")
+            ship_data = raw_invs
+        elif isinstance(raw_invs, dict):
+            ship_data = raw_invs
+        else:
+            raise ValueError("invoices must be a list of shipment dicts or a wrapper dict")
+    elif args.get("demo", True):
+        ship_data = make_demo_shipping_invoices(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide shipments, invoices, or set demo=True.")
+
+    report = audit_shipping_invoices(
+        ship_data,
+        dim_divisor=dim_divisor,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_shipping_markdown(report) if fmt == "markdown" else render_shipping_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -2673,6 +2818,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "promo_audit": tool_promo_audit,
     "budget_variance": tool_budget_variance,
     "suppliers": tool_suppliers,
+    "payroll": tool_payroll,
+    "shipping_audit": tool_shipping_audit,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -4069,6 +4216,68 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "payroll": {
+        "description": "Audit fully-loaded employer payroll burden, statutory wage-capped employer taxes (FICA Social Security 6.2% up to $168,600 cap, Medicare 1.45%, FUTA/SUTA 3.4% up to $7,000 cap, Workers' Comp 1.2%), zero-cliff marginal-bracket sales commissions with refund clawback netting, Labor Efficiency Ratio (LER), and balanced double-entry payroll accrual journal (6100/6110/6120 DR vs 2100/2110 CR) asserting exact 0c integer-cent conservation (payroll_conservation_verified, journal_balanced) with verbatim [payroll:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "roster_data": {
+                    "type": ["object", "array"],
+                    "description": "Optional structured payroll roster dict ({shop?, period_label?, net_revenue_usd?, gross_profit_usd?, employees: [...]}) or flat list of employee dicts",
+                },
+                "employees": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of employee dicts ([{employee_id?, name?, role?, department?, fte?, is_direct_labor?, base_pay_usd, overtime_pay_usd?, gross_sales_usd?, refund_clawback_usd?, benefits_match_usd?, ytd_wages_prior_usd?, citation?}])",
+                },
+                "net_revenue_usd": {
+                    "type": "number",
+                    "description": "Optional period net revenue (USD >= 0) for Payroll % of Revenue and Rev/FTE metrics",
+                },
+                "gross_profit_usd": {
+                    "type": "number",
+                    "description": "Optional period gross profit (USD) for Labor Efficiency Ratio (LER = Gross Profit / Direct Labor)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "shipping_audit": {
+        "description": "Audit parcel carrier invoices (UPS, FedEx, USPS, DHL) for Guaranteed Service Refund (GSR) late deliveries, duplicate billed tracking lines, erroneous accessorial surcharges, exact ROUND_CEILING dimensional-weight (DIM) traps (ceil(L*W*H/dim_divisor)), and rate-shopping overpays, asserting non-double-counted recovery bounds (claimable_refund + optimization_savings <= billed) and exact 0c integer-cent conservation (shipping_conservation_verified) with ready-to-file carrier claim tickets and verbatim [ship:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shipments": {
+                    "type": ["array", "object"],
+                    "description": "Optional list of parcel shipment dicts ([{shipment_id?, tracking_number?, carrier, service?, actual_weight_lbs, length_in, width_in, height_in, billed_usd, is_guaranteed_service?, delivered_late_minutes?, is_duplicate_charge?, disputed_surcharge_usd?, rightsized_cost_usd?, optimal_alt_carrier?, optimal_alt_cost_usd?, citation?}]) or wrapper dict ({shop?, shipments: [...]})",
+                },
+                "invoices": {
+                    "type": ["array", "object"],
+                    "description": "Alias for shipments: optional list of parcel shipment/invoice dicts or wrapper dict",
+                },
+                "dim_divisor": {
+                    "type": "integer",
+                    "default": 139,
+                    "description": "Carrier DIM-weight divisor (positive integer, default 139)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -4117,6 +4326,7 @@ __all__ = [
     "tool_notify_payload",
     "tool_ops_close",
     "tool_payouts",
+    "tool_payroll",
     "tool_pipeline_analyze",
     "tool_pipeline_close",
     "tool_portfolio_consolidate",
@@ -4132,6 +4342,7 @@ __all__ = [
     "tool_seller_close",
     "tool_seller_operations",
     "tool_seller_scenarios",
+    "tool_shipping_audit",
     "tool_simulate_profit",
     "tool_statements",
     "tool_subscriptions",

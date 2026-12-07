@@ -219,6 +219,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "accountant_pwa_v3_5_us_51_state_economic_nexus_studio",
                 "mcp_50_tools_milestone_and_typescript_sdk_v3_5_parity",
             ],
+            "v3_6_capabilities": [
+                "employer_payroll_burden_tiered_commissions_ler_and_accrual_journal",
+                "parcel_shipping_carrier_dim_weight_and_gsr_refund_auditor",
+                "accountant_pwa_v3_6_verifiable_close_protocol_proof_studio",
+                "mcp_52_tools_and_typescript_sdk_v3_6_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

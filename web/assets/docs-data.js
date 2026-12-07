@@ -1,5 +1,5 @@
 /**
- * Omni-One v3.5 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * Omni-One v3.6 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
  * ============================================================================
  * Zero external JSON fetches needed: works seamlessly over https://, localhost,
  * and offline file:// with instant search and zero layout shift.
@@ -89,19 +89,19 @@
       id: "unix",
       label: "macOS / Linux",
       time: "~60 seconds",
-      summary: "Install once in a clean virtualenv, run FP&A Budget-vs-Actuals & Price/Volume Variance plus Supplier OTIF Scorecards & Cost-Creep Audits alongside the 4-way GAAP 3-Statement Lender Pack & 10-engine CFO Brief, and verify the whole repo with make verify.",
+      summary: "Install once in a clean virtualenv, run Employer Payroll Burden & Marginal Commissions plus Parcel Shipping Carrier DIM-Weight / GSR Audits alongside FP&A Budget Variance, GAAP 3-Statements & the 10-engine CFO Brief, and verify the whole repo with make verify.",
       steps: [
         {
           num: "01",
           title: "Clone & install offline core ($0 dependencies)",
           cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
-          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, root ARCHITECTURE.md codebase map, Quad-Facade modular architecture (ADR-0008..0016 · 6.0 ms SDK / 6.6 ms CLI import), 3,284+ property proofs & make verify."
+          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, root ARCHITECTURE.md codebase map, Quad-Facade modular architecture (ADR-0008..0017 · 6.0 ms SDK / 6.6 ms CLI import), 3,564+ property proofs & make verify."
         },
         {
           num: "02",
-          title: "Run FP&A Budget-vs-Actuals (Price/Volume) & Supplier OTIF Scorecard",
-          cmd: "omni-one budget-variance --demo && omni-one suppliers --demo",
-          note: "Exact 3-way FP&A conservation (YTD Rev $1,200,000 -> $1,264,850 [+$64,850 = Vol +$123,000 + Price -$58,150, 0c drift], NI $116,280 -> $100,859.60, FY Reforecast $154,971.60) + Supplier OTIF 78.57% (11/14) & $2,145.40 Total Recoverable ($1,156.50 overcharge + $988.90 defects)."
+          title: "Run Employer Payroll Burden & Parcel Shipping DIM/GSR Auditor",
+          cmd: "omni-one payroll --demo && omni-one shipping-audit --demo",
+          note: "Exact 0c payroll burden (Gross $36,552.00 + Burden $5,991.86 [16.39%, FICA SS $168.6k & FUTA $7k caps] = Fully Loaded $42,543.86 · LER 9.33 · Balanced GL) + Shipping Audit ($537.00 billed -> $149.60 GSR/dup/surcharge claims + $55.50 DIM/rate-shop = $205.10 recoverable [38.19%])."
         },
         {
           num: "03",
@@ -115,7 +115,7 @@
       id: "mcp",
       label: "Claude / Cursor MCP",
       time: "~30 seconds",
-      summary: "Hit the 50 MCP Tools Milestone: attach all 50 tools, 29 live resource URIs (27 concrete + 2 templates), and 4 zero-math prompts from modular src/omni_one/mcp/ (v3.5.0) with atomic config backups.",
+      summary: "Connect modular MCP v3.6: attach all 52 tools, 31 live resource URIs (29 concrete + 2 URI templates), and 4 zero-math prompts from src/omni_one/mcp/ (v3.6.0) with atomic config backups.",
       steps: [
         {
           num: "01",
@@ -125,15 +125,15 @@
         },
         {
           num: "02",
-          title: "Verify all stdio protocol invariants (MCP v3.5 · 50-Tool Milestone)",
+          title: "Verify all stdio protocol invariants (MCP v3.6 · 52 Tools · 31 URIs)",
           cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 50/50 tool schemas (incl. budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus & cfo_brief), 29 resource URIs (incl. omni://shop/budget-variance & omni://shop/suppliers), and 4 prompts."
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 52/52 tool schemas (incl. payroll, shipping_audit, budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus & cfo_brief), 31 resource URIs (incl. omni://shop/payroll & omni://shop/shipping-audit), and 4 prompts."
         },
         {
           num: "03",
           title: "Ask Claude grounded executive questions (zero LLM math)",
-          cmd: "\"Read omni://shop/budget-variance and omni://shop/suppliers — quote exact Price/Volume variance (Vol +$123,000.00, Price -$58,150.00), FY Reforecast NI ($154,971.60), and $2,145.40 vendor recovery verbatim.\"",
-          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, Price/Volume bridge component, vendor overcharge, CECL reserve bucket, or Merkle root."
+          cmd: "\"Read omni://shop/payroll and omni://shop/shipping-audit — quote exact fully-loaded payroll ($42,543.86, LER 9.33) and $205.10 recoverable carrier refunds & DIM savings verbatim.\"",
+          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single cent, FICA/FUTA wage cap, DIM-weight ceiling pound, Price/Volume bridge component, or Merkle root."
         }
       ]
     },
@@ -141,7 +141,7 @@
       id: "browser",
       label: "Zero-Install Browser PWA",
       time: "Instant (0s)",
-      summary: "No Python, no terminal, no cloud account. Open our 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio) plus ALL 3 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio & #nexus-studio) in Showcase Edition 3.5 directly over file:// with WiFi off.",
+      summary: "No Python, no terminal, no cloud account. Open our 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio) plus ALL 4 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio & #vcp-studio) in Showcase Edition 3.6 directly over file:// with WiFi off.",
       steps: [
         {
           num: "01",
@@ -161,11 +161,11 @@
         },
         {
           num: "03",
-          title: "Simulate 50-State Economic Nexus (#nexus-studio), POAS & Cash Runway offline",
-          cmd: "#nexus-studio",
-          actionHref: "#nexus-studio",
-          actionLabel: "Jump to #nexus-studio Radar ↓",
-          note: "3 live zero-CDN SVG studios right on this page (#runway-studio, #poas-studio, #nexus-studio) plus our 3-minute visual export guide for Shopify, Etsy, Amazon, TikTok Shop, Square, and Stripe."
+          title: "Tamper-test RFC-6962 Merkle Proofs (#vcp-studio), Nexus, POAS & Runway offline",
+          cmd: "#vcp-studio",
+          actionHref: "#vcp-studio",
+          actionLabel: "Jump to #vcp-studio Playground ↓",
+          note: "4 live zero-CDN SVG studios right on this page (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio) plus our 3-minute visual export guide for Shopify, Etsy, Amazon, TikTok Shop, Square, and Stripe."
         }
       ]
     },
@@ -173,13 +173,13 @@
       id: "docker",
       label: "Docker & Self-Host",
       time: "~90 seconds",
-      summary: "Spin up the full FastAPI REST server (Quad-Facade api/routes/ per ADR-0009..ADR-0016), OpenAPI docs, and all offline PWAs including both Executive Studios (/close/#cfoStudio & /accountant/#statementsStudio) in a single verified container.",
+      summary: "Spin up the full FastAPI REST server (Quad-Facade api/routes/ per ADR-0009..ADR-0017), OpenAPI docs, and all offline PWAs including both Executive Studios (/close/#cfoStudio & /accountant/#statementsStudio) in a single verified container.",
       steps: [
         {
           num: "01",
           title: "Start the complete Omni-One container stack",
           cmd: "docker compose up -d",
-          note: "Serves Showcase Edition 3.5 (with #runway-studio, #poas-studio & #nexus-studio) at /showcase/, Daily Close PWA + CFO Studio at /close/, Accountant Verifier + 3-Statement Studio at /accountant/, and OpenAPI at /api/docs."
+          note: "Serves Showcase Edition 3.6 (with #runway-studio, #poas-studio, #nexus-studio & #vcp-studio) at /showcase/, Daily Close PWA + CFO Studio at /close/, Accountant Verifier + 3-Statement Studio at /accountant/, and OpenAPI at /api/docs."
         },
         {
           num: "02",
@@ -189,9 +189,9 @@
         },
         {
           num: "03",
-          title: "Call FP&A Budget Variance, Supplier Scorecard, or AR Aging REST APIs",
-          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/budget-variance -H 'Content-Type: application/json' -d '{\"demo\": true}'",
-          note: "1-to-1 parity with Quad-Facade Python OmniOneClient (client.py -> sdk/) and @omni-one/sdk-ts v3.5.0 (260/260 offline checks · 86/86 contract PASS · REGEN PASS · 37 typed endpoints)."
+          title: "Call Employer Payroll Burden or Shipping Carrier Auditor REST APIs",
+          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/payroll -H 'Content-Type: application/json' -d '{\"demo\": true}'",
+          note: "1-to-1 parity with Quad-Facade Python OmniOneClient (client.py -> sdk/) and @omni-one/sdk-ts v3.6.0 (282/282 offline checks · 86/86 contract PASS · REGEN PASS · 39 typed endpoints)."
         }
       ]
     },
@@ -199,7 +199,7 @@
       id: "windows",
       label: "Windows PowerShell",
       time: "~60 seconds",
-      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP v3.5 (50 tools · 29 URIs) support.",
+      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP v3.6 (52 tools · 31 URIs) support.",
       steps: [
         {
           num: "01",
@@ -209,21 +209,21 @@
         },
         {
           num: "02",
-          title: "Run FP&A Budget Variance, Supplier OTIF Scorecard & GAAP Lender Pack",
-          cmd: "omni-one budget-variance --demo; omni-one suppliers --demo; omni-one statements --demo --html-out .\\omni-financial-statements.html",
-          note: "Exact 0c Price/Volume variance (+$64,850 Rev = Vol +$123k + Price -$58.15k), $2,145.40 vendor recovery (OTIF 78.57%), and 4-way exact 0c GAAP tie-out ($467,360.00 A == L+E)."
+          title: "Run Employer Payroll Burden, Shipping DIM/GSR Audit & GAAP Lender Pack",
+          cmd: "omni-one payroll --demo; omni-one shipping-audit --demo; omni-one statements --demo --html-out .\\omni-financial-statements.html",
+          note: "Exact 0c payroll burden ($42,543.86 fully loaded · LER 9.33 · balanced GL), $205.10 recoverable carrier refunds & DIM savings (38.19%), and 4-way exact 0c GAAP tie-out ($467,360.00 A == L+E)."
         },
         {
           num: "03",
           title: "Connect Cursor or Claude Desktop on Windows",
           cmd: "omni-one mcp install --client cursor",
-          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 50 tools & 29 URIs)."
+          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 52 tools & 31 URIs)."
         }
       ]
     }
   };
 
-  /** 22 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  /** 23 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
   var DOCS_CHAPTERS = [
     {
       id: "quickstart",
@@ -238,10 +238,10 @@
       sections: [
         {
           heading: "Why sellers close the day instead of staring at dashboards",
-          body: "Small omnichannel shops drown in fragmented tabs: Shopify says one revenue number, Etsy withholds fees, paid marketing overruns budget silently while vendor unit prices creep up +856 bps, wholesale Net-30 invoices go stale, and stacked promo codes bleed margin. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs concrete morning & boardroom decisions in under a second."
+          body: "Small omnichannel shops drown in fragmented tabs: Shopify says one revenue number, Etsy withholds fees, payroll sheets miss FICA/FUTA wage caps and refund commission clawbacks, parcel carriers quietly overbill DIM air and late overnight deliveries, and stacked promo codes bleed margin. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs concrete morning & boardroom decisions in under a second."
         },
         {
-          heading: "The 8-file Morning Bundle (+ 2 Executive Browser PWA Studios, 3 Live SVG Studios & 13-File Audit Packet)",
+          heading: "The 8-file Morning Bundle (+ 2 Executive Browser PWA Studios, 4 Live SVG Studios & 13-File Audit Packet)",
           bullets: [
             "morning_brief.html — 26.9 KB zero-CDN printable executive card with 3 inline SVG charts and 1-click mailto: POs",
             "cfo_brief.html & /close/#cfoStudio — 19.8 KB strict-CSP 10-engine Autonomous CFO Decision Brief sealed with RFC-6962 cfo_brief_merkle_root plus live Browser CFO Studio",
@@ -249,13 +249,13 @@
             "close.json & close.csv — Complete cited P&L, KPIs, SKU unit economics, and payout reconciliation",
             "reorder.csv & po.txt — Stockout urgency ranked by profit-at-risk plus ready-to-send supplier purchase orders",
             "replies.txt — Prioritized P0/P1 customer reply drafts citing exact [file:line] order evidence",
-            "proof.json — RFC-6962 SHA-256 Merkle receipt sealing every raw input byte and every extracted claim"
+            "proof.json — RFC-6962 SHA-256 Merkle receipt sealing every raw input byte and every extracted claim (tamper-testable live in #vcp-studio)"
           ]
         }
       ],
-      codeTitle: "Run your first verified close (+ v3.5 FP&A Budget Variance & Supplier Scorecard)",
+      codeTitle: "Run your first verified close (+ v3.6 Payroll Burden & Shipping Carrier Audit)",
       codeLang: "bash",
-      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Audit FP&A Budget-vs-Actuals (Price/Volume), Supplier OTIF & GAAP 3-Statements:\nomni-one budget-variance --demo && omni-one suppliers --demo\nomni-one statements --demo --html-out ./omni-financial-statements.html"
+      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Audit Employer Payroll Burden (LER 9.33) & Parcel Shipping DIM/GSR Invoices ($205.10 recov):\nomni-one payroll --demo && omni-one shipping-audit --demo\nomni-one statements --demo --html-out ./omni-financial-statements.html"
     },
     {
       id: "tax-vault",
@@ -341,82 +341,82 @@
       id: "mcp-copilot",
       num: "Doc 05",
       track: "Developer & AI",
-      title: "Modular MCP v3.5 Copilot Guide — 50-Tool Milestone (Claude · Cursor · Windsurf)",
+      title: "Modular MCP v3.6 Copilot Guide — 52 Tools · 31 URIs (Claude · Cursor · Windsurf)",
       readTime: "4 min read",
       sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md · src/omni_one/mcp/",
-      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules reaching the 50 MCP Tools Milestone: 50 schema-complete tools, 29 resource URIs (27 concrete + 2 templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules delivering MCP v3.6: 52 schema-complete tools, 31 resource URIs (29 concrete + 2 URI templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
       diagram: "./assets/diagrams/03-mcp-architecture.svg",
-      diagramCaption: "Modular MCP v3.5 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      diagramCaption: "Modular MCP v3.6 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
       sections: [
         {
-          heading: "Modular src/omni_one/mcp/ Architecture (Quad-Facade · ADR-0008..ADR-0016)",
-          body: "Omni-One v3.5 (SERVER_INFO.version == '3.5.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a thin backward-compatible src/omni_one/mcp_server.py facade (mapped in root ARCHITECTURE.md alongside cli_commands/, api/routes/, and sdk/ in ADR-0011..ADR-0016). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
+          heading: "Modular src/omni_one/mcp/ Architecture (Quad-Facade · ADR-0008..ADR-0017)",
+          body: "Omni-One v3.6 (SERVER_INFO.version == '3.6.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a thin backward-compatible src/omni_one/mcp_server.py facade (mapped in root ARCHITECTURE.md alongside cli_commands/, api/routes/, and sdk/ in ADR-0011..ADR-0017). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
         },
         {
-          heading: "Protocol Negotiation & Live Resources (50 Tools · 29 URIs · 4 Prompts)",
+          heading: "Protocol Negotiation & Live Resources (52 Tools · 31 URIs · 4 Prompts)",
           bullets: [
             "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
-            "50 Tools (Milestone): adds budget_variance (FP&A Budget-vs-Actuals, Price/Volume Variance Decomposition & Full-Year Reforecast with 3-way 0c conservation) and suppliers (Supplier OTIF Scorecard & Cost-Creep Auditor with 0c conservation) alongside ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus, cfo_brief, ad_roas, landed_cost, dead_stock, tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
-            "27 Concrete Resources: omni://shop/budget-variance, omni://shop/suppliers, omni://shop/ar-aging, omni://shop/promo-audit, omni://shop/statements, omni://shop/rebalance, omni://shop/payouts, omni://shop/chargebacks, omni://shop/subscriptions, omni://shop/nexus, omni://shop/cfo-brief, omni://shop/ad-roas, omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/checklist, omni://vcp/spec",
+            "52 Tools: adds payroll (Employer Payroll Burden, YTD FICA SS $168.6k / FUTA $7k Wage Caps, Marginal Commissions + Refund Clawbacks & Balanced Accrual Journal with 0c conservation) and shipping_audit (Parcel Shipping Carrier DIM-Weight ROUND_CEILING & GSR Invoice Auditor with 0c conservation) alongside budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus, cfo_brief, ad_roas, landed_cost, dead_stock, tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
+            "29 Concrete Resources: omni://shop/payroll, omni://shop/shipping-audit, omni://shop/budget-variance, omni://shop/suppliers, omni://shop/ar-aging, omni://shop/promo-audit, omni://shop/statements, omni://shop/rebalance, omni://shop/payouts, omni://shop/chargebacks, omni://shop/subscriptions, omni://shop/nexus, omni://shop/cfo-brief, omni://shop/ad-roas, omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/checklist, omni://vcp/spec",
             "2 URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
             "4 Grounded Prompts: morning_close_briefing, draft_customer_replies, draft_supplier_po, audit_and_prove_claim"
           ]
         }
       ],
-      codeTitle: "Install, inspect, and serve Modular MCP v3.5 (50-Tool Milestone)",
+      codeTitle: "Install, inspect, and serve Modular MCP v3.6 (52 Tools · 31 URIs)",
       codeLang: "bash",
-      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (3.5.0), tools/list (50), resources/list (27), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (3.6.0), tools/list (52), resources/list (29), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
     },
     {
       id: "architecture",
       num: "Doc 06",
       track: "Developer & AI",
-      title: "4-Layer Architecture, 33 Pure Sidecars, ARCHITECTURE.md & Quad-Facade Parity (ADR-0011..ADR-0016)",
+      title: "4-Layer Architecture, 35 Pure Sidecars, ARCHITECTURE.md & Quad-Facade Parity (ADR-0011..ADR-0017)",
       readTime: "5 min read",
-      sourcePath: "ARCHITECTURE.md · docs/wiki/06-architecture-and-sidecars.md · ADR-0008..0016",
-      summary: "How 161+ typed Python modules (PEP 561 py.typed) maintain 3,600+ passing offline tests, 3,284+ full-platform algebraic property proofs (1,704 in v3 across 14 engines), root ARCHITECTURE.md & make verify, ALL 7/7 Core Wiki Handbooks, 3 Live Zero-CDN Browser Studios (#runway-studio, #poas-studio, #nexus-studio) + 2 Executive PWA Studios, Quad-Facade modularization across MCP/CLI/REST/SDK (ADR-0011..ADR-0016), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
+      sourcePath: "ARCHITECTURE.md · docs/wiki/06-architecture-and-sidecars.md · ADR-0008..0017",
+      summary: "How 163+ typed Python modules (PEP 561 py.typed) maintain 3,700+ passing offline tests, 3,564+ full-platform algebraic property proofs (1,984 in v3 across 16 engines), root ARCHITECTURE.md & make verify, ALL 7/7 Core Wiki Handbooks, 4 Live Zero-CDN Browser Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio) + 2 Executive PWA Studios, Quad-Facade modularization across MCP/CLI/REST/SDK (ADR-0011..ADR-0017), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
       sections: [
         {
-          heading: "The Pure-Sidecar Rule, Root ARCHITECTURE.md & Quad-Facade Modular Architecture (ADR-0002..ADR-0016)",
-          body: "Every v2.1–v3.5 capability (33 pure sidecars & orchestrators — adding FP&A Budget-vs-Actuals & Price/Volume Variance Engine and Supplier OTIF Scorecard & Cost-Creep Auditor alongside B2B Wholesale AR Aging & ASC 326 CECL Credit Shield, Promo/Coupon & Discount-Stacking Margin Auditor, GAAP 3-Statement Financial Package & SBA Lender Pack, Multi-Warehouse Inventory Rebalancer, Multi-Processor Payout & Bank Settlement Reconciler, Visa VAMP / Mastercard ECP Chargeback & Return-Fraud Defense Shield, Subscription MRR Waterfall & Dunning Engine, 51-Jurisdiction US Economic Nexus Monitor, Autonomous CFO Decision Brief Orchestrator, Ad-Spend POAS & Stop-Loss Engine, Landed-Cost Tariff Shield, Dead-Stock Liquidation Planner, IRS Form 1099-K Tax Season Engine, SKU Pricing Optimizer, Working-Capital Cash Runway Planner, Privacy-Safe Cohorts & RFM/LTV, 8-Channel Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Digests, Self-Verifying Audit Packets, 12-Currency FX, Double-Entry Ledger, Close Diff, Tax Vault, Morning Brief HTML, Proof Cards, Action Checklists, Folder Watcher, and MCP Installer) is documented in our matklad-inspired root ARCHITECTURE.md and runs behind thin backward-compatible facades across ALL FOUR user-facing surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/), REST API (api/ops.py -> api/routes/), and Python SDK (client.py -> sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py)."
+          heading: "The Pure-Sidecar Rule, Root ARCHITECTURE.md & Quad-Facade Modular Architecture (ADR-0002..ADR-0017)",
+          body: "Every v2.1–v3.6 capability (35 pure sidecars & orchestrators — adding Employer Payroll Burden & Marginal Commissions Engine and Parcel Shipping Carrier DIM-Weight / GSR Auditor alongside FP&A Budget-vs-Actuals & Price/Volume Variance Engine, Supplier OTIF Scorecard & Cost-Creep Auditor, B2B Wholesale AR Aging & ASC 326 CECL Credit Shield, Promo/Coupon & Discount-Stacking Margin Auditor, GAAP 3-Statement Financial Package & SBA Lender Pack, Multi-Warehouse Inventory Rebalancer, Multi-Processor Payout & Bank Settlement Reconciler, Visa VAMP / Mastercard ECP Chargeback Shield, Subscription MRR Waterfall & Dunning Engine, 51-Jurisdiction US Economic Nexus Monitor, Autonomous CFO Decision Brief Orchestrator, Ad-Spend POAS & Stop-Loss Engine, Landed-Cost Tariff Shield, Dead-Stock Liquidation Planner, IRS Form 1099-K Tax Season Engine, SKU Pricing Optimizer, Working-Capital Cash Runway Planner, Privacy-Safe Cohorts & RFM/LTV, 8-Channel Fee Auditor, Multi-Shop Portfolio Consolidator, Dynamic Shell Completions, Margin Sentinel, Zero-Network Digests, Self-Verifying Audit Packets, 12-Currency FX, Double-Entry Ledger, Close Diff, Tax Vault, Morning Brief HTML, Proof Cards, Action Checklists, Folder Watcher, and MCP Installer) is documented in our matklad-inspired root ARCHITECTURE.md and runs behind thin backward-compatible facades across ALL FOUR user-facing surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/), REST API (api/ops.py -> api/routes/), and Python SDK (client.py -> sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py)."
         },
         {
-          heading: "3,284+ Full-Platform Algebraic Property Proofs, OSS Governance & Docs Link Gate",
+          heading: "3,564+ Full-Platform Algebraic Property Proofs, OSS Governance & Docs Link Gate",
           bullets: [
+            "ADR-0017 codifies exact integer-cent Employer Payroll Burden & Marginal-Bracket Commissions with statutory wage caps ($168,600 FICA SS / $7,000 FUTA, payroll_conservation_verified & journal_balanced: True, 0c drift; $42,543.86 fully loaded, LER 9.33) and exact ROUND_CEILING Parcel Shipping DIM-Weight & GSR Invoice Auditing (shipping_conservation_verified: True, 0c drift, recoverable <= billed; $205.10 recoverable / 38.19%)",
             "ADR-0016 codifies 3-way exact integer-cent FP&A Budget-vs-Actuals & Price/Volume Decomposition (variance_conservation_verified, pv_conservation_verified, reforecast_conservation_verified: True, 0c drift; YTD Rev $1,200,000 -> $1,264,850 [+$64,850 = Vol +$123,000 + Price -$58,150], NI $116,280 -> $100,859.60, FY Reforecast $154,971.60) and exact Supplier OTIF Scorecard & Cost-Creep Conservation (creep_conservation_verified, score_conservation_verified: True, 0c drift; OTIF 78.57%, $1,156.50 overcharge + $988.90 defect loss = $2,145.40 Total Recoverable)",
-            "ADR-0015 codifies exact integer-cent 5-bucket B2B Wholesale AR Aging & monotonic ASC 326 CECL reserve conservation (ar_conservation_verified & allowance_conservation_verified: True, 0c drift; $51,800.00 Open AR, $4,852.75 allowance -> $46,947.25 Net Realizable AR, 32.4d DSO) and signed-exact rational Hamilton Largest-Remainder promo stacking apportionment (discount_conservation_verified & profit_conservation_verified: True, 0c drift; $763.93/30d projected margin saved)",
-            "ADR-0014 codifies exact integer-cent 4-way GAAP 3-statement tie-out (balance_sheet_balanced, retained_earnings_reconciled, cash_flow_reconciled, three_statement_tied_out: True, 0c drift; Assets $467,360.00 == Liabilities $202,732.40 + Equity $264,627.60) and exact multi-warehouse inventory rebalancing conservation (unit_conservation_verified & financial_conservation_verified: True, 0-unit & 0c drift)",
-            "tests/unit/test_property_invariants.py + _v2.py + _v3.py run 3,284+ deterministic randomized algebraic proofs (1,704 in v3 across 14 engines) covering VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio, Cash Runway, Cohort Zero-PII, Tax Season, Pricing, Landed-Cost, Dead-Stock, Ad-Spend, CFO Brief, MRR Waterfall, 51-State Nexus, Payouts, Chargebacks, GAAP 3-Statement Tie-Out, Multi-Warehouse Rebalancer, B2B AR Aging (CECL), Promo Discount-Stacking, FP&A Budget Variance & Supplier Scorecard Conservation",
-            "Root OSS Governance: ARCHITECTURE.md, modernized CONTRIBUTING.md & SECURITY.md, unified Makefile (make verify), .github/PULL_REQUEST_TEMPLATE.md, ALL 7/7 Core Wiki Handbooks, 3 Live Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio) + 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio), Zero DeprecationWarnings & scripts/check_docs_links.py (0 broken links)"
+            "ADR-0015 & ADR-0014 codify exact 5-bucket CECL AR aging (ar_conservation_verified & allowance_conservation_verified: True), signed-exact rational Hamilton promo stacking (discount_conservation_verified & profit_conservation_verified: True), 4-way exact-cent GAAP 3-statement tie-out (balance_sheet_balanced, retained_earnings_reconciled, cash_flow_reconciled, three_statement_tied_out: True), and multi-warehouse rebalancing conservation (unit_conservation_verified & financial_conservation_verified: True)",
+            "tests/unit/test_property_invariants.py + _v2.py + _v3.py run 3,564+ deterministic randomized algebraic proofs (1,984 in v3 across 16 engines) covering VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio, Cash Runway, Cohort Zero-PII, Tax Season, Pricing, Landed-Cost, Dead-Stock, Ad-Spend, CFO Brief, MRR Waterfall, 51-State Nexus, Payouts, Chargebacks, GAAP 3-Statement Tie-Out, Multi-Warehouse Rebalancer, B2B AR Aging (CECL), Promo Discount-Stacking, FP&A Budget Variance, Supplier Scorecard, Employer Payroll Burden & Parcel Shipping DIM/GSR Conservation",
+            "Root OSS Governance: ARCHITECTURE.md, modernized CONTRIBUTING.md & SECURITY.md, unified Makefile (make verify), .github/PULL_REQUEST_TEMPLATE.md, ALL 7/7 Core Wiki Handbooks, 4 Live Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio) + 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio), Zero DeprecationWarnings & scripts/check_docs_links.py (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Verify the entire v3.5 architecture, 3,284+ property proofs & docs gates",
+      codeTitle: "Verify the entire v3.6 architecture, 3,564+ property proofs & docs gates",
       codeLang: "bash",
-      code: "make verify                                    # 1-command full OSS gate (ruff + mypy + docs + pytest + TS SDK)\nnode sdks/ts/tests/run.mjs                     # -> 260/260 @omni-one/sdk-ts v3.5 checks PASS (86/86 contract · REGEN PASS)\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
+      code: "make verify                                    # 1-command full OSS gate (ruff + mypy + docs + pytest + TS SDK)\nnode sdks/ts/tests/run.mjs                     # -> 282/282 @omni-one/sdk-ts v3.6 checks PASS (86/86 contract · REGEN PASS)\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
     },
     {
       id: "cli-api-sdk",
       num: "Doc 07",
       track: "Developer & AI",
-      title: "CLI, REST OpenAPI & Quad-Facade Python / TypeScript SDK v3.5 Reference",
+      title: "CLI, REST OpenAPI & Quad-Facade Python / TypeScript SDK v3.6 Reference",
       readTime: "4 min read",
       sourcePath: "docs/wiki/07-cli-api-sdk-reference.md · docs/API.md · sdks/ts/",
-      summary: "One consistent contract across 30 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Quad-Facade FastAPI close & sidecar routes (including /budget-variance, /suppliers, /ar-aging, /promo-audit, /statements, /rebalance, /payouts, /chargebacks, /subscriptions, /nexus, /cfo, /ad-roas, /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed Quad-Facade Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v3.5.0.",
+      summary: "One consistent contract across 32 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Quad-Facade FastAPI close & sidecar routes (including /payroll, /shipping-audit, /budget-variance, /suppliers, /ar-aging, /promo-audit, /statements, /rebalance, /payouts, /chargebacks, /subscriptions, /nexus, /cfo, /ad-roas, /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed Quad-Facade Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v3.6.0.",
       sections: [
         {
-          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v3.5)",
+          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v3.6)",
           bullets: [
             "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
-            "30 v2.1–v3.5 Pure-Sidecar & Orchestration Routes: POST /api/v1/seller/{budget-variance,suppliers,ar-aging,promo-audit,statements,rebalance,payouts,chargebacks,subscriptions,nexus,cfo,ad-roas,landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
-            "Quad-Facade Python SDK (src/omni_one/client.py -> src/omni_one/sdk/, 0 # type: ignore, 6.0 ms cold import): transparent local vs. HTTP parity incl. .analyze_budget_variance(), .audit_suppliers(), .audit_ar_aging(), .audit_promo_margins(), .build_financial_statements(), .plan_warehouse_rebalance(), .reconcile_payouts(), .audit_chargebacks(), .analyze_subscriptions(), .audit_nexus(), .cfo_brief(), .analyze_ad_roas(), .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
-            "TypeScript SDK (@omni-one/sdk-ts v3.5.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 260/260 offline checks passing, 86/86 contract checks passing, and REGEN PASS across 37 typed endpoints (adding analyzeBudgetVariance and auditSuppliers)"
+            "32 v2.1–v3.6 Pure-Sidecar & Orchestration Routes: POST /api/v1/seller/{payroll,shipping-audit,budget-variance,suppliers,ar-aging,promo-audit,statements,rebalance,payouts,chargebacks,subscriptions,nexus,cfo,ad-roas,landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
+            "Quad-Facade Python SDK (src/omni_one/client.py -> src/omni_one/sdk/, 0 # type: ignore, 6.0 ms cold import): transparent local vs. HTTP parity incl. .audit_payroll_burden(), .audit_shipping_invoices(), .analyze_budget_variance(), .audit_suppliers(), .audit_ar_aging(), .audit_promo_margins(), .build_financial_statements(), .plan_warehouse_rebalance(), .reconcile_payouts(), .audit_chargebacks(), .analyze_subscriptions(), .audit_nexus(), .cfo_brief(), .analyze_ad_roas(), .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
+            "TypeScript SDK (@omni-one/sdk-ts v3.6.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 282/282 offline checks passing, 86/86 contract checks passing, and REGEN PASS across 39 typed endpoints (adding auditPayrollBurden and auditShippingInvoices)"
           ]
         }
       ],
-      codeTitle: "Quad-Facade Python SDK & @omni-one/sdk-ts v3.5 parity",
+      codeTitle: "Quad-Facade Python SDK & @omni-one/sdk-ts v3.6 parity",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Quad-Facade Python SDK (client.py -> sdk/, 0 # type: ignore)\nlocal = OmniOneClient.local()\nbva = local.analyze_budget_variance(demo=True)\nsup = local.audit_suppliers(demo=True)\nassert bva[\"variance_conservation_verified\"] and bva[\"pv_conservation_verified\"] and bva[\"reforecast_conservation_verified\"]\nassert sup[\"creep_conservation_verified\"] and sup[\"score_conservation_verified\"]\n\n# TypeScript SDK (@omni-one/sdk-ts v3.5.0) mirrors every method 1-to-1:\n# const bva = await client.analyzeBudgetVariance({ demo: true });\n# const sup = await client.auditSuppliers({ demo: true });"
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Quad-Facade Python SDK (client.py -> sdk/, 0 # type: ignore)\nlocal = OmniOneClient.local()\npay = local.audit_payroll_burden(demo=True)\nshp = local.audit_shipping_invoices(demo=True)\nassert pay[\"payroll_conservation_verified\"] and pay[\"journal_balanced\"]\nassert shp[\"shipping_conservation_verified\"]\n\n# TypeScript SDK (@omni-one/sdk-ts v3.6.0) mirrors every method 1-to-1:\n# const pay = await client.auditPayrollBurden({ demo: true });\n# const shp = await client.auditShippingInvoices({ demo: true });"
     },
     {
       id: "omnichannel",
@@ -475,13 +475,13 @@
       id: "benchmarks-adrs",
       num: "Doc 10",
       track: "Developer & AI",
-      title: "Reproducible 32-Engine Benchmarks, 16 Accepted ADRs & Root ARCHITECTURE.md",
+      title: "Reproducible 34-Engine Benchmarks, 17 Accepted ADRs & Root ARCHITECTURE.md",
       readTime: "5 min read",
       sourcePath: "ARCHITECTURE.md · docs/BENCHMARKS.md · docs/adr/README.md",
-      summary: "Verified offline wall-clock telemetry across the 32-engine benchmark milestone captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend), root ARCHITECTURE.md codebase map + make verify OSS governance, and sixteen Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, Margin Sentinel, Portfolio Merkle Consolidation, Quad-Facade Modular Architecture, Exact Hamilton Apportionment, Recurring Revenue & Nexus, Payouts & Chargebacks, GAAP 3-Statements & Multi-Warehouse Rebalancing (ADR-0014), B2B Wholesale AR Aging (CECL) & Promo Margin Auditor (ADR-0015), and FP&A Budget-vs-Actuals & Supplier OTIF Scorecard (ADR-0016).",
+      summary: "Verified offline wall-clock telemetry across all 34 deterministic engine workloads captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend), root ARCHITECTURE.md codebase map + make verify OSS governance, and seventeen Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, Margin Sentinel, Portfolio Merkle Consolidation, Quad-Facade Modular Architecture, Exact Hamilton Apportionment, Recurring Revenue & Nexus, Payouts & Chargebacks, GAAP 3-Statements & Multi-Warehouse Rebalancing (ADR-0014), B2B Wholesale AR Aging (CECL) & Promo Margin Auditor (ADR-0015), FP&A Budget-vs-Actuals & Supplier OTIF Scorecard (ADR-0016), and Employer Payroll Burden & Parcel Shipping DIM/GSR Auditor (ADR-0017).",
       sections: [
         {
-          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 32 Engines Milestone)",
+          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 34 Engines)",
           bullets: [
             "cold_import_ms: 16.19 ms median (6.0 ms Quad-Facade SDK · 6.6 ms modular CLI facade · 61.8 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
             "omnichannel_ingest_rows_per_sec: 9,312 rows/sec (161.1 ms median) — 1,500 mixed Shopify + Etsy + Stripe CSV rows",
@@ -491,11 +491,11 @@
             "morning_brief_html_ms: 0.636 ms median (1,574 renders/sec) — single-file 26,885-byte strict-CSP zero-CDN HTML with 3 inline SVGs",
             "payout_reconciler: 1.13 ms median (886.8 reconciliations/sec) & chargeback_shield: 1.95 ms median (512.5 audits/sec)",
             "financial_statements: 1.65 ms median (606.6 packages/sec) & warehouse_rebalancer: 1.92 ms median (521.0 plans/sec)",
-            "ar_aging & promo_auditor (v3.4) + budget_variance & supplier_scorecard (32-Engine Benchmarks milestone in v3.5): exact 3-way FP&A Price/Volume + Reforecast conservation and Supplier OTIF Scorecard + Cost-Creep auditing completing 32 deterministic engine workloads"
+            "payroll_burden: 1.56 ms median (642.1/s) & shipping_auditor: 2.04 ms median (489.6/s) — completing 34 deterministic engine workloads alongside ar_aging, promo_auditor, budget_variance & supplier_scorecard"
           ]
         },
         {
-          heading: "Sixteen Accepted ADRs (docs/adr/), Root ARCHITECTURE.md & OSS Governance",
+          heading: "Seventeen Accepted ADRs (docs/adr/), Root ARCHITECTURE.md & OSS Governance",
           bullets: [
             "Root OSS Governance: matklad-inspired ARCHITECTURE.md codebase map, modernized CONTRIBUTING.md & SECURITY.md, unified Makefile (make verify 1-command gate), and .github/PULL_REQUEST_TEMPLATE.md",
             "ADR-0001 — Zero-LLM Arithmetic & $0.0 Default Budget Gate (docs/adr/0001-zero-llm-arithmetic.md)",
@@ -514,13 +514,14 @@
             "ADR-0014 — Exact-Cent GAAP 3-Statement Tie-Out & Multi-Warehouse Inventory Rebalancing Architecture (docs/adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md)",
             "ADR-0015 — B2B Wholesale AR Aging (ASC 326 CECL) & Promo Discount-Stacking Margin Auditor Architecture (docs/adr/0015-b2b-ar-aging-and-promo-margin-auditor.md)",
             "ADR-0016 — FP&A Budget-vs-Actuals, Price/Volume Decomposition & Supplier OTIF Scorecard Architecture (docs/adr/0016-fpa-budget-variance-and-supplier-scorecard.md)",
-            "Static Gates: make verify · 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 3,284+ full-platform property proofs (1,704 in v3 across 14 engines) · make check-docs (0 broken links)"
+            "ADR-0017 — Employer Payroll Burden (Wage-Cap & Marginal Commissions) & Parcel Shipping Carrier DIM-Weight / GSR Auditor Architecture (docs/adr/0017-payroll-burden-and-shipping-dim-auditor.md)",
+            "Static Gates: make verify · 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 3,564+ full-platform property proofs (1,984 in v3 across 16 engines) · make check-docs (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Reproduce 32-engine benchmarks, make verify & 3,284+ property proofs locally",
+      codeTitle: "Reproduce 34-engine benchmarks, make verify & 3,564+ property proofs locally",
       codeLang: "bash",
-      code: "# Run full 32-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Run 1-command full OSS verification gate + 3,284+ property proofs\nmake verify\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py tests/unit/test_property_invariants_v3.py -q"
+      code: "# Run full 34-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Run 1-command full OSS verification gate + 3,564+ property proofs\nmake verify\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py tests/unit/test_property_invariants_v3.py -q"
     },
     {
       id: "audit-packet-fx",
@@ -848,6 +849,32 @@
       codeTitle: "Run FP&A Budget-vs-Actuals (Price/Volume) & Supplier OTIF Cost-Creep Audit",
       codeLang: "bash",
       code: "# 1. FP&A Budget-vs-Actuals, Price/Volume Decomposition & Full-Year Reforecast (3-way 0c conservation)\nomni-one budget-variance --demo\n# -> YTD Rev $1,200,000.00 -> $1,264,850.00 (+$64,850.00 / +5.40% = Vol +$123,000.00 + Price -$58,150.00 · 0c)\n# -> YTD NI $116,280.00 -> $100,859.60 (-$15,420.40 · BUDGET_OVERRUN_ALERT) · FY Reforecast NI $154,971.60\n\n# 2. Supplier OTIF Scorecard & Cost-Creep Auditor (exact 0c conservation · 14 POs across 4 vendors)\nomni-one suppliers --demo\n# -> OTIF 78.57% (11/14) · Fill 89.30% · Defect 1.70% · Overcharge $1,156.50 (+242bps) + Defects $988.90 = $2,145.40\n# -> SUP-PACIFIC-TEXTILES 100(A) · SUP-NOVA-ROAST 83(B) · SUP-APEX-CERAMICS 82(B, +856bps) · SUP-VALLEY-PACK 57(F)"
+    },
+    {
+      id: "payroll-shipping-vcp-studio",
+      num: "Doc 23",
+      track: "Labor, Freight & Crypto",
+      title: "23 · Payroll Burden, Shipping Carrier DIM/GSR Audits & Live VCP Tamper Playground",
+      readTime: "6 min read",
+      sourcePath: "packs/payroll_burden.py · shipping_auditor.py · #vcp-studio · ADR-0017",
+      summary: "Compute exact integer-cent employer payroll burden with statutory FICA SS ($168.6k) & FUTA ($7k) wage caps, cliff-free marginal commissions with refund clawbacks, Labor Efficiency Ratio (LER 9.33), and a balanced accrual journal ($42,543.86 DR == CR, 0c drift); recover 38.19% ($205.10 of $537.00) in parcel carrier GSR late refunds, duplicate/surcharge disputes, and exact ROUND_CEILING DIM-weight traps; and tamper-test real 6-hop RFC-6962 Merkle proofs live in #vcp-studio.",
+      sections: [
+        {
+          heading: "Employer Payroll Burden, Marginal Commissions & Balanced Accrual Journal (payroll-1.0 · ADR-0017)",
+          body: "Implemented as a pure stdlib-only integer-cent sidecar in src/omni_one/packs/payroll_burden.py (1.56 ms median / 642.1/s), Omni-One audits fully loaded payroll with statutory YTD wage-cap employer tax math (FICA Social Security 6.2% capped at $168,600, FUTA+SUTA 3.4% capped at $7,000, Medicare 1.45% and Workers' Comp 1.2% uncapped), continuous cliff-free marginal commission tiers ($0-$25k @ 5%, $25k-$75k @ 8%, $75k+ @ 12%) with refund clawback deductions, direct-vs-indirect Labor Efficiency Ratio (LER), and a strictly balanced 5-line CPA accrual journal (payroll_conservation_verified: True, journal_balanced: True, 0c drift). On the seed=42 2026-11 demo (6 employees / 5.5 FTE): Base $29,900.00 + OT $1,152.00 + Net Commissions $5,500.00 ($440.00 clawback saved: EMP-002 Marcus Chen $3,850.00 / $360.00 saved, EMP-003 Priya Nair $1,650.00 / $80.00 saved) = Gross $36,552.00; Employer Burden $5,991.86 (16.39% effective; EMP-001 Elena Vance hits SS $168.6k & FUTA $7k caps, EMP-006 Jordan Kim hits FUTA $7k cap) -> Fully Loaded $42,543.86 (28.75% of $148,000.00 net revenue, LABOR_RATIO_ALERT, LER 9.33, Rev/FTE $26,909.09), with balanced accrual journal Debits == Credits == $42,543.86 and verbatim [payroll:2]..[payroll:7] citations."
+        },
+        {
+          heading: "Parcel Shipping Carrier DIM-Weight & GSR Auditor (shipping-1.0 · ADR-0017) + #vcp-studio",
+          bullets: [
+            "Exact ROUND_CEILING DIM Math & Non-Overlapping Recovery Conservation (2.04 ms median / 489.6/s, shipping_conservation_verified: True, 0c drift, recoverable <= billed): audits 16 shipments across UPS, FedEx, USPS & DHL (seed=42, DIM divisor 139, RECOVERY_ALERT) — Total Billed $537.00 breaks down with 0c drift into Claimable Carrier Refunds $149.60 (5 ready-to-file tickets: 2 GSR late $102.70 [FedEx SHP-1002 $54.20, UPS SHP-1001 $48.50], 1 duplicate $18.75 [UPS SHP-1003], 2 surcharge disputes $28.15 [FedEx SHP-1005 $22.50, UPS SHP-1004 $5.65]) + Optimization Savings $55.50 (3 DIM traps $42.00 / +33 lb billed air [DHL SHP-1008 $23.50, FedEx SHP-1007 $10.25, UPS SHP-1006 $8.25] + 2 rate-shop switches $13.50 [FedEx->USPS SHP-1010 $7.10, UPS->USPS SHP-1009 $6.40]) = Total Recoverable $205.10 (38.19%, Net Optimized Spend $331.90) with verbatim [ship:1]..[ship:10] citations",
+            "4th Live Zero-CDN Interactive Browser Studio (#vcp-studio): synchronous pure-JS FIPS 180-4 SHA-256 with RFC-6962 domain separation (0x00 leaf / 0x01 node) verifying the authentic 6-hop golden proof for kpi:true_profit ($169.09 -> leaf 32d98235... -> root f4d24d2d637b04f7...) with inline SVG Merkle tree (#vcp-svg), Golden / +$0.01 / +$1.00 presets, live Hamming bit-flip counter, and instant VERIFIED <-> TAMPERED flips right below #runway-studio, #poas-studio & #nexus-studio",
+            "Full v3.6 8-Surface Parity: CLI (omni-one payroll / shipping-audit · 32 CLI tabs), REST (POST /api/v1/seller/payroll & /shipping-audit), MCP v3.6 (52 tools · 31 URIs [29 concrete incl. omni://shop/payroll & omni://shop/shipping-audit + 2 templates] · 4 prompts), Python SDK (audit_payroll_burden / audit_shipping_invoices), @omni-one/sdk-ts v3.6.0 (39 endpoints · 282/282 checks · 86/86 contract PASS · REGEN PASS), 34-engine benchmarks, 17 accepted ADRs (ADR-0001–0017), 35 pure sidecars & 3,564+ property proofs (1,984 in v3 across 16 engines)"
+          ]
+        }
+      ],
+      codeTitle: "Run Employer Payroll Burden & Parcel Shipping Carrier DIM/GSR Auditor",
+      codeLang: "bash",
+      code: "# 1. Employer Payroll Burden, Wage Caps ($168.6k SS / $7k FUTA), Commissions & Balanced Accrual GL (0c drift)\nomni-one payroll --demo\n# -> 6 emp (5.5 FTE) · Gross $36,552.00 + Burden $5,991.86 (16.39%) = Fully Loaded $42,543.86 (28.75% Rev · LER 9.33)\n# -> Net Comm $5,500.00 ($440.00 clawback saved) · Accrual GL $42,543.86 BALANCED (payroll_conservation_verified=True)\n\n# 2. Parcel Shipping Carrier DIM-Weight & GSR Invoice Auditor (UPS / FedEx / USPS / DHL · 0c drift)\nomni-one shipping-audit --demo\n# -> 16 shipments · Billed $537.00 -> Refunds $149.60 (5 tickets) + DIM/Rate Opt $55.50 (5 actions) = $205.10 (38.19%)"
     }
   ];
 
@@ -883,11 +910,11 @@
     {
       id: "mcp",
       file: "src/omni_one/mcp/ · cli_commands/ · api/routes/ · sdk/",
-      lines: "Quad-Facade v3.5",
-      badge: "50 Tools · 29 URIs · ADR-0016",
-      title: "Quad-Facade Architecture & MCP v3.5 (50-Tool Milestone)",
-      why: "Omni-One's Quad-Facade Modular Architecture (mapped in root ARCHITECTURE.md) spans all 4 surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms), REST API (api/ops.py -> api/routes/, ADR-0009), and Python SDK (client.py -> sdk/, 6.0 ms, 0 # type: ignore, ADR-0011..0016). Redirects stdout to stderr during tool dispatch and serves 27 concrete MCP URIs (+ 2 URI templates = 29 URIs) including omni://shop/budget-variance, omni://shop/suppliers, omni://shop/ar-aging, and omni://shop/promo-audit.",
-      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v3.5 Resource URI Dispatcher (27 concrete + 2 templates = 29 URIs · 50 Tools)\nRESOURCES = [\n    {\"uri\": \"omni://shop/budget-variance\",  \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/suppliers\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ar-aging\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/promo-audit\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/statements\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/rebalance\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/payouts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/chargebacks\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/subscriptions\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/nexus\",            \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cfo-brief\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ad-roas\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute Price/Volume bridges, vendor overcharges, CECL reserves, or GAAP tie-outs inside the LLM."
+      lines: "Quad-Facade v3.6",
+      badge: "52 Tools · 31 URIs · ADR-0017",
+      title: "Quad-Facade Architecture & MCP v3.6 (52 Tools · 31 URIs)",
+      why: "Omni-One's Quad-Facade Modular Architecture (mapped in root ARCHITECTURE.md) spans all 4 surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms), REST API (api/ops.py -> api/routes/, ADR-0009), and Python SDK (client.py -> sdk/, 6.0 ms, 0 # type: ignore, ADR-0011..0017). Redirects stdout to stderr during tool dispatch and serves 29 concrete MCP URIs (+ 2 URI templates = 31 URIs) including omni://shop/payroll, omni://shop/shipping-audit, omni://shop/budget-variance, and omni://shop/suppliers.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v3.6 Resource URI Dispatcher (29 concrete + 2 templates = 31 URIs · 52 Tools)\nRESOURCES = [\n    {\"uri\": \"omni://shop/payroll\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/shipping-audit\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/budget-variance\",  \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/suppliers\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ar-aging\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/promo-audit\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/statements\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/rebalance\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/payouts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/chargebacks\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/subscriptions\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/nexus\",            \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cfo-brief\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ad-roas\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute FICA/FUTA caps, DIM weights, Price/Volume bridges, or GAAP tie-outs inside the LLM."
     }
   ];
 
@@ -928,6 +955,8 @@
     { name: "promo_audit", cat: "sidecar", desc: "Promo, Coupon & Discount-Stacking Margin Auditor (signed Hamilton split, $763.93/30d saved, VIP40 leak & stacking defense, 0c drift)" },
     { name: "budget_variance", cat: "sidecar", desc: "FP&A Budget-vs-Actuals, Price/Volume Variance Decomposition & Full-Year Reforecast (+$64,850 Rev = Vol +$123k + Price -$58.15k, FY NI $154,971.60, 3-way 0c drift)" },
     { name: "suppliers", cat: "sidecar", desc: "Supplier OTIF Scorecard & Cost-Creep Auditor (78.57% OTIF, $1,156.50 overcharge + $988.90 defects = $2,145.40 recoverable, A–F grades, 0c drift)" },
+    { name: "payroll", cat: "sidecar", desc: "Employer Payroll Burden, YTD FICA SS ($168.6k) & FUTA ($7k) Wage Caps, Marginal Commissions + Clawbacks, LER (9.33) & Balanced Accrual GL ($42,543.86 · 0c drift)" },
+    { name: "shipping_audit", cat: "sidecar", desc: "Parcel Shipping Carrier DIM-Weight (ROUND_CEILING) & GSR Invoice Auditor ($149.60 claimable refunds + $55.50 DIM/rate savings = $205.10 / 38.19% recoverable · 0c drift)" },
     { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
     { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
     { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },

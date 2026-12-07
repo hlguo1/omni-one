@@ -360,20 +360,20 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.5 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.6 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.5.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.5.0");
+await ok("package.json bumped to 3.6.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.6.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.5.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.5\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.6.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.6\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -450,6 +450,11 @@ const V35_ENDPOINTS = {
   sellerSuppliers: "/api/v1/seller/suppliers",
 };
 
+const V36_ENDPOINTS = {
+  sellerPayroll: "/api/v1/seller/payroll",
+  sellerShippingAudit: "/api/v1/seller/shipping-audit",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -463,6 +468,7 @@ const ALL_ENDPOINTS = {
   ...V33_ENDPOINTS,
   ...V34_ENDPOINTS,
   ...V35_ENDPOINTS,
+  ...V36_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -558,6 +564,21 @@ await ok("close.ts re-exports all 8 v3.5 FP&A budget variance & supplier scoreca
   }
 });
 
+await ok("close.ts re-exports all 7 v3.6 payroll burden & shipping DIM/GSR auditor types", async () => {
+  for (const sym of [
+    "PayrollBurdenRequest",
+    "EmployeePayrollRow",
+    "PayrollBurdenReport",
+    "ShippingAuditRequest",
+    "ShippingClaimTicket",
+    "ShippingCarrierSummary",
+    "ShippingAuditReport",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
 const V24_INTERFACES = [
   "VerifyCloseResult",
   "SimulateProfitResult",
@@ -641,6 +662,13 @@ const V35_INTERFACES = [
   "BudgetVarianceReport",
   "SupplierScorecardRequest",
   "SupplierScorecardReport",
+];
+
+const V36_INTERFACES = [
+  "PayrollBurdenRequest",
+  "PayrollBurdenReport",
+  "ShippingAuditRequest",
+  "ShippingAuditReport",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -760,6 +788,16 @@ const V35_SUB_INTERFACES = {
   ],
 };
 
+const V36_SUB_INTERFACES = {
+  PayrollBurdenReport: [
+    "EmployeePayrollRow",
+  ],
+  ShippingAuditReport: [
+    "ShippingClaimTicket",
+    "ShippingCarrierSummary",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -769,6 +807,7 @@ const SUB_INTERFACES = {
   ...V33_SUB_INTERFACES,
   ...V34_SUB_INTERFACES,
   ...V35_SUB_INTERFACES,
+  ...V36_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -783,6 +822,7 @@ for (const iface of [
   ...V33_INTERFACES,
   ...V34_INTERFACES,
   ...V35_INTERFACES,
+  ...V36_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -859,6 +899,11 @@ const V35_METHODS = [
   "auditSuppliers",
 ];
 
+const V36_METHODS = [
+  "auditPayrollBurden",
+  "auditShippingInvoices",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -871,6 +916,7 @@ for (const method of [
   ...V33_METHODS,
   ...V34_METHODS,
   ...V35_METHODS,
+  ...V36_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1097,21 +1143,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerSuppliers, body, req);
     }
+    auditPayrollBurden(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerPayroll, body, req);
+    }
+    auditShippingInvoices(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerShippingAudit, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.5.0",
+    SDK_VERSION: "3.6.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.5.0" and all 37 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.5.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 37);
+await ok(`runtime SDK_VERSION === "3.6.0" and all 39 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.6.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 39);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1132,6 +1186,8 @@ await ok(`runtime SDK_VERSION === "3.5.0" and all 37 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerPromoAudit, "/api/v1/seller/promo-audit");
   assert.equal(sdk.ENDPOINTS.sellerBudgetVariance, "/api/v1/seller/budget-variance");
   assert.equal(sdk.ENDPOINTS.sellerSuppliers, "/api/v1/seller/suppliers");
+  assert.equal(sdk.ENDPOINTS.sellerPayroll, "/api/v1/seller/payroll");
+  assert.equal(sdk.ENDPOINTS.sellerShippingAudit, "/api/v1/seller/shipping-audit");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1167,6 +1223,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditArAging() and auditPr
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes analyzeBudgetVariance() and auditSuppliers()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.analyzeBudgetVariance, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.auditSuppliers, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditPayrollBurden() and auditShippingInvoices()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditPayrollBurden, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditShippingInvoices, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -8410,6 +8475,2520 @@ await ok("sidecar roundtrip: auditSuppliers fails fast on 400 (1 attempt)", asyn
   );
   await assert.rejects(client.auditSuppliers({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on auditSuppliers must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 5. v3.6 Sidecar Roundtrips: Payroll Burden & Shipping DIM/GSR Auditor
+// ---------------------------------------------------------------------------
+
+function goldenPayrollBurdenPayload() {
+  return (
+    {
+      "schema_version": "payroll-1.0",
+      "shop": "our shop",
+      "period_label": "2026-11",
+      "status": "LABOR_RATIO_ALERT",
+      "employee_count": 6,
+      "direct_labor_headcount": 2,
+      "total_fte": 5.5,
+      "direct_labor_fte": 2.0,
+      "net_revenue_cents": 14800000,
+      "net_revenue_usd": 148000.0,
+      "gross_profit_cents": 9250000,
+      "gross_profit_usd": 92500.0,
+      "total_base_pay_cents": 2990000,
+      "total_base_pay_usd": 29900.0,
+      "total_overtime_pay_cents": 115200,
+      "total_overtime_pay_usd": 1152.0,
+      "total_gross_sales_cents": 9300000,
+      "total_gross_sales_usd": 93000.0,
+      "total_refund_clawback_cents": 550000,
+      "total_refund_clawback_usd": 5500.0,
+      "total_net_commissionable_sales_cents": 8750000,
+      "total_net_commissionable_sales_usd": 87500.0,
+      "total_gross_commission_cents": 594000,
+      "total_gross_commission_usd": 5940.0,
+      "total_net_commission_cents": 550000,
+      "total_net_commission_usd": 5500.0,
+      "total_clawback_saved_commission_cents": 44000,
+      "total_clawback_saved_commission_usd": 440.0,
+      "total_gross_pay_cents": 3655200,
+      "total_gross_pay_usd": 36552.0,
+      "total_fica_ss_cents": 196242,
+      "total_fica_ss_usd": 1962.42,
+      "total_fica_medicare_cents": 53002,
+      "total_fica_medicare_usd": 530.02,
+      "total_futa_suta_cents": 4080,
+      "total_futa_suta_usd": 40.8,
+      "total_workers_comp_cents": 43862,
+      "total_workers_comp_usd": 438.62,
+      "total_employer_taxes_cents": 297186,
+      "total_employer_taxes_usd": 2971.86,
+      "total_benefits_match_cents": 302000,
+      "total_benefits_match_usd": 3020.0,
+      "total_employer_burden_cents": 599186,
+      "total_employer_burden_usd": 5991.86,
+      "total_fully_loaded_cents": 4254386,
+      "total_fully_loaded_usd": 42543.86,
+      "direct_labor_cents": 991115,
+      "direct_labor_usd": 9911.15,
+      "indirect_labor_cents": 3263271,
+      "indirect_labor_usd": 32632.71,
+      "effective_burden_pct": 16.39,
+      "payroll_pct_of_revenue": 28.75,
+      "labor_efficiency_ratio": 9.33,
+      "revenue_per_fte_cents": 2690909,
+      "revenue_per_fte_usd": 26909.09,
+      "payroll_cost_per_fte_cents": 773525,
+      "payroll_cost_per_fte_usd": 7735.25,
+      "payroll_conservation_verified": true,
+      "journal_balanced": true,
+      "employees": [
+        {
+          "employee_id": "EMP-001",
+          "name": "Elena Vance",
+          "role": "Operations Lead",
+          "department": "OPERATIONS",
+          "fte": 1.0,
+          "is_direct_labor": false,
+          "base_pay_cents": 950000,
+          "base_pay_usd": 9500.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "gross_sales_cents": 0,
+          "gross_sales_usd": 0.0,
+          "refund_clawback_cents": 0,
+          "refund_clawback_usd": 0.0,
+          "net_commissionable_sales_cents": 0,
+          "net_commissionable_sales_usd": 0.0,
+          "gross_commission_cents": 0,
+          "gross_commission_usd": 0.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "effective_commission_rate_pct": 0.0,
+          "commission_brackets": [
+            {
+              "tier_index": 1,
+              "floor_cents": 0,
+              "floor_usd": 0.0,
+              "ceiling_cents": 2500000,
+              "ceiling_usd": 25000.0,
+              "rate_pct": 5.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 2,
+              "floor_cents": 2500000,
+              "floor_usd": 25000.0,
+              "ceiling_cents": 7500000,
+              "ceiling_usd": 75000.0,
+              "rate_pct": 8.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 3,
+              "floor_cents": 7500000,
+              "floor_usd": 75000.0,
+              "ceiling_cents": null,
+              "ceiling_usd": null,
+              "rate_pct": 12.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            }
+          ],
+          "gross_pay_cents": 950000,
+          "gross_pay_usd": 9500.0,
+          "ytd_wages_prior_cents": 16400000,
+          "ytd_wages_prior_usd": 164000.0,
+          "ytd_wages_after_cents": 17350000,
+          "ytd_wages_after_usd": 173500.0,
+          "fica_ss_taxable_cents": 460000,
+          "fica_ss_taxable_usd": 4600.0,
+          "fica_ss_cents": 28520,
+          "fica_ss_usd": 285.2,
+          "fica_ss_capped": true,
+          "fica_medicare_cents": 13775,
+          "fica_medicare_usd": 137.75,
+          "futa_suta_taxable_cents": 0,
+          "futa_suta_taxable_usd": 0.0,
+          "futa_suta_cents": 0,
+          "futa_suta_usd": 0.0,
+          "futa_suta_capped": true,
+          "workers_comp_cents": 11400,
+          "workers_comp_usd": 114.0,
+          "employer_taxes_cents": 53695,
+          "employer_taxes_usd": 536.95,
+          "benefits_match_cents": 85000,
+          "benefits_match_usd": 850.0,
+          "employer_burden_cents": 138695,
+          "employer_burden_usd": 1386.95,
+          "effective_burden_pct": 14.6,
+          "fully_loaded_cents": 1088695,
+          "fully_loaded_usd": 10886.95,
+          "citation": "[payroll:2]"
+        },
+        {
+          "employee_id": "EMP-002",
+          "name": "Marcus Chen",
+          "role": "Wholesale Account Exec",
+          "department": "SALES",
+          "fte": 1.0,
+          "is_direct_labor": false,
+          "base_pay_cents": 520000,
+          "base_pay_usd": 5200.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "gross_sales_cents": 6200000,
+          "gross_sales_usd": 62000.0,
+          "refund_clawback_cents": 450000,
+          "refund_clawback_usd": 4500.0,
+          "net_commissionable_sales_cents": 5750000,
+          "net_commissionable_sales_usd": 57500.0,
+          "gross_commission_cents": 421000,
+          "gross_commission_usd": 4210.0,
+          "net_commission_cents": 385000,
+          "net_commission_usd": 3850.0,
+          "clawback_saved_commission_cents": 36000,
+          "clawback_saved_commission_usd": 360.0,
+          "effective_commission_rate_pct": 6.7,
+          "commission_brackets": [
+            {
+              "tier_index": 1,
+              "floor_cents": 0,
+              "floor_usd": 0.0,
+              "ceiling_cents": 2500000,
+              "ceiling_usd": 25000.0,
+              "rate_pct": 5.0,
+              "taxable_sales_cents": 2500000,
+              "taxable_sales_usd": 25000.0,
+              "commission_cents": 125000,
+              "commission_usd": 1250.0
+            },
+            {
+              "tier_index": 2,
+              "floor_cents": 2500000,
+              "floor_usd": 25000.0,
+              "ceiling_cents": 7500000,
+              "ceiling_usd": 75000.0,
+              "rate_pct": 8.0,
+              "taxable_sales_cents": 3250000,
+              "taxable_sales_usd": 32500.0,
+              "commission_cents": 260000,
+              "commission_usd": 2600.0
+            },
+            {
+              "tier_index": 3,
+              "floor_cents": 7500000,
+              "floor_usd": 75000.0,
+              "ceiling_cents": null,
+              "ceiling_usd": null,
+              "rate_pct": 12.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            }
+          ],
+          "gross_pay_cents": 905000,
+          "gross_pay_usd": 9050.0,
+          "ytd_wages_prior_cents": 8800000,
+          "ytd_wages_prior_usd": 88000.0,
+          "ytd_wages_after_cents": 9705000,
+          "ytd_wages_after_usd": 97050.0,
+          "fica_ss_taxable_cents": 905000,
+          "fica_ss_taxable_usd": 9050.0,
+          "fica_ss_cents": 56110,
+          "fica_ss_usd": 561.1,
+          "fica_ss_capped": false,
+          "fica_medicare_cents": 13123,
+          "fica_medicare_usd": 131.23,
+          "futa_suta_taxable_cents": 0,
+          "futa_suta_taxable_usd": 0.0,
+          "futa_suta_cents": 0,
+          "futa_suta_usd": 0.0,
+          "futa_suta_capped": true,
+          "workers_comp_cents": 10860,
+          "workers_comp_usd": 108.6,
+          "employer_taxes_cents": 80093,
+          "employer_taxes_usd": 800.93,
+          "benefits_match_cents": 62000,
+          "benefits_match_usd": 620.0,
+          "employer_burden_cents": 142093,
+          "employer_burden_usd": 1420.93,
+          "effective_burden_pct": 15.7,
+          "fully_loaded_cents": 1047093,
+          "fully_loaded_usd": 10470.93,
+          "citation": "[payroll:3]"
+        },
+        {
+          "employee_id": "EMP-003",
+          "name": "Priya Nair",
+          "role": "DTC Growth & Affiliate Lead",
+          "department": "MARKETING",
+          "fte": 1.0,
+          "is_direct_labor": false,
+          "base_pay_cents": 580000,
+          "base_pay_usd": 5800.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "gross_sales_cents": 3100000,
+          "gross_sales_usd": 31000.0,
+          "refund_clawback_cents": 100000,
+          "refund_clawback_usd": 1000.0,
+          "net_commissionable_sales_cents": 3000000,
+          "net_commissionable_sales_usd": 30000.0,
+          "gross_commission_cents": 173000,
+          "gross_commission_usd": 1730.0,
+          "net_commission_cents": 165000,
+          "net_commission_usd": 1650.0,
+          "clawback_saved_commission_cents": 8000,
+          "clawback_saved_commission_usd": 80.0,
+          "effective_commission_rate_pct": 5.5,
+          "commission_brackets": [
+            {
+              "tier_index": 1,
+              "floor_cents": 0,
+              "floor_usd": 0.0,
+              "ceiling_cents": 2500000,
+              "ceiling_usd": 25000.0,
+              "rate_pct": 5.0,
+              "taxable_sales_cents": 2500000,
+              "taxable_sales_usd": 25000.0,
+              "commission_cents": 125000,
+              "commission_usd": 1250.0
+            },
+            {
+              "tier_index": 2,
+              "floor_cents": 2500000,
+              "floor_usd": 25000.0,
+              "ceiling_cents": 7500000,
+              "ceiling_usd": 75000.0,
+              "rate_pct": 8.0,
+              "taxable_sales_cents": 500000,
+              "taxable_sales_usd": 5000.0,
+              "commission_cents": 40000,
+              "commission_usd": 400.0
+            },
+            {
+              "tier_index": 3,
+              "floor_cents": 7500000,
+              "floor_usd": 75000.0,
+              "ceiling_cents": null,
+              "ceiling_usd": null,
+              "rate_pct": 12.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            }
+          ],
+          "gross_pay_cents": 745000,
+          "gross_pay_usd": 7450.0,
+          "ytd_wages_prior_cents": 7200000,
+          "ytd_wages_prior_usd": 72000.0,
+          "ytd_wages_after_cents": 7945000,
+          "ytd_wages_after_usd": 79450.0,
+          "fica_ss_taxable_cents": 745000,
+          "fica_ss_taxable_usd": 7450.0,
+          "fica_ss_cents": 46190,
+          "fica_ss_usd": 461.9,
+          "fica_ss_capped": false,
+          "fica_medicare_cents": 10803,
+          "fica_medicare_usd": 108.03,
+          "futa_suta_taxable_cents": 0,
+          "futa_suta_taxable_usd": 0.0,
+          "futa_suta_cents": 0,
+          "futa_suta_usd": 0.0,
+          "futa_suta_capped": true,
+          "workers_comp_cents": 8940,
+          "workers_comp_usd": 89.4,
+          "employer_taxes_cents": 65933,
+          "employer_taxes_usd": 659.33,
+          "benefits_match_cents": 58000,
+          "benefits_match_usd": 580.0,
+          "employer_burden_cents": 123933,
+          "employer_burden_usd": 1239.33,
+          "effective_burden_pct": 16.64,
+          "fully_loaded_cents": 868933,
+          "fully_loaded_usd": 8689.33,
+          "citation": "[payroll:4]"
+        },
+        {
+          "employee_id": "EMP-004",
+          "name": "Devon Brooks",
+          "role": "Fulfillment Warehouse Packer",
+          "department": "FULFILLMENT",
+          "fte": 1.0,
+          "is_direct_labor": true,
+          "base_pay_cents": 368000,
+          "base_pay_usd": 3680.0,
+          "overtime_pay_cents": 69000,
+          "overtime_pay_usd": 690.0,
+          "gross_sales_cents": 0,
+          "gross_sales_usd": 0.0,
+          "refund_clawback_cents": 0,
+          "refund_clawback_usd": 0.0,
+          "net_commissionable_sales_cents": 0,
+          "net_commissionable_sales_usd": 0.0,
+          "gross_commission_cents": 0,
+          "gross_commission_usd": 0.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "effective_commission_rate_pct": 0.0,
+          "commission_brackets": [
+            {
+              "tier_index": 1,
+              "floor_cents": 0,
+              "floor_usd": 0.0,
+              "ceiling_cents": 2500000,
+              "ceiling_usd": 25000.0,
+              "rate_pct": 5.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 2,
+              "floor_cents": 2500000,
+              "floor_usd": 25000.0,
+              "ceiling_cents": 7500000,
+              "ceiling_usd": 75000.0,
+              "rate_pct": 8.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 3,
+              "floor_cents": 7500000,
+              "floor_usd": 75000.0,
+              "ceiling_cents": null,
+              "ceiling_usd": null,
+              "rate_pct": 12.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            }
+          ],
+          "gross_pay_cents": 437000,
+          "gross_pay_usd": 4370.0,
+          "ytd_wages_prior_cents": 4100000,
+          "ytd_wages_prior_usd": 41000.0,
+          "ytd_wages_after_cents": 4537000,
+          "ytd_wages_after_usd": 45370.0,
+          "fica_ss_taxable_cents": 437000,
+          "fica_ss_taxable_usd": 4370.0,
+          "fica_ss_cents": 27094,
+          "fica_ss_usd": 270.94,
+          "fica_ss_capped": false,
+          "fica_medicare_cents": 6337,
+          "fica_medicare_usd": 63.37,
+          "futa_suta_taxable_cents": 0,
+          "futa_suta_taxable_usd": 0.0,
+          "futa_suta_cents": 0,
+          "futa_suta_usd": 0.0,
+          "futa_suta_capped": true,
+          "workers_comp_cents": 5244,
+          "workers_comp_usd": 52.44,
+          "employer_taxes_cents": 38675,
+          "employer_taxes_usd": 386.75,
+          "benefits_match_cents": 42000,
+          "benefits_match_usd": 420.0,
+          "employer_burden_cents": 80675,
+          "employer_burden_usd": 806.75,
+          "effective_burden_pct": 18.46,
+          "fully_loaded_cents": 517675,
+          "fully_loaded_usd": 5176.75,
+          "citation": "[payroll:5]"
+        },
+        {
+          "employee_id": "EMP-005",
+          "name": "Sofia Morales",
+          "role": "Fulfillment Warehouse Packer",
+          "department": "FULFILLMENT",
+          "fte": 1.0,
+          "is_direct_labor": true,
+          "base_pay_cents": 352000,
+          "base_pay_usd": 3520.0,
+          "overtime_pay_cents": 46200,
+          "overtime_pay_usd": 462.0,
+          "gross_sales_cents": 0,
+          "gross_sales_usd": 0.0,
+          "refund_clawback_cents": 0,
+          "refund_clawback_usd": 0.0,
+          "net_commissionable_sales_cents": 0,
+          "net_commissionable_sales_usd": 0.0,
+          "gross_commission_cents": 0,
+          "gross_commission_usd": 0.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "effective_commission_rate_pct": 0.0,
+          "commission_brackets": [
+            {
+              "tier_index": 1,
+              "floor_cents": 0,
+              "floor_usd": 0.0,
+              "ceiling_cents": 2500000,
+              "ceiling_usd": 25000.0,
+              "rate_pct": 5.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 2,
+              "floor_cents": 2500000,
+              "floor_usd": 25000.0,
+              "ceiling_cents": 7500000,
+              "ceiling_usd": 75000.0,
+              "rate_pct": 8.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 3,
+              "floor_cents": 7500000,
+              "floor_usd": 75000.0,
+              "ceiling_cents": null,
+              "ceiling_usd": null,
+              "rate_pct": 12.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            }
+          ],
+          "gross_pay_cents": 398200,
+          "gross_pay_usd": 3982.0,
+          "ytd_wages_prior_cents": 3650000,
+          "ytd_wages_prior_usd": 36500.0,
+          "ytd_wages_after_cents": 4048200,
+          "ytd_wages_after_usd": 40482.0,
+          "fica_ss_taxable_cents": 398200,
+          "fica_ss_taxable_usd": 3982.0,
+          "fica_ss_cents": 24688,
+          "fica_ss_usd": 246.88,
+          "fica_ss_capped": false,
+          "fica_medicare_cents": 5774,
+          "fica_medicare_usd": 57.74,
+          "futa_suta_taxable_cents": 0,
+          "futa_suta_taxable_usd": 0.0,
+          "futa_suta_cents": 0,
+          "futa_suta_usd": 0.0,
+          "futa_suta_capped": true,
+          "workers_comp_cents": 4778,
+          "workers_comp_usd": 47.78,
+          "employer_taxes_cents": 35240,
+          "employer_taxes_usd": 352.4,
+          "benefits_match_cents": 40000,
+          "benefits_match_usd": 400.0,
+          "employer_burden_cents": 75240,
+          "employer_burden_usd": 752.4,
+          "effective_burden_pct": 18.9,
+          "fully_loaded_cents": 473440,
+          "fully_loaded_usd": 4734.4,
+          "citation": "[payroll:6]"
+        },
+        {
+          "employee_id": "EMP-006",
+          "name": "Jordan Kim",
+          "role": "Part-Time CX Specialist",
+          "department": "SUPPORT",
+          "fte": 0.5,
+          "is_direct_labor": false,
+          "base_pay_cents": 220000,
+          "base_pay_usd": 2200.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "gross_sales_cents": 0,
+          "gross_sales_usd": 0.0,
+          "refund_clawback_cents": 0,
+          "refund_clawback_usd": 0.0,
+          "net_commissionable_sales_cents": 0,
+          "net_commissionable_sales_usd": 0.0,
+          "gross_commission_cents": 0,
+          "gross_commission_usd": 0.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "effective_commission_rate_pct": 0.0,
+          "commission_brackets": [
+            {
+              "tier_index": 1,
+              "floor_cents": 0,
+              "floor_usd": 0.0,
+              "ceiling_cents": 2500000,
+              "ceiling_usd": 25000.0,
+              "rate_pct": 5.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 2,
+              "floor_cents": 2500000,
+              "floor_usd": 25000.0,
+              "ceiling_cents": 7500000,
+              "ceiling_usd": 75000.0,
+              "rate_pct": 8.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            },
+            {
+              "tier_index": 3,
+              "floor_cents": 7500000,
+              "floor_usd": 75000.0,
+              "ceiling_cents": null,
+              "ceiling_usd": null,
+              "rate_pct": 12.0,
+              "taxable_sales_cents": 0,
+              "taxable_sales_usd": 0.0,
+              "commission_cents": 0,
+              "commission_usd": 0.0
+            }
+          ],
+          "gross_pay_cents": 220000,
+          "gross_pay_usd": 2200.0,
+          "ytd_wages_prior_cents": 580000,
+          "ytd_wages_prior_usd": 5800.0,
+          "ytd_wages_after_cents": 800000,
+          "ytd_wages_after_usd": 8000.0,
+          "fica_ss_taxable_cents": 220000,
+          "fica_ss_taxable_usd": 2200.0,
+          "fica_ss_cents": 13640,
+          "fica_ss_usd": 136.4,
+          "fica_ss_capped": false,
+          "fica_medicare_cents": 3190,
+          "fica_medicare_usd": 31.9,
+          "futa_suta_taxable_cents": 120000,
+          "futa_suta_taxable_usd": 1200.0,
+          "futa_suta_cents": 4080,
+          "futa_suta_usd": 40.8,
+          "futa_suta_capped": true,
+          "workers_comp_cents": 2640,
+          "workers_comp_usd": 26.4,
+          "employer_taxes_cents": 23550,
+          "employer_taxes_usd": 235.5,
+          "benefits_match_cents": 15000,
+          "benefits_match_usd": 150.0,
+          "employer_burden_cents": 38550,
+          "employer_burden_usd": 385.5,
+          "effective_burden_pct": 17.52,
+          "fully_loaded_cents": 258550,
+          "fully_loaded_usd": 2585.5,
+          "citation": "[payroll:7]"
+        }
+      ],
+      "by_department": [
+        {
+          "department": "OPERATIONS",
+          "employee_count": 1,
+          "direct_labor_headcount": 0,
+          "fte": 1.0,
+          "base_pay_cents": 950000,
+          "base_pay_usd": 9500.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "gross_pay_cents": 950000,
+          "gross_pay_usd": 9500.0,
+          "employer_taxes_cents": 53695,
+          "employer_taxes_usd": 536.95,
+          "benefits_match_cents": 85000,
+          "benefits_match_usd": 850.0,
+          "employer_burden_cents": 138695,
+          "employer_burden_usd": 1386.95,
+          "effective_burden_pct": 14.6,
+          "fully_loaded_cents": 1088695,
+          "fully_loaded_usd": 10886.95,
+          "share_of_payroll_pct": 25.59
+        },
+        {
+          "department": "SALES",
+          "employee_count": 1,
+          "direct_labor_headcount": 0,
+          "fte": 1.0,
+          "base_pay_cents": 520000,
+          "base_pay_usd": 5200.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "net_commission_cents": 385000,
+          "net_commission_usd": 3850.0,
+          "clawback_saved_commission_cents": 36000,
+          "clawback_saved_commission_usd": 360.0,
+          "gross_pay_cents": 905000,
+          "gross_pay_usd": 9050.0,
+          "employer_taxes_cents": 80093,
+          "employer_taxes_usd": 800.93,
+          "benefits_match_cents": 62000,
+          "benefits_match_usd": 620.0,
+          "employer_burden_cents": 142093,
+          "employer_burden_usd": 1420.93,
+          "effective_burden_pct": 15.7,
+          "fully_loaded_cents": 1047093,
+          "fully_loaded_usd": 10470.93,
+          "share_of_payroll_pct": 24.61
+        },
+        {
+          "department": "FULFILLMENT",
+          "employee_count": 2,
+          "direct_labor_headcount": 2,
+          "fte": 2.0,
+          "base_pay_cents": 720000,
+          "base_pay_usd": 7200.0,
+          "overtime_pay_cents": 115200,
+          "overtime_pay_usd": 1152.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "gross_pay_cents": 835200,
+          "gross_pay_usd": 8352.0,
+          "employer_taxes_cents": 73915,
+          "employer_taxes_usd": 739.15,
+          "benefits_match_cents": 82000,
+          "benefits_match_usd": 820.0,
+          "employer_burden_cents": 155915,
+          "employer_burden_usd": 1559.15,
+          "effective_burden_pct": 18.67,
+          "fully_loaded_cents": 991115,
+          "fully_loaded_usd": 9911.15,
+          "share_of_payroll_pct": 23.3
+        },
+        {
+          "department": "MARKETING",
+          "employee_count": 1,
+          "direct_labor_headcount": 0,
+          "fte": 1.0,
+          "base_pay_cents": 580000,
+          "base_pay_usd": 5800.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "net_commission_cents": 165000,
+          "net_commission_usd": 1650.0,
+          "clawback_saved_commission_cents": 8000,
+          "clawback_saved_commission_usd": 80.0,
+          "gross_pay_cents": 745000,
+          "gross_pay_usd": 7450.0,
+          "employer_taxes_cents": 65933,
+          "employer_taxes_usd": 659.33,
+          "benefits_match_cents": 58000,
+          "benefits_match_usd": 580.0,
+          "employer_burden_cents": 123933,
+          "employer_burden_usd": 1239.33,
+          "effective_burden_pct": 16.64,
+          "fully_loaded_cents": 868933,
+          "fully_loaded_usd": 8689.33,
+          "share_of_payroll_pct": 20.42
+        },
+        {
+          "department": "SUPPORT",
+          "employee_count": 1,
+          "direct_labor_headcount": 0,
+          "fte": 0.5,
+          "base_pay_cents": 220000,
+          "base_pay_usd": 2200.0,
+          "overtime_pay_cents": 0,
+          "overtime_pay_usd": 0.0,
+          "net_commission_cents": 0,
+          "net_commission_usd": 0.0,
+          "clawback_saved_commission_cents": 0,
+          "clawback_saved_commission_usd": 0.0,
+          "gross_pay_cents": 220000,
+          "gross_pay_usd": 2200.0,
+          "employer_taxes_cents": 23550,
+          "employer_taxes_usd": 235.5,
+          "benefits_match_cents": 15000,
+          "benefits_match_usd": 150.0,
+          "employer_burden_cents": 38550,
+          "employer_burden_usd": 385.5,
+          "effective_burden_pct": 17.52,
+          "fully_loaded_cents": 258550,
+          "fully_loaded_usd": 2585.5,
+          "share_of_payroll_pct": 6.08
+        }
+      ],
+      "commission_summary": {
+        "commissioned_headcount": 2,
+        "total_gross_sales_cents": 9300000,
+        "total_gross_sales_usd": 93000.0,
+        "total_refund_clawback_cents": 550000,
+        "total_refund_clawback_usd": 5500.0,
+        "total_net_commissionable_sales_cents": 8750000,
+        "total_net_commissionable_sales_usd": 87500.0,
+        "total_gross_commission_cents": 594000,
+        "total_gross_commission_usd": 5940.0,
+        "total_net_commission_cents": 550000,
+        "total_net_commission_usd": 5500.0,
+        "total_clawback_saved_commission_cents": 44000,
+        "total_clawback_saved_commission_usd": 440.0,
+        "tiers": [
+          {
+            "floor_cents": 0,
+            "floor_usd": 0.0,
+            "ceiling_cents": 2500000,
+            "ceiling_usd": 25000.0,
+            "rate_pct": 5.0
+          },
+          {
+            "floor_cents": 2500000,
+            "floor_usd": 25000.0,
+            "ceiling_cents": 7500000,
+            "ceiling_usd": 75000.0,
+            "rate_pct": 8.0
+          },
+          {
+            "floor_cents": 7500000,
+            "floor_usd": 75000.0,
+            "ceiling_cents": null,
+            "ceiling_usd": null,
+            "rate_pct": 12.0
+          }
+        ]
+      },
+      "tax_cap_events": [
+        {
+          "employee_id": "EMP-001",
+          "name": "Elena Vance",
+          "tax": "FICA_SS",
+          "cap_status": "PARTIAL_CAP",
+          "annual_cap_cents": 16860000,
+          "annual_cap_usd": 168600.0,
+          "ytd_wages_prior_cents": 16400000,
+          "ytd_wages_prior_usd": 164000.0,
+          "taxable_wages_cents": 460000,
+          "taxable_wages_usd": 4600.0,
+          "cap_exempt_wages_cents": 490000,
+          "cap_exempt_wages_usd": 4900.0,
+          "tax_cents": 28520,
+          "tax_usd": 285.2,
+          "cap_tax_savings_cents": 30380,
+          "cap_tax_savings_usd": 303.8,
+          "citation": "[payroll:2]"
+        },
+        {
+          "employee_id": "EMP-001",
+          "name": "Elena Vance",
+          "tax": "FUTA_SUTA",
+          "cap_status": "FULLY_EXEMPT_OVER_CAP",
+          "annual_cap_cents": 700000,
+          "annual_cap_usd": 7000.0,
+          "ytd_wages_prior_cents": 16400000,
+          "ytd_wages_prior_usd": 164000.0,
+          "taxable_wages_cents": 0,
+          "taxable_wages_usd": 0.0,
+          "cap_exempt_wages_cents": 950000,
+          "cap_exempt_wages_usd": 9500.0,
+          "tax_cents": 0,
+          "tax_usd": 0.0,
+          "cap_tax_savings_cents": 32300,
+          "cap_tax_savings_usd": 323.0,
+          "citation": "[payroll:2]"
+        },
+        {
+          "employee_id": "EMP-002",
+          "name": "Marcus Chen",
+          "tax": "FUTA_SUTA",
+          "cap_status": "FULLY_EXEMPT_OVER_CAP",
+          "annual_cap_cents": 700000,
+          "annual_cap_usd": 7000.0,
+          "ytd_wages_prior_cents": 8800000,
+          "ytd_wages_prior_usd": 88000.0,
+          "taxable_wages_cents": 0,
+          "taxable_wages_usd": 0.0,
+          "cap_exempt_wages_cents": 905000,
+          "cap_exempt_wages_usd": 9050.0,
+          "tax_cents": 0,
+          "tax_usd": 0.0,
+          "cap_tax_savings_cents": 30770,
+          "cap_tax_savings_usd": 307.7,
+          "citation": "[payroll:3]"
+        },
+        {
+          "employee_id": "EMP-003",
+          "name": "Priya Nair",
+          "tax": "FUTA_SUTA",
+          "cap_status": "FULLY_EXEMPT_OVER_CAP",
+          "annual_cap_cents": 700000,
+          "annual_cap_usd": 7000.0,
+          "ytd_wages_prior_cents": 7200000,
+          "ytd_wages_prior_usd": 72000.0,
+          "taxable_wages_cents": 0,
+          "taxable_wages_usd": 0.0,
+          "cap_exempt_wages_cents": 745000,
+          "cap_exempt_wages_usd": 7450.0,
+          "tax_cents": 0,
+          "tax_usd": 0.0,
+          "cap_tax_savings_cents": 25330,
+          "cap_tax_savings_usd": 253.3,
+          "citation": "[payroll:4]"
+        },
+        {
+          "employee_id": "EMP-004",
+          "name": "Devon Brooks",
+          "tax": "FUTA_SUTA",
+          "cap_status": "FULLY_EXEMPT_OVER_CAP",
+          "annual_cap_cents": 700000,
+          "annual_cap_usd": 7000.0,
+          "ytd_wages_prior_cents": 4100000,
+          "ytd_wages_prior_usd": 41000.0,
+          "taxable_wages_cents": 0,
+          "taxable_wages_usd": 0.0,
+          "cap_exempt_wages_cents": 437000,
+          "cap_exempt_wages_usd": 4370.0,
+          "tax_cents": 0,
+          "tax_usd": 0.0,
+          "cap_tax_savings_cents": 14858,
+          "cap_tax_savings_usd": 148.58,
+          "citation": "[payroll:5]"
+        },
+        {
+          "employee_id": "EMP-005",
+          "name": "Sofia Morales",
+          "tax": "FUTA_SUTA",
+          "cap_status": "FULLY_EXEMPT_OVER_CAP",
+          "annual_cap_cents": 700000,
+          "annual_cap_usd": 7000.0,
+          "ytd_wages_prior_cents": 3650000,
+          "ytd_wages_prior_usd": 36500.0,
+          "taxable_wages_cents": 0,
+          "taxable_wages_usd": 0.0,
+          "cap_exempt_wages_cents": 398200,
+          "cap_exempt_wages_usd": 3982.0,
+          "tax_cents": 0,
+          "tax_usd": 0.0,
+          "cap_tax_savings_cents": 13539,
+          "cap_tax_savings_usd": 135.39,
+          "citation": "[payroll:6]"
+        },
+        {
+          "employee_id": "EMP-006",
+          "name": "Jordan Kim",
+          "tax": "FUTA_SUTA",
+          "cap_status": "PARTIAL_CAP",
+          "annual_cap_cents": 700000,
+          "annual_cap_usd": 7000.0,
+          "ytd_wages_prior_cents": 580000,
+          "ytd_wages_prior_usd": 5800.0,
+          "taxable_wages_cents": 120000,
+          "taxable_wages_usd": 1200.0,
+          "cap_exempt_wages_cents": 100000,
+          "cap_exempt_wages_usd": 1000.0,
+          "tax_cents": 4080,
+          "tax_usd": 40.8,
+          "cap_tax_savings_cents": 3400,
+          "cap_tax_savings_usd": 34.0,
+          "citation": "[payroll:7]"
+        }
+      ],
+      "accrual_journal": {
+        "balanced": true,
+        "debits_cents": 4254386,
+        "credits_cents": 4254386,
+        "debits_usd": 42543.86,
+        "credits_usd": 42543.86,
+        "total_debits_cents": 4254386,
+        "total_credits_cents": 4254386,
+        "total_debits_usd": 42543.86,
+        "total_credits_usd": 42543.86,
+        "imbalance_cents": 0,
+        "entry_count": 5,
+        "entries": [
+          {
+            "account_code": "6100",
+            "account_name": "Wages & Overtime",
+            "account_type": "Expense",
+            "debit_cents": 3105200,
+            "credit_cents": 0,
+            "debit_usd": 31052.0,
+            "credit_usd": 0.0,
+            "memo": "Base wages and overtime expense accrued for 2026-11",
+            "citation": "[payroll:wages_overtime]"
+          },
+          {
+            "account_code": "6110",
+            "account_name": "Sales Commissions",
+            "account_type": "Expense",
+            "debit_cents": 550000,
+            "credit_cents": 0,
+            "debit_usd": 5500.0,
+            "credit_usd": 0.0,
+            "memo": "Net marginal-bracket sales commissions accrued (post-clawback) for 2026-11",
+            "citation": "[payroll:commissions]"
+          },
+          {
+            "account_code": "6120",
+            "account_name": "Employer Payroll Taxes & Benefits",
+            "account_type": "Expense",
+            "debit_cents": 599186,
+            "credit_cents": 0,
+            "debit_usd": 5991.86,
+            "credit_usd": 0.0,
+            "memo": "Employer FICA, FUTA/SUTA, workers comp, and benefits match for 2026-11",
+            "citation": "[payroll:employer_burden]"
+          },
+          {
+            "account_code": "2100",
+            "account_name": "Accrued Payroll Payable",
+            "account_type": "Liability",
+            "debit_cents": 0,
+            "credit_cents": 3655200,
+            "debit_usd": 0.0,
+            "credit_usd": 36552.0,
+            "memo": "Accrued employee gross payroll payable (wages, OT, commissions) for 2026-11",
+            "citation": "[payroll:accrued_payroll]"
+          },
+          {
+            "account_code": "2110",
+            "account_name": "Employer Tax & Benefits Payable",
+            "account_type": "Liability",
+            "debit_cents": 0,
+            "credit_cents": 599186,
+            "debit_usd": 0.0,
+            "credit_usd": 5991.86,
+            "memo": "Accrued employer payroll tax and benefits payable for 2026-11",
+            "citation": "[payroll:tax_benefits_payable]"
+          }
+        ]
+      },
+      "summary": "our shop (LABOR_RATIO_ALERT, 2026-11): 6 employees (5.50 FTE) | Gross $36,552.00 + Burden $5,991.86 (16.39%) = Fully Loaded $42,543.86 | Payroll % Rev 28.75% | LER 9.33x | Commissions $5,500.00 (Clawback Saved $440.00)",
+      "deterministic": true,
+      "offline": true,
+      "free": true
+    }
+  );
+}
+
+function goldenShippingAuditPayload() {
+  return (
+    {
+      "schema_version": "shipping-1.0",
+      "shop": "our shop",
+      "status": "RECOVERY_ALERT",
+      "dim_divisor": 139,
+      "parameters": {
+        "dim_divisor": 139
+      },
+      "shipment_count": 16,
+      "carrier_count": 4,
+      "total_billed_cents": 53700,
+      "total_billed_usd": 537.0,
+      "total_claimable_refund_cents": 14960,
+      "total_claimable_refund_usd": 149.6,
+      "total_optimization_savings_cents": 5550,
+      "total_optimization_savings_usd": 55.5,
+      "total_recoverable_cents": 20510,
+      "total_recoverable_usd": 205.1,
+      "net_optimized_spend_cents": 33190,
+      "net_optimized_spend_usd": 331.9,
+      "effective_recovery_pct": 38.19,
+      "claim_ticket_count": 5,
+      "packaging_rate_action_count": 5,
+      "dim_trapped_count": 3,
+      "dim_trap_action_count": 3,
+      "rate_shop_action_count": 2,
+      "optimal_shipment_count": 6,
+      "total_dim_penalty_lbs": 33,
+      "shipping_conservation_verified": true,
+      "shipping_conservation_residual_cents": 0,
+      "by_issue_category": {
+        "DUPLICATE_CHARGE": {
+          "count": 1,
+          "billed_cents": 1875,
+          "billed_usd": 18.75,
+          "claimable_refund_cents": 1875,
+          "claimable_refund_usd": 18.75,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 1875,
+          "recoverable_usd": 18.75
+        },
+        "GSR_LATE_DELIVERY": {
+          "count": 2,
+          "billed_cents": 10270,
+          "billed_usd": 102.7,
+          "claimable_refund_cents": 10270,
+          "claimable_refund_usd": 102.7,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 10270,
+          "recoverable_usd": 102.7
+        },
+        "SURCHARGE_DISPUTE": {
+          "count": 2,
+          "billed_cents": 6400,
+          "billed_usd": 64.0,
+          "claimable_refund_cents": 2815,
+          "claimable_refund_usd": 28.15,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 2815,
+          "recoverable_usd": 28.15
+        },
+        "DIM_WEIGHT_TRAP": {
+          "count": 3,
+          "billed_cents": 10935,
+          "billed_usd": 109.35,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "optimization_savings_cents": 4200,
+          "optimization_savings_usd": 42.0,
+          "recoverable_cents": 4200,
+          "recoverable_usd": 42.0
+        },
+        "RATE_SHOP_OVERPAY": {
+          "count": 2,
+          "billed_cents": 2475,
+          "billed_usd": 24.75,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "optimization_savings_cents": 1350,
+          "optimization_savings_usd": 13.5,
+          "recoverable_cents": 1350,
+          "recoverable_usd": 13.5
+        },
+        "OPTIMAL": {
+          "count": 6,
+          "billed_cents": 21745,
+          "billed_usd": 217.45,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0
+        }
+      },
+      "by_carrier": [
+        {
+          "carrier": "FedEx",
+          "shipment_count": 5,
+          "billed_cents": 16995,
+          "billed_usd": 169.95,
+          "claimable_refund_cents": 7670,
+          "claimable_refund_usd": 76.7,
+          "optimization_savings_cents": 1735,
+          "optimization_savings_usd": 17.35,
+          "recoverable_cents": 9405,
+          "recoverable_usd": 94.05,
+          "effective_recovery_pct": 55.34,
+          "dim_trapped_count": 1,
+          "claim_ticket_count": 2,
+          "optimization_action_count": 2,
+          "optimal_count": 1
+        },
+        {
+          "carrier": "UPS",
+          "shipment_count": 6,
+          "billed_cents": 15590,
+          "billed_usd": 155.9,
+          "claimable_refund_cents": 7290,
+          "claimable_refund_usd": 72.9,
+          "optimization_savings_cents": 1465,
+          "optimization_savings_usd": 14.65,
+          "recoverable_cents": 8755,
+          "recoverable_usd": 87.55,
+          "effective_recovery_pct": 56.16,
+          "dim_trapped_count": 1,
+          "claim_ticket_count": 3,
+          "optimization_action_count": 2,
+          "optimal_count": 1
+        },
+        {
+          "carrier": "DHL",
+          "shipment_count": 2,
+          "billed_cents": 16440,
+          "billed_usd": 164.4,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "optimization_savings_cents": 2350,
+          "optimization_savings_usd": 23.5,
+          "recoverable_cents": 2350,
+          "recoverable_usd": 23.5,
+          "effective_recovery_pct": 14.29,
+          "dim_trapped_count": 1,
+          "claim_ticket_count": 0,
+          "optimization_action_count": 1,
+          "optimal_count": 1
+        },
+        {
+          "carrier": "USPS",
+          "shipment_count": 3,
+          "billed_cents": 4675,
+          "billed_usd": 46.75,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "effective_recovery_pct": 0.0,
+          "dim_trapped_count": 0,
+          "claim_ticket_count": 0,
+          "optimization_action_count": 0,
+          "optimal_count": 3
+        }
+      ],
+      "carrier_claim_tickets": [
+        {
+          "priority": 1,
+          "claim_type": "GSR_LATE_DELIVERY",
+          "shipment_id": "SHP-1002",
+          "tracking_number": "794644790138",
+          "carrier": "FedEx",
+          "service": "FedEx Priority Overnight",
+          "billed_cents": 5420,
+          "billed_usd": 54.2,
+          "claimable_refund_cents": 5420,
+          "claimable_refund_usd": 54.2,
+          "delivered_late_minutes": 142,
+          "reason": "Guaranteed service FedEx Priority Overnight delivered 142 min past commitment \u2014 100% GSR refund eligible.",
+          "claim_deadline_days": 15,
+          "claim_deadline_guidance": "File within 15 calendar days of invoice date via FedEx Billing Online (Money-Back Guarantee).",
+          "dispute_copy": "[GSR_LATE_DELIVERY] FedEx FedEx Priority Overnight tracking 794644790138 (SHP-1002): Claim $54.20 of $54.20 billed. Reason: Guaranteed service FedEx Priority Overnight delivered 142 min past commitment \u2014 100% GSR refund eligible. Evidence: [ship:2]",
+          "citation": "[ship:2]"
+        },
+        {
+          "priority": 2,
+          "claim_type": "GSR_LATE_DELIVERY",
+          "shipment_id": "SHP-1001",
+          "tracking_number": "1Z999AA10123456784",
+          "carrier": "UPS",
+          "service": "UPS Next Day Air",
+          "billed_cents": 4850,
+          "billed_usd": 48.5,
+          "claimable_refund_cents": 4850,
+          "claimable_refund_usd": 48.5,
+          "delivered_late_minutes": 95,
+          "reason": "Guaranteed service UPS Next Day Air delivered 95 min past commitment \u2014 100% GSR refund eligible.",
+          "claim_deadline_days": 15,
+          "claim_deadline_guidance": "File within 15 calendar days of scheduled delivery via UPS Billing Center (Guaranteed Service Refund).",
+          "dispute_copy": "[GSR_LATE_DELIVERY] UPS UPS Next Day Air tracking 1Z999AA10123456784 (SHP-1001): Claim $48.50 of $48.50 billed. Reason: Guaranteed service UPS Next Day Air delivered 95 min past commitment \u2014 100% GSR refund eligible. Evidence: [ship:1]",
+          "citation": "[ship:1]"
+        },
+        {
+          "priority": 3,
+          "claim_type": "SURCHARGE_DISPUTE",
+          "shipment_id": "SHP-1005",
+          "tracking_number": "794644881204",
+          "carrier": "FedEx",
+          "service": "FedEx Ground",
+          "billed_cents": 3940,
+          "billed_usd": 39.4,
+          "claimable_refund_cents": 2250,
+          "claimable_refund_usd": 22.5,
+          "delivered_late_minutes": 0,
+          "reason": "Erroneous Address Correction Fee on CASS-verified commercial address",
+          "claim_deadline_days": 60,
+          "claim_deadline_guidance": "File within 60 calendar days of invoice date via FedEx Billing Online (Surcharge Dispute).",
+          "dispute_copy": "[SURCHARGE_DISPUTE] FedEx FedEx Ground tracking 794644881204 (SHP-1005): Claim $22.50 of $39.40 billed. Reason: Erroneous Address Correction Fee on CASS-verified commercial address Evidence: [ship:5]",
+          "citation": "[ship:5]"
+        },
+        {
+          "priority": 4,
+          "claim_type": "DUPLICATE_CHARGE",
+          "shipment_id": "SHP-1003",
+          "tracking_number": "1Z999AA10987654321",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "billed_cents": 1875,
+          "billed_usd": 18.75,
+          "claimable_refund_cents": 1875,
+          "claimable_refund_usd": 18.75,
+          "delivered_late_minutes": 0,
+          "reason": "Duplicate billed tracking line 1Z999AA10987654321 on UPS (UPS Ground) \u2014 100% refundable.",
+          "claim_deadline_days": 180,
+          "claim_deadline_guidance": "File within 180 calendar days of invoice date via UPS Billing Center (Duplicate Invoice Dispute).",
+          "dispute_copy": "[DUPLICATE_CHARGE] UPS UPS Ground tracking 1Z999AA10987654321 (SHP-1003): Claim $18.75 of $18.75 billed. Reason: Duplicate billed tracking line 1Z999AA10987654321 on UPS (UPS Ground) \u2014 100% refundable. Evidence: [ship:3]",
+          "citation": "[ship:3]"
+        },
+        {
+          "priority": 5,
+          "claim_type": "SURCHARGE_DISPUTE",
+          "shipment_id": "SHP-1004",
+          "tracking_number": "1Z999AA10445566772",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "billed_cents": 2460,
+          "billed_usd": 24.6,
+          "claimable_refund_cents": 565,
+          "claimable_refund_usd": 5.65,
+          "delivered_late_minutes": 0,
+          "reason": "Commercial warehouse wrongly billed Residential Delivery Surcharge",
+          "claim_deadline_days": 180,
+          "claim_deadline_guidance": "File within 180 calendar days of invoice date via UPS Billing Center (Accessorial Charge Dispute).",
+          "dispute_copy": "[SURCHARGE_DISPUTE] UPS UPS Ground tracking 1Z999AA10445566772 (SHP-1004): Claim $5.65 of $24.60 billed. Reason: Commercial warehouse wrongly billed Residential Delivery Surcharge Evidence: [ship:4]",
+          "citation": "[ship:4]"
+        }
+      ],
+      "packaging_rate_actions": [
+        {
+          "priority": 1,
+          "action_type": "DIM_WEIGHT_TRAP",
+          "shipment_id": "SHP-1008",
+          "tracking_number": "4829103847",
+          "carrier": "DHL",
+          "service": "DHL Express Worldwide",
+          "billed_cents": 6800,
+          "billed_usd": 68.0,
+          "net_after_refund_cents": 6800,
+          "net_after_refund_usd": 68.0,
+          "target_cost_cents": 4450,
+          "target_cost_usd": 44.5,
+          "optimization_savings_cents": 2350,
+          "optimization_savings_usd": 23.5,
+          "actual_weight_lbs": 3.0,
+          "dim_weight_lbs": 17,
+          "billable_weight_lbs": 17,
+          "dim_penalty_lbs": 14,
+          "dimensions_in": "20x14x8",
+          "optimal_alt_carrier": "",
+          "recommended_action": "Rightsize carton from 20x14x8 in (17 lb DIM vs 3.0 lb actual, +14 lb air penalty) to cut DHL cost from $68.00 to $44.50 (save $23.50/parcel).",
+          "citation": "[ship:8]"
+        },
+        {
+          "priority": 2,
+          "action_type": "DIM_WEIGHT_TRAP",
+          "shipment_id": "SHP-1007",
+          "tracking_number": "794644992311",
+          "carrier": "FedEx",
+          "service": "FedEx Home Delivery",
+          "billed_cents": 2190,
+          "billed_usd": 21.9,
+          "net_after_refund_cents": 2190,
+          "net_after_refund_usd": 21.9,
+          "target_cost_cents": 1165,
+          "target_cost_usd": 11.65,
+          "optimization_savings_cents": 1025,
+          "optimization_savings_usd": 10.25,
+          "actual_weight_lbs": 1.8,
+          "dim_weight_lbs": 12,
+          "billable_weight_lbs": 12,
+          "dim_penalty_lbs": 10,
+          "dimensions_in": "16x12x8",
+          "optimal_alt_carrier": "",
+          "recommended_action": "Rightsize carton from 16x12x8 in (12 lb DIM vs 1.8 lb actual, +10 lb air penalty) to cut FedEx cost from $21.90 to $11.65 (save $10.25/parcel).",
+          "citation": "[ship:7]"
+        },
+        {
+          "priority": 3,
+          "action_type": "DIM_WEIGHT_TRAP",
+          "shipment_id": "SHP-1006",
+          "tracking_number": "1Z999AA10556677889",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "billed_cents": 1945,
+          "billed_usd": 19.45,
+          "net_after_refund_cents": 1945,
+          "net_after_refund_usd": 19.45,
+          "target_cost_cents": 1120,
+          "target_cost_usd": 11.2,
+          "optimization_savings_cents": 825,
+          "optimization_savings_usd": 8.25,
+          "actual_weight_lbs": 2.0,
+          "dim_weight_lbs": 11,
+          "billable_weight_lbs": 11,
+          "dim_penalty_lbs": 9,
+          "dimensions_in": "18x14x6",
+          "optimal_alt_carrier": "",
+          "recommended_action": "Rightsize carton from 18x14x6 in (11 lb DIM vs 2.0 lb actual, +9 lb air penalty) to cut UPS cost from $19.45 to $11.20 (save $8.25/parcel).",
+          "citation": "[ship:6]"
+        },
+        {
+          "priority": 4,
+          "action_type": "RATE_SHOP_OVERPAY",
+          "shipment_id": "SHP-1010",
+          "tracking_number": "794644771905",
+          "carrier": "FedEx",
+          "service": "FedEx Home Delivery",
+          "billed_cents": 1295,
+          "billed_usd": 12.95,
+          "net_after_refund_cents": 1295,
+          "net_after_refund_usd": 12.95,
+          "target_cost_cents": 585,
+          "target_cost_usd": 5.85,
+          "optimization_savings_cents": 710,
+          "optimization_savings_usd": 7.1,
+          "actual_weight_lbs": 1.2,
+          "dim_weight_lbs": 2,
+          "billable_weight_lbs": 2,
+          "dim_penalty_lbs": 0,
+          "dimensions_in": "10x7x3",
+          "optimal_alt_carrier": "USPS",
+          "recommended_action": "Rate-shop switch from FedEx (FedEx Home Delivery, $12.95) to USPS ($5.85) for 1.2 lb parcel (save $7.10/parcel).",
+          "citation": "[ship:10]"
+        },
+        {
+          "priority": 5,
+          "action_type": "RATE_SHOP_OVERPAY",
+          "shipment_id": "SHP-1009",
+          "tracking_number": "1Z999AA10667788991",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "billed_cents": 1180,
+          "billed_usd": 11.8,
+          "net_after_refund_cents": 1180,
+          "net_after_refund_usd": 11.8,
+          "target_cost_cents": 540,
+          "target_cost_usd": 5.4,
+          "optimization_savings_cents": 640,
+          "optimization_savings_usd": 6.4,
+          "actual_weight_lbs": 1.4,
+          "dim_weight_lbs": 2,
+          "billable_weight_lbs": 2,
+          "dim_penalty_lbs": 0,
+          "dimensions_in": "9x6x4",
+          "optimal_alt_carrier": "USPS",
+          "recommended_action": "Rate-shop switch from UPS (UPS Ground, $11.80) to USPS ($5.40) for 1.4 lb parcel (save $6.40/parcel).",
+          "citation": "[ship:9]"
+        }
+      ],
+      "audited_shipments": [
+        {
+          "shipment_id": "SHP-1001",
+          "tracking_number": "1Z999AA10123456784",
+          "carrier": "UPS",
+          "service": "UPS Next Day Air",
+          "actual_weight_lbs": 3.2,
+          "actual_weight_ceil_lbs": 4,
+          "length_in": 12.0,
+          "width_in": 9.0,
+          "height_in": 5.0,
+          "dimensions_in": "12x9x5",
+          "cubic_inches": 540.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 4,
+          "billable_weight_lbs": 4,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 4850,
+          "billed_usd": 48.5,
+          "is_guaranteed_service": true,
+          "delivered_late_minutes": 95,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 4850,
+          "claimable_refund_usd": 48.5,
+          "net_after_refund_cents": 0,
+          "net_after_refund_usd": 0.0,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 4850,
+          "recoverable_usd": 48.5,
+          "primary_issue": "GSR_LATE_DELIVERY",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:1]"
+        },
+        {
+          "shipment_id": "SHP-1002",
+          "tracking_number": "794644790138",
+          "carrier": "FedEx",
+          "service": "FedEx Priority Overnight",
+          "actual_weight_lbs": 2.5,
+          "actual_weight_ceil_lbs": 3,
+          "length_in": 10.0,
+          "width_in": 8.0,
+          "height_in": 5.0,
+          "dimensions_in": "10x8x5",
+          "cubic_inches": 400.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 3,
+          "billable_weight_lbs": 3,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 5420,
+          "billed_usd": 54.2,
+          "is_guaranteed_service": true,
+          "delivered_late_minutes": 142,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 5420,
+          "claimable_refund_usd": 54.2,
+          "net_after_refund_cents": 0,
+          "net_after_refund_usd": 0.0,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 5420,
+          "recoverable_usd": 54.2,
+          "primary_issue": "GSR_LATE_DELIVERY",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:2]"
+        },
+        {
+          "shipment_id": "SHP-1003",
+          "tracking_number": "1Z999AA10987654321",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "actual_weight_lbs": 6.4,
+          "actual_weight_ceil_lbs": 7,
+          "length_in": 14.0,
+          "width_in": 10.0,
+          "height_in": 6.0,
+          "dimensions_in": "14x10x6",
+          "cubic_inches": 840.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 7,
+          "billable_weight_lbs": 7,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 1875,
+          "billed_usd": 18.75,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": true,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 1875,
+          "claimable_refund_usd": 18.75,
+          "net_after_refund_cents": 0,
+          "net_after_refund_usd": 0.0,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 1875,
+          "recoverable_usd": 18.75,
+          "primary_issue": "DUPLICATE_CHARGE",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:3]"
+        },
+        {
+          "shipment_id": "SHP-1004",
+          "tracking_number": "1Z999AA10445566772",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "actual_weight_lbs": 8.0,
+          "actual_weight_ceil_lbs": 8,
+          "length_in": 14.0,
+          "width_in": 12.0,
+          "height_in": 6.0,
+          "dimensions_in": "14x12x6",
+          "cubic_inches": 1008.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 8,
+          "billable_weight_lbs": 8,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 2460,
+          "billed_usd": 24.6,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 565,
+          "disputed_surcharge_usd": 5.65,
+          "disputed_surcharge_reason": "Commercial warehouse wrongly billed Residential Delivery Surcharge",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 565,
+          "claimable_refund_usd": 5.65,
+          "net_after_refund_cents": 1895,
+          "net_after_refund_usd": 18.95,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 565,
+          "recoverable_usd": 5.65,
+          "primary_issue": "SURCHARGE_DISPUTE",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:4]"
+        },
+        {
+          "shipment_id": "SHP-1005",
+          "tracking_number": "794644881204",
+          "carrier": "FedEx",
+          "service": "FedEx Ground",
+          "actual_weight_lbs": 9.5,
+          "actual_weight_ceil_lbs": 10,
+          "length_in": 15.0,
+          "width_in": 11.0,
+          "height_in": 8.0,
+          "dimensions_in": "15x11x8",
+          "cubic_inches": 1320.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 10,
+          "billable_weight_lbs": 10,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 3940,
+          "billed_usd": 39.4,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 2250,
+          "disputed_surcharge_usd": 22.5,
+          "disputed_surcharge_reason": "Erroneous Address Correction Fee on CASS-verified commercial address",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 2250,
+          "claimable_refund_usd": 22.5,
+          "net_after_refund_cents": 1690,
+          "net_after_refund_usd": 16.9,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 2250,
+          "recoverable_usd": 22.5,
+          "primary_issue": "SURCHARGE_DISPUTE",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:5]"
+        },
+        {
+          "shipment_id": "SHP-1006",
+          "tracking_number": "1Z999AA10556677889",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "actual_weight_lbs": 2.0,
+          "actual_weight_ceil_lbs": 2,
+          "length_in": 18.0,
+          "width_in": 14.0,
+          "height_in": 6.0,
+          "dimensions_in": "18x14x6",
+          "cubic_inches": 1512.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 11,
+          "billable_weight_lbs": 11,
+          "dim_penalty_lbs": 9,
+          "dim_trapped": true,
+          "billed_cents": 1945,
+          "billed_usd": 19.45,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": 1120,
+          "rightsized_cost_usd": 11.2,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 1945,
+          "net_after_refund_usd": 19.45,
+          "dim_savings_cents": 825,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 825,
+          "optimization_savings_usd": 8.25,
+          "recoverable_cents": 825,
+          "recoverable_usd": 8.25,
+          "primary_issue": "DIM_WEIGHT_TRAP",
+          "optimization_lever": "DIM_WEIGHT_TRAP",
+          "secondary_issues": [],
+          "citation": "[ship:6]"
+        },
+        {
+          "shipment_id": "SHP-1007",
+          "tracking_number": "794644992311",
+          "carrier": "FedEx",
+          "service": "FedEx Home Delivery",
+          "actual_weight_lbs": 1.8,
+          "actual_weight_ceil_lbs": 2,
+          "length_in": 16.0,
+          "width_in": 12.0,
+          "height_in": 8.0,
+          "dimensions_in": "16x12x8",
+          "cubic_inches": 1536.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 12,
+          "billable_weight_lbs": 12,
+          "dim_penalty_lbs": 10,
+          "dim_trapped": true,
+          "billed_cents": 2190,
+          "billed_usd": 21.9,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": 1165,
+          "rightsized_cost_usd": 11.65,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 2190,
+          "net_after_refund_usd": 21.9,
+          "dim_savings_cents": 1025,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 1025,
+          "optimization_savings_usd": 10.25,
+          "recoverable_cents": 1025,
+          "recoverable_usd": 10.25,
+          "primary_issue": "DIM_WEIGHT_TRAP",
+          "optimization_lever": "DIM_WEIGHT_TRAP",
+          "secondary_issues": [],
+          "citation": "[ship:7]"
+        },
+        {
+          "shipment_id": "SHP-1008",
+          "tracking_number": "4829103847",
+          "carrier": "DHL",
+          "service": "DHL Express Worldwide",
+          "actual_weight_lbs": 3.0,
+          "actual_weight_ceil_lbs": 3,
+          "length_in": 20.0,
+          "width_in": 14.0,
+          "height_in": 8.0,
+          "dimensions_in": "20x14x8",
+          "cubic_inches": 2240.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 17,
+          "billable_weight_lbs": 17,
+          "dim_penalty_lbs": 14,
+          "dim_trapped": true,
+          "billed_cents": 6800,
+          "billed_usd": 68.0,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": 4450,
+          "rightsized_cost_usd": 44.5,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 6800,
+          "net_after_refund_usd": 68.0,
+          "dim_savings_cents": 2350,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 2350,
+          "optimization_savings_usd": 23.5,
+          "recoverable_cents": 2350,
+          "recoverable_usd": 23.5,
+          "primary_issue": "DIM_WEIGHT_TRAP",
+          "optimization_lever": "DIM_WEIGHT_TRAP",
+          "secondary_issues": [],
+          "citation": "[ship:8]"
+        },
+        {
+          "shipment_id": "SHP-1009",
+          "tracking_number": "1Z999AA10667788991",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "actual_weight_lbs": 1.4,
+          "actual_weight_ceil_lbs": 2,
+          "length_in": 9.0,
+          "width_in": 6.0,
+          "height_in": 4.0,
+          "dimensions_in": "9x6x4",
+          "cubic_inches": 216.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 2,
+          "billable_weight_lbs": 2,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 1180,
+          "billed_usd": 11.8,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "USPS",
+          "optimal_alt_cost_cents": 540,
+          "optimal_alt_cost_usd": 5.4,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 1180,
+          "net_after_refund_usd": 11.8,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 640,
+          "optimization_savings_cents": 640,
+          "optimization_savings_usd": 6.4,
+          "recoverable_cents": 640,
+          "recoverable_usd": 6.4,
+          "primary_issue": "RATE_SHOP_OVERPAY",
+          "optimization_lever": "RATE_SHOP_OVERPAY",
+          "secondary_issues": [],
+          "citation": "[ship:9]"
+        },
+        {
+          "shipment_id": "SHP-1010",
+          "tracking_number": "794644771905",
+          "carrier": "FedEx",
+          "service": "FedEx Home Delivery",
+          "actual_weight_lbs": 1.2,
+          "actual_weight_ceil_lbs": 2,
+          "length_in": 10.0,
+          "width_in": 7.0,
+          "height_in": 3.0,
+          "dimensions_in": "10x7x3",
+          "cubic_inches": 210.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 2,
+          "billable_weight_lbs": 2,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 1295,
+          "billed_usd": 12.95,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "USPS",
+          "optimal_alt_cost_cents": 585,
+          "optimal_alt_cost_usd": 5.85,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 1295,
+          "net_after_refund_usd": 12.95,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 710,
+          "optimization_savings_cents": 710,
+          "optimization_savings_usd": 7.1,
+          "recoverable_cents": 710,
+          "recoverable_usd": 7.1,
+          "primary_issue": "RATE_SHOP_OVERPAY",
+          "optimization_lever": "RATE_SHOP_OVERPAY",
+          "secondary_issues": [],
+          "citation": "[ship:10]"
+        },
+        {
+          "shipment_id": "SHP-1011",
+          "tracking_number": "9400111899223344556601",
+          "carrier": "USPS",
+          "service": "USPS Ground Advantage",
+          "actual_weight_lbs": 1.2,
+          "actual_weight_ceil_lbs": 2,
+          "length_in": 9.0,
+          "width_in": 6.0,
+          "height_in": 3.0,
+          "dimensions_in": "9x6x3",
+          "cubic_inches": 162.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 2,
+          "billable_weight_lbs": 2,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 525,
+          "billed_usd": 5.25,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 525,
+          "net_after_refund_usd": 5.25,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "primary_issue": "OPTIMAL",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:11]"
+        },
+        {
+          "shipment_id": "SHP-1012",
+          "tracking_number": "9405511899223344556602",
+          "carrier": "USPS",
+          "service": "USPS Priority Mail",
+          "actual_weight_lbs": 4.0,
+          "actual_weight_ceil_lbs": 4,
+          "length_in": 11.0,
+          "width_in": 8.5,
+          "height_in": 5.5,
+          "dimensions_in": "11x8.5x5.5",
+          "cubic_inches": 514.25,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 4,
+          "billable_weight_lbs": 4,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 1040,
+          "billed_usd": 10.4,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 1040,
+          "net_after_refund_usd": 10.4,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "primary_issue": "OPTIMAL",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:12]"
+        },
+        {
+          "shipment_id": "SHP-1013",
+          "tracking_number": "1Z999AA10778899003",
+          "carrier": "UPS",
+          "service": "UPS Ground",
+          "actual_weight_lbs": 18.5,
+          "actual_weight_ceil_lbs": 19,
+          "length_in": 16.0,
+          "width_in": 12.0,
+          "height_in": 12.0,
+          "dimensions_in": "16x12x12",
+          "cubic_inches": 2304.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 17,
+          "billable_weight_lbs": 19,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 3280,
+          "billed_usd": 32.8,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 3280,
+          "net_after_refund_usd": 32.8,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "primary_issue": "OPTIMAL",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:13]"
+        },
+        {
+          "shipment_id": "SHP-1014",
+          "tracking_number": "794644660182",
+          "carrier": "FedEx",
+          "service": "FedEx Ground",
+          "actual_weight_lbs": 24.0,
+          "actual_weight_ceil_lbs": 24,
+          "length_in": 18.0,
+          "width_in": 14.0,
+          "height_in": 12.0,
+          "dimensions_in": "18x14x12",
+          "cubic_inches": 3024.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 22,
+          "billable_weight_lbs": 24,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 4150,
+          "billed_usd": 41.5,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 4150,
+          "net_after_refund_usd": 41.5,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "primary_issue": "OPTIMAL",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:14]"
+        },
+        {
+          "shipment_id": "SHP-1015",
+          "tracking_number": "4829109921",
+          "carrier": "DHL",
+          "service": "DHL Express Worldwide",
+          "actual_weight_lbs": 15.0,
+          "actual_weight_ceil_lbs": 15,
+          "length_in": 16.0,
+          "width_in": 12.0,
+          "height_in": 10.0,
+          "dimensions_in": "16x12x10",
+          "cubic_inches": 1920.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 14,
+          "billable_weight_lbs": 15,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 9640,
+          "billed_usd": 96.4,
+          "is_guaranteed_service": false,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 9640,
+          "net_after_refund_usd": 96.4,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "primary_issue": "OPTIMAL",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:15]"
+        },
+        {
+          "shipment_id": "SHP-1016",
+          "tracking_number": "9470111899223344556606",
+          "carrier": "USPS",
+          "service": "USPS Priority Mail Express",
+          "actual_weight_lbs": 2.0,
+          "actual_weight_ceil_lbs": 2,
+          "length_in": 9.0,
+          "width_in": 7.0,
+          "height_in": 4.0,
+          "dimensions_in": "9x7x4",
+          "cubic_inches": 252.0,
+          "dim_divisor": 139,
+          "dim_weight_lbs": 2,
+          "billable_weight_lbs": 2,
+          "dim_penalty_lbs": 0,
+          "dim_trapped": false,
+          "billed_cents": 3110,
+          "billed_usd": 31.1,
+          "is_guaranteed_service": true,
+          "delivered_late_minutes": 0,
+          "is_duplicate_charge": false,
+          "disputed_surcharge_cents": 0,
+          "disputed_surcharge_usd": 0.0,
+          "disputed_surcharge_reason": "",
+          "rightsized_cost_cents": null,
+          "rightsized_cost_usd": null,
+          "optimal_alt_carrier": "",
+          "optimal_alt_cost_cents": null,
+          "optimal_alt_cost_usd": null,
+          "claimable_refund_cents": 0,
+          "claimable_refund_usd": 0.0,
+          "net_after_refund_cents": 3110,
+          "net_after_refund_usd": 31.1,
+          "dim_savings_cents": 0,
+          "rate_savings_cents": 0,
+          "optimization_savings_cents": 0,
+          "optimization_savings_usd": 0.0,
+          "recoverable_cents": 0,
+          "recoverable_usd": 0.0,
+          "primary_issue": "OPTIMAL",
+          "optimization_lever": null,
+          "secondary_issues": [],
+          "citation": "[ship:16]"
+        }
+      ],
+      "citations": [
+        "[ship:2]",
+        "[ship:1]",
+        "[ship:5]",
+        "[ship:3]",
+        "[ship:4]",
+        "[ship:8]",
+        "[ship:7]",
+        "[ship:6]",
+        "[ship:10]",
+        "[ship:9]"
+      ],
+      "summary": "RECOVERY_ALERT (our shop): 16 shipments across 4 carrier(s) | Billed $537.00 | Claimable Refunds $149.60 (5 ticket(s)) + DIM/Rate Savings $55.50 (5 action(s)) = $205.10 recoverable (38.19%, 0c drift)",
+      "deterministic": true,
+      "offline": true,
+      "free": true
+    }
+  );
+}
+
+await ok("sidecar roundtrip: auditPayrollBurden default arg sends { demo: true } to POST /api/v1/seller/payroll", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenPayrollBurdenPayload()));
+  const res = await client.auditPayrollBurden();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/payroll");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "payroll-1.0");
+  assert.equal(res.payroll_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditPayrollBurden enforces exact 0c integer-cent payroll conservation (payroll_conservation_verified) + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenPayrollBurdenPayload()));
+  const res = await client.auditPayrollBurden({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    net_revenue_usd: 148000.0,
+    gross_profit_usd: 92500.0,
+    timeoutMs: 8500,
+    apiKey: "payroll-burden-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/payroll");
+  assert.equal(requests[0].headers["X-API-Key"], "payroll-burden-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into payroll JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into payroll JSON body");
+  assert.equal(requests[0].body.net_revenue_usd, 148000.0);
+
+  assert.equal(res.payroll_conservation_verified, true);
+  assert.equal(res.employees.length, res.employee_count);
+  assert.equal(res.employee_count, 6);
+
+  let sumBase = 0;
+  let sumOt = 0;
+  let sumNetComm = 0;
+  let sumClawbackSaved = 0;
+  let sumGross = 0;
+  let sumSs = 0;
+  let sumMed = 0;
+  let sumFuta = 0;
+  let sumWc = 0;
+  let sumTax = 0;
+  let sumBen = 0;
+  let sumBurden = 0;
+  let sumLoaded = 0;
+  let sumDirect = 0;
+  let sumIndirect = 0;
+
+  for (const e of res.employees) {
+    assert.equal(
+      Math.max(0, e.gross_sales_cents - e.refund_clawback_cents),
+      e.net_commissionable_sales_cents,
+      `net commissionable sales mismatch on ${e.employee_id}`,
+    );
+    assert.equal(
+      e.gross_commission_cents - e.net_commission_cents,
+      e.clawback_saved_commission_cents,
+      `clawback saved commission mismatch on ${e.employee_id}`,
+    );
+    assert.equal(
+      e.base_pay_cents + e.overtime_pay_cents + e.net_commission_cents,
+      e.gross_pay_cents,
+      `gross pay conservation mismatch on ${e.employee_id}`,
+    );
+    assert.equal(
+      e.ytd_wages_prior_cents + e.gross_pay_cents,
+      e.ytd_wages_after_cents,
+      `YTD wages conservation mismatch on ${e.employee_id}`,
+    );
+    assert.equal(
+      e.fica_ss_cents + e.fica_medicare_cents + e.futa_suta_cents + e.workers_comp_cents,
+      e.employer_taxes_cents,
+      `employer tax sum mismatch on ${e.employee_id}`,
+    );
+    assert.equal(
+      e.employer_taxes_cents + e.benefits_match_cents,
+      e.employer_burden_cents,
+      `employer burden sum mismatch on ${e.employee_id}`,
+    );
+    assert.equal(
+      e.gross_pay_cents + e.employer_burden_cents,
+      e.fully_loaded_cents,
+      `fully loaded cost mismatch on ${e.employee_id}`,
+    );
+    assert.equal(e.fully_loaded_usd, e.fully_loaded_cents / 100);
+    sumBase += e.base_pay_cents;
+    sumOt += e.overtime_pay_cents;
+    sumNetComm += e.net_commission_cents;
+    sumClawbackSaved += e.clawback_saved_commission_cents;
+    sumGross += e.gross_pay_cents;
+    sumSs += e.fica_ss_cents;
+    sumMed += e.fica_medicare_cents;
+    sumFuta += e.futa_suta_cents;
+    sumWc += e.workers_comp_cents;
+    sumTax += e.employer_taxes_cents;
+    sumBen += e.benefits_match_cents;
+    sumBurden += e.employer_burden_cents;
+    sumLoaded += e.fully_loaded_cents;
+    if (e.is_direct_labor) sumDirect += e.fully_loaded_cents;
+    else sumIndirect += e.fully_loaded_cents;
+  }
+
+  assert.equal(sumBase, res.total_base_pay_cents);
+  assert.equal(sumOt, res.total_overtime_pay_cents);
+  assert.equal(sumNetComm, res.total_net_commission_cents);
+  assert.equal(sumClawbackSaved, res.total_clawback_saved_commission_cents);
+  assert.equal(sumGross, res.total_gross_pay_cents);
+  assert.equal(sumSs, res.total_fica_ss_cents);
+  assert.equal(sumMed, res.total_fica_medicare_cents);
+  assert.equal(sumFuta, res.total_futa_suta_cents);
+  assert.equal(sumWc, res.total_workers_comp_cents);
+  assert.equal(sumTax, res.total_employer_taxes_cents);
+  assert.equal(sumBen, res.total_benefits_match_cents);
+  assert.equal(sumBurden, res.total_employer_burden_cents);
+  assert.equal(sumLoaded, res.total_fully_loaded_cents);
+  assert.equal(res.total_gross_pay_cents + res.total_employer_burden_cents, res.total_fully_loaded_cents);
+  assert.equal(sumDirect, res.direct_labor_cents);
+  assert.equal(sumIndirect, res.indirect_labor_cents);
+  assert.equal(res.direct_labor_cents + res.indirect_labor_cents, res.total_fully_loaded_cents);
+  const deptSum = res.by_department.reduce((acc, d) => acc + Number(d.fully_loaded_cents), 0);
+  assert.equal(deptSum, res.total_fully_loaded_cents);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditPayrollBurden verifies exact $168,600 SS / $7,000 FUTA wage caps & cliff-free marginal-bracket commissions", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenPayrollBurdenPayload()));
+  const res = await client.auditPayrollBurden({ demo: true });
+  const SS_CAP_CENTS = 16860000;
+  const FUTA_CAP_CENTS = 700000;
+
+  for (const e of res.employees) {
+    const expectedSsTaxable = Math.min(
+      e.gross_pay_cents,
+      Math.max(0, SS_CAP_CENTS - e.ytd_wages_prior_cents),
+    );
+    const expectedFutaTaxable = Math.min(
+      e.gross_pay_cents,
+      Math.max(0, FUTA_CAP_CENTS - e.ytd_wages_prior_cents),
+    );
+    assert.equal(e.fica_ss_taxable_cents, expectedSsTaxable, `SS cap math broken on ${e.employee_id}`);
+    assert.equal(e.futa_suta_taxable_cents, expectedFutaTaxable, `FUTA cap math broken on ${e.employee_id}`);
+    assert.ok(e.fica_ss_taxable_cents <= e.gross_pay_cents);
+    assert.ok(e.futa_suta_taxable_cents <= e.gross_pay_cents);
+  }
+
+  // EMP-001 Elena Vance crosses $168,600 FICA SS cap mid-period ($164k prior + $9.5k gross -> $4.6k SS-taxable)
+  const elena = res.employees.find((e) => e.employee_id === "EMP-001");
+  assert.ok(elena);
+  assert.equal(elena.fica_ss_taxable_cents, 460000);
+  assert.equal(elena.fica_ss_cents, 28520);
+  assert.equal(elena.fica_ss_capped, true);
+  assert.equal(elena.futa_suta_cents, 0);
+
+  // EMP-006 Jordan Kim crosses $7,000 FUTA+SUTA cap mid-period ($5.8k prior + $2.2k gross -> $1.2k FUTA-taxable)
+  const jordan = res.employees.find((e) => e.employee_id === "EMP-006");
+  assert.ok(jordan);
+  assert.equal(jordan.futa_suta_taxable_cents, 120000);
+  assert.equal(jordan.futa_suta_cents, 4080);
+  assert.equal(jordan.futa_suta_capped, true);
+
+  // EMP-002 Marcus Chen marginal-bracket commission ($57.5k net -> 5% on $25k + 8% on $32.5k = $3,850, no $4,600 cliff)
+  const marcus = res.employees.find((e) => e.employee_id === "EMP-002");
+  assert.ok(marcus && Array.isArray(marcus.commission_brackets));
+  const sliceSum = marcus.commission_brackets.reduce((acc, t) => acc + Number(t.taxable_sales_cents), 0);
+  const commSum = marcus.commission_brackets.reduce((acc, t) => acc + Number(t.commission_cents), 0);
+  assert.equal(sliceSum, marcus.net_commissionable_sales_cents);
+  assert.equal(commSum, marcus.net_commission_cents);
+  assert.equal(marcus.net_commission_cents, 385000);
+  assert.equal(marcus.clawback_saved_commission_cents, 36000);
+});
+
+await ok("sidecar roundtrip: auditPayrollBurden verifies balanced double-entry accrual journal (journal_balanced) & verbatim [payroll:row] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenPayrollBurdenPayload()));
+  const res = await client.auditPayrollBurden({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.accrual_journal.balanced, true);
+  assert.equal(res.accrual_journal.imbalance_cents, 0);
+  assert.equal(res.accrual_journal.debits_cents, res.accrual_journal.credits_cents);
+  assert.equal(res.accrual_journal.debits_cents, res.total_fully_loaded_cents);
+  assert.equal(res.accrual_journal.entries.length, res.accrual_journal.entry_count);
+
+  const drSum = res.accrual_journal.entries.reduce((acc, row) => acc + Number(row.debit_cents ?? 0), 0);
+  const crSum = res.accrual_journal.entries.reduce((acc, row) => acc + Number(row.credit_cents ?? 0), 0);
+  assert.equal(drSum, res.accrual_journal.debits_cents);
+  assert.equal(crSum, res.accrual_journal.credits_cents);
+  assert.equal(drSum, crSum, "double-entry payroll accrual journal DR !== CR");
+
+  for (const e of res.employees) {
+    assert.match(e.citation, /^\[payroll:\d+\]$/, `verbatim citation broken on ${e.employee_id}`);
+  }
+  for (const entry of res.accrual_journal.entries) {
+    assert.match(entry.citation, /^\[payroll:[a-z0-9_]+\]$/, `verbatim citation missing on journal account ${entry.account_code}`);
+  }
+  for (const ev of res.tax_cap_events) {
+    assert.match(ev.citation, /^\[payroll:\d+\]$/, `verbatim citation broken on tax_cap_event ${ev.employee_id}`);
+  }
+});
+
+await ok("sidecar roundtrip: auditPayrollBurden retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenPayrollBurdenPayload());
+  });
+  const res = await client.auditPayrollBurden({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditPayrollBurden");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/payroll");
+  assert.equal(res.payroll_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditPayrollBurden fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide payroll roster_data or set demo=true." }),
+  );
+  await assert.rejects(client.auditPayrollBurden({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditPayrollBurden must not retry");
+});
+
+await ok("sidecar roundtrip: auditShippingInvoices default arg sends { demo: true } to POST /api/v1/seller/shipping-audit", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenShippingAuditPayload()));
+  const res = await client.auditShippingInvoices();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/shipping-audit");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "shipping-1.0");
+  assert.equal(res.dim_divisor, 139);
+  assert.equal(res.shipping_conservation_verified, true);
+  assert.equal(res.shipping_conservation_residual_cents, 0);
+});
+
+await ok("sidecar roundtrip: auditShippingInvoices verifies exact ROUND_CEILING DIM-weight math (ceil(L*W*H/139)) + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenShippingAuditPayload()));
+  const res = await client.auditShippingInvoices({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    dim_divisor: 139,
+    timeoutMs: 8500,
+    apiKey: "shipping-audit-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/shipping-audit");
+  assert.equal(requests[0].headers["X-API-Key"], "shipping-audit-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into shipping-audit JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into shipping-audit JSON body");
+  assert.equal(requests[0].body.dim_divisor, 139);
+
+  assert.ok(Array.isArray(res.audited_shipments) && res.audited_shipments.length === res.shipment_count);
+  assert.equal(res.shipment_count, 16);
+  for (const s of res.audited_shipments) {
+    const expectedDim = Math.ceil((s.length_in * s.width_in * s.height_in) / res.dim_divisor);
+    const expectedActCeil = Math.ceil(s.actual_weight_lbs);
+    assert.equal(s.dim_weight_lbs, expectedDim, `ROUND_CEILING DIM weight mismatch on ${s.shipment_id}`);
+    assert.equal(s.actual_weight_ceil_lbs, expectedActCeil, `actual ceil weight mismatch on ${s.shipment_id}`);
+    assert.equal(
+      s.billable_weight_lbs,
+      Math.max(expectedActCeil, expectedDim),
+      `billable weight mismatch on ${s.shipment_id}`,
+    );
+    // Non-overlapping cap per shipment: claimable_refund + optimization_savings <= billed
+    assert.equal(s.claimable_refund_cents + s.optimization_savings_cents, s.recoverable_cents);
+    assert.ok(s.claimable_refund_cents <= s.billed_cents, `refund exceeds billed on ${s.shipment_id}`);
+    assert.ok(
+      s.optimization_savings_cents <= s.billed_cents - s.claimable_refund_cents,
+      `optimization overlaps refund on ${s.shipment_id}`,
+    );
+    assert.ok(s.recoverable_cents <= s.billed_cents, `recoverable exceeds billed on ${s.shipment_id}`);
+  }
+  // SHP-1007 boundary proof: 16*12*8 = 1536, 1536/139 = 11.0503 -> ROUND_CEILING must be 12 (never 11)
+  const shp1007 = res.audited_shipments.find((s) => s.shipment_id === "SHP-1007");
+  assert.ok(shp1007);
+  assert.equal(shp1007.dim_weight_lbs, 12);
+  assert.equal(shp1007.dim_trapped, true);
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditShippingInvoices enforces exact non-overlapping DIM/GSR recovery conservation (claimable + optimization <= billed, shipping_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenShippingAuditPayload()));
+  const res = await client.auditShippingInvoices({ demo: true });
+  assert.equal(res.shipping_conservation_verified, true);
+  assert.equal(res.shipping_conservation_residual_cents, 0);
+  assert.equal(res.by_carrier.length, res.carrier_count);
+  assert.equal(res.carrier_count, 4);
+
+  // Portfolio recovery conservation & non-overlapping cap
+  assert.equal(
+    res.total_claimable_refund_cents + res.total_optimization_savings_cents,
+    res.total_recoverable_cents,
+  );
+  assert.equal(res.total_billed_cents - res.total_recoverable_cents, res.net_optimized_spend_cents);
+  assert.ok(
+    res.total_recoverable_cents <= res.total_billed_cents,
+    "portfolio recoverable must never exceed total_billed_cents",
+  );
+
+  // Carrier rollup conservation
+  let sumShipments = 0;
+  let sumBilled = 0;
+  let sumClaimable = 0;
+  let sumOpt = 0;
+  let sumRecov = 0;
+  for (const c of res.by_carrier) {
+    assert.equal(
+      c.claimable_refund_cents + c.optimization_savings_cents,
+      c.recoverable_cents,
+      `carrier recovery conservation mismatch on ${c.carrier}`,
+    );
+    assert.ok(c.recoverable_cents <= c.billed_cents, `carrier recoverable exceeds billed on ${c.carrier}`);
+    assert.equal(c.recoverable_usd, c.recoverable_cents / 100);
+    sumShipments += c.shipment_count;
+    sumBilled += c.billed_cents;
+    sumClaimable += c.claimable_refund_cents;
+    sumOpt += c.optimization_savings_cents;
+    sumRecov += c.recoverable_cents;
+  }
+  assert.equal(sumShipments, res.shipment_count);
+  assert.equal(sumBilled, res.total_billed_cents);
+  assert.equal(sumClaimable, res.total_claimable_refund_cents);
+  assert.equal(sumOpt, res.total_optimization_savings_cents);
+  assert.equal(sumRecov, res.total_recoverable_cents);
+
+  // Packaging/rate-shop actions sum equals total_optimization_savings_cents
+  const optActionSum = res.packaging_rate_actions.reduce((acc, a) => acc + Number(a.optimization_savings_cents), 0);
+  assert.equal(optActionSum, res.total_optimization_savings_cents);
+});
+
+await ok("sidecar roundtrip: auditShippingInvoices emits ready-to-file carrier claim tickets & preserves verbatim [ship:row] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenShippingAuditPayload()));
+  const res = await client.auditShippingInvoices({ demo: true });
+  assert.equal(res.carrier_claim_tickets.length, res.claim_ticket_count);
+  assert.equal(res.carrier_claim_tickets.length, 5);
+
+  const ticketRefundSum = res.carrier_claim_tickets.reduce((acc, t) => acc + t.claimable_refund_cents, 0);
+  assert.equal(ticketRefundSum, res.total_claimable_refund_cents);
+
+  const gsr = res.carrier_claim_tickets.find((t) => t.claim_type === "GSR_LATE_DELIVERY");
+  const dup = res.carrier_claim_tickets.find((t) => t.claim_type === "DUPLICATE_CHARGE");
+  const sur = res.carrier_claim_tickets.find((t) => t.claim_type === "SURCHARGE_DISPUTE");
+  assert.ok(gsr && dup && sur, "missing GSR / duplicate / surcharge claim ticket");
+  assert.equal(gsr.claimable_refund_cents, gsr.billed_cents, "GSR late delivery must claim 100% of billed charge");
+  assert.equal(dup.claimable_refund_cents, dup.billed_cents, "Duplicate charge must claim 100% of billed charge");
+
+  for (const t of res.carrier_claim_tickets) {
+    assert.ok(t.claimable_refund_cents > 0 && t.claimable_refund_cents <= t.billed_cents);
+    assert.ok(t.dispute_copy && t.dispute_copy.includes(t.tracking_number));
+    assert.ok(t.dispute_copy.includes(t.citation), `dispute_copy stripped citation on ${t.shipment_id}`);
+    assert.match(t.citation, /^\[ship:\d+\]$/, `verbatim citation broken on ${t.shipment_id}`);
+  }
+  for (const act of res.packaging_rate_actions) {
+    assert.match(act.citation, /^\[ship:\d+\]$/, `verbatim citation broken on action ${act.shipment_id}`);
+  }
+});
+
+await ok("sidecar roundtrip: auditShippingInvoices retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenShippingAuditPayload());
+  });
+  const res = await client.auditShippingInvoices({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditShippingInvoices");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/shipping-audit");
+  assert.equal(res.shipping_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditShippingInvoices fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide shipping invoices or set demo=true." }),
+  );
+  await assert.rejects(client.auditShippingInvoices({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditShippingInvoices must not retry");
 });
 
 // ---------------------------------------------------------------------------
