@@ -1,10 +1,14 @@
 """
-Omni-One MCP server v3.4 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v3.5 — backward-compatible facade over `omni_one.mcp` (50-Tool Milestone).
 
-Exposes Seller OS, B2B Wholesale AR Aging, DSO & ASC 326 CECL Credit Shield (exact
-integer-cent bucket & account conservation, automated credit holds & prioritized
-collections queue), Promo, Coupon & Discount-Stacking Margin-Erosion Auditor (exact
-rational Hamilton Largest-Remainder multi-code apportionment, leaked VIP/staff code
+Exposes Seller OS, FP&A Operating Budget-vs-Actuals, Price/Volume Variance & Full-Year
+Reforecast Engine (exact 3-way 0c conservation across line-item variance, SKU price/volume
+decomposition & FY reforecast bridge), Supplier Performance Scorecard (OTIF, Fill Rate,
+Defects) & Unit Cost-Creep Auditor (100-pt weighted scorecard, exact 0c cost-creep/defect
+conservation & prioritized procurement queue), B2B Wholesale AR Aging, DSO & ASC 326 CECL
+Credit Shield (exact integer-cent bucket & account conservation, automated credit holds &
+prioritized collections queue), Promo, Coupon & Discount-Stacking Margin-Erosion Auditor
+(exact rational Hamilton Largest-Remainder multi-code apportionment, leaked VIP/staff code
 detection & negative-margin bleed recovery), GAAP-Style 3-Statement Financial Package
 Engine (exact integer-cent Income Statement, ASC 230 Indirect Cash Flow Statement,
 Comparative Balance Sheet, 4-way 0c tie-out proof, lender ratios & zero-CDN strict-CSP
@@ -38,9 +42,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (48 tools, full JSON Schema per tool)
+       - tools/list               (50 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (25 concrete omni:// resources)
+       - resources/list           (27 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -100,6 +104,7 @@ from omni_one.mcp.tools import (
     tool_ar_aging,
     tool_audit_packet,
     tool_auto,
+    tool_budget_variance,
     tool_cash_runway,
     tool_cashflow_close,
     tool_cfo_brief,
@@ -137,6 +142,7 @@ from omni_one.mcp.tools import (
     tool_simulate_profit,
     tool_statements,
     tool_subscriptions,
+    tool_suppliers,
     tool_tax_cash_reserve,
     tool_tax_season,
     tool_verify_close,
@@ -183,6 +189,7 @@ __all__ = [
     "tool_ar_aging",
     "tool_audit_packet",
     "tool_auto",
+    "tool_budget_variance",
     "tool_cash_runway",
     "tool_cashflow_close",
     "tool_cfo_brief",
@@ -220,6 +227,7 @@ __all__ = [
     "tool_simulate_profit",
     "tool_statements",
     "tool_subscriptions",
+    "tool_suppliers",
     "tool_tax_cash_reserve",
     "tool_tax_season",
     "tool_verify_close",

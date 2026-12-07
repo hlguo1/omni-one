@@ -213,6 +213,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "oss_contributor_architecture_and_security_governance_v3_4",
                 "typescript_sdk_v3_4_ar_aging_and_promo_audit_parity",
             ],
+            "v3_5_capabilities": [
+                "fpa_operating_budget_vs_actuals_price_volume_and_fy_reforecast",
+                "supplier_otif_scorecard_and_unit_cost_creep_auditor",
+                "accountant_pwa_v3_5_us_51_state_economic_nexus_studio",
+                "mcp_50_tools_milestone_and_typescript_sdk_v3_5_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

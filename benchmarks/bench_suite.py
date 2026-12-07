@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Omni-One deterministic performance benchmark suite (v3.4 — 30 platform workloads).
+"""Omni-One deterministic performance benchmark suite (v3.5 — 32 platform workloads).
 
 Zero-external-dependency benchmark harness measuring real wall-clock latency
-(median, p95, min) and throughput across 30 genuine Omni-One v2.0–v3.4 engines:
+(median, p95, min) and throughput across 32 genuine Omni-One v2.0–v3.5 engines:
 
    1. ``cold_import_ms`` — subprocess cold ``import omni_one`` latency.
    2. ``omnichannel_ingest_rows_per_sec`` — synthetic Shopify + Etsy + Stripe
@@ -98,11 +98,22 @@ Zero-external-dependency benchmark harness measuring real wall-clock latency
       ``discount_conservation_verified is True``, ``profit_conservation_verified is True``,
       ``total_discount_cents == 60075``, ``negative_margin_bleed_cents == 11375``,
       and ``projected_30d_margin_saved_cents == 76393``.
+  31. ``budget_variance`` — ``make_demo_budget_plan(seed=42, shop="Bench Studio")`` +
+      ``analyze_budget_variance()`` + ``render_budget_terminal()`` verifying
+      ``variance_conservation_verified is True``, ``pv_conservation_verified is True``,
+      ``reforecast_conservation_verified is True``,
+      ``net_income_variance_cents == -1542040``, and
+      ``full_year_reforecast_net_income_cents == 15497160``.
+  32. ``supplier_scorecard`` — ``make_demo_supplier_pos(seed=42, shop="Bench Studio")`` +
+      ``audit_supplier_scorecards()`` + ``render_supplier_terminal()`` verifying
+      ``creep_conservation_verified is True``, ``score_conservation_verified is True``,
+      ``total_overcharge_cents == 115650``, ``total_defect_loss_cents == 98890``,
+      and ``total_recoverable_cents == 214540``.
 
 Usage:
   PYTHONPATH=src python3 benchmarks/bench_suite.py
   PYTHONPATH=src python3 benchmarks/bench_suite.py --quick
-  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter ar_aging,promo_auditor
+  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter budget_variance,supplier_scorecard
   PYTHONPATH=src python3 benchmarks/bench_suite.py --json /tmp/bench.json --markdown docs/BENCHMARKS.md
 """
 from __future__ import annotations
@@ -163,6 +174,8 @@ BENCHMARK_IDS: tuple[str, ...] = (
     "warehouse_rebalancer",
     "ar_aging",
     "promo_auditor",
+    "budget_variance",
+    "supplier_scorecard",
 )
 
 _SOURCE_MODULES: dict[str, str] = {
@@ -274,6 +287,14 @@ _SOURCE_MODULES: dict[str, str] = {
     "promo_auditor": (
         "`src/omni_one/packs/promo_auditor.py` (`make_demo_promo_orders`, "
         "`audit_promo_margins`, `render_promo_terminal`)"
+    ),
+    "budget_variance": (
+        "`src/omni_one/packs/budget_variance.py` (`make_demo_budget_plan`, "
+        "`analyze_budget_variance`, `render_budget_terminal`)"
+    ),
+    "supplier_scorecard": (
+        "`src/omni_one/packs/supplier_scorecard.py` (`make_demo_supplier_pos`, "
+        "`audit_supplier_scorecards`, `render_supplier_terminal`)"
     ),
 }
 
@@ -644,7 +665,7 @@ def _build_shared_demo_bundle(tmp_dir: Path) -> _SharedDemoBundle:
 
 
 # ---------------------------------------------------------------------------
-# Thirty genuine Omni-One v2.0–v3.4 platform benchmarks
+# Thirty-two genuine Omni-One v2.0–v3.5 platform benchmarks
 # ---------------------------------------------------------------------------
 
 
@@ -2654,6 +2675,199 @@ def _bench_promo_auditor(*, quick: bool) -> BenchmarkResult:
     )
 
 
+def _bench_budget_variance(*, quick: bool) -> BenchmarkResult:
+    """31. FP&A operating Budget-vs-Actuals, SKU price/volume decomposition & FY reforecast + terminal render."""
+    from omni_one.packs.budget_variance import (
+        analyze_budget_variance,
+        make_demo_budget_plan,
+        render_budget_terminal,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    line_count = 0
+    sku_count = 0
+    material_driver_count = 0
+    terminal_bytes = 0
+
+    def _run_once() -> None:
+        nonlocal line_count, sku_count, material_driver_count, terminal_bytes
+        plan = make_demo_budget_plan(seed=42, shop="Bench Studio")
+        report = analyze_budget_variance(plan, shop="Bench Studio")
+        if report.get("variance_conservation_verified") is not True:
+            raise RuntimeError("Budget variance variance_conservation_verified was not True")
+        if report.get("pv_conservation_verified") is not True:
+            raise RuntimeError("Budget variance pv_conservation_verified was not True")
+        if report.get("reforecast_conservation_verified") is not True:
+            raise RuntimeError("Budget variance reforecast_conservation_verified was not True")
+        net_income_variance_cents = int(report.get("net_income_variance_cents", 0))
+        if net_income_variance_cents != -1542040:
+            raise RuntimeError(
+                f"Unexpected net_income_variance_cents: {net_income_variance_cents} != -1542040"
+            )
+        fy_reforecast_ni_cents = int(report.get("full_year_reforecast_net_income_cents", 0))
+        if fy_reforecast_ni_cents != 15497160:
+            raise RuntimeError(
+                "Unexpected full_year_reforecast_net_income_cents: "
+                f"{fy_reforecast_ni_cents} != 15497160"
+            )
+        if report.get("status") != "BUDGET_OVERRUN_ALERT":
+            raise RuntimeError(f"Unexpected budget variance status: {report.get('status')!r}")
+        line_count = int(report.get("line_count", 0))
+        sku_count = int(report.get("sku_count", 0))
+        material_driver_count = int(report.get("material_driver_count", 0))
+        lines = report.get("lines", [])
+        vol_var_cents = int(report.get("total_volume_variance_cents", 0))
+        price_var_cents = int(report.get("total_price_variance_cents", 0))
+        pv_tot_cents = int(report.get("total_sku_pv_variance_cents", 0))
+        if (
+            line_count != 8
+            or sku_count != 4
+            or material_driver_count != 6
+            or vol_var_cents != 12300000
+            or price_var_cents != -5815000
+            or pv_tot_cents != 6485000
+            or vol_var_cents + price_var_cents != pv_tot_cents
+            or sum(int(line["net_income_impact_cents"]) for line in lines)
+            != net_income_variance_cents
+        ):
+            raise RuntimeError(
+                f"Unexpected budget variance demo counts: lines={line_count} "
+                f"skus={sku_count} drivers={material_driver_count}"
+            )
+        terminal = render_budget_terminal(report)
+        terminal_bytes = len(terminal.encode("utf-8"))
+        if (
+            "OMNI-ONE FP&A BUDGET-VS-ACTUALS & PRICE/VOLUME ENGINE" not in terminal
+            or "Variance VERIFIED (0c)" not in terminal
+            or "Price/Volume VERIFIED (0c)" not in terminal
+            or "Reforecast VERIFIED (0c)" not in terminal
+            or "-$15,420.40" not in terminal
+            or "$154,971.60" not in terminal
+        ):
+            raise RuntimeError(
+                f"Budget variance terminal render violated contract (bytes={terminal_bytes})"
+            )
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="budget_variance",
+        description="FP&A operating Budget-vs-Actuals, SKU price/volume decomposition & FY reforecast (3-way 0c conservation)",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="analyses/sec",
+        notes=(
+            f"{line_count} P&L lines / {sku_count} SKUs (FY26 YTD-Q3), 3-way 0c conservation "
+            f"(NI var -$15,420.40 / FY reforecast $154,971.60 / PV +$123k vol -$58.15k price), "
+            f"{material_driver_count} drivers, terminal ({terminal_bytes:,} B)"
+        ),
+    )
+
+
+def _bench_supplier_scorecard(*, quick: bool) -> BenchmarkResult:
+    """32. Supplier OTIF/fill/defect 100-point weighted scorecard & unit cost-creep auditor + terminal render."""
+    from omni_one.packs.supplier_scorecard import (
+        audit_supplier_scorecards,
+        make_demo_supplier_pos,
+        render_supplier_terminal,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    po_count = 0
+    supplier_count = 0
+    otif_po_count = 0
+    action_count = 0
+    avg_score = 0.0
+    terminal_bytes = 0
+
+    def _run_once() -> None:
+        nonlocal po_count, supplier_count, otif_po_count, action_count, avg_score, terminal_bytes
+        pos = make_demo_supplier_pos(seed=42, shop="Bench Studio")
+        report = audit_supplier_scorecards(pos, shop="Bench Studio")
+        if report.get("creep_conservation_verified") is not True:
+            raise RuntimeError("Supplier scorecard creep_conservation_verified was not True")
+        if report.get("score_conservation_verified") is not True:
+            raise RuntimeError("Supplier scorecard score_conservation_verified was not True")
+        total_overcharge_cents = int(report.get("total_overcharge_cents", -1))
+        if total_overcharge_cents != 115650:
+            raise RuntimeError(
+                f"Unexpected total_overcharge_cents: {total_overcharge_cents} != 115650"
+            )
+        total_defect_loss_cents = int(report.get("total_defect_loss_cents", -1))
+        if total_defect_loss_cents != 98890:
+            raise RuntimeError(
+                f"Unexpected total_defect_loss_cents: {total_defect_loss_cents} != 98890"
+            )
+        total_recoverable_cents = int(report.get("total_recoverable_cents", -1))
+        if total_recoverable_cents != 214540:
+            raise RuntimeError(
+                f"Unexpected total_recoverable_cents: {total_recoverable_cents} != 214540"
+            )
+        if total_overcharge_cents + total_defect_loss_cents != total_recoverable_cents:
+            raise RuntimeError(
+                f"Supplier recoverable identity mismatch: {total_overcharge_cents} + "
+                f"{total_defect_loss_cents} != {total_recoverable_cents}"
+            )
+        if int(report.get("creep_conservation_residual_cents", -1)) != 0:
+            raise RuntimeError("Supplier scorecard creep_conservation_residual_cents was non-zero")
+        if report.get("status") != "SUPPLY_RISK_ALERT":
+            raise RuntimeError(f"Unexpected supplier scorecard status: {report.get('status')!r}")
+        po_count = int(report.get("po_count", 0))
+        supplier_count = int(report.get("supplier_count", 0))
+        otif_po_count = int(report.get("otif_po_count", 0))
+        avg_score = float(report.get("avg_supplier_score", 0.0))
+        suppliers = report.get("suppliers", [])
+        action_queue = report.get("action_queue", [])
+        action_count = len(action_queue)
+        if (
+            po_count != 14
+            or supplier_count != 4
+            or otif_po_count != 11
+            or action_count != 3
+            or sum(int(s["total_overcharge_cents"]) for s in suppliers) != total_overcharge_cents
+            or sum(int(s["total_defect_loss_cents"]) for s in suppliers) != total_defect_loss_cents
+        ):
+            raise RuntimeError(
+                f"Unexpected supplier scorecard demo counts: pos={po_count} "
+                f"suppliers={supplier_count} otif={otif_po_count} actions={action_count}"
+            )
+        terminal = render_supplier_terminal(report)
+        terminal_bytes = len(terminal.encode("utf-8"))
+        if (
+            "OMNI-ONE SUPPLIER OTIF SCORECARD & UNIT COST-CREEP AUDITOR" not in terminal
+            or "Cost-Creep VERIFIED (0c drift)" not in terminal
+            or "Scorecard VERIFIED (100-pt exact)" not in terminal
+            or "$1,156.50" not in terminal
+            or "$988.90" not in terminal
+            or "$2,145.40" not in terminal
+        ):
+            raise RuntimeError(
+                f"Supplier scorecard terminal render violated contract (bytes={terminal_bytes})"
+            )
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="supplier_scorecard",
+        description="Supplier OTIF/fill/defect 100-point weighted scorecard & unit cost-creep auditor (0c drift)",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="audits/sec",
+        notes=(
+            f"{po_count} POs / {supplier_count} suppliers ({otif_po_count}/{po_count} OTIF, "
+            f"avg {avg_score:.1f}/100), 0c creep & 100-pt conservation "
+            f"($1,156.50 overcharge / $988.90 defect / $2,145.40 recoverable), "
+            f"{action_count} actions, terminal ({terminal_bytes:,} B)"
+        ),
+    )
+
+
 def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
     """Filter `BENCHMARK_IDS` by optional comma-separated case-insensitive substrings."""
     if not filter_pattern or not filter_pattern.strip():
@@ -2669,7 +2883,7 @@ def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
 
 
 def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) -> BenchmarkReport:
-    """Execute Omni-One v3.4 platform benchmarks in an isolated environment."""
+    """Execute Omni-One v3.5 platform benchmarks in an isolated environment."""
     selected = _select_benchmarks(filter_pattern)
     t_start = time.perf_counter()
     env_info = _collect_environment()
@@ -2756,6 +2970,10 @@ def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) ->
                     results.append(_bench_ar_aging(quick=quick))
                 elif bid == "promo_auditor":
                     results.append(_bench_promo_auditor(quick=quick))
+                elif bid == "budget_variance":
+                    results.append(_bench_budget_variance(quick=quick))
+                elif bid == "supplier_scorecard":
+                    results.append(_bench_supplier_scorecard(quick=quick))
                 else:  # pragma: no cover
                     raise ValueError(f"Unknown benchmark ID: {bid}")
     elapsed = time.perf_counter() - t_start
@@ -2860,7 +3078,7 @@ def render_markdown(report: BenchmarkReport) -> str:
         [
             "# Omni-One Performance Benchmarks",
             "",
-            "> **Measured, reproducible, offline wall-clock benchmarks across all 30 Omni-One v2.0–v3.4 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, privacy-safe cohort retention & RFM/LTV, IRS Form 1099-K / Schedule C tax-season reconciliation, unit-economics SKU pricing & bundle optimization, Hamilton exact landed-cost apportionment & tariff margin shield, inventory dead-stock carrying-bleed & liquidation planner, multi-channel ad-spend POAS & zero-sum Hamilton stop-loss reallocation, 10-engine RFC-6962 Merkle-sealed Autonomous CFO Decision Brief orchestration, recurring-revenue MRR/ARR waterfall & dunning recovery, 51-jurisdiction US Wayfair economic sales-tax nexus monitoring, multi-processor payout & bank-settlement reconciliation, Visa VAMP / Mastercard ECP chargeback & privacy-safe return-fraud defense, GAAP 3-statement financial packages (P&L, comparative Balance Sheet, ASC 230 Cash Flows) with 4-way 0c tie-out & strict-CSP HTML lender packs, multi-warehouse statistical safety-stock & positive-ROI inventory rebalancing, B2B wholesale AR aging / DSO / ASC 326 CECL bad-debt allowance & credit-hold shield, and promo/coupon leak & discount-stacking margin-erosion auditing.**",
+            "> **Measured, reproducible, offline wall-clock benchmarks across all 32 Omni-One v2.0–v3.5 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, privacy-safe cohort retention & RFM/LTV, IRS Form 1099-K / Schedule C tax-season reconciliation, unit-economics SKU pricing & bundle optimization, Hamilton exact landed-cost apportionment & tariff margin shield, inventory dead-stock carrying-bleed & liquidation planner, multi-channel ad-spend POAS & zero-sum Hamilton stop-loss reallocation, 10-engine RFC-6962 Merkle-sealed Autonomous CFO Decision Brief orchestration, recurring-revenue MRR/ARR waterfall & dunning recovery, 51-jurisdiction US Wayfair economic sales-tax nexus monitoring, multi-processor payout & bank-settlement reconciliation, Visa VAMP / Mastercard ECP chargeback & privacy-safe return-fraud defense, GAAP 3-statement financial packages (P&L, comparative Balance Sheet, ASC 230 Cash Flows) with 4-way 0c tie-out & strict-CSP HTML lender packs, multi-warehouse statistical safety-stock & positive-ROI inventory rebalancing, B2B wholesale AR aging / DSO / ASC 326 CECL bad-debt allowance & credit-hold shield, promo/coupon leak & discount-stacking margin-erosion auditing, FP&A operating Budget-vs-Actuals / SKU price-volume decomposition & full-year reforecasting, and supplier OTIF/fill/defect 100-point scorecard & unit cost-creep auditing.**",
             "",
             "All measurements below are captured directly by [`benchmarks/bench_suite.py`](../benchmarks/bench_suite.py) with `SELLER_LLM=mock` and `SELLER_MAX_LLM_USD=0.0` (zero network I/O, zero LLM token spend, zero third-party benchmark libraries).",
             "",
@@ -2907,29 +3125,29 @@ def render_markdown(report: BenchmarkReport) -> str:
             "1. **Monotonic Wall-Clock Timing:** Every measured sample uses `time.perf_counter()` (highest-resolution monotonic clock available on the host OS). For `cold_import_ms`, timing happens inside a fresh Python subprocess so module import caches (`sys.modules`) start completely cold on every sample.",
             "2. **Isolated Warmups & GC Hygiene:** Each in-process workload executes explicit warmup passes before recording timed rounds and invokes `gc.collect()` between measured rounds to avoid cross-sample garbage-collection jitter.",
             "3. **Percentile Calculation:** `Median` is exact `statistics.median`; `p95` uses linear interpolation (`R-7`) across sorted sample latencies. Throughput is computed from the median latency (`work_units / (median_ms / 1000)`).",
-            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, 4-month multi-channel customer cohort histories, 12-close annual 1099-K tax-season inputs, golden 4-SKU unit-economics closes, 4-SKU multi-category import shipments, 6-SKU multi-class inventory aging snapshots, 6-campaign multi-channel ad-spend fixtures, full 10-engine Autonomous CFO brief demo packs, 15-account DTC subscription ledgers, trailing-12-month US multi-state order datasets, multi-processor payout & bank settlement datasets, 350-order Visa VAMP / Mastercard ECP chargeback & return event streams, quarterly GAAP 3-statement financial periods, 4-node / 4-SKU multi-warehouse inventory networks, 6-account / 10-invoice B2B wholesale AR ledgers, and 19-order Q4 promo/coupon stacking & leak streams are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
-            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation, `reconciliation_verified is True` + `0`-cent Schedule C residual + exact 4-quarter Form 1040-ES cent conservation + CPA CSV export, 4-SKU break-even/floor/target ordering + constant-elasticity Lerner non-regression + shipping-amortized 2-pack/3-pack bundle savings, `apportionment_verified is True` + `0`-cent Hamilton apportionment residual + 4-point tariff stress monotonicity + 4-SKU `cost_catalog_patch`, `capital_conservation_verified is True` + all 5 aging classifications + carrying-cost bleed + 5-tier cash-positive liquidation markdown ladders, `budget_conservation_verified is True` + all 4 POAS verdicts + zero-sum Hamilton reallocation + positive 30-day profit lift, 10-engine `cfo_orchestrator` `cfo_brief_merkle_root` + 10/10 RFC-6962 inclusion proofs + `impact_conservation_verified is True` + strict-CSP zero-CDN HTML rendering, `subscription_metrics` `mrr_conservation_verified is True` + `ending_mrr_cents == 106600` + `arr_cents == 1279200` + NRR/GRR bounds + terminal report rendering, `nexus_monitor` `sales_conservation_verified is True` + `jurisdiction_count == 51` + `triggered_count == 2` + `total_estimated_exposure_cents == 1479168` + terminal report rendering, `payout_reconciler` `reconciliation_conservation_verified is True` + `clearing_journal_balanced is True` + `total_expected_payout_cents == 1959556` + `total_bank_deposited_cents == 1655191` + terminal report rendering, `chargeback_shield` `loss_conservation_verified is True` + `pii_redacted is True` + `dispute_rate_bps == 114` + `total_combined_loss_cents == 158400` + `visa_vamp_status == 'BREACH'` + terminal report rendering, `financial_statements` `three_statement_tied_out is True` + `balance_sheet_balanced is True` + `net_income_cents == 5662760` + `total_assets_cents == 46736000` + `len(html_report) > 5000` strict-CSP zero-CDN HTML + terminal report rendering, `warehouse_rebalancer` `unit_conservation_verified is True` + `financial_conservation_verified is True` + `total_units_transferred == 1350` + `total_net_roi_cents == 3260200` + `transfer_count == 5` + terminal report rendering, `ar_aging` `ar_conservation_verified is True` + `allowance_conservation_verified is True` + `total_open_ar_cents == 5180000` + `bad_debt_allowance_cents == 485275` + `net_realizable_ar_cents == 4694725` + terminal report rendering, and `promo_auditor` `discount_conservation_verified is True` + `profit_conservation_verified is True` + `total_discount_cents == 60075` + `negative_margin_bleed_cents == 11375` + `projected_30d_margin_saved_cents == 76393` + terminal report rendering) so fast failures cannot masquerade as fast performance.",
+            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, 4-month multi-channel customer cohort histories, 12-close annual 1099-K tax-season inputs, golden 4-SKU unit-economics closes, 4-SKU multi-category import shipments, 6-SKU multi-class inventory aging snapshots, 6-campaign multi-channel ad-spend fixtures, full 10-engine Autonomous CFO brief demo packs, 15-account DTC subscription ledgers, trailing-12-month US multi-state order datasets, multi-processor payout & bank settlement datasets, 350-order Visa VAMP / Mastercard ECP chargeback & return event streams, quarterly GAAP 3-statement financial periods, 4-node / 4-SKU multi-warehouse inventory networks, 6-account / 10-invoice B2B wholesale AR ledgers, 19-order Q4 promo/coupon stacking & leak streams, 8-line / 4-SKU FY2026 YTD-Q3 FP&A operating budget plans, and 14-PO / 4-supplier OTIF & unit cost-creep procurement streams are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
+            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation, `reconciliation_verified is True` + `0`-cent Schedule C residual + exact 4-quarter Form 1040-ES cent conservation + CPA CSV export, 4-SKU break-even/floor/target ordering + constant-elasticity Lerner non-regression + shipping-amortized 2-pack/3-pack bundle savings, `apportionment_verified is True` + `0`-cent Hamilton apportionment residual + 4-point tariff stress monotonicity + 4-SKU `cost_catalog_patch`, `capital_conservation_verified is True` + all 5 aging classifications + carrying-cost bleed + 5-tier cash-positive liquidation markdown ladders, `budget_conservation_verified is True` + all 4 POAS verdicts + zero-sum Hamilton reallocation + positive 30-day profit lift, 10-engine `cfo_orchestrator` `cfo_brief_merkle_root` + 10/10 RFC-6962 inclusion proofs + `impact_conservation_verified is True` + strict-CSP zero-CDN HTML rendering, `subscription_metrics` `mrr_conservation_verified is True` + `ending_mrr_cents == 106600` + `arr_cents == 1279200` + NRR/GRR bounds + terminal report rendering, `nexus_monitor` `sales_conservation_verified is True` + `jurisdiction_count == 51` + `triggered_count == 2` + `total_estimated_exposure_cents == 1479168` + terminal report rendering, `payout_reconciler` `reconciliation_conservation_verified is True` + `clearing_journal_balanced is True` + `total_expected_payout_cents == 1959556` + `total_bank_deposited_cents == 1655191` + terminal report rendering, `chargeback_shield` `loss_conservation_verified is True` + `pii_redacted is True` + `dispute_rate_bps == 114` + `total_combined_loss_cents == 158400` + `visa_vamp_status == 'BREACH'` + terminal report rendering, `financial_statements` `three_statement_tied_out is True` + `balance_sheet_balanced is True` + `net_income_cents == 5662760` + `total_assets_cents == 46736000` + `len(html_report) > 5000` strict-CSP zero-CDN HTML + terminal report rendering, `warehouse_rebalancer` `unit_conservation_verified is True` + `financial_conservation_verified is True` + `total_units_transferred == 1350` + `total_net_roi_cents == 3260200` + `transfer_count == 5` + terminal report rendering, `ar_aging` `ar_conservation_verified is True` + `allowance_conservation_verified is True` + `total_open_ar_cents == 5180000` + `bad_debt_allowance_cents == 485275` + `net_realizable_ar_cents == 4694725` + terminal report rendering, `promo_auditor` `discount_conservation_verified is True` + `profit_conservation_verified is True` + `total_discount_cents == 60075` + `negative_margin_bleed_cents == 11375` + `projected_30d_margin_saved_cents == 76393` + terminal report rendering, `budget_variance` `variance_conservation_verified is True` + `pv_conservation_verified is True` + `reforecast_conservation_verified is True` + `net_income_variance_cents == -1542040` + `full_year_reforecast_net_income_cents == 15497160` + terminal report rendering, and `supplier_scorecard` `creep_conservation_verified is True` + `score_conservation_verified is True` + `total_overcharge_cents == 115650` + `total_defect_loss_cents == 98890` + `total_recoverable_cents == 214540` + terminal report rendering) so fast failures cannot masquerade as fast performance.",
             "",
             "### Design Drivers",
             "",
             "- **Sub-20 ms cold start & Quad-Facade modular architecture:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports paired with thin MCP, CLI, REST API, and Python SDK entrypoint facades ([`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md), [`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)) so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
             "- **End-to-end daily close & 10-engine Autonomous CFO orchestration timing:** `daily_close_with_vcp_ms` measures the complete default close path (4-layer pipeline, matplotlib summary chart, scenario engine, SKU P&L, profit playbooks, and RFC-6962 VCP sealing), while `cfo_orchestrator` measures the full fan-out/fan-in orchestration of all 10 deterministic engines, RFC-6962 `cfo_brief_merkle_root` + 10/10 inclusion proofs, strict-CSP zero-CDN executive HTML rendering, and independent `verify_cfo_brief()` tamper verification ([`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md)).",
-            "- **Pure-Python integer/Decimal accounting, Hamilton apportionment & cryptographic verification:** All v2.2–v3.4 sidecar engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`, `tax_season`, `pricing_optimizer`, `landed_cost`, `dead_stock`, `ad_roas`, `cfo_orchestrator`, `subscription_metrics`, `nexus_monitor`, `payout_reconciler`, `chargeback_shield`, `financial_statements`, `warehouse_rebalancer`, `ar_aging`, `promo_auditor`) execute in pure Python stdlib with exact `Decimal` / `Fraction` integer minor-unit arithmetic ([`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md), [`ADR-0013`](./adr/0013-payout-reconciliation-and-chargeback-shield.md), [`ADR-0014`](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md), [`ADR-0015`](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md)) and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
-            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0015`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md), [`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md), [`ADR-0013`](./adr/0013-payout-reconciliation-and-chargeback-shield.md), [`ADR-0014`](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md), and [`ADR-0015`](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md).",
+            "- **Pure-Python integer/Decimal accounting, Hamilton apportionment & cryptographic verification:** All v2.2–v3.5 sidecar engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`, `tax_season`, `pricing_optimizer`, `landed_cost`, `dead_stock`, `ad_roas`, `cfo_orchestrator`, `subscription_metrics`, `nexus_monitor`, `payout_reconciler`, `chargeback_shield`, `financial_statements`, `warehouse_rebalancer`, `ar_aging`, `promo_auditor`, `budget_variance`, `supplier_scorecard`) execute in pure Python stdlib with exact `Decimal` / `Fraction` integer minor-unit arithmetic ([`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md), [`ADR-0013`](./adr/0013-payout-reconciliation-and-chargeback-shield.md), [`ADR-0014`](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md), [`ADR-0015`](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md), [`ADR-0016`](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md)) and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
+            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0016`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md), [`ADR-0010`](./adr/0010-exact-apportionment-and-zero-penny-drift.md), [`ADR-0011`](./adr/0011-quad-facade-sdk-and-cfo-orchestration.md), [`ADR-0012`](./adr/0012-recurring-revenue-and-economic-nexus.md), [`ADR-0013`](./adr/0013-payout-reconciliation-and-chargeback-shield.md), [`ADR-0014`](./adr/0014-gaap-three-statement-tie-out-and-warehouse-rebalancing.md), [`ADR-0015`](./adr/0015-b2b-ar-aging-and-promo-margin-auditor.md), and [`ADR-0016`](./adr/0016-fpa-budget-variance-and-supplier-scorecard.md).",
             "",
             "---",
             "",
             "## Reproduce Locally",
             "",
             "```bash",
-            "# Run the full 30-benchmark suite and print the ASCII summary table",
+            "# Run the full 32-benchmark suite and print the ASCII summary table",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py",
             "",
-            "# Fast CI smoke run (<16s on 2 vCPU across all 30 benchmarks)",
+            "# Fast CI smoke run (<16s on 2 vCPU across all 32 benchmarks)",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick",
             "",
             "# Run a filtered subset of benchmarks (comma-separated substrings)",
-            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter ar_aging,promo_auditor",
+            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter budget_variance,supplier_scorecard",
             "",
             "# List all registered benchmark IDs",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --list",
@@ -2947,7 +3165,7 @@ def render_markdown(report: BenchmarkReport) -> str:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run Omni-One deterministic performance benchmarks (30 platform workloads).",
+        description="Run Omni-One deterministic performance benchmarks (32 platform workloads).",
     )
     parser.add_argument(
         "--quick",
@@ -2965,7 +3183,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--list",
         dest="list_only",
         action="store_true",
-        help="List all 30 registered benchmark IDs and exit.",
+        help="List all 32 registered benchmark IDs and exit.",
     )
     parser.add_argument(
         "--json",

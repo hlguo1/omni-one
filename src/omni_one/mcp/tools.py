@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.4 (48 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.5 (50 tools)."""
 from __future__ import annotations
 
 import base64
@@ -2333,6 +2333,161 @@ def tool_promo_audit(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_budget_variance(args: dict[str, Any]) -> dict[str, Any]:
+    """Analyze operating Budget-vs-Actuals, SKU Price/Volume variance, and full-year reforecast with 3-way 0c conservation."""
+    from omni_one.packs.budget_variance import (
+        analyze_budget_variance,
+        make_demo_budget_plan,
+        render_budget_markdown,
+        render_budget_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(
+            f"Unsupported budget_variance format {fmt!r}. Use json|markdown|terminal."
+        )
+
+    shop = str(args.get("shop") or "our shop")
+    explicit_shop = str(args["shop"]) if args.get("shop") is not None else None
+    material_threshold_pct = (
+        args["material_threshold_pct"] if args.get("material_threshold_pct") is not None else 5.0
+    )
+
+    lines_data: list[dict[str, Any]] | None = None
+    if "lines" in args and args["lines"] is not None:
+        raw_lines = args["lines"]
+        if not isinstance(raw_lines, list) or not all(isinstance(it, dict) for it in raw_lines):
+            raise ValueError("lines must be a list of P&L budget line dicts")
+        lines_data = raw_lines
+
+    sku_pv_data: list[dict[str, Any]] | None = None
+    if "sku_pv" in args and args["sku_pv"] is not None:
+        raw_sku_pv = args["sku_pv"]
+        if not isinstance(raw_sku_pv, list) or not all(isinstance(it, dict) for it in raw_sku_pv):
+            raise ValueError("sku_pv must be a list of SKU price/volume dicts")
+        sku_pv_data = raw_sku_pv
+
+    plan_dict: dict[str, Any]
+    shop_arg: str | None
+    if "plan_data" in args and args["plan_data"] is not None:
+        raw_pd = args["plan_data"]
+        if not isinstance(raw_pd, dict):
+            raise ValueError("plan_data must be a dict")
+        plan_dict = dict(raw_pd)
+        if lines_data is not None and "lines" not in plan_dict:
+            plan_dict["lines"] = lines_data
+        if sku_pv_data is not None and "sku_pv" not in plan_dict:
+            plan_dict["sku_pv"] = sku_pv_data
+        shop_arg = explicit_shop
+    elif lines_data is not None or sku_pv_data is not None:
+        plan_dict = {}
+        for meta_key in ("shop", "fiscal_year", "period_label", "completed_months"):
+            if meta_key in args and args[meta_key] is not None:
+                plan_dict[meta_key] = args[meta_key]
+        if lines_data is not None:
+            plan_dict["lines"] = lines_data
+        if sku_pv_data is not None:
+            plan_dict["sku_pv"] = sku_pv_data
+        shop_arg = explicit_shop
+    elif args.get("demo", True):
+        plan_dict = make_demo_budget_plan(seed=seed, shop=shop)
+        shop_arg = shop
+    else:
+        raise ValueError("Provide plan_data, lines/sku_pv, or set demo=True.")
+
+    report = analyze_budget_variance(
+        plan_dict,
+        material_threshold_pct=material_threshold_pct,
+        shop=shop_arg,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = render_budget_markdown(report) if fmt == "markdown" else render_budget_terminal(report)
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_suppliers(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit supplier OTIF, fill rate, defect rates & unit cost creep with 100-pt scorecard and 0c conservation."""
+    from omni_one.packs.supplier_scorecard import (
+        audit_supplier_scorecards,
+        make_demo_supplier_pos,
+        render_supplier_markdown,
+        render_supplier_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(f"Unsupported suppliers format {fmt!r}. Use json|markdown|terminal.")
+
+    shop = str(args.get("shop") or "our shop")
+    creep_alert_bps = args["creep_alert_bps"] if args.get("creep_alert_bps") is not None else 300
+    otif_floor_pct = args["otif_floor_pct"] if args.get("otif_floor_pct") is not None else 90.0
+    defect_ceiling_pct = (
+        args["defect_ceiling_pct"] if args.get("defect_ceiling_pct") is not None else 2.0
+    )
+
+    pos_data: list[dict[str, Any]] | dict[str, Any]
+    if "pos" in args and args["pos"] is not None:
+        raw_pos = args["pos"]
+        if isinstance(raw_pos, list):
+            if not all(isinstance(it, dict) for it in raw_pos):
+                raise ValueError("pos must be a list of PO dicts")
+            pos_data = raw_pos
+        elif isinstance(raw_pos, dict):
+            pos_data = raw_pos
+        else:
+            raise ValueError("pos must be a list of PO dicts or a wrapper dict")
+    elif "purchase_orders" in args and args["purchase_orders"] is not None:
+        raw_po_list = args["purchase_orders"]
+        if isinstance(raw_po_list, list):
+            if not all(isinstance(it, dict) for it in raw_po_list):
+                raise ValueError("purchase_orders must be a list of PO dicts")
+            pos_data = raw_po_list
+        elif isinstance(raw_po_list, dict):
+            pos_data = raw_po_list
+        else:
+            raise ValueError("purchase_orders must be a list of PO dicts or a wrapper dict")
+    elif args.get("demo", True):
+        pos_data = make_demo_supplier_pos(seed=seed, shop=shop)
+    else:
+        raise ValueError("Provide pos, purchase_orders, or set demo=True.")
+
+    report = audit_supplier_scorecards(
+        pos_data,
+        creep_alert_bps=creep_alert_bps,
+        otif_floor_pct=otif_floor_pct,
+        defect_ceiling_pct=defect_ceiling_pct,
+        shop=shop,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        render_supplier_markdown(report) if fmt == "markdown" else render_supplier_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -2516,6 +2671,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "rebalance": tool_rebalance,
     "ar_aging": tool_ar_aging,
     "promo_audit": tool_promo_audit,
+    "budget_variance": tool_budget_variance,
+    "suppliers": tool_suppliers,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -3838,6 +3995,80 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "budget_variance": {
+        "description": "Analyze FP&A operating Budget-vs-Actuals (BvA), exact SKU Price/Volume variance decomposition (volume_variance + price_variance == total_variance), and Full-Year Net Income Reforecast Bridge asserting exact 3-way 0c integer-cent conservation (variance_conservation_verified, pv_conservation_verified, reforecast_conservation_verified) with ranked material variance drivers, CFO action recommendations, and verbatim [bva:row]/[pv:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "plan_data": {
+                    "type": "object",
+                    "description": "Optional structured FP&A operating budget plan dict ({shop?, fiscal_year?, period_label?, completed_months?, lines: [...], sku_pv?: [...]})",
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of P&L budget line dicts ([{line_id?, name?, kind: REVENUE|EXPENSE, category?, ytd_budget_usd, ytd_actual_usd, remaining_budget_usd?, citation?}])",
+                },
+                "sku_pv": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of SKU price/volume dicts ([{sku?, name?, budget_units, actual_units, budget_price_usd, actual_price_usd, citation?}])",
+                },
+                "material_threshold_pct": {
+                    "type": "number",
+                    "default": 5.0,
+                    "description": "Minimum absolute variance % to flag a P&L line as a material driver (>= 0)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "suppliers": {
+        "description": "Audit supplier performance with a deterministic 100-point weighted OTIF/fill-rate/quality/cost-discipline scorecard (35/20/25/20 pts, grades A-F, verdicts DUAL_SOURCE_URGENT/NEGOTIATE_REBATE/AUDIT_QUALITY/MONITOR/PREFERRED_PARTNER) and exact integer-cent unit cost-creep & defect-loss accounting asserting 0c conservation (creep_conservation_verified, score_conservation_verified) plus a prioritized procurement remediation queue with verbatim [po:row] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "pos": {
+                    "type": ["array", "object"],
+                    "description": "Optional list of purchase order dicts ([{po_id?, supplier_id, supplier_name?, sku?, ordered_qty, received_qty, defect_qty?, promised_lead_days, actual_lead_days, contract_unit_cost_usd, actual_unit_cost_usd, citation?}]) or wrapper dict ({shop?, pos: [...]})",
+                },
+                "purchase_orders": {
+                    "type": ["array", "object"],
+                    "description": "Alias for pos: optional list of purchase order dicts or wrapper dict",
+                },
+                "creep_alert_bps": {
+                    "type": "integer",
+                    "default": 300,
+                    "description": "Unit cost-creep alert threshold in basis points (>= 0)",
+                },
+                "otif_floor_pct": {
+                    "type": "number",
+                    "default": 90.0,
+                    "description": "Minimum acceptable supplier OTIF SLA floor % (0 <= pct <= 100)",
+                },
+                "defect_ceiling_pct": {
+                    "type": "number",
+                    "default": 2.0,
+                    "description": "Maximum acceptable supplier defect rate ceiling % (0 <= pct <= 100)",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -3866,6 +4097,7 @@ __all__ = [
     "tool_ar_aging",
     "tool_audit_packet",
     "tool_auto",
+    "tool_budget_variance",
     "tool_cash_runway",
     "tool_cashflow_close",
     "tool_cfo_brief",
@@ -3903,6 +4135,7 @@ __all__ = [
     "tool_simulate_profit",
     "tool_statements",
     "tool_subscriptions",
+    "tool_suppliers",
     "tool_tax_cash_reserve",
     "tool_tax_season",
     "tool_verify_close",

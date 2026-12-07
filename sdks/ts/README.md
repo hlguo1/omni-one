@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.4)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.5)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.4.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.5.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.4 sidecars (35 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.5 sidecars (37 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.4 Sidecar Examples
+## v2.0–v3.5 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -470,7 +470,48 @@ console.log(
 );
 ```
 
-## API Surface (35 Endpoints)
+### FP&A Operating Budget Variance & Supplier OTIF Scorecard (`analyzeBudgetVariance`, `auditSuppliers`)
+
+```ts
+// FP&A operating budget-vs-actuals variance, SKU Price/Volume decomposition & full-year rolling reforecast
+const bva = await client.analyzeBudgetVariance({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  material_threshold_pct: 5.0,
+});
+console.log(
+  bva.variance_conservation_verified, // true (sum(net_income_impact_cents) === net_income_variance_cents, 0c drift)
+  bva.pv_conservation_verified, // true (volume_variance + price_variance === total_sku_pv_variance, 0c drift)
+  bva.reforecast_conservation_verified, // true (ytd_actual_ni + remaining_budget_ni === full_year_reforecast_ni)
+  bva.ytd_actual_net_income_usd, // 100859.6 (golden demo: -$15,420.40 vs $116,280.00 plan)
+  bva.full_year_reforecast_net_income_usd, // 154971.6 (vs $170,392.00 full-year plan)
+  bva.total_volume_variance_usd, // +123000.0 (offset by -$58,150.0 price variance = +$64,850.0 rev variance)
+  bva.lines[0]?.citation, // verbatim "[bva:2]" citation
+  bva.sku_pv[0]?.citation, // verbatim "[pv:2]" citation
+);
+
+// Supplier OTIF scorecard (100-pt conserved weights: 35/20/25/20) & unit cost-creep / defect-loss auditor
+const suppliers = await client.auditSuppliers({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  creep_alert_bps: 300,
+  otif_floor_pct: 90.0,
+  defect_ceiling_pct: 2.0,
+});
+console.log(
+  suppliers.score_conservation_verified, // true (otif_pts + fill_rate_pts + quality_pts + cost_discipline_pts === score)
+  suppliers.creep_conservation_verified, // true (0c drift across spend, net creep, overcharge, defect loss & recoverable)
+  suppliers.creep_conservation_residual_cents, // 0
+  suppliers.portfolio_otif_pct, // 78.57 (11/14 POs OTIF across 4 suppliers)
+  suppliers.total_net_cost_creep_usd, // 1156.5 (+242 bps vs $47,882.00 contract spend)
+  suppliers.total_recoverable_usd, // 2145.4 ($1,156.50 overcharge + $988.90 defect loss)
+  suppliers.action_queue[0]?.citation, // verbatim "[po:5]" citation
+);
+```
+
+## API Surface (37 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -486,7 +527,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.4 Sidecars (29 Endpoints)
+### v2.0–v3.5 Sidecars (31 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -520,8 +561,10 @@ console.log(
 | `planWarehouseRebalance(req)` | `POST /api/v1/seller/rebalance` | `WarehouseRebalanceReport` |
 | `auditArAging(req)` | `POST /api/v1/seller/ar-aging` | `ArAgingReport` |
 | `auditPromoMargins(req)` | `POST /api/v1/seller/promo-audit` | `PromoAuditReport` |
+| `analyzeBudgetVariance(req)` | `POST /api/v1/seller/budget-variance` | `BudgetVarianceReport` |
+| `auditSuppliers(req)` | `POST /api/v1/seller/suppliers` | `SupplierScorecardReport` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -529,10 +572,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  ArAgingRequest,
-  ArAgingReport,
-  PromoAuditRequest,
-  PromoAuditReport,
+  BudgetVarianceRequest,
+  BudgetVarianceReport,
+  SupplierScorecardRequest,
+  SupplierScorecardReport,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -555,9 +598,9 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, all 35 v3.4 endpoints,
-# sidecar mock-HTTP roundtrips, B2B AR aging & ASC 326 CECL allowance conservation + hard credit holds,
-# Hamilton Largest-Remainder stacked-promo apportionment + bleed/leak detection, citation preservation, and retry logic
+# spins local expectations only; asserts method shapes, all 37 v3.5 endpoints,
+# sidecar mock-HTTP roundtrips, 3-way FP&A budget variance / Price-Volume / rolling reforecast conservation,
+# 100-pt supplier OTIF score & unit cost-creep / defect-loss conservation, citation preservation, and retry logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

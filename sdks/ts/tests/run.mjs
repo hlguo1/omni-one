@@ -360,20 +360,20 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.4 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.5 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.4.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.4.0");
+await ok("package.json bumped to 3.5.0 with hlguo1/omni-one repo URL and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.5.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
 });
 
-await ok('index.ts sets SDK_VERSION = "3.4.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.4\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.5.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.5\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -445,6 +445,11 @@ const V34_ENDPOINTS = {
   sellerPromoAudit: "/api/v1/seller/promo-audit",
 };
 
+const V35_ENDPOINTS = {
+  sellerBudgetVariance: "/api/v1/seller/budget-variance",
+  sellerSuppliers: "/api/v1/seller/suppliers",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -457,6 +462,7 @@ const ALL_ENDPOINTS = {
   ...V32_ENDPOINTS,
   ...V33_ENDPOINTS,
   ...V34_ENDPOINTS,
+  ...V35_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -530,6 +536,22 @@ await ok("close.ts re-exports all 9 v3.4 B2B AR aging / CECL & promo margin audi
     "PromoCodeAuditRow",
     "PromoActionItem",
     "PromoAuditReport",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
+await ok("close.ts re-exports all 8 v3.5 FP&A budget variance & supplier scorecard types", async () => {
+  for (const sym of [
+    "BudgetVarianceRequest",
+    "BudgetLineVariance",
+    "SkuPriceVolumeRow",
+    "BudgetVarianceReport",
+    "SupplierScorecardRequest",
+    "SupplierScoreRow",
+    "SupplierActionItem",
+    "SupplierScorecardReport",
   ]) {
     assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
     assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
@@ -612,6 +634,13 @@ const V34_INTERFACES = [
   "ArAgingReport",
   "PromoAuditRequest",
   "PromoAuditReport",
+];
+
+const V35_INTERFACES = [
+  "BudgetVarianceRequest",
+  "BudgetVarianceReport",
+  "SupplierScorecardRequest",
+  "SupplierScorecardReport",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -720,6 +749,17 @@ const V34_SUB_INTERFACES = {
   ],
 };
 
+const V35_SUB_INTERFACES = {
+  BudgetVarianceReport: [
+    "BudgetLineVariance",
+    "SkuPriceVolumeRow",
+  ],
+  SupplierScorecardReport: [
+    "SupplierScoreRow",
+    "SupplierActionItem",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -728,6 +768,7 @@ const SUB_INTERFACES = {
   ...V32_SUB_INTERFACES,
   ...V33_SUB_INTERFACES,
   ...V34_SUB_INTERFACES,
+  ...V35_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -741,6 +782,7 @@ for (const iface of [
   ...V32_INTERFACES,
   ...V33_INTERFACES,
   ...V34_INTERFACES,
+  ...V35_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -812,6 +854,11 @@ const V34_METHODS = [
   "auditPromoMargins",
 ];
 
+const V35_METHODS = [
+  "analyzeBudgetVariance",
+  "auditSuppliers",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -823,6 +870,7 @@ for (const method of [
   ...V32_METHODS,
   ...V33_METHODS,
   ...V34_METHODS,
+  ...V35_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1041,21 +1089,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerPromoAudit, body, req);
     }
+    analyzeBudgetVariance(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerBudgetVariance, body, req);
+    }
+    auditSuppliers(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerSuppliers, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.4.0",
+    SDK_VERSION: "3.5.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.4.0" and all 35 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.4.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 35);
+await ok(`runtime SDK_VERSION === "3.5.0" and all 37 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.5.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 37);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1074,6 +1130,8 @@ await ok(`runtime SDK_VERSION === "3.4.0" and all 35 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerRebalance, "/api/v1/seller/rebalance");
   assert.equal(sdk.ENDPOINTS.sellerArAging, "/api/v1/seller/ar-aging");
   assert.equal(sdk.ENDPOINTS.sellerPromoAudit, "/api/v1/seller/promo-audit");
+  assert.equal(sdk.ENDPOINTS.sellerBudgetVariance, "/api/v1/seller/budget-variance");
+  assert.equal(sdk.ENDPOINTS.sellerSuppliers, "/api/v1/seller/suppliers");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1100,6 +1158,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes buildFinancialStatements()
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditArAging() and auditPromoMargins()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.auditArAging, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.auditPromoMargins, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes analyzeBudgetVariance() and auditSuppliers()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.analyzeBudgetVariance, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditSuppliers, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -7294,6 +7361,1055 @@ await ok("sidecar roundtrip: auditPromoMargins fails fast on 400 (1 attempt)", a
   );
   await assert.rejects(client.auditPromoMargins({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on auditPromoMargins must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 6. v3.5 Sidecar Roundtrips: FP&A Budget Variance & Supplier OTIF Scorecard
+// ---------------------------------------------------------------------------
+
+function goldenBudgetVariancePayload() {
+  return {
+    schema_version: "budget-1.0",
+    shop: "our shop",
+    fiscal_year: 2026,
+    period_label: "2026-YTD-Q3",
+    completed_months: 9,
+    material_threshold_pct: 5.0,
+    status: "BUDGET_OVERRUN_ALERT",
+    line_count: 8,
+    sku_count: 4,
+    material_driver_count: 6,
+    favorable_line_count: 4,
+    unfavorable_line_count: 3,
+    on_budget_line_count: 1,
+    ytd_budget_revenue_cents: 120000000,
+    ytd_budget_revenue_usd: 1200000.0,
+    ytd_actual_revenue_cents: 126485000,
+    ytd_actual_revenue_usd: 1264850.0,
+    ytd_revenue_variance_cents: 6485000,
+    ytd_revenue_variance_usd: 64850.0,
+    ytd_revenue_variance_pct: 5.4,
+    ytd_budget_expense_cents: 108372000,
+    ytd_budget_expense_usd: 1083720.0,
+    ytd_actual_expense_cents: 116399040,
+    ytd_actual_expense_usd: 1163990.4,
+    ytd_expense_variance_cents: 8027040,
+    ytd_expense_variance_usd: 80270.4,
+    ytd_expense_variance_pct: 7.41,
+    ytd_budget_net_income_cents: 11628000,
+    ytd_budget_net_income_usd: 116280.0,
+    ytd_actual_net_income_cents: 10085960,
+    ytd_actual_net_income_usd: 100859.6,
+    net_income_variance_cents: -1542040,
+    net_income_variance_usd: -15420.4,
+    net_income_variance_pct: -13.26,
+    ytd_budget_net_margin_pct: 9.69,
+    ytd_actual_net_margin_pct: 7.97,
+    ytd_net_margin_variance_pp: -1.72,
+    remaining_budget_revenue_cents: 48000000,
+    remaining_budget_revenue_usd: 480000.0,
+    remaining_budget_expense_cents: 42588800,
+    remaining_budget_expense_usd: 425888.0,
+    remaining_budget_net_income_cents: 5411200,
+    remaining_budget_net_income_usd: 54112.0,
+    full_year_budget_revenue_cents: 168000000,
+    full_year_budget_revenue_usd: 1680000.0,
+    full_year_reforecast_revenue_cents: 174485000,
+    full_year_reforecast_revenue_usd: 1744850.0,
+    full_year_budget_expense_cents: 150960800,
+    full_year_budget_expense_usd: 1509608.0,
+    full_year_reforecast_expense_cents: 158987840,
+    full_year_reforecast_expense_usd: 1589878.4,
+    full_year_budget_net_income_cents: 17039200,
+    full_year_budget_net_income_usd: 170392.0,
+    full_year_reforecast_net_income_cents: 15497160,
+    full_year_reforecast_net_income_usd: 154971.6,
+    total_sku_budget_rev_cents: 120000000,
+    total_sku_budget_rev_usd: 1200000.0,
+    total_sku_actual_rev_cents: 126485000,
+    total_sku_actual_rev_usd: 1264850.0,
+    total_volume_variance_cents: 12300000,
+    total_volume_variance_usd: 123000.0,
+    total_price_variance_cents: -5815000,
+    total_price_variance_usd: -58150.0,
+    total_sku_pv_variance_cents: 6485000,
+    total_sku_pv_variance_usd: 64850.0,
+    variance_conservation_verified: true,
+    pv_conservation_verified: true,
+    reforecast_conservation_verified: true,
+    lines: [
+      {
+        line_id: "REV-NET",
+        name: "Net Revenue",
+        kind: "REVENUE",
+        category: "REVENUE",
+        ytd_budget_cents: 120000000,
+        ytd_budget_usd: 1200000.0,
+        ytd_actual_cents: 126485000,
+        ytd_actual_usd: 1264850.0,
+        remaining_budget_cents: 48000000,
+        remaining_budget_usd: 480000.0,
+        raw_variance_cents: 6485000,
+        raw_variance_usd: 64850.0,
+        variance_pct: 5.4,
+        net_income_impact_cents: 6485000,
+        net_income_impact_usd: 64850.0,
+        direction: "FAVORABLE",
+        full_year_budget_cents: 168000000,
+        full_year_budget_usd: 1680000.0,
+        full_year_reforecast_cents: 174485000,
+        full_year_reforecast_usd: 1744850.0,
+        is_material: true,
+        citation: "[bva:2]",
+      },
+      {
+        line_id: "EXP-COGS",
+        name: "COGS",
+        kind: "EXPENSE",
+        category: "COGS",
+        ytd_budget_cents: 43200000,
+        ytd_budget_usd: 432000.0,
+        ytd_actual_cents: 46800000,
+        ytd_actual_usd: 468000.0,
+        remaining_budget_cents: 17280000,
+        remaining_budget_usd: 172800.0,
+        raw_variance_cents: 3600000,
+        raw_variance_usd: 36000.0,
+        variance_pct: 8.33,
+        net_income_impact_cents: -3600000,
+        net_income_impact_usd: -36000.0,
+        direction: "UNFAVORABLE",
+        full_year_budget_cents: 60480000,
+        full_year_budget_usd: 604800.0,
+        full_year_reforecast_cents: 64080000,
+        full_year_reforecast_usd: 640800.0,
+        is_material: true,
+        citation: "[bva:3]",
+      },
+      {
+        line_id: "EXP-FULFILL",
+        name: "Fulfillment & Shipping",
+        kind: "EXPENSE",
+        category: "OPEX",
+        ytd_budget_cents: 10800000,
+        ytd_budget_usd: 108000.0,
+        ytd_actual_cents: 12042000,
+        ytd_actual_usd: 120420.0,
+        remaining_budget_cents: 4500000,
+        remaining_budget_usd: 45000.0,
+        raw_variance_cents: 1242000,
+        raw_variance_usd: 12420.0,
+        variance_pct: 11.5,
+        net_income_impact_cents: -1242000,
+        net_income_impact_usd: -12420.0,
+        direction: "UNFAVORABLE",
+        full_year_budget_cents: 15300000,
+        full_year_budget_usd: 153000.0,
+        full_year_reforecast_cents: 16542000,
+        full_year_reforecast_usd: 165420.0,
+        is_material: true,
+        citation: "[bva:4]",
+      },
+      {
+        line_id: "EXP-MKT",
+        name: "Paid Marketing",
+        kind: "EXPENSE",
+        category: "OPEX",
+        ytd_budget_cents: 22800000,
+        ytd_budget_usd: 228000.0,
+        ytd_actual_cents: 27246000,
+        ytd_actual_usd: 272460.0,
+        remaining_budget_cents: 9600000,
+        remaining_budget_usd: 96000.0,
+        raw_variance_cents: 4446000,
+        raw_variance_usd: 44460.0,
+        variance_pct: 19.5,
+        net_income_impact_cents: -4446000,
+        net_income_impact_usd: -44460.0,
+        direction: "UNFAVORABLE",
+        full_year_budget_cents: 32400000,
+        full_year_budget_usd: 324000.0,
+        full_year_reforecast_cents: 36846000,
+        full_year_reforecast_usd: 368460.0,
+        is_material: true,
+        citation: "[bva:5]",
+      },
+      {
+        line_id: "EXP-PAYROLL",
+        name: "Payroll & Ops",
+        kind: "EXPENSE",
+        category: "OPEX",
+        ytd_budget_cents: 19800000,
+        ytd_budget_usd: 198000.0,
+        ytd_actual_cents: 19404000,
+        ytd_actual_usd: 194040.0,
+        remaining_budget_cents: 6800000,
+        remaining_budget_usd: 68000.0,
+        raw_variance_cents: -396000,
+        raw_variance_usd: -3960.0,
+        variance_pct: -2.0,
+        net_income_impact_cents: 396000,
+        net_income_impact_usd: 3960.0,
+        direction: "FAVORABLE",
+        full_year_budget_cents: 26600000,
+        full_year_budget_usd: 266000.0,
+        full_year_reforecast_cents: 26204000,
+        full_year_reforecast_usd: 262040.0,
+        is_material: false,
+        citation: "[bva:6]",
+      },
+      {
+        line_id: "EXP-SOFT-RENT",
+        name: "Software & Rent",
+        kind: "EXPENSE",
+        category: "OPEX",
+        ytd_budget_cents: 5400000,
+        ytd_budget_usd: 54000.0,
+        ytd_actual_cents: 5022000,
+        ytd_actual_usd: 50220.0,
+        remaining_budget_cents: 1800000,
+        remaining_budget_usd: 18000.0,
+        raw_variance_cents: -378000,
+        raw_variance_usd: -3780.0,
+        variance_pct: -7.0,
+        net_income_impact_cents: 378000,
+        net_income_impact_usd: 3780.0,
+        direction: "FAVORABLE",
+        full_year_budget_cents: 7200000,
+        full_year_budget_usd: 72000.0,
+        full_year_reforecast_cents: 6822000,
+        full_year_reforecast_usd: 68220.0,
+        is_material: true,
+        citation: "[bva:7]",
+      },
+      {
+        line_id: "EXP-DEP-INT",
+        name: "Depreciation & Interest",
+        kind: "EXPENSE",
+        category: "BELOW_LINE",
+        ytd_budget_cents: 2700000,
+        ytd_budget_usd: 27000.0,
+        ytd_actual_cents: 2700000,
+        ytd_actual_usd: 27000.0,
+        remaining_budget_cents: 900000,
+        remaining_budget_usd: 9000.0,
+        raw_variance_cents: 0,
+        raw_variance_usd: 0.0,
+        variance_pct: 0.0,
+        net_income_impact_cents: 0,
+        net_income_impact_usd: 0.0,
+        direction: "ON_BUDGET",
+        full_year_budget_cents: 3600000,
+        full_year_budget_usd: 36000.0,
+        full_year_reforecast_cents: 3600000,
+        full_year_reforecast_usd: 36000.0,
+        is_material: false,
+        citation: "[bva:8]",
+      },
+      {
+        line_id: "EXP-TAX",
+        name: "Income Tax",
+        kind: "EXPENSE",
+        category: "BELOW_LINE",
+        ytd_budget_cents: 3672000,
+        ytd_budget_usd: 36720.0,
+        ytd_actual_cents: 3185040,
+        ytd_actual_usd: 31850.4,
+        remaining_budget_cents: 1708800,
+        remaining_budget_usd: 17088.0,
+        raw_variance_cents: -486960,
+        raw_variance_usd: -4869.6,
+        variance_pct: -13.26,
+        net_income_impact_cents: 486960,
+        net_income_impact_usd: 4869.6,
+        direction: "FAVORABLE",
+        full_year_budget_cents: 5380800,
+        full_year_budget_usd: 53808.0,
+        full_year_reforecast_cents: 4893840,
+        full_year_reforecast_usd: 48938.4,
+        is_material: true,
+        citation: "[bva:9]",
+      },
+    ],
+    reforecast_bridge: {
+      full_year_budget_net_income_cents: 17039200,
+      full_year_budget_net_income_usd: 170392.0,
+      ytd_net_income_variance_cents: -1542040,
+      ytd_net_income_variance_usd: -15420.4,
+      ytd_actual_net_income_cents: 10085960,
+      ytd_actual_net_income_usd: 100859.6,
+      remaining_budget_net_income_cents: 5411200,
+      remaining_budget_net_income_usd: 54112.0,
+      full_year_reforecast_net_income_cents: 15497160,
+      full_year_reforecast_net_income_usd: 154971.6,
+    },
+    sku_pv: [
+      {
+        sku: "SKU-TOTE-BLK",
+        name: "Canvas Everyday Tote (Black)",
+        budget_units: 6000,
+        actual_units: 7400,
+        unit_variance: 1400,
+        budget_price_cents: 5000,
+        budget_price_usd: 50.0,
+        actual_price_cents: 4700,
+        actual_price_usd: 47.0,
+        price_delta_cents: -300,
+        price_delta_usd: -3.0,
+        budget_rev_cents: 30000000,
+        budget_rev_usd: 300000.0,
+        actual_rev_cents: 34780000,
+        actual_rev_usd: 347800.0,
+        volume_variance_cents: 7000000,
+        volume_variance_usd: 70000.0,
+        volume_direction: "FAVORABLE",
+        price_variance_cents: -2220000,
+        price_variance_usd: -22200.0,
+        price_direction: "UNFAVORABLE",
+        total_variance_cents: 4780000,
+        total_variance_usd: 47800.0,
+        total_variance_pct: 15.93,
+        direction: "FAVORABLE",
+        citation: "[pv:2]",
+      },
+      {
+        sku: "SKU-MUG-CER",
+        name: "Stoneware Ceramic Mug (12oz)",
+        budget_units: 10000,
+        actual_units: 11500,
+        unit_variance: 1500,
+        budget_price_cents: 2400,
+        budget_price_usd: 24.0,
+        actual_price_cents: 2250,
+        actual_price_usd: 22.5,
+        price_delta_cents: -150,
+        price_delta_usd: -1.5,
+        budget_rev_cents: 24000000,
+        budget_rev_usd: 240000.0,
+        actual_rev_cents: 25875000,
+        actual_rev_usd: 258750.0,
+        volume_variance_cents: 3600000,
+        volume_variance_usd: 36000.0,
+        volume_direction: "FAVORABLE",
+        price_variance_cents: -1725000,
+        price_variance_usd: -17250.0,
+        price_direction: "UNFAVORABLE",
+        total_variance_cents: 1875000,
+        total_variance_usd: 18750.0,
+        total_variance_pct: 7.81,
+        direction: "FAVORABLE",
+        citation: "[pv:3]",
+      },
+      {
+        sku: "SKU-COFFEE-12OZ",
+        name: "Single-Origin Whole Bean (12oz)",
+        budget_units: 14000,
+        actual_units: 15800,
+        unit_variance: 1800,
+        budget_price_cents: 2000,
+        budget_price_usd: 20.0,
+        actual_price_cents: 2050,
+        actual_price_usd: 20.5,
+        price_delta_cents: 50,
+        price_delta_usd: 0.5,
+        budget_rev_cents: 28000000,
+        budget_rev_usd: 280000.0,
+        actual_rev_cents: 32390000,
+        actual_rev_usd: 323900.0,
+        volume_variance_cents: 3600000,
+        volume_variance_usd: 36000.0,
+        volume_direction: "FAVORABLE",
+        price_variance_cents: 790000,
+        price_variance_usd: 7900.0,
+        price_direction: "FAVORABLE",
+        total_variance_cents: 4390000,
+        total_variance_usd: 43900.0,
+        total_variance_pct: 15.68,
+        direction: "FAVORABLE",
+        citation: "[pv:4]",
+      },
+      {
+        sku: "SKU-HOODIE-M",
+        name: "Heavyweight Fleece Hoodie (M)",
+        budget_units: 4000,
+        actual_units: 3800,
+        unit_variance: -200,
+        budget_price_cents: 9500,
+        budget_price_usd: 95.0,
+        actual_price_cents: 8800,
+        actual_price_usd: 88.0,
+        price_delta_cents: -700,
+        price_delta_usd: -7.0,
+        budget_rev_cents: 38000000,
+        budget_rev_usd: 380000.0,
+        actual_rev_cents: 33440000,
+        actual_rev_usd: 334400.0,
+        volume_variance_cents: -1900000,
+        volume_variance_usd: -19000.0,
+        volume_direction: "UNFAVORABLE",
+        price_variance_cents: -2660000,
+        price_variance_usd: -26600.0,
+        price_direction: "UNFAVORABLE",
+        total_variance_cents: -4560000,
+        total_variance_usd: -45600.0,
+        total_variance_pct: -12.0,
+        direction: "UNFAVORABLE",
+        citation: "[pv:5]",
+      },
+    ],
+    summary:
+      "our shop (BUDGET_OVERRUN_ALERT, 2026-YTD-Q3): YTD Rev $1,264,850.00 vs $1,200,000.00 (+$64,850.00) | YTD NI $100,859.60 vs $116,280.00 (-$15,420.40, -13.26%) | FY Reforecast NI $154,971.60 vs $170,392.00 | SKU PV: Vol +$123,000.00, Price -$58,150.00 | Material Drivers: 6",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+function goldenSupplierScorecardPayload() {
+  return {
+    schema_version: "supplier-1.0",
+    shop: "our shop",
+    status: "SUPPLY_RISK_ALERT",
+    creep_alert_bps: 300,
+    otif_floor_pct: 90.0,
+    defect_ceiling_pct: 2.0,
+    score_weights: {
+      otif: 35,
+      fill_rate: 20,
+      quality: 25,
+      cost_discipline: 20,
+    },
+    po_count: 14,
+    supplier_count: 4,
+    on_time_po_count: 11,
+    in_full_po_count: 11,
+    otif_po_count: 11,
+    portfolio_on_time_pct: 78.57,
+    portfolio_in_full_pct: 78.57,
+    portfolio_otif_pct: 78.57,
+    total_ordered_qty: 10650,
+    total_received_qty: 9510,
+    total_short_qty: 1140,
+    total_defect_qty: 162,
+    portfolio_fill_rate_pct: 89.3,
+    portfolio_defect_rate_pct: 1.7,
+    avg_supplier_score: 80.5,
+    total_contract_spend_cents: 4788200,
+    total_contract_spend_usd: 47882.0,
+    total_actual_spend_cents: 4903850,
+    total_actual_spend_usd: 49038.5,
+    total_net_cost_creep_cents: 115650,
+    total_net_cost_creep_usd: 1156.5,
+    portfolio_cost_creep_bps: 242,
+    portfolio_cost_creep_pct: 2.42,
+    total_overcharge_cents: 115650,
+    total_overcharge_usd: 1156.5,
+    total_savings_cents: 0,
+    total_savings_usd: 0.0,
+    total_defect_loss_cents: 98890,
+    total_defect_loss_usd: 988.9,
+    total_recoverable_cents: 214540,
+    total_recoverable_usd: 2145.4,
+    creep_conservation_verified: true,
+    creep_conservation_residual_cents: 0,
+    score_conservation_verified: true,
+    by_grade: { A: 1, B: 2, C: 0, D: 0, F: 1 },
+    suppliers: [
+      {
+        supplier_id: "SUP-VALLEY-PACK",
+        supplier_name: "Valley Packaging Inc.",
+        po_count: 3,
+        skus: ["SKU-BOX-GIFT", "SKU-BOX-MAILER", "SKU-INSERT-KRAFT"],
+        on_time_po_count: 0,
+        in_full_po_count: 0,
+        otif_po_count: 0,
+        on_time_pct: 0.0,
+        in_full_pct: 0.0,
+        otif_pct: 0.0,
+        total_ordered_qty: 6000,
+        total_received_qty: 4860,
+        total_short_qty: 1140,
+        total_defect_qty: 48,
+        fill_rate_pct: 81.0,
+        defect_rate_pct: 0.99,
+        avg_promised_lead_days: 10.33,
+        avg_actual_lead_days: 18.67,
+        avg_lead_variance_days: 8.33,
+        total_contract_spend_cents: 768700,
+        total_contract_spend_usd: 7687.0,
+        total_actual_spend_cents: 774550,
+        total_actual_spend_usd: 7745.5,
+        net_cost_creep_cents: 5850,
+        net_cost_creep_usd: 58.5,
+        cost_creep_bps: 76,
+        cost_creep_pct: 0.76,
+        total_overcharge_cents: 5850,
+        total_overcharge_usd: 58.5,
+        total_savings_cents: 0,
+        total_savings_usd: 0.0,
+        total_defect_loss_cents: 8010,
+        total_defect_loss_usd: 80.1,
+        recoverable_cents: 13860,
+        recoverable_usd: 138.6,
+        otif_pts: 0,
+        fill_rate_pts: 16,
+        quality_pts: 23,
+        cost_discipline_pts: 18,
+        component_pts: { otif: 0, fill_rate: 16, quality: 23, cost_discipline: 18 },
+        score: 57,
+        grade: "F",
+        verdict: "DUAL_SOURCE_URGENT",
+        flags: ["DUAL_SOURCE_URGENT"],
+        po_ids: ["PO-2026-1009", "PO-2026-1010", "PO-2026-1011"],
+        citations: ["[po:9]", "[po:10]", "[po:11]"],
+        citation: "[po:9]",
+      },
+      {
+        supplier_id: "SUP-APEX-CERAMICS",
+        supplier_name: "Apex Ceramics Ltd.",
+        po_count: 4,
+        skus: ["SKU-MUG-CER", "SKU-MUG-MATTE", "SKU-TUMBLER-16"],
+        on_time_po_count: 4,
+        in_full_po_count: 4,
+        otif_po_count: 4,
+        on_time_pct: 100.0,
+        in_full_pct: 100.0,
+        otif_pct: 100.0,
+        total_ordered_qty: 1900,
+        total_received_qty: 1900,
+        total_short_qty: 0,
+        total_defect_qty: 9,
+        fill_rate_pct: 100.0,
+        defect_rate_pct: 0.47,
+        avg_promised_lead_days: 18.5,
+        avg_actual_lead_days: 18.0,
+        avg_lead_variance_days: -0.5,
+        total_contract_spend_cents: 1282500,
+        total_contract_spend_usd: 12825.0,
+        total_actual_spend_cents: 1392300,
+        total_actual_spend_usd: 13923.0,
+        net_cost_creep_cents: 109800,
+        net_cost_creep_usd: 1098.0,
+        cost_creep_bps: 856,
+        cost_creep_pct: 8.56,
+        total_overcharge_cents: 109800,
+        total_overcharge_usd: 1098.0,
+        total_savings_cents: 0,
+        total_savings_usd: 0.0,
+        total_defect_loss_cents: 6630,
+        total_defect_loss_usd: 66.3,
+        recoverable_cents: 116430,
+        recoverable_usd: 1164.3,
+        otif_pts: 35,
+        fill_rate_pts: 20,
+        quality_pts: 24,
+        cost_discipline_pts: 3,
+        component_pts: { otif: 35, fill_rate: 20, quality: 24, cost_discipline: 3 },
+        score: 82,
+        grade: "B",
+        verdict: "NEGOTIATE_REBATE",
+        flags: ["NEGOTIATE_REBATE"],
+        po_ids: ["PO-2026-1005", "PO-2026-1006", "PO-2026-1007", "PO-2026-1008"],
+        citations: ["[po:5]", "[po:6]", "[po:7]", "[po:8]"],
+        citation: "[po:5]",
+      },
+      {
+        supplier_id: "SUP-NOVA-ROAST",
+        supplier_name: "Nova Specialty Roasters",
+        po_count: 3,
+        skus: ["SKU-COFFEE-12OZ", "SKU-DECAF-12OZ", "SKU-ESPRESSO-1LB"],
+        on_time_po_count: 3,
+        in_full_po_count: 3,
+        otif_po_count: 3,
+        on_time_pct: 100.0,
+        in_full_pct: 100.0,
+        otif_pct: 100.0,
+        total_ordered_qty: 1550,
+        total_received_qty: 1550,
+        total_short_qty: 0,
+        total_defect_qty: 103,
+        fill_rate_pct: 100.0,
+        defect_rate_pct: 6.65,
+        avg_promised_lead_days: 7.33,
+        avg_actual_lead_days: 7.0,
+        avg_lead_variance_days: -0.33,
+        total_contract_spend_cents: 1238000,
+        total_contract_spend_usd: 12380.0,
+        total_actual_spend_cents: 1238000,
+        total_actual_spend_usd: 12380.0,
+        net_cost_creep_cents: 0,
+        net_cost_creep_usd: 0.0,
+        cost_creep_bps: 0,
+        cost_creep_pct: 0.0,
+        total_overcharge_cents: 0,
+        total_overcharge_usd: 0.0,
+        total_savings_cents: 0,
+        total_savings_usd: 0.0,
+        total_defect_loss_cents: 82580,
+        total_defect_loss_usd: 825.8,
+        recoverable_cents: 82580,
+        recoverable_usd: 825.8,
+        otif_pts: 35,
+        fill_rate_pts: 20,
+        quality_pts: 8,
+        cost_discipline_pts: 20,
+        component_pts: { otif: 35, fill_rate: 20, quality: 8, cost_discipline: 20 },
+        score: 83,
+        grade: "B",
+        verdict: "AUDIT_QUALITY",
+        flags: ["AUDIT_QUALITY"],
+        po_ids: ["PO-2026-1012", "PO-2026-1013", "PO-2026-1014"],
+        citations: ["[po:12]", "[po:13]", "[po:14]"],
+        citation: "[po:12]",
+      },
+      {
+        supplier_id: "SUP-PACIFIC-TEXTILES",
+        supplier_name: "Pacific Textiles Co.",
+        po_count: 4,
+        skus: ["SKU-HOODIE-L", "SKU-HOODIE-M", "SKU-TOTE-BLK", "SKU-TOTE-NAT"],
+        on_time_po_count: 4,
+        in_full_po_count: 4,
+        otif_po_count: 4,
+        on_time_pct: 100.0,
+        in_full_pct: 100.0,
+        otif_pct: 100.0,
+        total_ordered_qty: 1200,
+        total_received_qty: 1200,
+        total_short_qty: 0,
+        total_defect_qty: 2,
+        fill_rate_pct: 100.0,
+        defect_rate_pct: 0.17,
+        avg_promised_lead_days: 15.0,
+        avg_actual_lead_days: 14.5,
+        avg_lead_variance_days: -0.5,
+        total_contract_spend_cents: 1499000,
+        total_contract_spend_usd: 14990.0,
+        total_actual_spend_cents: 1499000,
+        total_actual_spend_usd: 14990.0,
+        net_cost_creep_cents: 0,
+        net_cost_creep_usd: 0.0,
+        cost_creep_bps: 0,
+        cost_creep_pct: 0.0,
+        total_overcharge_cents: 0,
+        total_overcharge_usd: 0.0,
+        total_savings_cents: 0,
+        total_savings_usd: 0.0,
+        total_defect_loss_cents: 1670,
+        total_defect_loss_usd: 16.7,
+        recoverable_cents: 1670,
+        recoverable_usd: 16.7,
+        otif_pts: 35,
+        fill_rate_pts: 20,
+        quality_pts: 25,
+        cost_discipline_pts: 20,
+        component_pts: { otif: 35, fill_rate: 20, quality: 25, cost_discipline: 20 },
+        score: 100,
+        grade: "A",
+        verdict: "PREFERRED_PARTNER",
+        flags: [],
+        po_ids: ["PO-2026-1001", "PO-2026-1002", "PO-2026-1003", "PO-2026-1004"],
+        citations: ["[po:1]", "[po:2]", "[po:3]", "[po:4]"],
+        citation: "[po:1]",
+      },
+    ],
+    action_queue: [
+      {
+        priority: 1,
+        action_type: "NEGOTIATE_REBATE",
+        verdict: "NEGOTIATE_REBATE",
+        flags: ["NEGOTIATE_REBATE"],
+        supplier_id: "SUP-APEX-CERAMICS",
+        supplier_name: "Apex Ceramics Ltd.",
+        score: 82,
+        grade: "B",
+        overcharge_cents: 109800,
+        overcharge_usd: 1098.0,
+        defect_loss_cents: 6630,
+        defect_loss_usd: 66.3,
+        recoverable_cents: 116430,
+        recoverable_usd: 1164.3,
+        affected_po_count: 4,
+        affected_po_ids: ["PO-2026-1005", "PO-2026-1006", "PO-2026-1007", "PO-2026-1008"],
+        recommended_action:
+          "Issue price-variance credit memo & lock contract rate with Apex Ceramics Ltd. (cost creep +856bps >= +300bps alert, $1,098.00 overcharge + $66.30 defect claim = $1,164.30 recoverable)",
+        citations: ["[po:5]", "[po:6]", "[po:7]", "[po:8]"],
+        citation: "[po:5]",
+      },
+      {
+        priority: 2,
+        action_type: "AUDIT_QUALITY",
+        verdict: "AUDIT_QUALITY",
+        flags: ["AUDIT_QUALITY"],
+        supplier_id: "SUP-NOVA-ROAST",
+        supplier_name: "Nova Specialty Roasters",
+        score: 83,
+        grade: "B",
+        overcharge_cents: 0,
+        overcharge_usd: 0.0,
+        defect_loss_cents: 82580,
+        defect_loss_usd: 825.8,
+        recoverable_cents: 82580,
+        recoverable_usd: 825.8,
+        affected_po_count: 3,
+        affected_po_ids: ["PO-2026-1012", "PO-2026-1013", "PO-2026-1014"],
+        recommended_action:
+          "Trigger supplier quality audit (CAPA) & RMA credit claim with Nova Specialty Roasters (defect rate 6.65% > 2.0% ceiling, 103 defective units, $825.80 defect loss)",
+        citations: ["[po:12]", "[po:13]", "[po:14]"],
+        citation: "[po:12]",
+      },
+      {
+        priority: 3,
+        action_type: "DUAL_SOURCE_URGENT",
+        verdict: "DUAL_SOURCE_URGENT",
+        flags: ["DUAL_SOURCE_URGENT"],
+        supplier_id: "SUP-VALLEY-PACK",
+        supplier_name: "Valley Packaging Inc.",
+        score: 57,
+        grade: "F",
+        overcharge_cents: 5850,
+        overcharge_usd: 58.5,
+        defect_loss_cents: 8010,
+        defect_loss_usd: 80.1,
+        recoverable_cents: 13860,
+        recoverable_usd: 138.6,
+        affected_po_count: 3,
+        affected_po_ids: ["PO-2026-1009", "PO-2026-1010", "PO-2026-1011"],
+        recommended_action:
+          "Qualify backup supplier immediately for Valley Packaging Inc. (OTIF 0.0% < 90.0% floor, fill 81.0%, avg lead +8.3d, score 57/100 Grade F; recover $138.60)",
+        citations: ["[po:9]", "[po:10]", "[po:11]"],
+        citation: "[po:9]",
+      },
+    ],
+    summary:
+      "our shop (14 POs, 4 suppliers): OTIF 78.6% | fill 89.3% | defects 1.70% | spend $49,038.50 (contract $47,882.00, net creep +$1,156.50 / +242bps) | recoverable $2,145.40 ($1,156.50 overcharge + $988.90 defect loss) | flagged [SUP-VALLEY-PACK, SUP-APEX-CERAMICS, SUP-NOVA-ROAST] [SUPPLY_RISK_ALERT]",
+    deterministic: true,
+    offline: true,
+    free: true,
+  };
+}
+
+await ok("sidecar roundtrip: analyzeBudgetVariance default arg sends { demo: true } to POST /api/v1/seller/budget-variance", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenBudgetVariancePayload()));
+  const res = await client.analyzeBudgetVariance();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/budget-variance");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "budget-1.0");
+  assert.equal(res.variance_conservation_verified, true);
+  assert.equal(res.pv_conservation_verified, true);
+  assert.equal(res.reforecast_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: analyzeBudgetVariance enforces exact operating line & Net Income variance conservation (variance_conservation_verified) + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenBudgetVariancePayload()));
+  const res = await client.analyzeBudgetVariance({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    material_threshold_pct: 5.0,
+    timeoutMs: 8500,
+    apiKey: "budget-var-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/budget-variance");
+  assert.equal(requests[0].headers["X-API-Key"], "budget-var-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into budget-variance JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into budget-variance JSON body");
+  assert.equal(requests[0].body.material_threshold_pct, 5.0);
+
+  // Conservation #1: Operating line & Net Income variance conservation (0c drift)
+  assert.equal(res.variance_conservation_verified, true);
+  assert.equal(res.lines.length, res.line_count);
+  assert.equal(res.ytd_budget_revenue_cents - res.ytd_budget_expense_cents, res.ytd_budget_net_income_cents);
+  assert.equal(res.ytd_actual_revenue_cents - res.ytd_actual_expense_cents, res.ytd_actual_net_income_cents);
+  assert.equal(res.ytd_actual_net_income_cents - res.ytd_budget_net_income_cents, res.net_income_variance_cents);
+
+  let niImpactSum = 0;
+  let sumBudgetRev = 0;
+  let sumActualRev = 0;
+  let sumBudgetExp = 0;
+  let sumActualExp = 0;
+  for (const line of res.lines) {
+    assert.equal(line.ytd_actual_cents - line.ytd_budget_cents, line.raw_variance_cents, `raw variance mismatch on ${line.line_id}`);
+    const expectedImpact =
+      line.kind === "REVENUE"
+        ? line.ytd_actual_cents - line.ytd_budget_cents
+        : line.ytd_budget_cents - line.ytd_actual_cents;
+    assert.equal(line.net_income_impact_cents, expectedImpact, `NI impact sign mismatch on ${line.line_id}`);
+    assert.equal(line.raw_variance_usd, line.raw_variance_cents / 100);
+    assert.equal(line.net_income_impact_usd, line.net_income_impact_cents / 100);
+    niImpactSum += line.net_income_impact_cents;
+    if (line.kind === "REVENUE") {
+      sumBudgetRev += line.ytd_budget_cents;
+      sumActualRev += line.ytd_actual_cents;
+    } else {
+      sumBudgetExp += line.ytd_budget_cents;
+      sumActualExp += line.ytd_actual_cents;
+    }
+  }
+  assert.equal(sumBudgetRev, res.ytd_budget_revenue_cents);
+  assert.equal(sumActualRev, res.ytd_actual_revenue_cents);
+  assert.equal(sumBudgetExp, res.ytd_budget_expense_cents);
+  assert.equal(sumActualExp, res.ytd_actual_expense_cents);
+  assert.equal(niImpactSum, res.net_income_variance_cents, "sum(net_income_impact_cents) must equal net_income_variance_cents");
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: analyzeBudgetVariance enforces exact per-SKU & total Price/Volume conservation (pv_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBudgetVariancePayload()));
+  const res = await client.analyzeBudgetVariance({ demo: true });
+  assert.equal(res.pv_conservation_verified, true);
+  assert.equal(res.sku_pv.length, res.sku_count);
+
+  let sumBudgetRev = 0;
+  let sumActualRev = 0;
+  let sumVolVar = 0;
+  let sumPriceVar = 0;
+  let sumTotalVar = 0;
+  for (const row of res.sku_pv) {
+    assert.equal(row.budget_units * row.budget_price_cents, row.budget_rev_cents);
+    assert.equal(row.actual_units * row.actual_price_cents, row.actual_rev_cents);
+    assert.equal(row.actual_rev_cents - row.budget_rev_cents, row.total_variance_cents);
+    assert.equal((row.actual_units - row.budget_units) * row.budget_price_cents, row.volume_variance_cents);
+    assert.equal((row.actual_price_cents - row.budget_price_cents) * row.actual_units, row.price_variance_cents);
+    assert.equal(
+      row.volume_variance_cents + row.price_variance_cents,
+      row.total_variance_cents,
+      `PV conservation mismatch on ${row.sku}`,
+    );
+    sumBudgetRev += row.budget_rev_cents;
+    sumActualRev += row.actual_rev_cents;
+    sumVolVar += row.volume_variance_cents;
+    sumPriceVar += row.price_variance_cents;
+    sumTotalVar += row.total_variance_cents;
+  }
+  assert.equal(sumBudgetRev, res.total_sku_budget_rev_cents);
+  assert.equal(sumActualRev, res.total_sku_actual_rev_cents);
+  assert.equal(sumVolVar, res.total_volume_variance_cents);
+  assert.equal(sumPriceVar, res.total_price_variance_cents);
+  assert.equal(sumTotalVar, res.total_sku_pv_variance_cents);
+  assert.equal(res.total_volume_variance_cents + res.total_price_variance_cents, res.total_sku_pv_variance_cents);
+  assert.equal(res.total_sku_pv_variance_cents, res.ytd_revenue_variance_cents);
+});
+
+await ok("sidecar roundtrip: analyzeBudgetVariance enforces full-year reforecast conservation (reforecast_conservation_verified) & verbatim [bva:]/[pv:] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBudgetVariancePayload()));
+  const res = await client.analyzeBudgetVariance({ demo: true });
+  assert.equal(res.reforecast_conservation_verified, true);
+
+  // Conservation #3: YTD Actual + Remaining Budget === Full-Year Reforecast (0c drift)
+  assert.equal(res.ytd_budget_revenue_cents + res.remaining_budget_revenue_cents, res.full_year_budget_revenue_cents);
+  assert.equal(res.ytd_actual_revenue_cents + res.remaining_budget_revenue_cents, res.full_year_reforecast_revenue_cents);
+  assert.equal(res.ytd_budget_expense_cents + res.remaining_budget_expense_cents, res.full_year_budget_expense_cents);
+  assert.equal(res.ytd_actual_expense_cents + res.remaining_budget_expense_cents, res.full_year_reforecast_expense_cents);
+  assert.equal(res.ytd_budget_net_income_cents + res.remaining_budget_net_income_cents, res.full_year_budget_net_income_cents);
+  assert.equal(res.ytd_actual_net_income_cents + res.remaining_budget_net_income_cents, res.full_year_reforecast_net_income_cents);
+  assert.equal(res.full_year_reforecast_revenue_cents - res.full_year_reforecast_expense_cents, res.full_year_reforecast_net_income_cents);
+  assert.equal(
+    res.full_year_reforecast_net_income_cents - res.full_year_budget_net_income_cents,
+    res.net_income_variance_cents,
+  );
+
+  for (const line of res.lines) {
+    assert.equal(line.ytd_budget_cents + line.remaining_budget_cents, line.full_year_budget_cents);
+    assert.equal(line.ytd_actual_cents + line.remaining_budget_cents, line.full_year_reforecast_cents);
+    assert.match(line.citation, /^\[bva:\d+\]$/, `verbatim citation broken on ${line.line_id}`);
+  }
+  for (const sku of res.sku_pv) {
+    assert.match(sku.citation, /^\[pv:\d+\]$/, `verbatim citation broken on ${sku.sku}`);
+  }
+});
+
+await ok("sidecar roundtrip: analyzeBudgetVariance retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenBudgetVariancePayload());
+  });
+  const res = await client.analyzeBudgetVariance({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on analyzeBudgetVariance");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/budget-variance");
+  assert.equal(res.variance_conservation_verified, true);
+  assert.equal(res.pv_conservation_verified, true);
+  assert.equal(res.reforecast_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: analyzeBudgetVariance fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide budget plan_data or set demo=true." }),
+  );
+  await assert.rejects(client.analyzeBudgetVariance({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on analyzeBudgetVariance must not retry");
+});
+
+await ok("sidecar roundtrip: auditSuppliers default arg sends { demo: true } to POST /api/v1/seller/suppliers", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenSupplierScorecardPayload()));
+  const res = await client.auditSuppliers();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/suppliers");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "supplier-1.0");
+  assert.equal(res.score_conservation_verified, true);
+  assert.equal(res.creep_conservation_verified, true);
+  assert.equal(res.creep_conservation_residual_cents, 0);
+});
+
+await ok("sidecar roundtrip: auditSuppliers enforces exact 100-pt component score conservation (score_conservation_verified) + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenSupplierScorecardPayload()));
+  const res = await client.auditSuppliers({
+    demo: true,
+    seed: 42,
+    shop: "our shop",
+    creep_alert_bps: 300,
+    otif_floor_pct: 90.0,
+    defect_ceiling_pct: 2.0,
+    timeoutMs: 8500,
+    apiKey: "supplier-audit-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/suppliers");
+  assert.equal(requests[0].headers["X-API-Key"], "supplier-audit-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into suppliers JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into suppliers JSON body");
+  assert.equal(requests[0].body.creep_alert_bps, 300);
+
+  // Exact 100-pt component score conservation (35 + 20 + 25 + 20 === 100)
+  assert.equal(res.score_conservation_verified, true);
+  const w = res.score_weights;
+  assert.equal(w.otif + w.fill_rate + w.quality + w.cost_discipline, 100);
+  assert.equal(res.suppliers.length, res.supplier_count);
+
+  for (const s of res.suppliers) {
+    assert.ok(s.otif_pts >= 0 && s.otif_pts <= w.otif, `otif_pts out of bounds on ${s.supplier_id}`);
+    assert.ok(s.fill_rate_pts >= 0 && s.fill_rate_pts <= w.fill_rate, `fill_rate_pts out of bounds on ${s.supplier_id}`);
+    assert.ok(s.quality_pts >= 0 && s.quality_pts <= w.quality, `quality_pts out of bounds on ${s.supplier_id}`);
+    assert.ok(
+      s.cost_discipline_pts >= 0 && s.cost_discipline_pts <= w.cost_discipline,
+      `cost_discipline_pts out of bounds on ${s.supplier_id}`,
+    );
+    const componentSum = s.otif_pts + s.fill_rate_pts + s.quality_pts + s.cost_discipline_pts;
+    assert.equal(componentSum, s.score, `100-pt score conservation mismatch on ${s.supplier_id}`);
+    assert.equal(
+      s.component_pts.otif + s.component_pts.fill_rate + s.component_pts.quality + s.component_pts.cost_discipline,
+      s.score,
+    );
+    assert.ok(s.score >= 0 && s.score <= 100);
+  }
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditSuppliers enforces exact integer-cent cost-creep & defect-loss conservation (creep_conservation_verified)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenSupplierScorecardPayload()));
+  const res = await client.auditSuppliers({ demo: true });
+  assert.equal(res.creep_conservation_verified, true);
+  assert.equal(res.creep_conservation_residual_cents, 0);
+
+  let sumContract = 0;
+  let sumActual = 0;
+  let sumNetCreep = 0;
+  let sumOvercharge = 0;
+  let sumSavings = 0;
+  let sumDefectLoss = 0;
+  let sumRecoverable = 0;
+  let sumPoCount = 0;
+  let sumOrdered = 0;
+  let sumReceived = 0;
+  let sumShort = 0;
+  let sumDefect = 0;
+
+  for (const s of res.suppliers) {
+    assert.equal(s.total_actual_spend_cents - s.total_contract_spend_cents, s.net_cost_creep_cents);
+    assert.equal(s.total_overcharge_cents - s.total_savings_cents, s.net_cost_creep_cents);
+    assert.equal(s.total_overcharge_cents + s.total_defect_loss_cents, s.recoverable_cents, `recoverable mismatch on ${s.supplier_id}`);
+    assert.equal(s.total_ordered_qty - s.total_received_qty, s.total_short_qty);
+    assert.equal(s.net_cost_creep_usd, s.net_cost_creep_cents / 100);
+    assert.equal(s.total_defect_loss_usd, s.total_defect_loss_cents / 100);
+    assert.equal(s.recoverable_usd, s.recoverable_cents / 100);
+    sumContract += s.total_contract_spend_cents;
+    sumActual += s.total_actual_spend_cents;
+    sumNetCreep += s.net_cost_creep_cents;
+    sumOvercharge += s.total_overcharge_cents;
+    sumSavings += s.total_savings_cents;
+    sumDefectLoss += s.total_defect_loss_cents;
+    sumRecoverable += s.recoverable_cents;
+    sumPoCount += s.po_count;
+    sumOrdered += s.total_ordered_qty;
+    sumReceived += s.total_received_qty;
+    sumShort += s.total_short_qty;
+    sumDefect += s.total_defect_qty;
+  }
+
+  assert.equal(sumPoCount, res.po_count);
+  assert.equal(sumOrdered, res.total_ordered_qty);
+  assert.equal(sumReceived, res.total_received_qty);
+  assert.equal(sumShort, res.total_short_qty);
+  assert.equal(sumDefect, res.total_defect_qty);
+  assert.equal(sumContract, res.total_contract_spend_cents);
+  assert.equal(sumActual, res.total_actual_spend_cents);
+  assert.equal(sumNetCreep, res.total_net_cost_creep_cents);
+  assert.equal(res.total_actual_spend_cents - res.total_contract_spend_cents, res.total_net_cost_creep_cents);
+  assert.equal(sumOvercharge, res.total_overcharge_cents);
+  assert.equal(sumSavings, res.total_savings_cents);
+  assert.equal(sumDefectLoss, res.total_defect_loss_cents);
+  assert.equal(sumRecoverable, res.total_recoverable_cents);
+  assert.equal(res.total_overcharge_cents + res.total_defect_loss_cents, res.total_recoverable_cents);
+});
+
+await ok("sidecar roundtrip: auditSuppliers flags cost-creep / quality / dual-source verdicts & preserves verbatim [po:row] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenSupplierScorecardPayload()));
+  const res = await client.auditSuppliers({ demo: true });
+  const valley = res.suppliers.find((s) => s.supplier_id === "SUP-VALLEY-PACK");
+  const apex = res.suppliers.find((s) => s.supplier_id === "SUP-APEX-CERAMICS");
+  const nova = res.suppliers.find((s) => s.supplier_id === "SUP-NOVA-ROAST");
+  const pacific = res.suppliers.find((s) => s.supplier_id === "SUP-PACIFIC-TEXTILES");
+  assert.ok(valley && apex && nova && pacific, "missing expected seed-42 suppliers");
+  assert.equal(valley.grade, "F");
+  assert.equal(valley.verdict, "DUAL_SOURCE_URGENT");
+  assert.equal(apex.verdict, "NEGOTIATE_REBATE");
+  assert.equal(apex.cost_creep_bps, 856);
+  assert.equal(nova.verdict, "AUDIT_QUALITY");
+  assert.equal(pacific.score, 100);
+  assert.equal(pacific.grade, "A");
+  assert.equal(pacific.verdict, "PREFERRED_PARTNER");
+
+  for (const s of res.suppliers) {
+    assert.match(s.citation, /^\[po:\d+\]$/, `verbatim citation broken on ${s.supplier_id}`);
+    assert.ok(s.citations.length > 0);
+    for (const c of s.citations) {
+      assert.match(c, /^\[po:\d+\]$/, `verbatim citation broken on ${s.supplier_id}: ${c}`);
+    }
+  }
+  assert.equal(res.action_queue[0].priority, 1);
+  assert.equal(res.action_queue[0].action_type, "NEGOTIATE_REBATE");
+  assert.equal(res.action_queue[0].supplier_id, "SUP-APEX-CERAMICS");
+  for (const act of res.action_queue) {
+    assert.match(act.citation, /^\[po:\d+\]$/, `verbatim citation missing on action ${act.priority}`);
+  }
+});
+
+await ok("sidecar roundtrip: auditSuppliers retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenSupplierScorecardPayload());
+  });
+  const res = await client.auditSuppliers({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditSuppliers");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/suppliers");
+  assert.equal(res.score_conservation_verified, true);
+  assert.equal(res.creep_conservation_verified, true);
+});
+
+await ok("sidecar roundtrip: auditSuppliers fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide supplier POs or set demo=true." }),
+  );
+  await assert.rejects(client.auditSuppliers({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditSuppliers must not retry");
 });
 
 // ---------------------------------------------------------------------------

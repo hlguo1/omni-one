@@ -62,6 +62,7 @@ from omni_one.cli_commands.sidecars import (
     ad_roas_command,
     ar_aging_command,
     audit_packet,
+    budget_variance_command,
     cfo_command,
     chargebacks_command,
     cohorts_command,
@@ -85,6 +86,7 @@ from omni_one.cli_commands.sidecars import (
     sentinel_command,
     statements_command,
     subscriptions_command,
+    suppliers_command,
     tax_season_command,
 )
 
@@ -113,6 +115,7 @@ __all__ = [
     "audit_packet",
     "auto",
     "briefing",
+    "budget_variance_command",
     "cashflow_close",
     "cfo_command",
     "chargebacks_command",
@@ -169,6 +172,7 @@ __all__ = [
     "simulate",
     "statements_command",
     "subscriptions_command",
+    "suppliers_command",
     "tax_season_command",
     "verify",
     "version_command",

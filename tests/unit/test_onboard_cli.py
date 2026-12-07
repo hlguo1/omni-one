@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.4.0" in p_insp.stdout
-    assert "48 tools" in p_insp.stdout
-    assert "25 concrete resources" in p_insp.stdout
+    assert "server=3.5.0" in p_insp.stdout
+    assert "50 tools" in p_insp.stdout
+    assert "27 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -604,7 +604,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.4 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.5 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -612,17 +612,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.4.0" in lines[0]
-    assert "48 tools" in lines[0]
+    assert "3.5.0" in lines[0]
+    assert "50 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.4.0"
-    assert v["mcp_version"] == "3.4.0"
-    assert v["mcp_tools"] == 48
-    assert v["mcp_resources"] == 27
+    assert v["edition"] == "3.5.0"
+    assert v["mcp_version"] == "3.5.0"
+    assert v["mcp_tools"] == 50
+    assert v["mcp_resources"] == 29
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -639,7 +639,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.4.0"
+    assert d["edition"] == "3.5.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -1923,4 +1923,233 @@ def test_cli_promo_audit_demo_file_flags_markdown_json_and_errors(tmp_path: Path
     assert _run_cli(["promo-audit", "--demo", "--leak-threshold", "0"], env).returncode == 1
     assert _run_cli(["promo-audit", "--demo", "--period-days", "0"], env).returncode == 1
     assert _run_cli(["promo-audit", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_budget_variance_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one budget-variance supports --demo, --file (JSON & CSV), --threshold, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.budget_variance_command is cli_cmds.budget_variance_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["budget-variance", "--demo", "--shop", "CLI FP&A Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE FP&A BUDGET-VS-ACTUALS & PRICE/VOLUME ENGINE" in p_term.stdout
+    assert "CLI FP&A Co" in p_term.stdout
+    assert "BUDGET_OVERRUN_ALERT" in p_term.stdout
+
+    # 2) Demo --json with custom --threshold
+    p_json = _run_cli(
+        [
+            "budget-variance",
+            "--demo",
+            "--seed",
+            "42",
+            "--threshold",
+            "10.0",
+            "--shop",
+            "JSON FP&A Co",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "budget-1.0"
+    assert obj["shop"] == "JSON FP&A Co"
+    assert obj["material_threshold_pct"] == 10.0
+    assert obj["line_count"] == 8
+    assert obj["sku_count"] == 4
+    assert obj["net_income_variance_usd"] == -15420.4
+    assert obj["full_year_reforecast_net_income_usd"] == 154971.6
+    assert obj["variance_conservation_verified"] is True
+    assert obj["pv_conservation_verified"] is True
+    assert obj["reforecast_conservation_verified"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["budget-variance", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One FP&A Operating Budget-vs-Actuals & Price/Volume Variance" in p_md.stdout
+
+    # 4) Custom --file JSON (structured plan_data) & CSV (P&L lines)
+    bv_json = tmp_path / "budget_plan.json"
+    bv_json.write_text(
+        json.dumps(
+            {
+                "shop": "File FP&A Co",
+                "fiscal_year": 2026,
+                "period_label": "2026-YTD-Q3",
+                "lines": [
+                    {
+                        "line_id": "REV-1",
+                        "name": "Net Revenue",
+                        "kind": "REVENUE",
+                        "category": "REVENUE",
+                        "ytd_budget_usd": 100000.0,
+                        "ytd_actual_usd": 112000.0,
+                        "remaining_budget_usd": 40000.0,
+                    },
+                    {
+                        "line_id": "EXP-1",
+                        "name": "COGS",
+                        "kind": "EXPENSE",
+                        "category": "COGS",
+                        "ytd_budget_usd": 40000.0,
+                        "ytd_actual_usd": 41000.0,
+                        "remaining_budget_usd": 16000.0,
+                    },
+                ],
+                "sku_pv": [
+                    {
+                        "sku": "SKU-1",
+                        "name": "Tote",
+                        "budget_units": 2000,
+                        "actual_units": 2240,
+                        "budget_price_usd": 50.0,
+                        "actual_price_usd": 50.0,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["budget-variance", "--file", str(bv_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File FP&A Co"
+    assert fobj["status"] == "BEATING_PLAN"
+    assert fobj["net_income_variance_usd"] == 11000.0
+    assert fobj["variance_conservation_verified"] is True
+    assert fobj["pv_conservation_verified"] is True
+    assert fobj["reforecast_conservation_verified"] is True
+
+    bv_csv = tmp_path / "budget_lines.csv"
+    bv_csv.write_text(
+        "line_id,name,kind,category,ytd_budget_usd,ytd_actual_usd,remaining_budget_usd\n"
+        "REV-1,Sales,REVENUE,REVENUE,50000.00,55000.00,10000.00\n"
+        "EXP-1,OpEx,EXPENSE,OPEX,20000.00,19000.00,5000.00\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["budget-variance", "--file", str(bv_csv), "--shop", "CSV FP&A Co", "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["shop"] == "CSV FP&A Co"
+    assert cobj["net_income_variance_usd"] == 6000.0
+    assert cobj["variance_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["budget-variance", "--no-demo"], env).returncode == 1
+    assert _run_cli(["budget-variance", "--demo", "--threshold", "-2"], env).returncode == 1
+    assert _run_cli(["budget-variance", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_suppliers_demo_file_flags_markdown_json_and_errors(tmp_path: Path):
+    """omni-one suppliers supports --demo, --file (JSON & CSV), SLA/creep flags, --markdown, --json, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+
+    assert cli_facade.suppliers_command is cli_cmds.suppliers_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["suppliers", "--demo", "--shop", "CLI Procurement Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE SUPPLIER OTIF SCORECARD & UNIT COST-CREEP AUDITOR" in p_term.stdout
+    assert "CLI Procurement Co" in p_term.stdout
+    assert "SUPPLY_RISK_ALERT" in p_term.stdout
+
+    # 2) Demo --json with custom --creep-bps, --otif-floor, --defect-ceiling
+    p_json = _run_cli(
+        [
+            "suppliers",
+            "--demo",
+            "--seed",
+            "42",
+            "--creep-bps",
+            "250",
+            "--otif-floor",
+            "92.0",
+            "--defect-ceiling",
+            "1.5",
+            "--shop",
+            "JSON Procurement Co",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "supplier-1.0"
+    assert obj["shop"] == "JSON Procurement Co"
+    assert obj["creep_alert_bps"] == 250
+    assert obj["otif_floor_pct"] == 92.0
+    assert obj["defect_ceiling_pct"] == 1.5
+    assert obj["po_count"] == 14
+    assert obj["supplier_count"] == 4
+    assert obj["total_recoverable_usd"] == 2145.4
+    assert obj["creep_conservation_verified"] is True
+    assert obj["score_conservation_verified"] is True
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["suppliers", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Supplier OTIF Scorecard & Cost-Creep Auditor" in p_md.stdout
+
+    # 4) Custom --file JSON & CSV
+    sup_json = tmp_path / "supplier_pos.json"
+    sup_json.write_text(
+        json.dumps(
+            {
+                "shop": "File Procurement Co",
+                "pos": [
+                    {
+                        "po_id": "PO-F1",
+                        "supplier_id": "SUP-1",
+                        "supplier_name": "Star Vendor",
+                        "sku": "SKU-1",
+                        "ordered_qty": 200,
+                        "received_qty": 200,
+                        "defect_qty": 0,
+                        "promised_lead_days": 10,
+                        "actual_lead_days": 9,
+                        "contract_unit_cost_usd": 10.0,
+                        "actual_unit_cost_usd": 10.8,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    p_file = _run_cli(["suppliers", "--file", str(sup_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop"] == "File Procurement Co"
+    assert fobj["total_overcharge_usd"] == 160.0
+    assert fobj["creep_conservation_verified"] is True
+    assert fobj["score_conservation_verified"] is True
+    assert fobj["suppliers"][0]["verdict"] == "NEGOTIATE_REBATE"
+
+    sup_csv = tmp_path / "supplier_pos.csv"
+    sup_csv.write_text(
+        "po_id,supplier_id,supplier_name,sku,ordered_qty,received_qty,defect_qty,promised_lead_days,actual_lead_days,contract_unit_cost_usd,actual_unit_cost_usd\n"
+        "PO-C1,SUP-CSV,CSV Mill,SKU-CSV,100,100,,10,10,5.00,5.00\n",
+        encoding="utf-8",
+    )
+    p_csv = _run_cli(["suppliers", "--file", str(sup_csv), "--json"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    cobj = json.loads(p_csv.stdout)
+    assert cobj["po_count"] == 1
+    assert cobj["suppliers"][0]["score"] == 100
+    assert cobj["suppliers"][0]["grade"] == "A"
+    assert cobj["creep_conservation_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["suppliers", "--no-demo"], env).returncode == 1
+    assert _run_cli(["suppliers", "--demo", "--creep-bps", "-10"], env).returncode == 1
+    assert _run_cli(["suppliers", "--demo", "--otif-floor", "120"], env).returncode == 1
+    assert _run_cli(["suppliers", "--demo", "--defect-ceiling", "-1"], env).returncode == 1
+    assert _run_cli(["suppliers", "--file", str(tmp_path / "missing.json")], env).returncode == 1
+
 

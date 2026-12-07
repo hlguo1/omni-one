@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.4.0";
+export const SDK_VERSION = "3.5.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.4 Sidecar Response Interfaces
+// v2.0–v3.5 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -4013,6 +4013,390 @@ export interface PromoAuditReport {
   [extra: string]: unknown;
 }
 
+/**
+ * Single FP&A operating P&L budget-vs-actuals variance row inside
+ * `BudgetVarianceReport.lines` (`budget-1.0`).
+ * Exact integer-cent accounting (`raw_variance_cents === ytd_actual_cents - ytd_budget_cents`;
+ * profit-impact sign via `net_income_impact_cents`, full-year reforecast roll-up,
+ * verbatim `[bva:row]` citation preserved).
+ */
+export interface BudgetLineVariance {
+  line_id: string;
+  name: string;
+  kind: "REVENUE" | "EXPENSE" | string;
+  category: "REVENUE" | "COGS" | "OPEX" | "BELOW_LINE" | string;
+  ytd_budget_cents: number;
+  ytd_budget_usd: number;
+  ytd_actual_cents: number;
+  ytd_actual_usd: number;
+  remaining_budget_cents: number;
+  remaining_budget_usd: number;
+  /** Raw variance (`ytd_actual_cents - ytd_budget_cents`). */
+  raw_variance_cents: number;
+  raw_variance_usd: number;
+  /** Variance percentage (`null` when `ytd_budget_cents === 0`, never `NaN`/`Infinity`). */
+  variance_pct: number | null;
+  /** Signed Net Income impact (`+raw` for REVENUE, `-raw` for EXPENSE). */
+  net_income_impact_cents: number;
+  net_income_impact_usd: number;
+  direction: "FAVORABLE" | "UNFAVORABLE" | "ON_BUDGET" | string;
+  /** Exact full-year budget (`ytd_budget_cents + remaining_budget_cents`). */
+  full_year_budget_cents: number;
+  full_year_budget_usd: number;
+  /** Exact full-year reforecast (`ytd_actual_cents + remaining_budget_cents`). */
+  full_year_reforecast_cents: number;
+  full_year_reforecast_usd: number;
+  is_material: boolean;
+  /** Verbatim [bva:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-SKU exact integer-cent Price / Volume revenue decomposition row
+ * inside `BudgetVarianceReport.sku_pv` (`budget-1.0`).
+ * Satisfies exact algebraic closure with `0c` drift:
+ * `volume_variance_cents + price_variance_cents === total_variance_cents === actual_rev_cents - budget_rev_cents`.
+ */
+export interface SkuPriceVolumeRow {
+  sku: string;
+  name: string;
+  budget_units: number;
+  actual_units: number;
+  unit_variance: number;
+  budget_price_cents: number;
+  budget_price_usd: number;
+  actual_price_cents: number;
+  actual_price_usd: number;
+  price_delta_cents: number;
+  price_delta_usd: number;
+  budget_rev_cents: number;
+  budget_rev_usd: number;
+  actual_rev_cents: number;
+  actual_rev_usd: number;
+  /** `(actual_units - budget_units) * budget_price_cents`. */
+  volume_variance_cents: number;
+  volume_variance_usd: number;
+  volume_direction: "FAVORABLE" | "UNFAVORABLE" | "ON_BUDGET" | string;
+  /** `(actual_price_cents - budget_price_cents) * actual_units`. */
+  price_variance_cents: number;
+  price_variance_usd: number;
+  price_direction: "FAVORABLE" | "UNFAVORABLE" | "ON_BUDGET" | string;
+  /** Exact total SKU revenue variance (`actual_rev_cents - budget_rev_cents`). */
+  total_variance_cents: number;
+  total_variance_usd: number;
+  total_variance_pct: number | null;
+  direction: "FAVORABLE" | "UNFAVORABLE" | "ON_BUDGET" | string;
+  /** Verbatim [pv:row] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * FP&A Operating Budget-vs-Actuals, Price/Volume Decomposition & Rolling
+ * Full-Year Reforecast report (`budget-1.0`, POST /api/v1/seller/budget-variance).
+ * Enforces exact 3-way integer-cent conservation (`0c` drift):
+ * 1. `variance_conservation_verified` — `sum(line.net_income_impact_cents) === net_income_variance_cents`
+ * 2. `pv_conservation_verified` — `total_volume_variance_cents + total_price_variance_cents === total_sku_pv_variance_cents`
+ * 3. `reforecast_conservation_verified` — `ytd_actual_net_income_cents + remaining_budget_net_income_cents === full_year_reforecast_net_income_cents`
+ */
+export interface BudgetVarianceReport {
+  schema_version: string;
+  shop: string;
+  fiscal_year: number;
+  period_label: string;
+  completed_months: number;
+  material_threshold_pct: number;
+  status: "NO_DATA" | "BEATING_PLAN" | "ON_PLAN" | "BUDGET_OVERRUN_ALERT" | string;
+  line_count: number;
+  sku_count: number;
+  material_driver_count: number;
+  favorable_line_count: number;
+  unfavorable_line_count: number;
+  on_budget_line_count: number;
+  ytd_budget_revenue_cents: number;
+  ytd_budget_revenue_usd: number;
+  ytd_actual_revenue_cents: number;
+  ytd_actual_revenue_usd: number;
+  ytd_revenue_variance_cents: number;
+  ytd_revenue_variance_usd: number;
+  ytd_revenue_variance_pct: number | null;
+  ytd_budget_expense_cents: number;
+  ytd_budget_expense_usd: number;
+  ytd_actual_expense_cents: number;
+  ytd_actual_expense_usd: number;
+  ytd_expense_variance_cents: number;
+  ytd_expense_variance_usd: number;
+  ytd_expense_variance_pct: number | null;
+  ytd_budget_net_income_cents: number;
+  ytd_budget_net_income_usd: number;
+  ytd_actual_net_income_cents: number;
+  ytd_actual_net_income_usd: number;
+  net_income_variance_cents: number;
+  net_income_variance_usd: number;
+  net_income_variance_pct: number | null;
+  ytd_budget_net_margin_pct: number | null;
+  ytd_actual_net_margin_pct: number | null;
+  ytd_net_margin_variance_pp: number | null;
+  remaining_budget_revenue_cents: number;
+  remaining_budget_revenue_usd: number;
+  remaining_budget_expense_cents: number;
+  remaining_budget_expense_usd: number;
+  remaining_budget_net_income_cents: number;
+  remaining_budget_net_income_usd: number;
+  full_year_budget_revenue_cents: number;
+  full_year_budget_revenue_usd: number;
+  full_year_reforecast_revenue_cents: number;
+  full_year_reforecast_revenue_usd: number;
+  full_year_budget_expense_cents: number;
+  full_year_budget_expense_usd: number;
+  full_year_reforecast_expense_cents: number;
+  full_year_reforecast_expense_usd: number;
+  full_year_budget_net_income_cents: number;
+  full_year_budget_net_income_usd: number;
+  full_year_reforecast_net_income_cents: number;
+  full_year_reforecast_net_income_usd: number;
+  total_sku_budget_rev_cents: number;
+  total_sku_budget_rev_usd: number;
+  total_sku_actual_rev_cents: number;
+  total_sku_actual_rev_usd: number;
+  total_volume_variance_cents: number;
+  total_volume_variance_usd: number;
+  total_price_variance_cents: number;
+  total_price_variance_usd: number;
+  total_sku_pv_variance_cents: number;
+  total_sku_pv_variance_usd: number;
+  /** True iff `sum(line.net_income_impact_cents) === net_income_variance_cents` (0c drift). */
+  variance_conservation_verified: boolean;
+  /** True iff `total_volume_variance_cents + total_price_variance_cents === total_sku_pv_variance_cents` per SKU & in total (0c drift). */
+  pv_conservation_verified: boolean;
+  /** True iff `ytd_actual + remaining_budget === full_year_reforecast` and `reforecast_ni - full_year_budget_ni === net_income_variance_cents` (0c drift). */
+  reforecast_conservation_verified: boolean;
+  /** Operating P&L budget-vs-actuals variance rows with verbatim `[bva:row]` citations. */
+  lines: BudgetLineVariance[];
+  /** Category rollup summaries (`REVENUE`, `COGS`, `OPEX`, `BELOW_LINE`). */
+  category_summary?: Array<Record<string, unknown>>;
+  /** Structured full-year Net Income reforecast bridge. */
+  reforecast_bridge?: Record<string, unknown>;
+  /** Per-SKU Price / Volume revenue variance decomposition rows with verbatim `[pv:row]` citations. */
+  sku_pv: SkuPriceVolumeRow[];
+  /** Ranked material variance drivers with CFO recommendations & verbatim `[bva:row]` citations. */
+  material_drivers?: Array<Record<string, unknown>>;
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-supplier OTIF, fill-rate, quality defect, unit cost-creep audit, and
+ * 100-point weighted composite score row inside `SupplierScorecardReport.suppliers`
+ * (`supplier-1.0`).
+ * Enforces exact 100-pt component conservation
+ * (`otif_pts + fill_rate_pts + quality_pts + cost_discipline_pts === score`, max `35+20+25+20=100`)
+ * and exact integer-cent spend/creep/recoverable conservation
+ * (`total_actual_spend_cents - total_contract_spend_cents === net_cost_creep_cents`,
+ * `total_overcharge_cents + total_defect_loss_cents === recoverable_cents`).
+ */
+export interface SupplierScoreRow {
+  supplier_id: string;
+  supplier_name: string;
+  po_count: number;
+  skus: string[];
+  on_time_po_count: number;
+  in_full_po_count: number;
+  otif_po_count: number;
+  on_time_pct: number;
+  in_full_pct: number;
+  otif_pct: number;
+  total_ordered_qty: number;
+  total_received_qty: number;
+  total_short_qty: number;
+  total_defect_qty: number;
+  fill_rate_pct: number;
+  defect_rate_pct: number;
+  avg_promised_lead_days: number;
+  avg_actual_lead_days: number;
+  avg_lead_variance_days: number;
+  total_contract_spend_cents: number;
+  total_contract_spend_usd: number;
+  total_actual_spend_cents: number;
+  total_actual_spend_usd: number;
+  /** Exact net unit cost creep (`total_actual_spend_cents - total_contract_spend_cents`). */
+  net_cost_creep_cents: number;
+  net_cost_creep_usd: number;
+  cost_creep_bps: number;
+  cost_creep_pct: number;
+  total_overcharge_cents: number;
+  total_overcharge_usd: number;
+  total_savings_cents: number;
+  total_savings_usd: number;
+  /** Exact dollar loss from defective units (`sum(defect_qty * actual_unit_cost_cents)`). */
+  total_defect_loss_cents: number;
+  total_defect_loss_usd: number;
+  /** Exact recoverable claim (`total_overcharge_cents + total_defect_loss_cents`). */
+  recoverable_cents: number;
+  recoverable_usd: number;
+  /** OTIF sub-score (`0..35` integer pts). */
+  otif_pts: number;
+  /** Fill-rate sub-score (`0..20` integer pts). */
+  fill_rate_pts: number;
+  /** Quality / defect-free sub-score (`0..25` integer pts). */
+  quality_pts: number;
+  /** Cost-discipline / anti-creep sub-score (`0..20` integer pts). */
+  cost_discipline_pts: number;
+  /** Structured component point map (`sum === score`). */
+  component_pts: {
+    otif: number;
+    fill_rate: number;
+    quality: number;
+    cost_discipline: number;
+    [pillar: string]: number;
+  };
+  /** Exact integer composite score (`0..100`). */
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F" | string;
+  verdict:
+    | "DUAL_SOURCE_URGENT"
+    | "NEGOTIATE_REBATE"
+    | "AUDIT_QUALITY"
+    | "MONITOR"
+    | "PREFERRED_PARTNER"
+    | string;
+  flags: string[];
+  po_ids: string[];
+  /** Verbatim [po:row] / [file:line] citations — never stripped. */
+  citations: string[];
+  /** Primary verbatim [po:row] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Prioritized vendor rebate negotiation, quality CAPA audit, or urgent
+ * dual-sourcing action item inside `SupplierScorecardReport.action_queue`
+ * (`supplier-1.0`, verbatim `[po:row]` citations preserved).
+ */
+export interface SupplierActionItem {
+  priority: number;
+  action_type:
+    | "DUAL_SOURCE_URGENT"
+    | "NEGOTIATE_REBATE"
+    | "AUDIT_QUALITY"
+    | "MONITOR"
+    | "PREFERRED_PARTNER"
+    | string;
+  verdict:
+    | "DUAL_SOURCE_URGENT"
+    | "NEGOTIATE_REBATE"
+    | "AUDIT_QUALITY"
+    | "MONITOR"
+    | "PREFERRED_PARTNER"
+    | string;
+  flags: string[];
+  supplier_id: string;
+  supplier_name: string;
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F" | string;
+  overcharge_cents: number;
+  overcharge_usd: number;
+  defect_loss_cents: number;
+  defect_loss_usd: number;
+  recoverable_cents: number;
+  recoverable_usd: number;
+  affected_po_count: number;
+  affected_po_ids: string[];
+  recommended_action: string;
+  /** Verbatim [po:row] citations — never stripped. */
+  citations: string[];
+  /** Primary verbatim [po:row] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Supplier OTIF Performance Scorecard & Unit Cost-Creep Auditor report
+ * (`supplier-1.0`, POST /api/v1/seller/suppliers).
+ * Enforces exact 100-point component score conservation
+ * (`score_conservation_verified === true`: `35 + 20 + 25 + 20 = 100`) and
+ * exact integer-cent unit cost-creep & defect-loss conservation
+ * (`creep_conservation_verified === true`, `creep_conservation_residual_cents === 0`),
+ * preserving verbatim `[po:row]` citations.
+ */
+export interface SupplierScorecardReport {
+  schema_version: string;
+  shop: string;
+  status: "NO_DATA" | "SUPPLY_RISK_ALERT" | "COST_CREEP_ALERT" | "HEALTHY" | string;
+  creep_alert_bps: number;
+  otif_floor_pct: number;
+  defect_ceiling_pct: number;
+  score_weights: {
+    otif: number;
+    fill_rate: number;
+    quality: number;
+    cost_discipline: number;
+    [pillar: string]: number;
+  };
+  parameters?: Record<string, unknown>;
+  po_count: number;
+  supplier_count: number;
+  on_time_po_count: number;
+  in_full_po_count: number;
+  otif_po_count: number;
+  portfolio_on_time_pct: number;
+  portfolio_in_full_pct: number;
+  portfolio_otif_pct: number;
+  total_ordered_qty: number;
+  total_received_qty: number;
+  total_short_qty: number;
+  total_defect_qty: number;
+  portfolio_fill_rate_pct: number;
+  portfolio_defect_rate_pct: number;
+  avg_supplier_score: number;
+  total_contract_spend_cents: number;
+  total_contract_spend_usd: number;
+  total_actual_spend_cents: number;
+  total_actual_spend_usd: number;
+  total_net_cost_creep_cents: number;
+  total_net_cost_creep_usd: number;
+  portfolio_cost_creep_bps: number;
+  portfolio_cost_creep_pct: number;
+  total_overcharge_cents: number;
+  total_overcharge_usd: number;
+  total_savings_cents: number;
+  total_savings_usd: number;
+  total_defect_loss_cents: number;
+  total_defect_loss_usd: number;
+  total_recoverable_cents: number;
+  total_recoverable_usd: number;
+  /** True iff per-supplier contract/actual spend, net cost creep, overcharges, defect losses & recoverable sums conserve with 0c drift. */
+  creep_conservation_verified: boolean;
+  /** Exact integer-cent conservation residual across supplier spend & creep roll-ups (strictly 0). */
+  creep_conservation_residual_cents: number;
+  /** True iff every supplier's `otif_pts + fill_rate_pts + quality_pts + cost_discipline_pts === score` within `[0, 100]` and weights sum to `100`. */
+  score_conservation_verified: boolean;
+  /** Per-supplier OTIF, fill-rate, quality, cost-creep & 100-pt scorecard rows. */
+  suppliers: SupplierScoreRow[];
+  /** Verdict-level supplier spend & recoverable summaries. */
+  by_verdict?: Record<string, Record<string, unknown>>;
+  /** Letter-grade histogram (`A`..`F`). */
+  by_grade?: Record<string, number>;
+  /** Audited purchase-order receipt rows with verbatim `[po:row]` citations. */
+  audited_pos?: Array<Record<string, unknown>>;
+  /** Deterministically prioritized vendor remediation & credit-recovery queue. */
+  action_queue: SupplierActionItem[];
+  summary: string;
+  format?: string;
+  rendered?: string;
+  deterministic: boolean;
+  offline: boolean;
+  free: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -4637,6 +5021,42 @@ export interface PromoAuditRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for analyzeBudgetVariance (POST /api/v1/seller/budget-variance).
+ */
+export interface BudgetVarianceRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  plan_data?: Record<string, unknown>;
+  lines?: Array<Record<string, unknown>>;
+  sku_pv?: Array<Record<string, unknown>>;
+  fiscal_year?: number;
+  period_label?: string;
+  completed_months?: number;
+  material_threshold_pct?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditSuppliers (POST /api/v1/seller/suppliers).
+ */
+export interface SupplierScorecardRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  pos?: Array<Record<string, unknown>> | Record<string, unknown>;
+  purchase_orders?: Array<Record<string, unknown>>;
+  creep_alert_bps?: number;
+  otif_floor_pct?: number;
+  defect_ceiling_pct?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -4939,10 +5359,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.4):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.5):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.4 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.5 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -4953,7 +5373,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        analyzeSubscriptions, auditNexus,
  *        reconcilePayouts, auditChargebacks,
  *        buildFinancialStatements, planWarehouseRebalance,
- *        auditArAging, auditPromoMargins.
+ *        auditArAging, auditPromoMargins,
+ *        analyzeBudgetVariance, auditSuppliers.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -5655,6 +6076,39 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<PromoAuditReport>(ENDPOINTS.sellerPromoAudit, body, transportOpts);
   }
+
+  // -- v3.5 Sidecar Engines (FP&A Budget Variance & Supplier Scorecard) -----
+
+  /**
+   * Analyze FP&A operating budget-vs-actuals variance, exact integer-cent SKU
+   * Price / Volume revenue decomposition, and full-year rolling reforecast
+   * (`budget-1.0`) with exact 3-way integer-cent conservation
+   * (`variance_conservation_verified`, `pv_conservation_verified`,
+   * `reforecast_conservation_verified`) and verbatim `[bva:row]` / `[pv:row]` citations.
+   * POST /api/v1/seller/budget-variance.
+   */
+  async analyzeBudgetVariance(
+    req: BudgetVarianceRequest = { demo: true },
+  ): Promise<BudgetVarianceReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<BudgetVarianceReport>(ENDPOINTS.sellerBudgetVariance, body, transportOpts);
+  }
+
+  /**
+   * Audit supplier OTIF delivery performance, fill rate, defect-rate loss,
+   * silent unit cost-creep above contract PO prices, and transparent 100-point
+   * vendor scorecards (`supplier-1.0`: `35 + 20 + 25 + 20 = 100`) with exact
+   * component score conservation (`score_conservation_verified`) and exact dollar
+   * creep/defect-loss conservation (`creep_conservation_verified`, `0c` drift),
+   * preserving verbatim `[po:row]` citations.
+   * POST /api/v1/seller/suppliers.
+   */
+  async auditSuppliers(
+    req: SupplierScorecardRequest = { demo: true },
+  ): Promise<SupplierScorecardReport> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<SupplierScorecardReport>(ENDPOINTS.sellerSuppliers, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -5675,42 +6129,44 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.4 parity — 35 endpoints)
- *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
- *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
- *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
- *  POST /api/v1/seller/close          { demo, folder?, seed, shop } -> CloseBundle
- *  POST /api/v1/analyze               { records }                   -> AnalyzeResult
- *  GET  /health                                                     -> HealthResult
- *  POST /api/v1/seller/verify         { close, proof | close_dir }  -> VerifyCloseResult
- *  POST /api/v1/seller/simulate       { demo, price_change_pct... } -> SimulateProfitResult
- *  GET  /api/v1/seller/history        ?shop=...&limit=...           -> CloseHistoryResult
- *  POST /api/v1/seller/tax-reserve    { demo, income_tax_rate_pct } -> TaxCashReserveResult
- *  POST /api/v1/seller/prove          { claim_id, proof | demo }    -> SelectiveDisclosureResult
- *  POST /api/v1/seller/ledger         { demo, currency, format }    -> AccountingLedgerResult
- *  POST /api/v1/seller/diff           { demo | close_a, close_b }   -> CloseDiffResult
- *  POST /api/v1/seller/audit-packet   { demo, format: json | zip }  -> AuditPacketResult | zip
- *  POST /api/v1/seller/fx             { demo, base_currency }       -> FxNormalizeResult
- *  POST /api/v1/seller/sentinel       { demo | close, thresholds }  -> MarginSentinelResult
- *  POST /api/v1/seller/notify         { demo | close, channel }     -> NotifyPayloadResult
- *  POST /api/v1/seller/fee-audit      { demo | folder | close }     -> FeeAuditResult
- *  POST /api/v1/seller/portfolio      { demo | shops | closes }     -> PortfolioConsolidationResult
- *  POST /api/v1/seller/runway         { demo | close, horizon_days } -> CashRunwayResult
- *  POST /api/v1/seller/cohorts        { demo | events | folder }    -> CohortLtvResult
- *  POST /api/v1/seller/tax-season     { demo | closes | close }     -> TaxSeasonResult
- *  POST /api/v1/seller/pricing        { demo | close | folder }     -> PricingOptimizerResult
- *  POST /api/v1/seller/landed-cost    { demo | items | shipment }   -> LandedCostResult
- *  POST /api/v1/seller/dead-stock     { demo | close | folder }     -> DeadStockResult
- *  POST /api/v1/seller/ad-roas        { demo | campaigns | close }  -> AdRoasResult
- *  POST /api/v1/seller/cfo            { demo | close | folder }     -> CfoBriefResult
- *  POST /api/v1/seller/subscriptions  { demo | events | folder }    -> SubscriptionMetricsReport
- *  POST /api/v1/seller/nexus          { demo | orders | folder }    -> NexusAuditReport
- *  POST /api/v1/seller/payouts        { demo | payouts | deposits } -> PayoutReconcileReport
- *  POST /api/v1/seller/chargebacks    { demo | orders | disputes }  -> ChargebackShieldReport
- *  POST /api/v1/seller/statements     { demo | close | balances }   -> FinancialStatementsReport
- *  POST /api/v1/seller/rebalance      { demo | warehouses | lanes } -> WarehouseRebalanceReport
- *  POST /api/v1/seller/ar-aging       { demo | invoices | accounts } -> ArAgingReport
- *  POST /api/v1/seller/promo-audit    { demo | orders | promo_rules } -> PromoAuditReport
+ * ENDPOINT MAP (v3.5 parity — 37 endpoints)
+ *  POST /api/v1/seller/briefing         { demo, folder?, seed }       -> BriefingBundle
+ *  POST /api/v1/seller/scenarios/run    { demo, folder?, seed }       -> ScenariosResult
+ *  POST /api/v1/seller/operations       { demo, seed }                -> OperationsResult
+ *  POST /api/v1/seller/close            { demo, folder?, seed, shop } -> CloseBundle
+ *  POST /api/v1/analyze                 { records }                   -> AnalyzeResult
+ *  GET  /health                                                       -> HealthResult
+ *  POST /api/v1/seller/verify           { close, proof | close_dir }  -> VerifyCloseResult
+ *  POST /api/v1/seller/simulate         { demo, price_change_pct... } -> SimulateProfitResult
+ *  GET  /api/v1/seller/history          ?shop=...&limit=...           -> CloseHistoryResult
+ *  POST /api/v1/seller/tax-reserve      { demo, income_tax_rate_pct } -> TaxCashReserveResult
+ *  POST /api/v1/seller/prove            { claim_id, proof | demo }    -> SelectiveDisclosureResult
+ *  POST /api/v1/seller/ledger           { demo, currency, format }    -> AccountingLedgerResult
+ *  POST /api/v1/seller/diff             { demo | close_a, close_b }   -> CloseDiffResult
+ *  POST /api/v1/seller/audit-packet     { demo, format: json | zip }  -> AuditPacketResult | zip
+ *  POST /api/v1/seller/fx               { demo, base_currency }       -> FxNormalizeResult
+ *  POST /api/v1/seller/sentinel         { demo | close, thresholds }  -> MarginSentinelResult
+ *  POST /api/v1/seller/notify           { demo | close, channel }     -> NotifyPayloadResult
+ *  POST /api/v1/seller/fee-audit        { demo | folder | close }     -> FeeAuditResult
+ *  POST /api/v1/seller/portfolio        { demo | shops | closes }     -> PortfolioConsolidationResult
+ *  POST /api/v1/seller/runway           { demo | close, horizon_days } -> CashRunwayResult
+ *  POST /api/v1/seller/cohorts          { demo | events | folder }    -> CohortLtvResult
+ *  POST /api/v1/seller/tax-season       { demo | closes | close }     -> TaxSeasonResult
+ *  POST /api/v1/seller/pricing          { demo | close | folder }     -> PricingOptimizerResult
+ *  POST /api/v1/seller/landed-cost      { demo | items | shipment }   -> LandedCostResult
+ *  POST /api/v1/seller/dead-stock       { demo | close | folder }     -> DeadStockResult
+ *  POST /api/v1/seller/ad-roas          { demo | campaigns | close }  -> AdRoasResult
+ *  POST /api/v1/seller/cfo              { demo | close | folder }     -> CfoBriefResult
+ *  POST /api/v1/seller/subscriptions    { demo | events | folder }    -> SubscriptionMetricsReport
+ *  POST /api/v1/seller/nexus            { demo | orders | folder }    -> NexusAuditReport
+ *  POST /api/v1/seller/payouts          { demo | payouts | deposits } -> PayoutReconcileReport
+ *  POST /api/v1/seller/chargebacks      { demo | orders | disputes }  -> ChargebackShieldReport
+ *  POST /api/v1/seller/statements       { demo | close | balances }   -> FinancialStatementsReport
+ *  POST /api/v1/seller/rebalance        { demo | warehouses | lanes } -> WarehouseRebalanceReport
+ *  POST /api/v1/seller/ar-aging         { demo | invoices | accounts } -> ArAgingReport
+ *  POST /api/v1/seller/promo-audit      { demo | orders | promo_rules } -> PromoAuditReport
+ *  POST /api/v1/seller/budget-variance  { demo | plan_data | lines }  -> BudgetVarianceReport
+ *  POST /api/v1/seller/suppliers        { demo | pos | folder }       -> SupplierScorecardReport
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -5755,6 +6211,8 @@ export const ENDPOINTS = {
   sellerRebalance: "/api/v1/seller/rebalance",
   sellerArAging: "/api/v1/seller/ar-aging",
   sellerPromoAudit: "/api/v1/seller/promo-audit",
+  sellerBudgetVariance: "/api/v1/seller/budget-variance",
+  sellerSuppliers: "/api/v1/seller/suppliers",
 } as const;
 
 /** Endpoint path union type. */

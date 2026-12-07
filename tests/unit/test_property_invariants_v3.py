@@ -1,11 +1,12 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.4).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.5).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-1,424 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+1,704 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
-and promo/discount-stacking margin-erosion invariants across ALL 12 Omni-One v2.8–v3.4 engines
-in < 10s (pushing Omni-One's combined platform mathematical proof suite past 3,004+ trials):
+promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
+and supplier OTIF scorecard & unit cost-creep invariants across ALL 14 Omni-One v2.8–v3.5
+engines in < 10s (pushing Omni-One's combined platform mathematical proof suite past 3,284+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -153,6 +154,33 @@ in < 10s (pushing Omni-One's combined platform mathematical proof suite past 3,0
         by `-10` percentage points (floored at `0%`) monotonically increases or preserves
         `excess_discount_above_cap_cents`.
       - Strict `copy.deepcopy` non-mutation of inputs.
+13. **FP&A Operating Budget-vs-Actuals, Price/Volume & Full-Year Reforecast** (140 trials):
+    - Across 140 randomized operating P&L plans (1–12 lines mixing `REVENUE` & `EXPENSE` across
+      all 4 categories `REVENUE`, `COGS`, `OPEX`, `BELOW_LINE`, plus 0–8 SKU price/volume lines
+      covering zero-budget, zero-actual, favorable volume + unfavorable price, and favorable
+      price + unfavorable volume):
+      - Exact 3-way FP&A `0c` conservation (`variance_conservation_verified is True`,
+        `pv_conservation_verified is True`, `reforecast_conservation_verified is True`).
+      - Exact sign-flip symmetry (sampled every 5th trial, 28/28 samples): raising an `EXPENSE`
+        line's `ytd_actual` by `+delta_c` strictly decreases `net_income_impact_cents` and
+        `full_year_reforecast_net_income_cents` by the exact same `-delta_c` cent delta (and
+        raising a `REVENUE` line increases both by `+delta_c`).
+      - Strict `copy.deepcopy` non-mutation of inputs.
+14. **Supplier OTIF Scorecard (100-Pt) & Unit Cost-Creep Auditor** (140 trials):
+    - Across 140 randomized procurement ledgers (1–20 POs across 1–6 suppliers with randomized
+      ordered/received/defect quantities `0 <= defect <= received`, promised & actual lead times,
+      contract & actual unit costs including negative cost creep = supplier savings, zero-defect
+      lots, late shipments, short fills, and both list and wrapper-dict inputs):
+      - Exact `0c` cost-creep & defect-loss conservation (`creep_conservation_verified is True`,
+        `total_net_cost_creep_cents == total_actual_spend_cents - total_contract_spend_cents`,
+        `total_recoverable_cents == total_overcharge_cents + total_defect_loss_cents`).
+      - Exact 100-pt scorecard component conservation (`score_conservation_verified is True`,
+        `sum(component_pts.values()) == score` in `0..100` for EVERY supplier).
+      - Cost-Creep Monotonicity (sampled every 5th trial, 28/28 samples): raising one PO's
+        `actual_unit_cost` by `+$1.00` increases `total_actual_spend_cents` and
+        `total_net_cost_creep_cents` by exactly `+received_qty * 100c`, and monotonically lowers
+        or preserves that supplier's `cost_discipline_pts` & overall `score`.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -183,6 +211,14 @@ from omni_one.packs.ar_aging import (
     COLLECTION_STAGES,
     REPORT_STATUSES,
     audit_ar_aging,
+)
+from omni_one.packs.budget_variance import (
+    BUDGET_SCHEMA_VERSION,
+    BUDGET_STATUSES,
+    LINE_CATEGORIES,
+    LINE_KINDS,
+    VARIANCE_DIRECTIONS,
+    analyze_budget_variance,
 )
 from omni_one.packs.cfo_orchestrator import (
     build_cfo_brief,
@@ -233,6 +269,14 @@ from omni_one.packs.subscription_metrics import (
     HEALTH_STATUSES,
     SUBSCRIPTION_STATUSES,
     analyze_subscriptions,
+)
+from omni_one.packs.supplier_scorecard import (
+    SCORE_WEIGHTS,
+    SUPPLIER_AUDIT_STATUSES,
+    SUPPLIER_GRADES,
+    SUPPLIER_SCHEMA_VERSION,
+    SUPPLIER_VERDICTS,
+    audit_supplier_scorecards,
 )
 from omni_one.packs.warehouse_rebalancer import (
     CELL_STATUSES,
@@ -346,6 +390,36 @@ _PROMO_RESTRICTED_CODES: tuple[str, ...] = (
     "VIP45",
     "FOUNDER60",
     "STAFF40",
+)
+_BUDGET_EXPENSE_CATEGORIES: tuple[str, ...] = ("COGS", "OPEX", "BELOW_LINE")
+_BUDGET_LINE_NAMES: dict[str, tuple[str, ...]] = {
+    "REVENUE": ("DTC Net Revenue", "Wholesale Revenue", "Subscription Revenue"),
+    "COGS": ("Product COGS", "Inbound Freight & Duty", "Packaging COGS"),
+    "OPEX": (
+        "Paid Marketing",
+        "Fulfillment & Shipping",
+        "Payroll & Ops",
+        "Software & Rent",
+    ),
+    "BELOW_LINE": ("Depreciation & Interest", "Income Tax Provision", "Non-Op Expense"),
+}
+_BUDGET_SKUS: tuple[tuple[str, str], ...] = (
+    ("SKU-TOTE-BLK", "Canvas Everyday Tote"),
+    ("SKU-MUG-CER", "Stoneware Ceramic Mug"),
+    ("SKU-COFFEE-12OZ", "Single-Origin Coffee"),
+    ("SKU-HOODIE-M", "Heavyweight Fleece Hoodie"),
+    ("SKU-CANDLE-FIG", "Cedar & Fig Candle"),
+    ("SKU-FLASK-24OZ", "Insulated Steel Flask"),
+    ("SKU-THROW-LIN", "Belgian Linen Throw"),
+    ("SKU-CARAFE-GLS", "Borosilicate Glass Carafe"),
+)
+_SUPPLIER_CATALOG: tuple[tuple[str, str], ...] = (
+    ("SUP-PACIFIC-TEX", "Pacific Textiles Co."),
+    ("SUP-APEX-CER", "Apex Ceramics Ltd."),
+    ("SUP-VALLEY-PACK", "Valley Packaging Inc."),
+    ("SUP-NOVA-ROAST", "Nova Specialty Roasters"),
+    ("SUP-CASCADE-MTL", "Cascade Metalworks LLC"),
+    ("SUP-HARBOR-WOOD", "Harbor Timber Goods"),
 )
 
 
@@ -4570,3 +4644,1603 @@ def test_promo_auditor_hamilton_stacking_conservation_and_bleed_140_trials() -> 
     assert odd_cent_stacked_orders_verified >= 300
     assert monotonicity_samples == 28
     assert strict_excess_increases == 28
+
+
+# ---------------------------------------------------------------------------
+# 13. FP&A Budget-vs-Actuals, Price/Volume & Full-Year Reforecast (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_budget_variance_three_way_fpa_conservation_and_pv_140_trials() -> None:
+    rng = random.Random(20260914)
+
+    seen_kinds: set[str] = set()
+    seen_categories: set[str] = set()
+    seen_directions: set[str] = set()
+    seen_statuses: set[str] = set()
+    zero_budget_lines_seen = 0
+    zero_actual_lines_seen = 0
+    zero_sku_trials_seen = 0
+    zero_budget_skus_seen = 0
+    zero_actual_skus_seen = 0
+    fav_vol_unfav_price_skus_seen = 0
+    fav_price_unfav_vol_skus_seen = 0
+    cents_input_trials = 0
+    sign_flip_samples = 0
+    strict_expense_ni_decreases = 0
+    strict_revenue_ni_increases = 0
+
+    for trial in range(140):
+        lines: list[dict[str, Any]] = []
+        sku_pv: list[dict[str, Any]] = []
+        completed_months: int | None = rng.randint(1, 12)
+
+        if trial == 0:
+            # Edge: full 12-line + 8-SKU showcase spanning all 4 categories, zero-budget/zero-actual,
+            # and every SKU PV quadrant (also sign-flip sample #1).
+            material_threshold = 5.0
+            completed_months = 9
+            lines = [
+                {
+                    "line_id": "REV-DTC",
+                    "name": "DTC Net Revenue",
+                    "kind": "REVENUE",
+                    "category": "REVENUE",
+                    "ytd_budget_usd": 400_000.00,
+                    "ytd_actual_usd": 445_000.03,
+                    "remaining_budget_usd": 160_000.00,
+                    "citation": "[bva_0:2]",
+                },
+                {
+                    "line_id": "REV-UNBUD",
+                    "name": "Wholesale Revenue",
+                    "kind": "REVENUE",
+                    "category": "REVENUE",
+                    "ytd_budget_usd": 0.0,
+                    "ytd_actual_usd": 12_345.67,
+                    "remaining_budget_usd": 5_000.00,
+                    "citation": "[bva_0:3]",
+                },
+                {
+                    "line_id": "EXP-COGS-1",
+                    "name": "Product COGS",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_usd": 145_000.00,
+                    "ytd_actual_usd": 162_500.11,
+                    "remaining_budget_usd": 58_000.00,
+                    "citation": "[bva_0:4]",
+                },
+                {
+                    "line_id": "EXP-COGS-2",
+                    "name": "Inbound Freight & Duty",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_usd": 22_000.00,
+                    "ytd_actual_usd": 19_450.00,
+                    "remaining_budget_usd": 8_000.00,
+                    "citation": "[bva_0:5]",
+                },
+                {
+                    "line_id": "EXP-COGS-3",
+                    "name": "Packaging COGS",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_usd": 25_000.00,
+                    "ytd_actual_usd": 0.0,
+                    "remaining_budget_usd": 9_000.00,
+                    "citation": "[bva_0:6]",
+                },
+                {
+                    "line_id": "EXP-OPEX-1",
+                    "name": "Paid Marketing",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 75_000.00,
+                    "ytd_actual_usd": 91_200.50,
+                    "remaining_budget_usd": 30_000.00,
+                    "citation": "[bva_0:7]",
+                },
+                {
+                    "line_id": "EXP-OPEX-2",
+                    "name": "Fulfillment & Shipping",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 36_000.00,
+                    "ytd_actual_usd": 31_500.25,
+                    "remaining_budget_usd": 14_000.00,
+                    "citation": "[bva_0:8]",
+                },
+                {
+                    "line_id": "EXP-OPEX-3",
+                    "name": "Payroll & Ops",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 50_000.00,
+                    "ytd_actual_usd": 50_000.00,
+                    "remaining_budget_usd": 18_000.00,
+                    "citation": "[bva_0:9]",
+                },
+                {
+                    "line_id": "EXP-OPEX-4",
+                    "name": "Software & Rent",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 0.0,
+                    "ytd_actual_usd": 4_321.09,
+                    "remaining_budget_usd": 1_500.00,
+                    "citation": "[bva_0:10]",
+                },
+                {
+                    "line_id": "EXP-BL-1",
+                    "name": "Depreciation & Interest",
+                    "kind": "EXPENSE",
+                    "category": "BELOW_LINE",
+                    "ytd_budget_usd": 9_000.00,
+                    "ytd_actual_usd": 9_000.00,
+                    "remaining_budget_usd": 3_000.00,
+                    "citation": "[bva_0:11]",
+                },
+                {
+                    "line_id": "EXP-BL-2",
+                    "name": "Income Tax Provision",
+                    "kind": "EXPENSE",
+                    "category": "BELOW_LINE",
+                    "ytd_budget_usd": 12_000.00,
+                    "ytd_actual_usd": 15_250.75,
+                    "remaining_budget_usd": 4_500.00,
+                    "citation": "[bva_0:12]",
+                },
+                {
+                    "line_id": "EXP-BL-3",
+                    "name": "Non-Op Expense",
+                    "kind": "EXPENSE",
+                    "category": "BELOW_LINE",
+                    "ytd_budget_usd": 3_500.00,
+                    "ytd_actual_usd": 2_100.00,
+                    "remaining_budget_usd": 1_000.00,
+                    "citation": "[bva_0:13]",
+                },
+            ]
+            sku_pv = [
+                {
+                    "sku": "SKU-TOTE-BLK",
+                    "name": "Canvas Everyday Tote",
+                    "budget_units": 1_000,
+                    "actual_units": 1_300,
+                    "budget_price_usd": 50.00,
+                    "actual_price_usd": 46.50,
+                    "citation": "[pv_0:2]",
+                },
+                {
+                    "sku": "SKU-MUG-CER",
+                    "name": "Stoneware Ceramic Mug",
+                    "budget_units": 1_200,
+                    "actual_units": 900,
+                    "budget_price_usd": 24.00,
+                    "actual_price_usd": 29.75,
+                    "citation": "[pv_0:3]",
+                },
+                {
+                    "sku": "SKU-COFFEE-12OZ",
+                    "name": "Single-Origin Coffee",
+                    "budget_units": 0,
+                    "actual_units": 350,
+                    "budget_price_usd": 0.0,
+                    "actual_price_usd": 19.99,
+                    "citation": "[pv_0:4]",
+                },
+                {
+                    "sku": "SKU-HOODIE-M",
+                    "name": "Heavyweight Fleece Hoodie",
+                    "budget_units": 450,
+                    "actual_units": 0,
+                    "budget_price_usd": 35.50,
+                    "actual_price_usd": 0.0,
+                    "citation": "[pv_0:5]",
+                },
+                {
+                    "sku": "SKU-CANDLE-FIG",
+                    "name": "Cedar & Fig Candle",
+                    "budget_units": 500,
+                    "actual_units": 500,
+                    "budget_price_usd": 22.00,
+                    "actual_price_usd": 22.00,
+                    "citation": "[pv_0:6]",
+                },
+                {
+                    "sku": "SKU-FLASK-24OZ",
+                    "name": "Insulated Steel Flask",
+                    "budget_units": 600,
+                    "actual_units": 750,
+                    "budget_price_usd": 30.00,
+                    "actual_price_usd": 34.25,
+                    "citation": "[pv_0:7]",
+                },
+                {
+                    "sku": "SKU-THROW-LIN",
+                    "name": "Belgian Linen Throw",
+                    "budget_units": 800,
+                    "actual_units": 620,
+                    "budget_price_usd": 40.00,
+                    "actual_price_usd": 36.15,
+                    "citation": "[pv_0:8]",
+                },
+                {
+                    "sku": "SKU-CARAFE-GLS",
+                    "name": "Borosilicate Glass Carafe",
+                    "budget_units": 200,
+                    "actual_units": 250,
+                    "budget_price_usd": 0.0,
+                    "actual_price_usd": 15.01,
+                    "citation": "[pv_0:9]",
+                },
+            ]
+        elif trial == 1:
+            # Edge: cleanly BEATING_PLAN across all 4 categories, 0 SKU PV lines.
+            material_threshold = 5.0
+            lines = [
+                {
+                    "line_id": "REV-1",
+                    "name": "DTC Net Revenue",
+                    "kind": "REVENUE",
+                    "category": "REVENUE",
+                    "ytd_budget_usd": 500_000.00,
+                    "ytd_actual_usd": 580_000.00,
+                    "remaining_budget_usd": 200_000.00,
+                },
+                {
+                    "line_id": "EXP-COGS",
+                    "name": "Product COGS",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_usd": 180_000.00,
+                    "ytd_actual_usd": 170_000.00,
+                    "remaining_budget_usd": 72_000.00,
+                },
+                {
+                    "line_id": "EXP-OPEX",
+                    "name": "Payroll & Ops",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 140_000.00,
+                    "ytd_actual_usd": 135_000.00,
+                    "remaining_budget_usd": 50_000.00,
+                },
+                {
+                    "line_id": "EXP-BL",
+                    "name": "Income Tax Provision",
+                    "kind": "EXPENSE",
+                    "category": "BELOW_LINE",
+                    "ytd_budget_usd": 36_000.00,
+                    "ytd_actual_usd": 36_000.00,
+                    "remaining_budget_usd": 15_000.00,
+                },
+            ]
+        elif trial == 2:
+            # Edge: cleanly ON_PLAN (tiny variances strictly below material threshold).
+            material_threshold = 5.0
+            lines = [
+                {
+                    "line_id": "REV-1",
+                    "name": "DTC Net Revenue",
+                    "kind": "REVENUE",
+                    "category": "REVENUE",
+                    "ytd_budget_usd": 200_000.00,
+                    "ytd_actual_usd": 201_500.00,
+                    "remaining_budget_usd": 75_000.00,
+                },
+                {
+                    "line_id": "EXP-COGS",
+                    "name": "Product COGS",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_usd": 80_000.00,
+                    "ytd_actual_usd": 80_400.00,
+                    "remaining_budget_usd": 30_000.00,
+                },
+                {
+                    "line_id": "EXP-OPEX",
+                    "name": "Software & Rent",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 60_000.00,
+                    "ytd_actual_usd": 60_300.00,
+                    "remaining_budget_usd": 20_000.00,
+                },
+                {
+                    "line_id": "EXP-BL",
+                    "name": "Depreciation & Interest",
+                    "kind": "EXPENSE",
+                    "category": "BELOW_LINE",
+                    "ytd_budget_usd": 10_000.00,
+                    "ytd_actual_usd": 10_000.00,
+                    "remaining_budget_usd": 3_500.00,
+                },
+            ]
+            sku_pv = [
+                {
+                    "sku": "SKU-TOTE-BLK",
+                    "name": "Canvas Everyday Tote",
+                    "budget_units": 2_000,
+                    "actual_units": 2_050,
+                    "budget_price_usd": 50.00,
+                    "actual_price_usd": 49.50,
+                },
+                {
+                    "sku": "SKU-MUG-CER",
+                    "name": "Stoneware Ceramic Mug",
+                    "budget_units": 4_000,
+                    "actual_units": 3_950,
+                    "budget_price_usd": 25.00,
+                    "actual_price_usd": 25.32,
+                },
+            ]
+        elif trial == 3:
+            # Edge: BUDGET_OVERRUN_ALERT with negative budget/actual net income & cent-key inputs.
+            material_threshold = 5.0
+            completed_months = None
+            cents_input_trials += 1
+            lines = [
+                {
+                    "line_id": "REV-1",
+                    "name": "Subscription Revenue",
+                    "kind": "REVENUE",
+                    "category": "REVENUE",
+                    "ytd_budget_cents": 10_000_000,
+                    "ytd_actual_cents": 8_500_001,
+                    "remaining_budget_cents": 3_500_000,
+                },
+                {
+                    "line_id": "EXP-COGS",
+                    "name": "Product COGS",
+                    "kind": "EXPENSE",
+                    "category": "COGS",
+                    "ytd_budget_cents": 6_000_000,
+                    "ytd_actual_cents": 7_250_003,
+                    "remaining_budget_cents": 2_000_000,
+                },
+                {
+                    "line_id": "EXP-OPEX",
+                    "name": "Paid Marketing",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_cents": 5_500_000,
+                    "ytd_actual_cents": 6_400_007,
+                    "remaining_budget_cents": 1_800_000,
+                },
+                {
+                    "line_id": "EXP-BL",
+                    "name": "Depreciation & Interest",
+                    "kind": "EXPENSE",
+                    "category": "BELOW_LINE",
+                    "ytd_budget_cents": 500_000,
+                    "ytd_actual_cents": 550_000,
+                    "remaining_budget_cents": 150_000,
+                },
+            ]
+            sku_pv = [
+                {
+                    "sku": "SKU-COFFEE-12OZ",
+                    "name": "Single-Origin Coffee",
+                    "budget_units": 3_000,
+                    "actual_units": 3_400,
+                    "budget_price_cents": 2_199,
+                    "actual_price_cents": 1_849,
+                },
+                {
+                    "sku": "SKU-HOODIE-M",
+                    "name": "Heavyweight Fleece Hoodie",
+                    "budget_units": 500,
+                    "actual_units": 325,
+                    "budget_price_cents": 6_807,
+                    "actual_price_cents": 7_111,
+                },
+            ]
+        elif trial == 4:
+            # Edge: minimal 1-line zero-budget/zero-actual expense line, 0 SKU PV lines.
+            material_threshold = 5.0
+            lines = [
+                {
+                    "line_id": "EXP-ZERO",
+                    "name": "Software & Rent",
+                    "kind": "EXPENSE",
+                    "category": "OPEX",
+                    "ytd_budget_usd": 0.0,
+                    "ytd_actual_usd": 0.0,
+                    "remaining_budget_usd": 1_500.00,
+                }
+            ]
+        else:
+            n_lines = rng.randint(1, 12)
+            n_skus = rng.randint(0, 8)
+            use_cents_keys = trial % 7 == 0
+            if use_cents_keys:
+                cents_input_trials += 1
+            material_threshold = 0.0 if trial == 6 else round(rng.uniform(1.0, 25.0), 2)
+            if trial % 13 == 0:
+                completed_months = None
+
+            for l_idx in range(n_lines):
+                # Guarantee at least one EXPENSE line on every 5th trial (and a REVENUE line
+                # whenever n_lines >= 2) so 28/28 sign-flip symmetry samples run cleanly.
+                if trial % 5 == 0 and l_idx == 0 and n_lines == 1:
+                    kind = "EXPENSE"
+                    cat = rng.choice(_BUDGET_EXPENSE_CATEGORIES)
+                elif trial % 5 == 0 and l_idx == 0:
+                    kind = "REVENUE"
+                    cat = "REVENUE"
+                elif trial % 5 == 0 and l_idx == 1:
+                    kind = "EXPENSE"
+                    cat = rng.choice(_BUDGET_EXPENSE_CATEGORIES)
+                else:
+                    cat = LINE_CATEGORIES[(trial + l_idx) % len(LINE_CATEGORIES)]
+                    kind = "REVENUE" if cat == "REVENUE" else "EXPENSE"
+
+                regime = rng.random()
+                if regime < 0.12:
+                    ytd_b_c = 0
+                    ytd_a_c = rng.randint(0, 1_500_000)
+                elif regime < 0.24:
+                    ytd_b_c = rng.randint(1, 1_500_000)
+                    ytd_a_c = 0
+                elif regime < 0.36:
+                    ytd_b_c = rng.randint(100, 8_000_000)
+                    ytd_a_c = ytd_b_c
+                else:
+                    ytd_b_c = rng.randint(100, 40_000_000)
+                    ytd_a_c = rng.randint(100, 40_000_000)
+                rem_b_c = 0 if rng.random() < 0.15 else rng.randint(100, 20_000_000)
+
+                name_pool = _BUDGET_LINE_NAMES[cat]
+                line_row: dict[str, Any] = {
+                    "line_id": f"{'REV' if kind == 'REVENUE' else 'EXP'}-{trial:03d}-{l_idx + 1:02d}",
+                    "name": f"{name_pool[l_idx % len(name_pool)]} #{l_idx + 1}",
+                    "kind": kind,
+                    "category": cat,
+                    "citation": f"[bva_{trial}:{l_idx + 2}]",
+                }
+                if use_cents_keys:
+                    line_row["ytd_budget_cents"] = ytd_b_c
+                    line_row["ytd_actual_cents"] = ytd_a_c
+                    line_row["remaining_budget_cents"] = rem_b_c
+                else:
+                    line_row["ytd_budget_usd"] = _cents_to_usd(ytd_b_c)
+                    line_row["ytd_actual_usd"] = _cents_to_usd(ytd_a_c)
+                    line_row["remaining_budget_usd"] = _cents_to_usd(rem_b_c)
+                lines.append(line_row)
+
+            for s_idx in range(n_skus):
+                sku_code, sku_name = _BUDGET_SKUS[s_idx % len(_BUDGET_SKUS)]
+                pv_mode = (trial + s_idx) % 8
+                if pv_mode == 0:
+                    # Favorable volume + unfavorable price
+                    b_units = rng.randint(50, 5_000)
+                    a_units = b_units + rng.randint(1, 2_500)
+                    b_price_c = rng.randint(500, 20_000)
+                    a_price_c = rng.randint(100, b_price_c - 1)
+                elif pv_mode == 1:
+                    # Favorable price + unfavorable volume
+                    b_units = rng.randint(50, 5_000)
+                    a_units = rng.randint(1, b_units - 1)
+                    b_price_c = rng.randint(500, 15_000)
+                    a_price_c = b_price_c + rng.randint(1, 5_000)
+                elif pv_mode == 2:
+                    # Zero-budget SKU
+                    b_units = 0
+                    a_units = rng.randint(1, 3_000)
+                    b_price_c = rng.choice([0, rng.randint(500, 10_000)])
+                    a_price_c = rng.randint(100, 15_000)
+                elif pv_mode == 3:
+                    # Zero-actual SKU
+                    b_units = rng.randint(1, 3_000)
+                    a_units = 0
+                    b_price_c = rng.randint(100, 15_000)
+                    a_price_c = rng.choice([0, rng.randint(500, 10_000)])
+                elif pv_mode == 4:
+                    # Both favorable
+                    b_units = rng.randint(10, 4_000)
+                    a_units = b_units + rng.randint(1, 1_500)
+                    b_price_c = rng.randint(200, 12_000)
+                    a_price_c = b_price_c + rng.randint(1, 3_000)
+                elif pv_mode == 5:
+                    # Both unfavorable
+                    b_units = rng.randint(20, 4_000)
+                    a_units = rng.randint(1, b_units - 1)
+                    b_price_c = rng.randint(500, 12_000)
+                    a_price_c = rng.randint(50, b_price_c - 1)
+                elif pv_mode == 6:
+                    # Exact on-budget SKU
+                    b_units = rng.randint(10, 3_000)
+                    a_units = b_units
+                    b_price_c = rng.randint(200, 12_000)
+                    a_price_c = b_price_c
+                else:
+                    # Fully unconstrained random (including occasional zero-price / odd cents)
+                    b_units = rng.randint(0, 6_000)
+                    a_units = rng.randint(0, 6_000)
+                    b_price_c = rng.choice([0, rng.randint(99, 18_501)])
+                    a_price_c = rng.choice([0, rng.randint(99, 18_501)])
+
+                sku_row: dict[str, Any] = {
+                    "sku": f"{sku_code}-{trial:03d}-{s_idx}",
+                    "name": sku_name,
+                    "budget_units": b_units,
+                    "actual_units": a_units,
+                    "citation": f"[pv_{trial}:{s_idx + 2}]",
+                }
+                if use_cents_keys:
+                    sku_row["budget_price_cents"] = b_price_c
+                    sku_row["actual_price_cents"] = a_price_c
+                else:
+                    sku_row["budget_price_usd"] = _cents_to_usd(b_price_c)
+                    sku_row["actual_price_usd"] = _cents_to_usd(a_price_c)
+                sku_pv.append(sku_row)
+
+        plan: dict[str, Any] = {
+            "shop": f"FP&A Shop #{trial}",
+            "fiscal_year": 2026,
+            "period_label": f"2026-YTD-T{trial:03d}",
+            "lines": lines,
+            "sku_pv": sku_pv,
+        }
+        if completed_months is not None:
+            plan["completed_months"] = completed_months
+
+        plan_snap = copy.deepcopy(plan)
+        report = analyze_budget_variance(
+            plan,
+            material_threshold_pct=material_threshold,
+            shop=f"FP&A Shop #{trial}",
+        )
+
+        # 1) Strict copy.deepcopy non-mutation of inputs.
+        assert plan == plan_snap
+        assert report["schema_version"] == BUDGET_SCHEMA_VERSION
+        assert report["status"] in BUDGET_STATUSES
+        assert report["deterministic"] is True
+        assert report["offline"] is True
+        assert report["free"] is True
+        seen_statuses.add(str(report["status"]))
+
+        if trial == 1:
+            assert report["status"] == "BEATING_PLAN"
+            assert int(report["sku_count"]) == 0
+        elif trial == 2:
+            assert report["status"] == "ON_PLAN"
+        elif trial == 3:
+            assert report["status"] == "BUDGET_OVERRUN_ALERT"
+            assert int(report["ytd_budget_net_income_cents"]) < 0
+            assert int(report["ytd_actual_net_income_cents"]) < 0
+        elif trial == 4:
+            assert report["status"] == "ON_PLAN"
+            assert int(report["material_driver_count"]) == 0
+
+        lines_out = report["lines"]
+        skus_out = report["sku_pv"]
+        cat_summary = report["category_summary"]
+        drivers = report["material_drivers"]
+        bridge = report["reforecast_bridge"]
+
+        assert int(report["line_count"]) == len(lines_out) == len(lines)
+        assert int(report["sku_count"]) == len(skus_out) == len(sku_pv)
+        if not skus_out:
+            zero_sku_trials_seen += 1
+
+        # 2) Exact 3-way FP&A 0c conservation flags & independent algebraic verification.
+        assert report["variance_conservation_verified"] is True
+        assert report["pv_conservation_verified"] is True
+        assert report["reforecast_conservation_verified"] is True
+
+        rev_b_sum = 0
+        rev_a_sum = 0
+        rev_rem_sum = 0
+        exp_b_sum = 0
+        exp_a_sum = 0
+        exp_rem_sum = 0
+        ni_impact_sum = 0
+        fav_cnt = 0
+        unfav_cnt = 0
+        on_bud_cnt = 0
+        mat_cnt = 0
+
+        for row in lines_out:
+            kind = str(row["kind"])
+            cat = str(row["category"])
+            direction = str(row["direction"])
+            lb = int(row["ytd_budget_cents"])
+            la = int(row["ytd_actual_cents"])
+            lrem = int(row["remaining_budget_cents"])
+            lraw = int(row["raw_variance_cents"])
+            limp = int(row["net_income_impact_cents"])
+
+            assert kind in LINE_KINDS
+            assert direction in VARIANCE_DIRECTIONS
+            seen_kinds.add(kind)
+            seen_categories.add(cat)
+            seen_directions.add(direction)
+
+            if lb == 0:
+                zero_budget_lines_seen += 1
+                assert row["variance_pct"] is None
+                assert bool(row["is_material"]) is (la > 0)
+            else:
+                assert row["variance_pct"] is not None
+                assert math.isfinite(float(row["variance_pct"]))
+            if la == 0:
+                zero_actual_lines_seen += 1
+
+            assert lraw == la - lb
+            if kind == "REVENUE":
+                assert limp == lraw
+                rev_b_sum += lb
+                rev_a_sum += la
+                rev_rem_sum += lrem
+            else:
+                assert limp == -lraw
+                exp_b_sum += lb
+                exp_a_sum += la
+                exp_rem_sum += lrem
+
+            assert int(row["full_year_budget_cents"]) == lb + lrem
+            assert int(row["full_year_reforecast_cents"]) == la + lrem
+            assert int(row["full_year_reforecast_cents"]) - int(row["full_year_budget_cents"]) == lraw
+
+            if limp > 0:
+                assert direction == "FAVORABLE"
+                fav_cnt += 1
+            elif limp < 0:
+                assert direction == "UNFAVORABLE"
+                unfav_cnt += 1
+            else:
+                assert direction == "ON_BUDGET"
+                on_bud_cnt += 1
+
+            if row["is_material"]:
+                mat_cnt += 1
+            ni_impact_sum += limp
+
+        assert int(report["ytd_budget_revenue_cents"]) == rev_b_sum
+        assert int(report["ytd_actual_revenue_cents"]) == rev_a_sum
+        assert int(report["remaining_budget_revenue_cents"]) == rev_rem_sum
+        assert int(report["ytd_budget_expense_cents"]) == exp_b_sum
+        assert int(report["ytd_actual_expense_cents"]) == exp_a_sum
+        assert int(report["remaining_budget_expense_cents"]) == exp_rem_sum
+        assert int(report["ytd_revenue_variance_cents"]) == rev_a_sum - rev_b_sum
+        assert int(report["ytd_expense_variance_cents"]) == exp_a_sum - exp_b_sum
+        assert int(report["ytd_budget_net_income_cents"]) == rev_b_sum - exp_b_sum
+        assert int(report["ytd_actual_net_income_cents"]) == rev_a_sum - exp_a_sum
+        assert int(report["net_income_variance_cents"]) == (rev_a_sum - exp_a_sum) - (
+            rev_b_sum - exp_b_sum
+        )
+        assert ni_impact_sum == int(report["net_income_variance_cents"])
+        assert int(report["favorable_line_count"]) == fav_cnt
+        assert int(report["unfavorable_line_count"]) == unfav_cnt
+        assert int(report["on_budget_line_count"]) == on_bud_cnt
+        assert fav_cnt + unfav_cnt + on_bud_cnt == len(lines_out)
+        assert int(report["material_driver_count"]) == len(drivers) == mat_cnt
+
+        # Category rollup conservation
+        assert sum(int(c["line_count"]) for c in cat_summary) == len(lines_out)
+        assert sum(int(c["net_income_impact_cents"]) for c in cat_summary) == int(
+            report["net_income_variance_cents"]
+        )
+
+        # Full-year reforecast & bridge conservation
+        fy_b_ni = (rev_b_sum + rev_rem_sum) - (exp_b_sum + exp_rem_sum)
+        fy_rf_ni = (rev_a_sum + rev_rem_sum) - (exp_a_sum + exp_rem_sum)
+        rem_ni = rev_rem_sum - exp_rem_sum
+        assert int(report["remaining_budget_net_income_cents"]) == rem_ni
+        assert int(report["full_year_budget_revenue_cents"]) == rev_b_sum + rev_rem_sum
+        assert int(report["full_year_reforecast_revenue_cents"]) == rev_a_sum + rev_rem_sum
+        assert int(report["full_year_budget_expense_cents"]) == exp_b_sum + exp_rem_sum
+        assert int(report["full_year_reforecast_expense_cents"]) == exp_a_sum + exp_rem_sum
+        assert int(report["full_year_budget_net_income_cents"]) == fy_b_ni
+        assert int(report["full_year_reforecast_net_income_cents"]) == fy_rf_ni
+        assert int(report["ytd_actual_net_income_cents"]) + rem_ni == fy_rf_ni
+        assert fy_rf_ni - fy_b_ni == int(report["net_income_variance_cents"])
+        assert int(bridge["full_year_budget_net_income_cents"]) == fy_b_ni
+        assert int(bridge["ytd_net_income_variance_cents"]) == int(
+            report["net_income_variance_cents"]
+        )
+        assert int(bridge["ytd_actual_net_income_cents"]) == int(
+            report["ytd_actual_net_income_cents"]
+        )
+        assert int(bridge["remaining_budget_net_income_cents"]) == rem_ni
+        assert int(bridge["full_year_reforecast_net_income_cents"]) == fy_rf_ni
+
+        # SKU Price/Volume exact 0c decomposition
+        sku_b_rev_sum = 0
+        sku_a_rev_sum = 0
+        vol_var_sum = 0
+        price_var_sum = 0
+        tot_pv_sum = 0
+
+        for sku in skus_out:
+            bu = int(sku["budget_units"])
+            au = int(sku["actual_units"])
+            bp = int(sku["budget_price_cents"])
+            ap = int(sku["actual_price_cents"])
+            br = int(sku["budget_rev_cents"])
+            ar = int(sku["actual_rev_cents"])
+            vv = int(sku["volume_variance_cents"])
+            pv = int(sku["price_variance_cents"])
+            tv = int(sku["total_variance_cents"])
+
+            assert br == bu * bp
+            assert ar == au * ap
+            assert vv == (au - bu) * bp
+            assert pv == (ap - bp) * au
+            assert vv + pv == tv == ar - br
+            assert int(sku["unit_variance"]) == au - bu
+            assert int(sku["price_delta_cents"]) == ap - bp
+            assert sku["volume_direction"] in VARIANCE_DIRECTIONS
+            assert sku["price_direction"] in VARIANCE_DIRECTIONS
+            assert sku["direction"] in VARIANCE_DIRECTIONS
+
+            if br == 0:
+                zero_budget_skus_seen += 1
+                assert sku["total_variance_pct"] is None
+            else:
+                assert sku["total_variance_pct"] is not None
+                assert math.isfinite(float(sku["total_variance_pct"]))
+            if ar == 0:
+                zero_actual_skus_seen += 1
+            if vv > 0 and pv < 0:
+                fav_vol_unfav_price_skus_seen += 1
+            if pv > 0 and vv < 0:
+                fav_price_unfav_vol_skus_seen += 1
+
+            sku_b_rev_sum += br
+            sku_a_rev_sum += ar
+            vol_var_sum += vv
+            price_var_sum += pv
+            tot_pv_sum += tv
+
+        assert int(report["total_sku_budget_rev_cents"]) == sku_b_rev_sum
+        assert int(report["total_sku_actual_rev_cents"]) == sku_a_rev_sum
+        assert int(report["total_volume_variance_cents"]) == vol_var_sum
+        assert int(report["total_price_variance_cents"]) == price_var_sum
+        assert int(report["total_sku_pv_variance_cents"]) == tot_pv_sum
+        assert vol_var_sum + price_var_sum == tot_pv_sum == sku_a_rev_sum - sku_b_rev_sum
+
+        # Material driver ranking & finite KPI guarantees
+        prev_abs_impact: int | None = None
+        for rank, drv in enumerate(drivers, start=1):
+            assert int(drv["rank"]) == rank
+            abs_imp = abs(int(drv["net_income_impact_cents"]))
+            if prev_abs_impact is not None:
+                assert abs_imp <= prev_abs_impact
+            prev_abs_impact = abs_imp
+
+        for opt_float_key in (
+            "ytd_revenue_variance_pct",
+            "ytd_expense_variance_pct",
+            "net_income_variance_pct",
+            "ytd_budget_net_margin_pct",
+            "ytd_actual_net_margin_pct",
+            "ytd_net_margin_variance_pp",
+        ):
+            val = report[opt_float_key]
+            if val is not None:
+                assert math.isfinite(float(val))
+
+        # 3) Exact sign-flip symmetry (sampled every 5th trial, 28/28 samples):
+        #    raising an EXPENSE line's ytd_actual by +delta_c strictly decreases
+        #    net_income_impact_cents and full_year_reforecast_net_income_cents by exact -delta_c
+        #    (while raising a REVENUE line increases both by exact +delta_c).
+        if trial % 5 == 0:
+            sign_flip_samples += 1
+            exp_idx = next(idx for idx, row in enumerate(lines_out) if row["kind"] == "EXPENSE")
+            delta_c = rng.choice([1, 7, 100, 12_345, rng.randint(500, 400_000)])
+
+            bumped_plan = copy.deepcopy(plan)
+            base_exp_actual_c = int(lines_out[exp_idx]["ytd_actual_cents"])
+            target_row = bumped_plan["lines"][exp_idx]
+            if "ytd_actual_usd" in target_row:
+                target_row["ytd_actual_usd"] = _cents_to_usd(base_exp_actual_c + delta_c)
+            else:
+                target_row["ytd_actual_cents"] = base_exp_actual_c + delta_c
+            bumped_snap = copy.deepcopy(bumped_plan)
+
+            bumped = analyze_budget_variance(
+                bumped_plan,
+                material_threshold_pct=material_threshold,
+                shop=f"FP&A Shop #{trial}",
+            )
+            assert bumped_plan == bumped_snap
+            assert bumped["variance_conservation_verified"] is True
+            assert bumped["pv_conservation_verified"] is True
+            assert bumped["reforecast_conservation_verified"] is True
+
+            base_line = lines_out[exp_idx]
+            bumped_line = bumped["lines"][exp_idx]
+            assert int(bumped_line["ytd_actual_cents"]) == base_exp_actual_c + delta_c
+            assert int(bumped_line["raw_variance_cents"]) == int(base_line["raw_variance_cents"]) + delta_c
+            assert int(bumped_line["net_income_impact_cents"]) == (
+                int(base_line["net_income_impact_cents"]) - delta_c
+            )
+            assert int(bumped_line["full_year_reforecast_cents"]) == (
+                int(base_line["full_year_reforecast_cents"]) + delta_c
+            )
+            assert int(bumped["ytd_actual_expense_cents"]) == (
+                int(report["ytd_actual_expense_cents"]) + delta_c
+            )
+            assert int(bumped["ytd_actual_net_income_cents"]) == (
+                int(report["ytd_actual_net_income_cents"]) - delta_c
+            )
+            assert int(bumped["net_income_variance_cents"]) == (
+                int(report["net_income_variance_cents"]) - delta_c
+            )
+            assert int(bumped["full_year_reforecast_net_income_cents"]) == (
+                int(report["full_year_reforecast_net_income_cents"]) - delta_c
+            )
+            assert int(bumped["full_year_budget_net_income_cents"]) == int(
+                report["full_year_budget_net_income_cents"]
+            )
+            assert int(bumped["remaining_budget_net_income_cents"]) == int(
+                report["remaining_budget_net_income_cents"]
+            )
+            for other_idx, (o_base, o_bump) in enumerate(
+                zip(lines_out, bumped["lines"], strict=True)
+            ):
+                if other_idx != exp_idx:
+                    assert o_bump == o_base
+            strict_expense_ni_decreases += 1
+
+            rev_indices = [idx for idx, row in enumerate(lines_out) if row["kind"] == "REVENUE"]
+            if rev_indices:
+                rev_idx = rev_indices[0]
+                rev_plan = copy.deepcopy(plan)
+                base_rev_actual_c = int(lines_out[rev_idx]["ytd_actual_cents"])
+                rev_row = rev_plan["lines"][rev_idx]
+                if "ytd_actual_usd" in rev_row:
+                    rev_row["ytd_actual_usd"] = _cents_to_usd(base_rev_actual_c + delta_c)
+                else:
+                    rev_row["ytd_actual_cents"] = base_rev_actual_c + delta_c
+                rev_snap = copy.deepcopy(rev_plan)
+
+                rev_rep = analyze_budget_variance(
+                    rev_plan,
+                    material_threshold_pct=material_threshold,
+                    shop=f"FP&A Shop #{trial}",
+                )
+                assert rev_plan == rev_snap
+                assert int(rev_rep["lines"][rev_idx]["net_income_impact_cents"]) == (
+                    int(lines_out[rev_idx]["net_income_impact_cents"]) + delta_c
+                )
+                assert int(rev_rep["net_income_variance_cents"]) == (
+                    int(report["net_income_variance_cents"]) + delta_c
+                )
+                assert int(rev_rep["full_year_reforecast_net_income_cents"]) == (
+                    int(report["full_year_reforecast_net_income_cents"]) + delta_c
+                )
+                strict_revenue_ni_increases += 1
+
+    assert seen_kinds == set(LINE_KINDS)
+    assert seen_categories == set(LINE_CATEGORIES)
+    assert seen_directions == set(VARIANCE_DIRECTIONS)
+    assert {"BEATING_PLAN", "ON_PLAN", "BUDGET_OVERRUN_ALERT"} <= seen_statuses
+    assert zero_budget_lines_seen >= 50
+    assert zero_actual_lines_seen >= 50
+    assert zero_sku_trials_seen >= 10
+    assert zero_budget_skus_seen >= 40
+    assert zero_actual_skus_seen >= 40
+    assert fav_vol_unfav_price_skus_seen >= 40
+    assert fav_price_unfav_vol_skus_seen >= 40
+    assert cents_input_trials >= 15
+    assert sign_flip_samples == 28
+    assert strict_expense_ni_decreases == 28
+    assert strict_revenue_ni_increases >= 20
+
+
+# ---------------------------------------------------------------------------
+# 14. Supplier OTIF Scorecard (100-Pt) & Unit Cost-Creep Auditor (140 trials)
+# ---------------------------------------------------------------------------
+
+
+def test_supplier_scorecard_100pt_and_creep_conservation_140_trials() -> None:
+    rng = random.Random(20260915)
+
+    seen_grades: set[str] = set()
+    seen_verdicts: set[str] = set()
+    seen_statuses: set[str] = set()
+    wrapper_dict_trials = 0
+    list_mode_trials = 0
+    purchase_orders_key_trials = 0
+    cents_cost_trials = 0
+    negative_creep_pos = 0
+    zero_defect_pos = 0
+    late_pos = 0
+    short_fill_pos = 0
+    zero_received_pos = 0
+    monotonicity_samples = 0
+    strict_spend_increases = 0
+    strict_score_drops = 0
+
+    for trial in range(140):
+        use_wrapper = trial % 2 == 0
+        wrapper_key = "purchase_orders" if trial % 4 == 2 else "pos"
+        po_rows: list[dict[str, Any]] = []
+
+        if trial == 0:
+            # Edge: 6-supplier showcase spanning all 5 grades (A/B/C/D/F), all 5 verdicts,
+            # negative cost creep (savings), zero-defect lots, late shipments, short fills,
+            # and over-shipment (also monotonicity sample #1).
+            creep_alert_bps = 300
+            otif_floor_pct = 90.0
+            defect_ceiling_pct = 2.0
+            po_rows = [
+                # SUP-HARBOR-WOOD: Grade B (89), MONITOR (active cost_discipline slope: 14/20)
+                {
+                    "po_id": "PO-000-01",
+                    "supplier_id": "SUP-HARBOR-WOOD",
+                    "supplier_name": "Harbor Timber Goods",
+                    "sku": "SKU-TOTE-BLK",
+                    "ordered_qty": 100,
+                    "received_qty": 100,
+                    "defect_qty": 2,
+                    "promised_lead_days": 12,
+                    "actual_lead_days": 12,
+                    "contract_unit_cost_usd": 10.00,
+                    "actual_unit_cost_usd": 10.29,
+                    "citation": "[po_0:1]",
+                },
+                {
+                    "po_id": "PO-000-02",
+                    "supplier_id": "SUP-HARBOR-WOOD",
+                    "supplier_name": "Harbor Timber Goods",
+                    "sku": "SKU-MUG-CER",
+                    "ordered_qty": 100,
+                    "received_qty": 100,
+                    "defect_qty": 2,
+                    "promised_lead_days": 14,
+                    "actual_lead_days": 13,
+                    "contract_unit_cost_usd": 10.00,
+                    "actual_unit_cost_usd": 10.29,
+                    "citation": "[po_0:2]",
+                },
+                # SUP-PACIFIC-TEX: Grade A (100), PREFERRED_PARTNER, negative cost creep (savings!)
+                {
+                    "po_id": "PO-000-03",
+                    "supplier_id": "SUP-PACIFIC-TEX",
+                    "supplier_name": "Pacific Textiles Co.",
+                    "sku": "SKU-HOODIE-M",
+                    "ordered_qty": 200,
+                    "received_qty": 210,
+                    "defect_qty": 0,
+                    "promised_lead_days": 15,
+                    "actual_lead_days": 14,
+                    "contract_unit_cost_usd": 12.00,
+                    "actual_unit_cost_usd": 11.40,
+                    "citation": "[po_0:3]",
+                },
+                # SUP-APEX-CER: Grade C (76), NEGOTIATE_REBATE
+                {
+                    "po_id": "PO-000-04",
+                    "supplier_id": "SUP-APEX-CER",
+                    "supplier_name": "Apex Ceramics Ltd.",
+                    "sku": "SKU-MUG-CER",
+                    "ordered_qty": 250,
+                    "received_qty": 250,
+                    "defect_qty": 4,
+                    "promised_lead_days": 18,
+                    "actual_lead_days": 17,
+                    "contract_unit_cost_usd": 10.00,
+                    "actual_unit_cost_usd": 11.00,
+                    "citation": "[po_0:4]",
+                },
+                # SUP-NOVA-ROAST: Grade B (85), AUDIT_QUALITY
+                {
+                    "po_id": "PO-000-05",
+                    "supplier_id": "SUP-NOVA-ROAST",
+                    "supplier_name": "Nova Specialty Roasters",
+                    "sku": "SKU-COFFEE-12OZ",
+                    "ordered_qty": 300,
+                    "received_qty": 300,
+                    "defect_qty": 18,
+                    "promised_lead_days": 7,
+                    "actual_lead_days": 7,
+                    "contract_unit_cost_usd": 8.00,
+                    "actual_unit_cost_usd": 8.00,
+                    "citation": "[po_0:5]",
+                },
+                # SUP-CASCADE-MTL: Grade D (65), DUAL_SOURCE_URGENT
+                {
+                    "po_id": "PO-000-06",
+                    "supplier_id": "SUP-CASCADE-MTL",
+                    "supplier_name": "Cascade Metalworks LLC",
+                    "sku": "SKU-FLASK-24OZ",
+                    "ordered_qty": 100,
+                    "received_qty": 100,
+                    "defect_qty": 4,
+                    "promised_lead_days": 10,
+                    "actual_lead_days": 10,
+                    "contract_unit_cost_usd": 10.00,
+                    "actual_unit_cost_usd": 10.20,
+                    "citation": "[po_0:6]",
+                },
+                {
+                    "po_id": "PO-000-07",
+                    "supplier_id": "SUP-CASCADE-MTL",
+                    "supplier_name": "Cascade Metalworks LLC",
+                    "sku": "SKU-FLASK-24OZ",
+                    "ordered_qty": 100,
+                    "received_qty": 60,
+                    "defect_qty": 2,
+                    "promised_lead_days": 10,
+                    "actual_lead_days": 16,
+                    "contract_unit_cost_usd": 10.00,
+                    "actual_unit_cost_usd": 10.20,
+                    "citation": "[po_0:7]",
+                },
+                # SUP-VALLEY-PACK: Grade F (21), DUAL_SOURCE_URGENT
+                {
+                    "po_id": "PO-000-08",
+                    "supplier_id": "SUP-VALLEY-PACK",
+                    "supplier_name": "Valley Packaging Inc.",
+                    "sku": "SKU-CANDLE-FIG",
+                    "ordered_qty": 500,
+                    "received_qty": 300,
+                    "defect_qty": 24,
+                    "promised_lead_days": 8,
+                    "actual_lead_days": 17,
+                    "contract_unit_cost_usd": 5.00,
+                    "actual_unit_cost_usd": 5.40,
+                    "citation": "[po_0:8]",
+                },
+            ]
+        elif trial == 1:
+            # Edge: cleanly HEALTHY (list mode, negative cost creep savings, 0 defects, 0 actions).
+            creep_alert_bps = 300
+            otif_floor_pct = 90.0
+            defect_ceiling_pct = 2.0
+            po_rows = [
+                {
+                    "po_id": "PO-001-01",
+                    "supplier_id": "SUP-PACIFIC-TEX",
+                    "supplier_name": "Pacific Textiles Co.",
+                    "sku": "SKU-TOTE-BLK",
+                    "ordered_qty": 400,
+                    "received_qty": 400,
+                    "defect_qty": 0,
+                    "promised_lead_days": 14,
+                    "actual_lead_days": 12,
+                    "contract_unit_cost_usd": 9.50,
+                    "actual_unit_cost_usd": 9.00,
+                    "citation": "[po_1:1]",
+                },
+                {
+                    "po_id": "PO-001-02",
+                    "supplier_id": "SUP-HARBOR-WOOD",
+                    "supplier_name": "Harbor Timber Goods",
+                    "sku": "SKU-MUG-CER",
+                    "ordered_qty": 250,
+                    "received_qty": 250,
+                    "defect_qty": 0,
+                    "promised_lead_days": 10,
+                    "actual_lead_days": 10,
+                    "contract_unit_cost_usd": 6.25,
+                    "actual_unit_cost_usd": 6.25,
+                    "citation": "[po_1:2]",
+                },
+            ]
+        elif trial == 2:
+            # Edge: cleanly COST_CREEP_ALERT ("purchase_orders" wrapper key, 100% OTIF, 0% defect).
+            creep_alert_bps = 300
+            otif_floor_pct = 90.0
+            defect_ceiling_pct = 2.0
+            po_rows = [
+                {
+                    "po_id": "PO-002-01",
+                    "supplier_id": "SUP-APEX-CER",
+                    "supplier_name": "Apex Ceramics Ltd.",
+                    "sku": "SKU-MUG-CER",
+                    "ordered_qty": 300,
+                    "received_qty": 300,
+                    "defect_qty": 0,
+                    "promised_lead_days": 15,
+                    "actual_lead_days": 14,
+                    "contract_unit_cost_usd": 8.00,
+                    "actual_unit_cost_usd": 8.56,
+                    "citation": "[po_2:1]",
+                },
+                {
+                    "po_id": "PO-002-02",
+                    "supplier_id": "SUP-PACIFIC-TEX",
+                    "supplier_name": "Pacific Textiles Co.",
+                    "sku": "SKU-TOTE-BLK",
+                    "ordered_qty": 200,
+                    "received_qty": 200,
+                    "defect_qty": 0,
+                    "promised_lead_days": 12,
+                    "actual_lead_days": 12,
+                    "contract_unit_cost_usd": 11.00,
+                    "actual_unit_cost_usd": 10.75,
+                    "citation": "[po_2:2]",
+                },
+            ]
+        elif trial == 3:
+            # Edge: 0-received non-delivery, $0 contract cost, 100% defect lot, cent-key inputs,
+            # fractional lead days.
+            creep_alert_bps = 250
+            otif_floor_pct = 85.0
+            defect_ceiling_pct = 2.5
+            cents_cost_trials += 1
+            po_rows = [
+                {
+                    "po_id": "PO-003-01",
+                    "supplier_id": "SUP-VALLEY-PACK",
+                    "supplier_name": "Valley Packaging Inc.",
+                    "sku": "SKU-TOTE-BLK",
+                    "ordered_qty": 150,
+                    "received_qty": 0,
+                    "defect_qty": 0,
+                    "promised_lead_days": 10.5,
+                    "actual_lead_days": 20.0,
+                    "contract_unit_cost_cents": 450,
+                    "actual_unit_cost_cents": 495,
+                    "citation": "[po_3:1]",
+                },
+                {
+                    "po_id": "PO-003-02",
+                    "supplier_id": "SUP-APEX-CER",
+                    "supplier_name": "Apex Ceramics Ltd.",
+                    "sku": "SKU-MUG-CER",
+                    "ordered_qty": 80,
+                    "received_qty": 80,
+                    "defect_qty": 0,
+                    "promised_lead_days": 10.5,
+                    "actual_lead_days": 10.5,
+                    "contract_unit_cost_cents": 0,
+                    "actual_unit_cost_cents": 250,
+                    "citation": "[po_3:2]",
+                },
+                {
+                    "po_id": "PO-003-03",
+                    "supplier_id": "SUP-NOVA-ROAST",
+                    "supplier_name": "Nova Specialty Roasters",
+                    "sku": "SKU-COFFEE-12OZ",
+                    "ordered_qty": 50,
+                    "received_qty": 50,
+                    "defect_qty": 50,
+                    "promised_lead_days": 6,
+                    "actual_lead_days": 6,
+                    "contract_unit_cost_cents": 777,
+                    "actual_unit_cost_cents": 777,
+                    "citation": "[po_3:3]",
+                },
+            ]
+        elif trial == 4:
+            # Edge: minimal 1-PO, 1-supplier trial with odd-cent unit costs.
+            creep_alert_bps = 0
+            otif_floor_pct = 90.0
+            defect_ceiling_pct = 1.0
+            po_rows = [
+                {
+                    "po_id": "PO-004-01",
+                    "supplier_id": "SUP-PACIFIC-TEX",
+                    "supplier_name": "Pacific Textiles Co.",
+                    "sku": "SKU-HOODIE-M",
+                    "ordered_qty": 73,
+                    "received_qty": 73,
+                    "defect_qty": 0,
+                    "promised_lead_days": 11,
+                    "actual_lead_days": 11,
+                    "contract_unit_cost_usd": 13.37,
+                    "actual_unit_cost_usd": 13.37,
+                    "citation": "[po_4:1]",
+                }
+            ]
+        else:
+            n_pos = rng.randint(1, 20)
+            n_suppliers = rng.randint(1, min(6, n_pos))
+            chosen_suppliers = list(rng.sample(_SUPPLIER_CATALOG, k=n_suppliers))
+            creep_alert_bps = rng.choice([0, 100, 200, 300, 500, 750])
+            otif_floor_pct = round(rng.uniform(60.0, 98.0), 1)
+            defect_ceiling_pct = round(rng.uniform(0.5, 8.0), 1)
+            use_cents_costs = trial % 11 == 3
+            if use_cents_costs:
+                cents_cost_trials += 1
+
+            for p_idx in range(n_pos):
+                sup_id, sup_name = (
+                    chosen_suppliers[p_idx]
+                    if p_idx < n_suppliers
+                    else rng.choice(chosen_suppliers)
+                )
+                sku_code, _ = rng.choice(_BUDGET_SKUS)
+                ordered_qty = rng.randint(10, 1_500)
+                promised_days = rng.randint(3, 35)
+                contract_c = rng.randint(200, 8_500)  # $2.00 .. $85.00
+
+                if trial % 5 == 0 and p_idx == 0:
+                    # Guarantee positive received_qty & interior cost-creep band so +$1.00 bump
+                    # exercises both exact +received_qty*100c spend delta and score slope.
+                    received_qty = ordered_qty
+                    defect_qty = rng.randint(0, max(1, received_qty // 40))
+                    actual_days = promised_days
+                    contract_c = rng.randint(800, 2_500)
+                    actual_c = contract_c + rng.randint(0, max(1, contract_c // 25))
+                else:
+                    archetype = (trial + p_idx) % 6
+                    if archetype == 0:
+                        # Clean partner lot (on-time, in-full, zero defects, contract held)
+                        received_qty = ordered_qty
+                        defect_qty = 0
+                        actual_days = rng.randint(max(0, promised_days - 3), promised_days)
+                        actual_c = contract_c
+                    elif archetype == 1:
+                        # Supplier savings lot (negative cost creep!)
+                        received_qty = ordered_qty
+                        defect_qty = 0 if rng.random() < 0.7 else rng.randint(1, max(1, ordered_qty // 50))
+                        actual_days = rng.randint(max(0, promised_days - 2), promised_days)
+                        actual_c = max(50, contract_c - rng.randint(5, max(6, contract_c // 6)))
+                    elif archetype == 2:
+                        # Silent cost-creep lot (+1% .. +18% overcharge)
+                        received_qty = ordered_qty
+                        defect_qty = rng.randint(0, max(1, ordered_qty // 40))
+                        actual_days = rng.randint(max(0, promised_days - 1), promised_days + 2)
+                        actual_c = contract_c + rng.randint(10, max(15, int(contract_c * 0.18)))
+                    elif archetype == 3:
+                        # Late & short-fill lot (with occasional 0-received non-delivery)
+                        if rng.random() < 0.08:
+                            received_qty = 0
+                            defect_qty = 0
+                        else:
+                            received_qty = rng.randint(1, max(1, ordered_qty - 1))
+                            defect_qty = rng.randint(0, max(1, received_qty // 15))
+                        actual_days = promised_days + rng.randint(1, 18)
+                        actual_c = contract_c + rng.randint(-contract_c // 15, contract_c // 10)
+                        actual_c = max(1, actual_c)
+                    elif archetype == 4:
+                        # Elevated defect lot (3% .. 25% defective)
+                        received_qty = ordered_qty
+                        lo_def = max(1, int(received_qty * 0.03))
+                        hi_def = max(lo_def, min(received_qty, int(received_qty * 0.25)))
+                        defect_qty = rng.randint(lo_def, hi_def)
+                        actual_days = rng.randint(max(0, promised_days - 1), promised_days + 4)
+                        actual_c = max(1, contract_c + rng.randint(-50, 150))
+                    else:
+                        # Over-shipment or mixed random lot
+                        received_qty = rng.randint(ordered_qty, ordered_qty + max(5, ordered_qty // 8))
+                        defect_qty = rng.randint(0, min(received_qty, max(1, received_qty // 20)))
+                        actual_days = rng.randint(max(0, promised_days - 2), promised_days + 8)
+                        actual_c = max(1, contract_c + rng.randint(-contract_c // 8, contract_c // 8))
+
+                assert 0 <= defect_qty <= received_qty
+                po_row: dict[str, Any] = {
+                    "po_id": f"PO-{trial:03d}-{p_idx + 1:02d}",
+                    "supplier_id": sup_id,
+                    "supplier_name": sup_name,
+                    "sku": sku_code,
+                    "ordered_qty": ordered_qty,
+                    "received_qty": received_qty,
+                    "defect_qty": defect_qty,
+                    "promised_lead_days": promised_days,
+                    "actual_lead_days": actual_days,
+                    "citation": f"[po_{trial}:{p_idx + 1}]",
+                }
+                if use_cents_costs:
+                    po_row["contract_unit_cost_cents"] = contract_c
+                    po_row["actual_unit_cost_cents"] = actual_c
+                else:
+                    po_row["contract_unit_cost_usd"] = _cents_to_usd(contract_c)
+                    po_row["actual_unit_cost_usd"] = _cents_to_usd(actual_c)
+                po_rows.append(po_row)
+
+        payload: dict[str, Any] | list[dict[str, Any]]
+        if use_wrapper:
+            wrapper_dict_trials += 1
+            if wrapper_key == "purchase_orders":
+                purchase_orders_key_trials += 1
+            payload = {
+                "shop": f"Procurement Shop #{trial}",
+                wrapper_key: po_rows,
+            }
+        else:
+            list_mode_trials += 1
+            payload = po_rows
+
+        payload_snap = copy.deepcopy(payload)
+        report = audit_supplier_scorecards(
+            payload,
+            creep_alert_bps=creep_alert_bps,
+            otif_floor_pct=otif_floor_pct,
+            defect_ceiling_pct=defect_ceiling_pct,
+            shop=f"Procurement Shop #{trial}",
+        )
+
+        # 1) Strict copy.deepcopy non-mutation of inputs.
+        assert payload == payload_snap
+        assert report["schema_version"] == SUPPLIER_SCHEMA_VERSION
+        assert report["status"] in SUPPLIER_AUDIT_STATUSES
+        assert report["score_weights"] == SCORE_WEIGHTS
+        assert sum(SCORE_WEIGHTS.values()) == 100
+        assert report["deterministic"] is True
+        assert report["offline"] is True
+        assert report["free"] is True
+        seen_statuses.add(str(report["status"]))
+
+        if trial == 1:
+            assert report["status"] == "HEALTHY"
+            assert len(report["action_queue"]) == 0
+        elif trial == 2:
+            assert report["status"] == "COST_CREEP_ALERT"
+
+        audited_pos = report["audited_pos"]
+        suppliers = report["suppliers"]
+        by_verdict = report["by_verdict"]
+        by_grade = report["by_grade"]
+        actions = report["action_queue"]
+
+        assert int(report["po_count"]) == len(audited_pos) == len(po_rows)
+        assert int(report["supplier_count"]) == len(suppliers) >= 1
+        assert tuple(by_verdict.keys()) == SUPPLIER_VERDICTS
+        assert tuple(by_grade.keys()) == SUPPLIER_GRADES
+
+        # 2) Exact 0c cost-creep & defect-loss conservation.
+        assert report["creep_conservation_verified"] is True
+        assert int(report["creep_conservation_residual_cents"]) == 0
+
+        total_contract_c = int(report["total_contract_spend_cents"])
+        total_actual_c = int(report["total_actual_spend_cents"])
+        total_net_creep_c = int(report["total_net_cost_creep_cents"])
+        total_overcharge_c = int(report["total_overcharge_cents"])
+        total_savings_c = int(report["total_savings_cents"])
+        total_defect_loss_c = int(report["total_defect_loss_cents"])
+        total_recoverable_c = int(report["total_recoverable_cents"])
+
+        assert total_net_creep_c == total_actual_c - total_contract_c
+        assert total_overcharge_c - total_savings_c == total_net_creep_c
+        assert total_recoverable_c == total_overcharge_c + total_defect_loss_c
+
+        po_contract_sum = 0
+        po_actual_sum = 0
+        po_creep_sum = 0
+        po_over_sum = 0
+        po_sav_sum = 0
+        po_def_sum = 0
+        po_rec_sum = 0
+
+        for po in audited_pos:
+            o_qty = int(po["ordered_qty"])
+            r_qty = int(po["received_qty"])
+            d_qty = int(po["defect_qty"])
+            c_unit = int(po["contract_unit_cost_cents"])
+            a_unit = int(po["actual_unit_cost_cents"])
+            c_tot = int(po["contract_total_cents"])
+            a_tot = int(po["actual_total_cents"])
+            creep_c = int(po["cost_creep_cents"])
+            over_c = int(po["overcharge_cents"])
+            sav_c = int(po["savings_cents"])
+            def_c = int(po["defect_loss_cents"])
+            rec_c = int(po["recoverable_cents"])
+
+            assert 0 <= d_qty <= r_qty
+            assert c_tot == r_qty * c_unit
+            assert a_tot == r_qty * a_unit
+            assert creep_c == a_tot - c_tot
+            assert over_c == max(0, creep_c)
+            assert sav_c == max(0, -creep_c)
+            assert def_c == d_qty * a_unit
+            assert rec_c == over_c + def_c
+            assert int(po["short_qty"]) == max(0, o_qty - r_qty)
+            assert bool(po["otif"]) is (bool(po["on_time"]) and bool(po["in_full"]))
+
+            if creep_c < 0:
+                negative_creep_pos += 1
+            if d_qty == 0:
+                zero_defect_pos += 1
+            if not po["on_time"]:
+                late_pos += 1
+            if not po["in_full"]:
+                short_fill_pos += 1
+            if r_qty == 0:
+                zero_received_pos += 1
+
+            po_contract_sum += c_tot
+            po_actual_sum += a_tot
+            po_creep_sum += creep_c
+            po_over_sum += over_c
+            po_sav_sum += sav_c
+            po_def_sum += def_c
+            po_rec_sum += rec_c
+
+        assert po_contract_sum == total_contract_c
+        assert po_actual_sum == total_actual_c
+        assert po_creep_sum == total_net_creep_c
+        assert po_over_sum == total_overcharge_c
+        assert po_sav_sum == total_savings_c
+        assert po_def_sum == total_defect_loss_c
+        assert po_rec_sum == total_recoverable_c
+
+        # 3) Exact 100-pt scorecard component conservation & supplier rollups.
+        assert report["score_conservation_verified"] is True
+
+        sup_contract_sum = 0
+        sup_actual_sum = 0
+        sup_creep_sum = 0
+        sup_over_sum = 0
+        sup_sav_sum = 0
+        sup_def_sum = 0
+        sup_rec_sum = 0
+
+        for sup in suppliers:
+            cpts = sup["component_pts"]
+            score = int(sup["score"])
+            grade = str(sup["grade"])
+            verdict = str(sup["verdict"])
+
+            assert set(cpts.keys()) == set(SCORE_WEIGHTS.keys())
+            for comp_key, max_w in SCORE_WEIGHTS.items():
+                assert 0 <= int(cpts[comp_key]) <= max_w
+            assert int(cpts["otif"]) == int(sup["otif_pts"])
+            assert int(cpts["fill_rate"]) == int(sup["fill_rate_pts"])
+            assert int(cpts["quality"]) == int(sup["quality_pts"])
+            assert int(cpts["cost_discipline"]) == int(sup["cost_discipline_pts"])
+            assert sum(int(v) for v in cpts.values()) == score
+            assert 0 <= score <= 100
+
+            assert grade in SUPPLIER_GRADES
+            expected_grade = (
+                "A"
+                if score >= 90
+                else ("B" if score >= 80 else ("C" if score >= 70 else ("D" if score >= 60 else "F")))
+            )
+            assert grade == expected_grade
+            assert verdict in SUPPLIER_VERDICTS
+            seen_grades.add(grade)
+            seen_verdicts.add(verdict)
+
+            s_contract = int(sup["total_contract_spend_cents"])
+            s_actual = int(sup["total_actual_spend_cents"])
+            s_creep = int(sup["net_cost_creep_cents"])
+            s_over = int(sup["total_overcharge_cents"])
+            s_sav = int(sup["total_savings_cents"])
+            s_def = int(sup["total_defect_loss_cents"])
+            s_rec = int(sup["recoverable_cents"])
+
+            assert s_creep == s_actual - s_contract == s_over - s_sav
+            assert s_rec == s_over + s_def
+
+            sup_contract_sum += s_contract
+            sup_actual_sum += s_actual
+            sup_creep_sum += s_creep
+            sup_over_sum += s_over
+            sup_sav_sum += s_sav
+            sup_def_sum += s_def
+            sup_rec_sum += s_rec
+
+        assert sup_contract_sum == total_contract_c
+        assert sup_actual_sum == total_actual_c
+        assert sup_creep_sum == total_net_creep_c
+        assert sup_over_sum == total_overcharge_c
+        assert sup_sav_sum == total_savings_c
+        assert sup_def_sum == total_defect_loss_c
+        assert sup_rec_sum == total_recoverable_c
+
+        # Verdict & grade rollups conservation
+        assert sum(int(v["supplier_count"]) for v in by_verdict.values()) == len(suppliers)
+        assert sum(int(v["po_count"]) for v in by_verdict.values()) == len(audited_pos)
+        assert sum(int(v["total_contract_spend_cents"]) for v in by_verdict.values()) == total_contract_c
+        assert sum(int(v["total_actual_spend_cents"]) for v in by_verdict.values()) == total_actual_c
+        assert sum(int(v["net_cost_creep_cents"]) for v in by_verdict.values()) == total_net_creep_c
+        assert sum(int(v["total_overcharge_cents"]) for v in by_verdict.values()) == total_overcharge_c
+        assert sum(int(v["total_defect_loss_cents"]) for v in by_verdict.values()) == total_defect_loss_c
+        assert sum(int(v["recoverable_cents"]) for v in by_verdict.values()) == total_recoverable_c
+        assert sum(int(v) for v in by_grade.values()) == len(suppliers)
+
+        # Action queue priority & deterministic descending recoverable sort
+        prev_action_key: tuple[int, int, str] | None = None
+        for rank, act in enumerate(actions, start=1):
+            assert int(act["priority"]) == rank
+            cur_key = (-int(act["recoverable_cents"]), int(act["score"]), str(act["supplier_id"]))
+            if prev_action_key is not None:
+                assert cur_key >= prev_action_key
+            prev_action_key = cur_key
+
+        for pct_key in (
+            "portfolio_on_time_pct",
+            "portfolio_in_full_pct",
+            "portfolio_otif_pct",
+            "portfolio_fill_rate_pct",
+            "portfolio_defect_rate_pct",
+            "avg_supplier_score",
+            "portfolio_cost_creep_pct",
+        ):
+            assert math.isfinite(float(report[pct_key]))
+
+        # 4) Cost-Creep Monotonicity (sampled every 5th trial, 28/28 samples):
+        #    raising one PO's actual_unit_cost by +$1.00 increases total_actual_spend_cents
+        #    and total_net_cost_creep_cents by exact +received_qty * 100c, and monotonically
+        #    lowers or preserves that supplier's cost_discipline_pts & overall score.
+        if trial % 5 == 0:
+            monotonicity_samples += 1
+            target_idx = next(idx for idx, po in enumerate(audited_pos) if int(po["received_qty"]) > 0)
+            target_po_out = audited_pos[target_idx]
+            target_sup_id = str(target_po_out["supplier_id"])
+            target_recv_qty = int(target_po_out["received_qty"])
+            target_def_qty = int(target_po_out["defect_qty"])
+            base_unit_c = int(target_po_out["actual_unit_cost_cents"])
+            expected_spend_delta_c = target_recv_qty * 100
+            expected_defect_delta_c = target_def_qty * 100
+
+            bumped_payload = copy.deepcopy(payload)
+            bumped_rows = (
+                bumped_payload[wrapper_key] if isinstance(bumped_payload, dict) else bumped_payload
+            )
+            bumped_po_row = bumped_rows[target_idx]
+            if "actual_unit_cost_usd" in bumped_po_row:
+                bumped_po_row["actual_unit_cost_usd"] = _cents_to_usd(base_unit_c + 100)
+            else:
+                bumped_po_row["actual_unit_cost_cents"] = base_unit_c + 100
+            bumped_snap = copy.deepcopy(bumped_payload)
+
+            bumped = audit_supplier_scorecards(
+                bumped_payload,
+                creep_alert_bps=creep_alert_bps,
+                otif_floor_pct=otif_floor_pct,
+                defect_ceiling_pct=defect_ceiling_pct,
+                shop=f"Procurement Shop #{trial}",
+            )
+            assert bumped_payload == bumped_snap
+            assert bumped["creep_conservation_verified"] is True
+            assert bumped["score_conservation_verified"] is True
+
+            assert int(bumped["total_contract_spend_cents"]) == total_contract_c
+            assert int(bumped["total_actual_spend_cents"]) == total_actual_c + expected_spend_delta_c
+            assert int(bumped["total_net_cost_creep_cents"]) == total_net_creep_c + expected_spend_delta_c
+            assert int(bumped["total_defect_loss_cents"]) == total_defect_loss_c + expected_defect_delta_c
+            assert int(bumped["total_overcharge_cents"]) >= total_overcharge_c
+            assert int(bumped["total_savings_cents"]) <= total_savings_c
+            assert int(bumped["total_recoverable_cents"]) >= total_recoverable_c
+            if expected_spend_delta_c > 0:
+                strict_spend_increases += 1
+
+            base_by_id = {str(s["supplier_id"]): s for s in suppliers}
+            bumped_by_id = {str(s["supplier_id"]): s for s in bumped["suppliers"]}
+            assert set(base_by_id.keys()) == set(bumped_by_id.keys())
+
+            base_sup = base_by_id[target_sup_id]
+            bumped_sup = bumped_by_id[target_sup_id]
+            assert int(bumped_sup["total_contract_spend_cents"]) == int(
+                base_sup["total_contract_spend_cents"]
+            )
+            assert int(bumped_sup["total_actual_spend_cents"]) == (
+                int(base_sup["total_actual_spend_cents"]) + expected_spend_delta_c
+            )
+            assert int(bumped_sup["net_cost_creep_cents"]) == (
+                int(base_sup["net_cost_creep_cents"]) + expected_spend_delta_c
+            )
+            assert int(bumped_sup["cost_creep_bps"]) >= int(base_sup["cost_creep_bps"])
+            assert int(bumped_sup["otif_pts"]) == int(base_sup["otif_pts"])
+            assert int(bumped_sup["fill_rate_pts"]) == int(base_sup["fill_rate_pts"])
+            assert int(bumped_sup["quality_pts"]) == int(base_sup["quality_pts"])
+            assert int(bumped_sup["cost_discipline_pts"]) <= int(base_sup["cost_discipline_pts"])
+            assert int(bumped_sup["score"]) <= int(base_sup["score"])
+            assert int(base_sup["score"]) - int(bumped_sup["score"]) == (
+                int(base_sup["cost_discipline_pts"]) - int(bumped_sup["cost_discipline_pts"])
+            )
+            if int(bumped_sup["score"]) < int(base_sup["score"]):
+                strict_score_drops += 1
+
+            for other_id, other_base in base_by_id.items():
+                if other_id != target_sup_id:
+                    assert bumped_by_id[other_id] == other_base
+
+    assert seen_grades == set(SUPPLIER_GRADES)
+    assert seen_verdicts == set(SUPPLIER_VERDICTS)
+    assert {"HEALTHY", "COST_CREEP_ALERT", "SUPPLY_RISK_ALERT"} <= seen_statuses
+    assert wrapper_dict_trials == 70
+    assert list_mode_trials == 70
+    assert purchase_orders_key_trials >= 30
+    assert cents_cost_trials >= 10
+    assert negative_creep_pos >= 100
+    assert zero_defect_pos >= 100
+    assert late_pos >= 100
+    assert short_fill_pos >= 100
+    assert zero_received_pos >= 1
+    assert monotonicity_samples == 28
+    assert strict_spend_increases == 28
+    assert strict_score_drops >= 15

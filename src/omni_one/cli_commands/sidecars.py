@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`, `landed-cost`, `dead-stock`, `ad-roas`, `cfo`, `subscriptions`, `nexus`, `payouts`, `chargebacks`, `statements`, `rebalance`, `ar-aging`, `promo-audit`, `budget-variance`, `suppliers`)."""
 from __future__ import annotations
 
 import csv
@@ -1904,6 +1904,149 @@ def promo_audit_command(
         typer.echo(render_promo_terminal(report), nl=False)
 
 
+def budget_variance_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Analyze built-in FY 2026 YTD Q3 DTC operating budget & 4-SKU price/volume demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"lines": [...], "sku_pv": [...]}) or CSV of P&L budget lines',
+    ),
+    threshold: float = typer.Option(
+        5.0,
+        "--threshold",
+        help="Materiality variance threshold % (>= 0)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """BUDGET-VARIANCE: FP&A operating Budget-vs-Actuals, SKU Price/Volume & FY reforecast ($0)."""
+    from omni_one.packs.budget_variance import (
+        analyze_budget_variance,
+        make_demo_budget_plan,
+        render_budget_markdown,
+        render_budget_terminal,
+    )
+
+    try:
+        plan_data: dict[str, Any]
+        shop_arg: str | None
+        if file:
+            loaded = _load_records_file(file, kind="Budget plan")
+            plan_data = loaded if isinstance(loaded, dict) else {"lines": loaded}
+            shop_arg = shop if shop != "our shop" else None
+        elif demo:
+            plan_data = make_demo_budget_plan(seed=seed, shop=shop)
+            shop_arg = shop
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to analyze FP&A operating budget variance."
+            )
+        report = analyze_budget_variance(
+            plan_data,
+            material_threshold_pct=threshold,
+            shop=shop_arg,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_budget_markdown(report), nl=False)
+    else:
+        typer.echo(render_budget_terminal(report), nl=False)
+
+
+def _normalize_supplier_csv_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Fill blank optional `defect_qty` cells from CSV imports with `0` without masking invalid values."""
+    normalized: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        if "defect_qty" in item and item["defect_qty"] is None:
+            item["defect_qty"] = 0
+        normalized.append(item)
+    return normalized
+
+
+def suppliers_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 14-PO, 4-supplier OTIF scorecard & unit cost-creep demo",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help='Path to JSON file ({"pos": [...]} or PO list) or CSV of purchase orders',
+    ),
+    creep_bps: int = typer.Option(
+        300,
+        "--creep-bps",
+        help="Unit cost-creep alert threshold in basis points (>= 0)",
+    ),
+    otif_floor: float = typer.Option(
+        90.0,
+        "--otif-floor",
+        help="Minimum supplier OTIF SLA floor % (0..100)",
+    ),
+    defect_ceiling: float = typer.Option(
+        2.0,
+        "--defect-ceiling",
+        help="Maximum supplier defect rate ceiling % (0..100)",
+    ),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """SUPPLIERS: 100-pt OTIF supplier scorecard, defect loss & unit cost-creep auditor ($0)."""
+    from omni_one.packs.supplier_scorecard import (
+        audit_supplier_scorecards,
+        make_demo_supplier_pos,
+        render_supplier_markdown,
+        render_supplier_terminal,
+    )
+
+    try:
+        pos_data: list[dict[str, Any]] | dict[str, Any]
+        if file:
+            loaded = _load_records_file(file, kind="Supplier purchase orders")
+            if isinstance(loaded, list) and Path(file).expanduser().suffix.lower() == ".csv":
+                pos_data = _normalize_supplier_csv_rows(loaded)
+            else:
+                pos_data = loaded
+        elif demo:
+            pos_data = make_demo_supplier_pos(seed=seed, shop=shop)
+        else:
+            raise ValueError(
+                "Pass --demo or --file PATH to audit supplier OTIF scorecards and cost creep."
+            )
+        report = audit_supplier_scorecards(
+            pos_data,
+            creep_alert_bps=creep_bps,
+            otif_floor_pct=otif_floor,
+            defect_ceiling_pct=defect_ceiling,
+            shop=shop,
+        )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_supplier_markdown(report), nl=False)
+    else:
+        typer.echo(render_supplier_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -1932,12 +2075,15 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="rebalance")(rebalance_command)
     app.command(name="ar-aging")(ar_aging_command)
     app.command(name="promo-audit")(promo_audit_command)
+    app.command(name="budget-variance")(budget_variance_command)
+    app.command(name="suppliers")(suppliers_command)
 
 
 __all__ = [
     "ad_roas_command",
     "ar_aging_command",
     "audit_packet",
+    "budget_variance_command",
     "cfo_command",
     "chargebacks_command",
     "cohorts_command",
@@ -1961,5 +2107,6 @@ __all__ = [
     "sentinel_command",
     "statements_command",
     "subscriptions_command",
+    "suppliers_command",
     "tax_season_command",
 ]

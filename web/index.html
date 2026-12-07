@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omni-One — Verifiable Autonomous Close OS · Showcase Edition 3.4 &amp; Living Documentation</title>
-  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive Showcase Edition 3.4, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, interactive 30-day Working-Capital Cash Runway simulator (#runway-studio), live Ad-Spend POAS & Stop-Loss Studio (#poas-studio), B2B Wholesale AR Aging & ASC 326 CECL Credit Shield (ADR-0015), Promo & Discount-Stacking Margin Auditor (ADR-0015), root ARCHITECTURE.md & OSS governance (make verify), GAAP 3-Statement Financial Package & SBA Lender Pack Studio (#statementsStudio in /accountant/, ADR-0014), Multi-Warehouse Inventory Rebalancer (ADR-0014), Multi-Processor Payout & Bank Settlement Reconciler (ADR-0013), Visa VAMP / Mastercard ECP Chargeback Shield (ADR-0013), Subscription MRR/ARR Waterfall & 51-Jurisdiction US Economic Nexus (ADR-0012), Browser CFO Studio in /close/, 10-Engine Autonomous CFO Decision Brief (ADR-0011), Landed-Cost Tariff Shield (ADR-0010), Dead-Stock Liquidation, IRS Form 1099-K Tax Season Engine, SKU Pricing Optimizer, Privacy-Safe Cohorts, 8-Channel Fee Auditor, Multi-Shop Portfolio Merkle Consolidator (ADR-0007), Margin Sentinel (ADR-0006), 13-file Audit Packets, 12-currency FX, and 21-chapter living documentation for Omni-One v3.4.">
-  <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS (Edition 3.4)">
-  <meta property="og:description" content="159+ typed modules (PEP 561 py.typed), 3,400+ passing tests + 3,004+ full-platform algebraic property proofs (1,424 in v3) + 238/238 @omni-one/sdk-ts v3.4 checks (35 typed endpoints, 86/86 contract PASS, REGEN PASS), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, 15 accepted ADRs (ADR-0001–ADR-0015), root ARCHITECTURE.md + make verify, ALL 7/7 Core Wiki Handbooks, Quad-Facade Modular Architecture (6.0 ms SDK · 6.6 ms CLI), 30-engine benchmarks, B2B Wholesale AR Aging (CECL) & Promo Margin Auditor (ADR-0015), GAAP 3-Statement Financial Package & Multi-Warehouse Inventory Rebalancer (ADR-0014), 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio), Live #poas-studio & #runway-studio, and modular MCP v3.4 (48 tools · 27 URIs · 4 prompts).">
+  <title>Omni-One — Verifiable Autonomous Close OS · Showcase Edition 3.5 &amp; Living Documentation</title>
+  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive Showcase Edition 3.5, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, 3 Live Zero-CDN Interactive SVG Studios (#runway-studio, #poas-studio, #nexus-studio 50-State Economic Sales-Tax Nexus Radar), FP&A Budget-vs-Actuals & Price/Volume Variance Engine (ADR-0016), Supplier OTIF Scorecard & Cost-Creep Auditor (ADR-0016), B2B Wholesale AR Aging & ASC 326 CECL Credit Shield (ADR-0015), Promo & Discount-Stacking Margin Auditor (ADR-0015), root ARCHITECTURE.md & OSS governance (make verify), GAAP 3-Statement Financial Package & SBA Lender Pack Studio (#statementsStudio in /accountant/, ADR-0014), Multi-Warehouse Inventory Rebalancer (ADR-0014), 50 MCP Tools Milestone (50 tools · 29 URIs · 4 prompts), 32-engine benchmarks, and 22-chapter living documentation for Omni-One v3.5.">
+  <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS (Edition 3.5 · 50 MCP Tools Milestone)">
+  <meta property="og:description" content="161+ typed modules (PEP 561 py.typed), 3,600+ passing tests + 3,284+ full-platform algebraic property proofs (1,704 in v3 across 14 engines) + 260/260 @omni-one/sdk-ts v3.5 checks (37 typed endpoints, 86/86 contract PASS, REGEN PASS), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, 16 accepted ADRs (ADR-0001–ADR-0016), root ARCHITECTURE.md + make verify, ALL 7/7 Core Wiki Handbooks, Quad-Facade Modular Architecture (6.0 ms SDK · 6.6 ms CLI), 32-engine benchmarks, FP&A Budget-vs-Actuals & Supplier OTIF Scorecard (ADR-0016), 3 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio) + 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio), and modular MCP v3.5 (50 tools · 29 URIs · 4 prompts).">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./assets/showcase.css">
@@ -307,6 +307,156 @@
     .poas-metric-wide {
       grid-column: span 2;
     }
+
+    /* Scoped Edition 3.5 Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio) */
+    .nexus-studio {
+      margin-top: clamp(2rem, 3.8vw, 3rem);
+      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
+      border-top: 1px solid var(--line-strong);
+      scroll-margin-top: 86px;
+      max-width: 100%;
+      min-width: 0;
+    }
+    .nexus-svg-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .nexus-svg {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    .nexus-scale-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1.05rem;
+    }
+    .nexus-scale-btn {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink-secondary);
+      padding: 0.46rem 0.62rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .nexus-scale-btn:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+    .nexus-scale-btn.active {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #fdfcf8;
+    }
+    [data-theme="dark"] .nexus-scale-btn.active {
+      color: #08130e;
+    }
+    .nexus-pills-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.45rem;
+      margin-bottom: 1.05rem;
+    }
+    .nexus-reg-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.12rem;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink);
+      padding: 0.46rem 0.58rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      cursor: pointer;
+      min-width: 0;
+      text-align: left;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .nexus-reg-pill:hover:not(.is-exempt) {
+      border-color: var(--ink);
+    }
+    .nexus-pill-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .nexus-pill-state {
+      font-size: 0.62rem;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      opacity: 0.92;
+    }
+    .nexus-pill-rate {
+      font-size: 0.63rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .nexus-reg-pill.is-registered {
+      background: var(--emerald-soft);
+      border-color: color-mix(in srgb, var(--emerald) 55%, transparent);
+      color: var(--emerald);
+    }
+    .nexus-reg-pill.is-triggered {
+      background: var(--crimson-soft);
+      border-color: color-mix(in srgb, var(--crimson) 55%, transparent);
+      color: var(--crimson);
+    }
+    .nexus-reg-pill.is-approaching {
+      background: var(--copper-soft);
+      border-color: color-mix(in srgb, var(--copper) 52%, transparent);
+      color: var(--copper);
+    }
+    .nexus-reg-pill.is-exempt {
+      background: var(--bg-sunken);
+      border-style: dashed;
+      border-color: var(--line-strong);
+      color: var(--ink-muted);
+      cursor: not-allowed;
+      opacity: 0.85;
+    }
+    .nexus-status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.52rem;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .nexus-status-pill.triggered {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
+    }
+    .nexus-status-pill.approaching {
+      background: var(--copper-soft);
+      color: var(--copper);
+      border: 1px solid color-mix(in srgb, var(--copper) 40%, transparent);
+    }
+    .nexus-status-pill.compliant {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid color-mix(in srgb, var(--emerald) 40%, transparent);
+    }
     @media (max-width: 640px) {
       .runway-compare-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -314,7 +464,8 @@
       .runway-term-btn {
         flex: 1 1 calc(50% - 0.4rem);
       }
-      .poas-preset-btn {
+      .poas-preset-btn,
+      .nexus-scale-btn {
         flex: 1 1 100%;
       }
       .poas-metrics-grid {
@@ -322,6 +473,13 @@
       }
       .poas-metric-wide {
         grid-column: 1 / -1;
+      }
+      .nexus-pills-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.35rem;
+      }
+      .nexus-reg-pill {
+        padding: 0.4rem 0.44rem;
       }
     }
   </style>
@@ -342,14 +500,14 @@
         </svg>
         <span class="brand-wordmark">
           <span class="brand-name">Omni-One</span>
-          <span class="brand-edition">Edition 3.4 · Apache-2.0</span>
+          <span class="brand-edition">Edition 3.5 · Apache-2.0</span>
         </span>
       </a>
 
       <nav id="primaryNavLinks" class="nav-links" aria-label="Primary navigation">
         <a href="#get-started">Get Started</a>
         <a href="#proof-lab">Live Proof</a>
-        <a href="#runway-studio">Cash &amp; POAS</a>
+        <a href="#runway-studio">3 Studios</a>
         <a href="#living-docs">Docs</a>
         <a href="#code-craft">Code</a>
         <a href="#mcp-theater">MCP &amp; CLI</a>
@@ -375,22 +533,22 @@
       <canvas id="atelierCanvas" class="atelier-canvas" aria-hidden="true"></canvas>
       <div class="wrap hero-grid">
         <div>
-          <div class="editorial-index">Edition 3.4 · Verifiable Autonomous Close OS</div>
+          <div class="editorial-index">Edition 3.5 · 50 MCP Tools Milestone · Verifiable Autonomous Close OS</div>
           <h1 id="heroHeadline" class="hero-title">
             Close your shop in five minutes. Prove <em>every dollar</em> offline.
           </h1>
           <p class="hero-deck">
-            Drop messy exports from Shopify, Etsy, Amazon, TikTok, Stripe, PayPal, B2B wholesale AR ledgers, promo
-            order exports, bank statements, multi-warehouse inventory feeds, subscription platforms, ad channels,
-            customer DMs, and supplier invoice photos. Omni-One audits <strong>B2B Wholesale AR Aging &amp; ASC 326
-            CECL Credit Shield</strong> and <strong>Promo, Coupon &amp; Discount-Stacking Margin Bleed</strong>
-            (<code>ADR-0015</code>, 0¢ drift), maps the entire repo in root <code>ARCHITECTURE.md</code>
-            (<code>make verify</code>), compiles 4-way exact-cent <strong>GAAP 3-Statement Lender Packs</strong>
-            (<code>/accountant/#statementsStudio</code>) &amp; <strong>Multi-Warehouse Rebalancing</strong>
-            (<code>ADR-0014</code>), orchestrates 10 engines into ONE Merkle-sealed <strong>Autonomous CFO Brief</strong>
-            (<code>/close/#cfoStudio</code>), models live <strong>Ad-Spend POAS</strong> (<code>#poas-studio</code>)
-            &amp; <strong>30-day Cash Runway</strong> (<code>#runway-studio</code>), and seals a 13-file Audit Packet
-            any CPA can verify offline — zero LLM arithmetic, $0 default.
+            Drop messy exports from Shopify, Etsy, Amazon, TikTok, Stripe, PayPal, FP&amp;A budget plans, supplier POs,
+            B2B wholesale AR ledgers, promo order exports, bank statements, multi-warehouse inventory feeds,
+            subscription platforms, ad channels, customer DMs, and supplier invoice photos. Omni-One runs
+            <strong>FP&amp;A Budget-vs-Actuals &amp; Price/Volume Variance</strong> and <strong>Supplier OTIF
+            Scorecard &amp; Cost-Creep Audits</strong> (<code>ADR-0016</code>, 0¢ drift), crosses the
+            <strong>50 MCP Tools Milestone</strong> (50 tools · 29 URIs · 4 prompts), launches our 3rd live zero-CDN
+            browser studio (<strong>50-State Economic Sales-Tax Nexus Radar</strong> <code>#nexus-studio</code>)
+            alongside <code>#runway-studio</code> &amp; <code>#poas-studio</code>, compiles 4-way exact-cent
+            <strong>GAAP 3-Statement Lender Packs</strong> (<code>/accountant/#statementsStudio</code>), orchestrates
+            10 engines into ONE Merkle-sealed <strong>Autonomous CFO Brief</strong> (<code>/close/#cfoStudio</code>),
+            and seals a 13-file Audit Packet any CPA can verify offline — zero LLM arithmetic, $0 default.
           </p>
 
           <div class="hero-actions">
@@ -400,8 +558,8 @@
 
           <div class="hero-cli-bar" aria-label="Quick start command">
             <span class="prompt-sign">$</span>
-            <code id="heroQuickCmd">omni-one ar-aging --demo &amp;&amp; omni-one promo-audit --demo</code>
-            <button id="heroCopyCmdBtn" class="copy-mini" type="button" data-copy="omni-one ar-aging --demo &amp;&amp; omni-one promo-audit --demo">Copy</button>
+            <code id="heroQuickCmd">omni-one budget-variance --demo &amp;&amp; omni-one suppliers --demo</code>
+            <button id="heroCopyCmdBtn" class="copy-mini" type="button" data-copy="omni-one budget-variance --demo &amp;&amp; omni-one suppliers --demo">Copy</button>
           </div>
         </div>
 
@@ -511,34 +669,34 @@
     <section class="craft-ledger" aria-label="Codebase engineering metrics">
       <div class="wrap ledger-grid">
         <div class="ledger-stat">
-          <div class="ledger-num tabular">159+</div>
+          <div class="ledger-num tabular">161+</div>
           <div class="ledger-label">Typed Modules</div>
           <div class="ledger-sub">py.typed · ARCHITECTURE.md · 7/7 Wiki</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">3,004+</div>
+          <div class="ledger-num tabular">3,284+</div>
           <div class="ledger-label">Property Proofs</div>
-          <div class="ledger-sub">1,424 v3 proofs · 238 TS SDK checks</div>
+          <div class="ledger-sub">1,704 v3 proofs · 260 TS SDK checks</div>
         </div>
         <div class="ledger-stat">
           <div class="ledger-num tabular">0 · 0</div>
           <div class="ledger-label">0 Ruff · 0 Mypy</div>
-          <div class="ledger-sub">check_untyped_defs · 15 ADRs</div>
+          <div class="ledger-sub">check_untyped_defs · 16 ADRs</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">30</div>
+          <div class="ledger-num tabular">32</div>
           <div class="ledger-label">Benchmarked Engines</div>
-          <div class="ledger-sub">31 Sidecars · 6.0ms SDK · Quad-Facade</div>
+          <div class="ledger-sub">33 Sidecars · 6.0ms SDK · Quad-Facade</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">48</div>
+          <div class="ledger-num tabular">50</div>
           <div class="ledger-label">MCP Tools</div>
-          <div class="ledger-sub">27 URIs · 4 prompts · v3.4</div>
+          <div class="ledger-sub">29 URIs · 4 prompts · v3.5 Milestone</div>
         </div>
         <div class="ledger-stat">
-          <div class="ledger-num tabular">0¢</div>
-          <div class="ledger-label">CECL &amp; Promo Drift</div>
-          <div class="ledger-sub">#statementsStudio · #poas-studio · 35 SDK endpoints</div>
+          <div class="ledger-num tabular">3 Studios</div>
+          <div class="ledger-label">Live Zero-CDN SVG</div>
+          <div class="ledger-sub">#runway · #poas · #nexus · 37 SDK endpoints</div>
         </div>
       </div>
     </section>
@@ -1072,11 +1230,137 @@
             </div>
           </div>
         </div>
+
+        <!-- ===============================================================
+             Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio · v3.5)
+             =============================================================== -->
+        <div id="nexus-studio" class="nexus-studio reveal" aria-labelledby="nexusStudioTitle">
+          <div class="runway-studio-head">
+            <div>
+              <div class="runway-studio-kicker">03D · Interactive 50-State Economic Sales-Tax Nexus Radar (v3.5)</div>
+              <h3 id="nexusStudioTitle" class="runway-studio-title">
+                Wayfair thresholds trigger uncollected back-tax silently. Simulate registration live.
+              </h3>
+            </div>
+            <p class="runway-studio-sub">
+              Exact integer-cent Wayfair compliance radar mirroring <code>packs/nexus_monitor.py</code>. Switch US GMV
+              scale or click any state pill (<code>FL</code>, <code>GA</code>, <code>WA</code>, <code>PA</code>,
+              <code>CO</code>, <code>CA</code>, <code>TX</code>, <code>NY</code>) to toggle registration and watch
+              uncollected back-tax exposure recompute live (<code>OR</code> stays locked <code>EXEMPT · 0% NOMAD</code>).
+            </p>
+          </div>
+
+          <div class="studio-grid">
+            <div class="waterfall-stage">
+              <div class="waterfall-top">
+                <h3>Live Wayfair Threshold Gauge (% of Statutory Limit)</h3>
+                <span id="nexusConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">sales_conservation_verified: true (0c drift · $945,400.00 US GMV)</span>
+              </div>
+              <div class="nexus-svg-wrap">
+                <svg id="nexus-svg" class="nexus-svg" viewBox="0 0 640 316" role="img" aria-label="Interactive horizontal Wayfair economic sales-tax nexus gauge across 9 active US states with 80% watch and 100% trigger threshold lines"></svg>
+              </div>
+              <div class="runway-legend">
+                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> TRIGGERED (≥100%)</span>
+                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> APPROACHING (≥80%)</span>
+                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> REGISTERED</span>
+                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--ink-muted)"></span> EXEMPT (0% NOMAD)</span>
+              </div>
+            </div>
+
+            <div class="controls-panel">
+              <div id="nexusBanner" class="directive-banner deficit" role="status" aria-live="polite">
+                <div class="directive-kicker">
+                  <span>US Economic Nexus Compliance Gate</span>
+                  <span id="nexusStatusPill" class="nexus-status-pill triggered">EXPOSURE_ALERT</span>
+                </div>
+                <div id="nexusDirectiveText" class="directive-main">
+                  Register in FL, GA immediately · $14,791.68 est. uncollected back-tax exposure · Watch WA, PA
+                </div>
+              </div>
+
+              <div class="runway-terms-label">
+                <span>Annual US GMV Scale Presets</span>
+                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact Math.round integer cents</span>
+              </div>
+              <div id="nexusScaleBtns" class="nexus-scale-row" role="group" aria-label="US GMV scale presets">
+                <button class="nexus-scale-btn" type="button" data-nexus-scale="starter" aria-pressed="false">$350k Starter</button>
+                <button class="nexus-scale-btn active" type="button" data-nexus-scale="demo" aria-pressed="true">$945.4k Golden Demo</button>
+                <button class="nexus-scale-btn" type="button" data-nexus-scale="scaling" aria-pressed="false">$2.2M Hypergrowth</button>
+              </div>
+
+              <div class="runway-terms-label">
+                <span>Toggle State Registrations (Click FL or GA)</span>
+                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">OR locked 0% NOMAD</span>
+              </div>
+              <div id="nexusRegPills" class="nexus-pills-grid" role="group" aria-label="Toggle state sales-tax registration status">
+                <button class="nexus-reg-pill is-triggered" type="button" data-nexus-reg="FL" aria-pressed="false">
+                  <span class="nexus-pill-top"><span>FL</span><span class="nexus-pill-state">TRIG</span></span>
+                  <span class="nexus-pill-rate">$100k · 7.02%</span>
+                </button>
+                <button class="nexus-reg-pill is-triggered" type="button" data-nexus-reg="GA" aria-pressed="false">
+                  <span class="nexus-pill-top"><span>GA</span><span class="nexus-pill-state">TRIG</span></span>
+                  <span class="nexus-pill-rate">$100k|200 · 7.38%</span>
+                </button>
+                <button class="nexus-reg-pill is-approaching" type="button" data-nexus-reg="WA" aria-pressed="false">
+                  <span class="nexus-pill-top"><span>WA</span><span class="nexus-pill-state">WATCH</span></span>
+                  <span class="nexus-pill-rate">$100k · 9.38%</span>
+                </button>
+                <button class="nexus-reg-pill is-approaching" type="button" data-nexus-reg="PA" aria-pressed="false">
+                  <span class="nexus-pill-top"><span>PA</span><span class="nexus-pill-state">WATCH</span></span>
+                  <span class="nexus-pill-rate">$100k · 6.34%</span>
+                </button>
+                <button class="nexus-reg-pill" type="button" data-nexus-reg="CO" aria-pressed="false">
+                  <span class="nexus-pill-top"><span>CO</span><span class="nexus-pill-state">SAFE</span></span>
+                  <span class="nexus-pill-rate">$100k · 7.81%</span>
+                </button>
+                <button class="nexus-reg-pill is-registered" type="button" data-nexus-reg="CA" aria-pressed="true">
+                  <span class="nexus-pill-top"><span>CA</span><span class="nexus-pill-state">REG</span></span>
+                  <span class="nexus-pill-rate">$500k · 8.85%</span>
+                </button>
+                <button class="nexus-reg-pill is-registered" type="button" data-nexus-reg="TX" aria-pressed="true">
+                  <span class="nexus-pill-top"><span>TX</span><span class="nexus-pill-state">REG</span></span>
+                  <span class="nexus-pill-rate">$500k · 8.20%</span>
+                </button>
+                <button class="nexus-reg-pill is-registered" type="button" data-nexus-reg="NY" aria-pressed="true">
+                  <span class="nexus-pill-top"><span>NY</span><span class="nexus-pill-state">REG</span></span>
+                  <span class="nexus-pill-rate">$500k&amp;100 · 8.53%</span>
+                </button>
+                <button class="nexus-reg-pill is-exempt" type="button" data-nexus-reg="OR" aria-pressed="false" aria-disabled="true" title="Oregon has no state sales tax (NOMAD exempt)">
+                  <span class="nexus-pill-top"><span>OR</span><span class="nexus-pill-state">EXEMPT</span></span>
+                  <span class="nexus-pill-rate">0% NOMAD</span>
+                </button>
+              </div>
+
+              <div class="vault-metrics">
+                <div class="vmetric">
+                  <div class="vmetric-k">Triggered States</div>
+                  <div id="nexusMetricTriggered" class="vmetric-v tabular bad">2</div>
+                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">unregistered ≥100%</div>
+                </div>
+                <div class="vmetric">
+                  <div class="vmetric-k">Approaching (≥80%)</div>
+                  <div id="nexusMetricApproaching" class="vmetric-v tabular warn">2</div>
+                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">early-warning watch</div>
+                </div>
+                <div class="vmetric">
+                  <div class="vmetric-k">Registered States</div>
+                  <div id="nexusMetricRegistered" class="vmetric-v tabular safe">3</div>
+                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">collecting &amp; remitting</div>
+                </div>
+                <div class="vmetric">
+                  <div class="vmetric-k">Est. Back-Tax Exposure</div>
+                  <div id="nexusMetricExposure" class="vmetric-v tabular bad">$14,791.68</div>
+                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">taxable × avg rate</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- ===================================================================
-         Chapter 04 — Living Documentation Monograph Reader (21 Chapters)
+         Chapter 04 — Living Documentation Monograph Reader (22 Chapters)
          =================================================================== -->
     <section id="living-docs" class="chapter chapter-sunken" aria-labelledby="livingDocsTitle">
       <div class="wrap">
@@ -1090,26 +1374,27 @@
           <p class="chapter-lead">
             Written for both solo shop owners and systems engineers, complete with our four vector architecture
             diagrams, root <code>ARCHITECTURE.md</code> codebase map (<code>make verify</code>), verified
-            <strong>30-Engine Benchmarks</strong>, fifteen accepted ADRs (including B2B Wholesale AR Aging [CECL]
-            &amp; Promo Discount-Stacking Margin Auditor <code>ADR-0015</code>, GAAP 3-Statement Financial Package
-            Tie-Out &amp; Multi-Warehouse Inventory Rebalancing <code>ADR-0014</code>, Multi-Processor Payout
-            Reconciliation &amp; Visa VAMP / Mastercard ECP Chargeback Shield <code>ADR-0013</code>, Recurring Revenue
-            MRR/NRR &amp; 51-Jurisdiction US Economic Nexus <code>ADR-0012</code>, Quad-Facade Python SDK &amp;
-            Autonomous CFO Brief Orchestration <code>ADR-0011</code>, Exact Hamilton Apportionment
-            <code>ADR-0010</code>, Triple-Facade REST API Modularization <code>ADR-0009</code>, Modular CLI &amp; MCP
-            Facades <code>ADR-0008</code>, Portfolio Merkle Consolidation <code>ADR-0007</code>, Margin Sentinel
-            <code>ADR-0006</code> &amp; Audit Packets <code>ADR-0005</code>), ALL 7/7 Core Wiki Handbooks,
-            2 Executive Browser PWA Studios (<code>#cfoStudio</code> &amp; <code>#statementsStudio</code>), and live
-            interactive <code>#runway-studio</code> &amp; <code>#poas-studio</code>. Press
-            <span class="kbd">⌘K</span> anytime to jump directly to any chapter or MCP tool.
+            <strong>32-Engine Benchmarks</strong>, sixteen accepted ADRs (including FP&amp;A Budget-vs-Actuals &amp;
+            Supplier OTIF Scorecard <code>ADR-0016</code>, B2B Wholesale AR Aging [CECL] &amp; Promo Discount-Stacking
+            Margin Auditor <code>ADR-0015</code>, GAAP 3-Statement Financial Package Tie-Out &amp; Multi-Warehouse
+            Inventory Rebalancing <code>ADR-0014</code>, Multi-Processor Payout Reconciliation &amp; Visa VAMP /
+            Mastercard ECP Chargeback Shield <code>ADR-0013</code>, Recurring Revenue MRR/NRR &amp; 51-Jurisdiction US
+            Economic Nexus <code>ADR-0012</code>, Quad-Facade Python SDK &amp; Autonomous CFO Brief Orchestration
+            <code>ADR-0011</code>, Exact Hamilton Apportionment <code>ADR-0010</code>, Triple-Facade REST API
+            Modularization <code>ADR-0009</code>, Modular CLI &amp; MCP Facades <code>ADR-0008</code>, Portfolio
+            Merkle Consolidation <code>ADR-0007</code>, Margin Sentinel <code>ADR-0006</code> &amp; Audit Packets
+            <code>ADR-0005</code>), ALL 7/7 Core Wiki Handbooks, 2 Executive Browser PWA Studios
+            (<code>#cfoStudio</code> &amp; <code>#statementsStudio</code>), and ALL 3 Live Zero-CDN Interactive SVG
+            Studios (<code>#runway-studio</code>, <code>#poas-studio</code> &amp; <code>#nexus-studio</code>). Press
+            <span class="kbd">⌘K</span> anytime to jump directly to any of 22 chapters or 50 MCP tools.
           </p>
         </header>
 
         <div class="docs-shell reveal">
           <aside class="docs-rail" aria-label="Documentation chapters">
             <div class="docs-rail-head">
-              <span>Handbook · 21 Chapters</span>
-              <span>v3.4</span>
+              <span>Handbook · 22 Chapters</span>
+              <span>v3.5</span>
             </div>
             <div id="docsNavList" class="docs-nav-list"></div>
           </aside>
@@ -1133,14 +1418,15 @@
           <p class="chapter-lead">
             Inspect verbatim production code straight from <code>src/omni_one/</code> (mapped end-to-end in root
             <code>ARCHITECTURE.md</code>): RFC-8785 cross-language hash parity, pure sidecars that preserve frozen
-            contracts (including B2B Wholesale AR Aging &amp; ASC 326 CECL Credit Shield and Promo Discount-Stacking
-            Margin Auditor in <code>ADR-0015</code>, GAAP 3-Statement 4-way exact-cent tie-out &amp; Multi-Warehouse
-            Inventory Rebalancing in <code>ADR-0014</code>, Multi-Processor Payout Reconciliation &amp; Visa VAMP /
-            Mastercard ECP Chargeback Shield in <code>ADR-0013</code>, plus Recurring Revenue &amp; 51-Jurisdiction
-            Nexus in <code>ADR-0012</code>), exact Hamilton apportionment (<code>ADR-0010</code>), lock-free atomic
-            JSON state, and our Quad-Facade Modular Architecture across <code>src/omni_one/mcp/</code>,
-            <code>src/omni_one/cli_commands/</code>, <code>src/omni_one/api/routes/</code> &amp;
-            <code>src/omni_one/sdk/</code>.
+            contracts (including FP&amp;A Budget-vs-Actuals &amp; Price/Volume Variance and Supplier OTIF Scorecard
+            &amp; Cost-Creep Auditor in <code>ADR-0016</code>, B2B Wholesale AR Aging &amp; ASC 326 CECL Credit Shield
+            and Promo Discount-Stacking Margin Auditor in <code>ADR-0015</code>, GAAP 3-Statement 4-way exact-cent
+            tie-out &amp; Multi-Warehouse Inventory Rebalancing in <code>ADR-0014</code>, Multi-Processor Payout
+            Reconciliation &amp; Visa VAMP / Mastercard ECP Chargeback Shield in <code>ADR-0013</code>, plus
+            Recurring Revenue &amp; 51-Jurisdiction Nexus in <code>ADR-0012</code>), exact Hamilton apportionment
+            (<code>ADR-0010</code>), lock-free atomic JSON state, and our Quad-Facade Modular Architecture across
+            <code>src/omni_one/mcp/</code>, <code>src/omni_one/cli_commands/</code>,
+            <code>src/omni_one/api/routes/</code> &amp; <code>src/omni_one/sdk/</code>.
           </p>
         </header>
 
@@ -1160,7 +1446,7 @@
               <span class="guarantee-pill ok">0 Mypy Errors</span>
               <span class="guarantee-pill ok">0 DeprecationWarnings</span>
               <span class="guarantee-pill ok">PEP 561 py.typed</span>
-              <span class="guarantee-pill">3,004+ Property Proofs</span>
+              <span class="guarantee-pill">3,284+ Property Proofs</span>
             </div>
           </div>
 
@@ -1188,17 +1474,17 @@
                 <span class="arch-layer-num">L2 · Compute</span>
                 <span class="arch-layer-arrow" aria-hidden="true">→</span>
               </div>
-              <h4>Close Engines &amp; 31 Pure Sidecars</h4>
+              <h4>Close Engines &amp; 33 Pure Sidecars</h4>
               <p>
-                12 autonomous close engines plus 31 pure sidecars &amp; orchestrators — B2B Wholesale AR Aging (CECL) &amp; Promo Margin Auditor (<code>ADR-0015</code>), GAAP 3-Statement Financial Package &amp; Multi-Warehouse Inventory Rebalancer (<code>ADR-0014</code>), Multi-Processor Payout Reconciler &amp; Visa VAMP / MC ECP Chargeback Shield (<code>ADR-0013</code>), Subscription MRR/NRR &amp; 51-Jurisdiction US Nexus (<code>ADR-0012</code>), 10-Engine Autonomous CFO Brief (<code>ADR-0011</code>), Ad-Spend POAS &amp; Stop-Loss, Landed-Cost Tariff Shield (<code>ADR-0010</code>), Dead-Stock Liquidation, IRS 1099-K Tax Season, SKU Pricing, Cash Runway, Cohorts, 8-Channel Fee Auditor, Portfolio Consolidator (<code>ADR-0007</code>), Margin Sentinel, Audit Packets, 12-currency FX, GL &amp; Close Diff.
+                12 autonomous close engines plus 33 pure sidecars &amp; orchestrators — FP&amp;A Budget-vs-Actuals &amp; Supplier OTIF Scorecard (<code>ADR-0016</code>), B2B Wholesale AR Aging (CECL) &amp; Promo Margin Auditor (<code>ADR-0015</code>), GAAP 3-Statement Financial Package &amp; Multi-Warehouse Inventory Rebalancer (<code>ADR-0014</code>), Multi-Processor Payout Reconciler &amp; Visa VAMP / MC ECP Chargeback Shield (<code>ADR-0013</code>), Subscription MRR/NRR &amp; 51-Jurisdiction US Nexus (<code>ADR-0012</code>), 10-Engine Autonomous CFO Brief (<code>ADR-0011</code>), Ad-Spend POAS &amp; Stop-Loss, Landed-Cost Tariff Shield (<code>ADR-0010</code>), Dead-Stock Liquidation, IRS 1099-K Tax Season, SKU Pricing, Cash Runway, Cohorts, 8-Channel Fee Auditor, Portfolio Consolidator (<code>ADR-0007</code>), Margin Sentinel, Audit Packets, 12-currency FX, GL &amp; Close Diff.
               </p>
               <div class="arch-modules">
+                <code>packs/budget_variance.py · supplier_scorecard.py</code>
                 <code>packs/ar_aging.py · promo_auditor.py</code>
                 <code>packs/financial_statements.py · warehouse_rebalancer.py</code>
-                <code>packs/payout_reconciler.py · chargeback_shield.py</code>
                 <code>packs/cfo_orchestrator.py · ad_roas.py</code>
               </div>
-              <div class="arch-layer-foot">$0.00 LLM math · 0¢ CECL/promo/GAAP drift</div>
+              <div class="arch-layer-foot">$0.00 LLM math · 0¢ FP&amp;A/supplier/CECL drift</div>
             </article>
 
             <article class="arch-layer">
@@ -1206,17 +1492,17 @@
                 <span class="arch-layer-num">L3 · Integrity</span>
                 <span class="arch-layer-arrow" aria-hidden="true">→</span>
               </div>
-              <h4>VCP v1, CECL/Promo &amp; Portfolio Merkle</h4>
+              <h4>VCP v1, FP&amp;A &amp; Portfolio Merkle</h4>
               <p>
-                RFC-6962/8785 Merkle trees (9.59ms / 500 claims), exact 5-bucket CECL AR &amp; signed rational Hamilton promo stacking conservation (ADR-0015), 4-way exact-cent GAAP 3-statement tie-out &amp; 0-unit multi-warehouse conservation (ADR-0014), 10-engine <code>cfo_brief_merkle_root</code> (ADR-0011), hierarchical <code>portfolio_merkle_root</code> with <code>O(log K)</code> proofs (ADR-0007), balanced CPA clearing journals &amp; SHA-256 zero-PII redaction (ADR-0013), reproducible 13-file <code>.zip</code> + stdlib <code>verify.py</code> (ADR-0005).
+                RFC-6962/8785 Merkle trees (9.59ms / 500 claims), 3-way FP&amp;A Price/Volume + Reforecast &amp; Supplier Cost-Creep conservation (ADR-0016), exact 5-bucket CECL AR &amp; signed rational Hamilton promo stacking conservation (ADR-0015), 4-way exact-cent GAAP 3-statement tie-out &amp; 0-unit multi-warehouse conservation (ADR-0014), 10-engine <code>cfo_brief_merkle_root</code> (ADR-0011), hierarchical <code>portfolio_merkle_root</code> with <code>O(log K)</code> proofs (ADR-0007), balanced CPA clearing journals &amp; SHA-256 zero-PII redaction (ADR-0013), reproducible 13-file <code>.zip</code> + stdlib <code>verify.py</code> (ADR-0005).
               </p>
               <div class="arch-modules">
-                <code>core/proof.py · packs/ar_aging.py · promo_auditor.py</code>
-                <code>packs/financial_statements.py · cfo_orchestrator.py</code>
+                <code>core/proof.py · packs/budget_variance.py · supplier_scorecard.py</code>
+                <code>packs/ar_aging.py · promo_auditor.py · financial_statements.py</code>
                 <code>packs/audit_packet.py (verify.py)</code>
                 <code>packs/watcher.py · infra/store.py</code>
               </div>
-              <div class="arch-layer-foot">916.7/s verify · 3,004+ property proofs</div>
+              <div class="arch-layer-foot">916.7/s verify · 3,284+ property proofs</div>
             </article>
 
             <article class="arch-layer">
@@ -1224,17 +1510,17 @@
                 <span class="arch-layer-num">L4 · Surfaces</span>
                 <span class="arch-layer-arrow arch-layer-done" aria-hidden="true">✓</span>
               </div>
-              <h4>Quad-Facade MCP v3.4 / CLI / REST / SDKs</h4>
+              <h4>Quad-Facade MCP v3.5 (50 Tools) / CLI / REST / SDKs</h4>
               <p>
-                Quad-Facade Modular Architecture (<code>ADR-0008</code>–<code>ADR-0015</code>, mapped in <code>ARCHITECTURE.md</code>): <code>mcp_server.py</code> → <code>mcp/</code> (48 tools · 27 URIs · 4 prompts), <code>cli.py</code> → <code>cli_commands/</code> (28 commands · 6.6ms), <code>api/ops.py</code> → <code>api/routes/</code>, <code>client.py</code> → <code>sdk/</code> (6.0ms · 0 <code># type: ignore</code>), 2 Executive Browser PWA Studios (<code>/close/#cfoStudio</code> &amp; <code>/accountant/#statementsStudio</code>), <code>#poas-studio</code>, and <code>@omni-one/sdk-ts</code> v3.4 (238/238 checks, 35 endpoints).
+                Quad-Facade Modular Architecture (<code>ADR-0008</code>–<code>ADR-0016</code>, mapped in <code>ARCHITECTURE.md</code>): <code>mcp_server.py</code> → <code>mcp/</code> (50 tools · 29 URIs · 4 prompts), <code>cli.py</code> → <code>cli_commands/</code> (30 commands · 6.6ms), <code>api/ops.py</code> → <code>api/routes/</code>, <code>client.py</code> → <code>sdk/</code> (6.0ms · 0 <code># type: ignore</code>), 3 Live Zero-CDN SVG Studios (<code>#runway-studio</code>, <code>#poas-studio</code>, <code>#nexus-studio</code>) + 2 Executive Browser PWA Studios (<code>/close/#cfoStudio</code> &amp; <code>/accountant/#statementsStudio</code>), and <code>@omni-one/sdk-ts</code> v3.5 (260/260 checks, 37 endpoints).
               </p>
               <div class="arch-modules">
                 <code>client.py → sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py</code>
                 <code>api/ops.py → api/routes/{meta,seller_sidecars,domain_closes}.py</code>
-                <code>cli.py → cli_commands/ · mcp_server.py → mcp/ (48 tools)</code>
-                <code>sdks/ts/ (v3.4 · 238/238 checks · 35 endpoints)</code>
+                <code>cli.py → cli_commands/ · mcp_server.py → mcp/ (50 tools)</code>
+                <code>sdks/ts/ (v3.5 · 260/260 checks · 37 endpoints)</code>
               </div>
-              <div class="arch-layer-foot">Quad-Facade · 30-Engine Benchmarks</div>
+              <div class="arch-layer-foot">Quad-Facade · 32-Engine Benchmarks</div>
             </article>
           </div>
         </div>
@@ -1242,21 +1528,22 @@
     </section>
 
     <!-- ===================================================================
-         Chapter 06 — Modular MCP v3.4 & CLI Command Theater (28 Sessions)
+         Chapter 06 — Modular MCP v3.5 (50 Tools) & CLI Command Theater (30 Sessions)
          =================================================================== -->
     <section id="mcp-theater" class="chapter chapter-sunken" aria-labelledby="mcpTheaterTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">06 · AI-Native Adoption &amp; Quad-Facade Ergonomics</div>
+            <div class="chapter-num">06 · AI-Native Adoption &amp; 50 MCP Tools Milestone</div>
             <h2 id="mcpTheaterTitle" class="chapter-title">
               Connect Claude or Cursor in one command. Never let an LLM do math.
             </h2>
           </div>
           <p class="chapter-lead">
-            Omni-One's modular MCP v3.4 server (<code>src/omni_one/mcp/</code>) exposes 48 schema-complete tools, 27 live
-            resources and URI templates (including <code>omni://shop/ar-aging</code>,
-            <code>omni://shop/promo-audit</code>, <code>omni://shop/statements</code>,
+            Omni-One's modular MCP v3.5 server (<code>src/omni_one/mcp/</code>) crosses the <strong>50 MCP Tools
+            Milestone</strong>: 50 schema-complete tools, 29 live resources and URI templates (including
+            <code>omni://shop/budget-variance</code>, <code>omni://shop/suppliers</code>,
+            <code>omni://shop/ar-aging</code>, <code>omni://shop/promo-audit</code>, <code>omni://shop/statements</code>,
             <code>omni://shop/rebalance</code>, <code>omni://shop/payouts</code>,
             <code>omni://shop/chargebacks</code>, <code>omni://shop/subscriptions</code>,
             <code>omni://shop/nexus</code>, <code>omni://shop/cfo-brief</code>, <code>omni://shop/ad-roas</code>,
@@ -1266,7 +1553,7 @@
             <code>omni://shop/sentinel</code>, <code>omni://shop/audit-manifest</code>, and <code>omni://shop/ledger</code>),
             and 4 grounded prompts over isolated stdio — backed by our Quad-Facade <code>mcp/</code>,
             <code>cli_commands/</code>, <code>api/routes/</code> &amp; <code>sdk/</code> architecture
-            (<code>ADR-0008</code>–<code>ADR-0015</code>). Click any of the 28 flagship CLI sessions below.
+            (<code>ADR-0008</code>–<code>ADR-0016</code>). Click any of the 30 flagship CLI sessions below.
           </p>
         </header>
 
@@ -1301,6 +1588,8 @@
               <button class="term-tab" type="button" data-session="rebalance">26 · rebalance</button>
               <button class="term-tab" type="button" data-session="ar-aging">27 · ar-aging</button>
               <button class="term-tab" type="button" data-session="promo-audit">28 · promo-audit</button>
+              <button class="term-tab" type="button" data-session="budget-variance">29 · budget-variance</button>
+              <button class="term-tab" type="button" data-session="suppliers">30 · suppliers</button>
             </div>
             <div class="terminal-body">
               <div class="term-cmd-bar">
@@ -1313,30 +1602,31 @@
 
           <div class="mcp-catalog">
             <div class="mcp-head">
-              <h3>MCP v3.4 Surface Inventory</h3>
-              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">48 Tools · 27 URIs · 4 Prompts</span>
+              <h3>MCP v3.5 Surface Inventory</h3>
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">50 Tools · 29 URIs · 4 Prompts</span>
             </div>
 
             <div id="mcpFilterBar" class="mcp-filters" role="group" aria-label="Filter MCP tools by category">
-              <button class="filter-btn active" type="button" data-filter="all">All (48)</button>
+              <button class="filter-btn active" type="button" data-filter="all">All (50)</button>
               <button class="filter-btn" type="button" data-filter="core">Core (6)</button>
               <button class="filter-btn" type="button" data-filter="proof">Proof (5)</button>
-              <button class="filter-btn" type="button" data-filter="sidecar">Sidecars (25)</button>
+              <button class="filter-btn" type="button" data-filter="sidecar">Sidecars (27)</button>
               <button class="filter-btn" type="button" data-filter="domain">Domain (12)</button>
             </div>
 
             <div id="mcpToolList" class="tool-list"></div>
 
             <div class="mcp-uri-block">
-              <div><strong>Live Resources &amp; Templates (27 URIs)</strong></div>
-              <div><code>omni://shop/ar-aging</code> · <code>omni://shop/promo-audit</code> · <code>omni://shop/statements</code></div>
-              <div><code>omni://shop/rebalance</code> · <code>omni://shop/payouts</code> · <code>omni://shop/chargebacks</code></div>
-              <div><code>omni://shop/subscriptions</code> · <code>omni://shop/nexus</code> · <code>omni://shop/cfo-brief</code></div>
-              <div><code>omni://shop/ad-roas</code> · <code>omni://shop/latest</code> · <code>omni://shop/tax-reserve</code></div>
-              <div><code>omni://shop/ledger</code> · <code>omni://shop/audit-manifest</code> · <code>omni://shop/sentinel</code></div>
-              <div><code>omni://shop/fee-audit</code> · <code>omni://portfolio/consolidated</code> · <code>omni://shop/runway</code></div>
-              <div><code>omni://shop/cohorts</code> · <code>omni://shop/tax-season</code> · <code>omni://shop/pricing</code></div>
-              <div><code>omni://shop/landed-cost</code> · <code>omni://shop/dead-stock</code> · <code>omni://shop/checklist</code> · <code>omni://vcp/spec</code></div>
+              <div><strong>Live Resources &amp; Templates (29 URIs)</strong></div>
+              <div><code>omni://shop/budget-variance</code> · <code>omni://shop/suppliers</code> · <code>omni://shop/ar-aging</code></div>
+              <div><code>omni://shop/promo-audit</code> · <code>omni://shop/statements</code> · <code>omni://shop/rebalance</code></div>
+              <div><code>omni://shop/payouts</code> · <code>omni://shop/chargebacks</code> · <code>omni://shop/subscriptions</code></div>
+              <div><code>omni://shop/nexus</code> · <code>omni://shop/cfo-brief</code> · <code>omni://shop/ad-roas</code></div>
+              <div><code>omni://shop/latest</code> · <code>omni://shop/tax-reserve</code> · <code>omni://shop/ledger</code></div>
+              <div><code>omni://shop/audit-manifest</code> · <code>omni://shop/sentinel</code> · <code>omni://shop/fee-audit</code></div>
+              <div><code>omni://portfolio/consolidated</code> · <code>omni://shop/runway</code> · <code>omni://shop/cohorts</code></div>
+              <div><code>omni://shop/tax-season</code> · <code>omni://shop/pricing</code> · <code>omni://shop/landed-cost</code></div>
+              <div><code>omni://shop/dead-stock</code> · <code>omni://shop/checklist</code> · <code>omni://vcp/spec</code></div>
               <div><code>omni://shop/{shop}/history</code> · <code>omni://shop/{shop}/claim/{claim_id}</code></div>
             </div>
           </div>
@@ -1413,12 +1703,12 @@
               <h3>Visual 3-Min Guide</h3>
               <p>
                 Zero-jargon interactive handbook pairing inline architecture diagrams, marketplace export cheat-sheets,
-                and ready-to-paste MCP copilot recipes.
+                and ready-to-paste MCP v3.5 (50-tool) copilot recipes.
               </p>
               <ul class="door-points">
                 <li>Dedicated paths for Shop Owners, CPAs/Lenders &amp; AI Developers</li>
                 <li>Root <code>ARCHITECTURE.md</code> codebase map, modernized <code>CONTRIBUTING.md</code> / <code>SECURITY.md</code> &amp; <code>make verify</code></li>
-                <li>ALL 7/7 Core Wiki Handbooks in <code>docs/wiki/</code> + 15 accepted ADRs (<code>ADR-0001</code>–<code>ADR-0015</code>)</li>
+                <li>ALL 7/7 Core Wiki Handbooks in <code>docs/wiki/</code> + 16 accepted ADRs (<code>ADR-0001</code>–<code>ADR-0016</code>)</li>
                 <li>Single-file offline HTML — works anywhere with Wi-Fi off</li>
               </ul>
             </div>
@@ -1438,7 +1728,7 @@
   <footer class="colophon" role="contentinfo">
     <div class="wrap colophon-grid">
       <div class="colophon-brand">
-        <strong>Omni-One v3.4</strong> · Apache-2.0 · 159+ Modules · 3,400+ Tests + 3,004+ Property Proofs (1,424 in v3) · 0 Ruff · 0 Mypy · 0 DeprecationWarnings · Root <code>ARCHITECTURE.md</code> + <code>make verify</code> · Quad-Facade (<code>ADR-0008</code>–<code>ADR-0015</code>) · 30-Engine Benchmarks · 31 Pure Sidecars · 48 MCP Tools · 27 URIs · B2B Wholesale AR Aging (ASC 326 CECL) &amp; Promo Discount-Stacking Margin Auditor (<code>ADR-0015</code>) · GAAP 3-Statement Financial Package &amp; Multi-Warehouse Inventory Rebalancer (<code>ADR-0014</code>) · 2 Executive Browser PWA Studios (<code>/close/#cfoStudio</code> &amp; <code>/accountant/#statementsStudio</code>) · Live <code>#poas-studio</code> &amp; <code>#runway-studio</code> · ALL 7/7 Core Wiki Handbooks · <code>@omni-one/sdk-ts</code> v3.4.0 (238/238 checks · 86/86 contract · 35 endpoints) · Every dollar cites <code>[file:line]</code>.
+        <strong>Omni-One v3.5</strong> · Apache-2.0 · 161+ Modules · 3,600+ Tests + 3,284+ Property Proofs (1,704 in v3) · 0 Ruff · 0 Mypy · 0 DeprecationWarnings · Root <code>ARCHITECTURE.md</code> + <code>make verify</code> · Quad-Facade (<code>ADR-0008</code>–<code>ADR-0016</code>) · 32-Engine Benchmarks · 33 Pure Sidecars · <strong>50 MCP Tools Milestone</strong> · 29 URIs · FP&amp;A Budget-vs-Actuals &amp; Supplier OTIF Scorecard (<code>ADR-0016</code>) · B2B Wholesale AR Aging (CECL) &amp; Promo Margin Auditor (<code>ADR-0015</code>) · 3 Live Zero-CDN Studios (<code>#runway-studio</code>, <code>#poas-studio</code>, <code>#nexus-studio</code>) + 2 Executive Browser PWA Studios (<code>/close/#cfoStudio</code> &amp; <code>/accountant/#statementsStudio</code>) · ALL 7/7 Core Wiki Handbooks · <code>@omni-one/sdk-ts</code> v3.5.0 (260/260 checks · 86/86 contract · 37 endpoints) · Every dollar cites <code>[file:line]</code>.
       </div>
       <nav class="colophon-links" aria-label="Footer links">
         <a href="./close/index.html">Daily Close PWA</a>
@@ -1458,13 +1748,13 @@
     <div class="palette-dialog">
       <div class="palette-search-row">
         <span class="mono" style="color:var(--emerald);font-weight:700">⌘</span>
-        <input id="cmdPaletteInput" class="palette-input" type="text" placeholder="Jump to any of 21 docs, 48 MCP tools, ar-aging, promo-audit, statements, rebalance, #poas-studio, or tamper test…" autocomplete="off">
+        <input id="cmdPaletteInput" class="palette-input" type="text" placeholder="Jump to any of 22 docs, 50 MCP tools, budget-variance, suppliers, #nexus-studio, #poas-studio, or tamper test…" autocomplete="off">
         <span class="kbd">ESC</span>
       </div>
       <div id="cmdPaletteResults" class="palette-results"></div>
       <div class="palette-foot">
         <span>↑↓ navigate · ↵ open · esc close</span>
-        <span>Omni-One v3.4 Index</span>
+        <span>Omni-One v3.5 Index</span>
       </div>
     </div>
   </div>

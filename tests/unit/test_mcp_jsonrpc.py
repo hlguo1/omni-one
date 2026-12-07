@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.4.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.5.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 48
-    assert len(TOOLS) == 48
+    assert len(tools) == 50
+    assert len(TOOLS) == 50
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -71,16 +71,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "rebalance",
         "ar_aging",
         "promo_audit",
+        "budget_variance",
+        "suppliers",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 48
+    assert len(list_mcp_tools()) == 50
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 25
+    assert len(rl["result"]["resources"]) == 27
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -103,6 +105,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/rebalance" in res_uris
     assert "omni://shop/ar-aging" in res_uris
     assert "omni://shop/promo-audit" in res_uris
+    assert "omni://shop/budget-variance" in res_uris
+    assert "omni://shop/suppliers" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -492,7 +496,43 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert pa_data["discount_conservation_residual_cents"] == 0
     assert pa_data["projected_30d_margin_saved_usd"] == 763.93
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.4 resources)
+    # 7j) v3.5 budget_variance & suppliers via JSON-RPC
+    bv_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 59,
+        "method": "tools/call",
+        "params": {"name": "budget_variance", "arguments": {"demo": True, "shop": "JSON-RPC FP&A"}},
+    })
+    assert bv_resp is not None and bv_resp["result"]["isError"] is False
+    bv_data = bv_resp["result"]["structuredContent"]
+    assert bv_data["schema_version"] == "budget-1.0"
+    assert bv_data["shop"] == "JSON-RPC FP&A"
+    assert bv_data["status"] == "BUDGET_OVERRUN_ALERT"
+    assert bv_data["variance_conservation_verified"] is True
+    assert bv_data["pv_conservation_verified"] is True
+    assert bv_data["reforecast_conservation_verified"] is True
+    assert bv_data["net_income_variance_usd"] == -15420.4
+    assert bv_data["full_year_reforecast_net_income_usd"] == 154971.6
+
+    sp_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 60,
+        "method": "tools/call",
+        "params": {"name": "suppliers", "arguments": {"demo": True, "shop": "JSON-RPC Procurement"}},
+    })
+    assert sp_resp is not None and sp_resp["result"]["isError"] is False
+    sp_data = sp_resp["result"]["structuredContent"]
+    assert sp_data["schema_version"] == "supplier-1.0"
+    assert sp_data["shop"] == "JSON-RPC Procurement"
+    assert sp_data["status"] == "SUPPLY_RISK_ALERT"
+    assert sp_data["creep_conservation_verified"] is True
+    assert sp_data["creep_conservation_residual_cents"] == 0
+    assert sp_data["score_conservation_verified"] is True
+    assert sp_data["po_count"] == 14
+    assert sp_data["supplier_count"] == 4
+    assert sp_data["total_recoverable_usd"] == 2145.4
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.5 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -744,6 +784,34 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert pa_res_payload["profit_conservation_verified"] is True
     assert pa_res_payload["projected_30d_margin_saved_usd"] == 763.93
 
+    rbv = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 61,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/budget-variance"},
+    })
+    assert rbv is not None and "result" in rbv
+    bv_res_payload = json.loads(rbv["result"]["contents"][0]["text"])
+    assert bv_res_payload["schema_version"] == "budget-1.0"
+    assert bv_res_payload["variance_conservation_verified"] is True
+    assert bv_res_payload["pv_conservation_verified"] is True
+    assert bv_res_payload["reforecast_conservation_verified"] is True
+    assert bv_res_payload["net_income_variance_usd"] == -15420.4
+
+    rsp = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 62,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/suppliers"},
+    })
+    assert rsp is not None and "result" in rsp
+    sp_res_payload = json.loads(rsp["result"]["contents"][0]["text"])
+    assert sp_res_payload["schema_version"] == "supplier-1.0"
+    assert sp_res_payload["creep_conservation_verified"] is True
+    assert sp_res_payload["score_conservation_verified"] is True
+    assert sp_res_payload["po_count"] == 14
+    assert sp_res_payload["total_recoverable_usd"] == 2145.4
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -776,6 +844,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "3.4.0"
-    assert len(lines[1]["result"]["tools"]) == 48
+    assert lines[0]["result"]["serverInfo"]["version"] == "3.5.0"
+    assert len(lines[1]["result"]["tools"]) == 50
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0
