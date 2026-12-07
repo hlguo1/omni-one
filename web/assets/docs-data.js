@@ -1,0 +1,490 @@
+/**
+ * Omni-One v2.1 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * ============================================================================
+ * Zero external JSON fetches needed: works seamlessly over https://, localhost,
+ * and offline file:// with instant search and zero layout shift.
+ */
+(function (rootScope) {
+  "use strict";
+
+  /** Interactive Hero Persona Profiles (demonstrates real-world adoption range) */
+  var PERSONAS = {
+    maya: {
+      id: "maya",
+      name: "Maya's Handmade Shop",
+      role: "Solo Maker · Etsy + Shopify + IG DMs",
+      caption: "Plate 01 · Golden Demo (seed 42 · 8 orders · 42 claims)",
+      gmv: 274.00,
+      trueProfit: 169.09,
+      marginPct: "61.7% landed margin",
+      safeSpend: 86.82,
+      taxVault: 42.27,
+      restock: 40.00,
+      urgentNote: "Reorder Tote Bag Handmade ×10 today (2.3 days left)",
+      digest: "f4d24d2d637b…049e6d"
+    },
+    carlos: {
+      id: "carlos",
+      name: "Atelier Norte Apparel",
+      role: "4-Person Brand · Shopify + Amazon + TikTok + Stripe",
+      caption: "Omnichannel Close · 142 orders · 4 channels unified",
+      gmv: 4280.00,
+      trueProfit: 2214.60,
+      marginPct: "51.7% landed margin",
+      safeSpend: 1120.95,
+      taxVault: 553.65,
+      restock: 540.00,
+      urgentNote: "Heavyweight Linen Overshirt ×45 PO drafted ($540.00)",
+      digest: "8a91e4c01b3f…c912a4"
+    },
+    priya: {
+      id: "priya",
+      name: "Meridian Fractional CFO",
+      role: "CPA Advisory · 12-Client Multi-Shop Rollup",
+      caption: "Rollup & Selective-Disclosure Audit · 100% offline",
+      gmv: 18540.00,
+      trueProfit: 10382.40,
+      marginPct: "56.0% portfolio margin",
+      safeSpend: 5986.80,
+      taxVault: 2595.60,
+      restock: 1800.00,
+      urgentNote: "Issued zero-PII kpi:true_profit cert for SBA credit line",
+      digest: "3c7b90ef28a1…7742d1"
+    }
+  };
+
+  /** 5 Interactive Getting Started Wizard Tracks */
+  var ONBOARD_TRACKS = {
+    unix: {
+      id: "unix",
+      label: "macOS / Linux",
+      time: "~60 seconds",
+      summary: "Install once in a clean virtualenv, run the guided setup, and open your printable Morning Brief.",
+      steps: [
+        {
+          num: "01",
+          title: "Clone & install offline core ($0 dependencies)",
+          cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
+          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0 by default."
+        },
+        {
+          num: "02",
+          title: "Run the 60-second guided onboarding ritual",
+          cmd: "omni-one onboard",
+          note: "Creates your inbox folder, executes your first verified close, computes your Tax Vault, and emits morning_brief.html."
+        },
+        {
+          num: "03",
+          title: "Drop real exports & automate every morning",
+          cmd: "omni-one watch ~/omni-one-shop/inbox --out ~/omni-one-shop/closes",
+          note: "Debounced watcher ignores partial downloads (.crdownload/.part) and chains each day's VCP proof automatically."
+        }
+      ]
+    },
+    mcp: {
+      id: "mcp",
+      label: "Claude / Cursor MCP",
+      time: "~30 seconds",
+      summary: "Attach all 24 tools, 6 live resources, and 4 zero-math prompts to your AI copilot with atomic config backups.",
+      steps: [
+        {
+          num: "01",
+          title: "Preview or install MCP server config safely",
+          cmd: "omni-one mcp install --client claude --dry-run && omni-one mcp install --client claude",
+          note: "Supports --client claude | claude-code | cursor | windsurf | print. Creates a timestamped .bak backup and fails closed on corrupt JSON."
+        },
+        {
+          num: "02",
+          title: "Verify all 8 stdio protocol invariants",
+          cmd: "omni-one mcp inspect",
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 24/24 tool schemas, 6 resources, and 4 prompts."
+        },
+        {
+          num: "03",
+          title: "Ask Claude grounded questions (zero LLM math)",
+          cmd: "\"Read omni://shop/tax-reserve and tell me how much is safe to draw today.\"",
+          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a dollar figure."
+        }
+      ]
+    },
+    browser: {
+      id: "browser",
+      label: "Zero-Install Browser PWA",
+      time: "Instant (0s)",
+      summary: "No Python, no terminal, no cloud account. Open the zero-CDN PWAs directly from your browser or local disk.",
+      steps: [
+        {
+          num: "01",
+          title: "Explore the Golden Demo in Daily Close PWA",
+          cmd: "./close/index.html?demo=1",
+          actionHref: "./close/index.html?demo=1",
+          actionLabel: "Launch Daily Close Demo →",
+          note: "Start in Simple View (5 calm tabs) or flip to CFO View (all 9 deep ledgers, What-If simulator, and Safe-to-Spend Vault)."
+        },
+        {
+          num: "02",
+          title: "Independently verify any proof offline",
+          cmd: "./accountant/index.html",
+          actionHref: "./accountant/index.html",
+          actionLabel: "Open Accountant Verifier →",
+          note: "Drop proof.json or a zero-PII disclosure_proof.json card. Automatic FIPS 180-4 SHA-256 works even over file://."
+        },
+        {
+          num: "03",
+          title: "Share the 3-minute visual guide with your team",
+          cmd: "./guide/index.html",
+          actionHref: "./guide/index.html",
+          actionLabel: "Open 3-Min Visual Guide →",
+          note: "Includes 2-click export cheat sheets for Shopify, Etsy, Amazon, TikTok Shop, Square, and Stripe."
+        }
+      ]
+    },
+    docker: {
+      id: "docker",
+      label: "Docker & Self-Host",
+      time: "~90 seconds",
+      summary: "Spin up the full FastAPI REST server, OpenAPI docs, and all offline PWAs in a single verified container.",
+      steps: [
+        {
+          num: "01",
+          title: "Start the complete Omni-One container stack",
+          cmd: "docker compose up -d",
+          note: "Serves the showcase at /showcase/, Daily Close PWA at /close/, Accountant Verifier at /accountant/, and OpenAPI at /api/docs."
+        },
+        {
+          num: "02",
+          title: "Verify health & readiness probes",
+          cmd: "curl -sf http://localhost:5003/health && curl -sf http://localhost:5003/readiness",
+          note: "Every release is verified in GitHub Actions against full Docker build + health + live /api/v1/auto/close."
+        },
+        {
+          num: "03",
+          title: "Call deterministic REST endpoints or Python/TS SDK",
+          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/tax-reserve -H 'Content-Type: application/json' -d '{\"demo\": true, \"income_tax_rate_pct\": 25}'",
+          note: "Matches OmniOneClient Python SDK and generated TypeScript SDK contracts 1-to-1."
+        }
+      ]
+    },
+    windows: {
+      id: "windows",
+      label: "Windows PowerShell",
+      time: "~60 seconds",
+      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP support.",
+      steps: [
+        {
+          num: "01",
+          title: "Create isolated venv & install Omni-One",
+          cmd: "py -3.12 -m venv .venv; .\\.venv\\Scripts\\Activate.ps1; pip install -r requirements-seller.txt; pip install -e .",
+          note: "Uses pure-Python stdlib + lightweight scientific deps; zero WSL required."
+        },
+        {
+          num: "02",
+          title: "Run guided onboarding & inspect Morning Brief",
+          cmd: "omni-one onboard --demo --non-interactive",
+          note: "Generates the complete 8-file daily close bundle including self-contained morning_brief.html."
+        },
+        {
+          num: "03",
+          title: "Connect Cursor or Claude Desktop on Windows",
+          cmd: "omni-one mcp install --client cursor",
+          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail."
+        }
+      ]
+    }
+  };
+
+  /** 8 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  var DOCS_CHAPTERS = [
+    {
+      id: "quickstart",
+      num: "Doc 01",
+      track: "Shop Owner",
+      title: "60-Second Shop Owner Quickstart",
+      readTime: "2 min read",
+      sourcePath: "docs/wiki/01-owner-60-second-start.md",
+      summary: "From messy exports to an 8-file verifiable morning close — zero OAuth integrations, zero cloud accounts, zero spreadsheet formulas.",
+      diagram: "./assets/diagrams/01-morning-close-flow.svg",
+      diagramCaption: "End-to-end deterministic morning close flow: messy files in → 8 cited, cryptographically sealed artifacts out.",
+      sections: [
+        {
+          heading: "Why sellers close the day instead of staring at dashboards",
+          body: "Small omnichannel shops drown in fragmented tabs: Shopify says one revenue number, Etsy withholds fees, Stripe holds a rolling reserve, and an angry DM sits unread on Instagram. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs six concrete morning decisions in under a second."
+        },
+        {
+          heading: "The 8-file Morning Bundle",
+          bullets: [
+            "morning_brief.html — 25.7 KB zero-CDN printable executive card with 3 inline SVG charts and 1-click mailto: POs",
+            "close.json & close.csv — Complete cited P&L, KPIs, SKU unit economics, and payout reconciliation",
+            "reorder.csv & po.txt — Stockout urgency ranked by profit-at-risk plus ready-to-send supplier purchase orders",
+            "replies.txt — Prioritized P0/P1 customer reply drafts citing exact [file:line] order evidence",
+            "proof.json — RFC-6962 SHA-256 Merkle receipt sealing every raw input byte and every extracted claim"
+          ]
+        }
+      ],
+      codeTitle: "Run your first verified close",
+      codeLang: "bash",
+      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Now run on your real folder (any messy CSVs, DMs, invoice photos):\nomni-one close --folder ~/Downloads/today_exports --out ./close_today --shop \"My Shop\""
+    },
+    {
+      id: "tax-vault",
+      num: "Doc 02",
+      track: "Shop Owner",
+      title: "Money Walk & Safe-to-Spend Tax Vault",
+      readTime: "3 min read",
+      sourcePath: "docs/wiki/02-money-and-tax-vault.md",
+      summary: "Translate landed accrual profit into exact daily bank transfers for IRS quarterly taxes, sales tax escrow, urgent restocks, and dispute buffers.",
+      diagram: "./assets/diagrams/04-safe-to-spend-waterfall.svg",
+      diagramCaption: "Golden Demo cash walk from $274.00 Gross Sales down to $86.82 Safe-to-Spend cash.",
+      sections: [
+        {
+          heading: "The founder cash trap solved mathematically",
+          body: "Accrual profit tells you whether your unit economics work, not whether your bank balance is safe to spend. Implemented as a pure sidecar in src/omni_one/packs/tax_cash_reserve.py, Omni-One peels off Sales Tax Escrow, Income Tax Vault (default 25%), and Urgent Restock PO cash before reporting your Safe-to-Spend owner draw — plus flags your next IRS quarterly deadline."
+        },
+        {
+          heading: "Pure-Sidecar Guarantee",
+          bullets: [
+            "Reads close.json without ever mutating build_daily_close() or close_accounting_payload()",
+            "Computes quarterly_tax_projection_usd scaled cleanly from your close period_days",
+            "Separates Safe-to-Spend ($86.82) from post-dispute-buffer exposure ($102.75 at risk in 3 DMs)",
+            "Accessible via CLI, REST (POST /api/v1/seller/tax-reserve), MCP tool tax_cash_reserve, and omni://shop/tax-reserve"
+          ]
+        }
+      ],
+      codeTitle: "Compute Safe-to-Spend via Python SDK or REST",
+      codeLang: "python",
+      code: "from omni_one.client import OmniOneClient\n\nclient = OmniOneClient()\nvault = client.tax_cash_reserve(demo=True, income_tax_rate_pct=25.0, sales_tax_rate_pct=0.0)\nprint(vault[\"daily_transfer_note\"])          # Move $42.27 to Tax Sub-Account today\nprint(vault[\"safe_to_spend_from_period_usd\"]) # 86.82\nprint(vault[\"next_irs_due_date\"])            # 2027-01-15"
+    },
+    {
+      id: "vcp-proof",
+      num: "Doc 03",
+      track: "CPA & Lender",
+      title: "VCP v1 Cryptography & Selective Disclosure",
+      readTime: "4 min read",
+      sourcePath: "docs/wiki/03-proof-certificates-and-cpa.md",
+      summary: "Prove a single KPI like kpi:true_profit = $169.09 to a bank, landlord, or acquirer using an O(log N) RFC-6962 Merkle path while customer PII stays strictly redacted.",
+      diagram: "./assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
+      diagramCaption: "Selective disclosure Merkle inclusion proof: reveal 1 leaf + 6 sibling hashes, redact 41 other claims and all customer PII.",
+      sections: [
+        {
+          heading: "Four mathematical commitments in every close",
+          bullets: [
+            "inputs_root — Merkle root over every raw source file's relative path, byte length, and SHA-256 digest",
+            "evidence_root — Binary RFC-6962 Merkle root (0x00 leaf / 0x01 node) over all extracted [file:line] claims",
+            "close_digest — Canonical RFC-8785 JCS SHA-256 over the deterministic accounting payload",
+            "chain_hash — Longitudinal link tying today's close cryptographically to yesterday's close (GENESIS on day 1)"
+          ]
+        },
+        {
+          heading: "Works offline even over file://",
+          body: "Because browsers disable window.crypto.subtle on file:// origins, Omni-One bundles a zero-dependency pure-JS FIPS 180-4 SHA-256 engine with RFC-8785 float normalization (274.0 → 274) inside web/accountant/app.js, packs/proof_card.py, and web/assets/crypto-vcp.js — verified bit-for-bit against Python in CI."
+        }
+      ],
+      codeTitle: "Issue and independently verify a zero-PII proof certificate",
+      codeLang: "bash",
+      code: "# Export a standalone JSON + printable HTML certificate for a single KPI\nomni-one prove ./close_today --claim kpi:true_profit --out ./lender_cert\n\n# Independently verify offline (exits 0 only on bit-exact RFC-6962 match)\nomni-one prove --verify ./lender_cert.json\n\n# Or verify the entire close bundle + source folder + longitudinal hash chain\nomni-one verify ./close_today --source ./raw_exports"
+    },
+    {
+      id: "daily-habits",
+      num: "Doc 04",
+      track: "Shop Owner",
+      title: "Drop-Folder Watcher & Persistent Done-List",
+      readTime: "2 min read",
+      sourcePath: "docs/wiki/04-daily-habits-watch-and-done.md",
+      summary: "Eliminate manual commands and stateless nagging: auto-close on new CSV drops and remember completed tasks across consecutive days.",
+      sections: [
+        {
+          heading: "Safe, debounced folder watching",
+          body: "packs/watcher.py computes a deterministic SHA-256 state hash of your inbox directory on each polling tick, ignores in-flight browser download extensions (.crdownload, .part, .tmp, .download), debounces multi-file bursts, and rejects dangerous paths (system roots like /etc or /proc, escaping symlinks, and recursive out_dir loops)."
+        },
+        {
+          heading: "Lock-free atomic Done-List",
+          body: "packs/action_checklist.py assigns deterministic IDs (chk_<category>_<hash>) to every P0 reply, urgent reorder, and tax transfer, persisting completion state via atomic POSIX rename under data/checklists/<slug>.json. Tomorrow's close preserves what you already checked off without ever colliding with DuckDB locks."
+        }
+      ],
+      codeTitle: "Hands-free daily loop",
+      codeLang: "bash",
+      code: "# Terminal 1: watch your Downloads/shop_inbox continuously\nomni-one watch ~/shop_inbox --out ~/shop_closes --shop \"Maya's Shop\" --interval 5\n\n# Terminal 2: review & check off today's highest-leverage actions\nomni-one checklist --shop \"Maya's Shop\"\nomni-one done chk_reorder_a1b2c3d4 --shop \"Maya's Shop\" --note \"PO sent to Acme\""
+    },
+    {
+      id: "mcp-copilot",
+      num: "Doc 05",
+      track: "Developer & AI",
+      title: "MCP v2.1 Copilot Guide (Claude · Cursor · Windsurf)",
+      readTime: "4 min read",
+      sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md",
+      summary: "24 schema-complete tools, 4 concrete Resources + 2 URI Templates, and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      diagram: "./assets/diagrams/03-mcp-architecture.svg",
+      diagramCaption: "MCP v2.1 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      sections: [
+        {
+          heading: "Why Omni-One MCP never hallucinates numbers",
+          body: "Every financial computation executes inside deterministic Python engines with stdout redirected to stderr during tool execution so JSON-RPC framing is never corrupted. Prompts explicitly instruct the host LLM to quote verified figures verbatim from tool/resource outputs and cite [file:line] provenance."
+        },
+        {
+          heading: "Protocol Negotiation & Live Resources",
+          bullets: [
+            "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
+            "Concrete Resources: omni://shop/latest, omni://shop/tax-reserve, omni://shop/checklist, omni://vcp/spec",
+            "URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
+            "4 Grounded Prompts: morning_briefing, lender_proof_packet, cash_safety_check, weekly_cfo_review"
+          ]
+        }
+      ],
+      codeTitle: "Install, inspect, and serve MCP v2.1",
+      codeLang: "bash",
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the 8-check live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize, tools/list (24), resources/list (4), templates (2), prompts (4), tools/call\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+    },
+    {
+      id: "architecture",
+      num: "Doc 06",
+      track: "Developer & AI",
+      title: "4-Layer Architecture & Pure-Sidecar Engineering",
+      readTime: "5 min read",
+      sourcePath: "docs/wiki/06-architecture-and-sidecars.md",
+      summary: "How 42,633 lines across 119 Python modules maintain 1,612 passing offline tests, multi-process safety, and zero regressions across releases.",
+      sections: [
+        {
+          heading: "The Pure-Sidecar Rule",
+          body: "Every v2.1 capability — Tax Vault, Morning Brief HTML, Selective-Disclosure Certificates, Action Checklists, Folder Watcher, and MCP Installer — is engineered as a pure additive sidecar that consumes close.json without altering build_daily_close() or close_accounting_payload(). That guarantees zero drift in golden KPIs ($274.00 GMV → $169.09 True Profit) and zero breakage in generated Python & TypeScript SDKs."
+        },
+        {
+          heading: "Multi-Process Concurrency Without Lock Storms",
+          body: "When omni-one watch, omni-one serve, and Claude Desktop's MCP process run simultaneously, DuckDB file locks can contend. Omni-One combines exponential lock-retry backoff in infra/store.py with lock-free atomic rename JSON snapshots under data/latest/<slug>/ so MCP resources read in sub-millisecond time with zero lock errors."
+        }
+      ],
+      codeTitle: "Verify the entire architecture contract in one command",
+      codeLang: "bash",
+      code: "PYTHONPATH=src python3 -m pytest tests/unit tests/integration sdks/gen/python/tests/ -q\npython3 sdks/gen/regen.py                    # -> REGEN PASS (OpenAPI + Py/TS parity)\npython3 evals/run.py --corpus evals/corpus   # -> 6/6 shops PASS (golden $169.09)\npython3 scripts/e2e_core_methodology.py      # -> Full VCP + close E2E PASS"
+    },
+    {
+      id: "cli-api-sdk",
+      num: "Doc 07",
+      track: "Developer & AI",
+      title: "CLI, REST OpenAPI & Python / TypeScript SDK Reference",
+      readTime: "4 min read",
+      sourcePath: "docs/wiki/07-cli-api-sdk-reference.md",
+      summary: "One consistent contract across CLI commands, 16 FastAPI close & sidecar routes, local/HTTP Python SDK, and TypeScript SDK.",
+      sections: [
+        {
+          heading: "Core Endpoints & SDK Parity",
+          bullets: [
+            "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
+            "4 v2.1 Sidecar Routes: POST /api/v1/seller/prove, GET|POST /api/v1/seller/digest.html, POST /api/v1/seller/tax-reserve, GET|POST /api/v1/seller/checklist",
+            "Analytics & Verification: POST /api/v1/seller/verify, POST /api/v1/seller/simulate, GET /api/v1/seller/history",
+            "OmniOneClient switches transparently between zero-latency in-process execution and remote HTTP API"
+          ]
+        }
+      ],
+      codeTitle: "Local vs. Remote Python SDK (identical signatures)",
+      codeLang: "python",
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline mode (zero HTTP server required)\nlocal = OmniOneClient()\nproof = local.prove_claim(demo=True, claim_id=\"kpi:true_profit\")\nassert proof[\"verified\"] is True\n\n# Remote HTTP mode (identical API against self-hosted FastAPI)\nremote = OmniOneClient(base_url=\"http://localhost:5003\")\nhtml_brief = remote.morning_digest_html(demo=True)"
+    },
+    {
+      id: "omnichannel",
+      num: "Doc 08",
+      track: "Developer & AI",
+      title: "10 Marketplace Parsers & Offline Tesseract OCR",
+      readTime: "3 min read",
+      sourcePath: "docs/DAILY_CLOSE.md",
+      summary: "Automatic schema sniffing across 10 commerce platforms plus local receipt/invoice photo OCR with fuzzy header recovery.",
+      sections: [
+        {
+          heading: "Zero-config multi-channel normalization",
+          body: "packs/omnichannel.py inspects raw CSV headers and disambiguates overlapping column names (for example, guarding PayPal's single-substring 'gross' headers from false-matching Shopify or Stripe exports). Every currency string, BOM marker, locale decimal, and missing fee column is normalized deterministically."
+        },
+        {
+          heading: "Supported Native Channels",
+          bullets: [
+            "Storefronts & Marketplaces: Shopify, Etsy, Amazon Seller Central, TikTok Shop, WooCommerce, eBay",
+            "Payment & POS Rails: Stripe, Square POS, PayPal",
+            "Unstructured Evidence: Instagram/WhatsApp DM exports + JPEG/PNG supplier invoices via free local Tesseract OCR"
+          ]
+        }
+      ],
+      codeTitle: "Auto-sniff a mixed folder with zero flags",
+      codeLang: "bash",
+      code: "# Automatically sniffs every CSV, DM log, and invoice photo and selects the right closes\nomni-one auto --folder ./messy_exports --out ./auto_today\n# Emits AUTO.txt explaining exactly which parsers and close engines ran and why"
+    }
+  ];
+
+  /** 4 Real Verbatim Source Code Gems from src/omni_one/ */
+  var CODE_GEMS = [
+    {
+      id: "proof",
+      file: "src/omni_one/core/proof.py",
+      lines: "L42–L98",
+      badge: "RFC-8785 JCS + RFC-6962",
+      title: "Cross-Language Bit-Exact Merkle Hashing",
+      why: "Python's json.dumps serializes 274.0 as '274.0', while JavaScript's JSON.stringify emits '274'. Normalizing whole floats before hashing plus applying RFC-6962 0x00 leaf / 0x01 node domain separation guarantees bit-for-bit SHA-256 parity between Python CLI and offline browser verifiers.",
+      code: "def _jcs_normalize(obj: Any) -> Any:\n    \"\"\"RFC-8785 (JCS) normalization so Python and JS hash identically.\"\"\"\n    if isinstance(obj, bool) or obj is None:\n        return obj\n    if isinstance(obj, float):\n        if obj == 0.0:\n            return 0\n        if obj.is_integer() and abs(obj) < 1e15:\n            return int(obj)\n        return obj\n    if isinstance(obj, dict):\n        return {str(k): _jcs_normalize(v) for k, v in obj.items()}\n    if isinstance(obj, (list, tuple)):\n        return [_jcs_normalize(v) for v in obj]\n    return obj\n\ndef hash_leaf(data: bytes | str) -> str:\n    \"\"\"Domain-separated Merkle leaf: SHA-256(0x00 || payload).\"\"\"\n    raw = data.encode(\"utf-8\") if isinstance(data, str) else data\n    return hashlib.sha256(b\"\\x00\" + raw).hexdigest()\n\ndef hash_node(left_hex: str, right_hex: str) -> str:\n    \"\"\"Domain-separated internal node: SHA-256(0x01 || left || right).\"\"\"\n    return hashlib.sha256(\n        b\"\\x01\" + bytes.fromhex(left_hex) + bytes.fromhex(right_hex)\n    ).hexdigest()"
+    },
+    {
+      id: "tax",
+      file: "src/omni_one/packs/tax_cash_reserve.py",
+      lines: "L74–L118",
+      badge: "Pure Sidecar Rule",
+      title: "Deterministic Tax Vault & Safe-to-Spend Cash",
+      why: "Never mutates build_daily_close(). Consumes the sealed close payload as read-only input, clamps rates defensively, separates IRS quarterly projections from immediate restock PO reserves, and cites exact inventory lines.",
+      code: "def compute_tax_cash_reserve(\n    close: dict[str, Any],\n    *,\n    sales_tax_rate_pct: float = 0.0,\n    income_tax_rate_pct: float = 25.0,\n    period_days: int = 7,\n    today: date | None = None,\n) -> dict[str, Any]:\n    kpis = close.get(\"kpis\") or {}\n    gmv = float(kpis.get(\"gmv\", 0.0) or 0.0)\n    true_profit = float(kpis.get(\"true_profit\", 0.0) or 0.0)\n\n    sales_escrow = round(max(0.0, gmv) * _clamp(sales_tax_rate_pct, 0.0, 25.0) / 100.0, 2)\n    income_reserve = round(max(0.0, true_profit) * _clamp(income_tax_rate_pct, 0.0, 60.0) / 100.0, 2)\n    total_tax = round(sales_escrow + income_reserve, 2)\n    urgent_restock, cites = _compute_urgent_reorder_reserve(close)\n\n    safe_to_spend = round(true_profit - total_tax - urgent_restock, 2)\n    return {\n        \"total_tax_reserve_usd\": total_tax,\n        \"urgent_reorder_reserve_usd\": urgent_restock,\n        \"safe_to_spend_from_period_usd\": safe_to_spend,\n        \"deterministic\": True,\n    }"
+    },
+    {
+      id: "checklist",
+      file: "src/omni_one/packs/action_checklist.py",
+      lines: "L70–L110",
+      badge: "Lock-Free Atomic JSON",
+      title: "Deterministic Action IDs Across Consecutive Closes",
+      why: "Prevents stateless morning nagging without touching DuckDB locks. Every action hashes its category, title, and [file:line] citation into a stable chk_* ID persisted via atomic temp-file + POSIX os.replace().",
+      code: "def _add(\n    cat: str,\n    priority: str,\n    title: str,\n    citation: str,\n    impact_usd: float,\n    detail: str = \"\",\n) -> None:\n    iid = _make_item_id(cat, title, citation)  # deterministic chk_<cat>_<sha8>\n    if iid in seen_ids:\n        return\n    seen_ids.add(iid)\n    items.append({\n        \"item_id\": iid,\n        \"category\": cat,\n        \"priority\": priority,\n        \"title\": title,\n        \"citation\": citation,\n        \"impact_usd\": round(max(0.0, float(impact_usd or 0.0)), 2),\n        \"status\": \"open\",\n        \"done_at\": None,\n    })"
+    },
+    {
+      id: "mcp",
+      file: "src/omni_one/mcp_server.py",
+      lines: "MCP v2.1 Stdio Guard",
+      badge: "Zero LLM Math · Stdout Isolated",
+      title: "JSON-RPC Stdout Isolation & Grounded Resources",
+      why: "A stray print() from any parser would corrupt MCP stdio framing. Tool dispatch redirects stdout to stderr during execution, preserves po_draft so verify_close never breaks, and serves sub-millisecond snapshots from omni://shop/latest.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Grounded MCP v2.1 Resource URI Dispatcher\nRESOURCES = [\n    {\"uri\": \"omni://shop/latest\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",         \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute totals, margins, or tax transfers inside the LLM."
+    }
+  ];
+
+  var MCP_TOOLS = [
+    { name: "seller_close", cat: "core", desc: "Full 8-artifact daily close + VCP v1 proof" },
+    { name: "seller_briefing", cat: "core", desc: "Executive morning summary & KPIs" },
+    { name: "seller_scenarios", cat: "core", desc: "What-If lever simulation & sensitivity" },
+    { name: "seller_operations", cat: "core", desc: "Replies, reorders & supplier PO drafts" },
+    { name: "simulate_profit", cat: "core", desc: "Price lift / COGS / shipping margin model" },
+    { name: "auto", cat: "core", desc: "Auto-sniff messy folder & run matching closes" },
+    { name: "verify_close", cat: "proof", desc: "Verify inputs_root, evidence_root & hash chain" },
+    { name: "prove_claim", cat: "proof", desc: "Export O(log N) zero-PII selective disclosure" },
+    { name: "close_history", cat: "proof", desc: "Longitudinal shop close chain & verification" },
+    { name: "tax_cash_reserve", cat: "sidecar", desc: "Safe-to-Spend cash, tax vault & IRS due date" },
+    { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
+    { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
+    { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },
+    { name: "returns_close", cat: "domain", desc: "Refund root-cause & return-rate leak detection" },
+    { name: "forecast_close", cat: "domain", desc: "SKU velocity & stockout horizon forecasting" },
+    { name: "revops_close", cat: "domain", desc: "Cohort retention, LTV & channel attribution" },
+    { name: "ops_close", cat: "domain", desc: "Fulfillment SLA & carrier exception close" },
+    { name: "reputation_close", cat: "domain", desc: "Review sentiment & high-impact reply triage" },
+    { name: "rollup_close", cat: "domain", desc: "Multi-shop fractional CFO portfolio rollup" },
+    { name: "micro_close", cat: "domain", desc: "Solo maker & local food/craft daily close" },
+    { name: "pipeline_close", cat: "domain", desc: "Streaming high-velocity transaction close" },
+    { name: "vision_close", cat: "domain", desc: "Offline Tesseract OCR receipt & invoice close" },
+    { name: "pipeline_analyze", cat: "domain", desc: "Statistical & anomaly detection pipeline" },
+    { name: "vision_analyze", cat: "domain", desc: "Extract structured line items from invoice photo" }
+  ];
+
+  var dataApi = {
+    PERSONAS: PERSONAS,
+    ONBOARD_TRACKS: ONBOARD_TRACKS,
+    DOCS_CHAPTERS: DOCS_CHAPTERS,
+    CODE_GEMS: CODE_GEMS,
+    MCP_TOOLS: MCP_TOOLS
+  };
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = dataApi;
+  } else {
+    rootScope.OmniDocsData = dataApi;
+  }
+})(typeof window !== "undefined" ? window : globalThis);

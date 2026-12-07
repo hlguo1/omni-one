@@ -38,14 +38,27 @@ def test_flagship_showcase_and_assets_served():
     assert showcase.status_code == 200
     assert "Verifiable Autonomous Close OS" in showcase.text
     assert "./assets/showcase.css" in showcase.text
+    assert "./assets/crypto-vcp.js" in showcase.text
+    assert "./assets/docs-data.js" in showcase.text
     assert "./assets/showcase.js" in showcase.text
 
     alias = client.get("/showcase/")
     assert alias.status_code == 200
     assert "../index.html" in alias.text
 
-    assert client.get("/assets/showcase.css").status_code == 200
-    assert client.get("/assets/showcase.js").status_code == 200
-    assert client.get("/assets/hero-vault.jpg").status_code == 200
-    assert client.get("/assets/merkle-craft.jpg").status_code == 200
+    for asset in (
+        "/assets/showcase.css",
+        "/assets/crypto-vcp.js",
+        "/assets/docs-data.js",
+        "/assets/showcase.js",
+        "/assets/hero-vault.jpg",
+        "/assets/merkle-craft.jpg",
+        "/assets/architecture-maquette.jpg",
+        "/assets/diagrams/01-morning-close-flow.svg",
+        "/assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
+        "/assets/diagrams/03-mcp-architecture.svg",
+        "/assets/diagrams/04-safe-to-spend-waterfall.svg",
+    ):
+        assert client.get(asset).status_code == 200, asset
+
 

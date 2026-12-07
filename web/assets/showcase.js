@@ -1,317 +1,87 @@
-/* ==========================================================================
-   Omni-One v2.1 — Flagship Showcase Interactive Engine
-   Pure Vanilla JS · Zero Dependencies · Real FIPS 180-4 SHA-256 / RFC-6962
-   ========================================================================== */
+/**
+ * Omni-One v2.1 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * ============================================================================
+ * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
+ * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
+ */
 (function () {
   "use strict";
 
+  var VCP = window.OmniVCP;
+  var DATA = window.OmniDocsData;
+  if (!VCP || !DATA) return;
+
   /* ------------------------------------------------------------------------
-     1. Pure-JS FIPS 180-4 SHA-256 + RFC-8785 JCS + RFC-6962 Merkle Engine
-        Bit-exact parity with src/omni_one/core/proof.py
+     1. Utilities: HTML Escaping, Python Syntax Highlighter, Clipboard & Toast
      ------------------------------------------------------------------------ */
-  var SHA256_K = new Uint32Array([
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-  ]);
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 
-  function sha256Bytes(bytes) {
-    var len = bytes.length;
-    var bitLenHi = Math.floor((len * 8) / 0x100000000);
-    var bitLenLo = (len * 8) >>> 0;
-    var padLen = ((len + 9 + 63) & ~63);
-    var msg = new Uint8Array(padLen);
-    msg.set(bytes);
-    msg[len] = 0x80;
-    var dv = new DataView(msg.buffer);
-    dv.setUint32(padLen - 8, bitLenHi, false);
-    dv.setUint32(padLen - 4, bitLenLo, false);
-
-    var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
-    var h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
-    var w = new Uint32Array(64);
-
-    for (var offset = 0; offset < padLen; offset += 64) {
-      var i;
-      for (i = 0; i < 16; i++) {
-        w[i] = dv.getUint32(offset + i * 4, false);
+  /**
+   * Lightweight deterministic Python syntax highlighter (safe: escapes HTML first).
+   * @param {string} code
+   * @returns {string}
+   */
+  function highlightPython(code) {
+    var lines = code.split("\n");
+    var kwRe = /\b(def|return|if|elif|else|for|in|with|as|from|import|and|or|not|is|None|True|False)\b/g;
+    return lines.map(function (rawLine) {
+      var safe = escHtml(rawLine);
+      // Protect strings and comments via placeholder tokens
+      var stash = [];
+      function keep(html) {
+        var idx = stash.length;
+        stash.push(html);
+        return "\x00T" + idx + "\x00";
       }
-      for (i = 16; i < 64; i++) {
-        var s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
-        var s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
-        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
-      }
-
-      var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
-      for (i = 0; i < 64; i++) {
-        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-        var ch = (e & f) ^ (~e & g);
-        var temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
-        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-        var maj = (a & b) ^ (a & c) ^ (b & c);
-        var temp2 = (S0 + maj) >>> 0;
-
-        h = g; g = f; f = e; e = (d + temp1) >>> 0;
-        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
-      }
-
-      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
-      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
-    }
-
-    var out = [h0, h1, h2, h3, h4, h5, h6, h7];
-    var hex = "";
-    for (var j = 0; j < 8; j++) {
-      hex += ("00000000" + out[j].toString(16)).slice(-8);
-    }
-    return hex;
-  }
-
-  function utf8Bytes(str) {
-    if (typeof TextEncoder !== "undefined") {
-      return new TextEncoder().encode(str);
-    }
-    var arr = [];
-    for (var i = 0; i < str.length; i++) {
-      var c = str.charCodeAt(i);
-      if (c < 0x80) arr.push(c);
-      else if (c < 0x800) arr.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
-      else arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
-    }
-    return new Uint8Array(arr);
-  }
-
-  function hexToBytes(hex) {
-    var out = new Uint8Array(hex.length / 2);
-    for (var i = 0; i < out.length; i++) {
-      out[i] = parseInt(hex.substr(i * 2, 2), 16);
-    }
-    return out;
-  }
-
-  function canonicalJson(val) {
-    if (val === null || typeof val === "boolean") return JSON.stringify(val);
-    if (typeof val === "number") {
-      if (Object.is(val, -0) || val === 0) return "0";
-      return String(val);
-    }
-    if (typeof val === "string") return JSON.stringify(val);
-    if (Array.isArray(val)) {
-      return "[" + val.map(canonicalJson).join(",") + "]";
-    }
-    var keys = Object.keys(val).sort();
-    var parts = [];
-    for (var i = 0; i < keys.length; i++) {
-      parts.push(JSON.stringify(keys[i]) + ":" + canonicalJson(val[keys[i]]));
-    }
-    return "{" + parts.join(",") + "}";
-  }
-
-  function hashLeaf(obj) {
-    var payload = utf8Bytes(canonicalJson(obj));
-    var buf = new Uint8Array(1 + payload.length);
-    buf[0] = 0x00;
-    buf.set(payload, 1);
-    return sha256Bytes(buf);
-  }
-
-  function hashNode(leftHex, rightHex) {
-    var left = hexToBytes(leftHex);
-    var right = hexToBytes(rightHex);
-    var buf = new Uint8Array(1 + left.length + right.length);
-    buf[0] = 0x01;
-    buf.set(left, 1);
-    buf.set(right, 1 + left.length);
-    return sha256Bytes(buf);
-  }
-
-  function traceMerkleProof(claimObj, merklePath, expectedRoot) {
-    var leaf = hashLeaf(claimObj);
-    var steps = [{
-      level: 0,
-      label: "Leaf",
-      hash: leaf,
-      siblingSide: null,
-      siblingHash: null
-    }];
-    var cur = leaf;
-    for (var i = 0; i < merklePath.length; i++) {
-      var step = merklePath[i];
-      cur = step.side === "right" ? hashNode(cur, step.hash) : hashNode(step.hash, cur);
-      steps.push({
-        level: i + 1,
-        label: i === merklePath.length - 1 ? "Root" : "L" + (i + 1),
-        hash: cur,
-        siblingSide: step.side,
-        siblingHash: step.hash
+      // Triple-quoted docstrings on single line
+      safe = safe.replace(/(&quot;&quot;&quot;.*?&quot;&quot;&quot;)/g, function (m) {
+        return keep('<span class="syn-str">' + m + "</span>");
       });
-    }
-    return {
-      leafHash: leaf,
-      computedRoot: cur,
-      verified: cur === expectedRoot,
-      steps: steps
-    };
+      // Quoted strings
+      safe = safe.replace(/(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;)/g, function (m) {
+        return keep('<span class="syn-str">' + m + "</span>");
+      });
+      // Comments
+      safe = safe.replace(/(#.*)$/, function (m) {
+        return keep('<span class="syn-com">' + m + "</span>");
+      });
+      // Function definitions
+      safe = safe.replace(/\b(def)\s+([a-zA-Z_][a-zA-Z0-9_]*)/g, function (_, kw, fn) {
+        return '<span class="syn-kw">' + kw + '</span> <span class="syn-fn">' + fn + "</span>";
+      });
+      // Keywords
+      safe = safe.replace(kwRe, '<span class="syn-kw">$1</span>');
+      // Numeric literals
+      safe = safe.replace(/\b(\d+(?:\.\d+)?(?:e\d+)?)\b/g, '<span class="syn-num">$1</span>');
+      // Restore tokens
+      safe = safe.replace(/\x00T(\d+)\x00/g, function (_, idx) {
+        return stash[Number(idx)];
+      });
+      return '<span class="code-line">' + safe + "</span>";
+    }).join("");
   }
 
-  /* ------------------------------------------------------------------------
-     2. Authentic Golden Close VCP Proofs (from omni-one prove --demo)
-        All four claims anchor to evidence_root f4d24d2d637b...049e6d
-     ------------------------------------------------------------------------ */
-  var ANCHORED_ROOT = "f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d";
-  var GOLDEN_PROOFS = {
-    "kpi:true_profit": {
-      label: "True Profit",
-      unitPrefix: "$",
-      unitSuffix: "",
-      tamperDeltaSmall: 1,
-      tamperDeltaLarge: 50,
-      leaf_index: 10,
-      claim: {
-        claim_id: "kpi:true_profit",
-        kind: "kpi",
-        metric: "true_profit",
-        value: 169.09,
-        citation: "[close:kpis]",
-        source_file: "",
-        line: null
-      },
-      merkle_path: [
-        { side: "right", hash: "8ee2f5fca487bbee6ac7aa733ef4af82db1d335fd690056357d70cbcac0e59cb" },
-        { side: "left",  hash: "ed6dce481393be362159deca3f317b9b6ed07b22a1be22d4ea93e4d243e80bd7" },
-        { side: "right", hash: "868a3d053e62e7be872cbe1505b4c244f30933e0904409c62d729994ccee284f" },
-        { side: "left",  hash: "1dc3ccdfc391d82ffe6f62eaaa2cfd9ebbb83e40809117a60d3eb90d3c7c1138" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
-      ]
-    },
-    "kpi:gmv": {
-      label: "Gross Sales (GMV)",
-      unitPrefix: "$",
-      unitSuffix: "",
-      tamperDeltaSmall: 1,
-      tamperDeltaLarge: 100,
-      leaf_index: 4,
-      claim: {
-        claim_id: "kpi:gmv",
-        kind: "kpi",
-        metric: "gmv",
-        value: 274,
-        citation: "[close:kpis]",
-        source_file: "",
-        line: null
-      },
-      merkle_path: [
-        { side: "right", hash: "0b6b5c61b72c37938caf2aa965513ffd2ba044ffebee84b2e02e5b961b498b35" },
-        { side: "right", hash: "4146aab1bd26d070359d844ceb85afe4dd2d5b80a91b70b8de4eacba0deca55f" },
-        { side: "left",  hash: "3f390c5f73909c9b01337a27f9ce0154442ef6f6e4b153a0c5d528ef1aae2a2b" },
-        { side: "right", hash: "9a896f3f95dd724e92941217d00bace271dd45b0b370626fe3a1b325cc5fd3af" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
-      ]
-    },
-    "kpi:margin_pct": {
-      label: "Profit Margin",
-      unitPrefix: "",
-      unitSuffix: "%",
-      tamperDeltaSmall: 0.5,
-      tamperDeltaLarge: 10,
-      leaf_index: 5,
-      claim: {
-        claim_id: "kpi:margin_pct",
-        kind: "kpi",
-        metric: "margin_pct",
-        value: 61.7,
-        citation: "[close:kpis]",
-        source_file: "",
-        line: null
-      },
-      merkle_path: [
-        { side: "left",  hash: "bacf6ef5786fd9a073d885940f76610d7bb50fbb3f9918adcef3d87b1c166516" },
-        { side: "right", hash: "4146aab1bd26d070359d844ceb85afe4dd2d5b80a91b70b8de4eacba0deca55f" },
-        { side: "left",  hash: "3f390c5f73909c9b01337a27f9ce0154442ef6f6e4b153a0c5d528ef1aae2a2b" },
-        { side: "right", hash: "9a896f3f95dd724e92941217d00bace271dd45b0b370626fe3a1b325cc5fd3af" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
-      ]
-    },
-    "kpi:orders": {
-      label: "Order Count",
-      unitPrefix: "",
-      unitSuffix: " orders",
-      tamperDeltaSmall: 1,
-      tamperDeltaLarge: 12,
-      leaf_index: 8,
-      claim: {
-        claim_id: "kpi:orders",
-        kind: "kpi",
-        metric: "orders",
-        value: 8,
-        citation: "[close:kpis]",
-        source_file: "",
-        line: null
-      },
-      merkle_path: [
-        { side: "right", hash: "756fb78043803984ed0912ce775b11176de61a028fa7f8cdb1786a446d191cd5" },
-        { side: "right", hash: "d77f1f1bd30907dcb46d99d6b4e8ad8f81d17b51a4c54408a64ce88bee29f11c" },
-        { side: "right", hash: "868a3d053e62e7be872cbe1505b4c244f30933e0904409c62d729994ccee284f" },
-        { side: "left",  hash: "1dc3ccdfc391d82ffe6f62eaaa2cfd9ebbb83e40809117a60d3eb90d3c7c1138" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
-      ]
-    }
-  };
-
-  /* Expose verifier globally for automated Node/browser parity tests */
-  if (typeof window !== "undefined") {
-    window.OmniShowcaseCrypto = {
-      sha256Bytes: sha256Bytes,
-      canonicalJson: canonicalJson,
-      hashLeaf: hashLeaf,
-      hashNode: hashNode,
-      traceMerkleProof: traceMerkleProof,
-      GOLDEN_PROOFS: GOLDEN_PROOFS,
-      ANCHORED_ROOT: ANCHORED_ROOT
-    };
-  }
-  if (typeof module !== "undefined" && module.exports) {
-    module.exports = {
-      sha256Bytes: sha256Bytes,
-      canonicalJson: canonicalJson,
-      hashLeaf: hashLeaf,
-      hashNode: hashNode,
-      traceMerkleProof: traceMerkleProof,
-      GOLDEN_PROOFS: GOLDEN_PROOFS,
-      ANCHORED_ROOT: ANCHORED_ROOT
-    };
-    return;
-  }
-
-  /* ------------------------------------------------------------------------
-     3. Toast & Clipboard Utilities
-     ------------------------------------------------------------------------ */
   var toastEl = document.getElementById("showcaseToast");
   var toastTimer = null;
 
-  function showToast(message) {
+  function showToast(msg) {
     if (!toastEl) return;
-    toastEl.textContent = message;
+    toastEl.textContent = msg;
     toastEl.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      toastEl.classList.remove("show");
-    }, 2000);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2200);
   }
 
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        showToast("Copied — " + text);
+        showToast("Copied — " + text.slice(0, 60) + (text.length > 60 ? "…" : ""));
       }).catch(function () { fallbackCopy(text); });
     } else {
       fallbackCopy(text);
@@ -327,9 +97,9 @@
     ta.select();
     try {
       document.execCommand("copy");
-      showToast("Copied — " + text);
+      showToast("Copied to clipboard");
     } catch (e) {
-      showToast("Select and copy: " + text);
+      showToast("Select and copy manually");
     }
     document.body.removeChild(ta);
   }
@@ -341,8 +111,13 @@
     if (val) copyText(val);
   });
 
+  function fmtUsd(n) {
+    var sign = n < 0 ? "−$" : "$";
+    return sign + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
   /* ------------------------------------------------------------------------
-     4. Theme & Mobile Navigation
+     2. Theme Switching, Mobile Nav & Scroll-Linked Progress / Section Spy
      ------------------------------------------------------------------------ */
   var root = document.documentElement;
   var themeBtn = document.getElementById("themeToggleBtn");
@@ -357,29 +132,26 @@
 
   try {
     var savedTheme = localStorage.getItem("omni_showcase_theme");
-    if (savedTheme === "dark" || savedTheme === "light") {
-      applyTheme(savedTheme);
-    } else {
-      applyTheme("light");
-    }
+    applyTheme(savedTheme === "dark" ? "dark" : "light");
   } catch (e) {
     applyTheme("light");
   }
 
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      applyTheme(next);
-      try { localStorage.setItem("omni_showcase_theme", next); } catch (e) {}
-    });
+  function toggleTheme() {
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem("omni_showcase_theme", next); } catch (e) {}
+    showToast(next === "dark" ? "Obsidian Vault theme active" : "Archival Ivory theme active");
   }
+
+  if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
 
   var navToggle = document.getElementById("navToggleBtn");
   var navLinks = document.getElementById("primaryNavLinks");
   if (navToggle && navLinks) {
     navToggle.addEventListener("click", function () {
-      var isOpen = navLinks.classList.toggle("open");
-      navToggle.setAttribute("aria-expanded", String(isOpen));
+      var open = navLinks.classList.toggle("open");
+      navToggle.setAttribute("aria-expanded", String(open));
     });
     navLinks.addEventListener("click", function (ev) {
       if (ev.target.tagName === "A") {
@@ -389,8 +161,238 @@
     });
   }
 
+  var progressBar = document.getElementById("scrollProgressBar");
+  var spyLinks = navLinks ? Array.prototype.slice.call(navLinks.querySelectorAll('a[href^="#"]')) : [];
+
+  function updateScrollChrome() {
+    var docH = document.documentElement.scrollHeight - window.innerHeight;
+    if (progressBar && docH > 0) {
+      var pct = Math.max(0, Math.min(1, window.scrollY / docH));
+      progressBar.style.transform = "scaleX(" + pct.toFixed(4) + ")";
+    }
+    var y = window.scrollY + 140;
+    var activeHref = "";
+    for (var i = 0; i < spyLinks.length; i++) {
+      var href = spyLinks[i].getAttribute("href");
+      var sec = href ? document.querySelector(href) : null;
+      if (sec && sec.offsetTop <= y) activeHref = href;
+    }
+    for (var j = 0; j < spyLinks.length; j++) {
+      spyLinks[j].classList.toggle("active", spyLinks[j].getAttribute("href") === activeHref);
+    }
+  }
+  window.addEventListener("scroll", updateScrollChrome, { passive: true });
+  updateScrollChrome();
+
   /* ------------------------------------------------------------------------
-     5. Chapter III — Interactive Live Cryptographic Proof & Tamper Lab
+     3. Subtle 60fps Architectural Drafting Canvas (Zero Cliché Particle Mesh)
+     ------------------------------------------------------------------------ */
+  function initAtelierCanvas() {
+    var canvas = document.getElementById("atelierCanvas");
+    if (!canvas) return;
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    var w = 0, h = 0, dpr = 1;
+    var targetX = 0.72, targetY = 0.48, curX = 0.72, curY = 0.48;
+    var visible = true;
+    var t = 0;
+
+    function resize() {
+      var rect = canvas.parentElement.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(1, Math.floor(rect.width));
+      h = Math.max(1, Math.floor(rect.height));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    var heroEl = canvas.parentElement;
+    heroEl.addEventListener("pointermove", function (ev) {
+      var r = heroEl.getBoundingClientRect();
+      targetX = (ev.clientX - r.left) / Math.max(1, r.width);
+      targetY = (ev.clientY - r.top) / Math.max(1, r.height);
+    }, { passive: true });
+
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        visible = entries[0] ? entries[0].isIntersecting : true;
+      }).observe(heroEl);
+    }
+
+    function drawFrame() {
+      if (visible) {
+        curX += (targetX - curX) * 0.04;
+        curY += (targetY - curY) * 0.04;
+        t += 0.004;
+
+        ctx.clearRect(0, 0, w, h);
+        var isDark = root.getAttribute("data-theme") === "dark";
+        var brassColor = isDark ? "rgba(212, 173, 112, 0.085)" : "rgba(146, 109, 53, 0.085)";
+        var emeraldColor = isDark ? "rgba(54, 201, 142, 0.09)" : "rgba(10, 104, 71, 0.075)";
+
+        var cx = w * (0.68 + (curX - 0.5) * 0.06);
+        var cy = h * (0.48 + (curY - 0.5) * 0.06);
+        var baseR = Math.min(w, h) * 0.44;
+
+        // Concentric horological drafting arcs (golden-ratio proportions)
+        var radii = [baseR * 0.55, baseR * 0.89, baseR * 1.32];
+        for (var i = 0; i < radii.length; i++) {
+          ctx.beginPath();
+          ctx.strokeStyle = i === 1 ? emeraldColor : brassColor;
+          ctx.lineWidth = 1;
+          var startAng = t * (i % 2 === 0 ? 0.6 : -0.45) + i * 1.1;
+          ctx.arc(cx, cy, radii[i], startAng, startAng + Math.PI * 1.45);
+          ctx.stroke();
+        }
+
+        // Precision compass degree ticks around outer drafting ring
+        ctx.strokeStyle = brassColor;
+        ctx.lineWidth = 1;
+        var tickR = radii[1];
+        for (var k = 0; k < 36; k++) {
+          var ang = (k / 36) * Math.PI * 2 + t * 0.15;
+          var len = k % 3 === 0 ? 9 : 4;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * (tickR - len), cy + Math.sin(ang) * (tickR - len));
+          ctx.lineTo(cx + Math.cos(ang) * tickR, cy + Math.sin(ang) * tickR);
+          ctx.stroke();
+        }
+      }
+      if (!reduced) requestAnimationFrame(drawFrame);
+    }
+
+    drawFrame();
+  }
+  initAtelierCanvas();
+
+  /* ------------------------------------------------------------------------
+     4. Hero Live Persona Specimen Switcher
+     ------------------------------------------------------------------------ */
+  var personaTabsEl = document.getElementById("heroPersonaTabs");
+  var spGmv = document.getElementById("spGmv");
+  var spProfit = document.getElementById("spProfit");
+  var spMargin = document.getElementById("spMargin");
+  var spSafe = document.getElementById("spSafe");
+  var spCaption = document.getElementById("spPlateCaption");
+  var spAction = document.getElementById("spUrgentNote");
+  var spDigest = document.getElementById("spDigest");
+
+  function renderHeroPersona(pid) {
+    var p = DATA.PERSONAS[pid] || DATA.PERSONAS.maya;
+    if (personaTabsEl) {
+      var btns = personaTabsEl.querySelectorAll("[data-persona]");
+      for (var i = 0; i < btns.length; i++) {
+        var active = btns[i].getAttribute("data-persona") === p.id;
+        btns[i].classList.toggle("active", active);
+        btns[i].setAttribute("aria-selected", String(active));
+      }
+    }
+    if (spGmv) spGmv.textContent = fmtUsd(p.gmv);
+    if (spProfit) spProfit.textContent = fmtUsd(p.trueProfit);
+    if (spMargin) spMargin.textContent = p.marginPct;
+    if (spSafe) spSafe.textContent = fmtUsd(p.safeSpend);
+    if (spCaption) spCaption.textContent = p.caption;
+    if (spAction) spAction.textContent = p.urgentNote;
+    if (spDigest) spDigest.textContent = "root " + p.digest;
+  }
+
+  if (personaTabsEl) {
+    personaTabsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-persona]");
+      if (!btn) return;
+      renderHeroPersona(btn.getAttribute("data-persona"));
+    });
+  }
+  renderHeroPersona("maya");
+
+  /* ------------------------------------------------------------------------
+     5. Chapter I — 60-Second Interactive Getting Started Wizard
+     ------------------------------------------------------------------------ */
+  var onboardTabsEl = document.getElementById("onboardTrackTabs");
+  var onboardStageEl = document.getElementById("onboardStage");
+  var activeTrackId = "unix";
+  var completedSteps = {};
+
+  try {
+    var savedDone = localStorage.getItem("omni_onboard_done");
+    if (savedDone) completedSteps = JSON.parse(savedDone) || {};
+  } catch (e) {}
+
+  function renderOnboardWizard(trackId) {
+    activeTrackId = trackId || activeTrackId;
+    var track = DATA.ONBOARD_TRACKS[activeTrackId] || DATA.ONBOARD_TRACKS.unix;
+    if (onboardTabsEl) {
+      var tabs = onboardTabsEl.querySelectorAll("[data-track]");
+      for (var i = 0; i < tabs.length; i++) {
+        var isAct = tabs[i].getAttribute("data-track") === track.id;
+        tabs[i].classList.toggle("active", isAct);
+        tabs[i].setAttribute("aria-selected", String(isAct));
+      }
+    }
+    if (!onboardStageEl) return;
+
+    var doneCount = 0;
+    for (var s = 0; s < track.steps.length; s++) {
+      if (completedSteps[track.id + ":" + track.steps[s].num]) doneCount++;
+    }
+
+    var cardsHtml = track.steps.map(function (st) {
+      var key = track.id + ":" + st.num;
+      var isDone = !!completedSteps[key];
+      var actionBlock = st.actionHref
+        ? '<a class="btn btn-primary" style="width:100%" href="' + escHtml(st.actionHref) + '">' + escHtml(st.actionLabel) + "</a>"
+        : '<div class="step-cmd"><code>' + escHtml(st.cmd) + '</code><button class="term-copy" type="button" data-copy="' + escHtml(st.cmd) + '">Copy</button></div>';
+
+      return (
+        '<article class="step-card' + (isDone ? " is-done" : "") + '">' +
+          "<div>" +
+            '<div class="step-top">' +
+              '<span class="step-num">STEP ' + escHtml(st.num) + "</span>" +
+              '<button class="step-check" type="button" data-toggle-step="' + escHtml(key) + '">' + (isDone ? "✓ Completed" : "○ Mark done") + "</button>" +
+            "</div>" +
+            "<h3>" + escHtml(st.title) + "</h3>" +
+          "</div>" +
+          actionBlock +
+          '<p class="step-note">' + escHtml(st.note) + "</p>" +
+        "</article>"
+      );
+    }).join("");
+
+    onboardStageEl.innerHTML =
+      '<div class="onboard-summary-row">' +
+        "<p>" + escHtml(track.summary) + "</p>" +
+        '<span class="onboard-progress-pill">' + doneCount + " / " + track.steps.length + " steps ready · " + escHtml(track.time) + "</span>" +
+      "</div>" +
+      '<div class="step-cards">' + cardsHtml + "</div>";
+  }
+
+  if (onboardTabsEl) {
+    onboardTabsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-track]");
+      if (!btn) return;
+      renderOnboardWizard(btn.getAttribute("data-track"));
+    });
+  }
+
+  if (onboardStageEl) {
+    onboardStageEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-toggle-step]");
+      if (!btn) return;
+      var k = btn.getAttribute("data-toggle-step");
+      completedSteps[k] = !completedSteps[k];
+      try { localStorage.setItem("omni_onboard_done", JSON.stringify(completedSteps)); } catch (e) {}
+      renderOnboardWizard(activeTrackId);
+    });
+  }
+  renderOnboardWizard("unix");
+
+  /* ------------------------------------------------------------------------
+     6. Chapter II — Live Cryptographic Proof Lab + Geometric SVG Merkle Tree
      ------------------------------------------------------------------------ */
   var activeClaimId = "kpi:true_profit";
   var claimTabsEl = document.getElementById("proofClaimTabs");
@@ -403,22 +405,72 @@
   var verdictBadge = document.getElementById("proofVerdictBadge");
   var computedRootEl = document.getElementById("proofComputedRoot");
   var anchoredRootEl = document.getElementById("proofAnchoredRoot");
+  var merkleTreeSvg = document.getElementById("merkleTreeSvg");
   var merkleLadderEl = document.getElementById("merkleLadder");
   var presetAuthenticBtn = document.getElementById("presetAuthenticBtn");
   var presetSmallTamperBtn = document.getElementById("presetSmallTamperBtn");
   var presetLargeTamperBtn = document.getElementById("presetLargeTamperBtn");
+  var downloadCertBtn = document.getElementById("downloadCertBtn");
 
-  function fmtHash(h, short) {
-    if (!h) return "";
-    return short ? h.slice(0, 14) + "…" + h.slice(-10) : h;
+  function drawMerkleSvg(steps, verified) {
+    if (!merkleTreeSvg) return;
+    // Draw a crisp geometric binary ascent graph (bottom Leaf -> top Root L6)
+    var W = 540, H = 205;
+    var levels = steps.length; // 7 rows (0..6)
+    var activeColor = verified ? "#36c98e" : "#ef6b6b";
+    var sibColor = "rgba(212, 173, 112, 0.55)";
+    var parts = [];
+
+    var activeX = 270;
+    var coords = [];
+    for (var i = 0; i < levels; i++) {
+      var y = H - 22 - i * ((H - 44) / (levels - 1));
+      // Slight gentle zig-zag based on sibling side for visual authenticity
+      var x = activeX;
+      if (i > 0 && steps[i].siblingSide) {
+        x = steps[i].siblingSide === "right" ? 215 : 325;
+      }
+      if (i === levels - 1) x = 270;
+      coords.push({ x: x, y: y });
+    }
+
+    // Draw connecting branches + sibling nodes
+    for (var j = 1; j < levels; j++) {
+      var prev = coords[j - 1];
+      var cur = coords[j];
+      var st = steps[j];
+      var sibX = st.siblingSide === "right" ? prev.x + 118 : prev.x - 118;
+      sibX = Math.max(66, Math.min(W - 66, sibX));
+
+      // Active path edge
+      parts.push('<line x1="' + prev.x + '" y1="' + prev.y + '" x2="' + cur.x + '" y2="' + cur.y + '" stroke="' + activeColor + '" stroke-width="2" stroke-opacity="0.9"/>');
+      // Sibling merge edge
+      parts.push('<line x1="' + sibX + '" y1="' + prev.y + '" x2="' + cur.x + '" y2="' + cur.y + '" stroke="' + sibColor + '" stroke-width="1.2" stroke-dasharray="3 3"/>');
+      // Sibling pill node
+      parts.push('<rect x="' + (sibX - 46) + '" y="' + (prev.y - 9) + '" width="92" height="18" rx="4" fill="#1b1f1c" stroke="rgba(212,173,112,0.38)" stroke-width="1"/>');
+      parts.push('<text x="' + sibX + '" y="' + (prev.y + 3.5) + '" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d4ad70">' + st.siblingHash.slice(0, 8) + "…</text>");
+    }
+
+    // Draw active nodes from leaf up to root
+    for (var k = 0; k < levels; k++) {
+      var pt = coords[k];
+      var isRoot = k === levels - 1;
+      var nw = isRoot ? 156 : 112;
+      var nh = isRoot ? 24 : 20;
+      parts.push('<rect x="' + (pt.x - nw / 2) + '" y="' + (pt.y - nh / 2) + '" width="' + nw + '" height="' + nh + '" rx="5" fill="#131513" stroke="' + activeColor + '" stroke-width="' + (isRoot ? "1.8" : "1.3") + '"/>');
+      var txt = (isRoot ? (verified ? "ROOT ✓ " : "ROOT ✕ ") : (k === 0 ? "LEAF " : "L" + k + " ")) + steps[k].hash.slice(0, isRoot ? 10 : 8) + "…";
+      parts.push('<text x="' + pt.x + '" y="' + (pt.y + 3.5) + '" text-anchor="middle" font-family="var(--mono)" font-size="' + (isRoot ? "10.5" : "9.5") + '" font-weight="700" fill="' + activeColor + '">' + txt + "</text>");
+    }
+
+    merkleTreeSvg.innerHTML = parts.join("");
   }
 
-  function renderProofLab(overrideValue) {
-    var entry = GOLDEN_PROOFS[activeClaimId];
+  function renderProofLab(overrideVal) {
+    var entry = VCP.GOLDEN_PROOFS[activeClaimId];
     if (!entry || !merkleLadderEl) return;
 
-    var rawVal = typeof overrideValue === "number" && !isNaN(overrideValue)
-      ? overrideValue
+    var rawVal = typeof overrideVal === "number" && !isNaN(overrideVal)
+      ? overrideVal
       : parseFloat(claimValueInput.value);
     if (isNaN(rawVal)) rawVal = entry.claim.value;
 
@@ -432,24 +484,14 @@
       line: entry.claim.line
     };
 
-    var res = traceMerkleProof(candidate, entry.merkle_path, ANCHORED_ROOT);
-    var authentic = traceMerkleProof(entry.claim, entry.merkle_path, ANCHORED_ROOT);
+    var res = VCP.traceMerkleProof(candidate, entry.merkle_path, VCP.ANCHORED_ROOT);
+    var ref = VCP.traceMerkleProof(entry.claim, entry.merkle_path, VCP.ANCHORED_ROOT);
 
-    if (claimMetricLabel) {
-      claimMetricLabel.textContent = entry.label + " (" + entry.claim.claim_id + ")";
-    }
-    if (claimLeafIdxLabel) {
-      claimLeafIdxLabel.textContent = "Leaf #" + entry.leaf_index + " of 42 · Depth 6";
-    }
-    if (presetAuthenticBtn) {
-      presetAuthenticBtn.textContent = "Authentic (" + entry.unitPrefix + entry.claim.value + entry.unitSuffix + ")";
-    }
-    if (presetSmallTamperBtn) {
-      presetSmallTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaSmall + entry.unitSuffix;
-    }
-    if (presetLargeTamperBtn) {
-      presetLargeTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaLarge + entry.unitSuffix;
-    }
+    if (claimMetricLabel) claimMetricLabel.textContent = entry.label + " (" + entry.claim.claim_id + ")";
+    if (claimLeafIdxLabel) claimLeafIdxLabel.textContent = "Leaf #" + entry.leaf_index + " of 42 · Depth 6";
+    if (presetAuthenticBtn) presetAuthenticBtn.textContent = "Authentic (" + entry.unitPrefix + entry.claim.value + entry.unitSuffix + ")";
+    if (presetSmallTamperBtn) presetSmallTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaSmall + entry.unitSuffix;
+    if (presetLargeTamperBtn) presetLargeTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaLarge + entry.unitSuffix;
 
     if (verdictSeal) {
       verdictSeal.classList.toggle("tampered", !res.verified);
@@ -462,50 +504,48 @@
       verdictBadge.textContent = res.verified ? "PASS" : "FAIL";
     }
 
-    if (anchoredRootEl) {
-      anchoredRootEl.textContent = ANCHORED_ROOT;
-    }
+    if (anchoredRootEl) anchoredRootEl.textContent = VCP.ANCHORED_ROOT;
     if (computedRootEl) {
       computedRootEl.textContent = res.computedRoot;
       computedRootEl.classList.toggle("match", res.verified);
       computedRootEl.classList.toggle("mismatch", !res.verified);
     }
 
+    drawMerkleSvg(res.steps, res.verified);
+
     merkleLadderEl.innerHTML = "";
     for (var i = 0; i < res.steps.length; i++) {
       var st = res.steps[i];
-      var refHash = authentic.steps[i] ? authentic.steps[i].hash : "";
-      var diverged = st.hash !== refHash;
+      var diverged = st.hash !== ref.steps[i].hash;
       var isRoot = i === res.steps.length - 1;
-
       var row = document.createElement("div");
       row.className = "merkle-step" +
         (isRoot ? " is-root" : "") +
         (isRoot && !res.verified ? " tampered" : "") +
         (!isRoot && diverged ? " is-tampered-node" : "");
-
-      var lvl = document.createElement("div");
-      lvl.className = "merkle-lvl";
-      lvl.textContent = isRoot ? "Root L6" : (i === 0 ? "Leaf 0x00" : "Node L" + i);
-
-      var hashLine = document.createElement("div");
-      hashLine.className = "merkle-hash-line";
-      hashLine.title = st.hash;
-      hashLine.textContent = st.hash;
-
-      var sib = document.createElement("div");
-      sib.className = "merkle-sib";
-      if (i === 0) {
-        sib.textContent = "leaf #" + entry.leaf_index;
-      } else {
-        sib.textContent = (st.siblingSide === "right" ? "⊕ R:" : "L:") + fmtHash(st.siblingHash, true).slice(0, 10) + "…";
-      }
-
-      row.appendChild(lvl);
-      row.appendChild(hashLine);
-      row.appendChild(sib);
+      row.innerHTML =
+        '<div class="merkle-lvl">' + escHtml(st.label) + "</div>" +
+        '<div class="merkle-hash-line" title="' + escHtml(st.hash) + '">' + escHtml(st.hash) + "</div>" +
+        '<div class="merkle-sib">' + (i === 0 ? "leaf #" + entry.leaf_index : (st.siblingSide === "right" ? "⊕ R:" : "L:") + st.siblingHash.slice(0, 10) + "…") + "</div>";
       merkleLadderEl.appendChild(row);
     }
+  }
+
+  function downloadCurrentCertificate() {
+    var entry = VCP.GOLDEN_PROOFS[activeClaimId];
+    var val = parseFloat(claimValueInput.value);
+    if (isNaN(val)) val = entry.claim.value;
+    var cert = VCP.buildDownloadableCertificate(activeClaimId, val);
+    var blob = new Blob([JSON.stringify(cert, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "disclosure_proof_" + activeClaimId.replace(/[^a-z0-9]/gi, "_") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast("Downloaded VCP v1 certificate (" + (cert.verified ? "VERIFIED" : "TAMPERED") + ")");
   }
 
   if (claimTabsEl) {
@@ -514,90 +554,64 @@
       if (!btn) return;
       activeClaimId = btn.getAttribute("data-claim");
       var all = claimTabsEl.querySelectorAll("[data-claim]");
-      for (var i = 0; i < all.length; i++) {
-        all[i].classList.toggle("active", all[i] === btn);
-      }
-      var entry = GOLDEN_PROOFS[activeClaimId];
-      if (claimValueInput && entry) {
-        claimValueInput.value = String(entry.claim.value);
-      }
+      for (var i = 0; i < all.length; i++) all[i].classList.toggle("active", all[i] === btn);
+      claimValueInput.value = String(VCP.GOLDEN_PROOFS[activeClaimId].claim.value);
       renderProofLab();
     });
   }
-
-  if (claimValueInput) {
-    claimValueInput.addEventListener("input", function () {
-      renderProofLab();
-    });
-  }
-
-  if (presetAuthenticBtn) {
-    presetAuthenticBtn.addEventListener("click", function () {
-      var entry = GOLDEN_PROOFS[activeClaimId];
-      claimValueInput.value = String(entry.claim.value);
-      renderProofLab(entry.claim.value);
-    });
-  }
-  if (presetSmallTamperBtn) {
-    presetSmallTamperBtn.addEventListener("click", function () {
-      var entry = GOLDEN_PROOFS[activeClaimId];
-      var nextVal = Number((entry.claim.value + entry.tamperDeltaSmall).toFixed(2));
-      claimValueInput.value = String(nextVal);
-      renderProofLab(nextVal);
-    });
-  }
-  if (presetLargeTamperBtn) {
-    presetLargeTamperBtn.addEventListener("click", function () {
-      var entry = GOLDEN_PROOFS[activeClaimId];
-      var nextVal = Number((entry.claim.value + entry.tamperDeltaLarge).toFixed(2));
-      claimValueInput.value = String(nextVal);
-      renderProofLab(nextVal);
-    });
-  }
+  if (claimValueInput) claimValueInput.addEventListener("input", function () { renderProofLab(); });
+  if (presetAuthenticBtn) presetAuthenticBtn.addEventListener("click", function () {
+    var v = VCP.GOLDEN_PROOFS[activeClaimId].claim.value;
+    claimValueInput.value = String(v);
+    renderProofLab(v);
+  });
+  if (presetSmallTamperBtn) presetSmallTamperBtn.addEventListener("click", function () {
+    var e = VCP.GOLDEN_PROOFS[activeClaimId];
+    var v = Number((e.claim.value + e.tamperDeltaSmall).toFixed(2));
+    claimValueInput.value = String(v);
+    renderProofLab(v);
+  });
+  if (presetLargeTamperBtn) presetLargeTamperBtn.addEventListener("click", function () {
+    var e = VCP.GOLDEN_PROOFS[activeClaimId];
+    var v = Number((e.claim.value + e.tamperDeltaLarge).toFixed(2));
+    claimValueInput.value = String(v);
+    renderProofLab(v);
+  });
+  if (downloadCertBtn) downloadCertBtn.addEventListener("click", downloadCurrentCertificate);
 
   renderProofLab();
 
   /* ------------------------------------------------------------------------
-     6. Chapter IV — Interactive Safe-to-Spend Cash Studio
-        Pure sidecar mirror of packs/tax_cash_reserve.py
+     7. Chapter III — Interactive Safe-to-Spend & What-If Margin Studio
      ------------------------------------------------------------------------ */
   var slGmv = document.getElementById("sliderGmv");
+  var slPriceLift = document.getElementById("sliderPriceLift");
   var slIncomeTax = document.getElementById("sliderIncomeTax");
   var slSalesTax = document.getElementById("sliderSalesTax");
   var slRestock = document.getElementById("sliderRestock");
-  var resetVaultBtn = document.getElementById("resetVaultBtn");
+  var studioPresetsEl = document.getElementById("studioPresets");
 
-  var outGmv = document.getElementById("outGmv");
-  var outIncomeTax = document.getElementById("outIncomeTax");
-  var outSalesTax = document.getElementById("outSalesTax");
-  var outRestock = document.getElementById("outRestock");
-
-  var dirBanner = document.getElementById("directiveBanner");
-  var dirStatus = document.getElementById("directiveStatus");
-  var dirText = document.getElementById("directiveText");
-  var mProfit = document.getElementById("metricTrueProfit");
-  var mTaxVault = document.getElementById("metricTaxVault");
-  var mSafeSpend = document.getElementById("metricSafeSpend");
-  var mQuarterly = document.getElementById("metricQuarterly");
-  var waterfallSvg = document.getElementById("waterfallSvg");
-
-  function fmtUsd(n) {
-    var sign = n < 0 ? "−$" : "$";
-    return sign + Math.abs(n).toFixed(2);
-  }
+  var STUDIO_PRESETS = {
+    solo:  { gmv: 274,  lift: 0, inc: 25, sales: 0,   restock: 40 },
+    brand: { gmv: 4280, lift: 0, inc: 25, sales: 4.5, restock: 540 },
+    peak:  { gmv: 9500, lift: 5, inc: 28, sales: 6.0, restock: 1200 }
+  };
 
   function renderCashStudio() {
+    var waterfallSvg = document.getElementById("waterfallSvg");
     if (!slGmv || !waterfallSvg) return;
-    var gmv = parseFloat(slGmv.value);
+
+    var baseGmv = parseFloat(slGmv.value);
+    var liftPct = parseFloat(slPriceLift ? slPriceLift.value : "0");
     var incRate = parseFloat(slIncomeTax.value);
     var salesRate = parseFloat(slSalesTax.value);
     var restock = parseFloat(slRestock.value);
 
-    // Golden Demo exact cost ratios (fees 6.0985%, ship 8.7591%, cogs 23.4307%)
-    var isGoldenGmv = Math.abs(gmv - 274) < 0.01;
-    var fees = isGoldenGmv ? 16.71 : Number((gmv * (16.71 / 274)).toFixed(2));
-    var shipping = isGoldenGmv ? 24.00 : Number((gmv * (24.00 / 274)).toFixed(2));
-    var cogs = isGoldenGmv ? 64.20 : Number((gmv * (64.20 / 274)).toFixed(2));
+    var gmv = Number((baseGmv * (1 + liftPct / 100)).toFixed(2));
+    var isGolden = Math.abs(gmv - 274) < 0.01 && liftPct === 0;
+    var fees = isGolden ? 16.71 : Number((gmv * (16.71 / 274)).toFixed(2));
+    var shipping = isGolden ? 24.00 : Number((baseGmv * (24.00 / 274)).toFixed(2));
+    var cogs = isGolden ? 64.20 : Number((baseGmv * (64.20 / 274)).toFixed(2));
     var trueProfit = Number((gmv - fees - shipping - cogs).toFixed(2));
 
     var salesEscrow = Number((gmv * (salesRate / 100)).toFixed(2));
@@ -605,238 +619,231 @@
     var totalTax = Number((salesEscrow + incomeReserve).toFixed(2));
     var safeToSpend = Number((trueProfit - totalTax - restock).toFixed(2));
     var quarterlyProj = Number((totalTax * (91.25 / 7)).toFixed(2));
-    var disputeBuffer = isGoldenGmv ? 102.75 : Number((gmv * 0.12).toFixed(2));
+    var disputeBuffer = isGolden ? 102.75 : Number((gmv * 0.08).toFixed(2));
     var afterRisk = Number((safeToSpend - disputeBuffer).toFixed(2));
 
-    outGmv.textContent = fmtUsd(gmv);
-    outIncomeTax.textContent = incRate.toFixed(0) + "%";
-    outSalesTax.textContent = salesRate.toFixed(1) + "%";
-    outRestock.textContent = fmtUsd(restock);
-
-    mProfit.textContent = fmtUsd(trueProfit);
-    mTaxVault.textContent = fmtUsd(totalTax);
-    mSafeSpend.textContent = fmtUsd(safeToSpend);
-    mQuarterly.textContent = fmtUsd(quarterlyProj);
-
-    mSafeSpend.className = "vmetric-v tabular " + (safeToSpend < 0 ? "bad" : (afterRisk < 0 ? "warn" : "safe"));
-
-    var status = "HEALTHY";
-    var bannerClass = "directive-banner";
-    if (safeToSpend < 0) {
-      status = "DEFICIT";
-      bannerClass += " deficit";
-    } else if (afterRisk < 0) {
-      status = "TIGHT · DISPUTE BUFFER " + fmtUsd(disputeBuffer);
-      bannerClass += " tight";
-    } else {
-      status = "HEALTHY · BUFFER COVERED";
+    document.getElementById("outGmv").textContent = fmtUsd(gmv);
+    if (document.getElementById("outPriceLift")) {
+      document.getElementById("outPriceLift").textContent = (liftPct > 0 ? "+" : "") + liftPct.toFixed(0) + "%";
     }
-    dirBanner.className = bannerClass;
-    dirStatus.textContent = status;
-    dirText.textContent = totalTax > 0
+    document.getElementById("outIncomeTax").textContent = incRate.toFixed(0) + "%";
+    document.getElementById("outSalesTax").textContent = salesRate.toFixed(1) + "%";
+    document.getElementById("outRestock").textContent = fmtUsd(restock);
+
+    document.getElementById("metricTrueProfit").textContent = fmtUsd(trueProfit);
+    document.getElementById("metricTaxVault").textContent = fmtUsd(totalTax);
+    var mSafe = document.getElementById("metricSafeSpend");
+    mSafe.textContent = fmtUsd(safeToSpend);
+    mSafe.className = "vmetric-v tabular " + (safeToSpend < 0 ? "bad" : (afterRisk < 0 ? "warn" : "safe"));
+    document.getElementById("metricQuarterly").textContent = fmtUsd(quarterlyProj);
+
+    var banner = document.getElementById("directiveBanner");
+    banner.className = "directive-banner" + (safeToSpend < 0 ? " deficit" : (afterRisk < 0 ? " tight" : ""));
+    document.getElementById("directiveStatus").textContent =
+      safeToSpend < 0 ? "DEFICIT" : (afterRisk < 0 ? "TIGHT · DISPUTE BUFFER " + fmtUsd(disputeBuffer) : "HEALTHY · BUFFER COVERED");
+    document.getElementById("directiveText").textContent = totalTax > 0
       ? "Move " + fmtUsd(totalTax) + " to Tax Sub-Account today · Safe owner draw: " + fmtUsd(safeToSpend)
       : "Tax rate 0% · Safe owner draw before taxes: " + fmtUsd(safeToSpend);
 
-    // Build crisp proportional SVG waterfall
     var bars = [
-      { label: "Gross GMV",   start: 0,                                  end: gmv,                                         delta: gmv,          kind: "neutral" },
-      { label: "Fees",        start: gmv - fees,                         end: gmv,                                         delta: -fees,        kind: "deduct" },
-      { label: "Shipping",    start: gmv - fees - shipping,              end: gmv - fees,                                  delta: -shipping,    kind: "deduct" },
-      { label: "COGS",        start: trueProfit,                         end: gmv - fees - shipping,                       delta: -cogs,        kind: "deduct" },
-      { label: "True Profit", start: 0,                                  end: trueProfit,                                  delta: trueProfit,   kind: "subtotal" },
-      { label: "Tax Vault",   start: trueProfit - totalTax,              end: trueProfit,                                  delta: -totalTax,    kind: "deduct" },
-      { label: "Restock",     start: safeToSpend,                        end: trueProfit - totalTax,                       delta: -restock,     kind: "deduct" },
-      { label: "Safe Spend",  start: Math.min(0, safeToSpend),           end: Math.max(0, safeToSpend),                    delta: safeToSpend,  kind: safeToSpend >= 0 ? "safe" : "deficit" }
+      { label: "Gross GMV",   start: 0,                        end: gmv,                   delta: gmv,          kind: "neutral" },
+      { label: "Fees",        start: gmv - fees,               end: gmv,                   delta: -fees,        kind: "deduct" },
+      { label: "Shipping",    start: gmv - fees - shipping,    end: gmv - fees,            delta: -shipping,    kind: "deduct" },
+      { label: "COGS",        start: trueProfit,               end: gmv - fees - shipping, delta: -cogs,        kind: "deduct" },
+      { label: "True Profit", start: 0,                        end: trueProfit,            delta: trueProfit,   kind: "subtotal" },
+      { label: "Tax Vault",   start: trueProfit - totalTax,    end: trueProfit,            delta: -totalTax,    kind: "deduct" },
+      { label: "Restock",     start: safeToSpend,              end: trueProfit - totalTax, delta: -restock,     kind: "deduct" },
+      { label: "Safe Spend",  start: Math.min(0, safeToSpend), end: Math.max(0, safeToSpend), delta: safeToSpend, kind: safeToSpend >= 0 ? "safe" : "deficit" }
     ];
 
-    var W = 640, H = 290, padL = 26, padR = 16, padT = 34, padB = 48;
-    var maxVal = Math.max(gmv * 1.06, 50);
+    var W = 640, H = 290, padL = 24, padR = 16, padT = 34, padB = 46;
+    var maxVal = Math.max(gmv * 1.07, 50);
     var minVal = Math.min(0, safeToSpend * 1.18);
     var span = maxVal - minVal;
-    var plotH = H - padT - padB;
-    var plotW = W - padL - padR;
-
-    function yPos(v) {
-      return padT + ((maxVal - v) / span) * plotH;
-    }
-
-    var zeroY = yPos(0);
-    var colW = plotW / bars.length;
+    var yPos = function (v) { return padT + ((maxVal - v) / span) * (H - padT - padB); };
+    var colW = (W - padL - padR) / bars.length;
     var barW = Math.min(48, colW * 0.62);
 
-    var svgParts = [];
-    // Baseline at zero
-    svgParts.push('<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="currentColor" stroke-opacity="0.22" stroke-width="1"/>');
-
+    var svgParts = ['<line x1="' + padL + '" y1="' + yPos(0).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yPos(0).toFixed(1) + '" stroke="currentColor" stroke-opacity="0.22" stroke-width="1"/>'];
     for (var i = 0; i < bars.length; i++) {
       var b = bars[i];
       var cx = padL + i * colW + colW / 2;
       var x = cx - barW / 2;
-      var yTop = yPos(Math.max(b.start, b.end));
-      var yBot = yPos(Math.min(b.start, b.end));
-      var bh = Math.max(3, yBot - yTop);
+      var yt = yPos(Math.max(b.start, b.end));
+      var yb = yPos(Math.min(b.start, b.end));
+      var bh = Math.max(3, yb - yt);
+      var fill = b.kind === "deduct" ? "var(--copper)" : b.kind === "subtotal" ? "var(--brass)" : b.kind === "safe" ? "var(--emerald)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink-secondary)";
+      var tf = b.kind === "deduct" ? "var(--copper)" : b.kind === "safe" ? "var(--emerald)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink)";
 
-      var fill = "var(--ink-secondary)";
-      var textFill = "var(--ink)";
-      if (b.kind === "deduct") { fill = "var(--copper)"; textFill = "var(--copper)"; }
-      else if (b.kind === "subtotal") { fill = "var(--brass)"; textFill = "var(--ink)"; }
-      else if (b.kind === "safe") { fill = "var(--emerald)"; textFill = "var(--emerald)"; }
-      else if (b.kind === "deficit") { fill = "var(--crimson)"; textFill = "var(--crimson)"; }
-
-      // Hairline connector from previous bar
       if (i > 0 && b.kind !== "subtotal" && b.kind !== "safe" && b.kind !== "deficit") {
         var prevX = padL + (i - 1) * colW + colW / 2 + barW / 2;
-        var connY = yPos(b.end);
-        svgParts.push('<line x1="' + prevX.toFixed(1) + '" y1="' + connY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + connY.toFixed(1) + '" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="2 3" stroke-width="1"/>');
+        var cy = yPos(b.end);
+        svgParts.push('<line x1="' + prevX.toFixed(1) + '" y1="' + cy.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + cy.toFixed(1) + '" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="2 3"/>');
       }
-
-      svgParts.push('<rect x="' + x.toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + fill + '" fill-opacity="' + (b.kind === "deduct" ? "0.84" : "0.94") + '"/>');
-
-      var valLabel = (b.kind === "deduct" && b.delta < 0 ? "−$" + Math.abs(b.delta).toFixed(0) : fmtUsd(b.delta));
-      if (Math.abs(b.delta) < 1000 && b.kind !== "deduct") valLabel = fmtUsd(b.delta);
-      else if (b.kind === "deduct") valLabel = b.delta === 0 ? "$0" : "−$" + Math.abs(b.delta).toFixed(2);
-
-      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (yTop - 9).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="11" font-weight="700" fill="' + textFill + '">' + valLabel + '</text>');
-      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle" font-family="var(--sans)" font-size="11.5" font-weight="600" fill="var(--ink-muted)">' + b.label + '</text>');
+      svgParts.push('<rect x="' + x.toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + fill + '" fill-opacity="' + (b.kind === "deduct" ? "0.86" : "0.95") + '"/>');
+      var lbl = b.kind === "deduct" ? (b.delta === 0 ? "$0" : "−$" + Math.abs(b.delta).toFixed(Math.abs(b.delta) >= 1000 ? 0 : 2)) : (Math.abs(b.delta) >= 1000 ? (b.delta < 0 ? "−$" : "$") + Math.round(Math.abs(b.delta)).toLocaleString("en-US") : fmtUsd(b.delta));
+      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (yt - 9).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="10.5" font-weight="700" fill="' + tf + '">' + lbl + "</text>");
+      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 16) + '" text-anchor="middle" font-family="var(--sans)" font-size="11.5" font-weight="600" fill="var(--ink-muted)">' + b.label + "</text>");
     }
-
     waterfallSvg.innerHTML = svgParts.join("");
   }
 
-  [slGmv, slIncomeTax, slSalesTax, slRestock].forEach(function (el) {
+  [slGmv, slPriceLift, slIncomeTax, slSalesTax, slRestock].forEach(function (el) {
     if (el) el.addEventListener("input", renderCashStudio);
   });
 
-  if (resetVaultBtn) {
-    resetVaultBtn.addEventListener("click", function () {
-      slGmv.value = "274";
-      slIncomeTax.value = "25";
-      slSalesTax.value = "0";
-      slRestock.value = "40";
+  if (studioPresetsEl) {
+    studioPresetsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-studio-preset]");
+      if (!btn) return;
+      var k = btn.getAttribute("data-studio-preset");
+      var pr = STUDIO_PRESETS[k];
+      if (!pr) return;
+      slGmv.value = String(pr.gmv);
+      if (slPriceLift) slPriceLift.value = String(pr.lift);
+      slIncomeTax.value = String(pr.inc);
+      slSalesTax.value = String(pr.sales);
+      slRestock.value = String(pr.restock);
+      var all = studioPresetsEl.querySelectorAll("[data-studio-preset]");
+      for (var i = 0; i < all.length; i++) all[i].classList.toggle("active", all[i] === btn);
       renderCashStudio();
-      showToast("Reset to Golden Demo ($274.00 GMV → $86.82 Safe to Spend)");
     });
   }
-
   renderCashStudio();
 
   /* ------------------------------------------------------------------------
-     7. Chapter V — Interactive Codebase Architecture Atlas
+     8. Chapter IV — Full 8-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
-  var ATLAS_LAYERS = [
-    {
-      id: "ingest",
-      idx: "01",
-      title: "Deterministic Ingestion & Omnichannel Parsers",
-      badge: "10 Channels · Zero Cloud OCR",
-      desc: "Normalizes dirty real-world seller exports—Shopify, Etsy, Amazon, TikTok Shop, WooCommerce, Square, Stripe, PayPal, WhatsApp/IG DMs, and photographed supplier invoices—into canonical typed events while preserving exact [file:line] citations on every single record.",
-      invariant: "Every parsed event carries its verbatim source file and 1-indexed line number. Header aliasing and currency stripping are 100% fuzz-tested and offline.",
-      modules: [
-        { path: "packs/omnichannel.py", role: "Auto-detects 10 marketplace schemas with disambiguated header signatures" },
-        { path: "packs/seller_parse.py", role: "Unified CSV, JSON, DM transcript & invoice parser emitting [file:line] provenance" },
-        { path: "packs/vision_close.py", role: "Local Tesseract OCR receipt & supplier invoice ingestion ($0 API cost)" },
-        { path: "core/layer_1_ingestion.py", role: "High-velocity streaming ingestion pipeline with deterministic row sorting" }
-      ]
-    },
-    {
-      id: "engines",
-      idx: "02",
-      title: "12 Autonomous Close Engines & Pure Sidecars",
-      badge: "25 Domain Packs · Pure Sidecar Rule",
-      desc: "Twelve domain-specific close engines compute P&L, SKU unit economics, refund leaks, cashflow runway, reorder urgency, and multi-shop rollups in pure Python. v2.1 adds six pure sidecar modules that read close outputs without ever mutating the golden accounting contract.",
-      invariant: "Zero LLM arithmetic: SELLER_MAX_LLM_USD defaults to 0.0. Golden KPIs ($274.00 GMV → $169.09 True Profit) are regression-pinned in CI across Python 3.10–3.12.",
-      modules: [
-        { path: "packs/seller_close.py", role: "Flagship daily close orchestrator emitting 8-file bundle + morning_brief.html" },
-        { path: "packs/unit_economics.py", role: "Per-SKU landed margin, velocity, stockout horizon & lever ranking" },
-        { path: "packs/tax_cash_reserve.py", role: "Pure sidecar translating accrual profit into Safe-to-Spend & IRS quarterly vault" },
-        { path: "packs/digest_html.py", role: "Self-contained printable HTML brief with 3 inline SVG charts & mailto: POs" }
-      ]
-    },
-    {
-      id: "vcp",
-      idx: "03",
-      title: "Verifiable Close Protocol (VCP v1) & Storage",
-      badge: "RFC-6962 · RFC-8785 JCS",
-      desc: "Cryptographically seals every close with an inputs_root over raw files, an evidence_root Merkle tree over all extracted claims, a canonical close_digest, and a longitudinal chain_hash. Lock-free atomic JSON snapshots run alongside DuckDB WAL backoff.",
-      invariant: "Bit-for-bit SHA-256 parity between Python core/proof.py and Pure-JS browser verifiers, enforced in automated Node.js + pytest cross-language tests.",
-      modules: [
-        { path: "core/proof.py", role: "RFC-6962 domain-separated Merkle trees, RFC-8785 JCS normalization & verifier" },
-        { path: "packs/proof_card.py", role: "Zero-PII O(log N) selective-disclosure JSON & standalone interactive HTML cert" },
-        { path: "packs/action_checklist.py", role: "Lock-free atomic Done-list persistence under data/checklists/&lt;slug&gt;.json" },
-        { path: "infra/store.py", role: "DuckDB lock-retry storage paired with atomic lock-free latest close snapshots" }
-      ]
-    },
-    {
-      id: "surfaces",
-      idx: "04",
-      title: "Zero-Friction Adoption Surfaces",
-      badge: "24 MCP Tools · CLI · REST · 3 PWAs",
-      desc: "One engine, four native surfaces: an MCP v2.1 server for Claude/Cursor/Windsurf, a guided CLI with drop-folder watching, a FastAPI OpenAPI surface with Python + TypeScript SDKs, and zero-CDN offline Progressive Web Apps.",
-      invariant: "Strict stdio stdout→stderr isolation in MCP mode, safe fail-closed JSON installer with .bak backups, and offline verification even over file://.",
-      modules: [
-        { path: "mcp_server.py", role: "24 tools (24/24 schemas), 6 resources/templates, 4 grounded zero-math prompts" },
-        { path: "cli.py", role: "omni-one onboard, close, prove, digest, watch, checklist, done, mcp install" },
-        { path: "api/ops.py & client.py", role: "12 close routes + 4 v2.1 sidecar endpoints with local/HTTP SDK parity" },
-        { path: "web/close/ & web/accountant/", role: "Offline zero-CDN PWAs with Simple/CFO toggle & Pure-JS FIPS 180-4 verifier" }
-      ]
+  var docsNavEl = document.getElementById("docsNavList");
+  var docsArticleEl = document.getElementById("docsArticle");
+  var activeDocId = "quickstart";
+
+  function renderDocsNav() {
+    if (!docsNavEl) return;
+    docsNavEl.innerHTML = DATA.DOCS_CHAPTERS.map(function (ch) {
+      return (
+        '<button class="doc-nav-btn' + (ch.id === activeDocId ? " active" : "") + '" type="button" data-doc-id="' + escHtml(ch.id) + '">' +
+          '<span class="doc-nav-meta"><span>' + escHtml(ch.num) + " · " + escHtml(ch.track) + "</span><span>" + escHtml(ch.readTime) + "</span></span>" +
+          '<span class="doc-nav-title">' + escHtml(ch.title) + "</span>" +
+        "</button>"
+      );
+    }).join("");
+  }
+
+  function renderDocChapter(docId) {
+    var idx = 0;
+    for (var i = 0; i < DATA.DOCS_CHAPTERS.length; i++) {
+      if (DATA.DOCS_CHAPTERS[i].id === docId) { idx = i; break; }
     }
-  ];
+    var ch = DATA.DOCS_CHAPTERS[idx];
+    activeDocId = ch.id;
+    renderDocsNav();
+    if (!docsArticleEl) return;
 
-  var layerStackEl = document.getElementById("atlasLayerStack");
-  var atlasDetailEl = document.getElementById("atlasDetailPanel");
+    var diagramHtml = ch.diagram
+      ? '<figure class="doc-diagram-frame"><img src="' + escHtml(ch.diagram) + '" alt="' + escHtml(ch.title) + ' architecture diagram" loading="lazy"><figcaption class="doc-diagram-caption">' + escHtml(ch.diagramCaption) + "</figcaption></figure>"
+      : "";
 
-  function renderAtlas(layerId) {
-    var layer = ATLAS_LAYERS[0];
-    for (var i = 0; i < ATLAS_LAYERS.length; i++) {
-      if (ATLAS_LAYERS[i].id === layerId) { layer = ATLAS_LAYERS[i]; break; }
-    }
-
-    if (layerStackEl) {
-      var btns = layerStackEl.querySelectorAll("[data-layer]");
-      for (var j = 0; j < btns.length; j++) {
-        var active = btns[j].getAttribute("data-layer") === layer.id;
-        btns[j].classList.toggle("active", active);
-        btns[j].setAttribute("aria-selected", String(active));
-      }
-    }
-
-    if (!atlasDetailEl) return;
-    var rowsHtml = layer.modules.map(function (m) {
-      return '<tr><td class="module-path">' + m.path + '</td><td>' + m.role + '</td></tr>';
+    var sectionsHtml = ch.sections.map(function (sec) {
+      var body = sec.body ? "<p>" + escHtml(sec.body) + "</p>" : "";
+      var list = sec.bullets
+        ? '<ul class="doc-bullets">' + sec.bullets.map(function (b) { return "<li>" + escHtml(b) + "</li>"; }).join("") + "</ul>"
+        : "";
+      return '<div class="doc-section"><h4>' + escHtml(sec.heading) + "</h4>" + body + list + "</div>";
     }).join("");
 
-    atlasDetailEl.innerHTML =
-      '<div class="atlas-detail-head">' +
-        '<div>' +
-          '<div class="chapter-num" style="margin-bottom:0.3rem">Layer ' + layer.idx + ' · ' + layer.badge + '</div>' +
-          '<h3>' + layer.title + '</h3>' +
-        '</div>' +
-      '</div>' +
-      '<p class="atlas-detail-desc">' + layer.desc + '</p>' +
-      '<table class="module-table">' +
-        '<thead><tr><th>Module</th><th>Responsibility</th></tr></thead>' +
-        '<tbody>' + rowsHtml + '</tbody>' +
-      '</table>' +
-      '<div class="invariant-box"><strong>Engineering Invariant</strong>' + layer.invariant + '</div>';
+    var prevCh = idx > 0 ? DATA.DOCS_CHAPTERS[idx - 1] : null;
+    var nextCh = idx < DATA.DOCS_CHAPTERS.length - 1 ? DATA.DOCS_CHAPTERS[idx + 1] : null;
+
+    docsArticleEl.innerHTML =
+      '<div class="doc-article-kicker">' +
+        "<span>" + escHtml(ch.num) + " · " + escHtml(ch.track) + "</span>" +
+        "<span>" + escHtml(ch.readTime) + "</span>" +
+        "<span>Source: " + escHtml(ch.sourcePath) + "</span>" +
+      "</div>" +
+      '<h3 class="doc-article-title">' + escHtml(ch.title) + "</h3>" +
+      '<p class="doc-article-summary">' + escHtml(ch.summary) + "</p>" +
+      diagramHtml +
+      sectionsHtml +
+      '<div class="doc-code-box">' +
+        '<div class="doc-code-head"><span>' + escHtml(ch.codeTitle) + " · " + escHtml(ch.codeLang) + '</span><button class="term-copy" type="button" data-copy="' + escHtml(ch.code) + '">Copy snippet</button></div>' +
+        '<pre class="doc-code-pre">' + (ch.codeLang === "python" ? highlightPython(ch.code) : escHtml(ch.code)) + "</pre>" +
+      "</div>" +
+      '<div class="doc-pager">' +
+        (prevCh ? '<button class="btn btn-ghost" type="button" data-doc-jump="' + escHtml(prevCh.id) + '">← ' + escHtml(prevCh.num) + ": " + escHtml(prevCh.title) + "</button>" : "<span></span>") +
+        (nextCh ? '<button class="btn btn-primary" type="button" data-doc-jump="' + escHtml(nextCh.id) + '">' + escHtml(nextCh.num) + ": " + escHtml(nextCh.title) + " →</button>" : "<span></span>") +
+      "</div>";
   }
 
-  if (layerStackEl) {
-    layerStackEl.addEventListener("click", function (ev) {
-      var btn = ev.target.closest("[data-layer]");
+  if (docsNavEl) {
+    docsNavEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-doc-id]");
       if (!btn) return;
-      renderAtlas(btn.getAttribute("data-layer"));
+      renderDocChapter(btn.getAttribute("data-doc-id"));
     });
   }
-  renderAtlas("ingest");
+  if (docsArticleEl) {
+    docsArticleEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-doc-jump]");
+      if (!btn) return;
+      renderDocChapter(btn.getAttribute("data-doc-jump"));
+      var sec = document.getElementById("living-docs");
+      if (sec) sec.scrollIntoView({ behavior: "smooth" });
+    });
+  }
+  renderDocChapter("quickstart");
 
   /* ------------------------------------------------------------------------
-     8. Chapter VI — Interactive MCP v2.1 & CLI Command Theater
+     9. Chapter V — Interactive Source Code Craftsmanship Gallery
+     ------------------------------------------------------------------------ */
+  var gemListEl = document.getElementById("codeGemList");
+  var codeStageEl = document.getElementById("codeStage");
+  var activeGemId = "proof";
+
+  function renderCodeGallery(gemId) {
+    activeGemId = gemId || activeGemId;
+    var gem = DATA.CODE_GEMS[0];
+    for (var i = 0; i < DATA.CODE_GEMS.length; i++) {
+      if (DATA.CODE_GEMS[i].id === activeGemId) { gem = DATA.CODE_GEMS[i]; break; }
+    }
+    if (gemListEl) {
+      gemListEl.innerHTML = DATA.CODE_GEMS.map(function (g) {
+        return (
+          '<button class="gem-btn' + (g.id === gem.id ? " active" : "") + '" type="button" data-gem-id="' + escHtml(g.id) + '">' +
+            '<span class="gem-file">' + escHtml(g.file) + "</span>" +
+            '<span class="gem-title">' + escHtml(g.title) + "</span>" +
+            '<span class="gem-badge">' + escHtml(g.badge) + " · " + escHtml(g.lines) + "</span>" +
+          "</button>"
+        );
+      }).join("");
+    }
+    if (!codeStageEl) return;
+    codeStageEl.innerHTML =
+      '<div class="code-stage-head">' +
+        '<span><strong style="color:#62e8b0">' + escHtml(gem.file) + '</strong> <span style="color:#8a8981">' + escHtml(gem.lines) + "</span></span>" +
+        '<button class="term-copy" type="button" data-copy="' + escHtml(gem.code) + '">Copy Python</button>' +
+      "</div>" +
+      '<div class="code-stage-body"><pre class="code-lines">' + highlightPython(gem.code) + "</pre></div>" +
+      '<div class="code-rationale"><strong>Why This Craft Matters</strong>' + escHtml(gem.why) + "</div>";
+  }
+
+  if (gemListEl) {
+    gemListEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-gem-id]");
+      if (!btn) return;
+      renderCodeGallery(btn.getAttribute("data-gem-id"));
+    });
+  }
+  renderCodeGallery("proof");
+
+  /* ------------------------------------------------------------------------
+     10. Chapter VI — MCP v2.1 & CLI Command Theater
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
       cmd: "omni-one onboard",
       output:
-        '<span class="hl-dim"># 60-second guided setup — creates inbox, runs first close, opens visual brief</span>\n' +
+        '<span class="hl-dim"># 60-second guided setup — inbox, verified close & visual brief</span>\n' +
         '<span class="hl-ok">✓</span> Workspace ready: <span class="hl-key">~/omni-one-shop/inbox/</span>\n' +
         '<span class="hl-ok">✓</span> Golden close verified · GMV <span class="hl-ok">$274.00</span> · True Profit <span class="hl-ok">$169.09 (61.7%)</span>\n' +
         '<span class="hl-ok">✓</span> Tax Vault (25%): <span class="hl-key">Move $42.27 to Tax Sub-Account today</span>\n' +
@@ -858,21 +865,21 @@
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
       output:
-        '<span class="hl-dim"># O(log N) selective-disclosure proof — customer DMs & supplier costs stay redacted</span>\n' +
+        '<span class="hl-dim"># O(log N) selective-disclosure proof — PII & supplier costs redacted</span>\n' +
         '<span class="hl-ok">PROOF ISSUED</span> claim=<span class="hl-key">kpi:true_profit</span> · value=<span class="hl-ok">169.09</span> · merkle_depth=<span class="hl-ok">6</span>\n' +
         '  leaf_hash:     <span class="hl-dim">32d9823516903b3109cef33ca9b304bc…2cbca1c</span>\n' +
         '  evidence_root: <span class="hl-ok">f4d24d2d637b04f731327ec81b631349…b049e6d</span>\n' +
         '  redacted:      <span class="hl-dim">[customer_names, customer_dms, reviews, supplier_pricing]</span>\n' +
-        '<span class="hl-ok">✓</span> Wrote <span class="hl-key">lender_cert.json</span> + offline <span class="hl-key">lender_cert.html</span> (with live $1 tamper test)'
+        '<span class="hl-ok">✓</span> Wrote <span class="hl-key">lender_cert.json</span> + offline <span class="hl-key">lender_cert.html</span>'
     },
     watch: {
       cmd: "omni-one watch ./inbox --out ./closes --interval 5",
       output:
-        '<span class="hl-dim"># Debounced drop-folder daemon — ignores .crdownload/.part, blocks symlink escapes</span>\n' +
+        '<span class="hl-dim"># Debounced drop-folder daemon — ignores .crdownload/.part, blocks escapes</span>\n' +
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
-        '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> (142 rows) + <span class="hl-key">etsy_ledger.csv</span>\n' +
-        '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">184ms</span> · chain_hash linked to yesterday\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> ready for Claude/Cursor'
+        '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
+        '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">184ms</span> · chain_hash linked\n' +
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> ready for Claude'
     }
   };
 
@@ -888,79 +895,187 @@
     if (termOutEl) termOutEl.innerHTML = s.output;
     if (termTabsEl) {
       var btns = termTabsEl.querySelectorAll("[data-session]");
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle("active", btns[i].getAttribute("data-session") === key);
-      }
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("active", btns[i].getAttribute("data-session") === key);
     }
   }
-
   if (termTabsEl) {
     termTabsEl.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-session]");
-      if (!btn) return;
-      renderSession(btn.getAttribute("data-session"));
+      if (btn) renderSession(btn.getAttribute("data-session"));
     });
   }
   renderSession("onboard");
-
-  /* Filterable 24 MCP Tools Catalog */
-  var MCP_TOOLS = [
-    { name: "seller_close", cat: "core" },
-    { name: "seller_briefing", cat: "core" },
-    { name: "seller_scenarios", cat: "core" },
-    { name: "seller_operations", cat: "core" },
-    { name: "simulate_profit", cat: "core" },
-    { name: "auto", cat: "core" },
-    { name: "verify_close", cat: "proof" },
-    { name: "prove_claim", cat: "proof" },
-    { name: "close_history", cat: "proof" },
-    { name: "tax_cash_reserve", cat: "sidecar" },
-    { name: "morning_digest", cat: "sidecar" },
-    { name: "action_checklist", cat: "sidecar" },
-    { name: "cashflow_close", cat: "domain" },
-    { name: "returns_close", cat: "domain" },
-    { name: "forecast_close", cat: "domain" },
-    { name: "revops_close", cat: "domain" },
-    { name: "ops_close", cat: "domain" },
-    { name: "reputation_close", cat: "domain" },
-    { name: "rollup_close", cat: "domain" },
-    { name: "micro_close", cat: "domain" },
-    { name: "pipeline_close", cat: "domain" },
-    { name: "vision_close", cat: "domain" },
-    { name: "pipeline_analyze", cat: "domain" },
-    { name: "vision_analyze", cat: "domain" }
-  ];
 
   var mcpFilterEl = document.getElementById("mcpFilterBar");
   var mcpToolListEl = document.getElementById("mcpToolList");
 
   function renderMcpTools(cat) {
     if (!mcpToolListEl) return;
-    var list = cat === "all"
-      ? MCP_TOOLS
-      : MCP_TOOLS.filter(function (t) { return t.cat === cat; });
+    var list = cat === "all" ? DATA.MCP_TOOLS : DATA.MCP_TOOLS.filter(function (t) { return t.cat === cat; });
     mcpToolListEl.innerHTML = list.map(function (t) {
-      return '<div class="tool-item"><code>' + t.name + '</code><span>' + t.cat + '</span></div>';
+      return '<div class="tool-item" title="' + escHtml(t.desc) + '"><code>' + escHtml(t.name) + "</code><span>" + escHtml(t.cat) + "</span></div>";
     }).join("");
     if (mcpFilterEl) {
       var btns = mcpFilterEl.querySelectorAll("[data-filter]");
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle("active", btns[i].getAttribute("data-filter") === cat);
-      }
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("active", btns[i].getAttribute("data-filter") === cat);
     }
   }
-
   if (mcpFilterEl) {
     mcpFilterEl.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-filter]");
-      if (!btn) return;
-      renderMcpTools(btn.getAttribute("data-filter"));
+      if (btn) renderMcpTools(btn.getAttribute("data-filter"));
     });
   }
   renderMcpTools("all");
 
   /* ------------------------------------------------------------------------
-     9. Scroll Reveal Choreography
+     11. Universal ⌘K Command Palette
+     ------------------------------------------------------------------------ */
+  var paletteBackdrop = document.getElementById("cmdPaletteBackdrop");
+  var paletteInput = document.getElementById("cmdPaletteInput");
+  var paletteResults = document.getElementById("cmdPaletteResults");
+  var openPaletteBtn = document.getElementById("openPaletteBtn");
+  var paletteIndex = 0;
+  var filteredItems = [];
+
+  var PALETTE_ITEMS = [
+    { title: "Run Live $1 Tamper Test", sub: "Alter kpi:true_profit and watch 6-level SHA-256 Merkle verification catch it", cat: "Action", run: function () {
+      document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
+      if (presetSmallTamperBtn) presetSmallTamperBtn.click();
+    }},
+    { title: "Download Real VCP v1 disclosure_proof.json", sub: "Export selective-disclosure certificate verifiable offline in Accountant PWA", cat: "Action", run: downloadCurrentCertificate },
+    { title: "Toggle Archival Ivory / Obsidian Vault Theme", sub: "Switch between warm archival paper and matte dark basalt", cat: "Action", run: toggleTheme },
+    { title: "60-Second Getting Started Wizard", sub: "Choose macOS/Linux, Claude MCP, Browser PWA, Docker, or Windows", cat: "Jump", run: function () {
+      document.getElementById("get-started").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Safe-to-Spend & What-If Cash Studio", sub: "Interactive waterfall from Gross Sales to Tax Vault & Safe owner draw", cat: "Jump", run: function () {
+      document.getElementById("cash-studio").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Verbatim Source Code Gallery", sub: "core/proof.py, tax_cash_reserve.py, action_checklist.py, mcp_server.py", cat: "Jump", run: function () {
+      document.getElementById("code-craft").scrollIntoView({ behavior: "smooth" });
+    }}
+  ];
+
+  // Index all 8 Living Docs chapters
+  DATA.DOCS_CHAPTERS.forEach(function (ch) {
+    PALETTE_ITEMS.push({
+      title: ch.num + " · " + ch.title,
+      sub: ch.summary,
+      cat: "Docs",
+      run: function () {
+        renderDocChapter(ch.id);
+        document.getElementById("living-docs").scrollIntoView({ behavior: "smooth" });
+      }
+    });
+  });
+
+  // Index all 24 MCP tools
+  DATA.MCP_TOOLS.forEach(function (t) {
+    PALETTE_ITEMS.push({
+      title: "MCP Tool: " + t.name,
+      sub: t.desc,
+      cat: "MCP",
+      run: function () {
+        renderMcpTools(t.cat);
+        renderSession("mcp");
+        document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+      }
+    });
+  });
+
+  function renderPalette(query) {
+    var q = (query || "").trim().toLowerCase();
+    filteredItems = PALETTE_ITEMS.filter(function (it) {
+      if (!q) return true;
+      return (it.title + " " + it.sub + " " + it.cat).toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 12);
+    paletteIndex = 0;
+    if (!paletteResults) return;
+    if (!filteredItems.length) {
+      paletteResults.innerHTML = '<div style="padding:1.2rem;text-align:center;color:var(--ink-muted);font-size:0.84rem">No matching docs, tools, or commands.</div>';
+      return;
+    }
+    paletteResults.innerHTML = filteredItems.map(function (it, idx) {
+      return (
+        '<button class="palette-item' + (idx === 0 ? " selected" : "") + '" type="button" data-pal-idx="' + idx + '">' +
+          '<div><div class="palette-item-title">' + escHtml(it.title) + '</div><div class="palette-item-sub">' + escHtml(it.sub) + "</div></div>" +
+          '<span class="palette-cat">' + escHtml(it.cat) + "</span>" +
+        "</button>"
+      );
+    }).join("");
+  }
+
+  function openPalette() {
+    if (!paletteBackdrop) return;
+    paletteBackdrop.classList.add("open");
+    paletteInput.value = "";
+    renderPalette("");
+    setTimeout(function () { paletteInput.focus(); }, 20);
+  }
+
+  function closePalette() {
+    if (!paletteBackdrop) return;
+    paletteBackdrop.classList.remove("open");
+  }
+
+  function runPaletteItem(idx) {
+    var it = filteredItems[idx];
+    closePalette();
+    if (it && typeof it.run === "function") it.run();
+  }
+
+  if (openPaletteBtn) openPaletteBtn.addEventListener("click", openPalette);
+  if (paletteBackdrop) {
+    paletteBackdrop.addEventListener("click", function (ev) {
+      if (ev.target === paletteBackdrop) closePalette();
+    });
+  }
+  if (paletteInput) {
+    paletteInput.addEventListener("input", function () { renderPalette(paletteInput.value); });
+  }
+  if (paletteResults) {
+    paletteResults.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-pal-idx]");
+      if (btn) runPaletteItem(Number(btn.getAttribute("data-pal-idx")));
+    });
+  }
+
+  document.addEventListener("keydown", function (ev) {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      if (paletteBackdrop && paletteBackdrop.classList.contains("open")) closePalette();
+      else openPalette();
+      return;
+    }
+    if (!paletteBackdrop || !paletteBackdrop.classList.contains("open")) return;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closePalette();
+    } else if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      paletteIndex = Math.min(filteredItems.length - 1, paletteIndex + 1);
+      syncPaletteSelection();
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      paletteIndex = Math.max(0, paletteIndex - 1);
+      syncPaletteSelection();
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      runPaletteItem(paletteIndex);
+    }
+  });
+
+  function syncPaletteSelection() {
+    if (!paletteResults) return;
+    var items = paletteResults.querySelectorAll(".palette-item");
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle("selected", i === paletteIndex);
+      if (i === paletteIndex) items[i].scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     12. Scroll Reveal Choreography
      ------------------------------------------------------------------------ */
   var reveals = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && reveals.length) {
@@ -971,13 +1086,9 @@
           io.unobserve(entries[i].target);
         }
       }
-    }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
-    for (var r = 0; r < reveals.length; r++) {
-      io.observe(reveals[r]);
-    }
+    }, { threshold: 0.06, rootMargin: "0px 0px -24px 0px" });
+    for (var r = 0; r < reveals.length; r++) io.observe(reveals[r]);
   } else {
-    for (var k = 0; k < reveals.length; k++) {
-      reveals[k].classList.add("is-visible");
-    }
+    for (var k = 0; k < reveals.length; k++) reveals[k].classList.add("is-visible");
   }
 })();
