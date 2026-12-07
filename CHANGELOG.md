@@ -2,6 +2,27 @@
 
 All notable changes. Format: Keep a Changelog. Versioning: SemVer.
 
+## [2.7.0] - 2026-12-07
+
+### Added
+- **IRS Form 1099-K ↔ Schedule C Reconciliation & Quarterly 1040-ES Engine** `src/omni_one/packs/tax_season.py`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "tax-season-1.0"`) reconciling marketplace Form 1099-K Box 1a gross volume (`$104,832.97` on 12-close demo) directly into IRS Schedule C (Form 1040) Line 1–31 net profit (`$42,886.00`) in exact `decimal.Decimal` integer cents (`reconciliation_verified: True`, `residual_cents == 0`).
+  - Runs automated IRS CP2000 variance auditing (`MATCHED`, `OVERREPORTED_1099K_REVIEW`, `UNDERREPORTED_1099K`), computes Schedule SE (`15.3%` on `92.35%` = `$6,059.60`, half deductible `$3,029.80`) + federal/state income tax (`$16,820.77` reconciled vs `$41,117.66` naive raw 1099-K tax — saving **`$24,296.89`**), allocates penny-exact 4-quarter Form 1040-ES vouchers (`Q1 $4,205.20`, `Q2/Q3/Q4 $4,205.19`), quantifies the Tax Reserve Vault funding gap (`$5,382.65` at `68.0%` coverage), anchors all closes to VCP `close_digest`s, and exports CPA-ready CSV via `schedule_c_to_csv()`.
+  - Wired end-to-end across CLI (`omni-one tax-season --demo`), REST API (`POST /api/v1/seller/tax-season`), MCP (`tax_season` tool + `omni://shop/tax-season` resource), Python SDK (`OmniOneClient.reconcile_tax_season()`), and TypeScript SDK (`client.reconcileTaxSeason()`).
+- **Unit-Economics SKU Pricing & Shipping-Amortized Bundle Optimizer** `src/omni_one/packs/pricing_optimizer.py`:
+  - Pure deterministic, stdlib-only sidecar (`schema_version: "pricing-1.0"`) computing exact `decimal.Decimal` (`ROUND_HALF_UP`) break-even (`break_even_price_usd`), minimum margin floor (`25%`), and target-margin (`55%`) prices for every SKU after COGS, outbound shipping, variable platform fees, and fixed transaction fees (`$0.30`).
+  - Solves constant-elasticity (`e = -1.35`) Lerner profit-maximizing charm prices (`.99`, `.95`, `.00`) within safe guardrails (`-15%..+20%`), delivering **`+$21.30/30d`** (**`+$259.15/yr`**) on the golden demo close across 4 SKUs (`3 RAISE_PRICE`, `1 HOLD_OPTIMAL`, `0 FIX_UNDERWATER`), and models shipping-amortized 2-pack (`-8%`) & 3-pack (`-12%`) bundle economics saving outbound shipping labels + fixed transaction fees per single-parcel order (up to `$9.60` saved & `+$55.42` profit lift per 3-pack) while preserving verbatim `[file:line]` citations.
+  - Wired end-to-end across CLI (`omni-one pricing --demo`), REST API (`POST /api/v1/seller/pricing`), MCP (`pricing_optimizer` tool + `omni://shop/pricing` resource), Python SDK (`OmniOneClient.optimize_pricing()`), and TypeScript SDK (`client.optimizePricing()`).
+- **Triple-Facade Modular Architecture — REST API Route Decomposition (`ADR-0009`)** `src/omni_one/api/ops.py` + `src/omni_one/api/routes/` + `docs/adr/0009-triple-facade-api-modularization.md`:
+  - Completed Omni-One's **Triple-Facade Modular Architecture** across all three user-facing protocol surfaces — MCP (`mcp_server.py` → `mcp/`), CLI (`cli.py` → `cli_commands/`), and REST API (`src/omni_one/api/ops.py` reduced from **1,678 LOC → 65 LOC**, a 96.1% reduction delegating to `src/omni_one/api/routes/{meta,seller_sidecars,domain_closes}.py`) with bit-for-bit route, OpenAPI, and singleton `COUNTERS` (`len == 20`) parity.
+- **Modular MCP v2.7** `src/omni_one/mcp/`:
+  - Bumped `SERVER_INFO["version"]` to `"2.7.0"` and expanded to **36 tools** (adding `tax_season` and `pricing_optimizer`), **15 resource URIs** (13 concrete resources — adding `omni://shop/tax-season` and `omni://shop/pricing` — plus 2 URI templates), and **4 grounded prompts**.
+- **TypeScript SDK v2.7 (`@omni-one/sdk-ts` v2.7.0)** `sdks/ts/`:
+  - Expanded zero-dependency Fetch client (Node 18+ & browsers) to **23 typed endpoints** and **131/131 offline checks passing**, adding `reconcileTaxSeason()` (`POST /api/v1/seller/tax-season`) and `optimizePricing()` (`POST /api/v1/seller/pricing`) with verbatim `[tax:...]`, `[vcp:close:...]`, and `[file:line]` citation passthrough.
+- **18-Engine Reproducible Benchmarks & Flagship Showcase Edition 2.7**:
+  - Expanded `benchmarks/bench_suite.py` and `docs/BENCHMARKS.md` to **18 deterministic engines** and accepted `ADR-0009` (9 total ADRs: `ADR-0001`–`ADR-0009`).
+  - Upgraded `web/index.html`, `web/assets/docs-data.js`, and `web/assets/showcase.js` to **Edition 2.7** (zero `.jpg` images, preserving live `#runway-studio`), expanding to **16 interactive CLI Workbench tabs** (adding `15 · tax-season` & `16 · pricing`), **15 Living Docs chapters** (adding `Doc 15 · IRS 1099-K Tax Season, Pricing Optimizer & Triple-Facade Architecture` + `ADR-0009` in `Doc 10`), and **36-tool / 15-URI MCP v2.7** filterable catalog (`All (36)` · `Core (6)` · `Proof (5)` · `Sidecars (13)` · `Domain (12)`).
+
 ## [2.6.0] - 2026-12-07
 
 ### Added

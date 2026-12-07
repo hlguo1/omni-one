@@ -1,25 +1,26 @@
 """
-Omni-One MCP server v2.6 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v2.7 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, Working-Capital Cash Runway & Supplier Payment-Terms Planner,
-Privacy-Safe Customer Cohort Retention & RFM/LTV Engine, Marketplace Fee Schedule
-Auditor & Dispute Generator, Multi-Shop Multi-Currency Portfolio Consolidation
-(RFC-6962 Merkle roll-up), Margin Sentinel Longitudinal Drift Early Warning,
-Webhook & Digest Notification Payloads (Slack/Discord/Teams/Email), Self-Verifying
-CPA & SBA-Lender Audit Packets, Multi-Currency FX Normalization, VCP
-Selective-Disclosure Proofs, Tax & Cash Reserve Vault, Double-Entry General Ledger
-& CPA Exports, Cryptographic Close Diff, Morning Brief HTML Digest, Action
-Checklist, What-If Simulator, Longitudinal Memory, and all 12 Closes to Claude
-Desktop / Claude Code / Cursor / Windsurf.
+Exposes Seller OS, IRS 1099-K <-> Schedule C Tax-Season Reconciliation & 1040-ES
+Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway
+& Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV
+Engine, Marketplace Fee Schedule Auditor & Dispute Generator, Multi-Shop
+Multi-Currency Portfolio Consolidation (RFC-6962 Merkle roll-up), Margin Sentinel
+Longitudinal Drift Early Warning, Webhook & Digest Notification Payloads
+(Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender Audit Packets,
+Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs, Tax & Cash Reserve
+Vault, Double-Entry General Ledger & CPA Exports, Cryptographic Close Diff, Morning
+Brief HTML Digest, Action Checklist, What-If Simulator, Longitudinal Memory, and
+all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
 
 Protocol support (stdio, zero extra dependencies):
   1. Standard MCP JSON-RPC 2.0 (protocolVersion 2024-11-05 default; 2025-03-26 negotiated):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (34 tools, full JSON Schema per tool)
+       - tools/list               (36 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (11 concrete omni:// resources)
+       - resources/list           (13 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -93,6 +94,7 @@ from omni_one.mcp.tools import (
     tool_pipeline_analyze,
     tool_pipeline_close,
     tool_portfolio_consolidate,
+    tool_pricing_optimizer,
     tool_prove_claim,
     tool_reputation_close,
     tool_returns_close,
@@ -104,6 +106,7 @@ from omni_one.mcp.tools import (
     tool_seller_scenarios,
     tool_simulate_profit,
     tool_tax_cash_reserve,
+    tool_tax_season,
     tool_verify_close,
     tool_vision_analyze,
     tool_vision_close,
@@ -162,6 +165,7 @@ __all__ = [
     "tool_pipeline_analyze",
     "tool_pipeline_close",
     "tool_portfolio_consolidate",
+    "tool_pricing_optimizer",
     "tool_prove_claim",
     "tool_reputation_close",
     "tool_returns_close",
@@ -173,6 +177,7 @@ __all__ = [
     "tool_seller_scenarios",
     "tool_simulate_profit",
     "tool_tax_cash_reserve",
+    "tool_tax_season",
     "tool_verify_close",
     "tool_vision_analyze",
     "tool_vision_close",

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Omni-One deterministic performance benchmark suite (v2.6 — 16 platform workloads).
+"""Omni-One deterministic performance benchmark suite (v2.7 — 18 platform workloads).
 
 Zero-external-dependency benchmark harness measuring real wall-clock latency
-(median, p95, min) and throughput across 16 genuine Omni-One v2.0–v2.6 engines:
+(median, p95, min) and throughput across 18 genuine Omni-One v2.0–v2.7 engines:
 
    1. ``cold_import_ms`` — subprocess cold ``import omni_one`` latency.
    2. ``omnichannel_ingest_rows_per_sec`` — synthetic Shopify + Etsy + Stripe
@@ -39,11 +39,17 @@ Zero-external-dependency benchmark harness measuring real wall-clock latency
   16. ``cohort_ltv`` — ``analyze_customer_cohorts()`` on 36-customer /
       75-order 4-month multi-channel demo history (SHA-256 pseudonymization +
       monthly retention + 6 RFM segments + win-back queue).
+  17. ``tax_season`` — ``reconcile_1099k_schedule_c()`` + ``schedule_c_to_csv()``
+      on 12-close annual demo inputs (verifying ``reconciliation_verified is True``,
+      ``residual_cents == 0``, and exact 4-quarter Form 1040-ES cent conservation).
+  18. ``pricing_optimizer`` — ``optimize_sku_pricing()`` on golden demo close
+      (4 SKUs, break-even/target-margin floors, constant-elasticity Lerner
+      optimization, 2-pack/3-pack shipping-amortized bundle pricing).
 
 Usage:
   PYTHONPATH=src python3 benchmarks/bench_suite.py
   PYTHONPATH=src python3 benchmarks/bench_suite.py --quick
-  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter cash_runway,cohort_ltv
+  PYTHONPATH=src python3 benchmarks/bench_suite.py --filter tax_season,pricing_optimizer
   PYTHONPATH=src python3 benchmarks/bench_suite.py --json /tmp/bench.json --markdown docs/BENCHMARKS.md
 """
 from __future__ import annotations
@@ -90,6 +96,8 @@ BENCHMARK_IDS: tuple[str, ...] = (
     "portfolio_consolidator",
     "cash_runway",
     "cohort_ltv",
+    "tax_season",
+    "pricing_optimizer",
 )
 
 _SOURCE_MODULES: dict[str, str] = {
@@ -146,6 +154,13 @@ _SOURCE_MODULES: dict[str, str] = {
     "cohort_ltv": (
         "`src/omni_one/packs/cohort_ltv.py` (`analyze_customer_cohorts`, "
         "`make_demo_cohort_events`, `pseudonymize_customer`)"
+    ),
+    "tax_season": (
+        "`src/omni_one/packs/tax_season.py` (`reconcile_1099k_schedule_c`, "
+        "`schedule_c_to_csv`, `make_demo_tax_season_inputs`)"
+    ),
+    "pricing_optimizer": (
+        "`src/omni_one/packs/pricing_optimizer.py` (`optimize_sku_pricing`)"
     ),
 }
 
@@ -516,7 +531,7 @@ def _build_shared_demo_bundle(tmp_dir: Path) -> _SharedDemoBundle:
 
 
 # ---------------------------------------------------------------------------
-# Sixteen genuine Omni-One v2.0–v2.6 platform benchmarks
+# Eighteen genuine Omni-One v2.0–v2.7 platform benchmarks
 # ---------------------------------------------------------------------------
 
 
@@ -1264,6 +1279,160 @@ def _bench_cohort_ltv(*, quick: bool) -> BenchmarkResult:
     )
 
 
+def _bench_tax_season(*, quick: bool) -> BenchmarkResult:
+    """17. IRS Form 1099-K <-> Schedule C reconciliation + 1040-ES + CSV export."""
+    from omni_one.packs.tax_season import (
+        make_demo_tax_season_inputs,
+        reconcile_1099k_schedule_c,
+        schedule_c_to_csv,
+    )
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    inputs = make_demo_tax_season_inputs(seed=42, shop="Bench Studio")
+    closes_count = 0
+    csv_bytes = 0
+    csv_rows = 0
+
+    def _run_once() -> None:
+        nonlocal closes_count, csv_bytes, csv_rows
+        report = reconcile_1099k_schedule_c(**inputs)
+        closes_count = int(report.get("closes_count", 0))
+        if closes_count != 12:
+            raise RuntimeError(f"Expected 12 annual closes, got {closes_count}")
+        if report.get("reconciliation_verified") is not True:
+            raise RuntimeError("Tax-season reconciliation_verified was not True")
+        if int(report.get("residual_cents", -1)) != 0:
+            raise RuntimeError(f"Non-zero Schedule C residual_cents: {report.get('residual_cents')}")
+        sched_c = report.get("schedule_c", {})
+        if sched_c.get("reconciliation_verified") is not True or int(sched_c.get("residual_cents", -1)) != 0:
+            raise RuntimeError("Schedule C sub-object failed reconciliation conservation")
+        if report.get("variance_status") != "MATCHED":
+            raise RuntimeError(f"Unexpected 1099-K variance_status: {report.get('variance_status')}")
+        vouchers = report.get("quarterly_vouchers", [])
+        if len(vouchers) != 4:
+            raise RuntimeError(f"Expected 4 quarterly Form 1040-ES vouchers, got {len(vouchers)}")
+        est_tax_cents = int(report.get("tax_estimate", {}).get("total_estimated_tax_cents", 0))
+        vouchers_sum_cents = sum(int(v["amount_cents"]) for v in vouchers)
+        if est_tax_cents <= 0 or vouchers_sum_cents != est_tax_cents:
+            raise RuntimeError(
+                "4-quarter Form 1040-ES cent conservation failed: "
+                f"sum={vouchers_sum_cents} != tax={est_tax_cents}"
+            )
+        if int(report.get("quarterly_vouchers_sum_cents", -1)) != est_tax_cents:
+            raise RuntimeError("quarterly_vouchers_sum_cents mismatch")
+        csv_text = schedule_c_to_csv(report)
+        if not csv_text.startswith("Section,Form,Line,Description,AmountUSD,DueDate,Citation,Notes"):
+            raise RuntimeError("schedule_c_to_csv() missing expected CSV header")
+        if "Line 31" not in csv_text or "Quarterly 1040-ES" not in csv_text:
+            raise RuntimeError("schedule_c_to_csv() missing required Schedule C / 1040-ES rows")
+        csv_bytes = len(csv_text.encode("utf-8"))
+        csv_rows = len(csv_text.strip().splitlines()) - 1
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="tax_season",
+        description="IRS Form 1099-K <-> Schedule C reconciliation + 1040-ES + CSV export",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="reconciliations/sec",
+        notes=(
+            f"{closes_count} annual closes, 0-cent residual, "
+            f"4-quarter 1040-ES conserved, CSV ({csv_rows} rows, {csv_bytes:,} B)"
+        ),
+    )
+
+
+def _bench_pricing_optimizer(demo: _SharedDemoBundle, *, quick: bool) -> BenchmarkResult:
+    """18. Unit-economics SKU pricing, Lerner elasticity & 2-pack/3-pack bundles."""
+    from omni_one.packs.pricing_optimizer import optimize_sku_pricing
+
+    warmups = 1 if quick else 5
+    rounds = 5 if quick else 50
+    sku_count = 0
+    raise_count = 0
+    hold_count = 0
+    bundle_count = 0
+
+    def _run_once() -> None:
+        nonlocal sku_count, raise_count, hold_count, bundle_count
+        report = optimize_sku_pricing(demo.close)
+        skus = report.get("skus", [])
+        sku_count = int(report.get("sku_count", 0))
+        if sku_count != 4 or len(skus) != 4:
+            raise RuntimeError(f"Expected 4 demo SKUs, got sku_count={sku_count} len={len(skus)}")
+        action_total = (
+            int(report.get("underwater_count", 0))
+            + int(report.get("raise_candidates", 0))
+            + int(report.get("trim_candidates", 0))
+            + int(report.get("hold_optimal_count", 0))
+        )
+        if action_total != sku_count:
+            raise RuntimeError(f"Pricing action partition mismatch: {action_total} != {sku_count}")
+        if float(report.get("projected_daily_profit_usd", 0.0)) < float(
+            report.get("current_daily_profit_usd", 0.0)
+        ):
+            raise RuntimeError("Pricing optimizer regressed total daily profit")
+        for sku_item in skus:
+            be = float(sku_item["break_even_price_usd"])
+            fl = sku_item.get("min_floor_price_usd")
+            tg = sku_item.get("target_margin_price_usd")
+            if fl is None or tg is None:
+                raise RuntimeError(f"Missing floor/target margin prices for {sku_item.get('sku')}")
+            fl_val = float(fl)
+            tg_val = float(tg)
+            opt = float(sku_item["optimal_price_usd"])
+            lerner = float(sku_item.get("guardrail_band", {}).get("lerner_unconstrained_usd", 0.0))
+            if be <= 0.0 or fl_val <= be or tg_val <= fl_val:
+                raise RuntimeError(f"Invalid break-even/floor/target ordering for {sku_item.get('sku')}")
+            if opt <= be or lerner <= 0.0:
+                raise RuntimeError(
+                    f"Invalid optimal/Lerner price for {sku_item.get('sku')}: "
+                    f"opt={opt} be={be} lerner={lerner}"
+                )
+            if sku_item.get("recommended_action") != "FIX_UNDERWATER" and (
+                float(sku_item["projected_daily_profit_usd"])
+                < float(sku_item["current_daily_profit_usd"])
+            ):
+                raise RuntimeError(f"Non-regression violated for {sku_item.get('sku')}")
+            b2 = sku_item.get("bundle_2pack", {})
+            b3 = sku_item.get("bundle_3pack", {})
+            if int(b2.get("pack_size", 0)) != 2 or int(b3.get("pack_size", 0)) != 3:
+                raise RuntimeError(f"Missing 2-pack/3-pack bundle economics for {sku_item.get('sku')}")
+            b2_saved = float(b2.get("shipping_and_fee_saved_usd", 0.0))
+            b3_saved = float(b3.get("shipping_and_fee_saved_usd", 0.0))
+            if b2_saved <= 0.0 or b3_saved <= b2_saved:
+                raise RuntimeError(
+                    f"Invalid shipping-amortized bundle savings for {sku_item.get('sku')}: "
+                    f"2pk={b2_saved} 3pk={b3_saved}"
+                )
+        top_bundles = report.get("top_bundle_opportunities", [])
+        bundle_count = len(top_bundles)
+        if bundle_count < 1:
+            raise RuntimeError("Expected at least 1 profit-accretive bundle opportunity on demo close")
+        raise_count = int(report.get("raise_candidates", 0))
+        hold_count = int(report.get("hold_optimal_count", 0))
+
+    samples_ms = _measure_callable(_run_once, warmups=warmups, rounds=rounds)
+    return _summarize(
+        name="pricing_optimizer",
+        description="Unit-economics SKU pricing, Lerner elasticity & 2-pack/3-pack bundles",
+        primary_metric="latency_ms",
+        samples_ms=samples_ms,
+        warmups=warmups,
+        rounds=rounds,
+        work_units=1,
+        throughput_unit="optimizations/sec",
+        notes=(
+            f"{sku_count} SKUs ({raise_count} raise, {hold_count} hold), "
+            f"break-even/floor/target + Lerner + 2pk/3pk ({bundle_count} bundles)"
+        ),
+    )
+
+
 def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
     """Filter `BENCHMARK_IDS` by optional comma-separated case-insensitive substrings."""
     if not filter_pattern or not filter_pattern.strip():
@@ -1279,7 +1448,7 @@ def _select_benchmarks(filter_pattern: str | None) -> tuple[str, ...]:
 
 
 def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) -> BenchmarkReport:
-    """Execute Omni-One v2.6 platform benchmarks in an isolated environment."""
+    """Execute Omni-One v2.7 platform benchmarks in an isolated environment."""
     selected = _select_benchmarks(filter_pattern)
     t_start = time.perf_counter()
     env_info = _collect_environment()
@@ -1291,6 +1460,7 @@ def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) ->
             "audit_packet_zip",
             "fx_normalize",
             "notify_formats",
+            "pricing_optimizer",
         }
     )
     with tempfile.TemporaryDirectory(prefix="omni_one_bench_") as tmp_str:
@@ -1336,6 +1506,11 @@ def run_benchmarks(*, quick: bool = False, filter_pattern: str | None = None) ->
                     results.append(_bench_cash_runway(quick=quick))
                 elif bid == "cohort_ltv":
                     results.append(_bench_cohort_ltv(quick=quick))
+                elif bid == "tax_season":
+                    results.append(_bench_tax_season(quick=quick))
+                elif bid == "pricing_optimizer":
+                    assert demo is not None
+                    results.append(_bench_pricing_optimizer(demo, quick=quick))
                 else:  # pragma: no cover
                     raise ValueError(f"Unknown benchmark ID: {bid}")
     elapsed = time.perf_counter() - t_start
@@ -1440,7 +1615,7 @@ def render_markdown(report: BenchmarkReport) -> str:
         [
             "# Omni-One Performance Benchmarks",
             "",
-            "> **Measured, reproducible, offline wall-clock benchmarks across all 16 Omni-One v2.0–v2.6 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, and privacy-safe cohort retention & RFM/LTV.**",
+            "> **Measured, reproducible, offline wall-clock benchmarks across all 18 Omni-One v2.0–v2.7 deterministic engines: cold start, omnichannel ingestion, daily close + VCP v1 Merkle proofs, zero-CDN HTML, double-entry ledger, close diff, 13-file self-verifying audit packet ZIP, cross-border FX normalization, Margin Sentinel, multi-channel notifications, fee overcharge auditor, multi-shop portfolio consolidation, working-capital cash runway, privacy-safe cohort retention & RFM/LTV, IRS Form 1099-K / Schedule C tax-season reconciliation, and unit-economics SKU pricing & bundle optimization.**",
             "",
             "All measurements below are captured directly by [`benchmarks/bench_suite.py`](../benchmarks/bench_suite.py) with `SELLER_LLM=mock` and `SELLER_MAX_LLM_USD=0.0` (zero network I/O, zero LLM token spend, zero third-party benchmark libraries).",
             "",
@@ -1487,29 +1662,29 @@ def render_markdown(report: BenchmarkReport) -> str:
             "1. **Monotonic Wall-Clock Timing:** Every measured sample uses `time.perf_counter()` (highest-resolution monotonic clock available on the host OS). For `cold_import_ms`, timing happens inside a fresh Python subprocess so module import caches (`sys.modules`) start completely cold on every sample.",
             "2. **Isolated Warmups & GC Hygiene:** Each in-process workload executes explicit warmup passes before recording timed rounds and invokes `gc.collect()` between measured rounds to avoid cross-sample garbage-collection jitter.",
             "3. **Percentile Calculation:** `Median` is exact `statistics.median`; `p95` uses linear interpolation (`R-7`) across sorted sample latencies. Throughput is computed from the median latency (`work_units / (median_ms / 1000)`).",
-            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, and 4-month multi-channel customer cohort histories are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
-            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, and SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation) so fast failures cannot masquerade as fast performance.",
+            "4. **Deterministic Synthetic Inputs & Sandboxed Storage:** All multi-channel CSVs, demo shop folders, 500-claim VCP trees, 14-day sentinel series, multi-channel fee streams, 3-shop cross-border portfolios, 30-day working-capital runway scenarios, 4-month multi-channel customer cohort histories, 12-close annual 1099-K tax-season inputs, and golden 4-SKU unit-economics closes are generated deterministically inside an ephemeral `tempfile.TemporaryDirectory()`. `OMNI_DATA_DIR` and `DUCKDB_PATH` are isolated to the temporary directory and restored on exit so running benchmarks never modifies repository state.",
+            "5. **Zero-LLM-Arithmetic Verification:** Every timed call asserts domain invariants (exact ingested row counts, golden `true_profit == 169.09`, 64-hex-char SHA-256 Merkle roots, valid inclusion proofs, `<55 KB` strict-CSP HTML, exact balanced Decimal cent debits/credits, `$0.00` close-diff bridge residual, 13-file deterministic ZIP + 8/8 verification, 0 minor-unit FX/portfolio P&L residuals, intact VCP hash chains, exact fee overcharge cents & dispute tickets, 10/10 portfolio rollup verification, 30/30 per-day exact-cent runway conservation + 4-term supplier what-if sweep, SHA-256 PII-redacted 36-customer/75-order cohort & 6-segment RFM partition conservation, `reconciliation_verified is True` + `0`-cent Schedule C residual + exact 4-quarter Form 1040-ES cent conservation + CPA CSV export, and 4-SKU break-even/floor/target ordering + constant-elasticity Lerner non-regression + shipping-amortized 2-pack/3-pack bundle savings) so fast failures cannot masquerade as fast performance.",
             "",
             "### Design Drivers",
             "",
-            "- **Sub-20 ms cold start & modular facades:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports paired with thin CLI/MCP entrypoint facades ([`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md)) so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
+            "- **Sub-20 ms cold start & Triple-Facade modular architecture:** `src/omni_one/__init__.py` uses PEP 562 `__getattr__` lazy exports paired with thin CLI, MCP, and REST API entrypoint facades ([`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md)) so importing `omni_one` avoids eagerly loading FastAPI, DuckDB, pandas, or matplotlib.",
             "- **End-to-end daily close timing:** `daily_close_with_vcp_ms` measures the complete default close path (4-layer pipeline, matplotlib summary chart, scenario engine, SKU P&L, profit playbooks, and RFC-6962 VCP sealing) rather than a stripped-down microbenchmark.",
-            "- **Pure-Python integer/Decimal accounting & cryptographic verification:** All v2.2–v2.6 engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`) execute in pure Python stdlib with exact `Decimal` / integer minor-unit arithmetic and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
-            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0008`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), and [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md).",
+            "- **Pure-Python integer/Decimal accounting & cryptographic verification:** All v2.2–v2.7 engines (`accounting_ledger`, `close_diff`, `audit_packet_zip`, `fx_normalize`, `margin_sentinel`, `notify_formats`, `fee_auditor`, `portfolio_consolidator`, `cash_runway`, `cohort_ltv`, `tax_season`, `pricing_optimizer`) execute in pure Python stdlib with exact `Decimal` / integer minor-unit arithmetic and RFC-6962 / RFC-8785 cryptographic sealing—delivering sub-millisecond to low-millisecond latencies with zero LLM token spend.",
+            "- **Related architecture decisions:** See [`docs/adr/README.md`](./adr/README.md) (`ADR-0001`..`ADR-0009`), including [`ADR-0005`](./adr/0005-self-verifying-audit-packets.md), [`ADR-0006`](./adr/0006-robust-mad-iqr-margin-sentinel.md), [`ADR-0007`](./adr/0007-portfolio-merkle-consolidation.md), [`ADR-0008`](./adr/0008-modular-cli-and-mcp-facades.md), and [`ADR-0009`](./adr/0009-triple-facade-api-modularization.md).",
             "",
             "---",
             "",
             "## Reproduce Locally",
             "",
             "```bash",
-            "# Run the full 16-benchmark suite and print the ASCII summary table",
+            "# Run the full 18-benchmark suite and print the ASCII summary table",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py",
             "",
-            "# Fast CI smoke run (<15s on 2 vCPU across all 16 benchmarks)",
+            "# Fast CI smoke run (<15s on 2 vCPU across all 18 benchmarks)",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick",
             "",
             "# Run a filtered subset of benchmarks (comma-separated substrings)",
-            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter cash_runway,cohort_ltv",
+            "PYTHONPATH=src python3 benchmarks/bench_suite.py --quick --filter tax_season,pricing_optimizer",
             "",
             "# List all registered benchmark IDs",
             "PYTHONPATH=src python3 benchmarks/bench_suite.py --list",
@@ -1527,7 +1702,7 @@ def render_markdown(report: BenchmarkReport) -> str:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run Omni-One deterministic performance benchmarks (16 platform workloads).",
+        description="Run Omni-One deterministic performance benchmarks (18 platform workloads).",
     )
     parser.add_argument(
         "--quick",
@@ -1545,7 +1720,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--list",
         dest="list_only",
         action="store_true",
-        help="List all 16 registered benchmark IDs and exit.",
+        help="List all 18 registered benchmark IDs and exit.",
     )
     parser.add_argument(
         "--json",

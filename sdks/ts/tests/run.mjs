@@ -360,19 +360,19 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v2.6 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v2.7 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 2.6.0 with hlguo1/omni-one repo URL", async () => {
-  assert.equal(pkg.version, "2.6.0");
+await ok("package.json bumped to 2.7.0 with hlguo1/omni-one repo URL", async () => {
+  assert.equal(pkg.version, "2.7.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
 });
 
-await ok('index.ts sets SDK_VERSION = "2.6.0"', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.6\.0"/);
+await ok('index.ts sets SDK_VERSION = "2.7.0"', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"2\.7\.0"/);
 });
 
 const EXISTING_ENDPOINTS = {
@@ -408,11 +408,17 @@ const V26_ENDPOINTS = {
   sellerCohorts: "/api/v1/seller/cohorts",
 };
 
+const V27_ENDPOINTS = {
+  sellerTaxSeason: "/api/v1/seller/tax-season",
+  sellerPricing: "/api/v1/seller/pricing",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
   ...V25_ENDPOINTS,
   ...V26_ENDPOINTS,
+  ...V27_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -451,10 +457,41 @@ const V26_INTERFACES = [
   "CohortLtvResult",
 ];
 
-for (const iface of [...V24_INTERFACES, ...V25_INTERFACES, ...V26_INTERFACES]) {
+const V27_INTERFACES = [
+  "TaxSeasonRequest",
+  "TaxSeasonResult",
+  "PricingOptimizerRequest",
+  "PricingOptimizerResult",
+];
+
+const V27_SUB_INTERFACES = {
+  TaxSeasonResult: [
+    "TaxSeasonDeductionItem",
+    "TaxSeasonRecordedTotals",
+    "TaxSeason1099kBridge",
+    "TaxSeasonScheduleCLine",
+    "TaxSeasonScheduleC",
+    "TaxSeasonTaxEstimate",
+    "TaxSeasonQuarterlyVoucher",
+    "TaxSeasonVaultCoverage",
+    "TaxSeasonVcpAnchor",
+  ],
+  PricingOptimizerResult: [
+    "PricingBundleOffer",
+    "PricingGuardrailBand",
+    "PricingSkuRecommendation",
+    "PricingBundleOpportunity",
+  ],
+};
+
+for (const iface of [...V24_INTERFACES, ...V25_INTERFACES, ...V26_INTERFACES, ...V27_INTERFACES]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
     assert.match(closeSrc, new RegExp(`\\b${iface}\\b`), `close.ts missing ${iface}`);
+    for (const sub of V27_SUB_INTERFACES[iface] ?? []) {
+      assert.match(src, new RegExp(`export interface ${sub}\\b`), `index.ts missing sub-interface ${sub}`);
+      assert.match(closeSrc, new RegExp(`\\b${sub}\\b`), `close.ts missing sub-interface ${sub}`);
+    }
   });
 }
 
@@ -483,7 +520,12 @@ const V26_METHODS = [
   "analyzeCohorts",
 ];
 
-for (const method of [...V24_METHODS, ...V25_METHODS, ...V26_METHODS]) {
+const V27_METHODS = [
+  "reconcileTaxSeason",
+  "optimizePricing",
+];
+
+for (const method of [...V24_METHODS, ...V25_METHODS, ...V26_METHODS, ...V27_METHODS]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
   });
@@ -645,25 +687,35 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerCohorts, body, req);
     }
+    reconcileTaxSeason(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerTaxSeason, body, req);
+    }
+    optimizePricing(payload = {}) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerPricing, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "2.6.0",
+    SDK_VERSION: "2.7.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "2.6.0" and all 21 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "2.6.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 21);
+await ok(`runtime SDK_VERSION === "2.7.0" and all 23 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "2.7.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 23);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
   assert.equal(sdk.ENDPOINTS.sellerCohorts, "/api/v1/seller/cohorts");
+  assert.equal(sdk.ENDPOINTS.sellerTaxSeason, "/api/v1/seller/tax-season");
+  assert.equal(sdk.ENDPOINTS.sellerPricing, "/api/v1/seller/pricing");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1728,6 +1780,381 @@ await ok("sidecar roundtrip: analyzeCohorts fails fast on 400 (1 attempt)", asyn
     /400/,
   );
   assert.equal(requests.length, 1, "400 on analyzeCohorts must not retry");
+});
+
+await ok("sidecar roundtrip: reconcileTaxSeason (POST /api/v1/seller/tax-season + reconciliation_verified, schedule_c, quarterly_vouchers & citations)", async () => {
+  const deductionCitation = "[expenses.csv:4] Studio packing supplies";
+  const vcpCitation = "[vcp:close:21fba89c12ab]";
+  const q1Citation = "[tax:1040es:q1]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "tax-season-1.0",
+      shop: "our shop",
+      tax_year: 2026,
+      closes_count: 12,
+      date_range: { start_date: "2026-01-31", end_date: "2026-12-31" },
+      total_orders: 685,
+      status: "READY_FOR_CPA",
+      summary: "our shop (2026): 1099-K Box 1a $42,800.00 -> Schedule C Line 31 Net Profit $21,640.00",
+      recorded_totals: {
+        recorded_gmv_cents: 4160000,
+        recorded_gmv_usd: 41600.0,
+        fees_cents: 342000,
+        fees_usd: 3420.0,
+        shipping_cents: 294000,
+        shipping_usd: 2940.0,
+        cogs_cents: 1360000,
+        cogs_usd: 13600.0,
+      },
+      form_1099k_bridge: {
+        form_1099k_supplied: true,
+        recorded_gmv_usd: 41600.0,
+        sales_tax_passthrough_usd: 0.0,
+        returns_allowances_usd: 1200.0,
+        expected_1099k_gross_usd: 42800.0,
+        reported_1099k_gross_usd: 42800.0,
+        unexplained_variance_cents: 0,
+        unexplained_variance_usd: 0.0,
+        variance_status: "MATCHED",
+        citation: "[tax:1099k:box_1a]",
+      },
+      schedule_c: {
+        line_1_gross_receipts_cents: 4280000,
+        line_1_gross_receipts_usd: 42800.0,
+        line_2_returns_allowances_cents: 120000,
+        line_2_returns_allowances_usd: 1200.0,
+        line_3_subtotal_cents: 4160000,
+        line_3_subtotal_usd: 41600.0,
+        line_4_cogs_cents: 1360000,
+        line_4_cogs_usd: 13600.0,
+        line_5_gross_profit_cents: 2800000,
+        line_5_gross_profit_usd: 28000.0,
+        line_7_gross_income_cents: 2800000,
+        line_7_gross_income_usd: 28000.0,
+        line_10_commissions_fees_cents: 342000,
+        line_10_commissions_fees_usd: 3420.0,
+        sales_tax_passthrough_cents: 0,
+        sales_tax_passthrough_usd: 0.0,
+        line_27a_shipping_postage_cents: 294000,
+        line_27a_shipping_postage_usd: 2940.0,
+        line_27b_other_deductions_cents: 0,
+        line_27b_other_deductions_usd: 0.0,
+        line_28_total_expenses_cents: 636000,
+        line_28_total_expenses_usd: 6360.0,
+        line_29_tentative_profit_cents: 2164000,
+        line_29_tentative_profit_usd: 21640.0,
+        line_30_home_office_cents: 0,
+        line_30_home_office_usd: 0.0,
+        line_31_net_profit_cents: 2164000,
+        line_31_net_profit_usd: 21640.0,
+        total_deductions_cents: 2116000,
+        total_deductions_usd: 21160.0,
+        other_deductions_breakdown: [
+          { index: 1, name: "Packing supplies", amount_usd: 0.0, citation: deductionCitation },
+        ],
+        line_items: [
+          { line: "Line 1", label: "Gross receipts or sales (Form 1099-K Box 1a)", amount_cents: 4280000, amount_usd: 42800.0, kind: "income", citation: "[tax:schedule_c:line_1]" },
+          { line: "Line 4", label: "Cost of goods sold (Part III)", amount_cents: 1360000, amount_usd: 13600.0, kind: "deduction", citation: "[tax:schedule_c:line_4]" },
+          { line: "Line 31", label: "Net profit or (loss)", amount_cents: 2164000, amount_usd: 21640.0, kind: "total", citation: "[tax:schedule_c:line_31]" },
+        ],
+        reconciliation_verified: true,
+        residual_cents: 0,
+      },
+      tax_estimate: {
+        self_employment_tax_usd: 3057.64,
+        federal_income_tax_usd: 4424.46,
+        state_income_tax_usd: 1005.56,
+        total_estimated_tax_cents: 848766,
+        total_estimated_tax_usd: 8487.66,
+        deductions_tax_savings_usd: 8299.12,
+      },
+      quarterly_vouchers: [
+        { quarter: "Q1", voucher_number: 1, period_label: "Jan 1 - Mar 31", due_date: "2026-04-15", due_label: "Apr 15", amount_cents: 212192, amount_usd: 2121.92, citation: q1Citation },
+        { quarter: "Q2", voucher_number: 2, period_label: "Apr 1 - May 31", due_date: "2026-06-15", due_label: "Jun 15", amount_cents: 212192, amount_usd: 2121.92, citation: "[tax:1040es:q2]" },
+        { quarter: "Q3", voucher_number: 3, period_label: "Jun 1 - Aug 31", due_date: "2026-09-15", due_label: "Sep 15", amount_cents: 212191, amount_usd: 2121.91, citation: "[tax:1040es:q3]" },
+        { quarter: "Q4", voucher_number: 4, period_label: "Sep 1 - Dec 31", due_date: "2027-01-15", due_label: "Jan 15 (next year)", amount_cents: 212191, amount_usd: 2121.91, citation: "[tax:1040es:q4]" },
+      ],
+      quarterly_vouchers_sum_cents: 848766,
+      quarterly_vouchers_sum_usd: 8487.66,
+      vault: {
+        tax_vault_balance_usd: 8500.0,
+        total_estimated_tax_usd: 8487.66,
+        vault_funding_gap_usd: 0.0,
+        vault_coverage_pct: 100.15,
+        vault_status: "FULLY_FUNDED",
+      },
+      reconciliation_verified: true,
+      residual_cents: 0,
+      variance_status: "MATCHED",
+      line_31_net_profit_usd: 21640.0,
+      total_estimated_tax_usd: 8487.66,
+      citations: ["[tax:1099k:box_1a]", "[tax:schedule_c:line_31]", q1Citation, deductionCitation, vcpCitation],
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.reconcileTaxSeason({
+    demo: true,
+    tax_year: 2026,
+    shop: "our shop",
+    federal_marginal_pct: 22.0,
+    state_tax_pct: 5.0,
+    tax_vault_balance_usd: 8500.0,
+    timeoutMs: 8000,
+    apiKey: "tax-season-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/tax-season");
+  assert.equal(requests[0].headers["X-API-Key"], "tax-season-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into tax-season JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into tax-season JSON body");
+  assert.equal(requests[0].body.tax_year, 2026);
+  assert.equal(requests[0].body.federal_marginal_pct, 22.0);
+  assert.equal(res.reconciliation_verified, true);
+  assert.equal(res.residual_cents, 0);
+  assert.equal(res.schedule_c.line_1_gross_receipts_usd, 42800.0);
+  assert.equal(res.schedule_c.line_31_net_profit_usd, 21640.0);
+  assert.equal(res.schedule_c.line_items[0].citation, "[tax:schedule_c:line_1]");
+  assert.equal(res.quarterly_vouchers.length, 4);
+  assert.equal(res.quarterly_vouchers[0].quarter, "Q1");
+  assert.equal(res.quarterly_vouchers[0].due_date, "2026-04-15");
+  assert.equal(res.quarterly_vouchers[0].amount_usd, 2121.92);
+  assert.equal(res.quarterly_vouchers[0].citation, q1Citation);
+  const voucherSumCents = res.quarterly_vouchers.reduce((acc, v) => acc + v.amount_cents, 0);
+  assert.equal(voucherSumCents, res.tax_estimate.total_estimated_tax_cents);
+  assert.ok(res.citations.includes(deductionCitation), "file:line deduction citation stripped");
+  assert.ok(res.citations.includes(vcpCitation), "VCP anchor citation stripped");
+});
+
+await ok("sidecar roundtrip: reconcileTaxSeason retries 429 then succeeds", async () => {
+  const citation = "[expenses.csv:8] Packaging invoice";
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, {
+      schema_version: "tax-season-1.0",
+      shop: "our shop",
+      tax_year: 2026,
+      status: "READY_FOR_CPA",
+      reconciliation_verified: true,
+      residual_cents: 0,
+      schedule_c: {
+        line_1_gross_receipts_usd: 12000.0,
+        line_4_cogs_usd: 3600.0,
+        line_28_total_expenses_usd: 1800.0,
+        line_31_net_profit_usd: 6600.0,
+      },
+      quarterly_vouchers: [
+        { quarter: "Q1", due_date: "2026-04-15", amount_usd: 495.0, citation: "[tax:1040es:q1]" },
+      ],
+      citations: ["[tax:1099k:box_1a]", citation],
+    });
+  });
+  const res = await client.reconcileTaxSeason({ demo: true, tax_year: 2026 });
+  assert.equal(requests.length, 2, "expected 429 retry on reconcileTaxSeason");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/tax-season");
+  assert.equal(res.reconciliation_verified, true);
+  assert.equal(res.schedule_c.line_31_net_profit_usd, 6600.0);
+  assert.equal(res.quarterly_vouchers[0].quarter, "Q1");
+  assert.equal(res.citations[1], citation);
+});
+
+await ok("sidecar roundtrip: optimizePricing (POST /api/v1/seller/pricing + projected_30d_profit_lift_usd, bundle_2pack, bundle_3pack & [file:line] citations)", async () => {
+  const toteCitation = "[shopify_orders.csv:5]";
+  const mugCitation = "[inventory.csv:2]";
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, {
+      schema_version: "pricing-1.0",
+      shop: "our shop",
+      as_of_date: "2026-10-15",
+      source_mode: "unit_economics.sku_pnl",
+      parameters: {
+        target_margin_pct: 55.0,
+        min_margin_floor_pct: 25.0,
+        default_elasticity: -1.35,
+        max_price_increase_pct: 20.0,
+        max_price_cut_pct: 15.0,
+        fixed_tx_fee_usd: 0.3,
+        bundle_2pack_discount_pct: 8.0,
+        bundle_3pack_discount_pct: 12.0,
+      },
+      sku_count: 2,
+      skipped_sku_count: 0,
+      underwater_count: 0,
+      raise_candidates: 2,
+      trim_candidates: 0,
+      hold_optimal_count: 0,
+      current_daily_profit_usd: 112.4,
+      projected_daily_profit_usd: 126.16,
+      daily_profit_lift_usd: 13.76,
+      projected_30d_profit_lift_usd: 412.8,
+      projected_annual_profit_lift_usd: 5022.4,
+      skus: [
+        {
+          sku: "tote_bag_handmade",
+          product: "Tote Bag Handmade",
+          current_price_usd: 32.0,
+          unit_cogs_usd: 8.0,
+          unit_shipping_usd: 4.5,
+          variable_fee_rate: 0.065,
+          fixed_tx_fee_usd: 0.3,
+          daily_units: 4.0,
+          elasticity: -1.35,
+          break_even_price_usd: 13.69,
+          min_floor_price_usd: 18.69,
+          target_margin_price_usd: 33.25,
+          optimal_price_usd: 35.99,
+          price_delta_usd: 3.99,
+          price_change_pct: 12.5,
+          current_unit_profit_usd: 17.12,
+          current_margin_pct: 53.5,
+          optimal_unit_profit_usd: 20.85,
+          optimal_margin_pct: 57.9,
+          projected_daily_units: 3.41,
+          current_daily_profit_usd: 68.48,
+          projected_daily_profit_usd: 77.96,
+          daily_profit_lift_usd: 9.48,
+          projected_30d_profit_lift_usd: 284.4,
+          recommended_action: "RAISE_PRICE",
+          guardrail_band: {
+            min_price_usd: 27.2,
+            max_price_usd: 38.4,
+            lerner_unconstrained_usd: 51.49,
+          },
+          bundle_2pack: {
+            pack_size: 2,
+            base_unit_price_usd: 35.99,
+            bundle_price_usd: 66.22,
+            discount_pct: 8.0,
+            shipping_and_fee_saved_usd: 4.8,
+            bundle_profit_usd: 41.12,
+            bundle_margin_pct: 62.1,
+            profit_lift_vs_single_order_usd: 20.27,
+          },
+          bundle_3pack: {
+            pack_size: 3,
+            base_unit_price_usd: 35.99,
+            bundle_price_usd: 95.01,
+            discount_pct: 12.0,
+            shipping_and_fee_saved_usd: 9.6,
+            bundle_profit_usd: 60.03,
+            bundle_margin_pct: 63.2,
+            profit_lift_vs_single_order_usd: 39.18,
+          },
+          citation: toteCitation,
+        },
+        {
+          sku: "ceramic_mug",
+          product: "Ceramic Mug",
+          current_price_usd: 24.0,
+          unit_cogs_usd: 6.5,
+          unit_shipping_usd: 4.2,
+          variable_fee_rate: 0.065,
+          fixed_tx_fee_usd: 0.3,
+          daily_units: 3.8,
+          elasticity: -1.35,
+          break_even_price_usd: 11.76,
+          min_floor_price_usd: 16.06,
+          target_margin_price_usd: 28.57,
+          optimal_price_usd: 26.99,
+          price_delta_usd: 2.99,
+          price_change_pct: 12.5,
+          current_unit_profit_usd: 11.44,
+          current_margin_pct: 47.7,
+          optimal_unit_profit_usd: 14.24,
+          optimal_margin_pct: 52.8,
+          projected_daily_units: 3.24,
+          current_daily_profit_usd: 43.92,
+          projected_daily_profit_usd: 48.2,
+          daily_profit_lift_usd: 4.28,
+          projected_30d_profit_lift_usd: 128.4,
+          recommended_action: "RAISE_PRICE",
+          bundle_2pack: {
+            pack_size: 2,
+            base_unit_price_usd: 26.99,
+            bundle_price_usd: 49.66,
+            discount_pct: 8.0,
+            shipping_and_fee_saved_usd: 4.5,
+            bundle_profit_usd: 28.93,
+            bundle_margin_pct: 58.3,
+            profit_lift_vs_single_order_usd: 14.69,
+          },
+          bundle_3pack: {
+            pack_size: 3,
+            base_unit_price_usd: 26.99,
+            bundle_price_usd: 71.25,
+            discount_pct: 12.0,
+            shipping_and_fee_saved_usd: 9.0,
+            bundle_profit_usd: 42.62,
+            bundle_margin_pct: 59.8,
+            profit_lift_vs_single_order_usd: 28.38,
+          },
+          citation: mugCitation,
+        },
+      ],
+      top_bundle_opportunities: [
+        {
+          sku: "tote_bag_handmade",
+          product: "Tote Bag Handmade",
+          recommended_pack: "3-pack",
+          pack_size: 3,
+          bundle_price_usd: 95.01,
+          discount_pct: 12.0,
+          shipping_and_fee_saved_usd: 9.6,
+          bundle_profit_usd: 60.03,
+          bundle_margin_pct: 63.2,
+          profit_lift_vs_single_order_usd: 39.18,
+          citation: toteCitation,
+        },
+      ],
+      summary: "Analyzed 2 SKU(s) for our shop: 0 underwater, 2 raise · +$412.80/30d",
+      deterministic: true,
+      free: true,
+      offline: true,
+    }),
+  );
+  const res = await client.optimizePricing({
+    demo: true,
+    shop: "our shop",
+    target_margin_pct: 55.0,
+    min_margin_floor_pct: 25.0,
+    default_elasticity: -1.35,
+    bundle_2pack_discount_pct: 8.0,
+    bundle_3pack_discount_pct: 12.0,
+    timeoutMs: 7500,
+    apiKey: "pricing-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/pricing");
+  assert.equal(requests[0].headers["X-API-Key"], "pricing-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into pricing JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into pricing JSON body");
+  assert.equal(requests[0].body.target_margin_pct, 55.0);
+  assert.equal(requests[0].body.default_elasticity, -1.35);
+  assert.equal(res.projected_30d_profit_lift_usd, 412.8);
+  assert.equal(res.skus.length, 2);
+  assert.equal(res.skus[0].bundle_2pack.pack_size, 2);
+  assert.equal(res.skus[0].bundle_2pack.bundle_price_usd, 66.22);
+  assert.equal(res.skus[0].bundle_2pack.shipping_and_fee_saved_usd, 4.8);
+  assert.equal(res.skus[0].bundle_3pack.pack_size, 3);
+  assert.equal(res.skus[0].bundle_3pack.bundle_price_usd, 95.01);
+  assert.equal(res.skus[0].bundle_3pack.bundle_margin_pct, 63.2);
+  assert.equal(res.skus[0].citation, toteCitation);
+  assert.equal(res.skus[1].citation, mugCitation);
+  assert.match(res.skus[0].citation, /^\[[^[\]]+:\d+\]$/);
+  assert.match(res.skus[1].citation, /^\[[^[\]]+:\d+\]$/);
+  assert.equal(res.top_bundle_opportunities[0].citation, toteCitation);
+});
+
+await ok("sidecar roundtrip: optimizePricing fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "default_elasticity must be strictly < -1.0" }),
+  );
+  await assert.rejects(
+    client.optimizePricing({ demo: true, default_elasticity: -0.5 }),
+    /400/,
+  );
+  assert.equal(requests.length, 1, "400 on optimizePricing must not retry");
 });
 
 // ---------------------------------------------------------------------------

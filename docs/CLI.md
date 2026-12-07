@@ -1,14 +1,16 @@
-# CLI Reference (Omni-One v2.6)
+# CLI Reference (Omni-One v2.7)
 
-Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (modular ~145-LOC facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — see [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)).
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (16 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0008`).
+Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...` (modular 149-LOC facade over `src/omni_one/cli_commands/`, `6.6 ms` cold import — part of Omni-One's Triple-Facade Architecture in [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md) & [ADR-0009](./adr/0009-triple-facade-api-modularization.md)).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md) (18 deterministic engines), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0009`).
 
-## Core Daily Adoption Commands (v2.6)
+## Core Daily Adoption Commands (v2.7)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
 | `omni-one close --demo --out ./close_today` | **Daily Close bundle** (`close.json`, `close.csv`, `sku_pnl.csv`, `reorder.csv`, `replies.txt`, `po.txt`, `proof.json`, `morning_brief.html`); supports `--budget`, `--remember`, `--locale en\|es\|zh\|fr\|de` |
+| `omni-one tax-season --demo [--tax-year 2026] [--form-1099k-gross USD] [--federal-rate 22] [--state-rate 5] [--vault-balance USD] [--csv PATH] [--markdown\|--json]` | **IRS Form 1099-K ↔ Schedule C Reconciliation & Quarterly 1040-ES Engine**: exact integer-cent Form 1099-K Box 1a (`$104,832.97`) → Schedule C Line 1–31 (`$42,886.00`) bridge (`reconciliation_verified: True`, `residual_cents == 0`), CP2000 audit (`MATCHED`/`OVERREPORTED_1099K_REVIEW`/`UNDERREPORTED_1099K`), Schedule SE + federal/state taxes (`$16,820.77` vs `$41,117.66` naive — saving `$24,296.89`), exact 4-quarter Form 1040-ES vouchers, Tax Reserve Vault gap (`$5,382.65`), VCP anchors & CPA-ready `schedule_c_to_csv()` |
+| `omni-one pricing --demo [--folder PATH] [--target-margin 55] [--min-floor 25] [--elasticity -1.35] [--markdown\|--json]` | **Unit-Economics SKU Pricing & Shipping-Amortized Bundle Optimizer**: exact `Decimal` break-even & target-margin price floors, constant-elasticity Lerner profit-maximizing charm prices (`+$21.30/30d`, `+$259.15/yr` on golden demo across 4 SKUs), and shipping-amortized 2-pack (`-8%`) & 3-pack (`-12%`) bundle economics saving outbound labels + `$0.30` fixed transaction fees per shipment |
 | `omni-one runway --demo [--opening-cash 850] [--horizon 30] [--payout-lag 3] [--terms NET0\|SPLIT_50_50\|NET15\|NET30] [--markdown\|--json]` | **Working-Capital Cash Runway & Supplier Terms Planner**: exact `Decimal` integer-cent 30/60/90-day cash trajectory (`conservation_verified: True` on every day), 8-channel payout lags (`1d`..`14d`), fixed bills & quarterly tax remittance, exact trough balance/date, `max_safe_owner_draw_today_usd`, and 4-term supplier lift (`NET0` `-$173.40` `SQUEEZE_RISK` → `SPLIT_50_50` `+$293.80` `+$467.20` lift → `NET15`/`NET30` `+$761.00` `COMFORTABLE` `+$934.40` lift on demo) |
 | `omni-one cohorts --demo [--folder PATH] [--cac 18.0] [--cogs-fallback-pct 30.0] [--markdown\|--json]` | **Privacy-Safe Customer Cohort Retention & RFM/LTV Engine**: zero-PII SHA-256 pseudonymized (`cust_<12-hex>`, `pii_redacted: True`) monthly retention cohorts, exact repeat-purchase rate (`58.33%`), LTV:CAC (`4.48x`) & payback (`0.47` orders), 6 RFM segments (`CHAMPIONS`, `LOYAL`, `AT_RISK_WHALE`, `NEW_PROMISING`, `ONE_TIME_BUYER`, `HIBERNATING`), and win-back priority queue (`$787.00` est. recovery) preserving verbatim `[file:line]` citations |
 | `omni-one fee-audit --demo --tickets [--folder PATH] [--markdown\|--json]` | **Marketplace & Payment Fee Schedule Auditor**: audits orders & settlements across 8 published schedules (`shopify`, `etsy`, `amazon`, `stripe`, `paypal`, `square`, `tiktok`, `ebay`) + custom overrides using exact `Decimal` cents; classifies surcharges (`etsy_offsite_ads_surcharge`, `cross_border_or_fx_surcharge`, `category_or_weight_tier_misclassification`), projects 30d/annual recovery (`$29.40/d · $882.00/30d · $10,731.00/yr` on demo), and generates copy-paste **Platform Fee Dispute Tickets** preserving verbatim `[file:line]` citations |
@@ -30,6 +32,39 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md),
 | `omni-one completion bash\|zsh\|fish` | Dynamic zero-dependency shell completion script generator (`src/omni_one/packs/shell_completion.py`) |
 | `omni-one version [--json]` | Print Omni-One version, protocol & sidecar schema metadata (human-readable or `--json`) |
 | `omni-one doctor [--json]` | Check Python, Tesseract OCR, dependencies & pipeline smoke (human-readable or `--json`) |
+
+## IRS Form 1099-K ↔ Schedule C Reconciliation & Quarterly 1040-ES (`omni-one tax-season`)
+
+Reconcile marketplace Form 1099-K Box 1a gross payment volume into exact IRS Schedule C (Form 1040) Lines 1–31 in `decimal.Decimal` integer cents (`reconciliation_verified: True`, `residual_cents == 0`), run automated CP2000 variance auditing (`MATCHED`, `OVERREPORTED_1099K_REVIEW`, `UNDERREPORTED_1099K`), calculate Schedule SE + federal/state income tax, emit penny-exact 4-quarter Form 1040-ES vouchers, measure your Tax Reserve Vault funding gap, anchor every close to VCP `close_digest`s, and export a CPA-ready Schedule C worksheet CSV (`schedule_c_to_csv()`):
+
+```bash
+# 1. Run built-in 12-close Tax Year 2026 reconciliation demo
+#    (1099-K Box 1a $104,832.97 -> Schedule C Line 31 $42,886.00 | Est. Tax $16,820.77 | Saves $24,296.89 | 4x 1040-ES)
+omni-one tax-season --demo
+
+# 2. Export CPA-ready Schedule C CSV, Markdown report, or JSON with custom tax rates & reported 1099-K gross
+omni-one tax-season --demo --csv ./schedule_c_2026.csv
+omni-one tax-season --demo --form-1099k-gross 104832.97 --federal-rate 22 --state-rate 5 --markdown
+omni-one tax-season --folder /tmp/my_shop --tax-year 2026 --json
+```
+
+Citations preserve `[tax:1099k:box_1a]`, `[tax:schedule_c:line_1..line_31]`, `[tax:1040es:q1..q4]`, `[tax:vault:coverage]`, and `[vcp:close:<digest12>]` verbatim.
+
+## Unit-Economics SKU Pricing & Shipping-Amortized Bundle Optimizer (`omni-one pricing`)
+
+Compute exact `Decimal` break-even (`break_even_price_usd`), minimum margin floor (`25%`), and target-margin (`55%`) prices for every SKU, solve constant-elasticity (`e = -1.35`) Lerner profit-maximizing charm prices (`.99`, `.95`, `.00`) within safe guardrails (`-15%..+20%`), and model shipping-amortized 2-pack (`-8%`) & 3-pack (`-12%`) bundle offers that save outbound shipping labels + `$0.30` fixed transaction fees per single-parcel order:
+
+```bash
+# 1. Run built-in golden demo close optimization
+#    (4 SKUs: 3 RAISE_PRICE, 1 HOLD_OPTIMAL · daily profit $23.60 -> $24.31 · +$21.30/30d · +$259.15/yr)
+omni-one pricing --demo
+
+# 2. Tune target margin, elasticity, or bundle discounts with Markdown or JSON output
+omni-one pricing --demo --target-margin 55 --min-floor 25 --elasticity -1.35 --markdown
+omni-one pricing --folder /tmp/my_shop --json
+```
+
+Actions: `FIX_UNDERWATER`, `RAISE_PRICE`, `TRIM_FOR_VOLUME`, and `HOLD_OPTIMAL` — each anchored to verbatim `[file:line]` order evidence.
 
 ## Working-Capital Cash Runway & Supplier Terms Planner (`omni-one runway`)
 
@@ -91,9 +126,9 @@ omni-one portfolio --demo --base JPY --json
 
 See [ADR-0007: Hierarchical RFC-6962 Portfolio Merkle Consolidation](./adr/0007-portfolio-merkle-consolidation.md) for the exact minor-unit aggregation, intercompany elimination neutrality proof, and two-tier Merkle verification specification.
 
-## Shell Completions, Modular CLI Facade & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
+## Shell Completions, Triple-Facade Architecture & Machine-Readable Diagnostics (`completion`, `version --json`, `doctor --json`)
 
-In v2.6 ([ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), `src/omni_one/cli.py` is a ~145-LOC backward-compatible facade delegating to 5 cohesive modules under `src/omni_one/cli_commands/` (`common.py`, `core_ops.py`, `sidecars.py`, `mcp_cli.py`, `closes.py`) with `6.6 ms` cold import and zero warnings. Dynamic shell completions introspect the live Typer app graph seamlessly:
+Omni-One v2.7 completes the **Triple-Facade Modular Architecture** across MCP (`src/omni_one/mcp_server.py` → `src/omni_one/mcp/`), CLI (`src/omni_one/cli.py` 149-LOC facade → `src/omni_one/cli_commands/`, `6.6 ms` cold import — [ADR-0008](./adr/0008-modular-cli-and-mcp-facades.md)), and REST API (`src/omni_one/api/ops.py` 65-LOC facade → `src/omni_one/api/routes/` — [ADR-0009](./adr/0009-triple-facade-api-modularization.md)). Dynamic shell completions introspect the live Typer app graph seamlessly:
 
 ```bash
 # Enable tab completion for bash, zsh, or fish
@@ -175,10 +210,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **34 tools** incl. `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **13 resource URIs** — 11 concrete incl. `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **36 tools** incl. `tax_season`, `pricing_optimizer`, `cash_runway`, `cohort_ltv`, `fee_audit`, `portfolio_consolidate`, `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **15 resource URIs** — 13 concrete incl. `omni://shop/tax-season`, `omni://shop/pricing`, `omni://shop/runway`, `omni://shop/cohorts`, `omni://shop/fee-audit`, `omni://portfolio/consolidated`, `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.6 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.6.0"`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.7 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.7.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -195,7 +230,7 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one pipeline-close` \| `vision-close` \| `micro-close` \| `revops-close` \| `ops-close` \| `returns-close` \| `cashflow-close` \| `reputation-close` \| `forecast-close` \| `rollup-close` | Specialized vertical & operational close bundles |
 | `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
-| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 16-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
+| `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible 18-engine offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
 | `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
 `make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + zero `DeprecationWarning`s).

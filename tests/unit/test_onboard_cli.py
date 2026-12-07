@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=2.6.0" in p_insp.stdout
-    assert "34 tools" in p_insp.stdout
-    assert "11 concrete resources" in p_insp.stdout
+    assert "server=2.7.0" in p_insp.stdout
+    assert "36 tools" in p_insp.stdout
+    assert "13 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -580,6 +580,8 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
         assert "portfolio" in p.stdout
         assert "runway" in p.stdout
         assert "cohorts" in p.stdout
+        assert "tax-season" in p.stdout
+        assert "pricing" in p.stdout
         assert "completion" in p.stdout
         assert "version" in p.stdout
 
@@ -592,7 +594,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.6 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v2.7 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -600,17 +602,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "2.6.0" in lines[0]
-    assert "34 tools" in lines[0]
+    assert "2.7.0" in lines[0]
+    assert "36 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "2.6.0"
-    assert v["mcp_version"] == "2.6.0"
-    assert v["mcp_tools"] == 34
-    assert v["mcp_resources"] == 13
+    assert v["edition"] == "2.7.0"
+    assert v["mcp_version"] == "2.7.0"
+    assert v["mcp_tools"] == 36
+    assert v["mcp_resources"] == 15
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -627,7 +629,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "2.6.0"
+    assert d["edition"] == "2.7.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -738,3 +740,128 @@ def test_cli_cohorts_demo_folder_pii_markdown_json_and_errors(tmp_path: Path):
     # 5) Invalid --cac and --cogs-fallback-pct -> exit 1
     assert _run_cli(["cohorts", "--demo", "--cac", "-1"], env).returncode == 1
     assert _run_cli(["cohorts", "--demo", "--cogs-fallback-pct", "150"], env).returncode == 1
+
+
+def test_cli_tax_season_demo_flags_csv_markdown_json_folder_and_errors(tmp_path: Path):
+    """omni-one tax-season supports --demo, --folder, tax/1099k/vault flags, --csv, --markdown, --json, and exits 1 on ValueError."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["tax-season", "--demo", "--shop", "CLI Tax Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE TAX-SEASON ENGINE" in p_term.stdout
+    assert "CLI Tax Shop" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with custom flags
+    p_json = _run_cli(
+        [
+            "tax-season",
+            "--demo",
+            "--tax-year",
+            "2027",
+            "--form-1099k",
+            "200000",
+            "--federal-pct",
+            "24.0",
+            "--state-pct",
+            "6.0",
+            "--home-office",
+            "1800.0",
+            "--vault-balance",
+            "30000.0",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "tax-season-1.0"
+    assert obj["reconciliation_verified"] is True
+    assert obj["tax_year"] == 2027
+    assert obj["variance_status"] == "OVERREPORTED_1099K_REVIEW"
+    assert obj["schedule_c"]["line_30_home_office_usd"] == 1800.0
+    assert len(obj["quarterly_vouchers"]) == 4
+
+    # 3) Demo --csv (CPA-importable Schedule C CSV)
+    p_csv = _run_cli(["tax-season", "--demo", "--csv"], env)
+    assert p_csv.returncode == 0, p_csv.stderr + p_csv.stdout
+    assert "Section,Form,Line,Description,AmountUSD" in p_csv.stdout
+    assert "Line 31" in p_csv.stdout
+
+    # 4) Demo --markdown
+    p_md = _run_cli(["tax-season", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Tax-Season Packet" in p_md.stdout
+
+    # 5) Real --folder mode
+    shop_dir = make_seller_demo_folder(tmp_path / "tax_cli_shop", seed=42)
+    p_dir = _run_cli(["tax-season", "--folder", str(shop_dir), "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    dir_obj = json.loads(p_dir.stdout)
+    assert dir_obj["reconciliation_verified"] is True
+    assert dir_obj["closes_count"] == 1
+
+    # 6) Friendly exit 1 on ValueError
+    assert _run_cli(["tax-season", "--demo", "--tax-year", "1995"], env).returncode == 1
+    assert _run_cli(["tax-season", "--demo", "--federal-pct", "90"], env).returncode == 1
+    assert _run_cli(["tax-season", "--demo", "--state-pct", "-5"], env).returncode == 1
+    assert _run_cli(["tax-season", "--demo", "--home-office", "-100"], env).returncode == 1
+
+
+def test_cli_pricing_demo_flags_markdown_json_folder_and_errors(tmp_path: Path):
+    """omni-one pricing supports --demo, --folder, margin/elasticity/bundle flags, --markdown, --json, and exits 1 on ValueError."""
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["pricing", "--demo", "--shop", "CLI Pricing Shop"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE UNIT-ECONOMICS PRICING & BUNDLE OPTIMIZER" in p_term.stdout
+    assert "CLI Pricing Shop" in p_term.stdout
+
+    # 2) Demo --json with custom flags
+    p_json = _run_cli(
+        [
+            "pricing",
+            "--demo",
+            "--target-margin",
+            "60.0",
+            "--min-floor",
+            "30.0",
+            "--elasticity",
+            "-1.45",
+            "--bundle2-discount",
+            "10.0",
+            "--bundle3-discount",
+            "15.0",
+            "--json",
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert obj["schema_version"] == "pricing-1.0"
+    assert obj["sku_count"] >= 4
+    assert obj["projected_30d_profit_lift_usd"] >= 0
+    assert obj["parameters"]["target_margin_pct"] == 60.0
+    assert obj["parameters"]["default_elasticity"] == -1.45
+    assert obj["parameters"]["bundle_2pack_discount_pct"] == 10.0
+    assert obj["parameters"]["bundle_3pack_discount_pct"] == 15.0
+
+    # 3) Demo --markdown
+    p_md = _run_cli(["pricing", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Unit-Economics Pricing & Bundle Optimizer" in p_md.stdout
+
+    # 4) Real --folder mode
+    shop_dir = make_seller_demo_folder(tmp_path / "pricing_cli_shop", seed=42)
+    p_dir = _run_cli(["pricing", "--folder", str(shop_dir), "--json"], env)
+    assert p_dir.returncode == 0, p_dir.stderr + p_dir.stdout
+    dir_obj = json.loads(p_dir.stdout)
+    assert dir_obj["sku_count"] >= 4
+
+    # 5) Friendly exit 1 on ValueError
+    assert _run_cli(["pricing", "--demo", "--elasticity", "-0.5"], env).returncode == 1
+    assert _run_cli(["pricing", "--demo", "--target-margin", "99"], env).returncode == 1
+    assert _run_cli(["pricing", "--demo", "--min-floor", "-5"], env).returncode == 1
+    assert _run_cli(["pricing", "--demo", "--bundle2-discount", "95"], env).returncode == 1

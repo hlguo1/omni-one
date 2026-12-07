@@ -1441,3 +1441,272 @@ class OmniOneClient:
         if reference_date is not None:
             payload["reference_date"] = reference_date
         return self._post("/api/v1/seller/cohorts", payload)
+
+    # ---- v2.7 Tax-Season 1099-K/Schedule C & SKU Pricing Optimizer (Local + HTTP Parity) ----
+
+    def reconcile_tax_season(
+        self,
+        *,
+        closes: list[dict[str, Any]] | None = None,
+        close: dict[str, Any] | None = None,
+        folder: str | Path | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        form_1099k_gross_usd: float | None = None,
+        tax_year: int | None = None,
+        sales_tax_passthrough_usd: float | None = None,
+        returns_allowances_usd: float | None = None,
+        other_deductions: list[dict[str, Any]] | None = None,
+        home_office_usd: float | None = None,
+        federal_marginal_pct: float | None = None,
+        state_tax_pct: float | None = None,
+        tax_vault_balance_usd: float | None = None,
+        format: str = "json",
+    ) -> dict[str, Any] | str:
+        """Reconcile IRS Form 1099-K Box 1a to Schedule C (Lines 1-31) & Form 1040-ES vouchers. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if closes is not None and (
+            not isinstance(closes, list) or not all(isinstance(item, dict) for item in closes)
+        ):
+            raise ValueError("closes must be a list of close dicts")
+        if close is not None and not isinstance(close, dict):
+            raise ValueError("close must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "csv", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported tax-season format {fmt!r}. Use json|csv|markdown|terminal.")
+
+        if self.is_local:
+            from omni_one.packs.tax_season import (
+                make_demo_tax_season_inputs,
+                reconcile_1099k_schedule_c,
+                render_tax_season_markdown,
+                render_tax_season_terminal,
+                schedule_c_to_csv,
+            )
+
+            is_demo = False
+            demo_inputs: dict[str, Any] = {}
+            closes_data: list[dict[str, Any]] | dict[str, Any]
+            if closes is not None:
+                closes_data = closes
+            elif close is not None:
+                closes_data = close
+            elif folder is not None:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=False,
+                    folder=folder,
+                    seed=seed,
+                    shop=shop,
+                )
+                closes_data = close_obj
+            elif demo:
+                demo_inputs = make_demo_tax_season_inputs(seed=seed, shop=shop)
+                closes_data = demo_inputs["closes"]
+                is_demo = True
+            else:
+                raise ValueError("Provide closes, close, folder, or set demo=True.")
+
+            res = reconcile_1099k_schedule_c(
+                closes_data,
+                form_1099k_gross_usd=(
+                    form_1099k_gross_usd
+                    if form_1099k_gross_usd is not None
+                    else (demo_inputs["form_1099k_gross_usd"] if is_demo else None)
+                ),
+                tax_year=(
+                    tax_year
+                    if tax_year is not None
+                    else (int(demo_inputs["tax_year"]) if is_demo else 2026)
+                ),
+                sales_tax_passthrough_usd=(
+                    sales_tax_passthrough_usd
+                    if sales_tax_passthrough_usd is not None
+                    else (float(demo_inputs["sales_tax_passthrough_usd"]) if is_demo else 0.0)
+                ),
+                returns_allowances_usd=(
+                    returns_allowances_usd
+                    if returns_allowances_usd is not None
+                    else (float(demo_inputs["returns_allowances_usd"]) if is_demo else 0.0)
+                ),
+                other_deductions=(
+                    other_deductions
+                    if other_deductions is not None
+                    else (demo_inputs["other_deductions"] if is_demo else None)
+                ),
+                home_office_usd=(
+                    home_office_usd
+                    if home_office_usd is not None
+                    else (float(demo_inputs["home_office_usd"]) if is_demo else 0.0)
+                ),
+                federal_marginal_pct=(
+                    federal_marginal_pct
+                    if federal_marginal_pct is not None
+                    else (float(demo_inputs["federal_marginal_pct"]) if is_demo else 22.0)
+                ),
+                state_tax_pct=(
+                    state_tax_pct
+                    if state_tax_pct is not None
+                    else (float(demo_inputs["state_tax_pct"]) if is_demo else 5.0)
+                ),
+                tax_vault_balance_usd=(
+                    tax_vault_balance_usd
+                    if tax_vault_balance_usd is not None
+                    else (float(demo_inputs["tax_vault_balance_usd"]) if is_demo else 0.0)
+                ),
+                shop=shop,
+            )
+            if fmt == "csv":
+                return schedule_c_to_csv(res)
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_tax_season_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_tax_season_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "shop": shop,
+            "format": fmt,
+        }
+        if closes is not None:
+            payload["closes"] = closes
+        if close is not None:
+            payload["close"] = close
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if form_1099k_gross_usd is not None:
+            payload["form_1099k_gross_usd"] = form_1099k_gross_usd
+        if tax_year is not None:
+            payload["tax_year"] = tax_year
+        if sales_tax_passthrough_usd is not None:
+            payload["sales_tax_passthrough_usd"] = sales_tax_passthrough_usd
+        if returns_allowances_usd is not None:
+            payload["returns_allowances_usd"] = returns_allowances_usd
+        if other_deductions is not None:
+            payload["other_deductions"] = other_deductions
+        if home_office_usd is not None:
+            payload["home_office_usd"] = home_office_usd
+        if federal_marginal_pct is not None:
+            payload["federal_marginal_pct"] = federal_marginal_pct
+        if state_tax_pct is not None:
+            payload["state_tax_pct"] = state_tax_pct
+        if tax_vault_balance_usd is not None:
+            payload["tax_vault_balance_usd"] = tax_vault_balance_usd
+
+        if fmt == "csv":
+            return self._post_text("/api/v1/seller/tax-season", payload)
+        return self._post("/api/v1/seller/tax-season", payload)
+
+    def optimize_pricing(
+        self,
+        *,
+        close: dict[str, Any] | None = None,
+        folder: str | Path | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        target_margin_pct: float = 55.0,
+        min_margin_floor_pct: float = 25.0,
+        default_elasticity: float = -1.35,
+        elasticity_by_sku: dict[str, float] | None = None,
+        max_price_increase_pct: float = 20.0,
+        max_price_cut_pct: float = 15.0,
+        fixed_tx_fee_usd: float = 0.30,
+        bundle_2pack_discount_pct: float = 8.0,
+        bundle_3pack_discount_pct: float = 12.0,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Run exact-Decimal SKU pricing & shipping-amortized 2-pack/3-pack bundle optimization. Local or HTTP."""
+        if isinstance(seed, bool):
+            raise ValueError("seed must be an integer")
+        if close is not None and not isinstance(close, dict):
+            raise ValueError("close must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(f"Unsupported pricing format {fmt!r}. Use json|markdown|terminal.")
+
+        shop_arg = shop if (close is None or shop != "our shop") else None
+
+        if self.is_local:
+            from omni_one.packs.pricing_optimizer import (
+                optimize_sku_pricing,
+                render_pricing_markdown,
+                render_pricing_terminal,
+            )
+
+            if close is not None:
+                close_obj = close
+            elif folder is not None:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=False,
+                    folder=folder,
+                    seed=seed,
+                    shop=shop,
+                )
+            elif demo:
+                close_obj, _ = self._local_close_and_proof(
+                    demo=True,
+                    seed=seed,
+                    shop=shop,
+                )
+            else:
+                raise ValueError("Provide close, folder, or set demo=True.")
+
+            res = optimize_sku_pricing(
+                close_obj,
+                target_margin_pct=target_margin_pct,
+                min_margin_floor_pct=min_margin_floor_pct,
+                default_elasticity=default_elasticity,
+                elasticity_by_sku=elasticity_by_sku,
+                max_price_increase_pct=max_price_increase_pct,
+                max_price_cut_pct=max_price_cut_pct,
+                fixed_tx_fee_usd=fixed_tx_fee_usd,
+                bundle_2pack_discount_pct=bundle_2pack_discount_pct,
+                bundle_3pack_discount_pct=bundle_3pack_discount_pct,
+                shop=shop_arg,
+            )
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_pricing_markdown(res)
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = render_pricing_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo,
+            "seed": seed,
+            "target_margin_pct": target_margin_pct,
+            "min_margin_floor_pct": min_margin_floor_pct,
+            "default_elasticity": default_elasticity,
+            "max_price_increase_pct": max_price_increase_pct,
+            "max_price_cut_pct": max_price_cut_pct,
+            "fixed_tx_fee_usd": fixed_tx_fee_usd,
+            "bundle_2pack_discount_pct": bundle_2pack_discount_pct,
+            "bundle_3pack_discount_pct": bundle_3pack_discount_pct,
+            "format": fmt,
+        }
+        if shop_arg is not None:
+            payload["shop"] = shop_arg
+        if close is not None:
+            payload["close"] = close
+        if folder is not None:
+            payload["folder"] = str(folder)
+        if elasticity_by_sku is not None:
+            payload["elasticity_by_sku"] = elasticity_by_sku
+        return self._post("/api/v1/seller/pricing", payload)
