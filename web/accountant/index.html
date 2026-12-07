@@ -57,6 +57,7 @@
   <title>
     Omni-One · Accountant — Daily Close Review
   </title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
   <!-- No external CDN script tags (offline rule). Only local app.js. -->
   <!-- No Google Fonts. System stack only. -->
   <style>
@@ -712,6 +713,257 @@
         var(--muted);
       font-size:
         .75rem;
+    }
+    /* ===================================================== */
+    /* 9b. Audit Packet Offline Verifier (v2.4)              */
+    /* ===================================================== */
+    .ap-pickers {
+      display:
+        grid;
+      grid-template-columns:
+        1fr;
+      gap:
+        .75rem;
+      margin:
+        .6rem 0;
+    }
+    @media
+    (min-width: 768px) {
+      .ap-pickers {
+        grid-template-columns:
+          1fr 1fr;
+      }
+    }
+    .ap-picker-box {
+      border:
+        1px dashed var(--border-strong);
+      border-radius:
+        .5rem;
+      padding:
+        .65rem .8rem;
+      background:
+        var(--bg);
+    }
+    .ap-picker-box
+    label {
+      display:
+        block;
+      font-size:
+        .78rem;
+      font-weight:
+        700;
+      color:
+        var(--ink-soft);
+      margin-bottom:
+        .35rem;
+    }
+    .ap-banner {
+      border:
+        1px solid var(--border);
+      border-radius:
+        .6rem;
+      padding:
+        .85rem 1rem;
+      margin-top:
+        .75rem;
+      background:
+        var(--bg-soft);
+    }
+    .ap-banner.ap-pass {
+      background:
+        var(--green-soft);
+      border-color:
+        #a7f3d0;
+    }
+    .ap-banner.ap-fail {
+      background:
+        var(--red-soft);
+      border-color:
+        #fecaca;
+    }
+    .ap-banner-head {
+      display:
+        flex;
+      justify-content:
+        space-between;
+      align-items:
+        center;
+      gap:
+        .75rem;
+      flex-wrap:
+        wrap;
+    }
+    .ap-badge {
+      display:
+        inline-block;
+      font-weight:
+        800;
+      font-size:
+        .82rem;
+      letter-spacing:
+        .03em;
+      padding:
+        .2rem .6rem;
+      border-radius:
+        999px;
+      background:
+        var(--ink);
+      color:
+        #fff;
+    }
+    .ap-pass
+    .ap-badge {
+      background:
+        var(--green-dark);
+    }
+    .ap-fail
+    .ap-badge {
+      background:
+        var(--red);
+    }
+    .ap-grid {
+      display:
+        grid;
+      grid-template-columns:
+        repeat(auto-fit, minmax(13rem, 1fr));
+      gap:
+        .55rem .9rem;
+      margin-top:
+        .7rem;
+      padding-top:
+        .65rem;
+      border-top:
+        1px solid rgba(0,0,0,.08);
+      font-size:
+        .8rem;
+    }
+    .ap-kv
+    .ap-k {
+      display:
+        block;
+      font-size:
+        .68rem;
+      text-transform:
+        uppercase;
+      letter-spacing:
+        .04em;
+      color:
+        var(--muted);
+    }
+    .ap-kv
+    .ap-v {
+      font-family:
+        var(--mono);
+      font-size:
+        .76rem;
+      color:
+        var(--ink);
+      word-break:
+        break-all;
+    }
+    .ap-checks {
+      display:
+        flex;
+      flex-wrap:
+        wrap;
+      gap:
+        .4rem;
+      margin-top:
+        .65rem;
+    }
+    .ap-chk {
+      font-family:
+        var(--mono);
+      font-size:
+        .72rem;
+      padding:
+        .2rem .5rem;
+      border-radius:
+        .4rem;
+      border:
+        1px solid var(--border);
+      background:
+        #fff;
+    }
+    .ap-chk.ok {
+      border-color:
+        #a7f3d0;
+      color:
+        var(--green-dark);
+      background:
+        var(--green-soft);
+    }
+    .ap-chk.bad {
+      border-color:
+        #fecaca;
+      color:
+        var(--red);
+      background:
+        var(--red-soft);
+    }
+    .ap-table-wrap {
+      overflow-x:
+        auto;
+      margin-top:
+        .75rem;
+    }
+    .ap-hash {
+      font-family:
+        var(--mono);
+      font-size:
+        .72rem;
+      color:
+        var(--ink-soft);
+      white-space:
+        nowrap;
+    }
+    .ap-st {
+      display:
+        inline-block;
+      font-family:
+        var(--mono);
+      font-size:
+        .7rem;
+      font-weight:
+        700;
+      padding:
+        .12rem .45rem;
+      border-radius:
+        .35rem;
+      white-space:
+        nowrap;
+    }
+    .ap-st-match {
+      background:
+        var(--green-soft);
+      color:
+        var(--green-dark);
+      border:
+        1px solid #a7f3d0;
+    }
+    .ap-st-tampered {
+      background:
+        var(--red-soft);
+      color:
+        var(--red);
+      border:
+        1px solid #fecaca;
+    }
+    .ap-st-missing {
+      background:
+        var(--amber-soft);
+      color:
+        var(--amber);
+      border:
+        1px solid #fde68a;
+    }
+    .ap-st-unexpected {
+      background:
+        var(--amber-soft);
+      color:
+        var(--amber);
+      border:
+        1px solid #fde68a;
     }
     /* ===================================================== */
     /* 10. Print view                                        */
@@ -1416,6 +1668,123 @@
         </div>
         <div id="vcpVerifyOut" class="muted" style="margin-top:.5rem">
           Idle — paste or choose <code>proof.json</code> or <code>disclosure_proof.json</code> and press “Verify VCP Proof / Cert (Offline)”.
+        </div>
+      </section>
+      <!-- =============================================== -->
+      <!-- SECTION 8c: Audit Packet Offline Verifier v2.4  -->
+      <!-- 100% offline folder & manifest verifier.        -->
+      <!-- Recomputes SHA-256 per file, RFC-6962           -->
+      <!-- packet_merkle_root, VCP close_digest,           -->
+      <!-- disclosure_proof.json Merkle inclusion, and     -->
+      <!-- ledger/journal.json integer-cent balance.       -->
+      <!-- =============================================== -->
+      <section
+        id="auditPacketSection"
+        class="card"
+        aria-label="Audit Packet Offline Verifier"
+      >
+        <h2>
+          8c. 📦 Audit Packet Offline Verifier (v2.4)
+        </h2>
+        <div class="tiny" style="margin-bottom:.6rem">
+          Independently verify an unzipped Omni-One CPA &amp; SBA-Lender Audit Packet folder 100% offline
+          (even on <code>file://</code> with WiFi turned off — zero server calls, zero CDN, zero uploads).
+          Recomputes raw-byte <code>SHA-256</code> for every listed file, bit-for-bit RFC-6962
+          <code>packet_merkle_root</code>, RFC-8785 JCS <code>vcp.close_digest</code>,
+          <code>disclosure_proof.json</code> Merkle inclusion against <code>evidence_root</code>,
+          and <code>ledger/journal.json</code> double-entry integer-cent balance.
+        </div>
+        <div class="no-print">
+          <div class="ap-pickers">
+            <div class="ap-picker-box">
+              <label for="auditPacketFiles">
+                Choose Audit Packet Folder (recommended — keeps <code>ledger/</code> paths)
+              </label>
+              <input
+                id="auditPacketFiles"
+                type="file"
+                webkitdirectory
+                directory
+                multiple
+              >
+            </div>
+            <div class="ap-picker-box">
+              <label for="auditPacketMulti">
+                Fallback Multi-File Picker (select <code>manifest.json</code> + packet files)
+              </label>
+              <input
+                id="auditPacketMulti"
+                type="file"
+                multiple
+              >
+            </div>
+          </div>
+          <div class="toolbar">
+            <button
+              id="btnAuditPacketDemo"
+              class="btn btn-g"
+              type="button"
+            >
+              📦 Load Demo Audit Packet
+            </button>
+            <button
+              id="btnAuditPacketTamperDemo"
+              class="btn"
+              type="button"
+            >
+              🧪 Simulate 1-Byte Tamper
+            </button>
+            <button
+              id="btnAuditPacketReset"
+              class="btn"
+              type="button"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+        <div
+          id="auditPacketSummary"
+          aria-live="polite"
+        >
+          <div class="ap-banner">
+            <div class="ap-banner-head">
+              <span class="ap-badge">IDLE</span>
+              <span class="tiny">
+                Select an unzipped audit packet folder above or press “Load Demo Audit Packet” to test in 1 click.
+              </span>
+            </div>
+          </div>
+        </div>
+        <div
+          id="auditPacketChecks"
+          class="ap-checks"
+          aria-label="Audit packet cryptographic verification checks"
+        ></div>
+        <div class="ap-table-wrap">
+          <table
+            class="data"
+            aria-label="Audit packet per-file SHA-256 verification table"
+          >
+            <thead>
+              <tr>
+                <th>Path</th>
+                <th style="text-align:right">Bytes</th>
+                <th>Expected SHA-256</th>
+                <th>Computed SHA-256</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="auditPacketBody">
+              <tr>
+                <td colspan="5" class="muted">
+                  Per-file cryptographic audit table renders here (<code>Path</code>, <code>Bytes</code>,
+                  <code>Expected SHA-256</code>, <code>Computed SHA-256</code>,
+                  <code>MATCH / TAMPERED / MISSING</code>).
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
       <!-- =============================================== -->

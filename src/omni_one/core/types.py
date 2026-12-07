@@ -5,12 +5,17 @@ Uses Pydantic v2 for runtime validation, serialization, and OpenAPI compatibilit
 Provides comprehensive type safety across the platform.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+
+
+def _utc_now() -> datetime:
+    """Return current timezone-aware UTC timestamp (Python 3.10+ compatible)."""
+    return datetime.now(timezone.utc)
 
 # ============================================================================
 # ENUMS
@@ -173,7 +178,7 @@ class CacheEntry(BaseModel):
     response: str = Field(..., description="Cached response")
     model: str = Field(..., description="Model that generated response")
     similarity_score: float = Field(ge=0, le=1, description="Semantic similarity score")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
     ttl_seconds: int | None = Field(None, description="Time to live in seconds")
     cost_usd: float = Field(default=0.0, description="Cost of generation")
 
@@ -189,7 +194,7 @@ class Document(BaseModel):
     content: str = Field(..., description="Document content")
     source: str = Field(..., description="Document source")
     metadata: dict[str, Any] = Field(default_factory=dict)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
     embedding: list[float] | None = Field(None, description="Embedding vector")
 
 
@@ -200,7 +205,7 @@ class AnomalyAlert(BaseModel):
     entity_id: str = Field(..., description="Entity with anomaly")
     anomaly_type: str = Field(..., description="Type of anomaly detected")
     severity: AnomalySeverity = Field(..., description="Alert severity level")
-    detected_at: datetime = Field(default_factory=datetime.utcnow)
+    detected_at: datetime = Field(default_factory=_utc_now)
     details: dict[str, Any] = Field(default_factory=dict)
     recommended_actions: list[str] = Field(default_factory=list)
 
@@ -272,7 +277,7 @@ class HealthStatus(BaseModel):
     """System health status."""
 
     status: Literal["healthy", "degraded", "unhealthy"] = Field(...)
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=_utc_now)
     components: dict[str, dict[str, Any]] = Field(
         default_factory=dict,
         description="Individual component health"

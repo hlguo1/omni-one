@@ -1,14 +1,16 @@
-# CLI Reference (Omni-One v2.3)
+# CLI Reference (Omni-One v2.4)
 
 Run via `omni-one` (after `pip install -e .`) or `PYTHONPATH=src python3 -m omni_one.cli ...`.
-For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0005`).
+For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md), [Performance Benchmarks](./BENCHMARKS.md), and [Architecture Decision Records](./adr/README.md) (`ADR-0001`..`ADR-0006`).
 
-## Core Daily Adoption Commands (v2.3)
+## Core Daily Adoption Commands (v2.4)
 
 | Command | What it does |
 |---|---|
 | `omni-one onboard --demo --non-interactive` | 60-second setup: writes `omni_workspace.json`, runs remembered first close + `morning_brief.html` + VCP `recompute=True` check + syncs checklist |
 | `omni-one close --demo --out ./close_today` | **Daily Close bundle** (`close.json`, `close.csv`, `sku_pnl.csv`, `reorder.csv`, `replies.txt`, `po.txt`, `proof.json`, `morning_brief.html`); supports `--budget`, `--remember`, `--locale en\|es\|zh\|fr\|de` |
+| `omni-one sentinel --demo [--shop "our shop"] [--min-history 3] [--format terminal\|markdown\|json]` | **Margin Sentinel Drift & Early-Warning Engine**: Median+MAD Modified Z-Score (`0.6745 * (x - median) / MAD`), Tukey IQR fences & OLS slopes across 6 dollar-quantified detectors + non-overlapping 30d `$` drag + VCP hash-chain audit ([ADR-0006](./adr/0006-robust-mad-iqr-margin-sentinel.md)) |
+| `omni-one notify --demo --channel slack\|discord\|teams\|email [--out PATH]` | **Zero-Network Notification & Digest Formatters**: deterministic Slack Block Kit, Discord Embeds, MS Teams Adaptive Cards (v1.4), and inline-CSS HTML/Text Email Digests — zero network calls, XSS/mrkdwn escaped, verbatim `[file:line]` citations & VCP digest footer |
 | `omni-one audit-packet --demo --out ./audit_packet --zip ./audit_packet.zip` | **Self-Verifying CPA & SBA-Lender Audit Packet**: deterministic 13-file directory + bit-for-bit reproducible `.zip` containing `manifest.json` (`packet_merkle_root`), VCP proofs, QuickBooks/Xero/Beancount ledgers, HTML certificate & brief, and zero-dependency standalone `verify.py` ([ADR-0005](./adr/0005-self-verifying-audit-packets.md)) |
 | `omni-one fx --demo --base EUR [--components ...] [--rates-file FILE] [--markdown]` | **Multi-Currency FX Normalization**: converts uniform or mixed cross-border P&L across 12 currencies (`USD`..`SGD`, incl. 0-decimal `JPY`) with exact `Decimal` cross-rates, guaranteed minor-unit P&L identity, and 5-point sensitivity (`-5%`..`+5%`) |
 | `omni-one ledger --demo --format qbo\|xero\|beancount [--out PATH]` | **Balanced Double-Entry General Ledger**: penny-exact `Decimal` Debits = Credits (`$380.47` on demo with tax reserve), 9-account COA, VCP `evidence_root` + `close_digest` anchor, exporting QuickBooks Online CSV (`qbo`), Xero CSV (`xero`), plain-text `beancount`, or `json`/`all` |
@@ -22,9 +24,41 @@ For visual walkthroughs and personas, see the [Omni-One Wiki](./wiki/README.md),
 | `omni-one simulate --demo --price-lift 5 --cogs-cut 10 --budget 60` | Counterfactual What-If profit simulator & cash-constrained reorder optimizer |
 | `omni-one history --shop "our shop"` | Longitudinal close journal, margin trend, zero-risk streak & supplier cost catalog |
 
+## Margin Sentinel Drift & Early-Warning Engine (`omni-one sentinel`)
+
+Detect silent margin erosion, stealth fee hikes, shipping spikes, and supplier COGS creep across your VCP hash-chained close history using non-parametric **Median + MAD Modified Z-Score** (`0.6745 * (x - median) / MAD`), **Tukey IQR fences**, and **closed-form OLS trend slopes** — 100% deterministic, zero LLM arithmetic, immune to Black Friday / viral-day masking:
+
+```bash
+# 1. Run built-in 14-close longitudinal demo (6 detectors · $1,050.33/30d drag · VCP CHAIN INTACT)
+omni-one sentinel --demo
+
+# 2. Emit Markdown or JSON report for a real shop's CloseMemory history
+omni-one sentinel --shop "Maya's Handmade" --format markdown
+omni-one sentinel --shop "Maya's Handmade" --format json --out ./sentinel_report.json
+```
+
+Detectors: `margin_erosion`, `fee_rate_creep`, `shipping_ratio_spike`, `cogs_drift`, `gmv_velocity_drop`, and `risk_exposure_surge` with non-overlapping 30-day profit drag accounting. See [ADR-0006: Robust MAD / IQR / OLS Margin Sentinel](./adr/0006-robust-mad-iqr-margin-sentinel.md).
+
+## Zero-Network Notification & Digest Payloads (`omni-one notify`)
+
+Build deterministic, escaped, citation-preserving notification payloads for **Slack Block Kit**, **Discord Embeds**, **Microsoft Teams Adaptive Cards (v1.4)**, and **inline-CSS HTML/Text Email Digests** — strictly zero network I/O so you pipe them cleanly to `curl`, cron, `n8n`, or GitHub Actions:
+
+```bash
+# 1. Slack Block Kit payload (mrkdwn &<> escaped · VCP close_digest footer)
+omni-one notify --demo --channel slack
+
+# 2. Discord color-coded Embed, MS Teams Adaptive Card v1.4, or inline-CSS Email Digest
+omni-one notify --demo --channel discord
+omni-one notify --demo --channel teams
+omni-one notify --demo --channel email --out ./morning_email.json
+
+# 3. Optional delivery via curl using your own webhook secret (Omni-One itself makes zero network calls)
+omni-one notify --demo --channel slack | curl -sf -X POST -H 'Content-Type: application/json' -d @- "$SLACK_WEBHOOK_URL"
+```
+
 ## Self-Verifying Audit Packets (`omni-one audit-packet`)
 
-Build a deterministic 13-file CPA/lender archive (`manifest.json` + 12 signed artifacts including `close.json`, `close.csv`, `proof.json`, `disclosure_proof.json`, `certificate.html`, `morning_brief.html`, `ledger/{journal.json,qbo_journal.csv,xero_journal.csv,close.beancount}`, `VERIFY_README.txt`, and zero-dependency `verify.py`) and verify it completely offline:
+Build a deterministic 13-file CPA/lender archive (`manifest.json` + 12 signed artifacts including `close.json`, `close.csv`, `proof.json`, `disclosure_proof.json`, `certificate.html`, `morning_brief.html`, `ledger/{journal.json,qbo_journal.csv,xero_journal.csv,close.beancount}`, `VERIFY_README.txt`, and zero-dependency `verify.py`) and verify it completely offline (or drop the unzipped folder into [`web/accountant/`](../web/accountant/index.html) over `file://`):
 
 ```bash
 # 1. Build packet directory + bit-for-bit reproducible .zip archive (2025-01-01 timestamps)
@@ -59,10 +93,10 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 
 | Command | What it does |
 |---|---|
-| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **28 tools** incl. `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **8 resource URIs** — 6 concrete incl. `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
+| `omni-one mcp inspect` | In-process JSON-RPC 2.0 check (`initialize`, `ping`, **30 tools** incl. `margin_sentinel`, `notify_payload`, `audit_packet`, `fx_normalize`, `accounting_ledger` & `diff_closes`, **9 resource URIs** — 7 concrete incl. `omni://shop/sentinel`, `omni://shop/audit-manifest` & `omni://shop/ledger` + 2 templates — and **4 grounded prompts**) |
 | `omni-one mcp install --client claude\|claude-code\|cursor\|windsurf\|print [--dry-run]` | Safely install Omni-One's stdio MCP server with automatic backup (or print JSON snippet) |
 | `omni-one mcp uninstall --client ... [--dry-run]` | Safely remove Omni-One's entry without touching unrelated MCP servers |
-| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`) |
+| `omni-one mcp serve` | Run the modular stdio MCP JSON-RPC 2.0 v2.4 server (`src/omni_one/mcp/`, `2024-11-05` + `2025-03-26`, `SERVER_INFO["version"] == "2.4.0"`) |
 
 ## Additional Closes, Benchmarks, Diagnostics & Server
 
@@ -78,6 +112,6 @@ omni-one fx --demo --base JPY --rates-file ./fx_rates.json --markdown
 | `omni-one serve --port 5003` | Run FastAPI server (`/api/docs`) + zero-CDN web PWAs (`/`) |
 | `omni-one evaluate --n 500` | Run deterministic 500-record eval harness |
 | `PYTHONPATH=src python3 benchmarks/bench_suite.py [--quick]` | Run reproducible offline wall-clock benchmark suite (see [`docs/BENCHMARKS.md`](./BENCHMARKS.md)) |
-| `python3 scripts/check_docs_links.py` | Validate 113+ internal Markdown links across README, ADRs, Wiki & reference docs |
+| `python3 scripts/check_docs_links.py` | Validate internal Markdown links across README, ADRs, Wiki & reference docs |
 
-`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed`).
+`make demo|close|auto|test|test-all|e2e|serve|docker|lint|typecheck|check-docs|bench|doctor` wraps the core workflows (strict `ruff` + `mypy --check-untyped-defs` + PEP 561 `py.typed` + zero `DeprecationWarning`s).

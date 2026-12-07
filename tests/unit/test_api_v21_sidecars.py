@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 28 MCP tools + 8 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 30 MCP tools + 9 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -40,10 +40,13 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     data = r.json()
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
-    assert data["mcp"]["tools"] == 28
-    assert data["mcp"]["resources"] == 8
+    assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
+    assert data["mcp"]["tools"] == 30
+    assert data["mcp"]["resources"] == 9
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
+    assert "v2_4_capabilities" in data
+    assert "margin_sentinel_early_warning" in data["v2_4_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -504,5 +507,196 @@ def test_sdk_v23_audit_packet_and_fx_local_and_http_parity(
     fx_mix_http = http_sdk.fx_normalize(demo=True, base_currency="USD", component_currencies=comp)
     assert fx_mix_local["mode"] == "mixed_cross_border"
     assert fx_mix_local == fx_mix_http
+
+
+def test_api_seller_sentinel_demo_series_history_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/sentinel supports demo drift/healthy, explicit series, CloseMemory history, formats, and 400 errors."""
+    from omni_one.packs.margin_sentinel import make_demo_sentinel_series
+
+    # 1) Demo with drift -> ALERT/CRITICAL, intact VCP chain, non-zero 30d drag
+    r_drift = api_client.post(
+        "/api/v1/seller/sentinel",
+        json={"demo": True, "seed": 42, "days": 14, "inject_drift": True, "shop": "Sentinel API Shop"},
+    )
+    assert r_drift.status_code == 200, r_drift.text
+    d = r_drift.json()
+    assert d["schema_version"] == "sentinel-1.0"
+    assert d["shop"] == "Sentinel API Shop"
+    assert d["observations"] == 14
+    assert d["sufficient_history"] is True
+    assert d["status"] in {"ALERT", "CRITICAL"}
+    assert d["total_estimated_30d_impact_usd"] > 0
+    assert d["vcp_chain"]["checked"] is True
+    assert d["vcp_chain"]["chain_intact"] is True
+    assert len(d["alerts"]) >= 2
+
+    # 2) Demo without drift -> HEALTHY
+    r_ok = api_client.post(
+        "/api/v1/seller/sentinel",
+        json={"demo": True, "seed": 42, "days": 14, "inject_drift": False},
+    )
+    assert r_ok.status_code == 200, r_ok.text
+    ok = r_ok.json()
+    assert ok["status"] == "HEALTHY"
+    assert ok["alerts"] == []
+    assert ok["total_estimated_30d_impact_usd"] == 0.0
+
+    # 3) Explicit series list
+    custom_series = make_demo_sentinel_series(seed=7, days=8, shop="Series Shop", inject_drift=True)
+    r_ser = api_client.post(
+        "/api/v1/seller/sentinel",
+        json={"series": custom_series, "shop": "Series Shop", "min_history": 3},
+    )
+    assert r_ser.status_code == 200, r_ser.text
+    ser = r_ser.json()
+    assert ser["observations"] == 8
+    assert ser["shop"] == "Series Shop"
+    assert ser["vcp_chain"]["chain_intact"] is True
+
+    # 4) demo=False on empty shop history -> INSUFFICIENT_DATA
+    r_empty = api_client.post(
+        "/api/v1/seller/sentinel",
+        json={"demo": False, "shop": "brand-new-empty-shop"},
+    )
+    assert r_empty.status_code == 200, r_empty.text
+    assert r_empty.json()["status"] == "INSUFFICIENT_DATA"
+    assert r_empty.json()["observations"] == 0
+
+    # 5) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/sentinel", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200 and "text/plain" in r_md.headers["content-type"]
+    assert "## Omni-One Margin Sentinel" in r_md.text
+
+    r_term = api_client.post("/api/v1/seller/sentinel", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200 and "text/plain" in r_term.headers["content-type"]
+    assert "OMNI-ONE MARGIN SENTINEL" in r_term.text
+
+    # 6) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/sentinel", json={"demo": True, "days": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/sentinel", json={"demo": True, "days": -3}).status_code == 400
+    assert api_client.post("/api/v1/seller/sentinel", json={"demo": True, "days": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/sentinel", json={"series": "not-a-list"}).status_code == 400
+    assert api_client.post("/api/v1/seller/sentinel", json={"series": [123]}).status_code == 400
+    assert api_client.post("/api/v1/seller/sentinel", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_notify_all_channels_sentinel_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/notify formats Slack/Discord/Teams/Email payloads, embeds sentinel, and returns 400 on bad channel."""
+    # 1) Slack
+    r_slack = api_client.post(
+        "/api/v1/seller/notify",
+        json={"demo": True, "channel": "slack", "shop": "Notify Shop", "income_tax_rate_pct": 25.0},
+    )
+    assert r_slack.status_code == 200, r_slack.text
+    slack = r_slack.json()
+    assert slack["channel"] == "slack"
+    assert slack["schema_version"] == "notify-1.0"
+    assert "Notify Shop" in slack["text"]
+    assert "Safe-to-Spend" in slack["text"]
+    assert isinstance(slack["blocks"], list) and len(slack["blocks"]) >= 3
+
+    # 2) Discord with include_sentinel=True
+    r_disc = api_client.post(
+        "/api/v1/seller/notify",
+        json={"demo": True, "channel": "discord", "include_sentinel": True},
+    )
+    assert r_disc.status_code == 200, r_disc.text
+    disc = r_disc.json()
+    assert disc["channel"] == "discord"
+    assert "[SENTINEL" in disc["content"]
+    assert isinstance(disc["embeds"], list) and len(disc["embeds"]) == 1
+    assert any("Margin Sentinel" in f["name"] for f in disc["embeds"][0]["fields"])
+
+    # 3) Microsoft Teams without tax reserve
+    r_teams = api_client.post(
+        "/api/v1/seller/notify",
+        json={"demo": True, "channel": "teams", "include_tax_reserve": False},
+    )
+    assert r_teams.status_code == 200, r_teams.text
+    teams = r_teams.json()
+    assert teams["channel"] == "teams"
+    assert teams["type"] == "message"
+    card = teams["attachments"][0]["content"]
+    assert card["type"] == "AdaptiveCard" and card["version"] == "1.4"
+
+    # 4) Email with explicit close + sentinel dict
+    snt = api_client.post("/api/v1/seller/sentinel", json={"demo": True, "days": 14}).json()
+    close_data = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "Email Shop"}).json()
+    r_email = api_client.post(
+        "/api/v1/seller/notify",
+        json={
+            "close": close_data,
+            "proof": close_data.get("proof"),
+            "channel": "email",
+            "sentinel": snt,
+        },
+    )
+    assert r_email.status_code == 200, r_email.text
+    email = r_email.json()
+    assert email["channel"] == "email"
+    assert "Email Shop" in email["subject"]
+    assert "<!DOCTYPE html>" in email["html_body"]
+    assert "Margin Sentinel" in email["html_body"]
+    assert "https://" not in email["html_body"]
+
+    # 5) Unknown channel -> HTTP 400
+    r_bad = api_client.post("/api/v1/seller/notify", json={"demo": True, "channel": "pagerduty"})
+    assert r_bad.status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v24_sentinel_and_notify_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient margin_sentinel and notify_payload achieve full local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    # Margin Sentinel parity (drift + healthy + empty demo=False)
+    s_drift_local = local_sdk.margin_sentinel(demo=True, seed=42, days=14, shop="Parity Shop", inject_drift=True)
+    s_drift_http = http_sdk.margin_sentinel(demo=True, seed=42, days=14, shop="Parity Shop", inject_drift=True)
+    assert s_drift_local == s_drift_http
+    assert s_drift_local["vcp_chain"]["chain_intact"] is True
+    assert len(s_drift_local["alerts"]) >= 2
+
+    s_ok_local = local_sdk.margin_sentinel(demo=True, seed=42, days=14, inject_drift=False)
+    s_ok_http = http_sdk.margin_sentinel(demo=True, seed=42, days=14, inject_drift=False)
+    assert s_ok_local == s_ok_http
+    assert s_ok_local["status"] == "HEALTHY"
+
+    s_empty_local = local_sdk.margin_sentinel(demo=False, shop="no-history-shop")
+    s_empty_http = http_sdk.margin_sentinel(demo=False, shop="no-history-shop")
+    assert s_empty_local == s_empty_http
+    assert s_empty_local["status"] == "INSUFFICIENT_DATA"
+
+    # Notify payload parity across all 4 channels + sentinel attachment
+    for ch in ("slack", "discord", "teams", "email"):
+        n_local = local_sdk.notify_payload(
+            channel=ch,
+            demo=True,
+            seed=42,
+            shop="Parity Shop",
+            income_tax_rate_pct=25.0,
+            include_sentinel=(ch == "slack"),
+        )
+        n_http = http_sdk.notify_payload(
+            channel=ch,
+            demo=True,
+            seed=42,
+            shop="Parity Shop",
+            income_tax_rate_pct=25.0,
+            include_sentinel=(ch == "slack"),
+        )
+        assert n_local == n_http, f"parity mismatch on channel={ch}"
+        assert n_local["channel"] == ch
+        assert n_local["schema_version"] == "notify-1.0"
 
 

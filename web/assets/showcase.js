@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.3 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v2.4 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -768,7 +768,7 @@
   renderCashStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 11-Chapter Living Documentation Reader
+     8. Chapter IV — Full 12-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -893,7 +893,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.3 & CLI Command Theater (8 Interactive Sessions)
+     10. Chapter VI — MCP v2.4 & CLI Command Theater (10 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -910,10 +910,10 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.4.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 28 tools · 8 URIs (incl. <span class="hl-key">omni://shop/audit-manifest</span> &amp; <span class="hl-key">omni://shop/ledger</span>) · 4 prompts\n\n' +
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 30 tools · 9 URIs (incl. <span class="hl-key">omni://shop/sentinel</span> &amp; <span class="hl-key">omni://shop/audit-manifest</span>) · 4 prompts\n\n' +
         '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/tax-reserve</span>"}\n' +
         '<span class="hl-dim">←</span> {"true_profit_usd": <span class="hl-ok">169.09</span>, "total_tax_reserve_usd": <span class="hl-key">42.27</span>,\n' +
         '   "safe_to_spend_from_period_usd": <span class="hl-ok">86.82</span>, "llm_arithmetic": <span class="hl-ok">false</span>}'
@@ -935,7 +935,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span> &amp; <span class="hl-key">omni://shop/audit-manifest</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/sentinel</span> &amp; <span class="hl-key">omni://shop/audit-manifest</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -971,7 +971,7 @@
         '  packet_merkle_root: <span class="hl-ok">2208de6d1869ff18bde8ceedacda6f28…0c640a6c</span>\n' +
         '  Double-Entry GL:    <span class="hl-ok">BALANCED</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span> (qbo · xero · beancount)\n' +
         '  Disclosed Claim:    <span class="hl-key">kpi:true_profit</span> · <span class="hl-dim">certificate.html + disclosure_proof.json</span>\n' +
-        '  ZIP Framing:        <span class="hl-dim">2025-01-01 00:00:00 normalized · ZIP-slip &amp; symlink hardened</span>\n' +
+        '  Offline Browser:    <span class="hl-ok">web/accountant/</span> verifies folder RFC-6962 root + per-file SHA-256 on <span class="hl-dim">file://</span>\n' +
         '<span class="hl-dim">$ python3 ./audit_packet/verify.py   # ZERO Omni-One installation (stdlib only)</span>\n' +
         '<span class="hl-ok">✓ VERIFIED (5/5 layers)</span> Manifest · Packet Merkle · VCP · Disclosure · GL Balance'
     },
@@ -986,6 +986,28 @@
         '  COGS       CNY  64.20  <span class="hl-dim">@ 0.12718894</span> →  <span class="hl-key">€8.17</span>   <span class="hl-dim">[fx:CNY->EUR@0.12718894]</span>\n' +
         '  True Profit: <span class="hl-ok">€221.03</span> (80.67%) · Identity: <span class="hl-ok">VERIFIED</span> · Foreign Cost Share: <span class="hl-key">68.45%</span>\n' +
         '  Sensitivity: <span class="hl-ok">-5% → €222.84 (+66 bps)</span> · <span class="hl-dim">0% → €221.03</span> · <span class="hl-key">+5% → €219.22 (-66 bps)</span>'
+    },
+    sentinel: {
+      cmd: "omni-one sentinel --demo",
+      output:
+        '<span class="hl-dim"># Margin Sentinel — Median+MAD Mod-Z, Tukey IQR &amp; OLS Slopes (ADR-0006 · sentinel-1.0)</span>\n' +
+        '<span class="hl-key">OMNI-ONE MARGIN SENTINEL</span> · <span class="hl-key">CRITICAL (score 100/100 · 3 alerts)</span> · 14 closes\n' +
+        '  [CRITICAL] <span class="hl-key">margin_erosion</span>   <span class="hl-dim">61.70% → 54.89% (-6.81 pts · Mod-Z -27.02 · slope -0.425/cl)</span> → <span class="hl-key">$1,050.33/30d</span>\n' +
+        '  [CRITICAL] <span class="hl-key">cogs_drift</span>       <span class="hl-dim">26.09% → 30.49% (+4.40 pts · Mod-Z +16.34 · slope +0.278/cl)</span> → <span class="hl-key">$678.46/30d</span>\n' +
+        '  [CRITICAL] <span class="hl-key">fee_rate_creep</span>   <span class="hl-dim"> 6.85% →  9.12% (+2.27 pts · Mod-Z +10.68 · slope +0.140/cl)</span> → <span class="hl-key">$349.95/30d</span>\n' +
+        '  Non-Overlapping 30d Drag: <span class="hl-key">$1,050.33/30d</span> · <span class="hl-dim">6 detectors · 50% MAD breakdown point</span>\n' +
+        '<span class="hl-ok">✓</span> VCP Chain Audit: <span class="hl-ok">CHAIN INTACT</span> (<span class="hl-dim">13 links · 0 broken · [sentinel:close_14]</span>)'
+    },
+    notify: {
+      cmd: "omni-one notify --demo --channel slack",
+      output:
+        '<span class="hl-dim"># Zero-Network Notification &amp; Digest Formatters (notify-1.0 · slack | discord | teams | email)</span>\n' +
+        '<span class="hl-ok">NOTIFY PAYLOAD READY</span> · channel=<span class="hl-key">slack</span> · schema=<span class="hl-dim">notify-1.0</span> · outbound_http=<span class="hl-ok">0 calls</span>\n' +
+        '  Slack Block Kit:  <span class="hl-ok">9 blocks</span> (mrkdwn &amp;&lt;&gt; escaped · header ≤150 · blocks ≤50)\n' +
+        '  Fallback text:    <span class="hl-dim">Daily Close · our shop | GMV $274.00 | Profit $169.09 (61.7%) | Safe $86.82</span>\n' +
+        '  Discord / Teams:  <span class="hl-dim">Color Embed (8 fields) · MS Teams AdaptiveCard v1.4 (FactSet KPIs)</span>\n' +
+        '  Email Digest:     <span class="hl-dim">inline-CSS HTML (7.3 KB, 0 external assets, XSS escaped) + plain text</span>\n' +
+        '<span class="hl-ok">✓</span> VCP Footer: <span class="hl-dim">close_digest: 21fba89c124c4e32 · evidence_root: f4d24d2d637b04f7 · [file:line] verbatim</span>'
     }
   };
 
@@ -1049,6 +1071,14 @@
       document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
     }},
+    { title: "Inspect Margin Sentinel Drift Engine (09 · sentinel)", sub: "MAD/IQR/OLS across 6 detectors, $1,050.33/30d drag & VCP CHAIN INTACT (ADR-0006)", cat: "Action", run: function () {
+      renderSession("sentinel");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Zero-Network Notification Digests (10 · notify)", sub: "Slack Block Kit, Discord Embeds, MS Teams Adaptive Cards v1.4 & Email Digests", cat: "Action", run: function () {
+      renderSession("notify");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Inspect 13-File Self-Verifying Audit Packet (07 · audit-packet)", sub: "Reproducible .zip + embedded zero-dependency verify.py (ADR-0005)", cat: "Action", run: function () {
       renderSession("audit-packet");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
@@ -1078,7 +1108,7 @@
     }}
   ];
 
-  // Index all 11 Living Docs chapters
+  // Index all 12 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1091,7 +1121,7 @@
     });
   });
 
-  // Index all 28 MCP tools
+  // Index all 30 MCP tools
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({
       title: "MCP Tool: " + t.name,
@@ -1105,7 +1135,11 @@
             ? "diff"
             : (t.name === "audit_packet"
               ? "audit-packet"
-              : (t.name === "fx_normalize" ? "fx" : "mcp")));
+              : (t.name === "fx_normalize"
+                ? "fx"
+                : (t.name === "margin_sentinel"
+                  ? "sentinel"
+                  : (t.name === "notify_payload" ? "notify" : "mcp")))));
         renderSession(sess);
         document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
       }

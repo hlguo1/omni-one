@@ -1,6 +1,6 @@
 {
   "name": "@omni-one/sdk-ts",
-  "version": "1.1.0",
+  "version": "2.4.0",
   "description": "Omni-One TypeScript SDK — local-first seller OS client (fetch-based, node18+ & browser). $0, offline-friendly, citation-preserving.",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -51,8 +51,12 @@
   "devDependencies": {
     "typescript": "^5.4.0"
   },
+  "homepage": "https://github.com/hlguo1/omni-one#readme",
+  "bugs": {
+    "url": "https://github.com/hlguo1/omni-one/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/garyguo123456789/omni-one"
+    "url": "https://github.com/hlguo1/omni-one"
   }
 }

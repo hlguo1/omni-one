@@ -54,25 +54,33 @@ def test_flagship_showcase_and_assets_served():
 
     # Key pure-product interactive artifacts and specifications are rendered
     for marker in (
+        "Edition 2.4",
         "Live Close Workbench",
         "inputs_root",
         "evidence_root",
         "close_digest",
         "chain_hash",
         "0 Ruff · 0 Mypy",
+        "0 DeprecationWarnings",
         "4-Layer Engineering Contract",
-        "Handbook · 11 Chapters",
-        "28 Tools · 8 URIs · 4 Prompts",
+        "Handbook · 12 Chapters",
+        "30 Tools · 9 URIs · 4 Prompts",
+        "All (30)",
+        "Sidecars (7)",
         "omni://shop/ledger",
         "omni://shop/audit-manifest",
+        "omni://shop/sentinel",
         "05 · ledger",
         "06 · diff",
         "07 · audit-packet",
         "08 · fx",
+        "09 · sentinel",
+        "10 · notify",
         "12 FX Currencies",
         "13-file Audit Packet",
+        "@omni-one/sdk-ts",
         "16ms",
-        "1,700+",
+        "1,850+",
     ):
         assert marker in showcase.text, marker
 
@@ -97,12 +105,18 @@ def test_flagship_showcase_and_assets_served():
         "Doc 09",
         "Doc 10",
         "Doc 11",
+        "Doc 12",
         "Audit Packets & Multi-Currency FX",
+        "Margin Sentinel & Zero-Network Digests",
         "audit_packet",
         "fx_normalize",
+        "margin_sentinel",
+        "notify_payload",
         "omni://shop/audit-manifest",
+        "omni://shop/sentinel",
         "accounting_ledger",
         "diff_closes",
+        "@omni-one/sdk-ts",
         "16.05 ms",
         "9,096 rows/sec",
         "9.67 ms",
@@ -111,6 +125,7 @@ def test_flagship_showcase_and_assets_served():
         "ADR-0001",
         "ADR-0004",
         "ADR-0005",
+        "ADR-0006",
     ):
         assert marker in docs_js, marker
 
@@ -120,5 +135,9 @@ def test_flagship_showcase_and_assets_served():
         "omni-audit-packet-1.0",
         "omni-one fx --demo --base EUR",
         "packet_merkle_root",
+        "omni-one sentinel --demo",
+        "sentinel-1.0",
+        "omni-one notify --demo --channel slack",
+        "notify-1.0",
     ):
         assert marker in showcase_js, marker

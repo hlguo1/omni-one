@@ -8,7 +8,7 @@ and system health dashboard.
 import asyncio
 import platform
 from collections.abc import Callable, Coroutine
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
@@ -56,7 +56,7 @@ class HealthCheck:
             )
 
             self.last_status = result
-            self.last_check = datetime.utcnow()
+            self.last_check = datetime.now(timezone.utc)
             self.error_message = None
 
             return {
@@ -68,7 +68,7 @@ class HealthCheck:
 
         except asyncio.TimeoutError:
             self.last_status = False
-            self.last_check = datetime.utcnow()
+            self.last_check = datetime.now(timezone.utc)
             self.error_message = f"Health check timed out after {self.timeout_seconds}s"
 
             return {
@@ -81,7 +81,7 @@ class HealthCheck:
 
         except Exception as e:
             self.last_status = False
-            self.last_check = datetime.utcnow()
+            self.last_check = datetime.now(timezone.utc)
             self.error_message = str(e)
 
             logger.error(
@@ -169,7 +169,7 @@ class HealthCheckRegistry:
         """Run all health checks concurrently."""
         results = await asyncio.gather(*[check.run() for check in self.checks.values()])
 
-        self.last_full_check = datetime.utcnow()
+        self.last_full_check = datetime.now(timezone.utc)
 
         return {
             "checks": results,

@@ -241,6 +241,12 @@ def setup_ops_routes(app: FastAPI) -> None:
                 "multi_currency_fx_normalization",
                 "cross_border_fx_sensitivity",
             ],
+            "v2_4_capabilities": [
+                "margin_sentinel_early_warning",
+                "webhook_notification_payloads_slack_discord_teams_email",
+                "typescript_sdk_v2_4_full_sidecar_parity",
+                "accountant_pwa_v2_4_audit_fx_export",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "tools": len(_mcp.TOOLS),
@@ -818,6 +824,190 @@ def setup_ops_routes(app: FastAPI) -> None:
                 rates=rates,
             )
         except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/sentinel",
+        tags=["Seller OS"],
+        summary="MARGIN SENTINEL: longitudinal MAD/IQR/OLS margin-drift early warning & VCP chain audit ($0)",
+    )
+    async def seller_sentinel(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze a close series (supplied, persisted history, or demo) for margin drift & anomalies."""
+        from ..packs.close_memory import CloseMemory
+        from ..packs.margin_sentinel import (
+            analyze_margin_sentinel,
+            make_demo_sentinel_series,
+            render_sentinel_markdown,
+            render_sentinel_terminal,
+        )
+
+        shop = str(payload.get("shop") or "our shop")
+
+        raw_min_hist = payload.get("min_history", 3)
+        if isinstance(raw_min_hist, bool):
+            raise HTTPException(status_code=400, detail="min_history must be an integer >= 1")
+        try:
+            min_history = int(raw_min_hist) if raw_min_hist is not None else 3
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid min_history: {raw_min_hist!r}") from exc
+        if min_history < 1:
+            raise HTTPException(status_code=400, detail="min_history must be >= 1")
+
+        raw_days = payload.get("days", 14)
+        if isinstance(raw_days, bool):
+            raise HTTPException(status_code=400, detail="days must be an integer >= 1")
+        try:
+            days = int(raw_days) if raw_days is not None else 14
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid days: {raw_days!r}") from exc
+        if days < 1:
+            raise HTTPException(status_code=400, detail="days must be >= 1")
+        if days > 3650:
+            raise HTTPException(status_code=400, detail="days must be <= 3650")
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        inject_drift = bool(payload.get("inject_drift", True))
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported sentinel format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        has_series = "series" in payload and payload["series"] is not None
+        has_history = "history" in payload and payload["history"] is not None
+        series: list[dict[str, Any]]
+        if has_series or has_history:
+            raw_series = payload["series"] if has_series else payload["history"]
+            if not isinstance(raw_series, list) or not all(isinstance(item, dict) for item in raw_series):
+                raise HTTPException(
+                    status_code=400,
+                    detail="series must be a list of close or history JSON objects",
+                )
+            series = raw_series
+        else:
+            demo_flag = payload.get("demo")
+            if demo_flag is True:
+                series = make_demo_sentinel_series(
+                    seed=seed,
+                    days=days,
+                    shop=shop,
+                    inject_drift=inject_drift,
+                )
+            elif demo_flag is False:
+                series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+            else:
+                hist_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+                if hist_series:
+                    series = hist_series
+                else:
+                    series = make_demo_sentinel_series(
+                        seed=seed,
+                        days=days,
+                        shop=shop,
+                        inject_drift=inject_drift,
+                    )
+
+        report = analyze_margin_sentinel(series, shop=shop, min_history=min_history)
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_sentinel_markdown(report))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_sentinel_terminal(report))
+        return report
+
+    @app.post(
+        "/api/v1/seller/notify",
+        tags=["Seller OS"],
+        summary="NOTIFICATION PAYLOADS: deterministic Slack, Discord, MS Teams & Email close payloads ($0)",
+    )
+    async def seller_notify(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        """Format a Daily Close into a deterministic webhook/digest payload (slack|discord|teams|email)."""
+        from ..packs.close_memory import CloseMemory
+        from ..packs.margin_sentinel import (
+            analyze_margin_sentinel,
+            make_demo_sentinel_series,
+        )
+        from ..packs.notify_formats import SUPPORTED_CHANNELS, build_notification_payload
+        from ..packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        raw_channel = payload.get("channel") if payload.get("channel") is not None else "slack"
+        norm_channel = str(raw_channel).strip().lower()
+        if norm_channel not in SUPPORTED_CHANNELS:
+            supported = ", ".join(SUPPORTED_CHANNELS)
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported notification channel {raw_channel!r}. Supported channels: {supported}",
+            )
+
+        raw_income_tax = payload.get("income_tax_rate_pct")
+        try:
+            income_tax_rate_pct = float(raw_income_tax) if raw_income_tax is not None else 25.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid income_tax_rate_pct: {raw_income_tax!r}",
+            ) from exc
+
+        raw_sales_tax = payload.get("sales_tax_rate_pct")
+        try:
+            sales_tax_rate_pct = float(raw_sales_tax) if raw_sales_tax is not None else 0.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid sales_tax_rate_pct: {raw_sales_tax!r}",
+            ) from exc
+
+        close_obj, proof_obj = _resolve_close_and_proof_for_api(payload)
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        eff_shop = shop_override or str(close_obj.get("shop") or "our shop")
+
+        tax_res: dict[str, Any] | None = None
+        if isinstance(payload.get("tax_reserve"), dict):
+            tax_res = payload["tax_reserve"]
+        elif bool(payload.get("include_tax_reserve", True)):
+            tax_res = compute_tax_cash_reserve(
+                close_obj,
+                sales_tax_rate_pct=sales_tax_rate_pct,
+                income_tax_rate_pct=income_tax_rate_pct,
+            )
+
+        sentinel_obj: dict[str, Any] | None = None
+        if isinstance(payload.get("sentinel"), dict):
+            sentinel_obj = payload["sentinel"]
+        elif bool(payload.get("include_sentinel", False)):
+            if payload.get("demo") is False:
+                s_series = list(CloseMemory().get_history(shop=eff_shop, limit=60).get("series") or [])
+            else:
+                s_series = make_demo_sentinel_series(
+                    seed=int(payload.get("seed", 42) if payload.get("seed") is not None else 42),
+                    days=int(payload.get("days", 14) if payload.get("days") is not None else 14),
+                    shop=eff_shop,
+                    inject_drift=bool(payload.get("inject_drift", True)),
+                )
+            sentinel_obj = analyze_margin_sentinel(s_series, shop=eff_shop)
+
+        try:
+            res = build_notification_payload(
+                close_obj,
+                channel=norm_channel,
+                tax_reserve=tax_res,
+                proof=proof_obj,
+                sentinel=sentinel_obj,
+                shop=shop_override,
+            )
+        except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         bump("closes_total")

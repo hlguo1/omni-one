@@ -13,6 +13,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 | [ADR-0003](./0003-vcp-v1-rfc6962-rfc8785-parity.md) | **VCP v1: RFC-6962 Merkle Trees, RFC-8785 JCS & Pure-JS FIPS 180-4 Parity** | Accepted | `src/omni_one/core/proof.py`, `src/omni_one/packs/proof_card.py`, `web/accountant/app.js` |
 | [ADR-0004](./0004-lock-free-atomic-snapshots.md) | **Lock-Free Atomic Snapshots & DuckDB Contention Isolation** | Accepted | `src/omni_one/infra/store.py`, `src/omni_one/packs/watcher.py`, `src/omni_one/packs/action_checklist.py`, `src/omni_one/packs/close_memory.py` |
 | [ADR-0005](./0005-self-verifying-audit-packets.md) | **Self-Verifying Audit Packets & Zero-Dependency Standalone `verify.py`** | Accepted | `src/omni_one/packs/audit_packet.py`, `src/omni_one/core/proof.py`, `src/omni_one/packs/accounting_ledger.py`, `src/omni_one/packs/proof_card.py` |
+| [ADR-0006](./0006-robust-mad-iqr-margin-sentinel.md) | **Robust MAD / IQR / OLS Margin Sentinel Over VCP Hash-Chained Closes** | Accepted | `src/omni_one/packs/margin_sentinel.py`, `src/omni_one/packs/close_memory.py`, `src/omni_one/core/proof.py` |
 
 ## Guiding Principles
 
@@ -21,6 +22,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 3. **Offline, cross-runtime cryptographic verification.** A third party (accountant, lender, auditor) must be able to verify any close or single-claim disclosure offline in Python, browser Web Crypto, or a double-clicked `file://` HTML certificate with zero external network dependencies (ADR-0003).
 4. **Zero-drama local concurrency.** Background watchers, HTTP API servers, MCP stdio servers, and ad-hoc CLI commands must coexist safely on a laptop filesystem without DuckDB write locks or torn JSON reads (ADR-0004).
 5. **No vendor lock-in at audit time.** Reproducible Audit Packet `.zip` archives embed a stdlib-only `verify.py` so CPAs, underwriters, and auditors can independently verify manifests, Merkle roots, selective disclosures, and double-entry ledger balance without installing Omni-One (ADR-0005).
+6. **Outlier-resistant longitudinal anomaly detection.** Margin erosion and cost shocks across small-shop close histories are detected via deterministic, high-breakdown robust statistics (Median/MAD Modified Z-Score, Tukey IQR fences, and OLS drift slope) anchored to the VCP hash chain — never fragile Gaussian mean/stddev or stochastic LLM guessing (ADR-0006).
 
 ## Adding a New ADR
 

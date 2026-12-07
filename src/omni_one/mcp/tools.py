@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.3 (28 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.4 (30 tools)."""
 from __future__ import annotations
 
 import base64
@@ -22,8 +22,10 @@ from omni_one.mcp.common import (
     _trim,
 )
 from omni_one.packs.fx_normalize import SUPPORTED_CURRENCIES
+from omni_one.packs.notify_formats import SUPPORTED_CHANNELS
 
 _SUPPORTED_CURRENCY_CODES: list[str] = sorted(SUPPORTED_CURRENCIES)
+_SUPPORTED_NOTIFY_CHANNELS: list[str] = list(SUPPORTED_CHANNELS)
 
 
 def tool_seller_briefing(args: dict[str, Any]) -> dict[str, Any]:
@@ -696,6 +698,135 @@ def tool_fx_normalize(args: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"Unsupported FX format {fmt!r}. Use json|markdown|terminal.")
 
 
+def tool_margin_sentinel(args: dict[str, Any]) -> dict[str, Any]:
+    """Analyze a longitudinal close series for margin drift, cost creep, and VCP chain integrity."""
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.margin_sentinel import (
+        analyze_margin_sentinel,
+        make_demo_sentinel_series,
+        render_sentinel_markdown,
+        render_sentinel_terminal,
+    )
+
+    shop = str(args.get("shop") or "our shop")
+    raw_min_hist = args.get("min_history", 3)
+    if isinstance(raw_min_hist, bool):
+        raise ValueError("min_history must be an integer >= 1")
+    min_history = int(raw_min_hist if raw_min_hist is not None else 3)
+    if min_history < 1:
+        raise ValueError("min_history must be >= 1")
+
+    raw_series = args.get("series") if "series" in args else args.get("history")
+    series: list[dict[str, Any]]
+    if raw_series is not None:
+        if not isinstance(raw_series, list) or not all(isinstance(item, dict) for item in raw_series):
+            raise ValueError("series must be a list of close or history dicts")
+        series = raw_series
+    else:
+        raw_days = args.get("days", 14)
+        if isinstance(raw_days, bool):
+            raise ValueError("days must be an integer >= 1")
+        days = int(raw_days if raw_days is not None else 14)
+        if days < 1:
+            raise ValueError("days must be >= 1")
+        raw_seed = args.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise ValueError("seed must be an integer")
+        seed = int(raw_seed if raw_seed is not None else 42)
+        inject_drift = bool(args.get("inject_drift", True))
+        demo_flag = args.get("demo")
+        if demo_flag is True:
+            series = make_demo_sentinel_series(
+                seed=seed,
+                days=days,
+                shop=shop,
+                inject_drift=inject_drift,
+            )
+        elif demo_flag is False:
+            series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+        else:
+            hist_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+            if hist_series:
+                series = hist_series
+            else:
+                series = make_demo_sentinel_series(
+                    seed=seed,
+                    days=days,
+                    shop=shop,
+                    inject_drift=inject_drift,
+                )
+
+    report = analyze_margin_sentinel(series, shop=shop, min_history=min_history)
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_sentinel_markdown(report)
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        out["format"] = fmt
+        out["content"] = render_sentinel_terminal(report)
+        return out
+    raise ValueError(f"Unsupported sentinel format {fmt!r}. Use json|markdown|terminal.")
+
+
+def tool_notify_payload(args: dict[str, Any]) -> dict[str, Any]:
+    """Build a deterministic Slack, Discord, Microsoft Teams, or Email notification payload."""
+    from omni_one.packs.close_memory import CloseMemory
+    from omni_one.packs.margin_sentinel import (
+        analyze_margin_sentinel,
+        make_demo_sentinel_series,
+    )
+    from omni_one.packs.notify_formats import build_notification_payload
+    from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+    channel = str(args.get("channel") if args.get("channel") is not None else "slack")
+    close_obj, proof_obj = _load_or_build_close_and_proof(args)
+    shop_override = str(args["shop"]).strip() if args.get("shop") else None
+    eff_shop = shop_override or str(close_obj.get("shop") or "our shop")
+
+    tax_reserve: dict[str, Any] | None = None
+    if isinstance(args.get("tax_reserve"), dict):
+        tax_reserve = args["tax_reserve"]
+    elif bool(args.get("include_tax_reserve", True)):
+        sales_tax = float(args.get("sales_tax_rate_pct", 0.0) or 0.0)
+        income_tax = float(
+            args["income_tax_rate_pct"] if args.get("income_tax_rate_pct") is not None else 25.0
+        )
+        tax_reserve = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax,
+            income_tax_rate_pct=income_tax,
+        )
+
+    sentinel_obj: dict[str, Any] | None = None
+    if isinstance(args.get("sentinel"), dict):
+        sentinel_obj = args["sentinel"]
+    elif bool(args.get("include_sentinel", False)):
+        if args.get("demo") is False:
+            s_series = list(CloseMemory().get_history(shop=eff_shop, limit=60).get("series") or [])
+        else:
+            s_series = make_demo_sentinel_series(
+                seed=int(args.get("seed", 42) if args.get("seed") is not None else 42),
+                days=int(args.get("days", 14) if args.get("days") is not None else 14),
+                shop=eff_shop,
+                inject_drift=bool(args.get("inject_drift", True)),
+            )
+        sentinel_obj = analyze_margin_sentinel(s_series, shop=eff_shop)
+
+    return build_notification_payload(
+        close_obj,
+        channel=channel,
+        tax_reserve=tax_reserve,
+        proof=proof_obj,
+        sentinel=sentinel_obj,
+        shop=shop_override,
+    )
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -859,6 +990,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "diff_closes": tool_diff_closes,
     "audit_packet": tool_audit_packet,
     "fx_normalize": tool_fx_normalize,
+    "margin_sentinel": tool_margin_sentinel,
+    "notify_payload": tool_notify_payload,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -1286,6 +1419,77 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "margin_sentinel": {
+        "description": "Run longitudinal MAD/IQR/OLS Margin Sentinel early-warning drift analysis (margin erosion, fee/shipping/COGS creep, GMV velocity drop, risk exposure surge) with non-overlapping 30-day dollar drag estimates and VCP cryptographic hash-chain audit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "series": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional chronological list of Daily Close or CloseMemory history dicts to analyze",
+                },
+                "shop": {"type": "string", "default": "our shop"},
+                "demo": {
+                    "type": "boolean",
+                    "description": "If true, analyze deterministic demo series; if false, analyze persisted CloseMemory history only; if omitted, uses persisted history when available else demo fallback",
+                },
+                "seed": {"type": "integer", "default": 42},
+                "days": {"type": "integer", "default": 14, "description": "Number of demo days to synthesize (>= 1)"},
+                "inject_drift": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "When generating demo series, inject silent late-period fee & COGS creep",
+                },
+                "min_history": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Minimum close observations required before anomaly detectors activate",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "notify_payload": {
+        "description": "Format an Omni-One Daily Close into a deterministic, zero-network webhook or digest payload for Slack Block Kit, Discord Embeds, Microsoft Teams AdaptiveCard v1.4, or Email (inline-CSS HTML + plain text) with verbatim [file:line] citations and VCP proof anchors.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string",
+                    "enum": _SUPPORTED_NOTIFY_CHANNELS,
+                    "default": "slack",
+                    "description": "Target notification channel: slack | discord | teams | email",
+                },
+                "demo": {"type": "boolean", "default": True},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing close.json + proof.json"},
+                "close": {"type": "object", "description": "Optional in-memory Daily Close dict"},
+                "proof": {"type": "object", "description": "Optional in-memory VCP proof dict"},
+                "shop": {"type": "string", "default": "our shop"},
+                "locale": {"type": "string", "enum": ["en", "es", "zh", "fr", "de"], "default": "en"},
+                "seed": {"type": "integer", "default": 42},
+                "include_tax_reserve": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Compute and attach deterministic Tax & Cash Reserve Vault summary",
+                },
+                "income_tax_rate_pct": {"type": "number", "default": 25.0},
+                "sales_tax_rate_pct": {"type": "number", "default": 0.0},
+                "tax_reserve": {"type": "object", "description": "Optional precomputed Tax Reserve Vault dict"},
+                "sentinel": {"type": "object", "description": "Optional Margin Sentinel report dict to embed as an alert banner"},
+                "include_sentinel": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "If true and sentinel is omitted, compute and attach Margin Sentinel early-warning alerts",
+                },
+            },
+        },
+    },
 }
 
 
@@ -1317,8 +1521,10 @@ __all__ = [
     "tool_diff_closes",
     "tool_forecast_close",
     "tool_fx_normalize",
+    "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",
+    "tool_notify_payload",
     "tool_ops_close",
     "tool_pipeline_analyze",
     "tool_pipeline_close",

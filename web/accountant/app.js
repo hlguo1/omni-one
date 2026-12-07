@@ -2154,6 +2154,48 @@ function wireUI() {
       vfi._acctWired = true;
     }
   } catch (e) { /* ignore */ }
+  // Wire Section 8c: Offline Audit Packet Verifier (v2.4)
+  try {
+    var apFolder = accById("auditPacketFiles");
+    if (apFolder && !apFolder._acctWired) {
+      apFolder.addEventListener("change", function (e) {
+        if (e.target.files && e.target.files.length) {
+          runAuditPacketFileList(e.target.files, "folder picker");
+        }
+      });
+      apFolder._acctWired = true;
+    }
+    var apMulti = accById("auditPacketMulti");
+    if (apMulti && !apMulti._acctWired) {
+      apMulti.addEventListener("change", function (e) {
+        if (e.target.files && e.target.files.length) {
+          runAuditPacketFileList(e.target.files, "multi-file picker");
+        }
+      });
+      apMulti._acctWired = true;
+    }
+    var apDemoBtn = accById("btnAuditPacketDemo");
+    if (apDemoBtn && !apDemoBtn._acctWired) {
+      apDemoBtn.addEventListener("click", function () {
+        loadDemoAuditPacket({ tamper: false });
+      });
+      apDemoBtn._acctWired = true;
+    }
+    var apTamperBtn = accById("btnAuditPacketTamperDemo");
+    if (apTamperBtn && !apTamperBtn._acctWired) {
+      apTamperBtn.addEventListener("click", function () {
+        loadDemoAuditPacket({ tamper: true });
+      });
+      apTamperBtn._acctWired = true;
+    }
+    var apResetBtn = accById("btnAuditPacketReset");
+    if (apResetBtn && !apResetBtn._acctWired) {
+      apResetBtn.addEventListener("click", function () {
+        resetAuditPacketUI();
+      });
+      apResetBtn._acctWired = true;
+    }
+  } catch (e) { /* ignore */ }
   // Restore last close hint (best-effort).
   try {
     var raw = localStorage.getItem("acct_last_close");
@@ -2751,6 +2793,1239 @@ async function runOfflineVcpUI() {
   }
 }
 
+/* ---------------------------------------------------------------------
+ * 8c. Audit Packet Offline Verifier (v2.4)
+ * Bit-for-bit RFC-6962 packet_merkle_root, per-file SHA-256, RFC-8785
+ * JCS close_digest, VCP proof integrity, selective-disclosure Merkle
+ * inclusion proof, and double-entry integer-cent ledger balance.
+ * Matches Python src/omni_one/packs/audit_packet.py byte-for-byte.
+ * 100% offline (Web Crypto SHA-256 + Pure-JS FIPS 180-4 fallback).
+ * cite: [app.js:audit-packet-verifier]
+ * --------------------------------------------------------------------- */
+
+var AUDIT_PACKET_VERSION = "omni-audit-packet-1.0";
+
+/**
+ * Convert Uint8Array / ArrayBuffer / TypedArray / Buffer / string to Uint8Array.
+ * Always produces a standalone Uint8Array view over exact byte bounds.
+ * @param {Uint8Array|ArrayBuffer|ArrayBufferView|number[]|string} val Input data.
+ * @returns {Uint8Array}
+ */
+function _auditToUint8Array(val) {
+  if (val instanceof Uint8Array) {
+    // Handle Node.js Buffer (which is a Uint8Array view over a pooled ArrayBuffer) safely.
+    if (val.byteOffset === 0 && val.byteLength === val.buffer.byteLength) {
+      return val;
+    }
+    return new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
+  }
+  if (typeof ArrayBuffer !== "undefined" && val instanceof ArrayBuffer) {
+    return new Uint8Array(val);
+  }
+  if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(val)) {
+    return new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
+  }
+  if (typeof val === "string") {
+    return _vcpUtf8Bytes(val);
+  }
+  if (Array.isArray(val)) {
+    return new Uint8Array(val);
+  }
+  return new Uint8Array(0);
+}
+
+/**
+ * Decode UTF-8 bytes to string (TextDecoder -> Buffer -> pure-JS fallback).
+ * @param {Uint8Array} bytes Raw UTF-8 bytes.
+ * @returns {string}
+ */
+function _auditDecodeUtf8(bytes) {
+  var u8 = _auditToUint8Array(bytes);
+  if (typeof TextDecoder !== "undefined") {
+    return new TextDecoder("utf-8").decode(u8);
+  }
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength).toString("utf8");
+  }
+  var out = "";
+  var i = 0;
+  while (i < u8.length) {
+    var b0 = u8[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if ((b0 & 0xe0) === 0xc0 && i < u8.length) {
+      var b1 = u8[i++];
+      out += String.fromCharCode(((b0 & 0x1f) << 6) | (b1 & 0x3f));
+    } else if ((b0 & 0xf0) === 0xe0 && i + 1 < u8.length) {
+      var c1 = u8[i++];
+      var c2 = u8[i++];
+      out += String.fromCharCode(((b0 & 0x0f) << 12) | ((c1 & 0x3f) << 6) | (c2 & 0x3f));
+    } else if ((b0 & 0xf8) === 0xf0 && i + 2 < u8.length) {
+      var d1 = u8[i++];
+      var d2 = u8[i++];
+      var d3 = u8[i++];
+      var cp = (((b0 & 0x07) << 18) | ((d1 & 0x3f) << 12) | ((d2 & 0x3f) << 6) | (d3 & 0x3f)) - 0x10000;
+      out += String.fromCharCode(0xd800 | (cp >> 10), 0xdc00 | (cp & 0x3ff));
+    } else {
+      out += "\ufffd";
+    }
+  }
+  return out;
+}
+
+/**
+ * Validate a relative POSIX path inside an audit packet (matches audit_packet.py).
+ * @param {string} relPath Candidate relative path.
+ * @returns {boolean}
+ */
+function _auditIsSafeRelPath(relPath) {
+  if (typeof relPath !== "string" || !relPath) { return false; }
+  if (relPath.indexOf("\x00") !== -1 || relPath.indexOf("\\") !== -1) { return false; }
+  if (relPath.charAt(0) === "/") { return false; }
+  if (/^[A-Za-z]:/.test(relPath)) { return false; }
+  var parts = relPath.split("/");
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i] === "" || parts[i] === "." || parts[i] === "..") {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * True iff value is a non-negative integer (not boolean/float/NaN).
+ * @param {*} value Candidate value.
+ * @returns {boolean}
+ */
+function _auditIsNonNegInt(value) {
+  return typeof value === "number" && isFinite(value) && Math.floor(value) === value && value >= 0;
+}
+
+/**
+ * Normalize an incoming fileMap (plain object or Map) into clean POSIX relative
+ * paths -> Uint8Array, automatically stripping any common root folder prefix
+ * (e.g. `audit_packet/ledger/qbo_journal.csv` -> `ledger/qbo_journal.csv`).
+ *
+ * @param {Object<string, Uint8Array>|Map<string, Uint8Array>} fileMap Raw map.
+ * @returns {{files: Object<string, Uint8Array>, strippedPrefix: string}}
+ */
+function _normalizeAuditFileMap(fileMap) {
+  var rawEntries = [];
+  if (fileMap && typeof Map !== "undefined" && fileMap instanceof Map) {
+    fileMap.forEach(function (val, key) {
+      rawEntries.push([String(key || ""), val]);
+    });
+  } else if (fileMap && typeof fileMap === "object") {
+    var keys = Object.keys(fileMap);
+    for (var i = 0; i < keys.length; i++) {
+      rawEntries.push([keys[i], fileMap[keys[i]]]);
+    }
+  }
+
+  var cleaned = [];
+  for (var j = 0; j < rawEntries.length; j++) {
+    var k = String(rawEntries[j][0] || "").replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/^\/+/, "");
+    if (!k) { continue; }
+    var segs = k.split("/");
+    if (segs.indexOf("__pycache__") !== -1) { continue; }
+    cleaned.push([k, _auditToUint8Array(rawEntries[j][1])]);
+  }
+
+  // Detect packet root prefix:
+  // 1) Direct "manifest.json" at root -> no prefix to strip.
+  // 2) Else shallowest "<prefix>/manifest.json" -> strip "<prefix>/".
+  // 3) Else (no manifest.json present): if every entry shares one leading folder
+  //    segment (and it isn't "ledger"), strip that common root folder.
+  var prefix = "";
+  var hasRootManifest = false;
+  var manifestPaths = [];
+  for (var m = 0; m < cleaned.length; m++) {
+    var p = cleaned[m][0];
+    if (p === "manifest.json") {
+      hasRootManifest = true;
+      break;
+    }
+    if (p.length > "/manifest.json".length && p.slice(-"/manifest.json".length) === "/manifest.json") {
+      manifestPaths.push(p);
+    }
+  }
+
+  if (!hasRootManifest && manifestPaths.length > 0) {
+    manifestPaths.sort(function (a, b) {
+      var da = a.split("/").length;
+      var db = b.split("/").length;
+      if (da !== db) { return da - db; }
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    var chosen = manifestPaths[0];
+    prefix = chosen.slice(0, chosen.length - "manifest.json".length);
+  } else if (!hasRootManifest && cleaned.length > 0) {
+    var firstSlash = cleaned[0][0].indexOf("/");
+    if (firstSlash > 0) {
+      var candidate = cleaned[0][0].slice(0, firstSlash + 1);
+      if (candidate !== "ledger/") {
+        var allShare = true;
+        for (var c = 1; c < cleaned.length; c++) {
+          if (cleaned[c][0].indexOf(candidate) !== 0) {
+            allShare = false;
+            break;
+          }
+        }
+        if (allShare) {
+          prefix = candidate;
+        }
+      }
+    }
+  }
+
+  var files = {};
+  for (var n = 0; n < cleaned.length; n++) {
+    var orig = cleaned[n][0];
+    var rel = (prefix && orig.indexOf(prefix) === 0) ? orig.slice(prefix.length) : orig;
+    if (rel) {
+      files[rel] = cleaned[n][1];
+    }
+  }
+  return { files: files, strippedPrefix: prefix };
+}
+
+/**
+ * Independently verify `ledger/journal.json` double-entry integer-cent balance.
+ * Matches Python `audit_packet.py` Layer 6 verification byte-for-byte.
+ * @param {object} journalObj Parsed ledger/journal.json.
+ * @param {object|null} manifestObj Parsed manifest.json.
+ * @param {object|null} proofObj Parsed proof.json (if present).
+ * @returns {object}
+ */
+function _verifyAuditLedger(journalObj, manifestObj, proofObj) {
+  var issues = [];
+  var sumDebits = 0;
+  var sumCredits = 0;
+  var entries = journalObj && journalObj.entries;
+  var entryCount = Array.isArray(entries) ? entries.length : 0;
+
+  if (!journalObj || typeof journalObj !== "object") {
+    issues.push("ledger/journal.json is not a valid JSON object");
+  } else if (!Array.isArray(entries)) {
+    issues.push("journal.entries is not an array");
+  } else {
+    for (var i = 0; i < entries.length; i++) {
+      var item = entries[i];
+      if (!item || typeof item !== "object") {
+        issues.push("entry[" + i + "] is not an object");
+        continue;
+      }
+      var dc = item.debit_cents;
+      var cc = item.credit_cents;
+      if (!_auditIsNonNegInt(dc) || !_auditIsNonNegInt(cc)) {
+        issues.push("entry[" + i + "] has invalid debit_cents/credit_cents");
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(item, "debit_usd")) {
+        var dUsd = item.debit_usd;
+        if (typeof dUsd !== "number" || !isFinite(dUsd) || Math.round(dUsd * 100) !== dc) {
+          issues.push("entry[" + i + "] debit_usd disagrees with debit_cents");
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(item, "credit_usd")) {
+        var cUsd = item.credit_usd;
+        if (typeof cUsd !== "number" || !isFinite(cUsd) || Math.round(cUsd * 100) !== cc) {
+          issues.push("entry[" + i + "] credit_usd disagrees with credit_cents");
+        }
+      }
+      sumDebits += dc;
+      sumCredits += cc;
+    }
+
+    if (sumDebits !== sumCredits) {
+      issues.push("debits (" + sumDebits + "c) != credits (" + sumCredits + "c)");
+    }
+    if (journalObj.total_debits_cents !== sumDebits) {
+      issues.push("total_debits_cents (" + String(journalObj.total_debits_cents) + ") != sum (" + sumDebits + ")");
+    }
+    if (journalObj.total_credits_cents !== sumCredits) {
+      issues.push("total_credits_cents (" + String(journalObj.total_credits_cents) + ") != sum (" + sumCredits + ")");
+    }
+    if (journalObj.balanced !== true) {
+      issues.push("journal.balanced is not true");
+    }
+    if (journalObj.entry_count != null && journalObj.entry_count !== entries.length) {
+      issues.push("entry_count (" + String(journalObj.entry_count) + ") != entries.length (" + entries.length + ")");
+    }
+
+    var manifestLedger = manifestObj && manifestObj.ledger_summary;
+    if (manifestLedger && typeof manifestLedger === "object") {
+      if (manifestLedger.total_debits_cents !== sumDebits) {
+        issues.push("manifest.ledger_summary.total_debits_cents mismatch");
+      }
+      if (manifestLedger.total_credits_cents !== sumCredits) {
+        issues.push("manifest.ledger_summary.total_credits_cents mismatch");
+      }
+      if (manifestLedger.balanced !== true) {
+        issues.push("manifest.ledger_summary.balanced is not true");
+      }
+    }
+
+    var vcpAnchor = journalObj.vcp_anchor;
+    var refVcp = (proofObj && typeof proofObj === "object")
+      ? proofObj
+      : (manifestObj && manifestObj.vcp && typeof manifestObj.vcp === "object" ? manifestObj.vcp : null);
+    if (vcpAnchor && typeof vcpAnchor === "object" && refVcp) {
+      if (refVcp.close_digest && String(vcpAnchor.close_digest || "") !== String(refVcp.close_digest)) {
+        issues.push("journal.vcp_anchor.close_digest mismatch");
+      }
+      if (refVcp.evidence_root && String(vcpAnchor.evidence_root || "") !== String(refVcp.evidence_root)) {
+        issues.push("journal.vcp_anchor.evidence_root mismatch");
+      }
+    }
+  }
+
+  return {
+    balanced: issues.length === 0,
+    total_debits_cents: sumDebits,
+    total_credits_cents: sumCredits,
+    entry_count: entryCount,
+    issues: issues
+  };
+}
+
+/**
+ * Independently verify an Omni-One Audit Packet from an in-memory map of
+ * relative paths -> raw file bytes (`Uint8Array`), 100% offline.
+ *
+ * Performs defense-in-depth verification matching Python `audit_packet.py`:
+ *   1. Parses `manifest.json` (auto-stripping any common root directory prefix).
+ *   2. Recomputes raw-byte SHA-256 & byte size for EVERY file in `manifest.files`
+ *      and detects missing, tampered, or unexpected extra files.
+ *   3. Recomputes exact RFC-6962 `packet_merkle_root`:
+ *        leaf = SHA-256(0x00 || utf8(JCS({bytes, path, sha256})))
+ *        node = SHA-256(0x01 || left_bytes || right_bytes)
+ *   4. Recomputes RFC-8785 JCS `close_digest` over `close.json` and verifies
+ *      `proof.json` internal VCP roots & `chain_hash` when present.
+ *   5. Independently verifies `disclosure_proof.json` RFC-6962 Merkle inclusion
+ *      proof against `manifest.vcp.evidence_root` when present.
+ *   6. Independently verifies `ledger/journal.json` double-entry integer-cent
+ *      balance (`sumDebits === sumCredits === total_debits_cents === total_credits_cents && balanced === true`) when present.
+ *
+ * @param {Object<string, Uint8Array>|Map<string, Uint8Array>} fileMap Map of path -> raw bytes.
+ * @returns {Promise<object>} Structured audit verification report.
+ * cite: [app.js:verifyAuditPacketFiles]
+ */
+async function verifyAuditPacketFiles(fileMap) {
+  var norm = _normalizeAuditFileMap(fileMap);
+  var files = norm.files;
+  var checks = [];
+  var errors = [];
+  var fileResults = [];
+  var missingFiles = [];
+  var tamperedFiles = [];
+  var unexpectedFiles = [];
+
+  function addCheck(name, ok, detail) {
+    checks.push({ name: name, ok: Boolean(ok), detail: String(detail || "") });
+    if (!ok) {
+      errors.push(name + ": " + String(detail || "failed"));
+    }
+  }
+
+  function makeEarlyFailure(reason, missing, tampered) {
+    return {
+      verified: false,
+      packet_version: "",
+      shop: "",
+      date: "",
+      packet_merkle_root_expected: "",
+      packet_merkle_root_computed: "",
+      manifest_merkle_root_computed: "",
+      merkle_match: false,
+      ledger_balanced: null,
+      ledger_detail: null,
+      disclosure_verified: null,
+      disclosure_detail: null,
+      vcp: {},
+      vcp_verified: null,
+      close_digest_verified: null,
+      file_results: fileResults,
+      intact_count: 0,
+      expected_file_count: 0,
+      missing_files: missing,
+      tampered_files: tampered,
+      unexpected_files: unexpectedFiles,
+      checks: checks,
+      errors: errors,
+      crypto_provider: _vcpLastCryptoProvider,
+      stripped_prefix: norm.strippedPrefix,
+      summary: "TAMPER DETECTED \u2717 (" + reason + ")"
+    };
+  }
+
+  // 0. Require & parse manifest.json
+  if (!Object.prototype.hasOwnProperty.call(files, "manifest.json")) {
+    missingFiles.push("manifest.json");
+    addCheck("manifest_valid", false, "missing manifest.json");
+    return makeEarlyFailure("missing manifest.json", missingFiles, tamperedFiles);
+  }
+
+  var manifest = null;
+  try {
+    manifest = JSON.parse(_auditDecodeUtf8(files["manifest.json"]));
+  } catch (exc) {
+    tamperedFiles.push("manifest.json");
+    addCheck("manifest_valid", false, "invalid manifest.json: " + String(exc && exc.message ? exc.message : exc));
+    return makeEarlyFailure("corrupt manifest.json", missingFiles, tamperedFiles);
+  }
+
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    tamperedFiles.push("manifest.json");
+    addCheck("manifest_valid", false, "manifest.json root must be a JSON object");
+    return makeEarlyFailure("manifest.json must be JSON object", missingFiles, tamperedFiles);
+  }
+
+  var packetVersion = String(manifest.packet_version || "");
+  var shop = String(manifest.shop || "");
+  var closeDate = String(manifest.date || "");
+  var expectedMerkleRoot = String(manifest.packet_merkle_root || "");
+  var manifestVcp = (manifest.vcp && typeof manifest.vcp === "object" && !Array.isArray(manifest.vcp)) ? manifest.vcp : {};
+  var manifestFilesRaw = manifest.files;
+
+  var manifestEntries = [];
+  var manifestErrors = [];
+  if (Object.prototype.hasOwnProperty.call(manifest, "packet_version") && packetVersion !== AUDIT_PACKET_VERSION) {
+    manifestErrors.push("unexpected packet_version=" + packetVersion);
+  }
+  if (!Array.isArray(manifestFilesRaw) || manifestFilesRaw.length === 0) {
+    manifestErrors.push("manifest.files must be a non-empty array");
+  } else {
+    var seenPaths = {};
+    for (var i = 0; i < manifestFilesRaw.length; i++) {
+      var entry = manifestFilesRaw[i];
+      if (!entry || typeof entry !== "object") {
+        manifestErrors.push("non-object entry in manifest.files[" + i + "]");
+        continue;
+      }
+      var rel = String(entry.path || "");
+      if (!_auditIsSafeRelPath(rel) || rel === "manifest.json") {
+        manifestErrors.push("unsafe manifest path: " + rel);
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(seenPaths, rel)) {
+        manifestErrors.push("duplicate manifest path: " + rel);
+        continue;
+      }
+      if (!_auditIsNonNegInt(entry.bytes)) {
+        manifestErrors.push("invalid byte count for " + rel);
+        continue;
+      }
+      var sha = String(entry.sha256 || "");
+      if (!/^[0-9a-fA-F]{64}$/.test(sha)) {
+        manifestErrors.push("invalid sha256 for " + rel);
+        continue;
+      }
+      seenPaths[rel] = true;
+      manifestEntries.push({ path: rel, bytes: entry.bytes, sha256: sha });
+    }
+    var pathsList = manifestEntries.map(function (e) { return e.path; });
+    var sortedPaths = pathsList.slice().sort();
+    for (var s = 0; s < pathsList.length; s++) {
+      if (pathsList[s] !== sortedPaths[s]) {
+        manifestErrors.push("manifest.files paths are not sorted");
+        break;
+      }
+    }
+  }
+
+  addCheck(
+    "manifest_valid",
+    manifestErrors.length === 0,
+    manifestErrors.length === 0
+      ? ("version=" + (packetVersion || AUDIT_PACKET_VERSION) + " files=" + manifestEntries.length)
+      : manifestErrors.slice(0, 5).join("; ")
+  );
+
+  // 1. Verify raw-byte SHA-256 and byte length for EVERY listed file
+  var listedSet = {};
+  var liveRecords = [];
+  var intactCount = 0;
+  for (var fi = 0; fi < manifestEntries.length; fi++) {
+    var me = manifestEntries[fi];
+    listedSet[me.path] = true;
+    if (!Object.prototype.hasOwnProperty.call(files, me.path)) {
+      missingFiles.push(me.path);
+      fileResults.push({
+        path: me.path,
+        expected_bytes: me.bytes,
+        actual_bytes: null,
+        expected_sha256: me.sha256,
+        computed_sha256: null,
+        status: "MISSING",
+        ok: false
+      });
+      continue;
+    }
+    var rawBytes = files[me.path];
+    var actualSha = await vcpSha256Hex(rawBytes);
+    var actualSize = rawBytes.length;
+    liveRecords.push({ path: me.path, bytes: actualSize, sha256: actualSha });
+    var isMatch = (actualSize === me.bytes && actualSha === me.sha256);
+    if (isMatch) {
+      intactCount++;
+    } else {
+      tamperedFiles.push(me.path);
+    }
+    fileResults.push({
+      path: me.path,
+      expected_bytes: me.bytes,
+      actual_bytes: actualSize,
+      expected_sha256: me.sha256,
+      computed_sha256: actualSha,
+      status: isMatch ? "MATCH" : "TAMPERED",
+      ok: isMatch
+    });
+  }
+
+  // Detect unexpected extra files in folder
+  var allKeys = Object.keys(files).sort();
+  for (var ak = 0; ak < allKeys.length; ak++) {
+    var fk = allKeys[ak];
+    if (fk !== "manifest.json" && !Object.prototype.hasOwnProperty.call(listedSet, fk)) {
+      unexpectedFiles.push(fk);
+      var extraBytes = files[fk];
+      var extraSha = await vcpSha256Hex(extraBytes);
+      fileResults.push({
+        path: fk,
+        expected_bytes: null,
+        actual_bytes: extraBytes.length,
+        expected_sha256: null,
+        computed_sha256: extraSha,
+        status: "UNEXPECTED",
+        ok: false
+      });
+    }
+  }
+
+  tamperedFiles.sort();
+  missingFiles.sort();
+  unexpectedFiles.sort();
+
+  var filesOk = (
+    manifestEntries.length > 0 &&
+    tamperedFiles.length === 0 &&
+    missingFiles.length === 0 &&
+    unexpectedFiles.length === 0
+  );
+  var filesDetailParts = [];
+  if (missingFiles.length) { filesDetailParts.push("missing=" + missingFiles.join(",")); }
+  if (tamperedFiles.length) { filesDetailParts.push("tampered=" + tamperedFiles.join(",")); }
+  if (unexpectedFiles.length) { filesDetailParts.push("unexpected=" + unexpectedFiles.join(",")); }
+  addCheck(
+    "manifest_files",
+    filesOk,
+    filesOk
+      ? ("all " + manifestEntries.length + " files match exact byte size and SHA-256")
+      : (filesDetailParts.join("; ") || "manifest has no file entries")
+  );
+
+  // 2. Recompute exact RFC-6962 packet_merkle_root
+  // Leaf payload = JCS({"bytes": ..., "path": ..., "sha256": ...})
+  // Leaf hash = SHA-256(0x00 || utf8(leaf_payload))
+  // Node hash = SHA-256(0x01 || left_bytes || right_bytes)
+  var manifestLeaves = [];
+  for (var ml = 0; ml < manifestEntries.length; ml++) {
+    var ent = manifestEntries[ml];
+    manifestLeaves.push(await vcpHashLeaf(vcpCanonicalJSON({
+      bytes: ent.bytes,
+      path: ent.path,
+      sha256: ent.sha256
+    })));
+  }
+  var manifestMerkleRoot = await vcpMerkleRoot(manifestLeaves);
+
+  var liveMerkleRoot = "";
+  if (liveRecords.length === manifestEntries.length && manifestEntries.length > 0) {
+    var liveLeaves = [];
+    for (var ll = 0; ll < liveRecords.length; ll++) {
+      var rec = liveRecords[ll];
+      liveLeaves.push(await vcpHashLeaf(vcpCanonicalJSON({
+        bytes: rec.bytes,
+        path: rec.path,
+        sha256: rec.sha256
+      })));
+    }
+    liveMerkleRoot = await vcpMerkleRoot(liveLeaves);
+  }
+
+  var merkleMatch = Boolean(
+    expectedMerkleRoot &&
+    manifestEntries.length > 0 &&
+    missingFiles.length === 0 &&
+    manifestMerkleRoot === expectedMerkleRoot &&
+    liveMerkleRoot === expectedMerkleRoot
+  );
+  addCheck(
+    "packet_merkle_root",
+    merkleMatch,
+    merkleMatch
+      ? ("root=" + liveMerkleRoot.slice(0, 16) + " (" + manifestEntries.length + " leaves)")
+      : ("expected=" + expectedMerkleRoot.slice(0, 16) + " computed=" + (liveMerkleRoot || "incomplete").slice(0, 16))
+  );
+
+  // Helper to parse optional JSON artifacts from normalized fileMap
+  function loadJsonFile(relPath) {
+    if (!Object.prototype.hasOwnProperty.call(files, relPath)) {
+      return { present: false, ok: false, data: null, error: null };
+    }
+    try {
+      var parsed = JSON.parse(_auditDecodeUtf8(files[relPath]));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return { present: true, ok: true, data: parsed, error: null };
+      }
+      return { present: true, ok: false, data: null, error: relPath + " is not a JSON object" };
+    } catch (e) {
+      return { present: true, ok: false, data: null, error: String(e && e.message ? e.message : e) };
+    }
+  }
+
+  var closeFile = loadJsonFile("close.json");
+  var proofFile = loadJsonFile("proof.json");
+  var disclosureFile = loadJsonFile("disclosure_proof.json");
+  var journalFile = loadJsonFile("ledger/journal.json");
+
+  var closeObj = closeFile.data;
+  var proofObj = proofFile.data;
+  var disclosureObj = disclosureFile.data;
+  var journalObj = journalFile.data;
+
+  // 3. Recompute RFC-8785 JCS close_digest over close.json (if present)
+  var closeDigestVerified = null;
+  if (closeFile.present) {
+    if (!closeFile.ok) {
+      closeDigestVerified = false;
+      addCheck("close_digest", false, "close.json unreadable: " + closeFile.error);
+    } else if (manifestVcp.close_digest || (proofObj && proofObj.close_digest)) {
+      var computedCloseDigest = await vcpSha256Hex(_vcpUtf8Bytes(vcpCanonicalJSON(vcpAccountingPayload(closeObj))));
+      var manifestCloseDigest = String(manifestVcp.close_digest || "");
+      var proofCloseDigest = String((proofObj && proofObj.close_digest) || "");
+      var embeddedProof = closeObj.proof;
+      var embeddedOk = true;
+      if (embeddedProof && typeof embeddedProof === "object" && embeddedProof.close_digest) {
+        embeddedOk = String(embeddedProof.close_digest) === computedCloseDigest;
+      }
+      var manifestMatch = !manifestCloseDigest || computedCloseDigest === manifestCloseDigest;
+      var proofMatch = !proofCloseDigest || computedCloseDigest === proofCloseDigest;
+      closeDigestVerified = Boolean(manifestMatch && proofMatch && embeddedOk);
+      addCheck(
+        "close_digest",
+        closeDigestVerified,
+        "computed=" + computedCloseDigest.slice(0, 16) +
+          (manifestCloseDigest ? " manifest=" + manifestCloseDigest.slice(0, 16) : "") +
+          (proofCloseDigest ? " proof=" + proofCloseDigest.slice(0, 16) : "")
+      );
+    }
+  }
+
+  // 4. Verify VCP proof.json internal Merkle roots & chain_hash (if present)
+  var vcpVerified = null;
+  if (proofFile.present) {
+    if (!proofFile.ok) {
+      vcpVerified = false;
+      addCheck("vcp_proof_integrity", false, "proof.json unreadable: " + proofFile.error);
+    } else {
+      var vcpRes = await verifyVcpOffline(proofObj, closeObj);
+      var vcpIssues = (vcpRes.errors || []).slice();
+      if (manifestVcp.evidence_root && String(proofObj.evidence_root || "") !== String(manifestVcp.evidence_root)) {
+        vcpIssues.push("evidence_root != manifest.vcp");
+      }
+      if (manifestVcp.inputs_root && String(proofObj.inputs_root || "") !== String(manifestVcp.inputs_root)) {
+        vcpIssues.push("inputs_root != manifest.vcp");
+      }
+      if (manifestVcp.chain_prev && String(proofObj.chain_prev || "GENESIS") !== String(manifestVcp.chain_prev)) {
+        vcpIssues.push("chain_prev != manifest.vcp");
+      }
+      if (manifestVcp.chain_hash && String(proofObj.chain_hash || "") !== String(manifestVcp.chain_hash)) {
+        vcpIssues.push("chain_hash != manifest.vcp");
+      }
+      vcpVerified = Boolean(vcpRes.verified && vcpIssues.length === 0);
+      addCheck(
+        "vcp_proof_integrity",
+        vcpVerified,
+        vcpVerified
+          ? ("evidence_root=" + String(proofObj.evidence_root || "").slice(0, 16) + " chain_hash=" + String(proofObj.chain_hash || "").slice(0, 16))
+          : vcpIssues.join("; ")
+      );
+    }
+  }
+
+  // 5. Independently verify disclosure_proof.json RFC-6962 Merkle inclusion proof against manifest.vcp.evidence_root
+  var disclosureVerified = null;
+  var disclosureDetail = null;
+  if (disclosureFile.present) {
+    if (!disclosureFile.ok) {
+      disclosureVerified = false;
+      addCheck("disclosure_merkle_proof", false, "disclosure_proof.json unreadable: " + disclosureFile.error);
+    } else {
+      var discRes = await verifyClaimDisclosureOffline(disclosureObj);
+      var discRoot = String(disclosureObj.evidence_root || "").toLowerCase();
+      var manifestEvRoot = String(manifestVcp.evidence_root || "").toLowerCase();
+      var proofEvRoot = String((proofObj && proofObj.evidence_root) || "").toLowerCase();
+      var anchorOk = Boolean(discRoot);
+      if (manifestEvRoot) {
+        anchorOk = anchorOk && (discRoot === manifestEvRoot);
+      }
+      if (proofEvRoot) {
+        anchorOk = anchorOk && (discRoot === proofEvRoot);
+      }
+      var discDigest = String(disclosureObj.close_digest || "");
+      var discDigestOk = true;
+      if (discDigest && proofObj && proofObj.close_digest) {
+        discDigestOk = discDigestOk && (discDigest === String(proofObj.close_digest));
+      }
+      if (discDigest && manifestVcp.close_digest) {
+        discDigestOk = discDigestOk && (discDigest === String(manifestVcp.close_digest));
+      }
+      disclosureVerified = Boolean(discRes.verified && anchorOk && discDigestOk);
+      disclosureDetail = {
+        verified: disclosureVerified,
+        claim_id: discRes.claim_id,
+        claim: discRes.claim,
+        path_depth: discRes.path_depth,
+        evidence_root: discRoot,
+        anchor_ok: anchorOk,
+        digest_ok: discDigestOk,
+        errors: discRes.errors || []
+      };
+      addCheck(
+        "disclosure_merkle_proof",
+        disclosureVerified,
+        disclosureVerified
+          ? ("claim=" + String(discRes.claim_id || "") + " depth=" + String(discRes.path_depth || 0) + " root=" + discRoot.slice(0, 16))
+          : ("claim=" + String(discRes.claim_id || "") + " leaf_ok=" + String(discRes.leaf_hash_ok) +
+             " merkle_ok=" + String(discRes.merkle_inclusion_ok) + " anchor_ok=" + String(anchorOk))
+      );
+    }
+  } else if (Object.prototype.hasOwnProperty.call(listedSet, "disclosure_proof.json")) {
+    disclosureVerified = false;
+    addCheck("disclosure_merkle_proof", false, "disclosure_proof.json missing from packet");
+  }
+
+  // 6. Independently verify ledger/journal.json double-entry integer-cent balance
+  var ledgerBalanced = null;
+  var ledgerDetail = null;
+  if (journalFile.present) {
+    if (!journalFile.ok) {
+      ledgerBalanced = false;
+      ledgerDetail = {
+        balanced: false,
+        total_debits_cents: 0,
+        total_credits_cents: 0,
+        entry_count: 0,
+        issues: ["ledger/journal.json unreadable: " + journalFile.error]
+      };
+      addCheck("ledger_double_entry_balance", false, "ledger/journal.json unreadable: " + journalFile.error);
+    } else {
+      ledgerDetail = _verifyAuditLedger(journalObj, manifest, proofObj);
+      ledgerBalanced = ledgerDetail.balanced;
+      addCheck(
+        "ledger_double_entry_balance",
+        ledgerBalanced,
+        ledgerBalanced
+          ? ("balanced=true debits=" + ledgerDetail.total_debits_cents + "c credits=" + ledgerDetail.total_credits_cents + "c entries=" + ledgerDetail.entry_count)
+          : ledgerDetail.issues.slice(0, 5).join("; ")
+      );
+    }
+  } else if (Object.prototype.hasOwnProperty.call(listedSet, "ledger/journal.json")) {
+    ledgerBalanced = false;
+    ledgerDetail = {
+      balanced: false,
+      total_debits_cents: 0,
+      total_credits_cents: 0,
+      entry_count: 0,
+      issues: ["ledger/journal.json missing from packet"]
+    };
+    addCheck("ledger_double_entry_balance", false, "ledger/journal.json missing from packet");
+  }
+
+  var allChecksOk = checks.length > 0 && checks.every(function (c) { return c.ok; });
+  var verified = Boolean(
+    allChecksOk &&
+    merkleMatch &&
+    missingFiles.length === 0 &&
+    tamperedFiles.length === 0 &&
+    unexpectedFiles.length === 0 &&
+    ledgerBalanced !== false &&
+    disclosureVerified !== false &&
+    closeDigestVerified !== false &&
+    vcpVerified !== false
+  );
+
+  var failedNames = checks.filter(function (c) { return !c.ok; }).map(function (c) { return c.name; });
+  var summary = verified
+    ? ("VERIFIED \u2713 (" + intactCount + "/" + manifestEntries.length + " files intact | merkle " +
+       expectedMerkleRoot.slice(0, 12) +
+       (manifestVcp.close_digest ? " | close " + String(manifestVcp.close_digest).slice(0, 12) : "") +
+       (ledgerBalanced === true ? " | ledger balanced" : "") + ")")
+    : ("TAMPER DETECTED \u2717 (" + failedNames.length + "/" + checks.length + " failed: " + failedNames.join(", ") + ")");
+
+  return {
+    verified: verified,
+    packet_version: packetVersion,
+    shop: shop,
+    date: closeDate,
+    packet_merkle_root_expected: expectedMerkleRoot,
+    packet_merkle_root_computed: liveMerkleRoot,
+    manifest_merkle_root_computed: manifestMerkleRoot,
+    merkle_match: merkleMatch,
+    ledger_balanced: ledgerBalanced,
+    ledger_detail: ledgerDetail,
+    disclosure_verified: disclosureVerified,
+    disclosure_detail: disclosureDetail,
+    vcp: manifestVcp,
+    vcp_verified: vcpVerified,
+    close_digest_verified: closeDigestVerified,
+    file_results: fileResults,
+    intact_count: intactCount,
+    expected_file_count: manifestEntries.length,
+    missing_files: missingFiles,
+    tampered_files: tamperedFiles,
+    unexpected_files: unexpectedFiles,
+    checks: checks,
+    errors: errors,
+    crypto_provider: _vcpLastCryptoProvider,
+    stripped_prefix: norm.strippedPrefix,
+    summary: summary
+  };
+}
+
+/**
+ * Build O(log N) RFC-6962 Merkle inclusion proof path for leaf at `index`.
+ * Exact parity with Python `core/proof.py:merkle_proof`.
+ * @param {string[]} leafHashes Ordered leaf hash hex strings.
+ * @param {number} index Leaf index.
+ * @returns {Promise<Array<{side: string, hash: string}>>}
+ */
+async function _vcpMerkleProof(leafHashes, index) {
+  var path = [];
+  var level = leafHashes.slice();
+  var idx = index;
+  while (level.length > 1) {
+    if (level.length % 2 === 1) {
+      level.push(level[level.length - 1]);
+    }
+    if (idx % 2 === 0) {
+      path.push({ side: "right", hash: level[idx + 1] });
+    } else {
+      path.push({ side: "left", hash: level[idx - 1] });
+    }
+    var next = [];
+    for (var i = 0; i < level.length; i += 2) {
+      next.push(await vcpHashNode(level[i], level[i + 1]));
+    }
+    level = next;
+    idx = Math.floor(idx / 2);
+  }
+  return path;
+}
+
+/**
+ * Build a complete, cryptographically sealed 12-file + manifest.json demo
+ * Audit Packet in memory (seed 42, shop "our shop", 2026-10-11) for 1-click
+ * offline verification — works over file:// with WiFi turned off.
+ *
+ * When `options.tamper === true`, flips 1 byte in `close.csv` after sealing
+ * `manifest.json` so a CPA can immediately see tamper detection in action.
+ *
+ * @param {{tamper?: boolean}} [options]
+ * @returns {Promise<Object<string, Uint8Array>>} Normalized fileMap ready for verifyAuditPacketFiles().
+ * cite: [app.js:buildDemoAuditPacketFiles]
+ */
+async function buildDemoAuditPacketFiles(options) {
+  var tamper = Boolean(options && options.tamper);
+  var closeObj = JSON.parse(JSON.stringify(DEMO_CLOSE_JSON));
+  closeObj.locale = "en";
+  var shop = closeObj.shop || "our shop";
+  var closeDate = closeObj.date || "2026-10-11";
+  var kpis = closeObj.kpis;
+
+  // 1) Extract deterministic KPI claims (matches core/proof.py extract_evidence_claims)
+  var kpiKeys = Object.keys(kpis).sort();
+  var claims = [];
+  for (var ki = 0; ki < kpiKeys.length; ki++) {
+    var kName = kpiKeys[ki];
+    claims.push({
+      claim_id: "kpi:" + kName,
+      kind: "kpi",
+      metric: kName,
+      value: kpis[kName],
+      citation: "[close:kpis]",
+      source_file: "",
+      line: null
+    });
+  }
+  var claimLeaves = [];
+  for (var ci = 0; ci < claims.length; ci++) {
+    claimLeaves.push(await vcpHashLeaf(vcpCanonicalJSON(claims[ci])));
+  }
+  var evidenceRoot = await vcpMerkleRoot(claimLeaves);
+
+  // 2) Input manifest + inputs_root
+  var inputManifest = [
+    { path: "inventory.csv", bytes: 412, sha256: await vcpSha256Hex(_vcpUtf8Bytes("demo:inventory.csv:seed42")), lines: 6 },
+    { path: "shopify_orders.csv", bytes: 984, sha256: await vcpSha256Hex(_vcpUtf8Bytes("demo:shopify_orders.csv:seed42")), lines: 9 }
+  ];
+  var inputLeaves = [];
+  for (var ii = 0; ii < inputManifest.length; ii++) {
+    inputLeaves.push(await vcpHashLeaf(vcpCanonicalJSON(inputManifest[ii])));
+  }
+  var inputsRoot = await vcpMerkleRoot(inputLeaves);
+
+  // 3) close_digest + chain_hash
+  var closeDigest = await vcpSha256Hex(_vcpUtf8Bytes(vcpCanonicalJSON(vcpAccountingPayload(closeObj))));
+  var chainPrev = "GENESIS";
+  var chainHash = await vcpSha256Hex(_vcpUtf8Bytes(vcpCanonicalJSON({
+    chain_prev: chainPrev,
+    close_digest: closeDigest,
+    evidence_root: evidenceRoot,
+    inputs_root: inputsRoot,
+    shop: shop,
+    date: closeDate
+  })));
+
+  var vcpAnchors = {
+    vcp_version: "vcp-1.0",
+    close_digest: closeDigest,
+    evidence_root: evidenceRoot,
+    inputs_root: inputsRoot,
+    chain_prev: chainPrev,
+    chain_hash: chainHash
+  };
+  closeObj.proof = vcpAnchors;
+
+  var proofObj = {
+    vcp_version: "vcp-1.0",
+    shop: shop,
+    date: closeDate,
+    close_digest: closeDigest,
+    evidence_root: evidenceRoot,
+    inputs_root: inputsRoot,
+    chain_prev: chainPrev,
+    chain_hash: chainHash,
+    claim_count: claims.length,
+    claims: claims,
+    leaf_hashes: claimLeaves,
+    input_manifest: inputManifest
+  };
+
+  // 4) Selective-disclosure proof for kpi:true_profit
+  var profitIdx = -1;
+  for (var pi = 0; pi < claims.length; pi++) {
+    if (claims[pi].claim_id === "kpi:true_profit") {
+      profitIdx = pi;
+      break;
+    }
+  }
+  var merklePath = await _vcpMerkleProof(claimLeaves, profitIdx);
+  var disclosureObj = {
+    vcp_version: "vcp-1.0",
+    claim: claims[profitIdx],
+    leaf_index: profitIdx,
+    leaf_hash: claimLeaves[profitIdx],
+    merkle_path: merklePath,
+    evidence_root: evidenceRoot,
+    close_digest: closeDigest,
+    shop: shop,
+    date: closeDate,
+    issued_at: closeDate + "T00:00:00+00:00",
+    verified: true,
+    total_claims_in_close: claims.length
+  };
+
+  // 5) Balanced double-entry general ledger (exact integer cents)
+  // GMV 27400c, fees 1671c, shipping 2400c, net payout 23329c, COGS 6420c -> Debits === Credits === 33820c
+  var journalEntries = [
+    { account_code: "1010", account_name: "Assets:MarketplaceClearing", account_type: "Asset", debit_usd: 233.29, credit_usd: 0, debit_cents: 23329, credit_cents: 0, memo: "Net marketplace clearing payout receivable", citation: "[close:kpis]", entry_group: "operating_close" },
+    { account_code: "5100", account_name: "Expenses:PlatformAndPaymentFees", account_type: "Expense", debit_usd: 16.71, credit_usd: 0, debit_cents: 1671, credit_cents: 0, memo: "Marketplace platform and payment processing fees", citation: "[close:kpis]", entry_group: "operating_close" },
+    { account_code: "5200", account_name: "Expenses:OutboundShipping", account_type: "Expense", debit_usd: 24.0, credit_usd: 0, debit_cents: 2400, credit_cents: 0, memo: "Outbound order fulfillment and shipping labels", citation: "[close:kpis]", entry_group: "operating_close" },
+    { account_code: "4000", account_name: "Income:GrossMerchandiseSales", account_type: "Income", debit_usd: 0, credit_usd: 274.0, debit_cents: 0, credit_cents: 27400, memo: "Gross merchandise sales revenue", citation: "[close:kpis]", entry_group: "operating_close" },
+    { account_code: "5000", account_name: "Expenses:CostOfGoodsSold", account_type: "Expense", debit_usd: 64.2, credit_usd: 0, debit_cents: 6420, credit_cents: 0, memo: "Cost of goods sold for settled orders", citation: "[close:kpis]", entry_group: "operating_close" },
+    { account_code: "1200", account_name: "Assets:Inventory", account_type: "Asset", debit_usd: 0, credit_usd: 64.2, debit_cents: 0, credit_cents: 6420, memo: "Inventory relief for units sold", citation: "[close:kpis]", entry_group: "operating_close" }
+  ];
+  var totalCents = 33820;
+  var journalObj = {
+    journal_id: "JE-" + closeDate.replace(/-/g, "") + "-" + closeDigest.slice(0, 8),
+    shop: shop,
+    date: closeDate,
+    currency: "USD",
+    balanced: true,
+    total_debits_usd: 338.2,
+    total_credits_usd: 338.2,
+    total_debits_cents: totalCents,
+    total_credits_cents: totalCents,
+    entry_count: journalEntries.length,
+    tax_entries_included: false,
+    entries: journalEntries,
+    vcp_anchor: { evidence_root: evidenceRoot, close_digest: closeDigest },
+    deterministic: true,
+    free: true,
+    offline: true
+  };
+
+  var ledgerSummary = {
+    balanced: true,
+    total_debits_cents: totalCents,
+    total_credits_cents: totalCents,
+    total_debits_usd: 338.2,
+    total_credits_usd: 338.2,
+    entry_count: journalEntries.length
+  };
+
+  // 6) Assemble all 12 packet content files
+  var textFiles = {
+    "VERIFY_README.txt": "OMNI-ONE DEMO AUDIT PACKET (seed 42)\nShop: " + shop + "\nDate: " + closeDate + "\nClose Digest: " + closeDigest + "\nEvidence Root: " + evidenceRoot + "\n",
+    "certificate.html": "<!doctype html><meta charset=\"utf-8\"><title>Omni-One Proof Certificate</title><p>Claim kpi:true_profit = $169.09 | evidence_root=" + evidenceRoot + "</p>\n",
+    "close.csv": DEMO_CSV + "\n",
+    "close.json": JSON.stringify(closeObj, null, 2) + "\n",
+    "disclosure_proof.json": JSON.stringify(disclosureObj, null, 2) + "\n",
+    "ledger/close.beancount": closeDate + " * \"" + shop + "\" \"Omni-One Daily Close\"\n  Assets:MarketplaceClearing  233.29 USD\n  Expenses:PlatformAndPaymentFees  16.71 USD\n  Expenses:OutboundShipping  24.00 USD\n  Income:GrossMerchandiseSales  -274.00 USD\n  Expenses:CostOfGoodsSold  64.20 USD\n  Assets:Inventory  -64.20 USD\n",
+    "ledger/journal.json": JSON.stringify(journalObj, null, 2) + "\n",
+    "ledger/qbo_journal.csv": "JournalNo,JournalDate,AccountName,Debits,Credits,Description\n" + journalObj.journal_id + "," + closeDate + ",Assets:MarketplaceClearing,233.29,,Net payout\n" + journalObj.journal_id + "," + closeDate + ",Income:GrossMerchandiseSales,,274.00,GMV\n",
+    "ledger/xero_journal.csv": "*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount\nOmni-One Daily Close," + closeDate + ",Net payout,1010,Tax Exempt,233.29\nOmni-One Daily Close," + closeDate + ",GMV,4000,Tax Exempt,-274.00\n",
+    "morning_brief.html": "<!doctype html><meta charset=\"utf-8\"><title>Morning Brief</title><h1>" + accEsc(closeObj.headline) + "</h1>\n",
+    "proof.json": JSON.stringify(proofObj, null, 2) + "\n",
+    "verify.py": "#!/usr/bin/env python3\n# Demo audit packet standalone verifier placeholder\nprint('Omni-One Demo Audit Packet')\n"
+  };
+
+  var sortedPaths = Object.keys(textFiles).sort();
+  var fileMap = {};
+  var manifestFiles = [];
+  for (var si = 0; si < sortedPaths.length; si++) {
+    var relPath = sortedPaths[si];
+    var raw = _vcpUtf8Bytes(textFiles[relPath]);
+    fileMap[relPath] = raw;
+    manifestFiles.push({
+      path: relPath,
+      bytes: raw.length,
+      sha256: await vcpSha256Hex(raw)
+    });
+  }
+
+  var leafHashes = [];
+  for (var li = 0; li < manifestFiles.length; li++) {
+    leafHashes.push(await vcpHashLeaf(vcpCanonicalJSON(manifestFiles[li])));
+  }
+  var packetMerkleRoot = await vcpMerkleRoot(leafHashes);
+
+  var manifestObj = {
+    packet_version: AUDIT_PACKET_VERSION,
+    shop: shop,
+    date: closeDate,
+    file_count: manifestFiles.length,
+    files: manifestFiles,
+    packet_merkle_root: packetMerkleRoot,
+    vcp: vcpAnchors,
+    disclosure_claim_id: "kpi:true_profit",
+    ledger_summary: ledgerSummary
+  };
+  fileMap["manifest.json"] = _vcpUtf8Bytes(JSON.stringify(manifestObj, null, 2) + "\n");
+
+  // Optional 1-byte tamper simulation (alter close.csv after manifest sealing)
+  if (tamper && fileMap["close.csv"] && fileMap["close.csv"].length > 0) {
+    var tamperedCsv = fileMap["close.csv"].slice();
+    var targetText = _auditDecodeUtf8(tamperedCsv).replace("169.09", "169.99");
+    fileMap["close.csv"] = _vcpUtf8Bytes(targetText);
+  }
+
+  return fileMap;
+}
+
+/**
+ * Read a browser FileList into a path -> Uint8Array map (100% offline).
+ * Uses `file.webkitRelativePath || file.name` to preserve subfolder paths.
+ * @param {FileList|File[]} fileList Selected files.
+ * @returns {Promise<Object<string, Uint8Array>>}
+ */
+async function _readFileListToMap(fileList) {
+  var map = {};
+  var arr = Array.prototype.slice.call(fileList || []);
+  for (var i = 0; i < arr.length; i++) {
+    var f = arr[i];
+    if (!f) { continue; }
+    var key = (f.webkitRelativePath && String(f.webkitRelativePath).trim()) ? String(f.webkitRelativePath) : String(f.name || "");
+    if (!key) { continue; }
+    var buf;
+    if (typeof f.arrayBuffer === "function") {
+      buf = await f.arrayBuffer();
+    } else {
+      buf = await new Promise(function (resolve, reject) {
+        var rd = new FileReader();
+        rd.onload = function () { resolve(rd.result); };
+        rd.onerror = function () { reject(rd.error || new Error("FileReader failed")); };
+        rd.readAsArrayBuffer(f);
+      });
+    }
+    map[key] = new Uint8Array(buf);
+  }
+  return map;
+}
+
+/**
+ * Render Audit Packet verification report into Section 8c DOM nodes.
+ * @param {object} res Result from verifyAuditPacketFiles().
+ * @param {string} [sourceLabel] Human label (e.g. "demo packet", "folder picker").
+ */
+function renderAuditPacketResult(res, sourceLabel) {
+  var sumEl = accById("auditPacketSummary");
+  var chkEl = accById("auditPacketChecks");
+  var bodyEl = accById("auditPacketBody");
+  if (!res) { return; }
+
+  var engineTag = res.crypto_provider === "pure-js-fips180-4"
+    ? "Pure-JS FIPS 180-4 SHA-256"
+    : "Web Crypto SHA-256";
+  var bannerCls = res.verified ? "ap-banner ap-pass" : "ap-banner ap-fail";
+  var badgeText = res.verified ? "VERIFIED \u2713" : "TAMPER DETECTED \u2717";
+  var fileRatio = String(res.intact_count || 0) + "/" + String(res.expected_file_count || 0) + " files intact";
+  var merkleExp = String(res.packet_merkle_root_expected || "—");
+  var merkleComp = String(res.packet_merkle_root_computed || "—");
+  var closeDig = String((res.vcp && res.vcp.close_digest) || "—");
+  var ledgerText = "N/A";
+  if (res.ledger_balanced === true && res.ledger_detail) {
+    ledgerText = "BALANCED \u2713 (" + accFmtUSD(res.ledger_detail.total_debits_cents / 100) +
+      " == " + accFmtUSD(res.ledger_detail.total_credits_cents / 100) + ", " +
+      res.ledger_detail.entry_count + " entries)";
+  } else if (res.ledger_balanced === false) {
+    ledgerText = "UNBALANCED / FAILED \u2717";
+  }
+  var discText = "N/A";
+  if (res.disclosure_verified === true && res.disclosure_detail) {
+    discText = "VERIFIED \u2713 (" + String(res.disclosure_detail.claim_id || "claim") +
+      ", depth " + String(res.disclosure_detail.path_depth || 0) + ")";
+  } else if (res.disclosure_verified === false) {
+    discText = "FAILED \u2717";
+  }
+
+  if (sumEl) {
+    var metaBits = [];
+    if (res.shop) { metaBits.push("Shop: " + res.shop); }
+    if (res.date) { metaBits.push("Date: " + res.date); }
+    if (sourceLabel) { metaBits.push("Source: " + sourceLabel); }
+    metaBits.push(engineTag);
+
+    sumEl.innerHTML =
+      '<div class="' + bannerCls + '">' +
+        '<div class="ap-banner-head">' +
+          '<div>' +
+            '<span class="ap-badge">' + accEsc(badgeText) + "</span> " +
+            "<b>" + accEsc(fileRatio) + "</b>" +
+            (res.tampered_files && res.tampered_files.length ? ' · <span class="extra">' + accEsc(String(res.tampered_files.length)) + " tampered</span>" : "") +
+            (res.missing_files && res.missing_files.length ? ' · <span class="extra">' + accEsc(String(res.missing_files.length)) + " missing</span>" : "") +
+            (res.unexpected_files && res.unexpected_files.length ? ' · <span class="extra">' + accEsc(String(res.unexpected_files.length)) + " unexpected</span>" : "") +
+          "</div>" +
+          '<span class="tiny">' + accEsc(metaBits.join(" · ")) + "</span>" +
+        "</div>" +
+        '<div class="ap-grid">' +
+          '<div class="ap-kv"><span class="ap-k">packet_merkle_root (expected)</span><span class="ap-v" title="' + accEsc(merkleExp) + '">' + accEsc(merkleExp) + "</span></div>" +
+          '<div class="ap-kv"><span class="ap-k">packet_merkle_root (computed · ' + (res.merkle_match ? "MATCH" : "MISMATCH") + ')</span><span class="ap-v" title="' + accEsc(merkleComp) + '">' + accEsc(merkleComp) + "</span></div>" +
+          '<div class="ap-kv"><span class="ap-k">vcp.close_digest</span><span class="ap-v" title="' + accEsc(closeDig) + '">' + accEsc(closeDig) + "</span></div>" +
+          '<div class="ap-kv"><span class="ap-k">ledger_balanced</span><span class="ap-v">' + accEsc(ledgerText) + "</span></div>" +
+          '<div class="ap-kv"><span class="ap-k">Files Verified</span><span class="ap-v">' + accEsc(fileRatio) + "</span></div>" +
+          '<div class="ap-kv"><span class="ap-k">Selective Disclosure</span><span class="ap-v">' + accEsc(discText) + "</span></div>" +
+        "</div>" +
+      "</div>";
+  }
+
+  if (chkEl) {
+    chkEl.innerHTML = (res.checks || []).map(function (c) {
+      var cls = c.ok ? "ap-chk ok" : "ap-chk bad";
+      var icon = c.ok ? "\u2713" : "\u2717";
+      return '<span class="' + cls + '" title="' + accEsc(c.detail) + '">' + icon + " " + accEsc(c.name) + ": " + accEsc(c.detail) + "</span>";
+    }).join("");
+  }
+
+  if (bodyEl) {
+    var rows = res.file_results || [];
+    if (!rows.length) {
+      bodyEl.innerHTML = '<tr><td colspan="5" class="muted">' + accEsc(res.summary || "No manifest file entries to display.") + "</td></tr>";
+    } else {
+      bodyEl.innerHTML = rows.map(function (r) {
+        var stCls = "ap-st ap-st-" + String(r.status || "missing").toLowerCase();
+        var bytesCell = r.status === "MISSING"
+          ? ("0 / " + String(r.expected_bytes) + " B")
+          : (r.expected_bytes != null && r.actual_bytes !== r.expected_bytes
+            ? (String(r.actual_bytes) + " (exp " + String(r.expected_bytes) + ")")
+            : String(r.actual_bytes != null ? r.actual_bytes : "—"));
+        var expShort = r.expected_sha256 ? (r.expected_sha256.slice(0, 16) + "…") : "—";
+        var compShort = r.computed_sha256 ? (r.computed_sha256.slice(0, 16) + "…") : "—";
+        return "<tr>" +
+          "<td><code>" + accEsc(r.path) + "</code></td>" +
+          '<td class="num">' + accEsc(bytesCell) + "</td>" +
+          '<td class="ap-hash" title="' + accEsc(r.expected_sha256 || "") + '">' + accEsc(expShort) + "</td>" +
+          '<td class="ap-hash" title="' + accEsc(r.computed_sha256 || "") + '">' + accEsc(compShort) + "</td>" +
+          '<td><span class="' + stCls + '">' + accEsc(r.status) + "</span></td>" +
+          "</tr>";
+      }).join("");
+    }
+  }
+}
+
+/**
+ * Reset Section 8c Audit Packet Verifier UI to idle state.
+ */
+function resetAuditPacketUI() {
+  try {
+    var f1 = accById("auditPacketFiles");
+    if (f1) { f1.value = ""; }
+    var f2 = accById("auditPacketMulti");
+    if (f2) { f2.value = ""; }
+  } catch (e) { /* ignore */ }
+  var sumEl = accById("auditPacketSummary");
+  if (sumEl) {
+    sumEl.innerHTML = '<div class="ap-banner"><div class="ap-banner-head"><span class="ap-badge">IDLE</span><span class="tiny">Select an unzipped audit packet folder above or press “Load Demo Audit Packet” to test in 1 click.</span></div></div>';
+  }
+  var chkEl = accById("auditPacketChecks");
+  if (chkEl) { chkEl.innerHTML = ""; }
+  var bodyEl = accById("auditPacketBody");
+  if (bodyEl) {
+    bodyEl.innerHTML = '<tr><td colspan="5" class="muted">Per-file cryptographic audit table renders here (<code>Path</code>, <code>Bytes</code>, <code>Expected SHA-256</code>, <code>Computed SHA-256</code>, <code>MATCH / TAMPERED / MISSING</code>).</td></tr>';
+  }
+  setStatus("Audit Packet Verifier reset — offline, zero upload.");
+}
+
+/**
+ * Verify a browser FileList selected via folder picker or multi-file picker.
+ * @param {FileList|File[]} fileList Selected files.
+ * @param {string} [sourceLabel] Label for UI metadata.
+ * @returns {Promise<object|null>}
+ */
+async function runAuditPacketFileList(fileList, sourceLabel) {
+  try {
+    setStatus("Verifying audit packet locally (SHA-256 + RFC-6962 Merkle + Ledger)…");
+    var fileMap = await _readFileListToMap(fileList);
+    var res = await verifyAuditPacketFiles(fileMap);
+    renderAuditPacketResult(res, sourceLabel || "local folder");
+    setStatus("Audit Packet: " + res.summary);
+    return res;
+  } catch (e) {
+    setStatus("Audit Packet verification error: " + e);
+    return null;
+  }
+}
+
+/**
+ * Load & verify the built-in 12-file offline Demo Audit Packet in 1 click.
+ * @param {{tamper?: boolean}} [options]
+ * @returns {Promise<object>} Verification report.
+ */
+async function loadDemoAuditPacket(options) {
+  var tamper = Boolean(options && options.tamper);
+  setStatus(tamper
+    ? "Building 1-byte tampered demo audit packet (offline)…"
+    : "Building & verifying 12-file demo audit packet (offline)…");
+  var fileMap = await buildDemoAuditPacketFiles({ tamper: tamper });
+  var res = await verifyAuditPacketFiles(fileMap);
+  renderAuditPacketResult(res, tamper ? "demo packet (1-byte tamper in close.csv)" : "built-in demo packet (seed 42)");
+  setStatus("Audit Packet Demo: " + res.summary);
+  return res;
+}
+
 /* Boot on DOMContentLoaded (script may load in <head>). */
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
@@ -2810,7 +4085,11 @@ var AccountantApp = {
   _vcpPureSha256Hex: _vcpPureSha256Hex,
   verifyVcpOffline: verifyVcpOffline,
   verifyClaimDisclosureOffline: verifyClaimDisclosureOffline,
-  VERSION: "2.1.0"
+  verifyAuditPacketFiles: verifyAuditPacketFiles,
+  buildDemoAuditPacketFiles: buildDemoAuditPacketFiles,
+  loadDemoAuditPacket: loadDemoAuditPacket,
+  renderAuditPacketResult: renderAuditPacketResult,
+  VERSION: "2.4.0"
 };
 
 try {

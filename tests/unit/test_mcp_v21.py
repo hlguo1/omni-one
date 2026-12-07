@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.3."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.4."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_28_tools_and_explicit_schemas():
-    """All 28 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 28
+def test_mcp_30_tools_and_explicit_schemas():
+    """All 30 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 30
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 28
+    assert len(tools) == 30
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -44,6 +44,8 @@ def test_mcp_28_tools_and_explicit_schemas():
         "diff_closes",
         "audit_packet",
         "fx_normalize",
+        "margin_sentinel",
+        "notify_payload",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -62,7 +64,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.3.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.4.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -293,11 +295,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (6), resources/templates/list (2), resources/read for all 8 + -32002 unknown URI."""
+    """resources/list (7), resources/templates/list (2), resources/read for all 9 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 6
+    assert len(resources) == 7
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -305,6 +307,7 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/tax-reserve",
         "omni://shop/ledger",
         "omni://shop/audit-manifest",
+        "omni://shop/sentinel",
         "omni://vcp/spec",
     ]
 
@@ -312,13 +315,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 8
+    assert len(resources) + len(templates) == 9
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 6 concrete resources
+    # Read all 7 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -366,6 +369,21 @@ def test_mcp_resources_list_templates_and_read():
     assert audit_obj["manifest"]["packet_merkle_root"] == audit_obj["packet_merkle_root"]
     assert len(audit_obj["vcp"]["close_digest"]) == 64
     assert len(audit_obj["vcp"]["evidence_root"]) == 64
+
+    # Read omni://shop/sentinel (longitudinal Margin Sentinel early warning)
+    r_sentinel = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 343, "method": "resources/read", "params": {"uri": "omni://shop/sentinel"}}
+    )
+    assert r_sentinel is not None
+    sentinel_content = r_sentinel["result"]["contents"][0]
+    assert sentinel_content["mimeType"] == "application/json"
+    sentinel_obj = json.loads(sentinel_content["text"])
+    assert sentinel_obj["schema_version"] == "sentinel-1.0"
+    assert sentinel_obj["shop"] == "demo"
+    assert sentinel_obj["observations"] == 14
+    assert sentinel_obj["status"] in {"ALERT", "CRITICAL"}
+    assert sentinel_obj["vcp_chain"]["chain_intact"] is True
+    assert len(sentinel_obj["alerts"]) >= 2
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -872,7 +890,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.3.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.4.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -882,13 +900,17 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.TOOL_SCHEMAS is mcp_tools.TOOL_SCHEMAS
     assert mcp.tool_audit_packet is mcp_tools.tool_audit_packet
     assert mcp.tool_fx_normalize is mcp_tools.tool_fx_normalize
-    assert len(mcp_tools.list_mcp_tools()) == 28
+    assert mcp.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
+    assert mcp.tool_notify_payload is mcp_tools.tool_notify_payload
+    assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
+    assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
+    assert len(mcp_tools.list_mcp_tools()) == 30
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 6
+    assert len(mcp_resources.list_mcp_resources()) == 7
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -902,4 +924,185 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp._strip_binary_blobs is mcp_common._strip_binary_blobs
     assert mcp_pkg.handle_message is mcp_protocol.handle_message
     assert mcp_pkg.TOOLS is mcp_tools.TOOLS
+
+
+def test_mcp_v24_margin_sentinel_tool():
+    """margin_sentinel MCP tool supports demo drift/healthy, custom series, CloseMemory history, formats, and errors."""
+    from omni_one.packs.margin_sentinel import make_demo_sentinel_series
+
+    # 1) Demo with drift
+    r_drift = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 250,
+            "method": "tools/call",
+            "params": {
+                "name": "margin_sentinel",
+                "arguments": {"demo": True, "seed": 42, "days": 14, "shop": "MCP Sentinel Shop", "inject_drift": True},
+            },
+        }
+    )
+    assert r_drift is not None and r_drift["result"]["isError"] is False
+    drift = r_drift["result"]["structuredContent"]
+    assert drift["schema_version"] == "sentinel-1.0"
+    assert drift["shop"] == "MCP Sentinel Shop"
+    assert drift["observations"] == 14
+    assert drift["status"] in {"ALERT", "CRITICAL"}
+    assert drift["total_estimated_30d_impact_usd"] > 0
+    assert drift["vcp_chain"]["chain_intact"] is True
+    assert len(drift["alerts"]) >= 2
+
+    # 2) Demo healthy (inject_drift=False)
+    r_ok = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 251,
+            "method": "tools/call",
+            "params": {
+                "name": "margin_sentinel",
+                "arguments": {"demo": True, "seed": 42, "days": 12, "inject_drift": False},
+            },
+        }
+    )
+    assert r_ok is not None and r_ok["result"]["isError"] is False
+    ok = r_ok["result"]["structuredContent"]
+    assert ok["status"] == "HEALTHY"
+    assert ok["alerts"] == []
+
+    # 3) Explicit series + markdown / terminal formats
+    custom = make_demo_sentinel_series(seed=5, days=6, shop="Custom Series Shop", inject_drift=True)
+    for fmt, marker in (
+        ("markdown", "## Omni-One Margin Sentinel: Custom Series Shop"),
+        ("terminal", "OMNI-ONE MARGIN SENTINEL | Custom Series Shop"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 252,
+                "method": "tools/call",
+                "params": {
+                    "name": "margin_sentinel",
+                    "arguments": {"series": custom, "shop": "Custom Series Shop", "format": fmt},
+                },
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+        assert sc["observations"] == 6
+
+    # 4) CloseMemory history (demo=False when empty -> INSUFFICIENT_DATA; populated -> reads history)
+    r_empty = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 253,
+            "method": "tools/call",
+            "params": {"name": "margin_sentinel", "arguments": {"demo": False, "shop": "NoHistoryShop"}},
+        }
+    )
+    assert r_empty is not None and r_empty["result"]["isError"] is False
+    assert r_empty["result"]["structuredContent"]["status"] == "INSUFFICIENT_DATA"
+
+    # Record 3 closes into CloseMemory and analyze with demo omitted (prefers persisted history!)
+    for seed_val in (42, 43, 44):
+        mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 254,
+                "method": "tools/call",
+                "params": {
+                    "name": "seller_close",
+                    "arguments": {"demo": True, "seed": seed_val, "shop": "PersistedShop", "remember": True},
+                },
+            }
+        )
+    r_hist = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 255,
+            "method": "tools/call",
+            "params": {"name": "margin_sentinel", "arguments": {"shop": "PersistedShop"}},
+        }
+    )
+    assert r_hist is not None and r_hist["result"]["isError"] is False
+    hist_res = r_hist["result"]["structuredContent"]
+    assert hist_res["observations"] == 3
+    assert hist_res["sufficient_history"] is True
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (256, {"demo": True, "days": 0}),
+        (257, {"series": "not-a-list"}),
+        (258, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "margin_sentinel", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v24_notify_payload_tool():
+    """notify_payload MCP tool builds Slack, Discord, Teams, and Email payloads with tax reserve, sentinel, and errors."""
+    # 1) All 4 supported channels
+    for idx, ch in enumerate(("slack", "discord", "teams", "email"), start=260):
+        r_ch = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": idx,
+                "method": "tools/call",
+                "params": {
+                    "name": "notify_payload",
+                    "arguments": {"demo": True, "channel": ch, "shop": "MCP Notify Shop", "include_sentinel": True},
+                },
+            }
+        )
+        assert r_ch is not None and r_ch["result"]["isError"] is False, ch
+        data = r_ch["result"]["structuredContent"]
+        assert data["channel"] == ch
+        assert data["schema_version"] == "notify-1.0"
+        if ch == "slack":
+            assert "MCP Notify Shop" in data["text"]
+            assert "[SENTINEL" in data["text"]
+            assert isinstance(data["blocks"], list) and len(data["blocks"]) >= 4
+        elif ch == "discord":
+            assert "[SENTINEL" in data["content"]
+            assert isinstance(data["embeds"], list) and len(data["embeds"]) == 1
+        elif ch == "teams":
+            assert data["type"] == "message"
+            assert data["attachments"][0]["content"]["type"] == "AdaptiveCard"
+        elif ch == "email":
+            assert "MCP Notify Shop" in data["subject"]
+            assert "<!DOCTYPE html>" in data["html_body"]
+            assert "Margin Sentinel" in data["html_body"]
+
+    # 2) Without tax reserve
+    r_notax = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 265,
+            "method": "tools/call",
+            "params": {
+                "name": "notify_payload",
+                "arguments": {"demo": True, "channel": "slack", "include_tax_reserve": False},
+            },
+        }
+    )
+    assert r_notax is not None and r_notax["result"]["isError"] is False
+    assert "Safe-to-Spend" not in r_notax["result"]["structuredContent"]["text"]
+
+    # 3) Unsupported channel -> isError=True
+    r_bad = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 266,
+            "method": "tools/call",
+            "params": {"name": "notify_payload", "arguments": {"demo": True, "channel": "carrier_pigeon"}},
+        }
+    )
+    assert r_bad is not None and r_bad["result"]["isError"] is True
 
