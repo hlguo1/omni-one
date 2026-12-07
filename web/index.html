@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omni-One — Verifiable Autonomous Close OS for Modern Commerce</title>
-  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Deterministic omnichannel P&amp;L, Safe-to-Spend Tax Vault, 24-tool MCP v2.1 server, and RFC-6962 SHA-256 Merkle proofs with zero LLM arithmetic.">
+  <title>Omni-One — Verifiable Autonomous Close OS · Showcase &amp; Living Documentation</title>
+  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive showcase, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, and full living documentation for Omni-One v2.1.">
   <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS">
-  <meta property="og:description" content="42,600+ lines of deterministic financial engineering, 1,612 passing tests, 12 autonomous close engines, and offline RFC-6962 cryptographic receipts.">
+  <meta property="og:description" content="42,633 lines of deterministic financial engineering, 1,612 passing tests, 12 close engines, 24 MCP v2.1 tools, and offline RFC-6962 cryptographic receipts.">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f4ee'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%2396723b' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,15 +16,16 @@
 </head>
 <body>
   <!-- =====================================================================
-       Masthead
+       Masthead + Scroll-Linked Reading Progress Hairline
        ===================================================================== -->
   <header class="masthead" role="banner">
+    <div id="scrollProgressBar" class="scroll-progress" aria-hidden="true"></div>
     <div class="wrap masthead-inner">
       <a class="brand-mark" href="#top" aria-label="Omni-One home">
         <svg class="brand-seal" viewBox="0 0 36 36" fill="none" aria-hidden="true">
           <rect x="1" y="1" width="34" height="34" rx="7" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2"/>
           <circle cx="18" cy="18" r="10.5" stroke="var(--emerald)" stroke-width="1.8"/>
-          <path d="M18 7.5V28.5M7.5 18H28.5" stroke="var(--brass)" stroke-width="1" stroke-opacity="0.7"/>
+          <path d="M18 7.5V28.5M7.5 18H28.5" stroke="var(--brass)" stroke-width="1" stroke-opacity="0.72"/>
           <circle cx="18" cy="18" r="3.2" fill="var(--emerald)"/>
         </svg>
         <span class="brand-wordmark">
@@ -34,14 +35,19 @@
       </a>
 
       <nav id="primaryNavLinks" class="nav-links" aria-label="Primary navigation">
+        <a href="#get-started">Get Started</a>
         <a href="#proof-lab">Live Proof</a>
         <a href="#cash-studio">Safe-to-Spend</a>
-        <a href="#architecture">Codebase Atlas</a>
+        <a href="#living-docs">Docs</a>
+        <a href="#code-craft">Code</a>
         <a href="#mcp-theater">MCP &amp; CLI</a>
-        <a href="#launch-doors">Launch Apps</a>
       </nav>
 
       <div class="masthead-actions">
+        <button id="openPaletteBtn" class="cmd-k-trigger" type="button" aria-label="Open command and documentation search">
+          <span>Search docs &amp; tools</span>
+          <span class="kbd">⌘K</span>
+        </button>
         <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to Obsidian Vault dark mode">☾</button>
         <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Open Daily Close →</a>
         <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
@@ -51,9 +57,10 @@
 
   <main id="top">
     <!-- ===================================================================
-         Chapter I — Editorial Hero Spread
+         Hero Editorial Spread + Live Atelier Drafting Canvas
          =================================================================== -->
     <section class="hero" aria-labelledby="heroHeadline">
+      <canvas id="atelierCanvas" class="atelier-canvas" aria-hidden="true"></canvas>
       <div class="wrap hero-grid">
         <div>
           <div class="editorial-index">Edition 2.1 · Verifiable Autonomous Close OS</div>
@@ -68,7 +75,7 @@
           </p>
 
           <div class="hero-actions">
-            <a id="heroPrimaryCta" class="btn btn-primary" href="./close/index.html?demo=1">Launch Golden Demo →</a>
+            <a id="heroPrimaryCta" class="btn btn-primary" href="#get-started">Start in 60 Seconds →</a>
             <a id="heroProofCta" class="btn btn-ghost" href="#proof-lab">Tamper-Test Live Proof ↓</a>
           </div>
 
@@ -85,26 +92,37 @@
               <img src="./assets/hero-vault.jpg" alt="Sculptural ledger waterfall carved in honed alabaster stone, brushed brass calipers, and deep forest-emerald precision blocks on sunlit linen" width="1200" height="896">
             </div>
             <figcaption class="plate-caption">
-              <span><strong>Plate 01</strong> — Deterministic Cash Waterfall</span>
-              <span>seed 42 · 8 orders · [file:line] cited</span>
+              <span id="spPlateCaption"><strong>Plate 01</strong> · Golden Demo (seed 42 · 8 orders · 42 claims)</span>
+              <span>[file:line] cited</span>
             </figcaption>
           </div>
 
-          <div class="specimen-strip" aria-label="Golden demo financial summary">
-            <div class="specimen-cell">
-              <span class="specimen-k">Gross Sales</span>
-              <span class="specimen-v tabular">$274.00</span>
-              <span class="specimen-note">10-channel unified</span>
+          <div class="specimen-card" aria-label="Live interactive persona specimen switcher">
+            <div id="heroPersonaTabs" class="persona-switcher" role="tablist" aria-label="Switch business persona">
+              <button class="persona-tab active" type="button" role="tab" aria-selected="true" data-persona="maya">Maya · Solo Maker</button>
+              <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="carlos">Atelier Norte · 4-Ch</button>
+              <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="priya">Meridian · Frac CFO</button>
             </div>
-            <div class="specimen-cell">
-              <span class="specimen-k">True Profit</span>
-              <span class="specimen-v tabular">$169.09</span>
-              <span class="specimen-note">61.7% landed margin</span>
+            <div class="specimen-strip">
+              <div class="specimen-cell">
+                <span class="specimen-k">Gross Sales</span>
+                <span id="spGmv" class="specimen-v tabular">$274.00</span>
+                <span class="specimen-note">unified omnichannel</span>
+              </div>
+              <div class="specimen-cell">
+                <span class="specimen-k">True Profit</span>
+                <span id="spProfit" class="specimen-v tabular">$169.09</span>
+                <span id="spMargin" class="specimen-note">61.7% landed margin</span>
+              </div>
+              <div class="specimen-cell">
+                <span class="specimen-k">Safe to Spend</span>
+                <span id="spSafe" class="specimen-v tabular">$86.82</span>
+                <span class="specimen-note">after tax &amp; restock</span>
+              </div>
             </div>
-            <div class="specimen-cell">
-              <span class="specimen-k">Safe to Spend</span>
-              <span class="specimen-v tabular">$86.82</span>
-              <span class="specimen-note">after tax &amp; restock</span>
+            <div class="specimen-foot">
+              <strong id="spUrgentNote">Reorder Tote Bag Handmade ×10 today (2.3 days left)</strong>
+              <span id="spDigest">root f4d24d2d637b…049e6d</span>
             </div>
           </div>
         </figure>
@@ -112,7 +130,7 @@
     </section>
 
     <!-- ===================================================================
-         Chapter II — Engineering Craft Ledger (Verified Repo Metrics)
+         Engineering Craft Ledger Strip (Verified Codebase Telemetry)
          =================================================================== -->
     <section class="craft-ledger" aria-label="Codebase engineering metrics">
       <div class="wrap ledger-grid">
@@ -150,22 +168,53 @@
     </section>
 
     <!-- ===================================================================
-         Chapter III — Interactive Live Cryptographic Proof Lab
+         Chapter 01 — 60-Second Interactive Getting Started Wizard
+         =================================================================== -->
+    <section id="get-started" class="chapter chapter-sunken" aria-labelledby="getStartedTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">01 · Getting Started</div>
+            <h2 id="getStartedTitle" class="chapter-title">
+              From raw downloads to a verified morning close in 60 seconds.
+            </h2>
+          </div>
+          <p class="chapter-lead">
+            Choose your environment below — local terminal, Claude or Cursor MCP copilot, zero-install offline
+            browser PWA, Docker container, or Windows PowerShell. Check off each step as you go.
+          </p>
+        </header>
+
+        <div class="reveal">
+          <div id="onboardTrackTabs" class="onboard-tabs" role="tablist" aria-label="Choose onboarding track">
+            <button class="onboard-tab active" type="button" role="tab" aria-selected="true" data-track="unix">macOS / Linux <span class="onboard-tab-time">60s</span></button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="mcp">Claude / Cursor MCP <span class="onboard-tab-time">30s</span></button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="browser">Zero-Install PWA <span class="onboard-tab-time">0s</span></button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="docker">Docker Self-Host <span class="onboard-tab-time">90s</span></button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="windows">Windows PowerShell <span class="onboard-tab-time">60s</span></button>
+          </div>
+          <div id="onboardStage" class="onboard-stage" role="tabpanel" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Chapter 02 — Interactive Live Cryptographic Proof Lab
          =================================================================== -->
     <section id="proof-lab" class="chapter chapter-dark" aria-labelledby="proofLabTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">01 · Verifiable Close Protocol (VCP v1)</div>
+            <div class="chapter-num">02 · Verifiable Close Protocol (VCP v1)</div>
             <h2 id="proofLabTitle" class="chapter-title">
               Try forging one dollar. Watch the math catch you live.
             </h2>
           </div>
           <p class="chapter-lead">
-            Below is a real selective-disclosure certificate from Omni-One's golden close, running genuine pure-JS
-            FIPS 180-4 SHA-256 right inside your browser with bit-exact RFC-6962 &amp; RFC-8785 parity against Python
-            <code>core/proof.py</code>. Prove a single metric to a lender or landlord while keeping customer names,
-            DMs, and supplier costs strictly redacted.
+            Real pure-JS FIPS 180-4 SHA-256 with bit-exact RFC-6962 &amp; RFC-8785 parity against Python
+            <code>core/proof.py</code>. Prove a single metric to a bank or landlord while customer names, DMs, and
+            supplier costs stay strictly redacted — or download the real certificate JSON and verify it in our
+            Accountant PWA.
           </p>
         </header>
 
@@ -183,13 +232,12 @@
                 <label for="proofClaimInput" id="proofMetricLabel">True Profit (kpi:true_profit)</label>
                 <span id="proofLeafIdxLabel" class="mono">Leaf #10 of 42 · Depth 6</span>
               </div>
-              <div class="tamper-input-row">
-                <input id="proofClaimInput" class="tamper-input tabular" type="number" step="0.01" value="169.09" aria-label="Claimed numeric value to verify">
-              </div>
+              <input id="proofClaimInput" class="tamper-input tabular" type="number" step="0.01" value="169.09" aria-label="Claimed numeric value to verify">
               <div class="preset-row">
                 <button id="presetAuthenticBtn" class="preset-btn" type="button">Authentic ($169.09)</button>
                 <button id="presetSmallTamperBtn" class="preset-btn danger" type="button">Tamper +$1</button>
                 <button id="presetLargeTamperBtn" class="preset-btn danger" type="button">Tamper +$50</button>
+                <button id="downloadCertBtn" class="preset-btn accent" type="button">↓ Download proof.json</button>
               </div>
             </div>
 
@@ -233,27 +281,30 @@
 
           <div class="merkle-visual-wrap">
             <div class="merkle-head">
-              <h3>Live 6-Level RFC-6962 Merkle Ascent</h3>
+              <h3>Geometric RFC-6962 Merkle Ascent</h3>
               <span>O(log N) inclusion path · 42 leaves</span>
             </div>
-            <div id="merkleLadder" class="merkle-ladder" aria-label="Merkle tree hash ascent steps"></div>
+            <div class="merkle-svg-stage">
+              <svg id="merkleTreeSvg" viewBox="0 0 540 205" role="img" aria-label="Geometric 6-level binary Merkle inclusion path from leaf to anchored evidence root"></svg>
+            </div>
+            <div id="merkleLadder" class="merkle-ladder" aria-label="Full SHA-256 hash ladder trace"></div>
           </div>
         </div>
 
-        <figure class="merkle-craft-plate reveal">
+        <figure class="editorial-plate-wide reveal">
           <img src="./assets/merkle-craft.jpg" alt="Precision-machined cryptographic horological seal and faceted emerald crystal prism atop matte basalt inlaid with brass binary tree geometry" width="1376" height="768" loading="lazy">
-          <figcaption class="merkle-craft-copy">
+          <figcaption class="editorial-plate-copy">
             <div class="chapter-num" style="margin:0">Plate 02 · Cryptographic Horology</div>
             <h3>Built to audit without a cloud server.</h3>
             <p>
               Most financial dashboards ask you to trust a database hosted on someone else's computer. Omni-One
-              anchors every source CSV byte, every <code>[file:line]</code> claim, and every historical close in a
+              anchors every raw CSV byte, every <code>[file:line]</code> claim, and every historical close in a
               longitudinal hash chain verifiable offline — even on a <code>file://</code> page with Web Crypto absent.
             </p>
-            <div class="merkle-craft-specs">
+            <div class="plate-specs">
               <span>RFC-6962 Domain Prefixing</span>
               <span>RFC-8785 JCS Parity</span>
-              <span>FIPS 180-4 Pure-JS Fallback</span>
+              <span>FIPS 180-4 Pure-JS Engine</span>
             </div>
           </figcaption>
         </figure>
@@ -261,29 +312,38 @@
     </section>
 
     <!-- ===================================================================
-         Chapter IV — Interactive Safe-to-Spend Cash Studio
+         Chapter 03 — Interactive Safe-to-Spend & What-If Margin Studio
          =================================================================== -->
     <section id="cash-studio" class="chapter" aria-labelledby="cashStudioTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">02 · Pure-Sidecar Cash Discipline</div>
+            <div class="chapter-num">03 · Pure-Sidecar Cash Discipline</div>
             <h2 id="cashStudioTitle" class="chapter-title">
               Accrual profit lies to founders. Safe-to-Spend doesn't.
             </h2>
           </div>
           <p class="chapter-lead">
-            Seeing profit on a spreadsheet tempts owners to spend money already owed to the IRS or next week's
-            restock purchase order. Our <code>packs/tax_cash_reserve.py</code> sidecar slices landed profit into exact
-            daily transfers without ever touching the core close contract.
+            Mirroring <code>packs/tax_cash_reserve.py</code> and <code>packs/seller_scenarios.py</code>: test real
+            business scales, model a pricing lift, and slice landed profit into exact tax escrow, urgent restock PO
+            cash, and Safe-to-Spend owner draws.
           </p>
         </header>
+
+        <div class="studio-toolbar reveal">
+          <div id="studioPresets" class="preset-pills" role="group" aria-label="Shop scale presets">
+            <button class="studio-preset-btn active" type="button" data-studio-preset="solo">Golden Demo ($274/wk)</button>
+            <button class="studio-preset-btn" type="button" data-studio-preset="brand">Scaling Brand ($4,280/wk)</button>
+            <button class="studio-preset-btn" type="button" data-studio-preset="peak">Q4 Rush +5% Lift ($9,500/wk)</button>
+          </div>
+          <span class="mono" style="font-size:0.73rem;color:var(--ink-muted)">Pure sidecar · zero mutation to core close contract</span>
+        </div>
 
         <div class="studio-grid reveal">
           <div class="waterfall-stage">
             <div class="waterfall-top">
               <h3>Live Gross-to-Safe-to-Spend Waterfall</h3>
-              <button id="resetVaultBtn" class="copy-mini" type="button">Reset Golden Demo</button>
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">proportional SVG · real-time</span>
             </div>
             <div class="waterfall-svg-wrap">
               <svg id="waterfallSvg" class="waterfall-svg" viewBox="0 0 640 290" role="img" aria-label="Interactive cash waterfall from Gross Sales to Safe to Spend"></svg>
@@ -305,7 +365,15 @@
                   <span>Weekly Gross Sales (GMV)</span>
                   <output id="outGmv" class="tabular" for="sliderGmv">$274.00</output>
                 </label>
-                <input id="sliderGmv" type="range" min="100" max="5000" step="1" value="274">
+                <input id="sliderGmv" type="range" min="100" max="12000" step="1" value="274">
+              </div>
+
+              <div class="slider-row">
+                <label for="sliderPriceLift">
+                  <span>What-If Price Lift Lever</span>
+                  <output id="outPriceLift" class="tabular" for="sliderPriceLift">0%</output>
+                </label>
+                <input id="sliderPriceLift" type="range" min="-15" max="25" step="1" value="0">
               </div>
 
               <div class="slider-row">
@@ -329,7 +397,7 @@
                   <span>Urgent Restock PO Reserve</span>
                   <output id="outRestock" class="tabular" for="sliderRestock">$40.00</output>
                 </label>
-                <input id="sliderRestock" type="range" min="0" max="1500" step="5" value="40">
+                <input id="sliderRestock" type="range" min="0" max="2500" step="5" value="40">
               </div>
             </div>
 
@@ -357,76 +425,90 @@
     </section>
 
     <!-- ===================================================================
-         Chapter V — Codebase Architecture Atlas
+         Chapter 04 — Living Documentation Monograph Reader (8 Chapters)
          =================================================================== -->
-    <section id="architecture" class="chapter chapter-sunken" aria-labelledby="atlasTitle">
+    <section id="living-docs" class="chapter chapter-sunken" aria-labelledby="livingDocsTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">03 · Engineering Craftsmanship</div>
-            <h2 id="atlasTitle" class="chapter-title">
-              Four layers of disciplined, zero-fluff architecture.
+            <div class="chapter-num">04 · Living Documentation</div>
+            <h2 id="livingDocsTitle" class="chapter-title">
+              Every guide, diagram, and spec — readable right here.
             </h2>
           </div>
           <p class="chapter-lead">
-            Every design choice in <code>src/omni_one/</code> enforces determinism, privacy, and multi-process safety:
-            pure sidecars never break golden KPIs, lock-free atomic JSON eliminates DuckDB contention, and generated
-            Python + TypeScript SDK contracts stay frozen in CI.
+            Written for both solo shop owners and systems engineers, complete with our four vector architecture
+            diagrams and copy-paste commands. Press <span class="kbd">⌘K</span> anytime to jump directly to any
+            chapter or MCP tool.
           </p>
         </header>
 
-        <div class="atlas-layout reveal">
-          <div id="atlasLayerStack" class="layer-stack" role="tablist" aria-label="Architecture layers">
-            <button class="layer-btn active" type="button" role="tab" aria-selected="true" data-layer="ingest">
-              <span class="layer-idx">01</span>
-              <span>
-                <span class="layer-name">Deterministic Ingestion &amp; Parsers</span>
-                <span class="layer-summary">10 channels, fuzzy headers, local Tesseract OCR &amp; [file:line] citations.</span>
-              </span>
-              <span class="layer-count">10 parsers</span>
-            </button>
-
-            <button class="layer-btn" type="button" role="tab" aria-selected="false" data-layer="engines">
-              <span class="layer-idx">02</span>
-              <span>
-                <span class="layer-name">12 Close Engines &amp; Pure Sidecars</span>
-                <span class="layer-summary">Daily P&amp;L, unit economics, Tax Vault, morning_brief.html &amp; Done-list.</span>
-              </span>
-              <span class="layer-count">25 packs</span>
-            </button>
-
-            <button class="layer-btn" type="button" role="tab" aria-selected="false" data-layer="vcp">
-              <span class="layer-idx">03</span>
-              <span>
-                <span class="layer-name">VCP v1 Cryptography &amp; Storage</span>
-                <span class="layer-summary">RFC-6962 Merkle proofs, selective disclosure &amp; lock-free atomic snapshots.</span>
-              </span>
-              <span class="layer-count">RFC-6962</span>
-            </button>
-
-            <button class="layer-btn" type="button" role="tab" aria-selected="false" data-layer="surfaces">
-              <span class="layer-idx">04</span>
-              <span>
-                <span class="layer-name">Zero-Friction Adoption Surfaces</span>
-                <span class="layer-summary">MCP v2.1 server, CLI watcher, FastAPI OpenAPI, Py/TS SDKs &amp; offline PWAs.</span>
-              </span>
-              <span class="layer-count">4 surfaces</span>
-            </button>
-          </div>
-
-          <div id="atlasDetailPanel" class="atlas-detail" role="tabpanel" aria-live="polite"></div>
+        <div class="docs-shell reveal">
+          <aside class="docs-rail" aria-label="Documentation chapters">
+            <div class="docs-rail-head">
+              <span>Handbook · 8 Chapters</span>
+              <span>v2.1</span>
+            </div>
+            <div id="docsNavList" class="docs-nav-list"></div>
+          </aside>
+          <article id="docsArticle" class="docs-article" aria-live="polite"></article>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================
-         Chapter VI — MCP v2.1 & CLI Command Theater
+         Chapter 05 — State-of-the-Art Source Code Gallery & Plate 03
          =================================================================== -->
-    <section id="mcp-theater" class="chapter" aria-labelledby="mcpTheaterTitle">
+    <section id="code-craft" class="chapter" aria-labelledby="codeCraftTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">04 · AI-Native Adoption &amp; CLI Ergonomics</div>
+            <div class="chapter-num">05 · Inside the Codebase</div>
+            <h2 id="codeCraftTitle" class="chapter-title">
+              Engineered like a precision chronometer, not a prototype.
+            </h2>
+          </div>
+          <p class="chapter-lead">
+            Inspect verbatim production code straight from <code>src/omni_one/</code>: RFC-8785 cross-language hash
+            parity, pure sidecars that preserve frozen contracts, lock-free atomic JSON state, and strict MCP stdio
+            isolation.
+          </p>
+        </header>
+
+        <div class="code-gallery-grid reveal">
+          <div id="codeGemList" class="gem-list" role="tablist" aria-label="Inspect production source modules"></div>
+          <div id="codeStage" class="code-stage" role="tabpanel" aria-live="polite"></div>
+        </div>
+
+        <figure class="editorial-plate-wide on-light reveal">
+          <img src="./assets/architecture-maquette.jpg" alt="Four-layer physical architectural model in crystal glass, brushed brass, forest-emerald milled aluminum, and honed travertine stone" width="1376" height="768" loading="lazy">
+          <figcaption class="editorial-plate-copy">
+            <div class="chapter-num" style="margin:0">Plate 03 · Four-Layer Architectural Maquette</div>
+            <h3>Four clean strata. Zero circular coupling.</h3>
+            <p>
+              <strong>Foundation (Travertine):</strong> 10 omnichannel parsers + offline Tesseract OCR preserving
+              <code>[file:line]</code> lineage. <strong>Core (Milled Emerald):</strong> 12 autonomous close engines &amp;
+              6 pure sidecars. <strong>Protocol (Brushed Brass):</strong> VCP v1 Merkle trees &amp; atomic snapshots.
+              <strong>Glass Surface:</strong> MCP v2.1, CLI, REST OpenAPI, Py/TS SDKs &amp; zero-CDN PWAs.
+            </p>
+            <div class="plate-specs">
+              <span>119 Python Modules</span>
+              <span>1,612 Offline Tests</span>
+              <span>Py 3.10–3.12 · Docker CI</span>
+            </div>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Chapter 06 — MCP v2.1 & CLI Command Theater
+         =================================================================== -->
+    <section id="mcp-theater" class="chapter chapter-sunken" aria-labelledby="mcpTheaterTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">06 · AI-Native Adoption &amp; CLI Ergonomics</div>
             <h2 id="mcpTheaterTitle" class="chapter-title">
               Connect Claude or Cursor in one command. Never let an LLM do math.
             </h2>
@@ -483,13 +565,13 @@
     </section>
 
     <!-- ===================================================================
-         Chapter VII — Three Doors to Launch
+         Chapter 07 — Three Doors to Launch
          =================================================================== -->
-    <section id="launch-doors" class="chapter chapter-sunken" aria-labelledby="launchDoorsTitle">
+    <section id="launch-doors" class="chapter" aria-labelledby="launchDoorsTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">05 · Ready to Run</div>
+            <div class="chapter-num">07 · Launch Applications</div>
             <h2 id="launchDoorsTitle" class="chapter-title">
               Three zero-CDN doors into the same verifiable engine.
             </h2>
@@ -587,8 +669,28 @@
     </div>
   </footer>
 
+  <!-- =====================================================================
+       Universal ⌘K Command & Documentation Palette
+       ===================================================================== -->
+  <div id="cmdPaletteBackdrop" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Search documentation, MCP tools, and actions">
+    <div class="palette-dialog">
+      <div class="palette-search-row">
+        <span class="mono" style="color:var(--emerald);font-weight:700">⌘</span>
+        <input id="cmdPaletteInput" class="palette-input" type="text" placeholder="Jump to any doc, MCP tool, source module, or tamper test…" autocomplete="off">
+        <span class="kbd">ESC</span>
+      </div>
+      <div id="cmdPaletteResults" class="palette-results"></div>
+      <div class="palette-foot">
+        <span>↑↓ navigate · ↵ open · esc close</span>
+        <span>Omni-One v2.1 Index</span>
+      </div>
+    </div>
+  </div>
+
   <div id="showcaseToast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="./assets/crypto-vcp.js"></script>
+  <script src="./assets/docs-data.js"></script>
   <script src="./assets/showcase.js"></script>
 </body>
 </html>
