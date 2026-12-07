@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.6."""
+"""Comprehensive unit tests for Omni-One MCP Server v2.1–v2.7."""
 from __future__ import annotations
 
 import io
@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_34_tools_and_explicit_schemas():
-    """All 34 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 34
+def test_mcp_36_tools_and_explicit_schemas():
+    """All 36 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 36
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 34
+    assert len(tools) == 36
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -50,6 +50,8 @@ def test_mcp_34_tools_and_explicit_schemas():
         "portfolio_consolidate",
         "cash_runway",
         "cohort_ltv",
+        "tax_season",
+        "pricing_optimizer",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -68,7 +70,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "2.6.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "2.7.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -299,11 +301,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (11), resources/templates/list (2), resources/read for all 13 + -32002 unknown URI."""
+    """resources/list (13), resources/templates/list (2), resources/read for all 15 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 11
+    assert len(resources) == 13
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -316,6 +318,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://portfolio/consolidated",
         "omni://shop/runway",
         "omni://shop/cohorts",
+        "omni://shop/tax-season",
+        "omni://shop/pricing",
         "omni://vcp/spec",
     ]
 
@@ -323,13 +327,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 13
+    assert len(resources) + len(templates) == 15
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 11 concrete resources
+    # Read all 13 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -448,6 +452,33 @@ def test_mcp_resources_list_templates_and_read():
     assert cohorts_obj["total_customers"] == 36
     assert cohorts_obj["total_orders"] == 75
     assert len(cohorts_obj["segments"]) == 6
+
+    # Read omni://shop/tax-season (IRS 1099-K & Schedule C reconciliation)
+    r_tax_season = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 348, "method": "resources/read", "params": {"uri": "omni://shop/tax-season"}}
+    )
+    assert r_tax_season is not None
+    ts_content = r_tax_season["result"]["contents"][0]
+    assert ts_content["mimeType"] == "application/json"
+    ts_obj = json.loads(ts_content["text"])
+    assert ts_obj["schema_version"] == "tax-season-1.0"
+    assert ts_obj["reconciliation_verified"] is True
+    assert ts_obj["residual_cents"] == 0
+    assert ts_obj["closes_count"] == 12
+    assert len(ts_obj["quarterly_vouchers"]) == 4
+
+    # Read omni://shop/pricing (SKU pricing & bundle elasticity plan)
+    r_pricing = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 349, "method": "resources/read", "params": {"uri": "omni://shop/pricing"}}
+    )
+    assert r_pricing is not None
+    pr_content = r_pricing["result"]["contents"][0]
+    assert pr_content["mimeType"] == "application/json"
+    pr_obj = json.loads(pr_content["text"])
+    assert pr_obj["schema_version"] == "pricing-1.0"
+    assert pr_obj["source"] == "demo_fallback"
+    assert pr_obj["sku_count"] >= 4
+    assert pr_obj["projected_30d_profit_lift_usd"] >= 0
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -954,7 +985,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.6.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "2.7.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -970,19 +1001,23 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_portfolio_consolidate is mcp_tools.tool_portfolio_consolidate
     assert mcp.tool_cash_runway is mcp_tools.tool_cash_runway
     assert mcp.tool_cohort_ltv is mcp_tools.tool_cohort_ltv
+    assert mcp.tool_tax_season is mcp_tools.tool_tax_season
+    assert mcp.tool_pricing_optimizer is mcp_tools.tool_pricing_optimizer
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
     assert mcp_pkg.tool_portfolio_consolidate is mcp_tools.tool_portfolio_consolidate
     assert mcp_pkg.tool_cash_runway is mcp_tools.tool_cash_runway
     assert mcp_pkg.tool_cohort_ltv is mcp_tools.tool_cohort_ltv
-    assert len(mcp_tools.list_mcp_tools()) == 34
+    assert mcp_pkg.tool_tax_season is mcp_tools.tool_tax_season
+    assert mcp_pkg.tool_pricing_optimizer is mcp_tools.tool_pricing_optimizer
+    assert len(mcp_tools.list_mcp_tools()) == 36
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 11
+    assert len(mcp_resources.list_mcp_resources()) == 13
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -1648,6 +1683,265 @@ def test_mcp_v26_cohort_ltv_tool(tmp_path: Path):
                 "id": bad_id,
                 "method": "tools/call",
                 "params": {"name": "cohort_ltv", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v27_tax_season_tool(tmp_path: Path):
+    """tax_season MCP tool supports demo + overrides, explicit closes/close, folder (with path guard), formats & errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 12 closes, exact Schedule C conservation, 4-quarter Form 1040-ES vouchers
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 310,
+            "method": "tools/call",
+            "params": {"name": "tax_season", "arguments": {"demo": True, "seed": 42, "shop": "MCP Tax Shop"}},
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    ts = r_demo["result"]["structuredContent"]
+    assert ts["schema_version"] == "tax-season-1.0"
+    assert ts["shop"] == "MCP Tax Shop"
+    assert ts["closes_count"] == 12
+    assert ts["reconciliation_verified"] is True
+    assert ts["residual_cents"] == 0
+    assert len(ts["quarterly_vouchers"]) == 4
+    assert sum(v["amount_cents"] for v in ts["quarterly_vouchers"]) == ts["tax_estimate"]["total_estimated_tax_cents"]
+
+    # 2) Demo with user overrides (1099-K variance + rates + home office + vault)
+    r_ov = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 311,
+            "method": "tools/call",
+            "params": {
+                "name": "tax_season",
+                "arguments": {
+                    "demo": True,
+                    "tax_year": 2027,
+                    "form_1099k_gross_usd": 200000.0,
+                    "federal_marginal_pct": 24.0,
+                    "state_tax_pct": 6.0,
+                    "home_office_usd": 1800.0,
+                    "tax_vault_balance_usd": 40000.0,
+                },
+            },
+        }
+    )
+    assert r_ov is not None and r_ov["result"]["isError"] is False
+    ov = r_ov["result"]["structuredContent"]
+    assert ov["tax_year"] == 2027
+    assert ov["reconciliation_verified"] is True
+    assert ov["variance_status"] == "OVERREPORTED_1099K_REVIEW"
+    assert ov["schedule_c"]["line_30_home_office_usd"] == 1800.0
+
+    # 3) Explicit close + other_deductions
+    c_demo, _ = mcp._build_demo_close_and_proof(seed=42, shop="Close Tax Shop")
+    r_cls = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 312,
+            "method": "tools/call",
+            "params": {
+                "name": "tax_season",
+                "arguments": {
+                    "close": c_demo,
+                    "sales_tax_passthrough_usd": 20.0,
+                    "returns_allowances_usd": 10.0,
+                    "other_deductions": [{"name": "Boxes", "amount_usd": 12.5, "citation": "[receipts.csv:4]"}],
+                },
+            },
+        }
+    )
+    assert r_cls is not None and r_cls["result"]["isError"] is False
+    rc = r_cls["result"]["structuredContent"]
+    assert rc["shop"] == "Close Tax Shop"
+    assert rc["closes_count"] == 1
+    assert rc["reconciliation_verified"] is True
+    assert "[receipts.csv:4]" in rc["citations"]
+
+    # 4) Safe folder inside /tmp works; path traversal rejected
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_tax_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 313,
+            "method": "tools/call",
+            "params": {"name": "tax_season", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["reconciliation_verified"] is True
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 314,
+            "method": "tools/call",
+            "params": {"name": "tax_season", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 5) Markdown, terminal & CSV formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Tax-Season Packet"),
+        ("terminal", "OMNI-ONE TAX-SEASON ENGINE"),
+        ("csv", "Section,Form,Line,Description,AmountUSD"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 315,
+                "method": "tools/call",
+                "params": {"name": "tax_season", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"]
+        if fmt == "csv":
+            assert marker in sc["schedule_c_csv"]
+        else:
+            assert marker in sc["rendered"]
+
+    # 6) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (316, {"demo": False}),
+        (317, {"closes": "not-a-list"}),
+        (318, {"demo": True, "tax_year": 1990}),
+        (319, {"demo": True, "federal_marginal_pct": 90}),
+        (320, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "tax_season", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v27_pricing_optimizer_tool(tmp_path: Path):
+    """pricing_optimizer MCP tool supports demo, underwater SKU + elasticity overrides, folder guard, formats & errors."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 4+ SKUs, non-negative 30d lift, 2-pack/3-pack bundle economics
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 330,
+            "method": "tools/call",
+            "params": {"name": "pricing_optimizer", "arguments": {"demo": True, "seed": 42, "shop": "MCP Pricing Shop"}},
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    pr = r_demo["result"]["structuredContent"]
+    assert pr["schema_version"] == "pricing-1.0"
+    assert pr["shop"] == "MCP Pricing Shop"
+    assert pr["sku_count"] >= 4
+    assert pr["projected_30d_profit_lift_usd"] >= 0
+    assert len(pr["top_bundle_opportunities"]) >= 1
+
+    # 2) Explicit close with underwater SKU & elasticity_by_sku override
+    underwater_close = {
+        "shop": "Underwater MCP Shop",
+        "date": "2026-10-15",
+        "sku_pnl": [
+            {
+                "sku_norm": "heavy_mug",
+                "product": "Heavy Ceramic Mug",
+                "units_sold": 4,
+                "gmv": 40.0,
+                "fees": 4.0,
+                "shipping": 24.0,
+                "cogs": 28.0,
+                "citation": "[orders.csv:5]",
+            }
+        ],
+    }
+    r_uw = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 331,
+            "method": "tools/call",
+            "params": {
+                "name": "pricing_optimizer",
+                "arguments": {
+                    "close": underwater_close,
+                    "elasticity_by_sku": {"heavy_mug": -1.5},
+                    "bundle_2pack_discount_pct": 10.0,
+                    "bundle_3pack_discount_pct": 15.0,
+                },
+            },
+        }
+    )
+    assert r_uw is not None and r_uw["result"]["isError"] is False
+    uw = r_uw["result"]["structuredContent"]
+    assert uw["underwater_count"] == 1
+    sku = uw["skus"][0]
+    assert sku["recommended_action"] == "FIX_UNDERWATER"
+    assert sku["optimal_price_usd"] > sku["break_even_price_usd"]
+    assert sku["citation"] == "[orders.csv:5]"
+
+    # 3) Safe folder inside /tmp works; path traversal rejected
+    shop_dir = make_seller_demo_folder(tmp_path / "mcp_pricing_shop", seed=42)
+    r_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 332,
+            "method": "tools/call",
+            "params": {"name": "pricing_optimizer", "arguments": {"folder": str(shop_dir), "demo": False}},
+        }
+    )
+    assert r_dir is not None and r_dir["result"]["isError"] is False
+    assert r_dir["result"]["structuredContent"]["sku_count"] >= 4
+
+    r_bad_dir = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 333,
+            "method": "tools/call",
+            "params": {"name": "pricing_optimizer", "arguments": {"folder": "/etc", "demo": False}},
+        }
+    )
+    assert r_bad_dir is not None and r_bad_dir["result"]["isError"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Unit-Economics Pricing & Bundle Optimizer"),
+        ("terminal", "OMNI-ONE UNIT-ECONOMICS PRICING & BUNDLE OPTIMIZER"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 334,
+                "method": "tools/call",
+                "params": {"name": "pricing_optimizer", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (335, {"close": "not-a-dict"}),
+        (336, {"demo": True, "default_elasticity": -0.5}),
+        (337, {"demo": True, "target_margin_pct": 99.0}),
+        (338, {"demo": True, "format": "csv"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "pricing_optimizer", "arguments": bad_args},
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args

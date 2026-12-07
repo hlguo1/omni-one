@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.6 (34 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v2.7 (36 tools)."""
 from __future__ import annotations
 
 import base64
@@ -1139,6 +1139,211 @@ def tool_cohort_ltv(args: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"Unsupported cohort_ltv format {fmt!r}. Use json|markdown|terminal.")
 
 
+def tool_tax_season(args: dict[str, Any]) -> dict[str, Any]:
+    """Reconcile Form 1099-K Box 1a to IRS Schedule C (Lines 1-31), SE/income taxes, and 4-quarter 1040-ES vouchers."""
+    from omni_one.packs.tax_season import (
+        make_demo_tax_season_inputs,
+        reconcile_1099k_schedule_c,
+        render_tax_season_markdown,
+        render_tax_season_terminal,
+        schedule_c_to_csv,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    seed = int(raw_seed if raw_seed is not None else 42)
+
+    shop = str(args.get("shop") or "our shop")
+    is_demo = False
+    demo_inputs: dict[str, Any] = {}
+    closes_data: list[dict[str, Any]] | dict[str, Any]
+
+    if "closes" in args and args["closes"] is not None:
+        raw_closes = args["closes"]
+        if not isinstance(raw_closes, list) or not all(isinstance(item, dict) for item in raw_closes):
+            raise ValueError("closes must be a list of close dicts")
+        closes_data = raw_closes
+    elif "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        closes_data = raw_close
+    elif args.get("folder") or args.get("close_dir"):
+        close_obj, _ = _load_or_build_close_and_proof(args)
+        closes_data = close_obj
+    elif args.get("demo", True):
+        demo_inputs = make_demo_tax_season_inputs(seed=seed, shop=shop)
+        closes_data = demo_inputs["closes"]
+        is_demo = True
+    else:
+        raise ValueError("Provide closes, close, close_dir, folder, or set demo=True.")
+
+    form_1099k_gross_usd = (
+        args["form_1099k_gross_usd"]
+        if args.get("form_1099k_gross_usd") is not None
+        else (demo_inputs["form_1099k_gross_usd"] if is_demo else None)
+    )
+    tax_year = (
+        args["tax_year"]
+        if args.get("tax_year") is not None
+        else (demo_inputs["tax_year"] if is_demo else 2026)
+    )
+    sales_tax_passthrough_usd = (
+        args["sales_tax_passthrough_usd"]
+        if args.get("sales_tax_passthrough_usd") is not None
+        else (demo_inputs["sales_tax_passthrough_usd"] if is_demo else 0.0)
+    )
+    returns_allowances_usd = (
+        args["returns_allowances_usd"]
+        if args.get("returns_allowances_usd") is not None
+        else (demo_inputs["returns_allowances_usd"] if is_demo else 0.0)
+    )
+    other_deductions = (
+        args["other_deductions"]
+        if args.get("other_deductions") is not None
+        else (demo_inputs["other_deductions"] if is_demo else None)
+    )
+    home_office_usd = (
+        args["home_office_usd"]
+        if args.get("home_office_usd") is not None
+        else (demo_inputs["home_office_usd"] if is_demo else 0.0)
+    )
+    federal_marginal_pct = (
+        args["federal_marginal_pct"]
+        if args.get("federal_marginal_pct") is not None
+        else (demo_inputs["federal_marginal_pct"] if is_demo else 22.0)
+    )
+    state_tax_pct = (
+        args["state_tax_pct"]
+        if args.get("state_tax_pct") is not None
+        else (demo_inputs["state_tax_pct"] if is_demo else 5.0)
+    )
+    tax_vault_balance_usd = (
+        args["tax_vault_balance_usd"]
+        if args.get("tax_vault_balance_usd") is not None
+        else (demo_inputs["tax_vault_balance_usd"] if is_demo else 0.0)
+    )
+
+    report = reconcile_1099k_schedule_c(
+        closes_data,
+        form_1099k_gross_usd=form_1099k_gross_usd,
+        tax_year=tax_year,
+        sales_tax_passthrough_usd=sales_tax_passthrough_usd,
+        returns_allowances_usd=returns_allowances_usd,
+        other_deductions=other_deductions,
+        home_office_usd=home_office_usd,
+        federal_marginal_pct=federal_marginal_pct,
+        state_tax_pct=state_tax_pct,
+        tax_vault_balance_usd=tax_vault_balance_usd,
+        shop=shop,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        rendered = render_tax_season_markdown(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        rendered = render_tax_season_terminal(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "csv":
+        out = dict(report)
+        csv_text = schedule_c_to_csv(report)
+        out["format"] = fmt
+        out["content"] = csv_text
+        out["schedule_c_csv"] = csv_text
+        return out
+    raise ValueError(f"Unsupported tax_season format {fmt!r}. Use json|markdown|terminal|csv.")
+
+
+def tool_pricing_optimizer(args: dict[str, Any]) -> dict[str, Any]:
+    """Compute exact-Decimal break-even floors, elasticity-optimal SKU charm prices, and 2-pack/3-pack bundle lifts."""
+    from omni_one.packs.pricing_optimizer import (
+        optimize_sku_pricing,
+        render_pricing_markdown,
+        render_pricing_terminal,
+    )
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    if "close" in args and args["close"] is not None:
+        raw_close = args["close"]
+        if not isinstance(raw_close, dict):
+            raise ValueError("close must be a dict")
+        close_obj = raw_close
+    else:
+        close_obj, _ = _load_or_build_close_and_proof(args)
+
+    shop_override = str(args["shop"]).strip() if args.get("shop") else None
+    target_margin_pct = args["target_margin_pct"] if args.get("target_margin_pct") is not None else 55.0
+    min_margin_floor_pct = (
+        args["min_margin_floor_pct"] if args.get("min_margin_floor_pct") is not None else 25.0
+    )
+    default_elasticity = (
+        args["default_elasticity"] if args.get("default_elasticity") is not None else -1.35
+    )
+    elasticity_by_sku = args.get("elasticity_by_sku")
+    max_price_increase_pct = (
+        args["max_price_increase_pct"] if args.get("max_price_increase_pct") is not None else 20.0
+    )
+    max_price_cut_pct = (
+        args["max_price_cut_pct"] if args.get("max_price_cut_pct") is not None else 15.0
+    )
+    fixed_tx_fee_usd = args["fixed_tx_fee_usd"] if args.get("fixed_tx_fee_usd") is not None else 0.30
+    bundle_2pack_discount_pct = (
+        args["bundle_2pack_discount_pct"] if args.get("bundle_2pack_discount_pct") is not None else 8.0
+    )
+    bundle_3pack_discount_pct = (
+        args["bundle_3pack_discount_pct"] if args.get("bundle_3pack_discount_pct") is not None else 12.0
+    )
+
+    report = optimize_sku_pricing(
+        close_obj,
+        target_margin_pct=target_margin_pct,
+        min_margin_floor_pct=min_margin_floor_pct,
+        default_elasticity=default_elasticity,
+        elasticity_by_sku=elasticity_by_sku,
+        max_price_increase_pct=max_price_increase_pct,
+        max_price_cut_pct=max_price_cut_pct,
+        fixed_tx_fee_usd=fixed_tx_fee_usd,
+        bundle_2pack_discount_pct=bundle_2pack_discount_pct,
+        bundle_3pack_discount_pct=bundle_3pack_discount_pct,
+        shop=shop_override,
+    )
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt == "json":
+        return report
+    if fmt == "markdown":
+        out = dict(report)
+        rendered = render_pricing_markdown(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    if fmt == "terminal":
+        out = dict(report)
+        rendered = render_pricing_terminal(report)
+        out["format"] = fmt
+        out["content"] = rendered
+        out["rendered"] = rendered
+        return out
+    raise ValueError(f"Unsupported pricing_optimizer format {fmt!r}. Use json|markdown|terminal.")
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -1308,6 +1513,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "portfolio_consolidate": tool_portfolio_consolidate,
     "cash_runway": tool_cash_runway,
     "cohort_ltv": tool_cohort_ltv,
+    "tax_season": tool_tax_season,
+    "pricing_optimizer": tool_pricing_optimizer,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -1986,6 +2193,137 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "tax_season": {
+        "description": "Reconcile marketplace IRS Form 1099-K Box 1a gross receipts against Omni-One Daily Closes into exact integer-cent IRS Schedule C (Lines 1-31) net profit, CP2000 variance audit, Schedule SE + federal/state tax liability estimate, exact 4-quarter Form 1040-ES vouchers, Tax Reserve Vault funding gap, and CPA-importable CSV export.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing close.json"},
+                "close": {"type": "object", "description": "Optional single Daily Close dict"},
+                "closes": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional list of Daily Close dicts to aggregate across a tax year",
+                },
+                "form_1099k_gross_usd": {
+                    "type": ["number", "null"],
+                    "description": "Reported Form 1099-K Box 1a gross receipts in USD (defaults to expected gross when omitted)",
+                },
+                "tax_year": {
+                    "type": "integer",
+                    "default": 2026,
+                    "description": "IRS tax year (>= 2000)",
+                },
+                "sales_tax_passthrough_usd": {
+                    "type": "number",
+                    "default": 0.0,
+                    "description": "Marketplace-collected sales tax included in 1099-K Box 1a (Schedule C Line 23)",
+                },
+                "returns_allowances_usd": {
+                    "type": "number",
+                    "default": 0.0,
+                    "description": "Refunds, returns, and chargeback allowances (Schedule C Line 2)",
+                },
+                "other_deductions": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "Optional itemized Schedule C Line 27b business deductions ([{name, amount_usd, category?, citation?}])",
+                },
+                "home_office_usd": {
+                    "type": "number",
+                    "default": 0.0,
+                    "description": "Schedule C Line 30 home office deduction (Form 8829 / simplified method)",
+                },
+                "federal_marginal_pct": {
+                    "type": "number",
+                    "default": 22.0,
+                    "description": "Federal marginal income tax rate % (0..60)",
+                },
+                "state_tax_pct": {
+                    "type": "number",
+                    "default": 5.0,
+                    "description": "State income tax rate % (0..25)",
+                },
+                "tax_vault_balance_usd": {
+                    "type": "number",
+                    "default": 0.0,
+                    "description": "Current Tax Reserve Vault balance in USD for coverage & funding gap analysis",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal", "csv"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "pricing_optimizer": {
+        "description": "Run exact-Decimal unit-economics SKU pricing & shipping-amortized bundle optimization: break-even floors, minimum margin floors, target-margin prices, constant-elasticity optimal charm prices (.99/.95/.00) within safe guardrails, and 2-pack/3-pack bundle profit lifts preserving verbatim [file:line] citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "shop": {"type": "string", "default": "our shop"},
+                "folder": {"type": "string", "description": "Local shop folder inside allowed inbox or /tmp"},
+                "close_dir": {"type": "string", "description": "Optional close bundle directory containing close.json"},
+                "close": {"type": "object", "description": "Optional in-memory Daily Close dict (with sku_pnl or kpis)"},
+                "target_margin_pct": {
+                    "type": "number",
+                    "default": 55.0,
+                    "description": "Target net contribution margin % (0 < target < 95)",
+                },
+                "min_margin_floor_pct": {
+                    "type": "number",
+                    "default": 25.0,
+                    "description": "Minimum acceptable contribution margin floor % (0 <= floor < 95)",
+                },
+                "default_elasticity": {
+                    "type": "number",
+                    "default": -1.35,
+                    "description": "Default constant price elasticity of demand (must be strictly < -1.0)",
+                },
+                "elasticity_by_sku": {
+                    "type": "object",
+                    "description": "Optional per-SKU elasticity overrides mapping SKU/product name -> float (< -1.0)",
+                },
+                "max_price_increase_pct": {
+                    "type": "number",
+                    "default": 20.0,
+                    "description": "Maximum allowed single-step price increase % (>= 0)",
+                },
+                "max_price_cut_pct": {
+                    "type": "number",
+                    "default": 15.0,
+                    "description": "Maximum allowed single-step price cut % (0 <= cut < 90)",
+                },
+                "fixed_tx_fee_usd": {
+                    "type": "number",
+                    "default": 0.30,
+                    "description": "Fixed per-order payment processor fee in USD (>= 0)",
+                },
+                "bundle_2pack_discount_pct": {
+                    "type": "number",
+                    "default": 8.0,
+                    "description": "Discount % off 2x optimal unit price for shipping-amortized 2-pack bundles (0..90)",
+                },
+                "bundle_3pack_discount_pct": {
+                    "type": "number",
+                    "default": 12.0,
+                    "description": "Discount % off 3x optimal unit price for shipping-amortized 3-pack bundles (0..90)",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -2028,6 +2366,7 @@ __all__ = [
     "tool_pipeline_analyze",
     "tool_pipeline_close",
     "tool_portfolio_consolidate",
+    "tool_pricing_optimizer",
     "tool_prove_claim",
     "tool_reputation_close",
     "tool_returns_close",
@@ -2039,6 +2378,7 @@ __all__ = [
     "tool_seller_scenarios",
     "tool_simulate_profit",
     "tool_tax_cash_reserve",
+    "tool_tax_season",
     "tool_verify_close",
     "tool_vision_analyze",
     "tool_vision_close",

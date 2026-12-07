@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "2.6.0";
+export const SDK_VERSION = "2.7.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v2.6 Sidecar Response Interfaces
+// v2.0–v2.7 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -1515,6 +1515,372 @@ export interface CohortLtvResult {
   [extra: string]: unknown;
 }
 
+/** Itemized Schedule C Line 27b business deduction input/output (citation verbatim). */
+export interface TaxSeasonDeductionItem {
+  index?: number;
+  name?: string;
+  label?: string;
+  description?: string;
+  category?: string;
+  schedule_c_line?: string;
+  amount_cents?: number;
+  amount_usd?: number;
+  amount?: number;
+  /** Verbatim [file:line] or [tax:schedule_c:line_27b:N] citation — never stripped. */
+  citation?: string;
+  [extra: string]: unknown;
+}
+
+/** Aggregated exact-cent totals across input Daily Closes. */
+export interface TaxSeasonRecordedTotals {
+  recorded_gmv_cents?: number;
+  recorded_gmv_usd: number;
+  fees_cents?: number;
+  fees_usd: number;
+  shipping_cents?: number;
+  shipping_usd: number;
+  cogs_cents?: number;
+  cogs_usd: number;
+  operating_net_before_other_cents?: number;
+  operating_net_before_other_usd?: number;
+  [extra: string]: unknown;
+}
+
+/** Form 1099-K Box 1a vs. recorded GMV reconciliation bridge (exact integer cents). */
+export interface TaxSeason1099kBridge {
+  form_1099k_supplied?: boolean;
+  recorded_gmv_cents?: number;
+  recorded_gmv_usd: number;
+  sales_tax_passthrough_cents?: number;
+  sales_tax_passthrough_usd: number;
+  returns_allowances_cents?: number;
+  returns_allowances_usd: number;
+  expected_1099k_gross_cents?: number;
+  expected_1099k_gross_usd: number;
+  reported_1099k_gross_cents?: number;
+  reported_1099k_gross_usd: number;
+  unexplained_variance_cents?: number;
+  unexplained_variance_usd: number;
+  variance_status: "MATCHED" | "UNDERREPORTED_1099K" | "OVERREPORTED_1099K_REVIEW" | string;
+  variance_explanation?: string;
+  /** Verbatim citation (e.g. "[tax:1099k:box_1a]") — never stripped. */
+  citation?: string;
+  [extra: string]: unknown;
+}
+
+/** Single IRS Schedule C (Form 1040) line item with verbatim citation. */
+export interface TaxSeasonScheduleCLine {
+  line: string;
+  label: string;
+  amount_cents?: number;
+  amount_usd: number;
+  kind?: "income" | "deduction" | "subtotal" | "total" | string;
+  /** Verbatim [tax:schedule_c:...] or [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** IRS Schedule C (Form 1040) exact line-item profit-or-loss summary. */
+export interface TaxSeasonScheduleC {
+  line_1_gross_receipts_cents?: number;
+  /** Line 1: Gross receipts or sales (Form 1099-K Box 1a). */
+  line_1_gross_receipts_usd: number;
+  line_2_returns_allowances_cents?: number;
+  /** Line 2: Returns and allowances. */
+  line_2_returns_allowances_usd?: number;
+  line_3_subtotal_cents?: number;
+  /** Line 3: Subtract Line 2 from Line 1. */
+  line_3_subtotal_usd?: number;
+  line_4_cogs_cents?: number;
+  /** Line 4: Cost of goods sold (Part III). */
+  line_4_cogs_usd: number;
+  line_5_gross_profit_cents?: number;
+  /** Line 5: Gross profit (Line 3 minus Line 4). */
+  line_5_gross_profit_usd?: number;
+  line_7_gross_income_cents?: number;
+  /** Line 7: Gross income. */
+  line_7_gross_income_usd?: number;
+  line_10_commissions_fees_cents?: number;
+  /** Line 10: Commissions and fees (marketplace & payment processing). */
+  line_10_commissions_fees_usd?: number;
+  sales_tax_passthrough_cents?: number;
+  /** Line 23: Taxes and licenses (sales tax passthrough collected & remitted). */
+  sales_tax_passthrough_usd?: number;
+  line_27a_shipping_postage_cents?: number;
+  /** Line 27a: Shipping, postage & fulfillment expenses. */
+  line_27a_shipping_postage_usd?: number;
+  line_27b_other_deductions_cents?: number;
+  /** Line 27b: Itemized business deductions. */
+  line_27b_other_deductions_usd?: number;
+  line_28_total_expenses_cents?: number;
+  /** Line 28: Total expenses before business use of home. */
+  line_28_total_expenses_usd: number;
+  line_29_tentative_profit_cents?: number;
+  /** Line 29: Tentative profit or (loss). */
+  line_29_tentative_profit_usd?: number;
+  line_30_home_office_cents?: number;
+  /** Line 30: Expenses for business use of home. */
+  line_30_home_office_usd?: number;
+  line_31_net_profit_cents?: number;
+  /** Line 31: Net profit or (loss) (Schedule SE basis). */
+  line_31_net_profit_usd: number;
+  total_deductions_cents?: number;
+  total_deductions_usd?: number;
+  other_deductions_breakdown?: TaxSeasonDeductionItem[];
+  /** Itemized Schedule C lines with verbatim citations. */
+  line_items?: TaxSeasonScheduleCLine[];
+  reconciliation_verified?: boolean;
+  residual_cents?: number;
+  [extra: string]: unknown;
+}
+
+/** Schedule SE + Federal + State estimated tax calculation & deduction savings. */
+export interface TaxSeasonTaxEstimate {
+  se_net_earnings_factor?: number;
+  se_tax_rate?: number;
+  federal_marginal_pct?: number;
+  state_tax_pct?: number;
+  se_taxable_earnings_cents?: number;
+  se_taxable_earnings_usd?: number;
+  self_employment_tax_cents?: number;
+  self_employment_tax_usd: number;
+  half_se_deduction_cents?: number;
+  half_se_deduction_usd?: number;
+  taxable_income_cents?: number;
+  taxable_income_usd?: number;
+  federal_income_tax_cents?: number;
+  federal_income_tax_usd: number;
+  state_income_tax_cents?: number;
+  state_income_tax_usd: number;
+  total_estimated_tax_cents?: number;
+  total_estimated_tax_usd: number;
+  naive_gross_tax_cents?: number;
+  naive_gross_tax_usd?: number;
+  reconciled_tax_cents?: number;
+  reconciled_tax_usd?: number;
+  deductions_tax_savings_cents?: number;
+  deductions_tax_savings_usd?: number;
+  effective_tax_rate_on_profit_pct?: number;
+  effective_tax_rate_on_gross_pct?: number;
+  [extra: string]: unknown;
+}
+
+/** Single IRS Form 1040-ES quarterly estimated tax payment voucher (Q1–Q4). */
+export interface TaxSeasonQuarterlyVoucher {
+  quarter: "Q1" | "Q2" | "Q3" | "Q4" | string;
+  voucher_number?: number;
+  period_label?: string;
+  due_date: string;
+  due_label?: string;
+  amount_cents?: number;
+  amount_usd: number;
+  /** Verbatim citation (e.g. "[tax:1040es:q1]") — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Tax Reserve Vault coverage & funding gap analysis. */
+export interface TaxSeasonVaultCoverage {
+  tax_vault_balance_cents?: number;
+  tax_vault_balance_usd: number;
+  total_estimated_tax_cents?: number;
+  total_estimated_tax_usd: number;
+  vault_funding_gap_cents?: number;
+  vault_funding_gap_usd: number;
+  vault_surplus_cents?: number;
+  vault_surplus_usd?: number;
+  vault_coverage_pct: number;
+  vault_status: "NO_TAX_DUE" | "FULLY_FUNDED" | "PARTIALLY_FUNDED" | "UNFUNDED" | string;
+  [extra: string]: unknown;
+}
+
+/** VCP close digest anchor attached to each close rolled up into tax reconciliation. */
+export interface TaxSeasonVcpAnchor {
+  date?: string;
+  shop?: string;
+  close_digest: string;
+  evidence_root?: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * IRS Form 1099-K <-> Schedule C Reconciliation & Quarterly 1040-ES result
+ * (POST /api/v1/seller/tax-season).
+ * Reconciles marketplace Form 1099-K Box 1a gross receipts to audited Schedule C
+ * Line 31 net profit with exact integer-cent verification (`reconciliation_verified`),
+ * builds Schedule SE / federal / state tax estimates and exact 4-quarter Form 1040-ES
+ * vouchers (`quarterly_vouchers`), and preserves verbatim `[tax:...]` / `[vcp:...]` /
+ * `[file:line]` citations.
+ */
+export interface TaxSeasonResult {
+  schema_version?: string;
+  shop: string;
+  tax_year: number;
+  closes_count?: number;
+  date_range?: {
+    start_date: string;
+    end_date: string;
+    [extra: string]: unknown;
+  };
+  total_orders?: number;
+  status:
+    | "READY_FOR_CPA"
+    | "ACTION_REQUIRED"
+    | "REVIEW_1099K_VARIANCE"
+    | "NET_LOSS_NO_TAX_DUE"
+    | string;
+  summary?: string;
+  inputs?: Record<string, unknown>;
+  recorded_totals?: TaxSeasonRecordedTotals;
+  form_1099k_bridge?: TaxSeason1099kBridge;
+  /** IRS Schedule C (Form 1040) exact line-item profit-or-loss summary. */
+  schedule_c: TaxSeasonScheduleC;
+  tax_estimate?: TaxSeasonTaxEstimate;
+  /** Exact 4-quarter Form 1040-ES voucher schedule (sums penny-exactly to total tax). */
+  quarterly_vouchers: TaxSeasonQuarterlyVoucher[];
+  quarterly_vouchers_sum_cents?: number;
+  quarterly_vouchers_sum_usd?: number;
+  vault?: TaxSeasonVaultCoverage;
+  /** True iff Schedule C and 1099-K bridge hold exact integer-cent conservation (0 drift). */
+  reconciliation_verified: boolean;
+  residual_cents?: number;
+  variance_status?: "MATCHED" | "UNDERREPORTED_1099K" | "OVERREPORTED_1099K_REVIEW" | string;
+  line_31_net_profit_usd?: number;
+  total_estimated_tax_usd?: number;
+  naive_gross_tax_usd?: number;
+  reconciled_tax_usd?: number;
+  deductions_tax_savings_usd?: number;
+  vault_funding_gap_usd?: number;
+  vault_coverage_pct?: number;
+  cpa_notes?: string[];
+  close_digests?: string[];
+  vcp_anchors?: TaxSeasonVcpAnchor[];
+  /** Verbatim [tax:...], [vcp:close:...], and [file:line] citations — never stripped. */
+  citations: string[];
+  disclaimer?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
+/** Shipping-amortized multi-pack bundle economics (`bundle_2pack` / `bundle_3pack`). */
+export interface PricingBundleOffer {
+  pack_size: number;
+  base_unit_price_usd?: number;
+  bundle_price_usd: number;
+  discount_pct: number;
+  shipping_and_fee_saved_usd: number;
+  bundle_profit_usd: number;
+  bundle_margin_pct: number;
+  profit_lift_vs_single_order_usd: number;
+  [extra: string]: unknown;
+}
+
+/** Safe price-change guardrail band & unconstrained Lerner optimum for a SKU. */
+export interface PricingGuardrailBand {
+  min_price_usd: number;
+  max_price_usd: number;
+  lerner_unconstrained_usd: number;
+  [extra: string]: unknown;
+}
+
+/** Per-SKU pricing optimization, break-even floor & 2-pack/3-pack bundle row (citation verbatim). */
+export interface PricingSkuRecommendation {
+  sku: string;
+  product: string;
+  current_price_usd: number;
+  unit_cogs_usd: number;
+  unit_shipping_usd: number;
+  variable_fee_rate: number;
+  fixed_tx_fee_usd: number;
+  daily_units: number;
+  elasticity: number;
+  break_even_price_usd: number;
+  min_floor_price_usd: number | null;
+  target_margin_price_usd: number | null;
+  optimal_price_usd: number;
+  price_delta_usd: number;
+  price_change_pct: number;
+  current_unit_profit_usd: number;
+  current_margin_pct: number;
+  optimal_unit_profit_usd: number;
+  optimal_margin_pct: number;
+  projected_daily_units: number;
+  current_daily_profit_usd: number;
+  projected_daily_profit_usd: number;
+  daily_profit_lift_usd: number;
+  projected_30d_profit_lift_usd: number;
+  recommended_action:
+    | "FIX_UNDERWATER"
+    | "RAISE_PRICE"
+    | "TRIM_FOR_VOLUME"
+    | "HOLD_OPTIMAL"
+    | string;
+  guardrail_band?: PricingGuardrailBand;
+  /** Shipping-amortized 2-pack bundle economics (1 outbound label + 1 fixed tx fee). */
+  bundle_2pack: PricingBundleOffer;
+  /** Shipping-amortized 3-pack bundle economics (1 outbound label + 1 fixed tx fee). */
+  bundle_3pack: PricingBundleOffer;
+  /** Verbatim [file:line] source citation (or [pricing:<sku>] fallback) — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/** Ranked top multi-pack bundle opportunity across the catalog (citation verbatim). */
+export interface PricingBundleOpportunity {
+  sku: string;
+  product: string;
+  recommended_pack: "2-pack" | "3-pack" | string;
+  pack_size: number;
+  bundle_price_usd: number;
+  discount_pct: number;
+  shipping_and_fee_saved_usd: number;
+  bundle_profit_usd: number;
+  bundle_margin_pct: number;
+  profit_lift_vs_single_order_usd: number;
+  /** Verbatim [file:line] source citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Unit-Economics SKU Pricing & Shipping-Amortized Bundle Optimizer result
+ * (POST /api/v1/seller/pricing).
+ * Computes exact break-even/floor/target prices, constant-elasticity optimal charm
+ * prices (`projected_30d_profit_lift_usd`), per-SKU `bundle_2pack` / `bundle_3pack`
+ * shipping-amortized bundle economics, ranked `top_bundle_opportunities`, and
+ * verbatim `[file:line]` citations.
+ */
+export interface PricingOptimizerResult {
+  schema_version?: string;
+  shop: string;
+  as_of_date?: string;
+  source_mode?: string;
+  parameters?: Record<string, number>;
+  sku_count: number;
+  skipped_sku_count?: number;
+  underwater_count: number;
+  raise_candidates: number;
+  trim_candidates: number;
+  hold_optimal_count: number;
+  current_daily_profit_usd: number;
+  projected_daily_profit_usd: number;
+  daily_profit_lift_usd: number;
+  /** Total projected 30-day true-profit lift across all optimized SKUs. */
+  projected_30d_profit_lift_usd: number;
+  projected_annual_profit_lift_usd: number;
+  /** Per-SKU pricing recommendations with `bundle_2pack`, `bundle_3pack` & verbatim citations. */
+  skus: PricingSkuRecommendation[];
+  /** Top ranked multi-pack bundle opportunities with verbatim `[file:line]` citations. */
+  top_bundle_opportunities: PricingBundleOpportunity[];
+  summary?: string;
+  deterministic?: boolean;
+  free?: boolean;
+  offline?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -1875,6 +2241,53 @@ export interface CohortLtvRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for reconcileTaxSeason (POST /api/v1/seller/tax-season).
+ */
+export interface TaxSeasonRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  closes?: Array<CloseBundle | Record<string, unknown>>;
+  close_dir?: string;
+  form_1099k_gross_usd?: number | null;
+  tax_year?: number;
+  sales_tax_passthrough_usd?: number;
+  returns_allowances_usd?: number;
+  other_deductions?: TaxSeasonDeductionItem[];
+  home_office_usd?: number;
+  federal_marginal_pct?: number;
+  state_tax_pct?: number;
+  tax_vault_balance_usd?: number;
+  format?: "json" | "markdown" | "terminal" | "csv";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for optimizePricing (POST /api/v1/seller/pricing).
+ */
+export interface PricingOptimizerRequest extends RequestOptions {
+  demo?: boolean;
+  seed?: number;
+  shop?: string;
+  folder?: string;
+  close?: CloseBundle | Record<string, unknown>;
+  close_dir?: string;
+  target_margin_pct?: number;
+  min_margin_floor_pct?: number;
+  default_elasticity?: number;
+  elasticity_by_sku?: Record<string, number>;
+  max_price_increase_pct?: number;
+  max_price_cut_pct?: number;
+  fixed_tx_fee_usd?: number;
+  bundle_2pack_discount_pct?: number;
+  bundle_3pack_discount_pct?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -2177,14 +2590,15 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.6):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v2.7):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v2.6 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v2.7 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
- *        simulateCashRunway, analyzeCohorts.
+ *        simulateCashRunway, analyzeCohorts,
+ *        reconcileTaxSeason, optimizePricing.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -2675,6 +3089,31 @@ export class OmniOneClient {
     const { req, payload: body } = splitRequestOptions(payload);
     return this.post<CohortLtvResult>(ENDPOINTS.sellerCohorts, body, req);
   }
+
+  // -- v2.7 Sidecar Engines (1099-K Tax Season & Pricing / Bundle Optimizer) -
+
+  /**
+   * Reconcile marketplace Form 1099-K gross receipts to audited Schedule C net
+   * profit with exact integer-cent verification (`reconciliation_verified`),
+   * IRS Form 1040-ES quarterly vouchers (`quarterly_vouchers`), and verbatim
+   * `[file:line]` citations.
+   * POST /api/v1/seller/tax-season.
+   */
+  async reconcileTaxSeason(payload: TaxSeasonRequest = {}): Promise<TaxSeasonResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<TaxSeasonResult>(ENDPOINTS.sellerTaxSeason, body, req);
+  }
+
+  /**
+   * Optimize per-SKU pricing, margin floors, and multi-pack bundles
+   * (`bundle_2pack`, `bundle_3pack`) to maximize `projected_30d_profit_lift_usd`
+   * with verbatim `[file:line]` source citations.
+   * POST /api/v1/seller/pricing.
+   */
+  async optimizePricing(payload: PricingOptimizerRequest = {}): Promise<PricingOptimizerResult> {
+    const { req, payload: body } = splitRequestOptions(payload);
+    return this.post<PricingOptimizerResult>(ENDPOINTS.sellerPricing, body, req);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2695,7 +3134,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v2.6 parity)
+ * ENDPOINT MAP (v2.7 parity)
  *  POST /api/v1/seller/briefing       { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run  { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations     { demo, seed }                -> OperationsResult
@@ -2717,6 +3156,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/portfolio      { demo | shops | closes }     -> PortfolioConsolidationResult
  *  POST /api/v1/seller/runway         { demo | close, horizon_days } -> CashRunwayResult
  *  POST /api/v1/seller/cohorts        { demo | events | folder }    -> CohortLtvResult
+ *  POST /api/v1/seller/tax-season     { demo | closes | close }     -> TaxSeasonResult
+ *  POST /api/v1/seller/pricing        { demo | close | folder }     -> PricingOptimizerResult
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -2747,6 +3188,8 @@ export const ENDPOINTS = {
   sellerPortfolio: "/api/v1/seller/portfolio",
   sellerRunway: "/api/v1/seller/runway",
   sellerCohorts: "/api/v1/seller/cohorts",
+  sellerTaxSeason: "/api/v1/seller/tax-season",
+  sellerPricing: "/api/v1/seller/pricing",
 } as const;
 
 /** Endpoint path union type. */

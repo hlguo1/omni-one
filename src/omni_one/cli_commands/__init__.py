@@ -68,10 +68,12 @@ from omni_one.cli_commands.sidecars import (
     ledger,
     notify_command,
     portfolio_command,
+    pricing_command,
     prove,
     register_sidecars,
     runway_command,
     sentinel_command,
+    tax_season_command,
 )
 
 
@@ -127,6 +129,7 @@ __all__ = [
     "ops_close",
     "pipeline_close",
     "portfolio_command",
+    "pricing_command",
     "prove",
     "register_all_commands",
     "register_closes",
@@ -142,6 +145,7 @@ __all__ = [
     "sentinel_command",
     "serve",
     "simulate",
+    "tax_season_command",
     "verify",
     "version_command",
     "vision_close",

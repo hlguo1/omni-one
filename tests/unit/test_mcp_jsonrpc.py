@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "2.6.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "2.7.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 34
-    assert len(TOOLS) == 34
+    assert len(tools) == 36
+    assert len(TOOLS) == 36
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -57,16 +57,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "portfolio_consolidate",
         "cash_runway",
         "cohort_ltv",
+        "tax_season",
+        "pricing_optimizer",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 34
+    assert len(list_mcp_tools()) == 36
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 11
+    assert len(rl["result"]["resources"]) == 13
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -75,6 +77,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://portfolio/consolidated" in res_uris
     assert "omni://shop/runway" in res_uris
     assert "omni://shop/cohorts" in res_uris
+    assert "omni://shop/tax-season" in res_uris
+    assert "omni://shop/pricing" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -261,7 +265,33 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert ch_data["total_orders"] == 75
     assert ch_data["ltv_to_cac_ratio"] > 0
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v2.6 resources)
+    # 7c) v2.7 tax_season & pricing_optimizer via JSON-RPC
+    ts_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 31,
+        "method": "tools/call",
+        "params": {"name": "tax_season", "arguments": {"demo": True, "tax_year": 2026}},
+    })
+    assert ts_resp is not None and ts_resp["result"]["isError"] is False
+    ts_data = ts_resp["result"]["structuredContent"]
+    assert ts_data["schema_version"] == "tax-season-1.0"
+    assert ts_data["reconciliation_verified"] is True
+    assert ts_data["residual_cents"] == 0
+    assert len(ts_data["quarterly_vouchers"]) == 4
+
+    pr_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 32,
+        "method": "tools/call",
+        "params": {"name": "pricing_optimizer", "arguments": {"demo": True, "target_margin_pct": 55.0}},
+    })
+    assert pr_resp is not None and pr_resp["result"]["isError"] is False
+    pr_data = pr_resp["result"]["structuredContent"]
+    assert pr_data["schema_version"] == "pricing-1.0"
+    assert pr_data["sku_count"] >= 4
+    assert pr_data["projected_30d_profit_lift_usd"] >= 0
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v2.7 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -334,6 +364,30 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert cohorts_res_payload["pii_redacted"] is True
     assert cohorts_res_payload["total_customers"] == 36
 
+    rts = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 33,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/tax-season"},
+    })
+    assert rts is not None and "result" in rts
+    ts_res_payload = json.loads(rts["result"]["contents"][0]["text"])
+    assert ts_res_payload["schema_version"] == "tax-season-1.0"
+    assert ts_res_payload["reconciliation_verified"] is True
+    assert len(ts_res_payload["quarterly_vouchers"]) == 4
+
+    rpr = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 34,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/pricing"},
+    })
+    assert rpr is not None and "result" in rpr
+    pr_res_payload = json.loads(rpr["result"]["contents"][0]["text"])
+    assert pr_res_payload["schema_version"] == "pricing-1.0"
+    assert pr_res_payload["sku_count"] >= 4
+    assert pr_res_payload["projected_30d_profit_lift_usd"] >= 0
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -366,6 +420,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "2.6.0"
-    assert len(lines[1]["result"]["tools"]) == 34
+    assert lines[0]["result"]["serverInfo"]["version"] == "2.7.0"
+    assert len(lines[1]["result"]["tools"]) == 36
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

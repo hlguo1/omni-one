@@ -1,4 +1,4 @@
-"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`)."""
+"""Pure-sidecar CLI commands (`prove`, `digest`, `ledger`, `diff`, `audit-packet`, `fx`, `sentinel`, `notify`, `fee-audit`, `portfolio`, `runway`, `cohorts`, `tax-season`, `pricing`)."""
 from __future__ import annotations
 
 import json
@@ -887,6 +887,142 @@ def cohorts_command(
         typer.echo(render_cohort_terminal(report), nl=False)
 
 
+def tax_season_command(
+    folder: str | None = typer.Option(
+        None, "--folder", help="Seller data folder to reconcile for 1099-K / Schedule C"
+    ),
+    demo: bool = typer.Option(
+        False, "--demo", help="Reconcile built-in 12-month demo 1099-K / Schedule C dataset"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    tax_year: int = typer.Option(2026, "--tax-year", help="IRS tax year (>= 2000)"),
+    form_1099k: float | None = typer.Option(
+        None, "--form-1099k", help="Optional reported Form 1099-K Box 1a gross receipts (USD)"
+    ),
+    federal_pct: float = typer.Option(
+        22.0, "--federal-pct", help="Federal marginal income tax rate % (0..60)"
+    ),
+    state_pct: float = typer.Option(
+        5.0, "--state-pct", help="State income tax rate % (0..25)"
+    ),
+    home_office: float = typer.Option(
+        0.0, "--home-office", help="Schedule C Line 30 home office deduction (USD)"
+    ),
+    vault_balance: float | None = typer.Option(
+        None, "--vault-balance", help="Current Tax Reserve Vault balance (USD)"
+    ),
+    csv_out: bool = typer.Option(
+        False, "--csv", help="Emit CPA-importable Schedule C + Form 1040-ES CSV"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """TAX-SEASON: exact integer-cent IRS 1099-K <-> Schedule C reconciliation & Form 1040-ES vouchers ($0)."""
+    from omni_one.packs.tax_season import (
+        make_demo_tax_season_inputs,
+        reconcile_1099k_schedule_c,
+        render_tax_season_markdown,
+        render_tax_season_terminal,
+        schedule_c_to_csv,
+    )
+
+    try:
+        if folder and not demo:
+            close_obj = _load_or_demo_close(folder=folder, demo=False, seed=seed, shop=shop)
+            report = reconcile_1099k_schedule_c(
+                close_obj,
+                form_1099k_gross_usd=form_1099k,
+                tax_year=tax_year,
+                home_office_usd=home_office,
+                federal_marginal_pct=federal_pct,
+                state_tax_pct=state_pct,
+                tax_vault_balance_usd=0.0 if vault_balance is None else vault_balance,
+                shop=shop,
+            )
+        else:
+            inputs = make_demo_tax_season_inputs(seed=seed, shop=shop)
+            inputs["tax_year"] = tax_year
+            inputs["federal_marginal_pct"] = federal_pct
+            inputs["state_tax_pct"] = state_pct
+            if form_1099k is not None:
+                inputs["form_1099k_gross_usd"] = form_1099k
+            if home_office != 0.0:
+                inputs["home_office_usd"] = home_office
+            if vault_balance is not None:
+                inputs["tax_vault_balance_usd"] = vault_balance
+            report = reconcile_1099k_schedule_c(**inputs)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif csv_out:
+        typer.echo(schedule_c_to_csv(report), nl=False)
+    elif markdown:
+        typer.echo(render_tax_season_markdown(report), nl=False)
+    else:
+        typer.echo(render_tax_season_terminal(report), nl=False)
+
+
+def pricing_command(
+    folder: str | None = typer.Option(
+        None, "--folder", help="Seller data folder to optimize SKU pricing for"
+    ),
+    demo: bool = typer.Option(
+        False, "--demo", help="Optimize SKU pricing on deterministic golden demo shop"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
+    target_margin: float = typer.Option(
+        55.0, "--target-margin", help="Target net contribution margin % (0..95)"
+    ),
+    min_floor: float = typer.Option(
+        25.0, "--min-floor", help="Minimum contribution margin floor % (0..95)"
+    ),
+    elasticity: float = typer.Option(
+        -1.35, "--elasticity", help="Default constant price elasticity of demand (< -1.0)"
+    ),
+    bundle2_discount: float = typer.Option(
+        8.0, "--bundle2-discount", help="2-pack shipping-amortized bundle discount % (0..90)"
+    ),
+    bundle3_discount: float = typer.Option(
+        12.0, "--bundle3-discount", help="3-pack shipping-amortized bundle discount % (0..90)"
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """PRICING: exact-Decimal SKU break-even floors, elasticity charm prices & 2-pack/3-pack bundle lifts ($0)."""
+    from omni_one.packs.pricing_optimizer import (
+        optimize_sku_pricing,
+        render_pricing_markdown,
+        render_pricing_terminal,
+    )
+
+    c = _load_or_demo_close(folder=folder, demo=demo, seed=seed, shop=shop)
+    try:
+        report = optimize_sku_pricing(
+            c,
+            target_margin_pct=target_margin,
+            min_margin_floor_pct=min_floor,
+            default_elasticity=elasticity,
+            bundle_2pack_discount_pct=bundle2_discount,
+            bundle_3pack_discount_pct=bundle3_discount,
+            shop=shop,
+        )
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    elif markdown:
+        typer.echo(render_pricing_markdown(report), nl=False)
+    else:
+        typer.echo(render_pricing_terminal(report), nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -901,6 +1037,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="portfolio")(portfolio_command)
     app.command(name="runway")(runway_command)
     app.command(name="cohorts")(cohorts_command)
+    app.command(name="tax-season")(tax_season_command)
+    app.command(name="pricing")(pricing_command)
 
 
 __all__ = [
@@ -913,8 +1051,10 @@ __all__ = [
     "ledger",
     "notify_command",
     "portfolio_command",
+    "pricing_command",
     "prove",
     "register_sidecars",
     "runway_command",
     "sentinel_command",
+    "tax_season_command",
 ]

@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v2.6 (11 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v2.7 (13 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -72,6 +72,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/cohorts",
         "name": "Privacy-Safe Customer Cohorts & LTV",
         "description": "Zero-PII SHA-256 pseudonymized monthly retention cohorts, LTV:CAC, 6 RFM segments, and cited win-back priority queue.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/tax-season",
+        "name": "IRS 1099-K & Schedule C Reconciliation",
+        "description": "Exact integer-cent 1099-K Box 1a to IRS Schedule C Line 1-31 reconciliation, CP2000 variance audit, and 4-quarter Form 1040-ES vouchers.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/pricing",
+        "name": "SKU Pricing & Bundle Elasticity Plan",
+        "description": "Unit-economics break-even floors, elasticity-optimal charm prices, and shipping-amortized 2-pack/3-pack bundle profit lifts.",
         "mimeType": "application/json",
     },
     {
@@ -354,6 +366,46 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(cohort_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/tax-season":
+        from omni_one.packs.tax_season import (
+            make_demo_tax_season_inputs,
+            reconcile_1099k_schedule_c,
+        )
+
+        demo_inputs = make_demo_tax_season_inputs(seed=42, shop="demo")
+        tax_season_report = reconcile_1099k_schedule_c(**demo_inputs)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(tax_season_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/pricing":
+        from omni_one.packs.pricing_optimizer import optimize_sku_pricing
+
+        latest = LocalStore().load_latest_close("our shop")
+        if latest and isinstance(latest.get("close"), dict):
+            c = latest["close"]
+            source = "local_store"
+        else:
+            c, _ = _build_demo_close_and_proof(seed=42, shop="our shop")
+            source = "demo_fallback"
+        pricing_report = optimize_sku_pricing(c)
+        pricing_report["source"] = source
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(pricing_report, indent=2, default=str),
                 }
             ]
         }

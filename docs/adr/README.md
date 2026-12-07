@@ -16,6 +16,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 | [ADR-0006](./0006-robust-mad-iqr-margin-sentinel.md) | **Robust MAD / IQR / OLS Margin Sentinel Over VCP Hash-Chained Closes** | Accepted | `src/omni_one/packs/margin_sentinel.py`, `src/omni_one/packs/close_memory.py`, `src/omni_one/core/proof.py` |
 | [ADR-0007](./0007-portfolio-merkle-consolidation.md) | **Hierarchical RFC-6962 Portfolio Merkle Consolidation, Minor-Unit FX Aggregation & Intercompany Elimination** | Accepted | `src/omni_one/packs/portfolio_consolidator.py`, `src/omni_one/packs/fx_normalize.py`, `src/omni_one/core/proof.py`, `src/omni_one/packs/accounting_ledger.py` |
 | [ADR-0008](./0008-modular-cli-and-mcp-facades.md) | **Modular Facade + Domain-Package Pattern for CLI & MCP Entrypoints** | Accepted | `src/omni_one/cli.py`, `src/omni_one/cli_commands/`, `src/omni_one/mcp_server.py`, `src/omni_one/mcp/`, `src/omni_one/__init__.py` |
+| [ADR-0009](./0009-triple-facade-api-modularization.md) | **Triple-Facade Modular Architecture — REST API Route Decomposition** | Accepted | `src/omni_one/api/ops.py`, `src/omni_one/api/routes/`, `src/omni_one/api/fastapi_app.py` |
 
 ## Guiding Principles
 
@@ -27,6 +28,7 @@ Each ADR follows the lightweight **Status / Context / Decision / Consequences / 
 6. **Outlier-resistant longitudinal anomaly detection.** Margin erosion and cost shocks across small-shop close histories are detected via deterministic, high-breakdown robust statistics (Median/MAD Modified Z-Score, Tukey IQR fences, and OLS drift slope) anchored to the VCP hash chain — never fragile Gaussian mean/stddev or stochastic LLM guessing (ADR-0006).
 7. **Verifiable multi-entity consolidation without rounding drift.** Multi-shop holding-company roll-ups compose child VCP digests into a canonical RFC-6962 `portfolio_merkle_root` with `O(log K)` subsidiary inclusion proofs, exact integer minor-unit FX aggregation (`true_profit == gmv - fees - shipping - cogs`), and profit-neutral symmetric intercompany revenue/COGS elimination (ADR-0007).
 8. **Thin backward-compatible facades over cohesive domain packages.** User-facing entrypoints (`omni_one.cli`, `omni_one.mcp_server`) stay small, re-export every public symbol verbatim, preserve `python -m` and Typer introspection contracts, and pair with PEP 562 lazy top-level exports so cold startup remains `< 0.25s` with zero warnings (ADR-0008).
+9. **Triple-Facade parity across MCP, CLI, and REST API.** The REST API surface (`omni_one.api.ops` -> `omni_one.api.routes/{meta,seller_sidecars,domain_closes}`) mirrors the CLI and MCP facade pattern while preserving strict singleton `COUNTERS` identity (`len == 20`), canonical `OPENAPI_TAGS` (`len == 9`), exact route-registration order, and bit-for-bit OpenAPI/SDK stability (ADR-0009).
 
 ## Adding a New ADR
 

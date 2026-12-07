@@ -1,0 +1,199 @@
+"""
+Omni-One REST API meta routes — Prometheus metrics, CSV export, and OpenAPI tag catalog.
+
+Owns the process-wide singleton `COUNTERS` (exact 20 keys), canonical `OPENAPI_TAGS`
+(9 tags), `DOMAIN_CLOSES` (12 close domains), `bump()`, `render_metrics()` /
+`prometheus_text()`, and `mount_meta_routes(app)`.
+$0, offline-first.
+"""
+from __future__ import annotations
+
+import contextlib
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse, Response
+
+COUNTERS: Counter[str] = Counter({
+    "briefings_total": 0,
+    "scenarios_runs_total": 0,
+    "operations_total": 0,
+    "vision_total": 0,
+    "analyzes_total": 0,
+    "closes_total": 0,
+    "close_uploads_total": 0,
+    "close_verifies_total": 0,
+    "simulations_total": 0,
+    "pipeline_closes_total": 0,
+    "vision_closes_total": 0,
+    "micro_closes_total": 0,
+    "revops_closes_total": 0,
+    "ops_closes_total": 0,
+    "returns_closes_total": 0,
+    "cashflow_closes_total": 0,
+    "reputation_closes_total": 0,
+    "forecast_closes_total": 0,
+    "rollup_closes_total": 0,
+    "auto_runs_total": 0,
+})
+
+OPENAPI_TAGS: list[str] = [
+    "Health",
+    "AI",
+    "Data",
+    "Analytics",
+    "Seller OS",
+    "Vision",
+    "Verticals",
+    "Admin",
+    "Ops",
+]
+
+DOMAIN_CLOSES: list[str] = [
+    "seller",
+    "pipeline",
+    "vision",
+    "micro",
+    "revenue",
+    "ops",
+    "returns",
+    "cashflow",
+    "reputation",
+    "forecast",
+    "rollup",
+    "auto",
+]
+
+
+def bump(key: str, n: int = 1) -> None:
+    """Increment an operational counter in the shared `COUNTERS` singleton."""
+    with contextlib.suppress(Exception):
+        COUNTERS[key] += n
+
+
+def render_metrics() -> str:
+    """Render Prometheus exposition text for `COUNTERS` and process liveness."""
+    lines = ["# HELP omni_one_requests Total Omni-One ops requests", "# TYPE omni_one_requests counter"]
+    for k, v in COUNTERS.items():
+        lines.append(f'omni_one_requests{{op="{k}"}} {int(v)}')
+    lines.append("# HELP omni_one_up 1 if process alive")
+    lines.append("# TYPE omni_one_up gauge")
+    lines.append("omni_one_up 1")
+    return "\n".join(lines) + "\n"
+
+
+prometheus_text = render_metrics
+
+
+def mount_meta_routes(app: FastAPI) -> None:
+    """Register `/metrics`, `/api/v1/seller/export.csv`, and `/api/v1/openapi-tags`."""
+
+    @app.get("/metrics", tags=["Ops"], response_class=PlainTextResponse, summary="Prometheus metrics ($0)")
+    async def metrics() -> PlainTextResponse:
+        return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")
+
+    @app.get("/api/v1/seller/export.csv", tags=["Seller OS"], summary="Briefing KPIs + actions as CSV")
+    async def seller_export_csv(demo: bool = True, seed: int = 42):
+        from omni_one.packs.seller_export import briefing_to_csv
+        from omni_one.packs.seller_os import (
+            build_seller_briefing,
+            ingest_seller_folder,
+            make_seller_demo_folder,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+            events, _ = ingest_seller_folder(d)
+            b = build_seller_briefing(events)
+            bump("briefings_total")
+            csv_text = briefing_to_csv(b)
+        return Response(
+            content=csv_text,
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=briefing.csv"},
+        )
+
+    @app.get("/api/v1/openapi-tags", tags=["Ops"], summary="Tag catalog for integrators")
+    async def tags() -> dict:
+        from omni_one import mcp_server as _mcp
+
+        return {
+            "tags": list(OPENAPI_TAGS),
+            "closes": list(DOMAIN_CLOSES),
+            "v2_capabilities": [
+                "verifiable_close_protocol_v1",
+                "omnichannel_10_connectors",
+                "payout_reconciliation",
+                "sku_unit_economics",
+                "working_capital_reorder_optimizer",
+                "counterfactual_what_if_simulator",
+                "longitudinal_close_memory",
+                "multipart_browser_upload_close",
+                "mcp_jsonrpc_2_0",
+            ],
+            "v2_1_capabilities": [
+                "selective_disclosure_proof_certificates",
+                "tax_and_cash_reserve_vault",
+                "morning_brief_html_digest",
+                "persistent_action_checklist",
+                "folder_watcher_auto_close",
+                "mcp_resources_and_prompts",
+            ],
+            "v2_2_capabilities": [
+                "double_entry_general_ledger",
+                "cpa_exports_qbo_xero_beancount",
+                "cryptographic_close_diff",
+                "reproducible_benchmarks",
+            ],
+            "v2_3_capabilities": [
+                "self_verifying_cpa_audit_packet",
+                "standalone_offline_verify_py",
+                "multi_currency_fx_normalization",
+                "cross_border_fx_sensitivity",
+            ],
+            "v2_4_capabilities": [
+                "margin_sentinel_early_warning",
+                "webhook_notification_payloads_slack_discord_teams_email",
+                "typescript_sdk_v2_4_full_sidecar_parity",
+                "accountant_pwa_v2_4_audit_fx_export",
+            ],
+            "v2_5_capabilities": [
+                "marketplace_fee_schedule_auditor_and_dispute_tickets",
+                "multi_shop_multi_currency_portfolio_merkle_consolidation",
+                "dynamic_shell_completions_bash_zsh_fish",
+                "cli_dx_version_and_doctor_json",
+            ],
+            "v2_6_capabilities": [
+                "working_capital_cash_runway_and_supplier_terms_planner",
+                "privacy_safe_customer_cohort_retention_and_rfm_ltv",
+                "modular_cli_commands_facade_architecture",
+                "typescript_sdk_v2_6_runway_and_cohorts_parity",
+            ],
+            "v2_7_capabilities": [
+                "irs_1099k_schedule_c_tax_season_reconciliation_and_1040es",
+                "unit_economics_sku_pricing_and_bundle_optimizer",
+                "modular_rest_api_routes_facade_architecture",
+                "typescript_sdk_v2_7_tax_season_and_pricing_parity",
+            ],
+            "mcp": {
+                "server": "src/omni_one/mcp_server.py",
+                "tools": len(_mcp.TOOLS),
+                "resources": len(_mcp.RESOURCES) + len(_mcp.RESOURCE_TEMPLATES),
+                "prompts": len(_mcp.PROMPTS),
+                "protocol": _mcp.MCP_PROTOCOL_VERSION,
+            },
+            "free": True,
+        }
+
+
+__all__ = [
+    "COUNTERS",
+    "DOMAIN_CLOSES",
+    "OPENAPI_TAGS",
+    "bump",
+    "mount_meta_routes",
+    "prometheus_text",
+    "render_metrics",
+]

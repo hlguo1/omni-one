@@ -1,0 +1,1698 @@
+"""
+Omni-One REST API Seller OS & sidecar routes (`/api/v1/seller/*`).
+
+Registers Daily Close, ephemeral multipart upload close, VCP verification &
+selective-disclosure proof cards, Morning Brief HTML digest (GET/POST), Tax &
+Cash Reserve Vault, Double-Entry General Ledger & CPA exports, Cryptographic
+Close Diff, Self-Verifying CPA Audit Packet, Multi-Currency FX Normalization,
+Margin Sentinel, Notification Payloads, Marketplace Fee Schedule Auditor,
+Multi-Shop Portfolio Consolidator, Working-Capital Cash Runway, Customer Cohorts
+& RFM/LTV, IRS 1099-K / Schedule C Tax-Season Reconciliation, Unit-Economics
+SKU Pricing & Bundle Optimizer, Action Checklist (GET/POST), What-If Simulator,
+Longitudinal History, and Daily Close CSV export. $0, offline-first.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+
+from omni_one.api.routes.meta import bump
+
+_UPLOAD_ALLOWED_EXT = {
+    ".csv", ".tsv", ".txt", ".json", ".eml", ".md", ".log",
+    ".jpg", ".jpeg", ".png", ".webp", ".pdf",
+}
+_UPLOAD_MAX_FILES = 25
+_UPLOAD_MAX_TOTAL_BYTES = 10 * 1024 * 1024  # 10 MB total
+_UPLOAD_MAX_FILE_BYTES = 5 * 1024 * 1024    # 5 MB per file
+
+
+def _safe_upload_name(raw: str, idx: int) -> str:
+    base = Path(str(raw or f"file_{idx}.csv")).name
+    clean = re.sub(r"[^A-Za-z0-9._\-]", "_", base).lstrip(".")
+    return clean[:120] or f"file_{idx}.csv"
+
+
+def _resolve_folder_or_400(folder: str) -> Path:
+    from omni_one.infra.security import resolve_seller_folder as _resolve
+
+    try:
+        return _resolve(str(folder))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _load_close_from_path_for_api(raw_path: str) -> dict[str, Any]:
+    """Safely load a close JSON object from a directory (containing close.json) or JSON file."""
+    p = Path(str(raw_path)).expanduser()
+    if p.exists() and p.is_dir():
+        safe_dir = _resolve_folder_or_400(str(p))
+        c_file = (safe_dir / "close.json").resolve()
+        if not c_file.is_relative_to(safe_dir):
+            raise HTTPException(status_code=400, detail=f"Close path escapes allowed root: {raw_path}")
+    else:
+        parent = p.parent if str(p.parent) else Path(".")
+        safe_parent = _resolve_folder_or_400(str(parent))
+        c_file = (safe_parent / p.name).resolve()
+        if not c_file.is_relative_to(safe_parent):
+            raise HTTPException(status_code=400, detail=f"Close path escapes allowed root: {raw_path}")
+    if not c_file.exists() or not c_file.is_file():
+        raise HTTPException(status_code=400, detail=f"close.json not found at {c_file}")
+    try:
+        data = json.loads(c_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid close JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail=f"Close file must contain a JSON object: {c_file}")
+    return data
+
+
+def _resolve_close_and_proof_for_api(
+    payload: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Resolve (close, optional_full_proof) from close, close_dir, folder, latest store, or demo."""
+    from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+    from omni_one.infra.store import LocalStore
+    from omni_one.packs.seller_close import build_daily_close
+    from omni_one.packs.seller_os import (
+        build_seller_briefing,
+        ingest_seller_folder,
+        make_seller_demo_folder,
+    )
+    from omni_one.packs.seller_scenarios import run_all_scenarios
+
+    shop = str(payload.get("shop") or "our shop")
+    locale = str(payload.get("locale") or "en")
+    seed = int(payload.get("seed", 42))
+
+    provided_close = payload.get("close")
+    if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+        provided_proof = payload.get("proof") if isinstance(payload.get("proof"), dict) else None
+        return provided_close, provided_proof
+
+    close_dir = payload.get("close_dir")
+    if close_dir:
+        cdir = _resolve_folder_or_400(str(close_dir))
+        c_file = cdir / "close.json"
+        if not c_file.exists():
+            raise HTTPException(status_code=400, detail=f"close.json not found in {cdir}")
+        c_obj = json.loads(c_file.read_text(encoding="utf-8"))
+        p_file = cdir / "proof.json"
+        p_obj = json.loads(p_file.read_text(encoding="utf-8")) if p_file.exists() else None
+        return c_obj, p_obj
+
+    folder = payload.get("folder")
+    if folder:
+        p = _resolve_folder_or_400(str(folder))
+        events, _ = ingest_seller_folder(p)
+        c_obj = build_daily_close(
+            events,
+            build_seller_briefing(events),
+            run_all_scenarios(events),
+            shop=shop,
+            locale=locale,
+            source_folder=p,
+        )
+        prev = str(((c_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+        fp = build_close_proof(c_obj, events=events, source_folder=p, chain_prev=prev)
+        return c_obj, fp
+
+    if payload.get("demo") is False:
+        latest = LocalStore().load_latest_close(shop)
+        if latest and isinstance(latest.get("close"), dict):
+            return latest["close"], latest.get("proof")
+
+    with tempfile.TemporaryDirectory(prefix="omni-api-demo-") as tmp:
+        d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+        events, _ = ingest_seller_folder(d)
+        c_obj = build_daily_close(
+            events,
+            build_seller_briefing(events),
+            run_all_scenarios(events),
+            shop=shop,
+            locale=locale,
+            source_folder=d,
+        )
+        prev = str(((c_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+        fp = build_close_proof(c_obj, events=events, source_folder=d, chain_prev=prev)
+        return c_obj, fp
+
+
+def mount_seller_sidecar_routes(app: FastAPI) -> None:
+    """Register all Seller OS close and v2.0-v2.6 sidecar routes onto `app`."""
+
+    @app.post("/api/v1/seller/close", tags=["Seller OS"], summary="DAILY CLOSE: profit + SKU P&L + reorder/PO + replies + leaks + VCP proof ($0)")
+    async def seller_close(payload: dict) -> dict:
+        """5-min morning ritual. demo=true or folder=path. Returns close bundle + VCP proof."""
+        folder = payload.get("folder")
+        use_demo = payload.get("demo", False) or not folder
+        seed = int(payload.get("seed", 42))
+        shop = str(payload.get("shop", "our shop"))
+        locale = str(payload.get("locale", "en"))
+        cash_budget = payload.get("cash_budget_usd")
+        budget_f = float(cash_budget) if cash_budget not in (None, "") else None
+        remember = bool(payload.get("remember", False))
+        include_full_proof = bool(payload.get("include_full_proof", False))
+
+        from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+        from omni_one.packs.seller_close import build_daily_close
+        from omni_one.packs.seller_os import (
+            build_seller_briefing,
+            ingest_seller_folder,
+            make_seller_demo_folder,
+        )
+        from omni_one.packs.seller_scenarios import run_all_scenarios
+
+        if use_demo:
+            with tempfile.TemporaryDirectory() as tmp:
+                d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+                events, report = ingest_seller_folder(d)
+                b = build_seller_briefing(events)
+                scen = run_all_scenarios(events)
+                c = build_daily_close(
+                    events, b, scen, shop=shop, locale=locale,
+                    source_folder=d, cash_budget_usd=budget_f, remember=remember,
+                )
+                c["ingest_report"] = report
+                if include_full_proof:
+                    prev = ((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+                    c["full_proof"] = build_close_proof(c, events=events, source_folder=d, chain_prev=str(prev))
+                bump("closes_total")
+                return c
+        p = _resolve_folder_or_400(str(folder))
+        events, report = ingest_seller_folder(p)
+        b = build_seller_briefing(events)
+        scen = run_all_scenarios(events)
+        c = build_daily_close(
+            events, b, scen, shop=shop, locale=locale,
+            source_folder=p, cash_budget_usd=budget_f, remember=remember,
+        )
+        c["ingest_report"] = report
+        if include_full_proof:
+            prev = ((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+            c["full_proof"] = build_close_proof(c, events=events, source_folder=p, chain_prev=str(prev))
+        bump("closes_total")
+        return c
+
+    @app.post(
+        "/api/v1/seller/close/upload",
+        tags=["Seller OS"],
+        summary="UPLOAD CLOSE: drop CSVs, DMs, reviews & invoice photos -> instant verified Daily Close (ephemeral, zero retention)",
+    )
+    async def seller_close_upload(
+        files: list[UploadFile] = File(..., description="Messy shop files (CSVs, DMs, reviews, invoice photos)"),  # noqa: B008
+        shop: str = Form(default="our shop"),
+        locale: str = Form(default="en"),
+        cash_budget_usd: float | None = Form(default=None),
+        remember: bool = Form(default=False),
+        include_full_proof: bool = Form(default=True),
+    ) -> dict:
+        """Zero-friction browser upload close. Files live only in an ephemeral temp dir wiped before return."""
+        from omni_one.infra.security import check_upload, get_rate_limiter
+
+        if not get_rate_limiter().allow("seller_close_upload"):
+            raise HTTPException(status_code=429, detail="Rate limited. Try again shortly.")
+        if not files:
+            raise HTTPException(status_code=400, detail="At least one file is required")
+        if len(files) > _UPLOAD_MAX_FILES:
+            raise HTTPException(status_code=400, detail=f"Too many files ({len(files)} > {_UPLOAD_MAX_FILES})")
+
+        from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+        from omni_one.packs.seller_close import build_daily_close
+        from omni_one.packs.seller_os import build_seller_briefing, ingest_seller_folder
+        from omni_one.packs.seller_scenarios import run_all_scenarios
+
+        total_bytes = 0
+        uploaded_names: list[str] = []
+        with tempfile.TemporaryDirectory(prefix="omni-upload-") as tmp:
+            root = Path(tmp)
+            for idx, uf in enumerate(files):
+                safe_name = _safe_upload_name(uf.filename or f"upload_{idx}.csv", idx)
+                ext = Path(safe_name).suffix.lower()
+                if ext not in _UPLOAD_ALLOWED_EXT:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Unsupported file type {ext or '(none)'} for {safe_name}",
+                    )
+                raw = await uf.read()
+                if len(raw) > _UPLOAD_MAX_FILE_BYTES:
+                    raise HTTPException(status_code=413, detail=f"File {safe_name} exceeds 5MB limit")
+                total_bytes += len(raw)
+                if total_bytes > _UPLOAD_MAX_TOTAL_BYTES:
+                    raise HTTPException(status_code=413, detail="Total upload exceeds 10MB limit")
+                if ext in {".jpg", ".jpeg", ".png", ".webp", ".pdf"} and len(raw) >= 10:
+                    try:
+                        check_upload(safe_name, raw, uf.content_type, max_mb=5)
+                    except ValueError as ve:
+                        raise HTTPException(status_code=400, detail=str(ve)) from ve
+                dest = root / safe_name
+                if dest.exists():
+                    dest = root / f"{idx}_{safe_name}"
+                dest.write_bytes(raw)
+                uploaded_names.append(dest.name)
+
+            events, report = ingest_seller_folder(root)
+            b = build_seller_briefing(events)
+            scen = run_all_scenarios(events)
+            c = build_daily_close(
+                events, b, scen, shop=shop, locale=locale,
+                source_folder=root, cash_budget_usd=cash_budget_usd, remember=remember,
+            )
+            c["ingest_report"] = {
+                **report,
+                "uploaded_files": uploaded_names,
+                "uploaded_bytes": total_bytes,
+                "ephemeral_wiped": True,
+            }
+            if include_full_proof:
+                prev = ((c.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN
+                c["full_proof"] = build_close_proof(c, events=events, source_folder=root, chain_prev=str(prev))
+
+        bump("closes_total")
+        bump("close_uploads_total")
+        return c
+
+    @app.post(
+        "/api/v1/seller/verify",
+        tags=["Seller OS"],
+        summary="VCP VERIFY: cryptographically verify close.json + proof.json Merkle roots, digest & chain ($0)",
+    )
+    async def seller_verify(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        """Verify a Verifiable Close Protocol (VCP v1) proof receipt against a close bundle."""
+        from omni_one.core.proof import verify_close_bundle, verify_close_proof
+
+        close_dir = payload.get("close_dir")
+        source_folder = payload.get("folder")
+        expected_prev = payload.get("expected_prev_chain")
+        recompute = bool(payload.get("recompute", False))
+
+        if close_dir:
+            cdir = _resolve_folder_or_400(str(close_dir))
+            sdir = _resolve_folder_or_400(str(source_folder)) if source_folder else None
+            res = verify_close_bundle(cdir, source_folder=sdir, expected_prev_chain=expected_prev, recompute=recompute)
+            bump("close_verifies_total")
+            return res
+
+        close_obj = payload.get("close")
+        proof_obj = payload.get("proof")
+        if isinstance(close_obj, dict) and isinstance(proof_obj, dict):
+            res = verify_close_proof(close_obj, proof_obj, expected_prev_chain=expected_prev)
+            bump("close_verifies_total")
+            return res
+
+        raise HTTPException(status_code=400, detail="Provide either {close, proof} or {close_dir}")
+
+    @app.post(
+        "/api/v1/seller/prove",
+        tags=["Seller OS"],
+        summary="VCP SELECTIVE DISCLOSURE: prove a single KPI/claim (JSON or offline-verifying HTML certificate) ($0)",
+    )
+    async def seller_prove(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Issue a zero-PII VCP selective-disclosure Merkle inclusion proof or HTML certificate card."""
+        from omni_one.core.proof import build_close_proof
+        from omni_one.infra.store import LocalStore
+        from omni_one.packs.proof_card import (
+            build_selective_disclosure,
+            list_available_claims,
+            render_proof_certificate_html,
+        )
+
+        claim_id = str(payload.get("claim_id") or "kpi:true_profit")
+        recipient = str(payload.get("recipient") or "")
+        shop = str(payload.get("shop") or "our shop")
+        fmt = str(payload.get("format") or "json").strip().lower()
+        list_claims = bool(payload.get("list_claims", False))
+
+        proof_obj: dict[str, Any] | None = None
+        if isinstance(payload.get("proof"), dict):
+            proof_obj = payload["proof"]
+        elif payload.get("close_dir"):
+            cdir = _resolve_folder_or_400(str(payload["close_dir"]))
+            p_file = cdir / "proof.json"
+            c_file = cdir / "close.json"
+            if p_file.exists():
+                proof_obj = json.loads(p_file.read_text(encoding="utf-8"))
+            elif c_file.exists():
+                proof_obj = build_close_proof(json.loads(c_file.read_text(encoding="utf-8")))
+            else:
+                raise HTTPException(status_code=400, detail=f"Neither proof.json nor close.json found in {cdir}")
+        elif payload.get("demo") is False:
+            latest = LocalStore().load_latest_close(shop)
+            if latest:
+                if isinstance(latest.get("proof"), dict) and latest["proof"].get("claims"):
+                    proof_obj = latest["proof"]
+                elif isinstance(latest.get("close"), dict):
+                    proof_obj = build_close_proof(latest["close"])
+            if proof_obj is None:
+                raise HTTPException(status_code=404, detail=f"No persisted close found for shop {shop!r}")
+        else:
+            c_obj, fp = _resolve_close_and_proof_for_api(payload)
+            proof_obj = fp if fp is not None else build_close_proof(c_obj)
+
+        if list_claims:
+            claims = list_available_claims(proof_obj)
+            bump("close_verifies_total")
+            return {
+                "shop": proof_obj.get("shop", shop),
+                "date": proof_obj.get("date", ""),
+                "evidence_root": proof_obj.get("evidence_root", ""),
+                "claim_count": len(claims),
+                "claims": claims,
+            }
+
+        try:
+            disclosure = build_selective_disclosure(proof_obj, claim_id, recipient=recipient)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        bump("close_verifies_total")
+        if fmt == "html":
+            return HTMLResponse(
+                content=render_proof_certificate_html(disclosure),
+                media_type="text/html; charset=utf-8",
+            )
+        return disclosure
+
+    @app.get(
+        "/api/v1/seller/digest.html",
+        tags=["Seller OS"],
+        response_class=HTMLResponse,
+        summary="MORNING BRIEF HTML DIGEST (GET): zero-CDN printable HTML brief with inline SVG charts & Tax Vault ($0)",
+    )
+    async def seller_digest_html_get(
+        demo: bool = True,
+        seed: int = 42,
+        shop: str = "our shop",
+        locale: str = "en",
+        sales_tax_rate_pct: float = 0.0,
+        income_tax_rate_pct: float = 25.0,
+        cash_on_hand_usd: float | None = None,
+    ) -> HTMLResponse:
+        from omni_one.packs.action_checklist import ActionChecklist
+        from omni_one.packs.digest_html import render_morning_brief_html
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        close_obj, proof_obj = _resolve_close_and_proof_for_api(
+            {"demo": demo, "seed": seed, "shop": shop, "locale": locale}
+        )
+        tax_res = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=sales_tax_rate_pct,
+            income_tax_rate_pct=income_tax_rate_pct,
+            cash_on_hand_usd=cash_on_hand_usd,
+        )
+        ck = ActionChecklist().list_items(shop)
+        html_str = render_morning_brief_html(
+            close_obj,
+            tax_reserve=tax_res,
+            checklist=ck if ck.get("items") else None,
+            proof=proof_obj,
+        )
+        bump("closes_total")
+        return HTMLResponse(content=html_str, media_type="text/html; charset=utf-8")
+
+    @app.post(
+        "/api/v1/seller/digest.html",
+        tags=["Seller OS"],
+        response_class=HTMLResponse,
+        summary="MORNING BRIEF HTML DIGEST (POST): zero-CDN printable HTML brief from close/folder/demo ($0)",
+    )
+    async def seller_digest_html_post(payload: dict = Body(default_factory=dict)) -> HTMLResponse:  # noqa: B008
+        from omni_one.packs.action_checklist import ActionChecklist
+        from omni_one.packs.digest_html import render_morning_brief_html
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        close_obj, proof_obj = _resolve_close_and_proof_for_api(payload)
+        shop = str(payload.get("shop") or close_obj.get("shop") or "our shop")
+        cash_raw = payload.get("cash_on_hand_usd")
+        cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+        tax_res = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=float(payload.get("sales_tax_rate_pct", 0.0) or 0.0),
+            income_tax_rate_pct=float(
+                payload.get("income_tax_rate_pct", 25.0)
+                if payload.get("income_tax_rate_pct") is not None
+                else 25.0
+            ),
+            cash_on_hand_usd=cash_val,
+            upcoming_bills_usd=float(payload.get("upcoming_bills_usd", 0.0) or 0.0),
+            period_days=int(payload.get("period_days", 7) or 7),
+        )
+        ck = ActionChecklist().list_items(shop)
+        html_str = render_morning_brief_html(
+            close_obj,
+            tax_reserve=tax_res,
+            checklist=ck if ck.get("items") else None,
+            proof=proof_obj,
+        )
+        bump("closes_total")
+        return HTMLResponse(content=html_str, media_type="text/html; charset=utf-8")
+
+    @app.post(
+        "/api/v1/seller/tax-reserve",
+        tags=["Seller OS"],
+        summary="TAX & CASH RESERVE VAULT: deterministic sales/income tax escrow, restock reserve & Safe-to-Spend ($0)",
+    )
+    async def seller_tax_reserve(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        cash_raw = payload.get("cash_on_hand_usd")
+        cash_val = float(cash_raw) if cash_raw not in (None, "") else None
+        res = compute_tax_cash_reserve(
+            close_obj,
+            sales_tax_rate_pct=float(payload.get("sales_tax_rate_pct", 0.0) or 0.0),
+            income_tax_rate_pct=float(
+                payload.get("income_tax_rate_pct", 25.0)
+                if payload.get("income_tax_rate_pct") is not None
+                else 25.0
+            ),
+            cash_on_hand_usd=cash_val,
+            upcoming_bills_usd=float(payload.get("upcoming_bills_usd", 0.0) or 0.0),
+            period_days=int(payload.get("period_days", 7) or 7),
+        )
+        bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/ledger",
+        tags=["Seller OS"],
+        summary="DOUBLE-ENTRY LEDGER: penny-exact balanced general ledger journal (JSON, QuickBooks CSV, Xero CSV, or Beancount) ($0)",
+    )
+    async def seller_ledger(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Build a balanced double-entry general ledger journal and CPA export from a close."""
+        from omni_one.packs.accounting_ledger import (
+            build_double_entry_journal,
+            journal_to_beancount,
+            journal_to_qbo_csv,
+            journal_to_xero_csv,
+        )
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        provided_close = payload.get("close")
+        if isinstance(provided_close, dict) and provided_close.get("kpis") is not None:
+            close_obj = provided_close
+        elif payload.get("close_path"):
+            close_obj = _load_close_from_path_for_api(str(payload["close_path"]))
+        else:
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+
+        include_tax = bool(payload.get("include_tax_entries", True))
+        sales_tax = float(payload.get("sales_tax_rate_pct", 0.0) or 0.0)
+        income_tax = float(
+            payload["income_tax_rate_pct"] if payload.get("income_tax_rate_pct") is not None else 25.0
+        )
+        tax_res = (
+            compute_tax_cash_reserve(
+                close_obj,
+                sales_tax_rate_pct=sales_tax,
+                income_tax_rate_pct=income_tax,
+            )
+            if include_tax
+            else None
+        )
+
+        journal = build_double_entry_journal(
+            close_obj,
+            tax_reserve=tax_res,
+            shop=str(payload.get("shop") or ""),
+            include_tax_entries=include_tax,
+            currency=str(payload.get("currency") or "USD"),
+        )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt == "json":
+            bump("closes_total")
+            return journal
+        if fmt == "qbo":
+            bump("closes_total")
+            return PlainTextResponse(content=journal_to_qbo_csv(journal))
+        if fmt == "xero":
+            bump("closes_total")
+            return PlainTextResponse(content=journal_to_xero_csv(journal))
+        if fmt == "beancount":
+            bump("closes_total")
+            return PlainTextResponse(content=journal_to_beancount(journal))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported ledger format {fmt!r}. Use json|qbo|xero|beancount.",
+        )
+
+    @app.post(
+        "/api/v1/seller/diff",
+        tags=["Seller OS"],
+        summary="CRYPTOGRAPHIC CLOSE DIFF: exact profit variance bridge, SKU movers, reorder deltas & VCP chain audit ($0)",
+    )
+    async def seller_diff(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Compare two close bundles (JSON variance bridge, Markdown, or terminal diff)."""
+        from omni_one.packs.close_diff import (
+            diff_closes,
+            make_demo_diff_pair,
+            render_diff_markdown,
+            render_diff_terminal,
+        )
+
+        raw_a = payload.get("close_a")
+        raw_b = payload.get("close_b")
+        path_a = payload.get("path_a")
+        path_b = payload.get("path_b")
+
+        has_a = isinstance(raw_a, dict) or bool(path_a)
+        has_b = isinstance(raw_b, dict) or bool(path_b)
+
+        if has_a or has_b:
+            if not (has_a and has_b):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Provide both close_a/path_a and close_b/path_b, or set demo=true.",
+                )
+            close_a = raw_a if isinstance(raw_a, dict) else _load_close_from_path_for_api(str(path_a))
+            close_b = raw_b if isinstance(raw_b, dict) else _load_close_from_path_for_api(str(path_b))
+        elif payload.get("demo", True):
+            close_a, close_b = make_demo_diff_pair()
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide both close_a/path_a and close_b/path_b, or set demo=true.",
+            )
+
+        diff_res = diff_closes(
+            close_a,
+            close_b,
+            label_a=str(payload.get("label_a") or ""),
+            label_b=str(payload.get("label_b") or ""),
+        )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt == "json":
+            bump("closes_total")
+            return diff_res
+        if fmt == "markdown":
+            bump("closes_total")
+            return PlainTextResponse(content=render_diff_markdown(diff_res))
+        if fmt == "terminal":
+            bump("closes_total")
+            return PlainTextResponse(content=render_diff_terminal(diff_res))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported diff format {fmt!r}. Use json|markdown|terminal.",
+        )
+
+    @app.post(
+        "/api/v1/seller/audit-packet",
+        tags=["Seller OS"],
+        summary="SELF-VERIFYING CPA AUDIT PACKET: deterministic JSON metadata or .zip archive with offline verify.py ($0)",
+    )
+    async def seller_audit_packet(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Build a tamper-evident CPA & SBA-lender audit packet (JSON metadata or deterministic .zip)."""
+        from omni_one.core.proof import GENESIS_CHAIN, build_close_proof
+        from omni_one.packs.audit_packet import build_audit_packet, build_audit_packet_zip_bytes
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "zip"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported audit-packet format {fmt!r}. Use json|zip.",
+            )
+
+        raw_tax = payload.get("income_tax_rate_pct")
+        try:
+            income_tax_rate_pct = float(raw_tax) if raw_tax is not None else 25.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid income_tax_rate_pct: {raw_tax!r}",
+            ) from exc
+
+        close_obj, resolved_proof = _resolve_close_and_proof_for_api(payload)
+        candidate_proof = resolved_proof if isinstance(resolved_proof, dict) else close_obj.get("full_proof")
+        if (
+            isinstance(candidate_proof, dict)
+            and isinstance(candidate_proof.get("claims"), list)
+            and bool(candidate_proof.get("claims"))
+            and candidate_proof.get("close_digest")
+            and candidate_proof.get("evidence_root")
+            and candidate_proof.get("chain_hash")
+        ):
+            proof_obj = candidate_proof
+        else:
+            prev = str(((close_obj.get("proof") or {}).get("chain_prev")) or GENESIS_CHAIN)
+            proof_obj = build_close_proof(close_obj, chain_prev=prev)
+
+        disclosure_claim_id = str(
+            payload.get("disclosure_claim_id") or payload.get("claim_id") or "kpi:true_profit"
+        )
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        tax_res = compute_tax_cash_reserve(close_obj, income_tax_rate_pct=income_tax_rate_pct)
+
+        if fmt == "zip":
+            zip_bytes, meta = build_audit_packet_zip_bytes(
+                close_obj,
+                proof_obj,
+                tax_reserve=tax_res,
+                disclosure_claim_id=disclosure_claim_id,
+                shop=shop_override,
+            )
+            raw_shop = str(meta.get("shop") or shop_override or "our-shop").strip().lower()
+            slug = re.sub(r"[^a-z0-9]+", "-", raw_shop).strip("-")[:48] or "shop"
+            close_date = re.sub(r"[^0-9\-]", "", str(meta.get("date") or ""))[:10]
+            safe_name = (
+                f"omni-audit-packet-{slug}-{close_date}.zip"
+                if close_date
+                else f"omni-audit-packet-{slug}.zip"
+            )
+            bump("closes_total")
+            return Response(
+                content=zip_bytes,
+                media_type="application/zip",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{safe_name}"',
+                    "X-Packet-Merkle-Root": str(meta["packet_merkle_root"]),
+                    "X-Packet-Zip-Sha256": str(meta["zip_sha256"]),
+                    "X-Zip-Sha256": str(meta["zip_sha256"]),
+                },
+            )
+
+        res = build_audit_packet(
+            close_obj,
+            proof_obj,
+            tax_reserve=tax_res,
+            disclosure_claim_id=disclosure_claim_id,
+            shop=shop_override,
+            include_zip_b64=bool(payload.get("include_zip_b64", False)),
+        )
+        bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/fx",
+        tags=["Seller OS"],
+        summary="MULTI-CURRENCY FX NORMALIZATION: exact Decimal P&L & SKU conversion, cross-border exposure & sensitivity ($0)",
+    )
+    async def seller_fx(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        """Normalize an Omni-One Daily Close into a target base currency with exact minor-unit math."""
+        from omni_one.packs.fx_normalize import normalize_close_currency
+
+        close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        base_currency = payload.get("base_currency", "USD")
+        source_currency = payload.get("source_currency", "USD")
+        component_currencies = payload.get("component_currencies")
+        rates = payload.get("rates")
+
+        try:
+            res = normalize_close_currency(
+                close_obj,
+                base_currency=base_currency,
+                source_currency=source_currency,
+                component_currencies=component_currencies,
+                rates=rates,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/sentinel",
+        tags=["Seller OS"],
+        summary="MARGIN SENTINEL: longitudinal MAD/IQR/OLS margin-drift early warning & VCP chain audit ($0)",
+    )
+    async def seller_sentinel(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze a close series (supplied, persisted history, or demo) for margin drift & anomalies."""
+        from omni_one.packs.close_memory import CloseMemory
+        from omni_one.packs.margin_sentinel import (
+            analyze_margin_sentinel,
+            make_demo_sentinel_series,
+            render_sentinel_markdown,
+            render_sentinel_terminal,
+        )
+
+        shop = str(payload.get("shop") or "our shop")
+
+        raw_min_hist = payload.get("min_history", 3)
+        if isinstance(raw_min_hist, bool):
+            raise HTTPException(status_code=400, detail="min_history must be an integer >= 1")
+        try:
+            min_history = int(raw_min_hist) if raw_min_hist is not None else 3
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid min_history: {raw_min_hist!r}") from exc
+        if min_history < 1:
+            raise HTTPException(status_code=400, detail="min_history must be >= 1")
+
+        raw_days = payload.get("days", 14)
+        if isinstance(raw_days, bool):
+            raise HTTPException(status_code=400, detail="days must be an integer >= 1")
+        try:
+            days = int(raw_days) if raw_days is not None else 14
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid days: {raw_days!r}") from exc
+        if days < 1:
+            raise HTTPException(status_code=400, detail="days must be >= 1")
+        if days > 3650:
+            raise HTTPException(status_code=400, detail="days must be <= 3650")
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        inject_drift = bool(payload.get("inject_drift", True))
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported sentinel format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        has_series = "series" in payload and payload["series"] is not None
+        has_history = "history" in payload and payload["history"] is not None
+        series: list[dict[str, Any]]
+        if has_series or has_history:
+            raw_series = payload["series"] if has_series else payload["history"]
+            if not isinstance(raw_series, list) or not all(isinstance(item, dict) for item in raw_series):
+                raise HTTPException(
+                    status_code=400,
+                    detail="series must be a list of close or history JSON objects",
+                )
+            series = raw_series
+        else:
+            demo_flag = payload.get("demo")
+            if demo_flag is True:
+                series = make_demo_sentinel_series(
+                    seed=seed,
+                    days=days,
+                    shop=shop,
+                    inject_drift=inject_drift,
+                )
+            elif demo_flag is False:
+                series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+            else:
+                hist_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
+                if hist_series:
+                    series = hist_series
+                else:
+                    series = make_demo_sentinel_series(
+                        seed=seed,
+                        days=days,
+                        shop=shop,
+                        inject_drift=inject_drift,
+                    )
+
+        report = analyze_margin_sentinel(series, shop=shop, min_history=min_history)
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_sentinel_markdown(report))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_sentinel_terminal(report))
+        return report
+
+    @app.post(
+        "/api/v1/seller/notify",
+        tags=["Seller OS"],
+        summary="NOTIFICATION PAYLOADS: deterministic Slack, Discord, MS Teams & Email close payloads ($0)",
+    )
+    async def seller_notify(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        """Format a Daily Close into a deterministic webhook/digest payload (slack|discord|teams|email)."""
+        from omni_one.packs.close_memory import CloseMemory
+        from omni_one.packs.margin_sentinel import (
+            analyze_margin_sentinel,
+            make_demo_sentinel_series,
+        )
+        from omni_one.packs.notify_formats import SUPPORTED_CHANNELS, build_notification_payload
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        raw_channel = payload.get("channel") if payload.get("channel") is not None else "slack"
+        norm_channel = str(raw_channel).strip().lower()
+        if norm_channel not in SUPPORTED_CHANNELS:
+            supported = ", ".join(SUPPORTED_CHANNELS)
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported notification channel {raw_channel!r}. Supported channels: {supported}",
+            )
+
+        raw_income_tax = payload.get("income_tax_rate_pct")
+        try:
+            income_tax_rate_pct = float(raw_income_tax) if raw_income_tax is not None else 25.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid income_tax_rate_pct: {raw_income_tax!r}",
+            ) from exc
+
+        raw_sales_tax = payload.get("sales_tax_rate_pct")
+        try:
+            sales_tax_rate_pct = float(raw_sales_tax) if raw_sales_tax is not None else 0.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid sales_tax_rate_pct: {raw_sales_tax!r}",
+            ) from exc
+
+        close_obj, proof_obj = _resolve_close_and_proof_for_api(payload)
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        eff_shop = shop_override or str(close_obj.get("shop") or "our shop")
+
+        tax_res: dict[str, Any] | None = None
+        if isinstance(payload.get("tax_reserve"), dict):
+            tax_res = payload["tax_reserve"]
+        elif bool(payload.get("include_tax_reserve", True)):
+            tax_res = compute_tax_cash_reserve(
+                close_obj,
+                sales_tax_rate_pct=sales_tax_rate_pct,
+                income_tax_rate_pct=income_tax_rate_pct,
+            )
+
+        sentinel_obj: dict[str, Any] | None = None
+        if isinstance(payload.get("sentinel"), dict):
+            sentinel_obj = payload["sentinel"]
+        elif bool(payload.get("include_sentinel", False)):
+            if payload.get("demo") is False:
+                s_series = list(CloseMemory().get_history(shop=eff_shop, limit=60).get("series") or [])
+            else:
+                s_series = make_demo_sentinel_series(
+                    seed=int(payload.get("seed", 42) if payload.get("seed") is not None else 42),
+                    days=int(payload.get("days", 14) if payload.get("days") is not None else 14),
+                    shop=eff_shop,
+                    inject_drift=bool(payload.get("inject_drift", True)),
+                )
+            sentinel_obj = analyze_margin_sentinel(s_series, shop=eff_shop)
+
+        try:
+            res = build_notification_payload(
+                close_obj,
+                channel=norm_channel,
+                tax_reserve=tax_res,
+                proof=proof_obj,
+                sentinel=sentinel_obj,
+                shop=shop_override,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        return res
+
+    @app.post(
+        "/api/v1/seller/fee-audit",
+        tags=["Seller OS"],
+        summary="FEE SCHEDULE AUDITOR: 8-platform exact Decimal overcharge audit & copy-paste dispute tickets ($0)",
+    )
+    async def seller_fee_audit(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit marketplace/processor fees against published/custom schedules and draft dispute tickets."""
+        from omni_one.packs.fee_auditor import (
+            audit_marketplace_fees,
+            make_demo_fee_audit_events,
+            render_fee_audit_markdown,
+            render_fee_audit_terminal,
+        )
+        from omni_one.packs.seller_os import ingest_seller_folder
+
+        shop = str(payload.get("shop") or "our shop")
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        raw_tol_usd = payload.get("tolerance_usd", 0.05)
+        if isinstance(raw_tol_usd, bool):
+            raise HTTPException(status_code=400, detail="tolerance_usd must be a non-negative number")
+        try:
+            tolerance_usd = float(raw_tol_usd) if raw_tol_usd is not None else 0.05
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid tolerance_usd: {raw_tol_usd!r}") from exc
+        if tolerance_usd < 0:
+            raise HTTPException(status_code=400, detail="tolerance_usd must be >= 0")
+
+        raw_tol_bps = payload.get("tolerance_bps", 25)
+        if isinstance(raw_tol_bps, bool):
+            raise HTTPException(status_code=400, detail="tolerance_bps must be a non-negative integer")
+        try:
+            tolerance_bps = int(raw_tol_bps) if raw_tol_bps is not None else 25
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid tolerance_bps: {raw_tol_bps!r}") from exc
+        if tolerance_bps < 0:
+            raise HTTPException(status_code=400, detail="tolerance_bps must be >= 0")
+
+        raw_period_days = payload.get("period_days", 1)
+        if isinstance(raw_period_days, bool):
+            raise HTTPException(status_code=400, detail="period_days must be an integer >= 1")
+        try:
+            period_days = int(raw_period_days) if raw_period_days is not None else 1
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid period_days: {raw_period_days!r}") from exc
+        if period_days < 1:
+            raise HTTPException(status_code=400, detail="period_days must be >= 1")
+
+        schedules = payload.get("schedules")
+        if schedules is not None and not isinstance(schedules, dict):
+            raise HTTPException(
+                status_code=400,
+                detail="schedules must be a JSON object mapping channel names to schedule objects",
+            )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported fee-audit format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        data: list[dict[str, Any]] | dict[str, Any]
+        if "events" in payload and payload["events"] is not None:
+            raw_events = payload["events"]
+            if not isinstance(raw_events, list) or not all(isinstance(item, dict) for item in raw_events):
+                raise HTTPException(status_code=400, detail="events must be a list of event JSON objects")
+            data = raw_events
+        elif "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            data = raw_close
+        elif payload.get("folder"):
+            p = _resolve_folder_or_400(str(payload["folder"]))
+            events, _ = ingest_seller_folder(p)
+            data = events
+        elif payload.get("demo", True):
+            data = make_demo_fee_audit_events(seed=seed, shop=shop)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide events, close, folder, or set demo=true.",
+            )
+
+        try:
+            res = audit_marketplace_fees(
+                data,
+                schedules=schedules,
+                tolerance_usd=tolerance_usd,
+                tolerance_bps=tolerance_bps,
+                period_days=period_days,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_fee_audit_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_fee_audit_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/portfolio",
+        tags=["Seller OS"],
+        summary="PORTFOLIO CONSOLIDATOR: multi-shop multi-currency roll-up with RFC-6962 Merkle root & ledger ($0)",
+    )
+    async def seller_portfolio(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Consolidate multi-shop closes into one reporting currency with optional Merkle verification."""
+        from omni_one.packs.portfolio_consolidator import (
+            consolidate_portfolio,
+            make_demo_portfolio,
+            render_portfolio_markdown,
+            render_portfolio_terminal,
+            verify_portfolio_rollup,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        base_currency = payload.get("base_currency", "USD")
+        if not isinstance(base_currency, str):
+            raise HTTPException(status_code=400, detail=f"Invalid base_currency: {base_currency!r}")
+
+        rates = payload.get("rates")
+        if rates is not None and not isinstance(rates, dict):
+            raise HTTPException(status_code=400, detail="rates must be a JSON object")
+
+        intercompany_eliminations = payload.get("intercompany_eliminations")
+        include_ledger = bool(payload.get("include_ledger", True))
+        portfolio_name = str(payload.get("portfolio_name") or "Consolidated Portfolio")
+        verify = bool(payload.get("verify", False))
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported portfolio format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shops: list[dict[str, Any]]
+        if "shops" in payload and payload["shops"] is not None:
+            raw_shops = payload["shops"]
+            if not isinstance(raw_shops, list):
+                raise HTTPException(status_code=400, detail="shops must be a list of shop entry objects")
+            shops = raw_shops
+        elif payload.get("demo", True):
+            shops = make_demo_portfolio(seed=seed)
+        else:
+            raise HTTPException(status_code=400, detail="Provide shops list or set demo=true.")
+
+        try:
+            res = consolidate_portfolio(
+                shops,
+                base_currency=base_currency,
+                rates=rates,
+                intercompany_eliminations=intercompany_eliminations,
+                include_ledger=include_ledger,
+                portfolio_name=portfolio_name,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if verify:
+            res = dict(res)
+            res["verification"] = verify_portfolio_rollup(res)
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_portfolio_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_portfolio_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/runway",
+        tags=["Seller OS"],
+        summary="WORKING-CAPITAL CASH RUNWAY: exact integer-cent cash-flow simulation, payout lag & supplier terms what-if ($0)",
+    )
+    async def seller_runway(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Simulate working-capital cash runway, safe owner draw, and supplier payment-terms lift."""
+        from omni_one.packs.cash_runway import (
+            make_demo_runway_scenario,
+            render_runway_markdown,
+            render_runway_terminal,
+            simulate_cash_runway,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported runway format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        is_demo_scenario = False
+        scenario: dict[str, Any] = {}
+
+        if "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            close_obj = raw_close
+        elif payload.get("close_dir") or payload.get("folder"):
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        elif payload.get("demo", True):
+            scenario = make_demo_runway_scenario(seed=seed, shop=shop_override or "our shop")
+            close_obj = scenario["close"]
+            is_demo_scenario = True
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide close, close_dir, folder, or set demo=true.",
+            )
+
+        opening_cash_usd = (
+            payload["opening_cash_usd"]
+            if payload.get("opening_cash_usd") is not None
+            else (scenario["opening_cash_usd"] if is_demo_scenario else 2500.0)
+        )
+        horizon_days = payload["horizon_days"] if payload.get("horizon_days") is not None else 30
+        payout_lag_days = (
+            payload["payout_lag_days"]
+            if payload.get("payout_lag_days") is not None
+            else (scenario["payout_lag_days"] if is_demo_scenario else 2)
+        )
+        supplier_terms = (
+            payload["supplier_terms"] if payload.get("supplier_terms") is not None else "NET0"
+        )
+        fixed_bills = (
+            payload["fixed_bills"]
+            if payload.get("fixed_bills") is not None
+            else (scenario["fixed_bills"] if is_demo_scenario else None)
+        )
+        tax_reserve = payload.get("tax_reserve")
+        quarterly_tax_day = payload.get("quarterly_tax_day", 15)
+        safety_buffer_usd = (
+            payload["safety_buffer_usd"] if payload.get("safety_buffer_usd") is not None else 500.0
+        )
+
+        try:
+            res = simulate_cash_runway(
+                close_obj,
+                opening_cash_usd=opening_cash_usd,
+                horizon_days=horizon_days,
+                payout_lag_days=payout_lag_days,
+                supplier_terms=supplier_terms,
+                fixed_bills=fixed_bills,
+                tax_reserve=tax_reserve,
+                quarterly_tax_day=quarterly_tax_day,
+                safety_buffer_usd=safety_buffer_usd,
+                shop=shop_override,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_runway_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_runway_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/cohorts",
+        tags=["Seller OS"],
+        summary="CUSTOMER COHORTS & LTV: zero-PII SHA-256 retention cohorts, 6-segment RFM, LTV:CAC & win-back queue ($0)",
+    )
+    async def seller_cohorts(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Analyze privacy-safe customer cohort retention, RFM segmentation, LTV:CAC, and win-back targets."""
+        from omni_one.packs.cohort_ltv import (
+            analyze_customer_cohorts,
+            make_demo_cohort_events,
+            render_cohort_markdown,
+            render_cohort_terminal,
+        )
+        from omni_one.packs.seller_os import ingest_seller_folder
+
+        shop = str(payload.get("shop") or "our shop")
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        raw_cac = payload.get("cac_usd", 18.0)
+        if isinstance(raw_cac, bool):
+            raise HTTPException(status_code=400, detail="cac_usd must be a non-negative finite number")
+        try:
+            cac_usd = float(raw_cac) if raw_cac is not None else 18.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid cac_usd: {raw_cac!r}") from exc
+        if not math.isfinite(cac_usd) or cac_usd < 0:
+            raise HTTPException(status_code=400, detail="cac_usd must be a non-negative finite number")
+
+        raw_cogs_pct = payload.get("cogs_fallback_pct", 30.0)
+        if isinstance(raw_cogs_pct, bool):
+            raise HTTPException(status_code=400, detail="cogs_fallback_pct must be between 0 and 100")
+        try:
+            cogs_fallback_pct = float(raw_cogs_pct) if raw_cogs_pct is not None else 30.0
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400, detail=f"Invalid cogs_fallback_pct: {raw_cogs_pct!r}"
+            ) from exc
+        if not math.isfinite(cogs_fallback_pct) or not (0.0 <= cogs_fallback_pct <= 100.0):
+            raise HTTPException(status_code=400, detail="cogs_fallback_pct must be between 0 and 100")
+
+        raw_ref_date = payload.get("reference_date")
+        if raw_ref_date is not None and not isinstance(raw_ref_date, str):
+            raise HTTPException(status_code=400, detail="reference_date must be an ISO date string or null")
+        reference_date: str | None = (
+            raw_ref_date.strip() if isinstance(raw_ref_date, str) and raw_ref_date.strip() else None
+        )
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported cohorts format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        events: list[dict[str, Any]]
+        if "events" in payload and payload["events"] is not None:
+            raw_events = payload["events"]
+            if not isinstance(raw_events, list) or not all(isinstance(item, dict) for item in raw_events):
+                raise HTTPException(status_code=400, detail="events must be a list of event JSON objects")
+            events = raw_events
+        elif payload.get("folder"):
+            p = _resolve_folder_or_400(str(payload["folder"]))
+            events, _ = ingest_seller_folder(p)
+        elif payload.get("demo", True):
+            events = make_demo_cohort_events(seed=seed, shop=shop)
+        else:
+            raise HTTPException(status_code=400, detail="Provide events, folder, or set demo=true.")
+
+        try:
+            res = analyze_customer_cohorts(
+                events,
+                cac_usd=cac_usd,
+                reference_date=reference_date,
+                cogs_fallback_pct=cogs_fallback_pct,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            return PlainTextResponse(content=render_cohort_markdown(res))
+        if fmt == "terminal":
+            return PlainTextResponse(content=render_cohort_terminal(res))
+        return res
+
+    @app.post(
+        "/api/v1/seller/tax-season",
+        tags=["Seller OS"],
+        summary="TAX-SEASON 1099-K <-> SCHEDULE C: exact integer-cent reconciliation, CP2000 audit & 1040-ES vouchers ($0)",
+    )
+    async def seller_tax_season(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Reconcile Form 1099-K Box 1a gross receipts against closes into IRS Schedule C & Form 1040-ES."""
+        from omni_one.packs.tax_season import (
+            make_demo_tax_season_inputs,
+            reconcile_1099k_schedule_c,
+            render_tax_season_markdown,
+            render_tax_season_terminal,
+            schedule_c_to_csv,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "csv", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported tax-season format {fmt!r}. Use json|csv|markdown|terminal.",
+            )
+
+        shop = str(payload.get("shop") or "our shop")
+        is_demo = False
+        demo_inputs: dict[str, Any] = {}
+        closes_data: list[dict[str, Any]] | dict[str, Any]
+
+        if "closes" in payload and payload["closes"] is not None:
+            raw_closes = payload["closes"]
+            if not isinstance(raw_closes, list) or not all(isinstance(item, dict) for item in raw_closes):
+                raise HTTPException(status_code=400, detail="closes must be a list of close JSON objects")
+            closes_data = raw_closes
+        elif "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            closes_data = raw_close
+        elif payload.get("close_dir") or payload.get("folder"):
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+            closes_data = close_obj
+        elif payload.get("demo", True):
+            demo_inputs = make_demo_tax_season_inputs(seed=seed, shop=shop)
+            closes_data = demo_inputs["closes"]
+            is_demo = True
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide closes, close, close_dir, folder, or set demo=true.",
+            )
+
+        form_1099k_gross_usd = (
+            payload["form_1099k_gross_usd"]
+            if payload.get("form_1099k_gross_usd") is not None
+            else (demo_inputs["form_1099k_gross_usd"] if is_demo else None)
+        )
+        tax_year = (
+            payload["tax_year"]
+            if payload.get("tax_year") is not None
+            else (demo_inputs["tax_year"] if is_demo else 2026)
+        )
+        sales_tax_passthrough_usd = (
+            payload["sales_tax_passthrough_usd"]
+            if payload.get("sales_tax_passthrough_usd") is not None
+            else (demo_inputs["sales_tax_passthrough_usd"] if is_demo else 0.0)
+        )
+        returns_allowances_usd = (
+            payload["returns_allowances_usd"]
+            if payload.get("returns_allowances_usd") is not None
+            else (demo_inputs["returns_allowances_usd"] if is_demo else 0.0)
+        )
+        other_deductions = (
+            payload["other_deductions"]
+            if payload.get("other_deductions") is not None
+            else (demo_inputs["other_deductions"] if is_demo else None)
+        )
+        home_office_usd = (
+            payload["home_office_usd"]
+            if payload.get("home_office_usd") is not None
+            else (demo_inputs["home_office_usd"] if is_demo else 0.0)
+        )
+        federal_marginal_pct = (
+            payload["federal_marginal_pct"]
+            if payload.get("federal_marginal_pct") is not None
+            else (demo_inputs["federal_marginal_pct"] if is_demo else 22.0)
+        )
+        state_tax_pct = (
+            payload["state_tax_pct"]
+            if payload.get("state_tax_pct") is not None
+            else (demo_inputs["state_tax_pct"] if is_demo else 5.0)
+        )
+        tax_vault_balance_usd = (
+            payload["tax_vault_balance_usd"]
+            if payload.get("tax_vault_balance_usd") is not None
+            else (demo_inputs["tax_vault_balance_usd"] if is_demo else 0.0)
+        )
+
+        try:
+            res = reconcile_1099k_schedule_c(
+                closes_data,
+                form_1099k_gross_usd=form_1099k_gross_usd,
+                tax_year=tax_year,
+                sales_tax_passthrough_usd=sales_tax_passthrough_usd,
+                returns_allowances_usd=returns_allowances_usd,
+                other_deductions=other_deductions,
+                home_office_usd=home_office_usd,
+                federal_marginal_pct=federal_marginal_pct,
+                state_tax_pct=state_tax_pct,
+                tax_vault_balance_usd=tax_vault_balance_usd,
+                shop=shop,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "csv":
+            return PlainTextResponse(content=schedule_c_to_csv(res), media_type="text/csv")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_tax_season_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_tax_season_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/pricing",
+        tags=["Seller OS"],
+        summary="SKU PRICING & BUNDLE OPTIMIZER: exact-Decimal break-even floors, elasticity charm prices & 2/3-pack lifts ($0)",
+    )
+    async def seller_pricing(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Optimize per-SKU pricing under constant elasticity and compute shipping-amortized 2/3-pack bundles."""
+        from omni_one.packs.pricing_optimizer import (
+            optimize_sku_pricing,
+            render_pricing_markdown,
+            render_pricing_terminal,
+        )
+
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported pricing format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        if "close" in payload and payload["close"] is not None:
+            raw_close = payload["close"]
+            if not isinstance(raw_close, dict):
+                raise HTTPException(status_code=400, detail="close must be a JSON object")
+            close_obj = raw_close
+        elif payload.get("close_dir") or payload.get("folder") or payload.get("demo", True):
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide close, close_dir, folder, or set demo=true.",
+            )
+
+        shop_override = str(payload["shop"]).strip() if payload.get("shop") else None
+        target_margin_pct = (
+            payload["target_margin_pct"] if payload.get("target_margin_pct") is not None else 55.0
+        )
+        min_margin_floor_pct = (
+            payload["min_margin_floor_pct"] if payload.get("min_margin_floor_pct") is not None else 25.0
+        )
+        default_elasticity = (
+            payload["default_elasticity"] if payload.get("default_elasticity") is not None else -1.35
+        )
+        elasticity_by_sku = payload.get("elasticity_by_sku")
+        max_price_increase_pct = (
+            payload["max_price_increase_pct"]
+            if payload.get("max_price_increase_pct") is not None
+            else 20.0
+        )
+        max_price_cut_pct = (
+            payload["max_price_cut_pct"] if payload.get("max_price_cut_pct") is not None else 15.0
+        )
+        fixed_tx_fee_usd = (
+            payload["fixed_tx_fee_usd"] if payload.get("fixed_tx_fee_usd") is not None else 0.30
+        )
+        bundle_2pack_discount_pct = (
+            payload["bundle_2pack_discount_pct"]
+            if payload.get("bundle_2pack_discount_pct") is not None
+            else 8.0
+        )
+        bundle_3pack_discount_pct = (
+            payload["bundle_3pack_discount_pct"]
+            if payload.get("bundle_3pack_discount_pct") is not None
+            else 12.0
+        )
+
+        try:
+            res = optimize_sku_pricing(
+                close_obj,
+                target_margin_pct=target_margin_pct,
+                min_margin_floor_pct=min_margin_floor_pct,
+                default_elasticity=default_elasticity,
+                elasticity_by_sku=elasticity_by_sku,
+                max_price_increase_pct=max_price_increase_pct,
+                max_price_cut_pct=max_price_cut_pct,
+                fixed_tx_fee_usd=fixed_tx_fee_usd,
+                bundle_2pack_discount_pct=bundle_2pack_discount_pct,
+                bundle_3pack_discount_pct=bundle_3pack_discount_pct,
+                shop=shop_override,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if fmt == "markdown":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_pricing_markdown(res)
+            return out
+        if fmt == "terminal":
+            out = dict(res)
+            out["format"] = fmt
+            out["rendered"] = render_pricing_terminal(res)
+            return out
+        return res
+
+    @app.get(
+        "/api/v1/seller/checklist",
+        tags=["Seller OS"],
+        summary="ACTION CHECKLIST (GET): list persistent per-shop Done-List items & progress ($0)",
+    )
+    async def seller_checklist_get(
+        shop: str = Query(default="our shop"),
+        status: str | None = Query(default=None),
+    ) -> dict:
+        from omni_one.packs.action_checklist import ActionChecklist
+
+        return ActionChecklist().list_items(shop, status=status)
+
+    @app.post(
+        "/api/v1/seller/checklist",
+        tags=["Seller OS"],
+        summary="ACTION CHECKLIST (POST): list, sync_from_close, mark_done, mark_open, or clear persistent items ($0)",
+    )
+    async def seller_checklist_post(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        from omni_one.packs.action_checklist import ActionChecklist
+        from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
+
+        action = str(payload.get("action") or "list").strip().lower()
+        shop = str(payload.get("shop") or "our shop")
+        ck = ActionChecklist()
+
+        if action == "list":
+            status = payload.get("status")
+            return ck.list_items(shop, status=str(status) if status else None)
+        if action == "sync_from_close":
+            close_obj, _ = _resolve_close_and_proof_for_api(payload)
+            tax_res = compute_tax_cash_reserve(close_obj)
+            bump("closes_total")
+            return ck.sync_from_close(shop, close_obj, tax_reserve=tax_res)
+        if action == "mark_done":
+            item_id = str(payload.get("item_id") or "").strip()
+            if not item_id:
+                raise HTTPException(status_code=400, detail="item_id is required for mark_done")
+            try:
+                return ck.mark_done(shop, item_id, note=str(payload.get("note") or ""))
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if action == "mark_open":
+            item_id = str(payload.get("item_id") or "").strip()
+            if not item_id:
+                raise HTTPException(status_code=400, detail="item_id is required for mark_open")
+            try:
+                return ck.mark_open(shop, item_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if action == "clear":
+            return ck.clear(shop)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported action {action!r}. Use list|sync_from_close|mark_done|mark_open|clear.",
+        )
+
+    @app.post(
+        "/api/v1/seller/simulate",
+        tags=["Seller OS"],
+        summary="WHAT-IF SIMULATOR: counterfactual profit recovery & cash-constrained reorder optimizer ($0)",
+    )
+    async def seller_simulate(payload: dict = Body(default_factory=dict)) -> dict:  # noqa: B008
+        """Deterministic counterfactual simulation over demo, folder, or supplied close bundle."""
+        from omni_one.packs.seller_close import build_daily_close
+        from omni_one.packs.seller_os import (
+            build_seller_briefing,
+            ingest_seller_folder,
+            make_seller_demo_folder,
+        )
+        from omni_one.packs.seller_scenarios import run_all_scenarios
+        from omni_one.packs.unit_economics import simulate_what_if
+
+        folder = payload.get("folder")
+        seed = int(payload.get("seed", 42))
+        shop = str(payload.get("shop", "our shop"))
+        provided_close = payload.get("close")
+
+        if isinstance(provided_close, dict) and provided_close.get("kpis"):
+            # Allow simulating directly against a client-held uploaded close (zero retention!)
+            events: list[dict] = []
+            for sku in provided_close.get("sku_pnl") or []:
+                for ch, ch_stats in (sku.get("channels") or {}).items():
+                    events.append({
+                        "source": "orders",
+                        "metadata": {
+                            "product": sku.get("product", ""),
+                            "channel": ch,
+                            "qty": ch_stats.get("units", 1),
+                            "gmv": ch_stats.get("gmv", 0),
+                            "fees": ch_stats.get("fees", 0),
+                            "shipping": 0.0,
+                        },
+                    })
+            close_obj = provided_close
+        elif folder:
+            p = _resolve_folder_or_400(str(folder))
+            events, _ = ingest_seller_folder(p)
+            close_obj = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+                events, _ = ingest_seller_folder(d)
+                close_obj = build_daily_close(events, build_seller_briefing(events), run_all_scenarios(events), shop=shop)
+
+        cash_budget = payload.get("cash_budget_usd")
+        sim = simulate_what_if(
+            events,
+            close_obj,
+            price_change_pct=float(payload.get("price_change_pct", 0.0) or 0.0),
+            cogs_reduction_pct=float(payload.get("cogs_reduction_pct", 0.0) or 0.0),
+            channel_shift_to_direct_pct=float(payload.get("channel_shift_to_direct_pct", 0.0) or 0.0),
+            shipping_recovery_pct=float(payload.get("shipping_recovery_pct", 0.0) or 0.0),
+            reply_rescue_rate=float(payload.get("reply_rescue_rate", 0.70) if payload.get("reply_rescue_rate") is not None else 0.70),
+            elasticity=float(payload.get("elasticity", -0.5) if payload.get("elasticity") is not None else -0.5),
+            cash_budget_usd=float(cash_budget) if cash_budget not in (None, "") else None,
+        )
+        bump("simulations_total")
+        return sim
+
+    @app.get(
+        "/api/v1/seller/history",
+        tags=["Seller OS"],
+        summary="LONGITUDINAL MEMORY: close history, margin trend, zero-risk streak & supplier cost catalog ($0)",
+    )
+    async def seller_history(
+        shop: str = Query(default="our shop"),
+        limit: int = Query(default=30, ge=1, le=365),
+    ) -> dict:
+        from omni_one.packs.close_memory import CloseMemory
+
+        return CloseMemory().get_history(shop=shop, limit=limit)
+
+    @app.get("/api/v1/seller/close.csv", tags=["Seller OS"], summary="DAILY CLOSE as CSV (accountant-ready)")
+    async def seller_close_csv(demo: bool = True, seed: int = 42, shop: str = "our shop", locale: str = "en"):
+        from omni_one.packs.seller_close import build_daily_close, close_to_csv
+        from omni_one.packs.seller_os import (
+            build_seller_briefing,
+            ingest_seller_folder,
+            make_seller_demo_folder,
+        )
+        from omni_one.packs.seller_scenarios import run_all_scenarios
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = make_seller_demo_folder(Path(tmp) / "d", seed=seed)
+            events, _ = ingest_seller_folder(d)
+            b = build_seller_briefing(events)
+            scen = run_all_scenarios(events)
+            c = build_daily_close(events, b, scen, shop=shop, locale=locale)
+            bump("closes_total")
+            return Response(
+                content=close_to_csv(c),
+                media_type="text/csv",
+                headers={"Content-Disposition": "attachment; filename=close.csv"},
+            )
+
+
+__all__ = [
+    "_UPLOAD_ALLOWED_EXT",
+    "_UPLOAD_MAX_FILES",
+    "_UPLOAD_MAX_FILE_BYTES",
+    "_UPLOAD_MAX_TOTAL_BYTES",
+    "_load_close_from_path_for_api",
+    "_resolve_close_and_proof_for_api",
+    "_resolve_folder_or_400",
+    "_safe_upload_name",
+    "mount_seller_sidecar_routes",
+]

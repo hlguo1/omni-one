@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v2.6 sidecar response types
+  // v2.0–v2.7 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -86,6 +86,21 @@ export type {
   CohortRfmSegment,
   CohortWinbackTarget,
   CohortLtvResult,
+  TaxSeasonDeductionItem,
+  TaxSeasonRecordedTotals,
+  TaxSeason1099kBridge,
+  TaxSeasonScheduleCLine,
+  TaxSeasonScheduleC,
+  TaxSeasonTaxEstimate,
+  TaxSeasonQuarterlyVoucher,
+  TaxSeasonVaultCoverage,
+  TaxSeasonVcpAnchor,
+  TaxSeasonResult,
+  PricingBundleOffer,
+  PricingGuardrailBand,
+  PricingSkuRecommendation,
+  PricingBundleOpportunity,
+  PricingOptimizerResult,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -105,6 +120,8 @@ export type {
   PortfolioConsolidationRequest,
   CashRunwayRequest,
   CohortLtvRequest,
+  TaxSeasonRequest,
+  PricingOptimizerRequest,
   EndpointPath,
 } from "./index.js";
 

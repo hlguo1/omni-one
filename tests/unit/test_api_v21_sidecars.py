@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 34 MCP tools + 13 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 36 MCP tools + 15 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,8 +41,8 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["tools"] == 34
-    assert data["mcp"]["resources"] == 13
+    assert data["mcp"]["tools"] == 36
+    assert data["mcp"]["resources"] == 15
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -53,6 +53,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v2_6_capabilities" in data
     assert "working_capital_cash_runway_and_supplier_terms_planner" in data["v2_6_capabilities"]
     assert "privacy_safe_customer_cohort_retention_and_rfm_ltv" in data["v2_6_capabilities"]
+    assert "v2_7_capabilities" in data
+    assert "irs_1099k_schedule_c_tax_season_reconciliation_and_1040es" in data["v2_7_capabilities"]
+    assert "unit_economics_sku_pricing_and_bundle_optimizer" in data["v2_7_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -1151,3 +1154,271 @@ def test_sdk_v26_runway_and_cohorts_local_and_http_parity(
     assert ch_local["pii_redacted"] is True
     assert ch_local["total_customers"] == 36
     assert ch_local["total_orders"] == 75
+
+
+def test_api_seller_tax_season_demo_overrides_closes_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/tax-season supports demo, CP2000 overrides, explicit closes/folder, CSV/markdown/terminal, and 400s."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 12 closes, reconciliation_verified=True, exact 4-quarter vouchers
+    r_demo = api_client.post(
+        "/api/v1/seller/tax-season",
+        json={"demo": True, "seed": 42, "shop": "Tax API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "tax-season-1.0"
+    assert d["shop"] == "Tax API Shop"
+    assert d["closes_count"] == 12
+    assert d["reconciliation_verified"] is True
+    assert d["residual_cents"] == 0
+    assert d["variance_status"] == "MATCHED"
+    assert len(d["quarterly_vouchers"]) == 4
+    assert sum(v["amount_cents"] for v in d["quarterly_vouchers"]) == d["tax_estimate"]["total_estimated_tax_cents"]
+    assert d["deductions_tax_savings_usd"] > 0
+
+    # 2) Overreported 1099-K override -> CP2000 review status & custom home office / vault balance
+    r_over = api_client.post(
+        "/api/v1/seller/tax-season",
+        json={
+            "demo": True,
+            "seed": 42,
+            "tax_year": 2027,
+            "form_1099k_gross_usd": 250000.0,
+            "home_office_usd": 2000.0,
+            "federal_marginal_pct": 24.0,
+            "state_tax_pct": 6.0,
+            "tax_vault_balance_usd": 50000.0,
+        },
+    )
+    assert r_over.status_code == 200, r_over.text
+    ov = r_over.json()
+    assert ov["tax_year"] == 2027
+    assert ov["reconciliation_verified"] is True
+    assert ov["variance_status"] == "OVERREPORTED_1099K_REVIEW"
+    assert ov["status"] == "REVIEW_1099K_VARIANCE"
+    assert ov["schedule_c"]["line_30_home_office_usd"] == 2000.0
+
+    # 3) Explicit close dict + other_deductions
+    close_data = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "Single Close Tax"}).json()
+    r_cls = api_client.post(
+        "/api/v1/seller/tax-season",
+        json={
+            "close": close_data,
+            "other_deductions": [{"name": "Packaging", "amount_usd": 15.0, "citation": "[receipts.csv:2]"}],
+            "sales_tax_passthrough_usd": 20.0,
+            "returns_allowances_usd": 10.0,
+        },
+    )
+    assert r_cls.status_code == 200, r_cls.text
+    rc = r_cls.json()
+    assert rc["shop"] == "Single Close Tax"
+    assert rc["closes_count"] == 1
+    assert rc["reconciliation_verified"] is True
+    assert "[receipts.csv:2]" in rc["citations"]
+
+    # 4) Safe folder inside /tmp works; disallowed folder returns 400
+    demo_dir = make_seller_demo_folder(tmp_path / "tax_api_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/tax-season", json={"folder": str(demo_dir), "demo": False})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["reconciliation_verified"] is True
+    assert api_client.post("/api/v1/seller/tax-season", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 5) CSV PlainTextResponse + Markdown / Terminal rendered dicts
+    r_csv = api_client.post("/api/v1/seller/tax-season", json={"demo": True, "format": "csv"})
+    assert r_csv.status_code == 200, r_csv.text
+    assert "text/csv" in r_csv.headers["content-type"]
+    assert "Section,Form,Line,Description,AmountUSD" in r_csv.text
+    assert "Line 31" in r_csv.text
+
+    r_md = api_client.post("/api/v1/seller/tax-season", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    md_obj = r_md.json()
+    assert md_obj["format"] == "markdown"
+    assert "## Omni-One Tax-Season Packet" in md_obj["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/tax-season", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    term_obj = r_term.json()
+    assert term_obj["format"] == "terminal"
+    assert "OMNI-ONE TAX-SEASON ENGINE" in term_obj["rendered"]
+
+    # 6) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/tax-season", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/tax-season", json={"closes": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/tax-season", json={"demo": True, "tax_year": 1990}).status_code == 400
+    assert api_client.post("/api/v1/seller/tax-season", json={"demo": True, "federal_marginal_pct": 85}).status_code == 400
+    assert api_client.post("/api/v1/seller/tax-season", json={"demo": True, "state_tax_pct": -1}).status_code == 400
+    assert api_client.post("/api/v1/seller/tax-season", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_pricing_demo_close_elasticity_folder_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/pricing supports demo, underwater SKU rescue, elasticity overrides, folder, formats & 400s."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 4+ SKUs, non-negative 30d profit lift, 2-pack/3-pack bundle economics
+    r_demo = api_client.post(
+        "/api/v1/seller/pricing",
+        json={"demo": True, "seed": 42, "shop": "Pricing API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "pricing-1.0"
+    assert d["shop"] == "Pricing API Shop"
+    assert d["sku_count"] >= 4
+    assert d["projected_30d_profit_lift_usd"] >= 0
+    assert len(d["top_bundle_opportunities"]) >= 1
+    assert d["skus"][0]["bundle_2pack"]["pack_size"] == 2
+    assert d["skus"][0]["bundle_3pack"]["pack_size"] == 3
+
+    # 2) Explicit close with underwater SKU + per-SKU elasticity override
+    underwater_close = {
+        "shop": "Underwater Shop",
+        "date": "2026-10-15",
+        "sku_pnl": [
+            {
+                "sku_norm": "heavy_candle",
+                "product": "Heavy Glass Candle",
+                "units_sold": 5,
+                "gmv": 60.0,
+                "fees": 6.0,
+                "shipping": 30.0,
+                "cogs": 40.0,
+                "citation": "[orders.csv:9]",
+            }
+        ],
+    }
+    r_uw = api_client.post(
+        "/api/v1/seller/pricing",
+        json={
+            "close": underwater_close,
+            "elasticity_by_sku": {"heavy_candle": -1.5},
+            "bundle_2pack_discount_pct": 10.0,
+            "bundle_3pack_discount_pct": 15.0,
+        },
+    )
+    assert r_uw.status_code == 200, r_uw.text
+    uw = r_uw.json()
+    assert uw["shop"] == "Underwater Shop"
+    assert uw["underwater_count"] == 1
+    sku = uw["skus"][0]
+    assert sku["recommended_action"] == "FIX_UNDERWATER"
+    assert sku["optimal_price_usd"] > sku["break_even_price_usd"]
+    assert sku["citation"] == "[orders.csv:9]"
+    assert sku["bundle_2pack"]["discount_pct"] == 10.0
+    assert sku["bundle_3pack"]["discount_pct"] == 15.0
+
+    # 3) Safe folder inside /tmp works; disallowed folder returns 400
+    demo_dir = make_seller_demo_folder(tmp_path / "pricing_api_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/pricing", json={"folder": str(demo_dir), "demo": False})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["sku_count"] >= 4
+    assert api_client.post("/api/v1/seller/pricing", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/pricing", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Unit-Economics Pricing & Bundle Optimizer" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/pricing", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE UNIT-ECONOMICS PRICING & BUNDLE OPTIMIZER" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/pricing", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/pricing", json={"close": "not-a-dict"}).status_code == 400
+    assert api_client.post("/api/v1/seller/pricing", json={"demo": True, "default_elasticity": -0.5}).status_code == 400
+    assert api_client.post("/api/v1/seller/pricing", json={"demo": True, "target_margin_pct": 99.0}).status_code == 400
+    assert api_client.post("/api/v1/seller/pricing", json={"demo": True, "min_margin_floor_pct": -5.0}).status_code == 400
+    assert api_client.post("/api/v1/seller/pricing", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v27_tax_season_and_pricing_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient reconcile_tax_season and optimize_pricing achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _http_post_text(path: str, payload: dict) -> str:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.text
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+    monkeypatch.setattr(http_sdk, "_post_text", _http_post_text)
+
+    # Tax-Season parity (JSON, overrides, CSV, markdown)
+    ts_local = local_sdk.reconcile_tax_season(
+        demo=True,
+        seed=42,
+        shop="SDK Tax Shop",
+        tax_year=2026,
+        federal_marginal_pct=24.0,
+        state_tax_pct=5.5,
+    )
+    ts_http = http_sdk.reconcile_tax_season(
+        demo=True,
+        seed=42,
+        shop="SDK Tax Shop",
+        tax_year=2026,
+        federal_marginal_pct=24.0,
+        state_tax_pct=5.5,
+    )
+    assert isinstance(ts_local, dict) and isinstance(ts_http, dict)
+    assert ts_local == ts_http
+    assert ts_local["reconciliation_verified"] is True
+
+    csv_local = local_sdk.reconcile_tax_season(demo=True, seed=42, format="csv")
+    csv_http = http_sdk.reconcile_tax_season(demo=True, seed=42, format="csv")
+    assert isinstance(csv_local, str) and isinstance(csv_http, str)
+    assert csv_local == csv_http
+    assert "Line 31" in csv_local
+
+    md_local = local_sdk.reconcile_tax_season(demo=True, seed=42, format="markdown")
+    md_http = http_sdk.reconcile_tax_season(demo=True, seed=42, format="markdown")
+    assert md_local == md_http
+    assert isinstance(md_local, dict) and "## Omni-One Tax-Season Packet" in md_local["rendered"]
+
+    # Pricing Optimizer parity (JSON, custom parameters, markdown)
+    pr_local = local_sdk.optimize_pricing(
+        demo=True,
+        seed=42,
+        shop="SDK Pricing Shop",
+        target_margin_pct=60.0,
+        min_margin_floor_pct=30.0,
+        default_elasticity=-1.4,
+        bundle_2pack_discount_pct=10.0,
+        bundle_3pack_discount_pct=14.0,
+    )
+    pr_http = http_sdk.optimize_pricing(
+        demo=True,
+        seed=42,
+        shop="SDK Pricing Shop",
+        target_margin_pct=60.0,
+        min_margin_floor_pct=30.0,
+        default_elasticity=-1.4,
+        bundle_2pack_discount_pct=10.0,
+        bundle_3pack_discount_pct=14.0,
+    )
+    assert pr_local == pr_http
+    assert pr_local["sku_count"] >= 4
+    assert pr_local["projected_30d_profit_lift_usd"] >= 0
+
+    pr_md_local = local_sdk.optimize_pricing(demo=True, seed=42, format="markdown")
+    pr_md_http = http_sdk.optimize_pricing(demo=True, seed=42, format="markdown")
+    assert pr_md_local == pr_md_http
+    assert "## Omni-One Unit-Economics Pricing & Bundle Optimizer" in pr_md_local["rendered"]
