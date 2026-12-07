@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v2.8)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.0)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v2.8.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.0.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v2.8 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.0 sidecars: same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v2.8 Sidecar Examples
+## v2.0–v3.0 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -281,6 +281,42 @@ console.log(
 );
 ```
 
+### Multi-Channel Ad-Spend POAS & Autonomous CFO Brief (`analyzeAdRoas`, `cfoBrief`)
+
+```ts
+// Evaluate campaign POAS, break-even ROAS & zero-sum Hamilton stop-loss reallocation
+const adRoas = await client.analyzeAdRoas({
+  demo: true,
+  shop: "our shop",
+  contribution_margin_pct: 55.0,
+  target_profit_margin_pct: 15.0,
+  period_days: 7,
+});
+console.log(
+  adRoas.budget_conservation_verified, // true (exact 0c drift across shifts_out/shifts_in)
+  adRoas.break_even_roas, // 1.82
+  adRoas.blended_poas, // 1.193
+  adRoas.projected_30d_profit_lift_usd, // 13585.24
+  adRoas.campaigns[0]?.citation, // verbatim "[ads_export.csv:2]" citation
+);
+
+// Orchestrate 10 deterministic engines into a Merkle-sealed Autonomous CFO Brief
+const brief = await client.cfoBrief({
+  demo: true,
+  seed: 42,
+  shop: "our shop",
+  opening_cash_usd: 850.0,
+  income_tax_rate_pct: 25.0,
+});
+console.log(
+  brief.cfo_brief_merkle_root, // 64-hex-char RFC-6962 SHA-256 root sealing all 10 engines
+  brief.cfo_health_score, // 0..100 composite across 5 transparent 20-pt pillars
+  brief.impact_conservation_verified, // true (exact 0c drift across priority_actions)
+  brief.priority_actions[0]?.title,
+  brief.priority_actions[0]?.citation, // verbatim evidence citation
+);
+```
+
 ## API Surface
 
 ### Core Seller OS
@@ -297,7 +333,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v2.8 Sidecars
+### v2.0–v3.0 Sidecars
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -321,8 +357,10 @@ console.log(
 | `optimizePricing(payload)` | `POST /api/v1/seller/pricing` | `PricingOptimizerResult` |
 | `computeLandedCosts(payload)` | `POST /api/v1/seller/landed-cost` | `LandedCostResult` |
 | `analyzeDeadStock(payload)` | `POST /api/v1/seller/dead-stock` | `DeadStockResult` |
+| `analyzeAdRoas(payload)` | `POST /api/v1/seller/ad-roas` | `AdRoasResult` |
+| `cfoBrief(payload)` | `POST /api/v1/seller/cfo` | `CfoBriefResult` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -330,10 +368,10 @@ Close & sidecar types subpath:
 import { closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  LandedCostRequest,
-  LandedCostResult,
-  DeadStockRequest,
-  DeadStockResult,
+  AdRoasRequest,
+  AdRoasResult,
+  CfoBriefRequest,
+  CfoBriefResult,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -356,7 +394,7 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# spins local expectations only; asserts method shapes, v2.8 endpoints,
+# spins local expectations only; asserts method shapes, v3.0 endpoints,
 # sidecar mock-HTTP roundtrips, citation preservation, and retry logic
 ```
 

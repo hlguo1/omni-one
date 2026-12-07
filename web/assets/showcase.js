@@ -1,5 +1,5 @@
 /**
- * Omni-One v2.8 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v3.0 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -1087,7 +1087,7 @@
   renderRunwayStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 16-Chapter Living Documentation Reader
+     8. Chapter IV — Full 17-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -1212,7 +1212,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v2.8 & CLI Command Theater (18 Interactive Sessions)
+     10. Chapter VI — MCP v3.0 & CLI Command Theater (20 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -1229,13 +1229,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v2.8.0 stdio handshake</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.0.0 stdio handshake</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 38 tools · 17 URIs (incl. <span class="hl-key">omni://shop/landed-cost</span> &amp; <span class="hl-key">omni://shop/dead-stock</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/landed-cost</span>"}\n' +
-        '<span class="hl-dim">←</span> {"shipment_id": "<span class="hl-ok">SHIP-DEMO-042</span>", "total_landed_usd": <span class="hl-ok">2344.25</span>,\n' +
-        '   "apportionment_verified": <span class="hl-ok">true</span>, "apportionment_residual_cents": <span class="hl-ok">0</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 40 tools · 19 URIs (incl. <span class="hl-key">omni://shop/cfo-brief</span> &amp; <span class="hl-key">omni://shop/ad-roas</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/cfo-brief</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">cfo-brief-1.0</span>", "engines_sealed": <span class="hl-ok">10</span>, "total_30d_impact_usd": <span class="hl-ok">6526.90</span>,\n' +
+        '   "impact_conservation_verified": <span class="hl-ok">true</span>, "cfo_brief_merkle_root": "<span class="hl-ok">b5df28699473…256da8</span>"}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -1254,7 +1254,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/landed-cost</span> &amp; <span class="hl-key">omni://shop/dead-stock</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/cfo-brief</span> &amp; <span class="hl-key">omni://shop/ad-roas</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -1423,6 +1423,31 @@
         '  Merino Knit Scarf  <span class="hl-key">SLOW_MOVER</span>  160u · DOS 320.0d · $2,240 · Md <span class="hl-ok">25% ($33.00)</span> → <span class="hl-ok">$3,751.47</span> <span class="hl-dim">[inventory.csv:5]</span>\n' +
         '  Botanical Print    <span class="hl-dim">OVERSTOCK</span>   140u · DOS 140.0d · $1,050 · Md <span class="hl-ok">15% ($23.80)</span> → <span class="hl-ok">$2,418.78</span> <span class="hl-dim">[inventory.csv:4]</span>\n' +
         '<span class="hl-ok">✓</span> Liquidation Plan: Frees <span class="hl-ok">$9,725.97 cash</span> + <span class="hl-ok">$699.60 carry avoided</span> (Cash+ Floor <span class="hl-key">$4.92</span>)'
+    },
+    "ad-roas": {
+      cmd: "omni-one ad-roas --demo",
+      output:
+        '<span class="hl-dim"># Multi-Channel Ad-Spend POAS, Break-Even ROAS &amp; Stop-Loss Engine (ad-roas-1.0 · Hamilton 0c drift)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE AD-ROAS</span> · 6 campaigns (7d) · B/E <span class="hl-key">1.82x</span> · Target <span class="hl-ok">2.50x</span> · <span class="hl-ok">budget_conservation_verified: TRUE</span>\n' +
+        '  Spend: <span class="hl-dim">$2,400.00</span> → Rev: <span class="hl-ok">$5,206.00</span> (2.17x ROAS · <span class="hl-ok">1.193x POAS</span> · Net <span class="hl-ok">+$463.30</span>) · Wasted: <span class="hl-key">$1,450.00</span>\n' +
+        '  CMP-KLAV-01  email_klaviyo  $120 → $960   8.00x ROAS · 4.400x POAS  <span class="hl-ok">SCALE</span>   <span class="hl-ok">+$762.54</span> <span class="hl-dim">[ads_export.csv:2]</span>\n' +
+        '  CMP-GOOG-02  google         $480 → $1,680 3.50x ROAS · 1.925x POAS  <span class="hl-ok">SCALE</span>   <span class="hl-ok">+$207.46</span> <span class="hl-dim">[ads_export.csv:3]</span>\n' +
+        '  CMP-META-04  meta           $640 → $1,024 1.60x ROAS · 0.880x POAS  <span class="hl-key">CAP_BUDGET</span> -$160 <span class="hl-dim">[ads_export.csv:5]</span>\n' +
+        '  CMP-TIKT-06  tiktok_ads     $550 → $495   0.90x ROAS · 0.495x POAS  <span class="hl-key">PAUSE</span>      -$550 <span class="hl-dim">[ads_export.csv:7]</span>\n' +
+        '<span class="hl-ok">✓</span> Zero-Sum Shift: <span class="hl-ok">$970.00 reallocated</span> (2 pause + 1 cap → 2 scale) → <span class="hl-ok">+$3,169.89/7d (+$13,585.24/30d)</span> lift'
+    },
+    cfo: {
+      cmd: "omni-one cfo --demo --verify --html-out ./cfo_brief.html",
+      output:
+        '<span class="hl-dim"># Unified Autonomous CFO Decision Brief Orchestrator (cfo-brief-1.0 · ADR-0011 · 10 Engines)</span>\n' +
+        '<span class="hl-ok">OMNI-ONE CFO BRIEF</span> · Grade <span class="hl-key">D (48/100)</span> · 10 engines sealed · <span class="hl-ok">impact_conservation_verified: TRUE</span>\n' +
+        '  Pillars (5×20): Cash <span class="hl-key">3/20</span> · Margin <span class="hl-key">10/20</span> · Fees <span class="hl-key">8/20</span> · Ledger/Proof <span class="hl-ok">20/20</span> · Velocity <span class="hl-key">7/20</span>\n' +
+        '  #1 [P0] <span class="hl-key">margin_sentinel</span>   $1,050.33/30d  Halt -6.81pt margin drift <span class="hl-dim">[sentinel:close_14]</span>\n' +
+        '  #2 [P0] <span class="hl-key">cash_runway</span>         $934.40/30d  Negotiate NET0 → NET15 (+$761 trough) <span class="hl-dim">[runway:day_3]</span>\n' +
+        '  #3 [P0] <span class="hl-key">fee_auditor</span>         $684.00/30d  File Etsy offsite-ads dispute <span class="hl-dim">[etsy_settlement.csv:4]</span>\n' +
+        '  #5 [P1] <span class="hl-ok">dead_stock</span>        $1,737.60/30d  Liquidate 4 dead/slow SKUs (40%/25%) <span class="hl-dim">[inventory.csv:6]</span>\n' +
+        '  Total 30d Ranked Plan: <span class="hl-ok">$6,526.90/30d</span> (10 actions · 4 P0 today) · HTML: <span class="hl-key">cfo_brief.html</span> (19.6 KB)\n' +
+        '<span class="hl-ok">✓ VERIFIED (8/8 checks)</span> cfo_brief_merkle_root <span class="hl-ok">b5df286994730065…cf256da8</span> (10 O(log M) proofs)'
     }
   };
 
@@ -1482,6 +1507,14 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Inspect Autonomous CFO Decision Brief (20 · cfo)", sub: "10 deterministic engines → $6,526.90/30d across 10 actions, 5-pillar score, RFC-6962 cfo_brief_merkle_root & strict-CSP HTML", cat: "Action", run: function () {
+      renderSession("cfo");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Ad-Spend POAS & Stop-Loss Engine (19 · ad-roas)", sub: "1.82x B/E ROAS · 1.193x POAS · Hamilton zero-sum shifts $970 → +$3,169.89/7d (+$13,585.24/30d) profit lift", cat: "Action", run: function () {
+      renderSession("ad-roas");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Run Live $1 Tamper Test", sub: "Alter kpi:true_profit and watch 6-level SHA-256 Merkle verification catch it", cat: "Action", run: function () {
       document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
@@ -1554,12 +1587,12 @@
     { title: "Safe-to-Spend & What-If Cash Studio", sub: "Interactive waterfall from Gross Sales to Tax Vault & Safe owner draw", cat: "Jump", run: function () {
       document.getElementById("cash-studio").scrollIntoView({ behavior: "smooth" });
     }},
-    { title: "Inspect Verbatim Source Code Gallery", sub: "core/proof.py, tax_cash_reserve.py, action_checklist.py, src/omni_one/mcp/", cat: "Jump", run: function () {
+    { title: "Inspect Verbatim Source Code Gallery", sub: "core/proof.py, tax_cash_reserve.py, action_checklist.py, Quad-Facade mcp/ · sdk/", cat: "Jump", run: function () {
       document.getElementById("code-craft").scrollIntoView({ behavior: "smooth" });
     }}
   ];
 
-  // Index all 16 Living Docs chapters
+  // Index all 17 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -1572,7 +1605,7 @@
     });
   });
 
-  // Index all 38 MCP tools
+  // Index all 40 MCP tools
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -1587,7 +1620,9 @@
     tax_season: "tax-season",
     pricing_optimizer: "pricing",
     landed_cost: "landed-cost",
-    dead_stock: "dead-stock"
+    dead_stock: "dead-stock",
+    ad_roas: "ad-roas",
+    cfo_brief: "cfo"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

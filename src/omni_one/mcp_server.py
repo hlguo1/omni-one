@@ -1,28 +1,30 @@
 """
-Omni-One MCP server v2.8 — backward-compatible facade over `omni_one.mcp`.
+Omni-One MCP server v3.0 — backward-compatible facade over `omni_one.mcp`.
 
-Exposes Seller OS, Landed-Cost & Tariff Margin Shield (Hamilton largest-remainder
-exact-cent shipment apportionment), Dead-Stock Carrying-Cost & Liquidation Markdown
-Planner, IRS 1099-K <-> Schedule C Tax-Season Reconciliation & 1040-ES Engine,
-Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital Cash Runway &
-Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort Retention & RFM/LTV
-Engine, Marketplace Fee Schedule Auditor & Dispute Generator, Multi-Shop
-Multi-Currency Portfolio Consolidation (RFC-6962 Merkle roll-up), Margin Sentinel
-Longitudinal Drift Early Warning, Webhook & Digest Notification Payloads
-(Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender Audit Packets,
-Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs, Tax & Cash Reserve
-Vault, Double-Entry General Ledger & CPA Exports, Cryptographic Close Diff, Morning
-Brief HTML Digest, Action Checklist, What-If Simulator, Longitudinal Memory, and
-all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
+Exposes Seller OS, Unified Autonomous CFO Decision Brief Orchestrator (10-engine
+RFC-6962 Merkle-sealed executive plan), Multi-Channel Ad-Spend POAS & Stop-Loss
+Hamilton Budget Reallocator, Landed-Cost & Tariff Margin Shield (Hamilton
+largest-remainder exact-cent shipment apportionment), Dead-Stock Carrying-Cost &
+Liquidation Markdown Planner, IRS 1099-K <-> Schedule C Tax-Season Reconciliation
+& 1040-ES Engine, Unit-Economics SKU Pricing & Bundle Optimizer, Working-Capital
+Cash Runway & Supplier Payment-Terms Planner, Privacy-Safe Customer Cohort
+Retention & RFM/LTV Engine, Marketplace Fee Schedule Auditor & Dispute Generator,
+Multi-Shop Multi-Currency Portfolio Consolidation (RFC-6962 Merkle roll-up),
+Margin Sentinel Longitudinal Drift Early Warning, Webhook & Digest Notification
+Payloads (Slack/Discord/Teams/Email), Self-Verifying CPA & SBA-Lender Audit
+Packets, Multi-Currency FX Normalization, VCP Selective-Disclosure Proofs, Tax &
+Cash Reserve Vault, Double-Entry General Ledger & CPA Exports, Cryptographic Close
+Diff, Morning Brief HTML Digest, Action Checklist, What-If Simulator, Longitudinal
+Memory, and all 12 Closes to Claude Desktop / Claude Code / Cursor / Windsurf.
 
 Protocol support (stdio, zero extra dependencies):
   1. Standard MCP JSON-RPC 2.0 (protocolVersion 2024-11-05 default; 2025-03-26 negotiated):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (38 tools, full JSON Schema per tool)
+       - tools/list               (40 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (15 concrete omni:// resources)
+       - resources/list           (17 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -78,10 +80,12 @@ from omni_one.mcp.tools import (
     list_mcp_tools,
     tool_accounting_ledger,
     tool_action_checklist,
+    tool_ad_roas,
     tool_audit_packet,
     tool_auto,
     tool_cash_runway,
     tool_cashflow_close,
+    tool_cfo_brief,
     tool_close_history,
     tool_cohort_ltv,
     tool_dead_stock,
@@ -151,10 +155,12 @@ __all__ = [
     "sys",
     "tool_accounting_ledger",
     "tool_action_checklist",
+    "tool_ad_roas",
     "tool_audit_packet",
     "tool_auto",
     "tool_cash_runway",
     "tool_cashflow_close",
+    "tool_cfo_brief",
     "tool_close_history",
     "tool_cohort_ltv",
     "tool_dead_stock",

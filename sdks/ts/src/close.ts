@@ -28,7 +28,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v2.8 sidecar response types
+  // v2.0–v3.0 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -114,6 +114,20 @@ export type {
   DeadStockSkuItem,
   DeadStockLiquidationCandidate,
   DeadStockResult,
+  AdRoasCampaignInput,
+  AdRoasCampaignResult,
+  AdRoasVerdictSummary,
+  AdRoasChannelSummary,
+  AdRoasShiftOut,
+  AdRoasShiftIn,
+  AdRoasReallocationPlan,
+  AdRoasResult,
+  CfoBriefPillars,
+  CfoBriefExecutiveKpis,
+  CfoPriorityAction,
+  CfoEngineCommitment,
+  CfoBriefVcpAnchor,
+  CfoBriefResult,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -137,6 +151,8 @@ export type {
   PricingOptimizerRequest,
   LandedCostRequest,
   DeadStockRequest,
+  AdRoasRequest,
+  CfoBriefRequest,
   EndpointPath,
 } from "./index.js";
 

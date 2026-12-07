@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 38 MCP tools + 17 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 40 MCP tools + 19 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,8 +41,8 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["tools"] == 38
-    assert data["mcp"]["resources"] == 17
+    assert data["mcp"]["tools"] == 40
+    assert data["mcp"]["resources"] == 19
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -59,6 +59,10 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "v2_8_capabilities" in data
     assert "landed_cost_hamilton_apportionment_and_tariff_margin_shield" in data["v2_8_capabilities"]
     assert "dead_stock_carrying_bleed_gmroi_and_markdown_liquidation_ladder" in data["v2_8_capabilities"]
+    assert "v3_0_capabilities" in data
+    assert "unified_autonomous_cfo_decision_brief_10_engine_merkle_orchestrator" in data["v3_0_capabilities"]
+    assert "multi_channel_ad_spend_poas_stop_loss_hamilton_reallocator" in data["v3_0_capabilities"]
+    assert "modular_python_sdk_quad_facade_architecture" in data["v3_0_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -1697,3 +1701,288 @@ def test_sdk_v28_landed_cost_and_dead_stock_local_and_http_parity(
     ds_md_http = http_sdk.analyze_dead_stock(demo=True, seed=42, format="markdown")
     assert ds_md_local == ds_md_http
     assert "## Omni-One Dead-Stock, Carrying-Cost & Liquidation Planner" in ds_md_local["rendered"]
+
+
+def test_api_seller_ad_roas_demo_campaigns_close_folder_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/ad-roas supports demo, custom campaigns, close/folder margin derivation, formats & 400s."""
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo -> 6 campaigns across all 4 verdicts, budget conservation verified, positive 30d profit lift
+    r_demo = api_client.post(
+        "/api/v1/seller/ad-roas",
+        json={"demo": True, "seed": 42, "shop": "AdRoas API Shop"},
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "ad-roas-1.0"
+    assert d["shop"] == "AdRoas API Shop"
+    assert d["campaign_count"] == 6
+    assert d["budget_conservation_verified"] is True
+    assert d["reallocation_plan"]["mode"] == "zero_sum_reallocation"
+    assert d["projected_30d_profit_lift_usd"] > 0
+    assert {c["verdict"] for c in d["campaigns"]} == {
+        "SCALE",
+        "OPTIMIZE",
+        "CAP_BUDGET",
+        "PAUSE_IMMEDIATELY",
+    }
+
+    # 2) Explicit campaigns + explicit contribution margin & period_days preserving citations
+    custom_campaigns = [
+        {
+            "campaign_id": "SCALE-01",
+            "channel": "google",
+            "name": "Brand Exact",
+            "spend_usd": 200.0,
+            "attributed_revenue_usd": 1000.0,
+            "orders": 20,
+            "clicks": 250,
+            "citation": "[google_ads.csv:2]",
+        },
+        {
+            "campaign_id": "BLEED-02",
+            "channel": "tiktok_ads",
+            "name": "Broad Cold",
+            "spend_usd": 300.0,
+            "attributed_revenue_usd": 240.0,
+            "orders": 6,
+            "clicks": 900,
+            "citation": "[tiktok_ads.csv:5]",
+        },
+    ]
+    r_custom = api_client.post(
+        "/api/v1/seller/ad-roas",
+        json={
+            "campaigns": custom_campaigns,
+            "contribution_margin_pct": 50.0,
+            "target_profit_margin_pct": 10.0,
+            "period_days": 14,
+            "shop": "Custom Ad Shop",
+        },
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    rc = r_custom.json()
+    assert rc["shop"] == "Custom Ad Shop"
+    assert rc["contribution_margin_source"] == "explicit"
+    assert rc["contribution_margin_pct"] == 50.0
+    assert rc["break_even_roas"] == 2.0
+    assert rc["period_days"] == 14
+    assert rc["budget_conservation_verified"] is True
+    assert rc["campaigns"][0]["citation"] == "[google_ads.csv:2]"
+    assert rc["campaigns"][1]["verdict"] == "PAUSE_IMMEDIATELY"
+
+    # 3) Derive contribution margin directly from a Daily Close dict & path-guarded folder
+    close_data = api_client.post("/api/v1/seller/close", json={"demo": True, "shop": "Close Margin Shop"}).json()
+    r_close = api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "close": close_data})
+    assert r_close.status_code == 200, r_close.text
+    assert r_close.json()["contribution_margin_source"] == "daily_close"
+    assert r_close.json()["contribution_margin_pct"] == 61.71
+    assert r_close.json()["budget_conservation_verified"] is True
+
+    demo_dir = make_seller_demo_folder(tmp_path / "ad_roas_api_shop", seed=42)
+    r_folder = api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "folder": str(demo_dir)})
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["contribution_margin_source"] == "daily_close"
+    assert api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "folder": "/etc"}).status_code == 400
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Ad-Spend POAS & Stop-Loss Reallocator" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE AD-SPEND POAS & STOP-LOSS REALLOCATOR" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/ad-roas", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/ad-roas", json={"campaigns": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "close": "not-a-dict"}).status_code == 400
+    assert api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "contribution_margin_pct": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "period_days": 0}).status_code == 400
+    assert api_client.post("/api/v1/seller/ad-roas", json={"demo": True, "format": "csv"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_cfo_demo_close_verify_html_csp_formats_and_errors(
+    api_client: TestClient, tmp_path: Path
+):
+    """POST /api/v1/seller/cfo orchestrates 10 engines, verifies Merkle root, returns strict-CSP HTML & 400s."""
+    from omni_one.packs.cfo_orchestrator import CFO_HTML_CSP, verify_cfo_brief
+    from omni_one.packs.seller_os import make_seller_demo_folder
+
+    # 1) Default demo with verify=True & include_html=True
+    r_demo = api_client.post(
+        "/api/v1/seller/cfo",
+        json={
+            "demo": True,
+            "seed": 42,
+            "shop": "CFO API Shop",
+            "opening_cash_usd": 900.0,
+            "income_tax_rate_pct": 24.0,
+            "include_html": True,
+            "verify": True,
+        },
+    )
+    assert r_demo.status_code == 200, r_demo.text
+    d = r_demo.json()
+    assert d["schema_version"] == "cfo-brief-1.0"
+    assert d["shop"] == "CFO API Shop"
+    assert d["engine_count"] == 10
+    assert d["impact_conservation_verified"] is True
+    assert len(d["cfo_brief_merkle_root"]) == 64
+    assert d["verification"]["verified"] is True
+    assert verify_cfo_brief(d)["verified"] is True
+    assert "<!DOCTYPE html>" in d["html_brief"]
+
+    # 2) format="html" returns HTMLResponse with strict Content-Security-Policy header
+    r_html = api_client.post(
+        "/api/v1/seller/cfo",
+        json={"demo": True, "shop": "Board Pack Shop", "format": "html"},
+    )
+    assert r_html.status_code == 200, r_html.text
+    assert "text/html" in r_html.headers["content-type"]
+    assert r_html.headers.get("content-security-policy") == CFO_HTML_CSP
+    assert "Board Pack Shop" in r_html.text
+    assert "<svg" in r_html.text
+    assert "https://" not in r_html.text and "http://" not in r_html.text
+
+    # 3) Explicit close + proof & path-guarded folder inside /tmp (/etc -> 400)
+    close_data = api_client.post(
+        "/api/v1/seller/close",
+        json={"demo": True, "shop": "Close CFO Shop", "include_full_proof": True},
+    ).json()
+    r_close = api_client.post(
+        "/api/v1/seller/cfo",
+        json={
+            "close": close_data,
+            "proof": close_data["full_proof"],
+            "verify": True,
+        },
+    )
+    assert r_close.status_code == 200, r_close.text
+    rc = r_close.json()
+    assert rc["shop"] == "Close CFO Shop"
+    assert rc["engine_count"] == 10
+    assert rc["impact_conservation_verified"] is True
+    assert rc["verification"]["verified"] is True
+
+    demo_dir = make_seller_demo_folder(tmp_path / "cfo_api_shop", seed=42)
+    r_folder = api_client.post(
+        "/api/v1/seller/cfo",
+        json={"folder": str(demo_dir), "demo": False, "verify": True},
+    )
+    assert r_folder.status_code == 200, r_folder.text
+    assert r_folder.json()["verification"]["verified"] is True
+    assert api_client.post("/api/v1/seller/cfo", json={"folder": "/etc", "demo": False}).status_code == 400
+
+    # 4) Markdown and terminal formats
+    r_md = api_client.post("/api/v1/seller/cfo", json={"demo": True, "format": "markdown"})
+    assert r_md.status_code == 200, r_md.text
+    assert r_md.json()["format"] == "markdown"
+    assert "## Omni-One Autonomous CFO Decision Brief" in r_md.json()["rendered"]
+
+    r_term = api_client.post("/api/v1/seller/cfo", json={"demo": True, "format": "terminal"})
+    assert r_term.status_code == 200, r_term.text
+    assert r_term.json()["format"] == "terminal"
+    assert "OMNI-ONE AUTONOMOUS CFO DECISION BRIEF" in r_term.json()["rendered"]
+
+    # 5) Validation errors -> HTTP 400
+    assert api_client.post("/api/v1/seller/cfo", json={"demo": False}).status_code == 400
+    assert api_client.post("/api/v1/seller/cfo", json={"close": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/cfo", json={"demo": True, "proof": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/cfo", json={"demo": True, "opening_cash_usd": "bad"}).status_code == 400
+    assert api_client.post("/api/v1/seller/cfo", json={"demo": True, "seed": True}).status_code == 400
+    assert api_client.post("/api/v1/seller/cfo", json={"demo": True, "format": "xml"}).status_code == 400
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v30_ad_roas_and_cfo_brief_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient analyze_ad_roas and cfo_brief achieve exact local + HTTP parity."""
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient("http://testserver")
+
+    def _http_post(path: str, payload: dict) -> dict:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _http_post_text(path: str, payload: dict) -> str:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.text
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+    monkeypatch.setattr(http_sdk, "_post_text", _http_post_text)
+
+    # Ad-ROAS parity (demo + overrides + markdown + terminal)
+    ar_local = local_sdk.analyze_ad_roas(
+        demo=True,
+        seed=42,
+        shop="SDK AdRoas Shop",
+        contribution_margin_pct=58.0,
+        target_profit_margin_pct=12.0,
+        period_days=14,
+    )
+    ar_http = http_sdk.analyze_ad_roas(
+        demo=True,
+        seed=42,
+        shop="SDK AdRoas Shop",
+        contribution_margin_pct=58.0,
+        target_profit_margin_pct=12.0,
+        period_days=14,
+    )
+    assert ar_local == ar_http
+    assert ar_local["budget_conservation_verified"] is True
+    assert ar_local["projected_30d_profit_lift_usd"] > 0
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Ad-Spend POAS & Stop-Loss Reallocator"),
+        ("terminal", "OMNI-ONE AD-SPEND POAS & STOP-LOSS REALLOCATOR"),
+    ):
+        r_loc = local_sdk.analyze_ad_roas(demo=True, seed=42, format=fmt)
+        r_htt = http_sdk.analyze_ad_roas(demo=True, seed=42, format=fmt)
+        assert r_loc == r_htt
+        assert marker in r_loc["rendered"]
+
+    # CFO Brief parity (JSON + verify=True + include_html + HTML text + markdown + terminal)
+    cfo_local = local_sdk.cfo_brief(
+        demo=True,
+        seed=42,
+        shop="SDK CFO Shop",
+        opening_cash_usd=1050.0,
+        income_tax_rate_pct=22.0,
+        verify=True,
+    )
+    cfo_http = http_sdk.cfo_brief(
+        demo=True,
+        seed=42,
+        shop="SDK CFO Shop",
+        opening_cash_usd=1050.0,
+        income_tax_rate_pct=22.0,
+        verify=True,
+    )
+    assert isinstance(cfo_local, dict) and isinstance(cfo_http, dict)
+    assert cfo_local == cfo_http
+    assert cfo_local["engine_count"] == 10
+    assert cfo_local["impact_conservation_verified"] is True
+    assert cfo_local["verification"]["verified"] is True
+
+    html_local = local_sdk.cfo_brief(demo=True, seed=42, shop="SDK CFO Shop", format="html")
+    html_http = http_sdk.cfo_brief(demo=True, seed=42, shop="SDK CFO Shop", format="html")
+    assert isinstance(html_local, str) and isinstance(html_http, str)
+    assert html_local == html_http
+    assert "<!DOCTYPE html>" in html_local
+    assert "SDK CFO Shop" in html_local
+
+    md_local = local_sdk.cfo_brief(demo=True, seed=42, format="markdown")
+    md_http = http_sdk.cfo_brief(demo=True, seed=42, format="markdown")
+    assert isinstance(md_local, dict) and isinstance(md_http, dict)
+    assert md_local == md_http
+    assert "## Omni-One Autonomous CFO Decision Brief" in md_local["rendered"]

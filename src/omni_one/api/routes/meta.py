@@ -183,6 +183,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "modular_mcp_package_facade_architecture",
                 "typescript_sdk_v2_8_landed_cost_and_dead_stock_parity",
             ],
+            "v3_0_capabilities": [
+                "unified_autonomous_cfo_decision_brief_10_engine_merkle_orchestrator",
+                "multi_channel_ad_spend_poas_stop_loss_hamilton_reallocator",
+                "modular_python_sdk_quad_facade_architecture",
+                "typescript_sdk_v3_0_cfo_and_ad_roas_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "tools": len(_mcp.TOOLS),

@@ -7,7 +7,7 @@ Command modules registered onto `app`:
     serve, evaluate
   - `omni_one.cli_commands.sidecars`: prove, digest, ledger, diff, audit-packet, fx,
     sentinel, notify, fee-audit, portfolio, runway, cohorts, tax-season, pricing,
-    landed-cost, dead-stock
+    landed-cost, dead-stock, ad-roas, cfo
   - `omni_one.cli_commands.mcp_cli`: `mcp` sub-app (serve, install, uninstall, inspect)
   - `omni_one.cli_commands.closes`: pipeline-close, vision-close, micro-close, revops-close,
     ops-close, returns-close, cashflow-close, reputation-close, forecast-close, rollup-close, auto
@@ -26,10 +26,12 @@ from omni_one.cli_commands import (
     _render_checklist_table,
     _resolve_folder,
     _seller_mods,
+    ad_roas_command,
     audit_packet,
     auto,
     briefing,
     cashflow_close,
+    cfo_command,
     checklist,
     close,
     cohorts_command,
@@ -93,11 +95,13 @@ __all__ = [
     "_render_checklist_table",
     "_resolve_folder",
     "_seller_mods",
+    "ad_roas_command",
     "app",
     "audit_packet",
     "auto",
     "briefing",
     "cashflow_close",
+    "cfo_command",
     "checklist",
     "close",
     "cohorts_command",

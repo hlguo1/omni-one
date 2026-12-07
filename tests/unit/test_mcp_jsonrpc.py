@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "2.8.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "3.0.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 38
-    assert len(TOOLS) == 38
+    assert len(tools) == 40
+    assert len(TOOLS) == 40
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -61,16 +61,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "pricing_optimizer",
         "landed_cost",
         "dead_stock",
+        "ad_roas",
+        "cfo_brief",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 38
+    assert len(list_mcp_tools()) == 40
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 15
+    assert len(rl["result"]["resources"]) == 17
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -83,6 +85,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/pricing" in res_uris
     assert "omni://shop/landed-cost" in res_uris
     assert "omni://shop/dead-stock" in res_uris
+    assert "omni://shop/ad-roas" in res_uris
+    assert "omni://shop/cfo-brief" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -323,7 +327,35 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert ds_data["dead_and_slow_capital_usd"] > 0
     assert ds_data["sku_count"] == 6
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v2.8 resources)
+    # 7e) v3.0 ad_roas & cfo_brief via JSON-RPC
+    ar_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 39,
+        "method": "tools/call",
+        "params": {"name": "ad_roas", "arguments": {"demo": True, "period_days": 7}},
+    })
+    assert ar_resp is not None and ar_resp["result"]["isError"] is False
+    ar_data = ar_resp["result"]["structuredContent"]
+    assert ar_data["schema_version"] == "ad-roas-1.0"
+    assert ar_data["budget_conservation_verified"] is True
+    assert ar_data["campaign_count"] == 6
+    assert ar_data["projected_30d_profit_lift_usd"] > 0
+
+    cfo_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 40,
+        "method": "tools/call",
+        "params": {"name": "cfo_brief", "arguments": {"demo": True, "verify": True}},
+    })
+    assert cfo_resp is not None and cfo_resp["result"]["isError"] is False
+    cfo_data = cfo_resp["result"]["structuredContent"]
+    assert cfo_data["schema_version"] == "cfo-brief-1.0"
+    assert cfo_data["engine_count"] == 10
+    assert cfo_data["impact_conservation_verified"] is True
+    assert len(cfo_data["cfo_brief_merkle_root"]) == 64
+    assert cfo_data["verification"]["verified"] is True
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v3.0 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -444,6 +476,32 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert ds_res_payload["capital_conservation_verified"] is True
     assert ds_res_payload["dead_and_slow_capital_usd"] > 0
 
+    rar = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 41,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/ad-roas"},
+    })
+    assert rar is not None and "result" in rar
+    ar_res_payload = json.loads(rar["result"]["contents"][0]["text"])
+    assert ar_res_payload["schema_version"] == "ad-roas-1.0"
+    assert ar_res_payload["budget_conservation_verified"] is True
+    assert ar_res_payload["projected_30d_profit_lift_usd"] > 0
+
+    rcfo = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 42,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/cfo-brief"},
+    })
+    assert rcfo is not None and "result" in rcfo
+    cfo_res_payload = json.loads(rcfo["result"]["contents"][0]["text"])
+    assert cfo_res_payload["schema_version"] == "cfo-brief-1.0"
+    assert cfo_res_payload["engine_count"] == 10
+    assert cfo_res_payload["impact_conservation_verified"] is True
+    assert len(cfo_res_payload["cfo_brief_merkle_root"]) == 64
+    assert cfo_res_payload["verification"]["verified"] is True
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -476,6 +534,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "2.8.0"
-    assert len(lines[1]["result"]["tools"]) == 38
+    assert lines[0]["result"]["serverInfo"]["version"] == "3.0.0"
+    assert len(lines[1]["result"]["tools"]) == 40
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0
