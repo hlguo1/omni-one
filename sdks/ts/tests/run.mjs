@@ -361,24 +361,38 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v4.0 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v4.1 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 4.0.0 with hlguo1/omni-one repo URL, v4.0 keywords and zero runtime deps", async () => {
-  assert.equal(pkg.version, "4.0.0");
+await ok("package.json bumped to 4.1.0 with hlguo1/omni-one repo URL, v4.1 keywords and zero runtime deps", async () => {
+  assert.equal(pkg.version, "4.1.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
-  assert.ok(String(pkg.description).includes("47 endpoints"), "package.json description missing 47 endpoints");
-  for (const kw of ["asc-740", "tax-provision", "rd-tax-credit", "board-pack", "merkle-of-merkle", "governance"]) {
+  assert.ok(String(pkg.description).includes("49 endpoints"), "package.json description missing 49 endpoints");
+  for (const kw of [
+    "asc-740",
+    "tax-provision",
+    "rd-tax-credit",
+    "board-pack",
+    "merkle-of-merkle",
+    "governance",
+    "asc-842",
+    "ifrs-16",
+    "lease-accounting",
+    "rou-asset",
+    "dcf-valuation",
+    "wacc",
+    "rule-of-40",
+  ]) {
     assert.ok((pkg.keywords ?? []).includes(kw), `package.json missing keyword ${kw}`);
   }
 });
 
-await ok('index.ts sets SDK_VERSION = "4.0.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"4\.0\.0"/);
+await ok('index.ts sets SDK_VERSION = "4.1.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"4\.1\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -480,6 +494,11 @@ const V40_ENDPOINTS = {
   sellerBoardPack: "/api/v1/seller/board-pack",
 };
 
+const V41_ENDPOINTS = {
+  sellerLeaseAccounting: "/api/v1/seller/lease-accounting",
+  sellerValuation: "/api/v1/seller/valuation",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -498,6 +517,7 @@ const ALL_ENDPOINTS = {
   ...V38_ENDPOINTS,
   ...V39_ENDPOINTS,
   ...V40_ENDPOINTS,
+  ...V41_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -690,6 +710,26 @@ await ok("close.ts re-exports all 11 v4.0 ASC 740 tax provision & 8-engine Board
   }
 });
 
+await ok("close.ts re-exports all 12 v4.1 ASC 842 lease accounting & 5-year DCF/Comps valuation types", async () => {
+  for (const sym of [
+    "LeaseAccountingRequest",
+    "LeasePortfolioSummary",
+    "LeaseScheduleSummary",
+    "LeaseMaturityBucket",
+    "LeaseJournalEntry",
+    "LeaseAccountingResponse",
+    "ValuationRequest",
+    "ValuationWaccBreakdown",
+    "ValuationYearProjection",
+    "ValuationDcfSummary",
+    "ValuationFootballFieldRow",
+    "ValuationResponse",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
 const V24_INTERFACES = [
   "VerifyCloseResult",
   "SimulateProfitResult",
@@ -808,6 +848,13 @@ const V40_INTERFACES = [
   "TaxProvisionResponse",
   "BoardPackRequest",
   "BoardPackResponse",
+];
+
+const V41_INTERFACES = [
+  "LeaseAccountingRequest",
+  "LeaseAccountingResponse",
+  "ValuationRequest",
+  "ValuationResponse",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -999,6 +1046,21 @@ const V40_SUB_INTERFACES = {
   ],
 };
 
+const V41_SUB_INTERFACES = {
+  LeaseAccountingResponse: [
+    "LeasePortfolioSummary",
+    "LeaseScheduleSummary",
+    "LeaseMaturityBucket",
+    "LeaseJournalEntry",
+  ],
+  ValuationResponse: [
+    "ValuationWaccBreakdown",
+    "ValuationYearProjection",
+    "ValuationDcfSummary",
+    "ValuationFootballFieldRow",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -1013,6 +1075,7 @@ const SUB_INTERFACES = {
   ...V38_SUB_INTERFACES,
   ...V39_SUB_INTERFACES,
   ...V40_SUB_INTERFACES,
+  ...V41_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -1032,6 +1095,7 @@ for (const iface of [
   ...V38_INTERFACES,
   ...V39_INTERFACES,
   ...V40_INTERFACES,
+  ...V41_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -1133,6 +1197,11 @@ const V40_METHODS = [
   "generateBoardPack",
 ];
 
+const V41_METHODS = [
+  "auditLeases",
+  "runValuation",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -1150,6 +1219,7 @@ for (const method of [
   ...V38_METHODS,
   ...V39_METHODS,
   ...V40_METHODS,
+  ...V41_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1416,21 +1486,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerBoardPack, body, req);
     }
+    auditLeases(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerLeaseAccounting, body, req);
+    }
+    runValuation(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerValuation, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "4.0.0",
+    SDK_VERSION: "4.1.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "4.0.0" and all 47 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "4.0.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 47);
+await ok(`runtime SDK_VERSION === "4.1.0" and all 49 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "4.1.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 49);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1461,6 +1539,8 @@ await ok(`runtime SDK_VERSION === "4.0.0" and all 47 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerInventoryCosting, "/api/v1/seller/inventory-costing");
   assert.equal(sdk.ENDPOINTS.sellerTaxProvision, "/api/v1/seller/tax-provision");
   assert.equal(sdk.ENDPOINTS.sellerBoardPack, "/api/v1/seller/board-pack");
+  assert.equal(sdk.ENDPOINTS.sellerLeaseAccounting, "/api/v1/seller/lease-accounting");
+  assert.equal(sdk.ENDPOINTS.sellerValuation, "/api/v1/seller/valuation");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1541,6 +1621,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes optimizeTreasurySweep() an
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes computeTaxProvision() and generateBoardPack()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.computeTaxProvision, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.generateBoardPack, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditLeases() and runValuation()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditLeases, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.runValuation, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -21645,6 +21734,4575 @@ await ok("sidecar roundtrip: generateBoardPack fails fast on 400 (1 attempt)", a
   );
   await assert.rejects(client.generateBoardPack({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on generateBoardPack must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// 5. v4.1 Sidecar Roundtrips: ASC 842 Lease Accounting & 5-Year DCF Valuation
+// ---------------------------------------------------------------------------
+
+const GOLDEN_LEASE_ACCOUNTING_SNAPSHOT = {
+  "schema_version": "lease842-1.0",
+  "shop_name": "our shop",
+  "as_of_period": "2026-12",
+  "report_month_index": 1,
+  "generated_at": "2026-12-08T00:00:00+00:00",
+  "status": "ASC842_COMPLIANT",
+  "summary": "our shop ASC 842 / IFRS 16 Lease Portfolio (2026-12, Period 1) [ASC842_COMPLIANT]: 3 leases (2 Operating / 1 Finance) | Initial ROU Asset $677,584.19 / Lease Liability $673,584.19 (ST $222,291.41 + LT $451,292.78) | Period-1 Lease Expense $23,826.10 vs Cash $11,700.00",
+  "summary_text": "our shop ASC 842 / IFRS 16 Lease Portfolio (2026-12, Period 1) [ASC842_COMPLIANT]: 3 leases (2 Operating / 1 Finance) | Initial ROU Asset $677,584.19 / Lease Liability $673,584.19 (ST $222,291.41 + LT $451,292.78) | Period-1 Lease Expense $23,826.10 vs Cash $11,700.00. Undiscounted Payments $740,289.60 - Imputed Interest $66,705.41 = PV Liability $673,584.19 (0c tie-out); Wtd Avg Term 32.58 mo (2.72 yr), Wtd Avg IBR 6.52%; CPA Journal DR == CR $709,449.81; 4 alert(s) raised.",
+  "portfolio_summary": {
+    "lease_count": 3,
+    "operating_lease_count": 2,
+    "finance_lease_count": 1,
+    "total_initial_rou_asset_cents": 67758419,
+    "total_initial_rou_asset_usd": 677584.19,
+    "total_initial_lease_liability_cents": 67358419,
+    "total_initial_lease_liability_usd": 673584.19,
+    "operating_initial_rou_asset_cents": 57425379,
+    "operating_initial_rou_asset_usd": 574253.79,
+    "operating_initial_lease_liability_cents": 57025379,
+    "operating_initial_lease_liability_usd": 570253.79,
+    "finance_initial_rou_asset_cents": 10333040,
+    "finance_initial_rou_asset_usd": 103330.4,
+    "finance_initial_lease_liability_cents": 10333040,
+    "finance_initial_lease_liability_usd": 103330.4,
+    "short_term_liability_cents": 22229141,
+    "short_term_liability_usd": 222291.41,
+    "long_term_liability_cents": 45129278,
+    "long_term_liability_usd": 451292.78,
+    "report_month_ending_rou_asset_cents": 65741857,
+    "report_month_ending_rou_asset_usd": 657418.57,
+    "report_month_ending_liability_cents": 66554467,
+    "report_month_ending_liability_usd": 665544.67,
+    "report_month_short_term_liability_cents": 23584350,
+    "report_month_short_term_liability_usd": 235843.5,
+    "report_month_long_term_liability_cents": 42970117,
+    "report_month_long_term_liability_usd": 429701.17,
+    "total_undiscounted_payments_cents": 74028960,
+    "total_undiscounted_payments_usd": 740289.6,
+    "total_imputed_interest_cents": 6670541,
+    "total_imputed_interest_usd": 66705.41,
+    "total_initial_direct_costs_cents": 800000,
+    "total_initial_direct_costs_usd": 8000.0,
+    "total_lease_incentives_cents": 400000,
+    "total_lease_incentives_usd": 4000.0,
+    "total_lifetime_lease_cost_cents": 74428960,
+    "total_lifetime_lease_cost_usd": 744289.6,
+    "weighted_avg_remaining_term_months": 32.58,
+    "weighted_avg_remaining_term_years": 2.72,
+    "weighted_avg_discount_rate_pct": 6.52,
+    "operating_weighted_avg_term_months": 31.96,
+    "operating_weighted_avg_discount_rate_pct": 6.4,
+    "finance_weighted_avg_term_months": 36.0,
+    "finance_weighted_avg_discount_rate_pct": 7.2,
+    "period_total_lease_expense_cents": 2382610,
+    "period_total_lease_expense_usd": 23826.1,
+    "period_operating_lease_expense_cents": 2033583,
+    "period_operating_lease_expense_usd": 20335.83,
+    "period_finance_interest_expense_cents": 61998,
+    "period_finance_interest_expense_usd": 619.98,
+    "period_finance_rou_amortization_cents": 287029,
+    "period_finance_rou_amortization_usd": 2870.29,
+    "period_cash_outflow_cents": 1170000,
+    "period_cash_outflow_usd": 11700.0,
+    "period_principal_reduction_cents": 803952,
+    "period_principal_reduction_usd": 8039.52
+  },
+  "leases": [
+    {
+      "lease_id": "LSE-WH-01",
+      "name": "Fulfillment Warehouse \u2014 Dallas TX",
+      "lessor": "Prologis Industrial REIT",
+      "classification": "OPERATING",
+      "term_months": 36,
+      "base_monthly_rent_cents": 1200000,
+      "base_monthly_rent_usd": 12000.0,
+      "annual_escalation_pct": 3.0,
+      "free_rent_months": [
+        1,
+        2
+      ],
+      "free_rent_month_count": 2,
+      "ibr_annual_pct": 6.6,
+      "monthly_discount_rate_pct": 0.55,
+      "initial_direct_costs_cents": 600000,
+      "initial_direct_costs_usd": 6000.0,
+      "lease_incentives_cents": 400000,
+      "lease_incentives_usd": 4000.0,
+      "initial_lease_liability_cents": 37846943,
+      "initial_lease_liability_usd": 378469.43,
+      "initial_rou_asset_cents": 38046943,
+      "initial_rou_asset_usd": 380469.43,
+      "short_term_liability_cents": 9726536,
+      "short_term_liability_usd": 97265.36,
+      "long_term_liability_cents": 28120407,
+      "long_term_liability_usd": 281204.07,
+      "report_month_short_term_liability_cents": 11016032,
+      "report_month_short_term_liability_usd": 110160.32,
+      "report_month_long_term_liability_cents": 27039069,
+      "report_month_long_term_liability_usd": 270390.69,
+      "total_undiscounted_payments_cents": 42108960,
+      "total_undiscounted_payments_usd": 421089.6,
+      "total_imputed_interest_cents": 4262017,
+      "total_imputed_interest_usd": 42620.17,
+      "total_lease_cost_cents": 42308960,
+      "total_lease_cost_usd": 423089.6,
+      "total_principal_reduction_cents": 37846943,
+      "total_principal_reduction_usd": 378469.43,
+      "total_rou_amortization_cents": 38046943,
+      "total_rou_amortization_usd": 380469.43,
+      "total_expense_cents": 42308960,
+      "total_expense_usd": 423089.6,
+      "free_rent_accretion_months": [
+        1,
+        2
+      ],
+      "total_accretion_cents": 417461,
+      "total_accretion_usd": 4174.61,
+      "has_escalation_step_up": true,
+      "period_1_snapshot": {
+        "month": 1,
+        "lease_year": 1,
+        "is_free_rent": true,
+        "cash_payment_cents": 0,
+        "cash_payment_usd": 0.0,
+        "opening_liability_cents": 37846943,
+        "opening_liability_usd": 378469.43,
+        "interest_cents": 208158,
+        "interest_usd": 2081.58,
+        "principal_reduction_cents": -208158,
+        "principal_reduction_usd": -2081.58,
+        "ending_liability_cents": 38055101,
+        "ending_liability_usd": 380551.01,
+        "opening_rou_cents": 38046943,
+        "opening_rou_usd": 380469.43,
+        "rou_amortization_cents": 967091,
+        "rou_amortization_usd": 9670.91,
+        "ending_rou_cents": 37079852,
+        "ending_rou_usd": 370798.52,
+        "total_expense_cents": 1175249,
+        "total_expense_usd": 11752.49
+      },
+      "report_month_snapshot": {
+        "month": 1,
+        "lease_year": 1,
+        "is_free_rent": true,
+        "cash_payment_cents": 0,
+        "cash_payment_usd": 0.0,
+        "opening_liability_cents": 37846943,
+        "opening_liability_usd": 378469.43,
+        "interest_cents": 208158,
+        "interest_usd": 2081.58,
+        "principal_reduction_cents": -208158,
+        "principal_reduction_usd": -2081.58,
+        "ending_liability_cents": 38055101,
+        "ending_liability_usd": 380551.01,
+        "opening_rou_cents": 38046943,
+        "opening_rou_usd": 380469.43,
+        "rou_amortization_cents": 967091,
+        "rou_amortization_usd": 9670.91,
+        "ending_rou_cents": 37079852,
+        "ending_rou_usd": 370798.52,
+        "total_expense_cents": 1175249,
+        "total_expense_usd": 11752.49,
+        "active": true
+      },
+      "maturity_buckets": {
+        "year_1_cents": 12000000,
+        "year_1_usd": 120000.0,
+        "year_2_cents": 14832000,
+        "year_2_usd": 148320.0,
+        "year_3_cents": 15276960,
+        "year_3_usd": 152769.6,
+        "year_4_cents": 0,
+        "year_4_usd": 0.0,
+        "year_5_cents": 0,
+        "year_5_usd": 0.0,
+        "thereafter_cents": 0,
+        "thereafter_usd": 0.0,
+        "total_undiscounted_cents": 42108960,
+        "total_undiscounted_usd": 421089.6,
+        "imputed_interest_cents": 4262017,
+        "imputed_interest_usd": 42620.17,
+        "present_value_liability_cents": 37846943,
+        "present_value_liability_usd": 378469.43
+      },
+      "amortization_schedule": [
+        {
+          "month": 1,
+          "lease_year": 1,
+          "is_free_rent": true,
+          "cash_payment_cents": 0,
+          "cash_payment_usd": 0.0,
+          "opening_liability_cents": 37846943,
+          "opening_liability_usd": 378469.43,
+          "interest_cents": 208158,
+          "interest_usd": 2081.58,
+          "principal_reduction_cents": -208158,
+          "principal_reduction_usd": -2081.58,
+          "ending_liability_cents": 38055101,
+          "ending_liability_usd": 380551.01,
+          "opening_rou_cents": 38046943,
+          "opening_rou_usd": 380469.43,
+          "rou_amortization_cents": 967091,
+          "rou_amortization_usd": 9670.91,
+          "ending_rou_cents": 37079852,
+          "ending_rou_usd": 370798.52,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 2,
+          "lease_year": 1,
+          "is_free_rent": true,
+          "cash_payment_cents": 0,
+          "cash_payment_usd": 0.0,
+          "opening_liability_cents": 38055101,
+          "opening_liability_usd": 380551.01,
+          "interest_cents": 209303,
+          "interest_usd": 2093.03,
+          "principal_reduction_cents": -209303,
+          "principal_reduction_usd": -2093.03,
+          "ending_liability_cents": 38264404,
+          "ending_liability_usd": 382644.04,
+          "opening_rou_cents": 37079852,
+          "opening_rou_usd": 370798.52,
+          "rou_amortization_cents": 965946,
+          "rou_amortization_usd": 9659.46,
+          "ending_rou_cents": 36113906,
+          "ending_rou_usd": 361139.06,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 3,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 38264404,
+          "opening_liability_usd": 382644.04,
+          "interest_cents": 210454,
+          "interest_usd": 2104.54,
+          "principal_reduction_cents": 989546,
+          "principal_reduction_usd": 9895.46,
+          "ending_liability_cents": 37274858,
+          "ending_liability_usd": 372748.58,
+          "opening_rou_cents": 36113906,
+          "opening_rou_usd": 361139.06,
+          "rou_amortization_cents": 964795,
+          "rou_amortization_usd": 9647.95,
+          "ending_rou_cents": 35149111,
+          "ending_rou_usd": 351491.11,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 4,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 37274858,
+          "opening_liability_usd": 372748.58,
+          "interest_cents": 205012,
+          "interest_usd": 2050.12,
+          "principal_reduction_cents": 994988,
+          "principal_reduction_usd": 9949.88,
+          "ending_liability_cents": 36279870,
+          "ending_liability_usd": 362798.7,
+          "opening_rou_cents": 35149111,
+          "opening_rou_usd": 351491.11,
+          "rou_amortization_cents": 970237,
+          "rou_amortization_usd": 9702.37,
+          "ending_rou_cents": 34178874,
+          "ending_rou_usd": 341788.74,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 5,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 36279870,
+          "opening_liability_usd": 362798.7,
+          "interest_cents": 199539,
+          "interest_usd": 1995.39,
+          "principal_reduction_cents": 1000461,
+          "principal_reduction_usd": 10004.61,
+          "ending_liability_cents": 35279409,
+          "ending_liability_usd": 352794.09,
+          "opening_rou_cents": 34178874,
+          "opening_rou_usd": 341788.74,
+          "rou_amortization_cents": 975710,
+          "rou_amortization_usd": 9757.1,
+          "ending_rou_cents": 33203164,
+          "ending_rou_usd": 332031.64,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 6,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 35279409,
+          "opening_liability_usd": 352794.09,
+          "interest_cents": 194037,
+          "interest_usd": 1940.37,
+          "principal_reduction_cents": 1005963,
+          "principal_reduction_usd": 10059.63,
+          "ending_liability_cents": 34273446,
+          "ending_liability_usd": 342734.46,
+          "opening_rou_cents": 33203164,
+          "opening_rou_usd": 332031.64,
+          "rou_amortization_cents": 981212,
+          "rou_amortization_usd": 9812.12,
+          "ending_rou_cents": 32221952,
+          "ending_rou_usd": 322219.52,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 7,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 34273446,
+          "opening_liability_usd": 342734.46,
+          "interest_cents": 188504,
+          "interest_usd": 1885.04,
+          "principal_reduction_cents": 1011496,
+          "principal_reduction_usd": 10114.96,
+          "ending_liability_cents": 33261950,
+          "ending_liability_usd": 332619.5,
+          "opening_rou_cents": 32221952,
+          "opening_rou_usd": 322219.52,
+          "rou_amortization_cents": 986745,
+          "rou_amortization_usd": 9867.45,
+          "ending_rou_cents": 31235207,
+          "ending_rou_usd": 312352.07,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 8,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 33261950,
+          "opening_liability_usd": 332619.5,
+          "interest_cents": 182941,
+          "interest_usd": 1829.41,
+          "principal_reduction_cents": 1017059,
+          "principal_reduction_usd": 10170.59,
+          "ending_liability_cents": 32244891,
+          "ending_liability_usd": 322448.91,
+          "opening_rou_cents": 31235207,
+          "opening_rou_usd": 312352.07,
+          "rou_amortization_cents": 992308,
+          "rou_amortization_usd": 9923.08,
+          "ending_rou_cents": 30242899,
+          "ending_rou_usd": 302428.99,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 9,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 32244891,
+          "opening_liability_usd": 322448.91,
+          "interest_cents": 177347,
+          "interest_usd": 1773.47,
+          "principal_reduction_cents": 1022653,
+          "principal_reduction_usd": 10226.53,
+          "ending_liability_cents": 31222238,
+          "ending_liability_usd": 312222.38,
+          "opening_rou_cents": 30242899,
+          "opening_rou_usd": 302428.99,
+          "rou_amortization_cents": 997902,
+          "rou_amortization_usd": 9979.02,
+          "ending_rou_cents": 29244997,
+          "ending_rou_usd": 292449.97,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 10,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 31222238,
+          "opening_liability_usd": 312222.38,
+          "interest_cents": 171722,
+          "interest_usd": 1717.22,
+          "principal_reduction_cents": 1028278,
+          "principal_reduction_usd": 10282.78,
+          "ending_liability_cents": 30193960,
+          "ending_liability_usd": 301939.6,
+          "opening_rou_cents": 29244997,
+          "opening_rou_usd": 292449.97,
+          "rou_amortization_cents": 1003527,
+          "rou_amortization_usd": 10035.27,
+          "ending_rou_cents": 28241470,
+          "ending_rou_usd": 282414.7,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 11,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 30193960,
+          "opening_liability_usd": 301939.6,
+          "interest_cents": 166067,
+          "interest_usd": 1660.67,
+          "principal_reduction_cents": 1033933,
+          "principal_reduction_usd": 10339.33,
+          "ending_liability_cents": 29160027,
+          "ending_liability_usd": 291600.27,
+          "opening_rou_cents": 28241470,
+          "opening_rou_usd": 282414.7,
+          "rou_amortization_cents": 1009182,
+          "rou_amortization_usd": 10091.82,
+          "ending_rou_cents": 27232288,
+          "ending_rou_usd": 272322.88,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 12,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 1200000,
+          "cash_payment_usd": 12000.0,
+          "opening_liability_cents": 29160027,
+          "opening_liability_usd": 291600.27,
+          "interest_cents": 160380,
+          "interest_usd": 1603.8,
+          "principal_reduction_cents": 1039620,
+          "principal_reduction_usd": 10396.2,
+          "ending_liability_cents": 28120407,
+          "ending_liability_usd": 281204.07,
+          "opening_rou_cents": 27232288,
+          "opening_rou_usd": 272322.88,
+          "rou_amortization_cents": 1014869,
+          "rou_amortization_usd": 10148.69,
+          "ending_rou_cents": 26217419,
+          "ending_rou_usd": 262174.19,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 13,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 28120407,
+          "opening_liability_usd": 281204.07,
+          "interest_cents": 154662,
+          "interest_usd": 1546.62,
+          "principal_reduction_cents": 1081338,
+          "principal_reduction_usd": 10813.38,
+          "ending_liability_cents": 27039069,
+          "ending_liability_usd": 270390.69,
+          "opening_rou_cents": 26217419,
+          "opening_rou_usd": 262174.19,
+          "rou_amortization_cents": 1020587,
+          "rou_amortization_usd": 10205.87,
+          "ending_rou_cents": 25196832,
+          "ending_rou_usd": 251968.32,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 14,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 27039069,
+          "opening_liability_usd": 270390.69,
+          "interest_cents": 148715,
+          "interest_usd": 1487.15,
+          "principal_reduction_cents": 1087285,
+          "principal_reduction_usd": 10872.85,
+          "ending_liability_cents": 25951784,
+          "ending_liability_usd": 259517.84,
+          "opening_rou_cents": 25196832,
+          "opening_rou_usd": 251968.32,
+          "rou_amortization_cents": 1026534,
+          "rou_amortization_usd": 10265.34,
+          "ending_rou_cents": 24170298,
+          "ending_rou_usd": 241702.98,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 15,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 25951784,
+          "opening_liability_usd": 259517.84,
+          "interest_cents": 142735,
+          "interest_usd": 1427.35,
+          "principal_reduction_cents": 1093265,
+          "principal_reduction_usd": 10932.65,
+          "ending_liability_cents": 24858519,
+          "ending_liability_usd": 248585.19,
+          "opening_rou_cents": 24170298,
+          "opening_rou_usd": 241702.98,
+          "rou_amortization_cents": 1032514,
+          "rou_amortization_usd": 10325.14,
+          "ending_rou_cents": 23137784,
+          "ending_rou_usd": 231377.84,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 16,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 24858519,
+          "opening_liability_usd": 248585.19,
+          "interest_cents": 136722,
+          "interest_usd": 1367.22,
+          "principal_reduction_cents": 1099278,
+          "principal_reduction_usd": 10992.78,
+          "ending_liability_cents": 23759241,
+          "ending_liability_usd": 237592.41,
+          "opening_rou_cents": 23137784,
+          "opening_rou_usd": 231377.84,
+          "rou_amortization_cents": 1038527,
+          "rou_amortization_usd": 10385.27,
+          "ending_rou_cents": 22099257,
+          "ending_rou_usd": 220992.57,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 17,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 23759241,
+          "opening_liability_usd": 237592.41,
+          "interest_cents": 130676,
+          "interest_usd": 1306.76,
+          "principal_reduction_cents": 1105324,
+          "principal_reduction_usd": 11053.24,
+          "ending_liability_cents": 22653917,
+          "ending_liability_usd": 226539.17,
+          "opening_rou_cents": 22099257,
+          "opening_rou_usd": 220992.57,
+          "rou_amortization_cents": 1044573,
+          "rou_amortization_usd": 10445.73,
+          "ending_rou_cents": 21054684,
+          "ending_rou_usd": 210546.84,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 18,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 22653917,
+          "opening_liability_usd": 226539.17,
+          "interest_cents": 124597,
+          "interest_usd": 1245.97,
+          "principal_reduction_cents": 1111403,
+          "principal_reduction_usd": 11114.03,
+          "ending_liability_cents": 21542514,
+          "ending_liability_usd": 215425.14,
+          "opening_rou_cents": 21054684,
+          "opening_rou_usd": 210546.84,
+          "rou_amortization_cents": 1050652,
+          "rou_amortization_usd": 10506.52,
+          "ending_rou_cents": 20004032,
+          "ending_rou_usd": 200040.32,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 19,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 21542514,
+          "opening_liability_usd": 215425.14,
+          "interest_cents": 118484,
+          "interest_usd": 1184.84,
+          "principal_reduction_cents": 1117516,
+          "principal_reduction_usd": 11175.16,
+          "ending_liability_cents": 20424998,
+          "ending_liability_usd": 204249.98,
+          "opening_rou_cents": 20004032,
+          "opening_rou_usd": 200040.32,
+          "rou_amortization_cents": 1056765,
+          "rou_amortization_usd": 10567.65,
+          "ending_rou_cents": 18947267,
+          "ending_rou_usd": 189472.67,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 20,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 20424998,
+          "opening_liability_usd": 204249.98,
+          "interest_cents": 112337,
+          "interest_usd": 1123.37,
+          "principal_reduction_cents": 1123663,
+          "principal_reduction_usd": 11236.63,
+          "ending_liability_cents": 19301335,
+          "ending_liability_usd": 193013.35,
+          "opening_rou_cents": 18947267,
+          "opening_rou_usd": 189472.67,
+          "rou_amortization_cents": 1062912,
+          "rou_amortization_usd": 10629.12,
+          "ending_rou_cents": 17884355,
+          "ending_rou_usd": 178843.55,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 21,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 19301335,
+          "opening_liability_usd": 193013.35,
+          "interest_cents": 106157,
+          "interest_usd": 1061.57,
+          "principal_reduction_cents": 1129843,
+          "principal_reduction_usd": 11298.43,
+          "ending_liability_cents": 18171492,
+          "ending_liability_usd": 181714.92,
+          "opening_rou_cents": 17884355,
+          "opening_rou_usd": 178843.55,
+          "rou_amortization_cents": 1069092,
+          "rou_amortization_usd": 10690.92,
+          "ending_rou_cents": 16815263,
+          "ending_rou_usd": 168152.63,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 22,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 18171492,
+          "opening_liability_usd": 181714.92,
+          "interest_cents": 99943,
+          "interest_usd": 999.43,
+          "principal_reduction_cents": 1136057,
+          "principal_reduction_usd": 11360.57,
+          "ending_liability_cents": 17035435,
+          "ending_liability_usd": 170354.35,
+          "opening_rou_cents": 16815263,
+          "opening_rou_usd": 168152.63,
+          "rou_amortization_cents": 1075306,
+          "rou_amortization_usd": 10753.06,
+          "ending_rou_cents": 15739957,
+          "ending_rou_usd": 157399.57,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 23,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 17035435,
+          "opening_liability_usd": 170354.35,
+          "interest_cents": 93695,
+          "interest_usd": 936.95,
+          "principal_reduction_cents": 1142305,
+          "principal_reduction_usd": 11423.05,
+          "ending_liability_cents": 15893130,
+          "ending_liability_usd": 158931.3,
+          "opening_rou_cents": 15739957,
+          "opening_rou_usd": 157399.57,
+          "rou_amortization_cents": 1081554,
+          "rou_amortization_usd": 10815.54,
+          "ending_rou_cents": 14658403,
+          "ending_rou_usd": 146584.03,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 24,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 1236000,
+          "cash_payment_usd": 12360.0,
+          "opening_liability_cents": 15893130,
+          "opening_liability_usd": 158931.3,
+          "interest_cents": 87412,
+          "interest_usd": 874.12,
+          "principal_reduction_cents": 1148588,
+          "principal_reduction_usd": 11485.88,
+          "ending_liability_cents": 14744542,
+          "ending_liability_usd": 147445.42,
+          "opening_rou_cents": 14658403,
+          "opening_rou_usd": 146584.03,
+          "rou_amortization_cents": 1087837,
+          "rou_amortization_usd": 10878.37,
+          "ending_rou_cents": 13570566,
+          "ending_rou_usd": 135705.66,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 25,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 14744542,
+          "opening_liability_usd": 147445.42,
+          "interest_cents": 81095,
+          "interest_usd": 810.95,
+          "principal_reduction_cents": 1191985,
+          "principal_reduction_usd": 11919.85,
+          "ending_liability_cents": 13552557,
+          "ending_liability_usd": 135525.57,
+          "opening_rou_cents": 13570566,
+          "opening_rou_usd": 135705.66,
+          "rou_amortization_cents": 1094154,
+          "rou_amortization_usd": 10941.54,
+          "ending_rou_cents": 12476412,
+          "ending_rou_usd": 124764.12,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 26,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 13552557,
+          "opening_liability_usd": 135525.57,
+          "interest_cents": 74539,
+          "interest_usd": 745.39,
+          "principal_reduction_cents": 1198541,
+          "principal_reduction_usd": 11985.41,
+          "ending_liability_cents": 12354016,
+          "ending_liability_usd": 123540.16,
+          "opening_rou_cents": 12476412,
+          "opening_rou_usd": 124764.12,
+          "rou_amortization_cents": 1100710,
+          "rou_amortization_usd": 11007.1,
+          "ending_rou_cents": 11375702,
+          "ending_rou_usd": 113757.02,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 27,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 12354016,
+          "opening_liability_usd": 123540.16,
+          "interest_cents": 67947,
+          "interest_usd": 679.47,
+          "principal_reduction_cents": 1205133,
+          "principal_reduction_usd": 12051.33,
+          "ending_liability_cents": 11148883,
+          "ending_liability_usd": 111488.83,
+          "opening_rou_cents": 11375702,
+          "opening_rou_usd": 113757.02,
+          "rou_amortization_cents": 1107302,
+          "rou_amortization_usd": 11073.02,
+          "ending_rou_cents": 10268400,
+          "ending_rou_usd": 102684.0,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 28,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 11148883,
+          "opening_liability_usd": 111488.83,
+          "interest_cents": 61319,
+          "interest_usd": 613.19,
+          "principal_reduction_cents": 1211761,
+          "principal_reduction_usd": 12117.61,
+          "ending_liability_cents": 9937122,
+          "ending_liability_usd": 99371.22,
+          "opening_rou_cents": 10268400,
+          "opening_rou_usd": 102684.0,
+          "rou_amortization_cents": 1113930,
+          "rou_amortization_usd": 11139.3,
+          "ending_rou_cents": 9154470,
+          "ending_rou_usd": 91544.7,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 29,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 9937122,
+          "opening_liability_usd": 99371.22,
+          "interest_cents": 54654,
+          "interest_usd": 546.54,
+          "principal_reduction_cents": 1218426,
+          "principal_reduction_usd": 12184.26,
+          "ending_liability_cents": 8718696,
+          "ending_liability_usd": 87186.96,
+          "opening_rou_cents": 9154470,
+          "opening_rou_usd": 91544.7,
+          "rou_amortization_cents": 1120595,
+          "rou_amortization_usd": 11205.95,
+          "ending_rou_cents": 8033875,
+          "ending_rou_usd": 80338.75,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 30,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 8718696,
+          "opening_liability_usd": 87186.96,
+          "interest_cents": 47953,
+          "interest_usd": 479.53,
+          "principal_reduction_cents": 1225127,
+          "principal_reduction_usd": 12251.27,
+          "ending_liability_cents": 7493569,
+          "ending_liability_usd": 74935.69,
+          "opening_rou_cents": 8033875,
+          "opening_rou_usd": 80338.75,
+          "rou_amortization_cents": 1127296,
+          "rou_amortization_usd": 11272.96,
+          "ending_rou_cents": 6906579,
+          "ending_rou_usd": 69065.79,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 31,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 7493569,
+          "opening_liability_usd": 74935.69,
+          "interest_cents": 41215,
+          "interest_usd": 412.15,
+          "principal_reduction_cents": 1231865,
+          "principal_reduction_usd": 12318.65,
+          "ending_liability_cents": 6261704,
+          "ending_liability_usd": 62617.04,
+          "opening_rou_cents": 6906579,
+          "opening_rou_usd": 69065.79,
+          "rou_amortization_cents": 1134034,
+          "rou_amortization_usd": 11340.34,
+          "ending_rou_cents": 5772545,
+          "ending_rou_usd": 57725.45,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 32,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 6261704,
+          "opening_liability_usd": 62617.04,
+          "interest_cents": 34439,
+          "interest_usd": 344.39,
+          "principal_reduction_cents": 1238641,
+          "principal_reduction_usd": 12386.41,
+          "ending_liability_cents": 5023063,
+          "ending_liability_usd": 50230.63,
+          "opening_rou_cents": 5772545,
+          "opening_rou_usd": 57725.45,
+          "rou_amortization_cents": 1140810,
+          "rou_amortization_usd": 11408.1,
+          "ending_rou_cents": 4631735,
+          "ending_rou_usd": 46317.35,
+          "total_expense_cents": 1175249,
+          "total_expense_usd": 11752.49
+        },
+        {
+          "month": 33,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 5023063,
+          "opening_liability_usd": 50230.63,
+          "interest_cents": 27627,
+          "interest_usd": 276.27,
+          "principal_reduction_cents": 1245453,
+          "principal_reduction_usd": 12454.53,
+          "ending_liability_cents": 3777610,
+          "ending_liability_usd": 37776.1,
+          "opening_rou_cents": 4631735,
+          "opening_rou_usd": 46317.35,
+          "rou_amortization_cents": 1147621,
+          "rou_amortization_usd": 11476.21,
+          "ending_rou_cents": 3484114,
+          "ending_rou_usd": 34841.14,
+          "total_expense_cents": 1175248,
+          "total_expense_usd": 11752.48
+        },
+        {
+          "month": 34,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 3777610,
+          "opening_liability_usd": 37776.1,
+          "interest_cents": 20777,
+          "interest_usd": 207.77,
+          "principal_reduction_cents": 1252303,
+          "principal_reduction_usd": 12523.03,
+          "ending_liability_cents": 2525307,
+          "ending_liability_usd": 25253.07,
+          "opening_rou_cents": 3484114,
+          "opening_rou_usd": 34841.14,
+          "rou_amortization_cents": 1154471,
+          "rou_amortization_usd": 11544.71,
+          "ending_rou_cents": 2329643,
+          "ending_rou_usd": 23296.43,
+          "total_expense_cents": 1175248,
+          "total_expense_usd": 11752.48
+        },
+        {
+          "month": 35,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 2525307,
+          "opening_liability_usd": 25253.07,
+          "interest_cents": 13889,
+          "interest_usd": 138.89,
+          "principal_reduction_cents": 1259191,
+          "principal_reduction_usd": 12591.91,
+          "ending_liability_cents": 1266116,
+          "ending_liability_usd": 12661.16,
+          "opening_rou_cents": 2329643,
+          "opening_rou_usd": 23296.43,
+          "rou_amortization_cents": 1161359,
+          "rou_amortization_usd": 11613.59,
+          "ending_rou_cents": 1168284,
+          "ending_rou_usd": 11682.84,
+          "total_expense_cents": 1175248,
+          "total_expense_usd": 11752.48
+        },
+        {
+          "month": 36,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 1273080,
+          "cash_payment_usd": 12730.8,
+          "opening_liability_cents": 1266116,
+          "opening_liability_usd": 12661.16,
+          "interest_cents": 6964,
+          "interest_usd": 69.64,
+          "principal_reduction_cents": 1266116,
+          "principal_reduction_usd": 12661.16,
+          "ending_liability_cents": 0,
+          "ending_liability_usd": 0.0,
+          "opening_rou_cents": 1168284,
+          "opening_rou_usd": 11682.84,
+          "rou_amortization_cents": 1168284,
+          "rou_amortization_usd": 11682.84,
+          "ending_rou_cents": 0,
+          "ending_rou_usd": 0.0,
+          "total_expense_cents": 1175248,
+          "total_expense_usd": 11752.48
+        }
+      ],
+      "liability_conservation_verified": true,
+      "rou_conservation_verified": true,
+      "straight_line_verified": true,
+      "maturity_tieout_verified": true,
+      "liability_split_verified": true
+    },
+    {
+      "lease_id": "LSE-HQ-02",
+      "name": "Flagship Retail & HQ Studio",
+      "lessor": "SoHo Urban Properties LLC",
+      "classification": "OPERATING",
+      "term_months": 24,
+      "base_monthly_rent_cents": 850000,
+      "base_monthly_rent_usd": 8500.0,
+      "annual_escalation_pct": 0.0,
+      "free_rent_months": [],
+      "free_rent_month_count": 0,
+      "ibr_annual_pct": 6.0,
+      "monthly_discount_rate_pct": 0.5,
+      "initial_direct_costs_cents": 200000,
+      "initial_direct_costs_usd": 2000.0,
+      "lease_incentives_cents": 0,
+      "lease_incentives_usd": 0.0,
+      "initial_lease_liability_cents": 19178436,
+      "initial_lease_liability_usd": 191784.36,
+      "initial_rou_asset_cents": 19378436,
+      "initial_rou_asset_usd": 193784.36,
+      "short_term_liability_cents": 9302343,
+      "short_term_liability_usd": 93023.43,
+      "long_term_liability_cents": 9876093,
+      "long_term_liability_usd": 98760.93,
+      "report_month_short_term_liability_cents": 9348855,
+      "report_month_short_term_liability_usd": 93488.55,
+      "report_month_long_term_liability_cents": 9075473,
+      "report_month_long_term_liability_usd": 90754.73,
+      "total_undiscounted_payments_cents": 20400000,
+      "total_undiscounted_payments_usd": 204000.0,
+      "total_imputed_interest_cents": 1221564,
+      "total_imputed_interest_usd": 12215.64,
+      "total_lease_cost_cents": 20600000,
+      "total_lease_cost_usd": 206000.0,
+      "total_principal_reduction_cents": 19178436,
+      "total_principal_reduction_usd": 191784.36,
+      "total_rou_amortization_cents": 19378436,
+      "total_rou_amortization_usd": 193784.36,
+      "total_expense_cents": 20600000,
+      "total_expense_usd": 206000.0,
+      "free_rent_accretion_months": [],
+      "total_accretion_cents": 0,
+      "total_accretion_usd": 0.0,
+      "has_escalation_step_up": false,
+      "period_1_snapshot": {
+        "month": 1,
+        "lease_year": 1,
+        "is_free_rent": false,
+        "cash_payment_cents": 850000,
+        "cash_payment_usd": 8500.0,
+        "opening_liability_cents": 19178436,
+        "opening_liability_usd": 191784.36,
+        "interest_cents": 95892,
+        "interest_usd": 958.92,
+        "principal_reduction_cents": 754108,
+        "principal_reduction_usd": 7541.08,
+        "ending_liability_cents": 18424328,
+        "ending_liability_usd": 184243.28,
+        "opening_rou_cents": 19378436,
+        "opening_rou_usd": 193784.36,
+        "rou_amortization_cents": 762442,
+        "rou_amortization_usd": 7624.42,
+        "ending_rou_cents": 18615994,
+        "ending_rou_usd": 186159.94,
+        "total_expense_cents": 858334,
+        "total_expense_usd": 8583.34
+      },
+      "report_month_snapshot": {
+        "month": 1,
+        "lease_year": 1,
+        "is_free_rent": false,
+        "cash_payment_cents": 850000,
+        "cash_payment_usd": 8500.0,
+        "opening_liability_cents": 19178436,
+        "opening_liability_usd": 191784.36,
+        "interest_cents": 95892,
+        "interest_usd": 958.92,
+        "principal_reduction_cents": 754108,
+        "principal_reduction_usd": 7541.08,
+        "ending_liability_cents": 18424328,
+        "ending_liability_usd": 184243.28,
+        "opening_rou_cents": 19378436,
+        "opening_rou_usd": 193784.36,
+        "rou_amortization_cents": 762442,
+        "rou_amortization_usd": 7624.42,
+        "ending_rou_cents": 18615994,
+        "ending_rou_usd": 186159.94,
+        "total_expense_cents": 858334,
+        "total_expense_usd": 8583.34,
+        "active": true
+      },
+      "maturity_buckets": {
+        "year_1_cents": 10200000,
+        "year_1_usd": 102000.0,
+        "year_2_cents": 10200000,
+        "year_2_usd": 102000.0,
+        "year_3_cents": 0,
+        "year_3_usd": 0.0,
+        "year_4_cents": 0,
+        "year_4_usd": 0.0,
+        "year_5_cents": 0,
+        "year_5_usd": 0.0,
+        "thereafter_cents": 0,
+        "thereafter_usd": 0.0,
+        "total_undiscounted_cents": 20400000,
+        "total_undiscounted_usd": 204000.0,
+        "imputed_interest_cents": 1221564,
+        "imputed_interest_usd": 12215.64,
+        "present_value_liability_cents": 19178436,
+        "present_value_liability_usd": 191784.36
+      },
+      "amortization_schedule": [
+        {
+          "month": 1,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 19178436,
+          "opening_liability_usd": 191784.36,
+          "interest_cents": 95892,
+          "interest_usd": 958.92,
+          "principal_reduction_cents": 754108,
+          "principal_reduction_usd": 7541.08,
+          "ending_liability_cents": 18424328,
+          "ending_liability_usd": 184243.28,
+          "opening_rou_cents": 19378436,
+          "opening_rou_usd": 193784.36,
+          "rou_amortization_cents": 762442,
+          "rou_amortization_usd": 7624.42,
+          "ending_rou_cents": 18615994,
+          "ending_rou_usd": 186159.94,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 2,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 18424328,
+          "opening_liability_usd": 184243.28,
+          "interest_cents": 92122,
+          "interest_usd": 921.22,
+          "principal_reduction_cents": 757878,
+          "principal_reduction_usd": 7578.78,
+          "ending_liability_cents": 17666450,
+          "ending_liability_usd": 176664.5,
+          "opening_rou_cents": 18615994,
+          "opening_rou_usd": 186159.94,
+          "rou_amortization_cents": 766212,
+          "rou_amortization_usd": 7662.12,
+          "ending_rou_cents": 17849782,
+          "ending_rou_usd": 178497.82,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 3,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 17666450,
+          "opening_liability_usd": 176664.5,
+          "interest_cents": 88332,
+          "interest_usd": 883.32,
+          "principal_reduction_cents": 761668,
+          "principal_reduction_usd": 7616.68,
+          "ending_liability_cents": 16904782,
+          "ending_liability_usd": 169047.82,
+          "opening_rou_cents": 17849782,
+          "opening_rou_usd": 178497.82,
+          "rou_amortization_cents": 770002,
+          "rou_amortization_usd": 7700.02,
+          "ending_rou_cents": 17079780,
+          "ending_rou_usd": 170797.8,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 4,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 16904782,
+          "opening_liability_usd": 169047.82,
+          "interest_cents": 84524,
+          "interest_usd": 845.24,
+          "principal_reduction_cents": 765476,
+          "principal_reduction_usd": 7654.76,
+          "ending_liability_cents": 16139306,
+          "ending_liability_usd": 161393.06,
+          "opening_rou_cents": 17079780,
+          "opening_rou_usd": 170797.8,
+          "rou_amortization_cents": 773810,
+          "rou_amortization_usd": 7738.1,
+          "ending_rou_cents": 16305970,
+          "ending_rou_usd": 163059.7,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 5,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 16139306,
+          "opening_liability_usd": 161393.06,
+          "interest_cents": 80697,
+          "interest_usd": 806.97,
+          "principal_reduction_cents": 769303,
+          "principal_reduction_usd": 7693.03,
+          "ending_liability_cents": 15370003,
+          "ending_liability_usd": 153700.03,
+          "opening_rou_cents": 16305970,
+          "opening_rou_usd": 163059.7,
+          "rou_amortization_cents": 777637,
+          "rou_amortization_usd": 7776.37,
+          "ending_rou_cents": 15528333,
+          "ending_rou_usd": 155283.33,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 6,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 15370003,
+          "opening_liability_usd": 153700.03,
+          "interest_cents": 76850,
+          "interest_usd": 768.5,
+          "principal_reduction_cents": 773150,
+          "principal_reduction_usd": 7731.5,
+          "ending_liability_cents": 14596853,
+          "ending_liability_usd": 145968.53,
+          "opening_rou_cents": 15528333,
+          "opening_rou_usd": 155283.33,
+          "rou_amortization_cents": 781484,
+          "rou_amortization_usd": 7814.84,
+          "ending_rou_cents": 14746849,
+          "ending_rou_usd": 147468.49,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 7,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 14596853,
+          "opening_liability_usd": 145968.53,
+          "interest_cents": 72984,
+          "interest_usd": 729.84,
+          "principal_reduction_cents": 777016,
+          "principal_reduction_usd": 7770.16,
+          "ending_liability_cents": 13819837,
+          "ending_liability_usd": 138198.37,
+          "opening_rou_cents": 14746849,
+          "opening_rou_usd": 147468.49,
+          "rou_amortization_cents": 785350,
+          "rou_amortization_usd": 7853.5,
+          "ending_rou_cents": 13961499,
+          "ending_rou_usd": 139614.99,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 8,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 13819837,
+          "opening_liability_usd": 138198.37,
+          "interest_cents": 69099,
+          "interest_usd": 690.99,
+          "principal_reduction_cents": 780901,
+          "principal_reduction_usd": 7809.01,
+          "ending_liability_cents": 13038936,
+          "ending_liability_usd": 130389.36,
+          "opening_rou_cents": 13961499,
+          "opening_rou_usd": 139614.99,
+          "rou_amortization_cents": 789235,
+          "rou_amortization_usd": 7892.35,
+          "ending_rou_cents": 13172264,
+          "ending_rou_usd": 131722.64,
+          "total_expense_cents": 858334,
+          "total_expense_usd": 8583.34
+        },
+        {
+          "month": 9,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 13038936,
+          "opening_liability_usd": 130389.36,
+          "interest_cents": 65195,
+          "interest_usd": 651.95,
+          "principal_reduction_cents": 784805,
+          "principal_reduction_usd": 7848.05,
+          "ending_liability_cents": 12254131,
+          "ending_liability_usd": 122541.31,
+          "opening_rou_cents": 13172264,
+          "opening_rou_usd": 131722.64,
+          "rou_amortization_cents": 793138,
+          "rou_amortization_usd": 7931.38,
+          "ending_rou_cents": 12379126,
+          "ending_rou_usd": 123791.26,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 10,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 12254131,
+          "opening_liability_usd": 122541.31,
+          "interest_cents": 61271,
+          "interest_usd": 612.71,
+          "principal_reduction_cents": 788729,
+          "principal_reduction_usd": 7887.29,
+          "ending_liability_cents": 11465402,
+          "ending_liability_usd": 114654.02,
+          "opening_rou_cents": 12379126,
+          "opening_rou_usd": 123791.26,
+          "rou_amortization_cents": 797062,
+          "rou_amortization_usd": 7970.62,
+          "ending_rou_cents": 11582064,
+          "ending_rou_usd": 115820.64,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 11,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 11465402,
+          "opening_liability_usd": 114654.02,
+          "interest_cents": 57327,
+          "interest_usd": 573.27,
+          "principal_reduction_cents": 792673,
+          "principal_reduction_usd": 7926.73,
+          "ending_liability_cents": 10672729,
+          "ending_liability_usd": 106727.29,
+          "opening_rou_cents": 11582064,
+          "opening_rou_usd": 115820.64,
+          "rou_amortization_cents": 801006,
+          "rou_amortization_usd": 8010.06,
+          "ending_rou_cents": 10781058,
+          "ending_rou_usd": 107810.58,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 12,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 10672729,
+          "opening_liability_usd": 106727.29,
+          "interest_cents": 53364,
+          "interest_usd": 533.64,
+          "principal_reduction_cents": 796636,
+          "principal_reduction_usd": 7966.36,
+          "ending_liability_cents": 9876093,
+          "ending_liability_usd": 98760.93,
+          "opening_rou_cents": 10781058,
+          "opening_rou_usd": 107810.58,
+          "rou_amortization_cents": 804969,
+          "rou_amortization_usd": 8049.69,
+          "ending_rou_cents": 9976089,
+          "ending_rou_usd": 99760.89,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 13,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 9876093,
+          "opening_liability_usd": 98760.93,
+          "interest_cents": 49380,
+          "interest_usd": 493.8,
+          "principal_reduction_cents": 800620,
+          "principal_reduction_usd": 8006.2,
+          "ending_liability_cents": 9075473,
+          "ending_liability_usd": 90754.73,
+          "opening_rou_cents": 9976089,
+          "opening_rou_usd": 99760.89,
+          "rou_amortization_cents": 808953,
+          "rou_amortization_usd": 8089.53,
+          "ending_rou_cents": 9167136,
+          "ending_rou_usd": 91671.36,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 14,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 9075473,
+          "opening_liability_usd": 90754.73,
+          "interest_cents": 45377,
+          "interest_usd": 453.77,
+          "principal_reduction_cents": 804623,
+          "principal_reduction_usd": 8046.23,
+          "ending_liability_cents": 8270850,
+          "ending_liability_usd": 82708.5,
+          "opening_rou_cents": 9167136,
+          "opening_rou_usd": 91671.36,
+          "rou_amortization_cents": 812956,
+          "rou_amortization_usd": 8129.56,
+          "ending_rou_cents": 8354180,
+          "ending_rou_usd": 83541.8,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 15,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 8270850,
+          "opening_liability_usd": 82708.5,
+          "interest_cents": 41354,
+          "interest_usd": 413.54,
+          "principal_reduction_cents": 808646,
+          "principal_reduction_usd": 8086.46,
+          "ending_liability_cents": 7462204,
+          "ending_liability_usd": 74622.04,
+          "opening_rou_cents": 8354180,
+          "opening_rou_usd": 83541.8,
+          "rou_amortization_cents": 816979,
+          "rou_amortization_usd": 8169.79,
+          "ending_rou_cents": 7537201,
+          "ending_rou_usd": 75372.01,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 16,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 7462204,
+          "opening_liability_usd": 74622.04,
+          "interest_cents": 37311,
+          "interest_usd": 373.11,
+          "principal_reduction_cents": 812689,
+          "principal_reduction_usd": 8126.89,
+          "ending_liability_cents": 6649515,
+          "ending_liability_usd": 66495.15,
+          "opening_rou_cents": 7537201,
+          "opening_rou_usd": 75372.01,
+          "rou_amortization_cents": 821022,
+          "rou_amortization_usd": 8210.22,
+          "ending_rou_cents": 6716179,
+          "ending_rou_usd": 67161.79,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 17,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 6649515,
+          "opening_liability_usd": 66495.15,
+          "interest_cents": 33248,
+          "interest_usd": 332.48,
+          "principal_reduction_cents": 816752,
+          "principal_reduction_usd": 8167.52,
+          "ending_liability_cents": 5832763,
+          "ending_liability_usd": 58327.63,
+          "opening_rou_cents": 6716179,
+          "opening_rou_usd": 67161.79,
+          "rou_amortization_cents": 825085,
+          "rou_amortization_usd": 8250.85,
+          "ending_rou_cents": 5891094,
+          "ending_rou_usd": 58910.94,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 18,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 5832763,
+          "opening_liability_usd": 58327.63,
+          "interest_cents": 29164,
+          "interest_usd": 291.64,
+          "principal_reduction_cents": 820836,
+          "principal_reduction_usd": 8208.36,
+          "ending_liability_cents": 5011927,
+          "ending_liability_usd": 50119.27,
+          "opening_rou_cents": 5891094,
+          "opening_rou_usd": 58910.94,
+          "rou_amortization_cents": 829169,
+          "rou_amortization_usd": 8291.69,
+          "ending_rou_cents": 5061925,
+          "ending_rou_usd": 50619.25,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 19,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 5011927,
+          "opening_liability_usd": 50119.27,
+          "interest_cents": 25060,
+          "interest_usd": 250.6,
+          "principal_reduction_cents": 824940,
+          "principal_reduction_usd": 8249.4,
+          "ending_liability_cents": 4186987,
+          "ending_liability_usd": 41869.87,
+          "opening_rou_cents": 5061925,
+          "opening_rou_usd": 50619.25,
+          "rou_amortization_cents": 833273,
+          "rou_amortization_usd": 8332.73,
+          "ending_rou_cents": 4228652,
+          "ending_rou_usd": 42286.52,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 20,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 4186987,
+          "opening_liability_usd": 41869.87,
+          "interest_cents": 20935,
+          "interest_usd": 209.35,
+          "principal_reduction_cents": 829065,
+          "principal_reduction_usd": 8290.65,
+          "ending_liability_cents": 3357922,
+          "ending_liability_usd": 33579.22,
+          "opening_rou_cents": 4228652,
+          "opening_rou_usd": 42286.52,
+          "rou_amortization_cents": 837398,
+          "rou_amortization_usd": 8373.98,
+          "ending_rou_cents": 3391254,
+          "ending_rou_usd": 33912.54,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 21,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 3357922,
+          "opening_liability_usd": 33579.22,
+          "interest_cents": 16790,
+          "interest_usd": 167.9,
+          "principal_reduction_cents": 833210,
+          "principal_reduction_usd": 8332.1,
+          "ending_liability_cents": 2524712,
+          "ending_liability_usd": 25247.12,
+          "opening_rou_cents": 3391254,
+          "opening_rou_usd": 33912.54,
+          "rou_amortization_cents": 841543,
+          "rou_amortization_usd": 8415.43,
+          "ending_rou_cents": 2549711,
+          "ending_rou_usd": 25497.11,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 22,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 2524712,
+          "opening_liability_usd": 25247.12,
+          "interest_cents": 12624,
+          "interest_usd": 126.24,
+          "principal_reduction_cents": 837376,
+          "principal_reduction_usd": 8373.76,
+          "ending_liability_cents": 1687336,
+          "ending_liability_usd": 16873.36,
+          "opening_rou_cents": 2549711,
+          "opening_rou_usd": 25497.11,
+          "rou_amortization_cents": 845709,
+          "rou_amortization_usd": 8457.09,
+          "ending_rou_cents": 1704002,
+          "ending_rou_usd": 17040.02,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 23,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 1687336,
+          "opening_liability_usd": 16873.36,
+          "interest_cents": 8437,
+          "interest_usd": 84.37,
+          "principal_reduction_cents": 841563,
+          "principal_reduction_usd": 8415.63,
+          "ending_liability_cents": 845773,
+          "ending_liability_usd": 8457.73,
+          "opening_rou_cents": 1704002,
+          "opening_rou_usd": 17040.02,
+          "rou_amortization_cents": 849896,
+          "rou_amortization_usd": 8498.96,
+          "ending_rou_cents": 854106,
+          "ending_rou_usd": 8541.06,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        },
+        {
+          "month": 24,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 850000,
+          "cash_payment_usd": 8500.0,
+          "opening_liability_cents": 845773,
+          "opening_liability_usd": 8457.73,
+          "interest_cents": 4227,
+          "interest_usd": 42.27,
+          "principal_reduction_cents": 845773,
+          "principal_reduction_usd": 8457.73,
+          "ending_liability_cents": 0,
+          "ending_liability_usd": 0.0,
+          "opening_rou_cents": 854106,
+          "opening_rou_usd": 8541.06,
+          "rou_amortization_cents": 854106,
+          "rou_amortization_usd": 8541.06,
+          "ending_rou_cents": 0,
+          "ending_rou_usd": 0.0,
+          "total_expense_cents": 858333,
+          "total_expense_usd": 8583.33
+        }
+      ],
+      "liability_conservation_verified": true,
+      "rou_conservation_verified": true,
+      "straight_line_verified": true,
+      "maturity_tieout_verified": true,
+      "liability_split_verified": true
+    },
+    {
+      "lease_id": "LSE-EQ-03",
+      "name": "Automated Packaging & Pallet Conveyor",
+      "lessor": "Apex Industrial Equipment Finance",
+      "classification": "FINANCE",
+      "term_months": 36,
+      "base_monthly_rent_cents": 320000,
+      "base_monthly_rent_usd": 3200.0,
+      "annual_escalation_pct": 0.0,
+      "free_rent_months": [],
+      "free_rent_month_count": 0,
+      "ibr_annual_pct": 7.2,
+      "monthly_discount_rate_pct": 0.6,
+      "initial_direct_costs_cents": 0,
+      "initial_direct_costs_usd": 0.0,
+      "lease_incentives_cents": 0,
+      "lease_incentives_usd": 0.0,
+      "initial_lease_liability_cents": 10333040,
+      "initial_lease_liability_usd": 103330.4,
+      "initial_rou_asset_cents": 10333040,
+      "initial_rou_asset_usd": 103330.4,
+      "short_term_liability_cents": 3200262,
+      "short_term_liability_usd": 32002.62,
+      "long_term_liability_cents": 7132778,
+      "long_term_liability_usd": 71327.78,
+      "report_month_short_term_liability_cents": 3219463,
+      "report_month_short_term_liability_usd": 32194.63,
+      "report_month_long_term_liability_cents": 6855575,
+      "report_month_long_term_liability_usd": 68555.75,
+      "total_undiscounted_payments_cents": 11520000,
+      "total_undiscounted_payments_usd": 115200.0,
+      "total_imputed_interest_cents": 1186960,
+      "total_imputed_interest_usd": 11869.6,
+      "total_lease_cost_cents": 11520000,
+      "total_lease_cost_usd": 115200.0,
+      "total_principal_reduction_cents": 10333040,
+      "total_principal_reduction_usd": 103330.4,
+      "total_rou_amortization_cents": 10333040,
+      "total_rou_amortization_usd": 103330.4,
+      "total_expense_cents": 11520000,
+      "total_expense_usd": 115200.0,
+      "free_rent_accretion_months": [],
+      "total_accretion_cents": 0,
+      "total_accretion_usd": 0.0,
+      "has_escalation_step_up": false,
+      "period_1_snapshot": {
+        "month": 1,
+        "lease_year": 1,
+        "is_free_rent": false,
+        "cash_payment_cents": 320000,
+        "cash_payment_usd": 3200.0,
+        "opening_liability_cents": 10333040,
+        "opening_liability_usd": 103330.4,
+        "interest_cents": 61998,
+        "interest_usd": 619.98,
+        "principal_reduction_cents": 258002,
+        "principal_reduction_usd": 2580.02,
+        "ending_liability_cents": 10075038,
+        "ending_liability_usd": 100750.38,
+        "opening_rou_cents": 10333040,
+        "opening_rou_usd": 103330.4,
+        "rou_amortization_cents": 287029,
+        "rou_amortization_usd": 2870.29,
+        "ending_rou_cents": 10046011,
+        "ending_rou_usd": 100460.11,
+        "total_expense_cents": 349027,
+        "total_expense_usd": 3490.27
+      },
+      "report_month_snapshot": {
+        "month": 1,
+        "lease_year": 1,
+        "is_free_rent": false,
+        "cash_payment_cents": 320000,
+        "cash_payment_usd": 3200.0,
+        "opening_liability_cents": 10333040,
+        "opening_liability_usd": 103330.4,
+        "interest_cents": 61998,
+        "interest_usd": 619.98,
+        "principal_reduction_cents": 258002,
+        "principal_reduction_usd": 2580.02,
+        "ending_liability_cents": 10075038,
+        "ending_liability_usd": 100750.38,
+        "opening_rou_cents": 10333040,
+        "opening_rou_usd": 103330.4,
+        "rou_amortization_cents": 287029,
+        "rou_amortization_usd": 2870.29,
+        "ending_rou_cents": 10046011,
+        "ending_rou_usd": 100460.11,
+        "total_expense_cents": 349027,
+        "total_expense_usd": 3490.27,
+        "active": true
+      },
+      "maturity_buckets": {
+        "year_1_cents": 3840000,
+        "year_1_usd": 38400.0,
+        "year_2_cents": 3840000,
+        "year_2_usd": 38400.0,
+        "year_3_cents": 3840000,
+        "year_3_usd": 38400.0,
+        "year_4_cents": 0,
+        "year_4_usd": 0.0,
+        "year_5_cents": 0,
+        "year_5_usd": 0.0,
+        "thereafter_cents": 0,
+        "thereafter_usd": 0.0,
+        "total_undiscounted_cents": 11520000,
+        "total_undiscounted_usd": 115200.0,
+        "imputed_interest_cents": 1186960,
+        "imputed_interest_usd": 11869.6,
+        "present_value_liability_cents": 10333040,
+        "present_value_liability_usd": 103330.4
+      },
+      "amortization_schedule": [
+        {
+          "month": 1,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 10333040,
+          "opening_liability_usd": 103330.4,
+          "interest_cents": 61998,
+          "interest_usd": 619.98,
+          "principal_reduction_cents": 258002,
+          "principal_reduction_usd": 2580.02,
+          "ending_liability_cents": 10075038,
+          "ending_liability_usd": 100750.38,
+          "opening_rou_cents": 10333040,
+          "opening_rou_usd": 103330.4,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 10046011,
+          "ending_rou_usd": 100460.11,
+          "total_expense_cents": 349027,
+          "total_expense_usd": 3490.27
+        },
+        {
+          "month": 2,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 10075038,
+          "opening_liability_usd": 100750.38,
+          "interest_cents": 60450,
+          "interest_usd": 604.5,
+          "principal_reduction_cents": 259550,
+          "principal_reduction_usd": 2595.5,
+          "ending_liability_cents": 9815488,
+          "ending_liability_usd": 98154.88,
+          "opening_rou_cents": 10046011,
+          "opening_rou_usd": 100460.11,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 9758982,
+          "ending_rou_usd": 97589.82,
+          "total_expense_cents": 347479,
+          "total_expense_usd": 3474.79
+        },
+        {
+          "month": 3,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 9815488,
+          "opening_liability_usd": 98154.88,
+          "interest_cents": 58893,
+          "interest_usd": 588.93,
+          "principal_reduction_cents": 261107,
+          "principal_reduction_usd": 2611.07,
+          "ending_liability_cents": 9554381,
+          "ending_liability_usd": 95543.81,
+          "opening_rou_cents": 9758982,
+          "opening_rou_usd": 97589.82,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 9471953,
+          "ending_rou_usd": 94719.53,
+          "total_expense_cents": 345922,
+          "total_expense_usd": 3459.22
+        },
+        {
+          "month": 4,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 9554381,
+          "opening_liability_usd": 95543.81,
+          "interest_cents": 57326,
+          "interest_usd": 573.26,
+          "principal_reduction_cents": 262674,
+          "principal_reduction_usd": 2626.74,
+          "ending_liability_cents": 9291707,
+          "ending_liability_usd": 92917.07,
+          "opening_rou_cents": 9471953,
+          "opening_rou_usd": 94719.53,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 9184924,
+          "ending_rou_usd": 91849.24,
+          "total_expense_cents": 344355,
+          "total_expense_usd": 3443.55
+        },
+        {
+          "month": 5,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 9291707,
+          "opening_liability_usd": 92917.07,
+          "interest_cents": 55750,
+          "interest_usd": 557.5,
+          "principal_reduction_cents": 264250,
+          "principal_reduction_usd": 2642.5,
+          "ending_liability_cents": 9027457,
+          "ending_liability_usd": 90274.57,
+          "opening_rou_cents": 9184924,
+          "opening_rou_usd": 91849.24,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 8897895,
+          "ending_rou_usd": 88978.95,
+          "total_expense_cents": 342779,
+          "total_expense_usd": 3427.79
+        },
+        {
+          "month": 6,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 9027457,
+          "opening_liability_usd": 90274.57,
+          "interest_cents": 54165,
+          "interest_usd": 541.65,
+          "principal_reduction_cents": 265835,
+          "principal_reduction_usd": 2658.35,
+          "ending_liability_cents": 8761622,
+          "ending_liability_usd": 87616.22,
+          "opening_rou_cents": 8897895,
+          "opening_rou_usd": 88978.95,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 8610866,
+          "ending_rou_usd": 86108.66,
+          "total_expense_cents": 341194,
+          "total_expense_usd": 3411.94
+        },
+        {
+          "month": 7,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 8761622,
+          "opening_liability_usd": 87616.22,
+          "interest_cents": 52570,
+          "interest_usd": 525.7,
+          "principal_reduction_cents": 267430,
+          "principal_reduction_usd": 2674.3,
+          "ending_liability_cents": 8494192,
+          "ending_liability_usd": 84941.92,
+          "opening_rou_cents": 8610866,
+          "opening_rou_usd": 86108.66,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 8323837,
+          "ending_rou_usd": 83238.37,
+          "total_expense_cents": 339599,
+          "total_expense_usd": 3395.99
+        },
+        {
+          "month": 8,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 8494192,
+          "opening_liability_usd": 84941.92,
+          "interest_cents": 50965,
+          "interest_usd": 509.65,
+          "principal_reduction_cents": 269035,
+          "principal_reduction_usd": 2690.35,
+          "ending_liability_cents": 8225157,
+          "ending_liability_usd": 82251.57,
+          "opening_rou_cents": 8323837,
+          "opening_rou_usd": 83238.37,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 8036808,
+          "ending_rou_usd": 80368.08,
+          "total_expense_cents": 337994,
+          "total_expense_usd": 3379.94
+        },
+        {
+          "month": 9,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 8225157,
+          "opening_liability_usd": 82251.57,
+          "interest_cents": 49351,
+          "interest_usd": 493.51,
+          "principal_reduction_cents": 270649,
+          "principal_reduction_usd": 2706.49,
+          "ending_liability_cents": 7954508,
+          "ending_liability_usd": 79545.08,
+          "opening_rou_cents": 8036808,
+          "opening_rou_usd": 80368.08,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 7749779,
+          "ending_rou_usd": 77497.79,
+          "total_expense_cents": 336380,
+          "total_expense_usd": 3363.8
+        },
+        {
+          "month": 10,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 7954508,
+          "opening_liability_usd": 79545.08,
+          "interest_cents": 47727,
+          "interest_usd": 477.27,
+          "principal_reduction_cents": 272273,
+          "principal_reduction_usd": 2722.73,
+          "ending_liability_cents": 7682235,
+          "ending_liability_usd": 76822.35,
+          "opening_rou_cents": 7749779,
+          "opening_rou_usd": 77497.79,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 7462750,
+          "ending_rou_usd": 74627.5,
+          "total_expense_cents": 334756,
+          "total_expense_usd": 3347.56
+        },
+        {
+          "month": 11,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 7682235,
+          "opening_liability_usd": 76822.35,
+          "interest_cents": 46093,
+          "interest_usd": 460.93,
+          "principal_reduction_cents": 273907,
+          "principal_reduction_usd": 2739.07,
+          "ending_liability_cents": 7408328,
+          "ending_liability_usd": 74083.28,
+          "opening_rou_cents": 7462750,
+          "opening_rou_usd": 74627.5,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 7175721,
+          "ending_rou_usd": 71757.21,
+          "total_expense_cents": 333122,
+          "total_expense_usd": 3331.22
+        },
+        {
+          "month": 12,
+          "lease_year": 1,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 7408328,
+          "opening_liability_usd": 74083.28,
+          "interest_cents": 44450,
+          "interest_usd": 444.5,
+          "principal_reduction_cents": 275550,
+          "principal_reduction_usd": 2755.5,
+          "ending_liability_cents": 7132778,
+          "ending_liability_usd": 71327.78,
+          "opening_rou_cents": 7175721,
+          "opening_rou_usd": 71757.21,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 6888692,
+          "ending_rou_usd": 68886.92,
+          "total_expense_cents": 331479,
+          "total_expense_usd": 3314.79
+        },
+        {
+          "month": 13,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 7132778,
+          "opening_liability_usd": 71327.78,
+          "interest_cents": 42797,
+          "interest_usd": 427.97,
+          "principal_reduction_cents": 277203,
+          "principal_reduction_usd": 2772.03,
+          "ending_liability_cents": 6855575,
+          "ending_liability_usd": 68555.75,
+          "opening_rou_cents": 6888692,
+          "opening_rou_usd": 68886.92,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 6601663,
+          "ending_rou_usd": 66016.63,
+          "total_expense_cents": 329826,
+          "total_expense_usd": 3298.26
+        },
+        {
+          "month": 14,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 6855575,
+          "opening_liability_usd": 68555.75,
+          "interest_cents": 41133,
+          "interest_usd": 411.33,
+          "principal_reduction_cents": 278867,
+          "principal_reduction_usd": 2788.67,
+          "ending_liability_cents": 6576708,
+          "ending_liability_usd": 65767.08,
+          "opening_rou_cents": 6601663,
+          "opening_rou_usd": 66016.63,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 6314634,
+          "ending_rou_usd": 63146.34,
+          "total_expense_cents": 328162,
+          "total_expense_usd": 3281.62
+        },
+        {
+          "month": 15,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 6576708,
+          "opening_liability_usd": 65767.08,
+          "interest_cents": 39460,
+          "interest_usd": 394.6,
+          "principal_reduction_cents": 280540,
+          "principal_reduction_usd": 2805.4,
+          "ending_liability_cents": 6296168,
+          "ending_liability_usd": 62961.68,
+          "opening_rou_cents": 6314634,
+          "opening_rou_usd": 63146.34,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 6027605,
+          "ending_rou_usd": 60276.05,
+          "total_expense_cents": 326489,
+          "total_expense_usd": 3264.89
+        },
+        {
+          "month": 16,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 6296168,
+          "opening_liability_usd": 62961.68,
+          "interest_cents": 37777,
+          "interest_usd": 377.77,
+          "principal_reduction_cents": 282223,
+          "principal_reduction_usd": 2822.23,
+          "ending_liability_cents": 6013945,
+          "ending_liability_usd": 60139.45,
+          "opening_rou_cents": 6027605,
+          "opening_rou_usd": 60276.05,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 5740576,
+          "ending_rou_usd": 57405.76,
+          "total_expense_cents": 324806,
+          "total_expense_usd": 3248.06
+        },
+        {
+          "month": 17,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 6013945,
+          "opening_liability_usd": 60139.45,
+          "interest_cents": 36084,
+          "interest_usd": 360.84,
+          "principal_reduction_cents": 283916,
+          "principal_reduction_usd": 2839.16,
+          "ending_liability_cents": 5730029,
+          "ending_liability_usd": 57300.29,
+          "opening_rou_cents": 5740576,
+          "opening_rou_usd": 57405.76,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 5453547,
+          "ending_rou_usd": 54535.47,
+          "total_expense_cents": 323113,
+          "total_expense_usd": 3231.13
+        },
+        {
+          "month": 18,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 5730029,
+          "opening_liability_usd": 57300.29,
+          "interest_cents": 34380,
+          "interest_usd": 343.8,
+          "principal_reduction_cents": 285620,
+          "principal_reduction_usd": 2856.2,
+          "ending_liability_cents": 5444409,
+          "ending_liability_usd": 54444.09,
+          "opening_rou_cents": 5453547,
+          "opening_rou_usd": 54535.47,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 5166518,
+          "ending_rou_usd": 51665.18,
+          "total_expense_cents": 321409,
+          "total_expense_usd": 3214.09
+        },
+        {
+          "month": 19,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 5444409,
+          "opening_liability_usd": 54444.09,
+          "interest_cents": 32666,
+          "interest_usd": 326.66,
+          "principal_reduction_cents": 287334,
+          "principal_reduction_usd": 2873.34,
+          "ending_liability_cents": 5157075,
+          "ending_liability_usd": 51570.75,
+          "opening_rou_cents": 5166518,
+          "opening_rou_usd": 51665.18,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 4879489,
+          "ending_rou_usd": 48794.89,
+          "total_expense_cents": 319695,
+          "total_expense_usd": 3196.95
+        },
+        {
+          "month": 20,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 5157075,
+          "opening_liability_usd": 51570.75,
+          "interest_cents": 30942,
+          "interest_usd": 309.42,
+          "principal_reduction_cents": 289058,
+          "principal_reduction_usd": 2890.58,
+          "ending_liability_cents": 4868017,
+          "ending_liability_usd": 48680.17,
+          "opening_rou_cents": 4879489,
+          "opening_rou_usd": 48794.89,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 4592460,
+          "ending_rou_usd": 45924.6,
+          "total_expense_cents": 317971,
+          "total_expense_usd": 3179.71
+        },
+        {
+          "month": 21,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 4868017,
+          "opening_liability_usd": 48680.17,
+          "interest_cents": 29208,
+          "interest_usd": 292.08,
+          "principal_reduction_cents": 290792,
+          "principal_reduction_usd": 2907.92,
+          "ending_liability_cents": 4577225,
+          "ending_liability_usd": 45772.25,
+          "opening_rou_cents": 4592460,
+          "opening_rou_usd": 45924.6,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 4305431,
+          "ending_rou_usd": 43054.31,
+          "total_expense_cents": 316237,
+          "total_expense_usd": 3162.37
+        },
+        {
+          "month": 22,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 4577225,
+          "opening_liability_usd": 45772.25,
+          "interest_cents": 27463,
+          "interest_usd": 274.63,
+          "principal_reduction_cents": 292537,
+          "principal_reduction_usd": 2925.37,
+          "ending_liability_cents": 4284688,
+          "ending_liability_usd": 42846.88,
+          "opening_rou_cents": 4305431,
+          "opening_rou_usd": 43054.31,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 4018402,
+          "ending_rou_usd": 40184.02,
+          "total_expense_cents": 314492,
+          "total_expense_usd": 3144.92
+        },
+        {
+          "month": 23,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 4284688,
+          "opening_liability_usd": 42846.88,
+          "interest_cents": 25708,
+          "interest_usd": 257.08,
+          "principal_reduction_cents": 294292,
+          "principal_reduction_usd": 2942.92,
+          "ending_liability_cents": 3990396,
+          "ending_liability_usd": 39903.96,
+          "opening_rou_cents": 4018402,
+          "opening_rou_usd": 40184.02,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 3731373,
+          "ending_rou_usd": 37313.73,
+          "total_expense_cents": 312737,
+          "total_expense_usd": 3127.37
+        },
+        {
+          "month": 24,
+          "lease_year": 2,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 3990396,
+          "opening_liability_usd": 39903.96,
+          "interest_cents": 23942,
+          "interest_usd": 239.42,
+          "principal_reduction_cents": 296058,
+          "principal_reduction_usd": 2960.58,
+          "ending_liability_cents": 3694338,
+          "ending_liability_usd": 36943.38,
+          "opening_rou_cents": 3731373,
+          "opening_rou_usd": 37313.73,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 3444344,
+          "ending_rou_usd": 34443.44,
+          "total_expense_cents": 310971,
+          "total_expense_usd": 3109.71
+        },
+        {
+          "month": 25,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 3694338,
+          "opening_liability_usd": 36943.38,
+          "interest_cents": 22166,
+          "interest_usd": 221.66,
+          "principal_reduction_cents": 297834,
+          "principal_reduction_usd": 2978.34,
+          "ending_liability_cents": 3396504,
+          "ending_liability_usd": 33965.04,
+          "opening_rou_cents": 3444344,
+          "opening_rou_usd": 34443.44,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 3157315,
+          "ending_rou_usd": 31573.15,
+          "total_expense_cents": 309195,
+          "total_expense_usd": 3091.95
+        },
+        {
+          "month": 26,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 3396504,
+          "opening_liability_usd": 33965.04,
+          "interest_cents": 20379,
+          "interest_usd": 203.79,
+          "principal_reduction_cents": 299621,
+          "principal_reduction_usd": 2996.21,
+          "ending_liability_cents": 3096883,
+          "ending_liability_usd": 30968.83,
+          "opening_rou_cents": 3157315,
+          "opening_rou_usd": 31573.15,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 2870286,
+          "ending_rou_usd": 28702.86,
+          "total_expense_cents": 307408,
+          "total_expense_usd": 3074.08
+        },
+        {
+          "month": 27,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 3096883,
+          "opening_liability_usd": 30968.83,
+          "interest_cents": 18581,
+          "interest_usd": 185.81,
+          "principal_reduction_cents": 301419,
+          "principal_reduction_usd": 3014.19,
+          "ending_liability_cents": 2795464,
+          "ending_liability_usd": 27954.64,
+          "opening_rou_cents": 2870286,
+          "opening_rou_usd": 28702.86,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 2583257,
+          "ending_rou_usd": 25832.57,
+          "total_expense_cents": 305610,
+          "total_expense_usd": 3056.1
+        },
+        {
+          "month": 28,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 2795464,
+          "opening_liability_usd": 27954.64,
+          "interest_cents": 16773,
+          "interest_usd": 167.73,
+          "principal_reduction_cents": 303227,
+          "principal_reduction_usd": 3032.27,
+          "ending_liability_cents": 2492237,
+          "ending_liability_usd": 24922.37,
+          "opening_rou_cents": 2583257,
+          "opening_rou_usd": 25832.57,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 2296228,
+          "ending_rou_usd": 22962.28,
+          "total_expense_cents": 303802,
+          "total_expense_usd": 3038.02
+        },
+        {
+          "month": 29,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 2492237,
+          "opening_liability_usd": 24922.37,
+          "interest_cents": 14953,
+          "interest_usd": 149.53,
+          "principal_reduction_cents": 305047,
+          "principal_reduction_usd": 3050.47,
+          "ending_liability_cents": 2187190,
+          "ending_liability_usd": 21871.9,
+          "opening_rou_cents": 2296228,
+          "opening_rou_usd": 22962.28,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 2009199,
+          "ending_rou_usd": 20091.99,
+          "total_expense_cents": 301982,
+          "total_expense_usd": 3019.82
+        },
+        {
+          "month": 30,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 2187190,
+          "opening_liability_usd": 21871.9,
+          "interest_cents": 13123,
+          "interest_usd": 131.23,
+          "principal_reduction_cents": 306877,
+          "principal_reduction_usd": 3068.77,
+          "ending_liability_cents": 1880313,
+          "ending_liability_usd": 18803.13,
+          "opening_rou_cents": 2009199,
+          "opening_rou_usd": 20091.99,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 1722170,
+          "ending_rou_usd": 17221.7,
+          "total_expense_cents": 300152,
+          "total_expense_usd": 3001.52
+        },
+        {
+          "month": 31,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 1880313,
+          "opening_liability_usd": 18803.13,
+          "interest_cents": 11282,
+          "interest_usd": 112.82,
+          "principal_reduction_cents": 308718,
+          "principal_reduction_usd": 3087.18,
+          "ending_liability_cents": 1571595,
+          "ending_liability_usd": 15715.95,
+          "opening_rou_cents": 1722170,
+          "opening_rou_usd": 17221.7,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 1435141,
+          "ending_rou_usd": 14351.41,
+          "total_expense_cents": 298311,
+          "total_expense_usd": 2983.11
+        },
+        {
+          "month": 32,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 1571595,
+          "opening_liability_usd": 15715.95,
+          "interest_cents": 9430,
+          "interest_usd": 94.3,
+          "principal_reduction_cents": 310570,
+          "principal_reduction_usd": 3105.7,
+          "ending_liability_cents": 1261025,
+          "ending_liability_usd": 12610.25,
+          "opening_rou_cents": 1435141,
+          "opening_rou_usd": 14351.41,
+          "rou_amortization_cents": 287029,
+          "rou_amortization_usd": 2870.29,
+          "ending_rou_cents": 1148112,
+          "ending_rou_usd": 11481.12,
+          "total_expense_cents": 296459,
+          "total_expense_usd": 2964.59
+        },
+        {
+          "month": 33,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 1261025,
+          "opening_liability_usd": 12610.25,
+          "interest_cents": 7566,
+          "interest_usd": 75.66,
+          "principal_reduction_cents": 312434,
+          "principal_reduction_usd": 3124.34,
+          "ending_liability_cents": 948591,
+          "ending_liability_usd": 9485.91,
+          "opening_rou_cents": 1148112,
+          "opening_rou_usd": 11481.12,
+          "rou_amortization_cents": 287028,
+          "rou_amortization_usd": 2870.28,
+          "ending_rou_cents": 861084,
+          "ending_rou_usd": 8610.84,
+          "total_expense_cents": 294594,
+          "total_expense_usd": 2945.94
+        },
+        {
+          "month": 34,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 948591,
+          "opening_liability_usd": 9485.91,
+          "interest_cents": 5692,
+          "interest_usd": 56.92,
+          "principal_reduction_cents": 314308,
+          "principal_reduction_usd": 3143.08,
+          "ending_liability_cents": 634283,
+          "ending_liability_usd": 6342.83,
+          "opening_rou_cents": 861084,
+          "opening_rou_usd": 8610.84,
+          "rou_amortization_cents": 287028,
+          "rou_amortization_usd": 2870.28,
+          "ending_rou_cents": 574056,
+          "ending_rou_usd": 5740.56,
+          "total_expense_cents": 292720,
+          "total_expense_usd": 2927.2
+        },
+        {
+          "month": 35,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 634283,
+          "opening_liability_usd": 6342.83,
+          "interest_cents": 3806,
+          "interest_usd": 38.06,
+          "principal_reduction_cents": 316194,
+          "principal_reduction_usd": 3161.94,
+          "ending_liability_cents": 318089,
+          "ending_liability_usd": 3180.89,
+          "opening_rou_cents": 574056,
+          "opening_rou_usd": 5740.56,
+          "rou_amortization_cents": 287028,
+          "rou_amortization_usd": 2870.28,
+          "ending_rou_cents": 287028,
+          "ending_rou_usd": 2870.28,
+          "total_expense_cents": 290834,
+          "total_expense_usd": 2908.34
+        },
+        {
+          "month": 36,
+          "lease_year": 3,
+          "is_free_rent": false,
+          "cash_payment_cents": 320000,
+          "cash_payment_usd": 3200.0,
+          "opening_liability_cents": 318089,
+          "opening_liability_usd": 3180.89,
+          "interest_cents": 1911,
+          "interest_usd": 19.11,
+          "principal_reduction_cents": 318089,
+          "principal_reduction_usd": 3180.89,
+          "ending_liability_cents": 0,
+          "ending_liability_usd": 0.0,
+          "opening_rou_cents": 287028,
+          "opening_rou_usd": 2870.28,
+          "rou_amortization_cents": 287028,
+          "rou_amortization_usd": 2870.28,
+          "ending_rou_cents": 0,
+          "ending_rou_usd": 0.0,
+          "total_expense_cents": 288939,
+          "total_expense_usd": 2889.39
+        }
+      ],
+      "liability_conservation_verified": true,
+      "rou_conservation_verified": true,
+      "straight_line_verified": true,
+      "maturity_tieout_verified": true,
+      "liability_split_verified": true
+    }
+  ],
+  "maturity_schedule": [
+    {
+      "bucket": "Year 1",
+      "bucket_code": "YEAR_1",
+      "row_type": "MATURITY_BUCKET",
+      "operating_cents": 22200000,
+      "operating_usd": 222000.0,
+      "finance_cents": 3840000,
+      "finance_usd": 38400.0,
+      "total_cents": 26040000,
+      "total_usd": 260400.0
+    },
+    {
+      "bucket": "Year 2",
+      "bucket_code": "YEAR_2",
+      "row_type": "MATURITY_BUCKET",
+      "operating_cents": 25032000,
+      "operating_usd": 250320.0,
+      "finance_cents": 3840000,
+      "finance_usd": 38400.0,
+      "total_cents": 28872000,
+      "total_usd": 288720.0
+    },
+    {
+      "bucket": "Year 3",
+      "bucket_code": "YEAR_3",
+      "row_type": "MATURITY_BUCKET",
+      "operating_cents": 15276960,
+      "operating_usd": 152769.6,
+      "finance_cents": 3840000,
+      "finance_usd": 38400.0,
+      "total_cents": 19116960,
+      "total_usd": 191169.6
+    },
+    {
+      "bucket": "Year 4",
+      "bucket_code": "YEAR_4",
+      "row_type": "MATURITY_BUCKET",
+      "operating_cents": 0,
+      "operating_usd": 0.0,
+      "finance_cents": 0,
+      "finance_usd": 0.0,
+      "total_cents": 0,
+      "total_usd": 0.0
+    },
+    {
+      "bucket": "Year 5",
+      "bucket_code": "YEAR_5",
+      "row_type": "MATURITY_BUCKET",
+      "operating_cents": 0,
+      "operating_usd": 0.0,
+      "finance_cents": 0,
+      "finance_usd": 0.0,
+      "total_cents": 0,
+      "total_usd": 0.0
+    },
+    {
+      "bucket": "Thereafter",
+      "bucket_code": "THEREAFTER",
+      "row_type": "MATURITY_BUCKET",
+      "operating_cents": 0,
+      "operating_usd": 0.0,
+      "finance_cents": 0,
+      "finance_usd": 0.0,
+      "total_cents": 0,
+      "total_usd": 0.0
+    },
+    {
+      "bucket": "Total Undiscounted Lease Payments",
+      "bucket_code": "TOTAL_UNDISCOUNTED",
+      "row_type": "SUBTOTAL",
+      "operating_cents": 62508960,
+      "operating_usd": 625089.6,
+      "finance_cents": 11520000,
+      "finance_usd": 115200.0,
+      "total_cents": 74028960,
+      "total_usd": 740289.6
+    },
+    {
+      "bucket": "Less: Imputed Interest",
+      "bucket_code": "LESS_IMPUTED_INTEREST",
+      "row_type": "RECONCILIATION",
+      "operating_cents": -5483581,
+      "operating_usd": -54835.81,
+      "finance_cents": -1186960,
+      "finance_usd": -11869.6,
+      "total_cents": -6670541,
+      "total_usd": -66705.41
+    },
+    {
+      "bucket": "Total Lease Liabilities (Present Value)",
+      "bucket_code": "TOTAL_LEASE_LIABILITIES",
+      "row_type": "TIE_OUT",
+      "operating_cents": 57025379,
+      "operating_usd": 570253.79,
+      "finance_cents": 10333040,
+      "finance_usd": 103330.4,
+      "total_cents": 67358419,
+      "total_usd": 673584.19
+    }
+  ],
+  "journal_entries": [
+    {
+      "entry_type": "INITIAL_RECOGNITION_OPERATING",
+      "entry_group": "INITIAL_RECOGNITION",
+      "entry_date": "2026-12-01",
+      "account_code": "1710",
+      "account_name": "Operating Lease Right-of-Use (ROU) Asset",
+      "account_type": "ASSET",
+      "debit_cents": 57425379,
+      "debit_usd": 574253.79,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Initial recognition of ASC 842 Operating Lease ROU Assets (2 leases)",
+      "citation": "[lease842:init_op_rou]"
+    },
+    {
+      "entry_type": "INITIAL_RECOGNITION_OPERATING",
+      "entry_group": "INITIAL_RECOGNITION",
+      "entry_date": "2026-12-01",
+      "account_code": "2710",
+      "account_name": "Operating Lease Liability",
+      "account_type": "LIABILITY",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 57025379,
+      "credit_usd": 570253.79,
+      "memo": "Initial recognition of ASC 842 Operating Lease Liabilities (2 leases)",
+      "citation": "[lease842:init_op_liab]"
+    },
+    {
+      "entry_type": "INITIAL_RECOGNITION_OPERATING",
+      "entry_group": "INITIAL_RECOGNITION",
+      "entry_date": "2026-12-01",
+      "account_code": "1010",
+      "account_name": "Cash & Cash Equivalents",
+      "account_type": "ASSET",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 400000,
+      "credit_usd": 4000.0,
+      "memo": "Net cash paid for operating lease initial direct costs less tenant incentives",
+      "citation": "[lease842:init_op_cash_out]"
+    },
+    {
+      "entry_type": "INITIAL_RECOGNITION_FINANCE",
+      "entry_group": "INITIAL_RECOGNITION",
+      "entry_date": "2026-12-01",
+      "account_code": "1720",
+      "account_name": "Finance Lease Right-of-Use (ROU) Asset",
+      "account_type": "ASSET",
+      "debit_cents": 10333040,
+      "debit_usd": 103330.4,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Initial recognition of ASC 842 Finance Lease ROU Assets (1 lease)",
+      "citation": "[lease842:init_fin_rou]"
+    },
+    {
+      "entry_type": "INITIAL_RECOGNITION_FINANCE",
+      "entry_group": "INITIAL_RECOGNITION",
+      "entry_date": "2026-12-01",
+      "account_code": "2720",
+      "account_name": "Finance Lease Liability",
+      "account_type": "LIABILITY",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 10333040,
+      "credit_usd": 103330.4,
+      "memo": "Initial recognition of ASC 842 Finance Lease Liabilities (1 lease)",
+      "citation": "[lease842:init_fin_liab]"
+    },
+    {
+      "entry_type": "PERIOD_OPERATING_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "6410",
+      "account_name": "Operating Lease Expense (ASC 842 Straight-Line)",
+      "account_type": "EXPENSE",
+      "debit_cents": 2033583,
+      "debit_usd": 20335.83,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Period 01 ASC 842 straight-line operating lease expense",
+      "citation": "[lease842:p1:op_exp]"
+    },
+    {
+      "entry_type": "PERIOD_OPERATING_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "2710",
+      "account_name": "Operating Lease Liability",
+      "account_type": "LIABILITY",
+      "debit_cents": 545950,
+      "debit_usd": 5459.5,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Period 01 net operating lease liability principal reduction",
+      "citation": "[lease842:p1:op_liab_dr]"
+    },
+    {
+      "entry_type": "PERIOD_OPERATING_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "1715",
+      "account_name": "Accumulated Amortization \u2014 Operating Lease ROU Asset",
+      "account_type": "CONTRA_ASSET",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 1729533,
+      "credit_usd": 17295.33,
+      "memo": "Period 01 operating lease ROU asset amortization",
+      "citation": "[lease842:p1:op_rou_amort]"
+    },
+    {
+      "entry_type": "PERIOD_OPERATING_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "1010",
+      "account_name": "Cash & Cash Equivalents",
+      "account_type": "ASSET",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 850000,
+      "credit_usd": 8500.0,
+      "memo": "Period 01 cash rent paid on operating leases",
+      "citation": "[lease842:p1:op_cash]"
+    },
+    {
+      "entry_type": "PERIOD_FINANCE_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "7010",
+      "account_name": "Finance Lease Interest Expense",
+      "account_type": "EXPENSE",
+      "debit_cents": 61998,
+      "debit_usd": 619.98,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Period 01 ASC 842 finance lease interest expense",
+      "citation": "[lease842:p1:fin_int]"
+    },
+    {
+      "entry_type": "PERIOD_FINANCE_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "6420",
+      "account_name": "Finance Lease ROU Asset Amortization Expense",
+      "account_type": "EXPENSE",
+      "debit_cents": 287029,
+      "debit_usd": 2870.29,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Period 01 ASC 842 finance lease straight-line ROU amortization expense",
+      "citation": "[lease842:p1:fin_amort_exp]"
+    },
+    {
+      "entry_type": "PERIOD_FINANCE_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "2720",
+      "account_name": "Finance Lease Liability",
+      "account_type": "LIABILITY",
+      "debit_cents": 258002,
+      "debit_usd": 2580.02,
+      "credit_cents": 0,
+      "credit_usd": 0.0,
+      "memo": "Period 01 finance lease liability principal reduction",
+      "citation": "[lease842:p1:fin_liab_dr]"
+    },
+    {
+      "entry_type": "PERIOD_FINANCE_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "1725",
+      "account_name": "Accumulated Amortization \u2014 Finance Lease ROU Asset",
+      "account_type": "CONTRA_ASSET",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 287029,
+      "credit_usd": 2870.29,
+      "memo": "Period 01 finance lease ROU asset accumulated amortization",
+      "citation": "[lease842:p1:fin_rou_amort]"
+    },
+    {
+      "entry_type": "PERIOD_FINANCE_LEASE",
+      "entry_group": "PERIOD_01_ACTIVITY",
+      "entry_date": "2026-12",
+      "account_code": "1010",
+      "account_name": "Cash & Cash Equivalents",
+      "account_type": "ASSET",
+      "debit_cents": 0,
+      "debit_usd": 0.0,
+      "credit_cents": 320000,
+      "credit_usd": 3200.0,
+      "memo": "Period 01 cash payment on finance leases",
+      "citation": "[lease842:p1:fin_cash]"
+    }
+  ],
+  "total_debits_cents": 70944981,
+  "total_credits_cents": 70944981,
+  "total_debits_usd": 709449.81,
+  "total_credits_usd": 709449.81,
+  "alerts": [
+    {
+      "code": "FINANCE_LEASE_DEBT_COVENANT_IMPACT",
+      "severity": "MEDIUM",
+      "scope": "FINANCE_LEASES",
+      "lease_id": "LSE-EQ-03",
+      "amount_cents": 10333040,
+      "amount_usd": 103330.4,
+      "title": "Finance Lease Debt Covenant Impact ($103,330.40, 15.34% of Portfolio)",
+      "message": "1 ASC 842 Finance Lease(s) (LSE-EQ-03) add $103,330.40 of balance-sheet lease debt (front-loaded interest plus ROU amortization). Verify inclusion in bank credit agreement Total Debt / EBITDA leverage, DSCR, and FCCR covenant definitions."
+    },
+    {
+      "code": "FREE_RENT_ACCRETION_DETECTED",
+      "severity": "MEDIUM",
+      "scope": "LSE-WH-01",
+      "lease_id": "LSE-WH-01",
+      "amount_cents": 417461,
+      "amount_usd": 4174.61,
+      "title": "LSE-WH-01 Free-Rent Liability Accretion ($4,174.61 over 2 mo)",
+      "message": "Fulfillment Warehouse \u2014 Dallas TX (OPERATING) has rent abatement in month(s) [1, 2] where cash rent ($0.00) is below monthly interest accrual, increasing lease liability by $4,174.61 while ASC 842 straight-line expense continues evenly."
+    },
+    {
+      "code": "LEASE_ESCALATION_STEP_UP",
+      "severity": "MEDIUM",
+      "scope": "LSE-WH-01",
+      "lease_id": "LSE-WH-01",
+      "amount_cents": 73080,
+      "amount_usd": 730.8,
+      "title": "LSE-WH-01 Annual Rent Escalation Step-Up (3.00%/yr)",
+      "message": "Fulfillment Warehouse \u2014 Dallas TX escalates 3.00% annually over 36 months, stepping monthly cash rent from $12,000.00 to $12,730.80 (+$730.80/mo peak step-up); reflected in straight-line ASC 842 expense and footnote schedule."
+    },
+    {
+      "code": "WEIGHTED_AVG_TERM_CONCENTRATION",
+      "severity": "MEDIUM",
+      "scope": "PORTFOLIO_CONCENTRATION",
+      "lease_id": "LSE-WH-01",
+      "amount_cents": 37846943,
+      "amount_usd": 378469.43,
+      "title": "Lease Term & Liability Concentration (Wtd Avg 32.58 mo)",
+      "message": "Portfolio lease commitment ($673,584.19 total PV liability) exhibits single-lease concentration in LSE-WH-01 (56.19% of liability). Monitor renewal options, exit clauses, and ASC 842-20-50-4(g) footnote disclosures."
+    }
+  ],
+  "liability_conservation_verified": true,
+  "rou_conservation_verified": true,
+  "straight_line_verified": true,
+  "maturity_tieout_verified": true,
+  "liability_split_verified": true,
+  "journal_balanced": true,
+  "merkle_leaf_count": 7,
+  "lease842_merkle_root": "024b1da38e8b88ff7ef756e5ef6b133ba6023df2801f7e8041e7bacff5f77707",
+  "deterministic": true,
+  "offline": true,
+  "free": true,
+  "rendered_markdown": "## Omni-One ASC 842 / IFRS 16 Lease Accounting & Footnote Disclosure Report: our shop\n\n> **our shop ASC 842 / IFRS 16 Lease Portfolio (2026-12, Period 1) [ASC842_COMPLIANT]: 3 leases (2 Operating / 1 Finance) | Initial ROU Asset $677,584.19 / Lease Liability $673,584.19 (ST $222,291.41 + LT $451,292.78) | Period-1 Lease Expense $23,826.10 vs Cash $11,700.00**\n\n- **Status**: `ASC842_COMPLIANT` | **As-Of Period**: `2026-12` (Active Month `1`) | **Portfolio**: `3` leases (`2` Operating / `1` Finance) | **Schema**: `lease842-1.0`\n- **Balance Sheet (Commencement)**: Initial ROU Asset **`$677,584.19`** | Initial Lease Liability **`$673,584.19`** (Short-Term `<=12m`: **`$222,291.41`** + Long-Term `>12m`: **`$451,292.78`**)\n- **ASC 842-20-50 Disclosures**: Undiscounted Payments **`$740,289.60`** | Imputed Interest **`$66,705.41`** | Wtd Avg Term **`32.58 mo`** | Wtd Avg IBR **`6.52%`** | Period-1 Expense **`$23,826.10`** vs Cash **`$11,700.00`**\n- **6-Way Exact-Cent ASC 842 Proofs**: Liability PASS (`0c`) | ROU Asset PASS (`0c`) | Straight-Line PASS (`0c`) | Maturity Tie-Out PASS (`0c`) | ST/LT Split PASS (`0c`) | CPA Journal PASS (`0c`)\n- **RFC-6962 Lease842 Merkle Root**: `024b1da38e8b88ff7ef756e5ef6b133ba6023df2801f7e8041e7bacff5f77707`\n\n### 1. Lease Portfolio Register & Commencement Valuation (`3`)\n\n| Lease ID | Name | Class | Term | Base Rent | Escalation | Free Mo | IBR | Initial ROU Asset | Initial Liability | ST (`<=12m`) | LT (`>12m`) |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `LSE-WH-01` | Fulfillment Warehouse \u2014 Dallas TX | `OPERATING` | 36 mo | $12,000.00 | 3.00% | 2 | 6.60% | **$380,469.43** | **$378,469.43** | $97,265.36 | $281,204.07 |\n| `LSE-HQ-02` | Flagship Retail & HQ Studio | `OPERATING` | 24 mo | $8,500.00 | 0.00% | 0 | 6.00% | **$193,784.36** | **$191,784.36** | $93,023.43 | $98,760.93 |\n| `LSE-EQ-03` | Automated Packaging & Pallet Conveyor | `FINANCE` | 36 mo | $3,200.00 | 0.00% | 0 | 7.20% | **$103,330.40** | **$103,330.40** | $32,002.62 | $71,327.78 |\n\n### 2. Active Period `1` Expense, Amortization & Cash Flow Snapshot\n\n| Lease ID | Class | Cash Paid | Interest | Principal / Accretion | ROU Amortization | Total Lease Expense | Ending Liability | Ending ROU |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `LSE-WH-01` | `OPERATING` | $0.00 | $2,081.58 | -$2,081.58 | $9,670.91 | **$11,752.49** | $380,551.01 | $370,798.52 |\n| `LSE-HQ-02` | `OPERATING` | $8,500.00 | $958.92 | $7,541.08 | $7,624.42 | **$8,583.34** | $184,243.28 | $186,159.94 |\n| `LSE-EQ-03` | `FINANCE` | $3,200.00 | $619.98 | $2,580.02 | $2,870.29 | **$3,490.27** | $100,750.38 | $100,460.11 |\n\n### 3. ASC 842-20-50-6 Footnote Maturity Analysis & PV Tie-Out\n\n| Maturity Bucket | Operating Leases | Finance Leases | Total Portfolio |\n| --- | ---: | ---: | ---: |\n| Year 1 | $222,000.00 | $38,400.00 | $260,400.00 |\n| Year 2 | $250,320.00 | $38,400.00 | $288,720.00 |\n| Year 3 | $152,769.60 | $38,400.00 | $191,169.60 |\n| Year 4 | $0.00 | $0.00 | $0.00 |\n| Year 5 | $0.00 | $0.00 | $0.00 |\n| Thereafter | $0.00 | $0.00 | $0.00 |\n| **Total Undiscounted Lease Payments** | **$625,089.60** | **$115,200.00** | **$740,289.60** |\n| Less: Imputed Interest | -$54,835.81 | -$11,869.60 | -$66,705.41 |\n| **Total Lease Liabilities (Present Value)** | **$570,253.79** | **$103,330.40** | **$673,584.19** |\n\n### 4. Balanced CPA ASC 842 Journal Entries (Commencement + Period `1`)\n\n| Entry Type | GL Account | Account Name | Type | Debit | Credit | Memo |\n| --- | --- | --- | --- | ---: | ---: | --- |\n| `INITIAL_RECOGNITION_OPERATING` | `1710` | Operating Lease Right-of-Use (ROU) Asset | `ASSET` | $574,253.79 |  | Initial recognition of ASC 842 Operating Lease ROU Assets (2 leases) |\n| `INITIAL_RECOGNITION_OPERATING` | `2710` | Operating Lease Liability | `LIABILITY` |  | $570,253.79 | Initial recognition of ASC 842 Operating Lease Liabilities (2 leases) |\n| `INITIAL_RECOGNITION_OPERATING` | `1010` | Cash & Cash Equivalents | `ASSET` |  | $4,000.00 | Net cash paid for operating lease initial direct costs less tenant incentives |\n| `INITIAL_RECOGNITION_FINANCE` | `1720` | Finance Lease Right-of-Use (ROU) Asset | `ASSET` | $103,330.40 |  | Initial recognition of ASC 842 Finance Lease ROU Assets (1 lease) |\n| `INITIAL_RECOGNITION_FINANCE` | `2720` | Finance Lease Liability | `LIABILITY` |  | $103,330.40 | Initial recognition of ASC 842 Finance Lease Liabilities (1 lease) |\n| `PERIOD_OPERATING_LEASE` | `6410` | Operating Lease Expense (ASC 842 Straight-Line) | `EXPENSE` | $20,335.83 |  | Period 01 ASC 842 straight-line operating lease expense |\n| `PERIOD_OPERATING_LEASE` | `2710` | Operating Lease Liability | `LIABILITY` | $5,459.50 |  | Period 01 net operating lease liability principal reduction |\n| `PERIOD_OPERATING_LEASE` | `1715` | Accumulated Amortization \u2014 Operating Lease ROU Asset | `CONTRA_ASSET` |  | $17,295.33 | Period 01 operating lease ROU asset amortization |\n| `PERIOD_OPERATING_LEASE` | `1010` | Cash & Cash Equivalents | `ASSET` |  | $8,500.00 | Period 01 cash rent paid on operating leases |\n| `PERIOD_FINANCE_LEASE` | `7010` | Finance Lease Interest Expense | `EXPENSE` | $619.98 |  | Period 01 ASC 842 finance lease interest expense |\n| `PERIOD_FINANCE_LEASE` | `6420` | Finance Lease ROU Asset Amortization Expense | `EXPENSE` | $2,870.29 |  | Period 01 ASC 842 finance lease straight-line ROU amortization expense |\n| `PERIOD_FINANCE_LEASE` | `2720` | Finance Lease Liability | `LIABILITY` | $2,580.02 |  | Period 01 finance lease liability principal reduction |\n| `PERIOD_FINANCE_LEASE` | `1725` | Accumulated Amortization \u2014 Finance Lease ROU Asset | `CONTRA_ASSET` |  | $2,870.29 | Period 01 finance lease ROU asset accumulated amortization |\n| `PERIOD_FINANCE_LEASE` | `1010` | Cash & Cash Equivalents | `ASSET` |  | $3,200.00 | Period 01 cash payment on finance leases |\n| **TOTAL** | | **Balanced ASC 842 CPA Journal (`0c` drift)** | | **$709,449.81** | **$709,449.81** | |\n\n### 5. ASC 842 Lease Alerts & Audit Disclosures (`4`)\n\n| Severity | Code | Scope | Impact | Title | Detail |\n| --- | --- | --- | ---: | --- | --- |\n| `MEDIUM` | `FINANCE_LEASE_DEBT_COVENANT_IMPACT` | `FINANCE_LEASES` | $103,330.40 | **Finance Lease Debt Covenant Impact ($103,330.40, 15.34% of Portfolio)** | 1 ASC 842 Finance Lease(s) (LSE-EQ-03) add $103,330.40 of balance-sheet lease debt (front-loaded interest plus ROU amortization). Verify inclusion in bank credit agreement Total Debt / EBITDA leverage, DSCR, and FCCR covenant definitions. |\n| `MEDIUM` | `FREE_RENT_ACCRETION_DETECTED` | `LSE-WH-01` | $4,174.61 | **LSE-WH-01 Free-Rent Liability Accretion ($4,174.61 over 2 mo)** | Fulfillment Warehouse \u2014 Dallas TX (OPERATING) has rent abatement in month(s) [1, 2] where cash rent ($0.00) is below monthly interest accrual, increasing lease liability by $4,174.61 while ASC 842 straight-line expense continues evenly. |\n| `MEDIUM` | `LEASE_ESCALATION_STEP_UP` | `LSE-WH-01` | $730.80 | **LSE-WH-01 Annual Rent Escalation Step-Up (3.00%/yr)** | Fulfillment Warehouse \u2014 Dallas TX escalates 3.00% annually over 36 months, stepping monthly cash rent from $12,000.00 to $12,730.80 (+$730.80/mo peak step-up); reflected in straight-line ASC 842 expense and footnote schedule. |\n| `MEDIUM` | `WEIGHTED_AVG_TERM_CONCENTRATION` | `PORTFOLIO_CONCENTRATION` | $378,469.43 | **Lease Term & Liability Concentration (Wtd Avg 32.58 mo)** | Portfolio lease commitment ($673,584.19 total PV liability) exhibits single-lease concentration in LSE-WH-01 (56.19% of liability). Monitor renewal options, exit clauses, and ASC 842-20-50-4(g) footnote disclosures. |\n\n### 6. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **Lease842 Merkle Root**: `024b1da38e8b88ff7ef756e5ef6b133ba6023df2801f7e8041e7bacff5f77707`\n- **Invariants**: Liability PASS (`0c`) | ROU PASS (`0c`) | Straight-Line PASS (`0c`) | Maturity PASS (`0c`) | ST/LT Split PASS (`0c`) | CPA Journal PASS (`0c`)\n"
+};
+
+const GOLDEN_VALUATION_SNAPSHOT = {
+  "schema_version": "valuation-1.0",
+  "company_name": "Omni-One Holdings Inc.",
+  "valuation_date": "2026-12-31",
+  "generated_at": "2026-12-08T00:00:00+00:00",
+  "status": "TERMINAL_VALUE_HEAVY",
+  "summary": "Omni-One Holdings Inc. M&A & Fundraising Valuation (2026-12-31) [TERMINAL_VALUE_HEAVY]: WACC 12.48125% (12.48%) | Blended DCF EV $24,577,437.81 (Gordon $22,239,234.44 / Exit Mult $26,915,641.18) -> Equity Value $24,847,437.81 ($1.4604/sh)",
+  "summary_text": "Omni-One Holdings Inc. M&A & Fundraising Valuation (2026-12-31) [TERMINAL_VALUE_HEAVY]: WACC 12.48125% (12.48%) | Blended DCF EV $24,577,437.81 (Gordon $22,239,234.44 / Exit Mult $26,915,641.18) -> Equity Value $24,847,437.81 ($1.4604/sh). PV(Explicit UFCF) $5,824,426.34 | TV Share 76.30% of EV | Net Debt -$270,000.00 | Implied LTM 4.10x Rev / 20.48x EBITDA | Rule-of-40 50.00% | Football Field Recommended EV $16,581,621.66\u2013$23,499,997.71; 4 alert(s) raised.",
+  "wacc_breakdown": {
+    "risk_free_rate_pct": 4.25,
+    "equity_risk_premium_pct": 5.5,
+    "beta": 1.25,
+    "size_premium_pct": 2.5,
+    "cost_of_equity_pct": 13.625,
+    "pre_tax_cost_of_debt_pct": 8.0,
+    "tax_rate_pct": 25.0,
+    "after_tax_cost_of_debt_pct": 6.0,
+    "equity_weight_pct": 85.0,
+    "debt_weight_pct": 15.0,
+    "computed_capm_wacc_pct": 12.48125,
+    "wacc_override_applied": false,
+    "wacc_pct": 12.48125,
+    "wacc_display_pct": 12.48,
+    "wacc_decimal": 0.124813
+  },
+  "projections": [
+    {
+      "year": 1,
+      "revenue_cents": 780000000,
+      "revenue_usd": 7800000.0,
+      "revenue_growth_pct": 30.0,
+      "ebitda_margin_pct": 21.0,
+      "ebitda_cents": 163800000,
+      "ebitda_usd": 1638000.0,
+      "da_pct_of_rev": 3.0,
+      "da_cents": 23400000,
+      "da_usd": 234000.0,
+      "ebit_cents": 140400000,
+      "ebit_usd": 1404000.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 35100000,
+      "taxes_usd": 351000.0,
+      "nopat_cents": 105300000,
+      "nopat_usd": 1053000.0,
+      "capex_pct_of_rev": 3.5,
+      "capex_cents": 27300000,
+      "capex_usd": 273000.0,
+      "nwc_change_cents": 18000000,
+      "nwc_change_usd": 180000.0,
+      "ufcf_cents": 83400000,
+      "ufcf_usd": 834000.0,
+      "discount_factor": 0.889037,
+      "pv_ufcf_cents": 74145691,
+      "pv_ufcf_usd": 741456.91,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 2,
+      "revenue_cents": 975000000,
+      "revenue_usd": 9750000.0,
+      "revenue_growth_pct": 25.0,
+      "ebitda_margin_pct": 23.0,
+      "ebitda_cents": 224250000,
+      "ebitda_usd": 2242500.0,
+      "da_pct_of_rev": 2.8,
+      "da_cents": 27300000,
+      "da_usd": 273000.0,
+      "ebit_cents": 196950000,
+      "ebit_usd": 1969500.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 49237500,
+      "taxes_usd": 492375.0,
+      "nopat_cents": 147712500,
+      "nopat_usd": 1477125.0,
+      "capex_pct_of_rev": 3.2,
+      "capex_cents": 31200000,
+      "capex_usd": 312000.0,
+      "nwc_change_cents": 19500000,
+      "nwc_change_usd": 195000.0,
+      "ufcf_cents": 124312500,
+      "ufcf_usd": 1243125.0,
+      "discount_factor": 0.790387,
+      "pv_ufcf_cents": 98254971,
+      "pv_ufcf_usd": 982549.71,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 3,
+      "revenue_cents": 1170000000,
+      "revenue_usd": 11700000.0,
+      "revenue_growth_pct": 20.0,
+      "ebitda_margin_pct": 25.0,
+      "ebitda_cents": 292500000,
+      "ebitda_usd": 2925000.0,
+      "da_pct_of_rev": 2.6,
+      "da_cents": 30420000,
+      "da_usd": 304200.0,
+      "ebit_cents": 262080000,
+      "ebit_usd": 2620800.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 65520000,
+      "taxes_usd": 655200.0,
+      "nopat_cents": 196560000,
+      "nopat_usd": 1965600.0,
+      "capex_pct_of_rev": 3.0,
+      "capex_cents": 35100000,
+      "capex_usd": 351000.0,
+      "nwc_change_cents": 19500000,
+      "nwc_change_usd": 195000.0,
+      "ufcf_cents": 172380000,
+      "ufcf_usd": 1723800.0,
+      "discount_factor": 0.702683,
+      "pv_ufcf_cents": 121128538,
+      "pv_ufcf_usd": 1211285.38,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 4,
+      "revenue_cents": 1345500000,
+      "revenue_usd": 13455000.0,
+      "revenue_growth_pct": 15.0,
+      "ebitda_margin_pct": 26.5,
+      "ebitda_cents": 356557500,
+      "ebitda_usd": 3565575.0,
+      "da_pct_of_rev": 2.5,
+      "da_cents": 33637500,
+      "da_usd": 336375.0,
+      "ebit_cents": 322920000,
+      "ebit_usd": 3229200.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 80730000,
+      "taxes_usd": 807300.0,
+      "nopat_cents": 242190000,
+      "nopat_usd": 2421900.0,
+      "capex_pct_of_rev": 2.8,
+      "capex_cents": 37674000,
+      "capex_usd": 376740.0,
+      "nwc_change_cents": 17550000,
+      "nwc_change_usd": 175500.0,
+      "ufcf_cents": 220603500,
+      "ufcf_usd": 2206035.0,
+      "discount_factor": 0.624711,
+      "pv_ufcf_cents": 137813532,
+      "pv_ufcf_usd": 1378135.32,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 5,
+      "revenue_cents": 1506960000,
+      "revenue_usd": 15069600.0,
+      "revenue_growth_pct": 12.0,
+      "ebitda_margin_pct": 28.0,
+      "ebitda_cents": 421948800,
+      "ebitda_usd": 4219488.0,
+      "da_pct_of_rev": 2.5,
+      "da_cents": 37674000,
+      "da_usd": 376740.0,
+      "ebit_cents": 384274800,
+      "ebit_usd": 3842748.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 96068700,
+      "taxes_usd": 960687.0,
+      "nopat_cents": 288206100,
+      "nopat_usd": 2882061.0,
+      "capex_pct_of_rev": 2.5,
+      "capex_cents": 37674000,
+      "capex_usd": 376740.0,
+      "nwc_change_cents": 16146000,
+      "nwc_change_usd": 161460.0,
+      "ufcf_cents": 272060100,
+      "ufcf_usd": 2720601.0,
+      "discount_factor": 0.555392,
+      "pv_ufcf_cents": 151099902,
+      "pv_ufcf_usd": 1510999.02,
+      "ufcf_conservation_verified": true
+    }
+  ],
+  "dcf_summary": {
+    "forecast_years": 5,
+    "wacc_pct": 12.48125,
+    "wacc_display_pct": 12.48,
+    "terminal_growth_pct": 3.0,
+    "exit_ebitda_multiple": 9.0,
+    "ltm_revenue_cents": 600000000,
+    "ltm_revenue_usd": 6000000.0,
+    "ltm_ebitda_cents": 120000000,
+    "ltm_ebitda_usd": 1200000.0,
+    "ltm_sde_cents": 142000000,
+    "ltm_sde_usd": 1420000.0,
+    "pv_explicit_ufcf_cents": 582442634,
+    "pv_explicit_ufcf_usd": 5824426.34,
+    "gordon_tv_cents": 2955537540,
+    "gordon_tv_usd": 29555375.4,
+    "pv_gordon_tv_cents": 1641480810,
+    "pv_gordon_tv_usd": 16414808.1,
+    "ev_gordon_cents": 2223923444,
+    "ev_gordon_usd": 22239234.44,
+    "gordon_equity_value_cents": 2250923444,
+    "gordon_equity_value_usd": 22509234.44,
+    "gordon_share_price_usd": 1.3229,
+    "exit_mult_tv_cents": 3797539200,
+    "exit_mult_tv_usd": 37975392.0,
+    "pv_exit_mult_tv_cents": 2109121484,
+    "pv_exit_mult_tv_usd": 21091214.84,
+    "ev_exit_mult_cents": 2691564118,
+    "ev_exit_mult_usd": 26915641.18,
+    "exit_mult_equity_value_cents": 2718564118,
+    "exit_mult_equity_value_usd": 27185641.18,
+    "exit_mult_share_price_usd": 1.5978,
+    "pv_blended_tv_cents": 1875301147,
+    "pv_blended_tv_usd": 18753011.47,
+    "blended_ev_cents": 2457743781,
+    "blended_ev_usd": 24577437.81,
+    "total_debt_cents": 118000000,
+    "total_debt_usd": 1180000.0,
+    "cash_cents": 145000000,
+    "cash_usd": 1450000.0,
+    "net_debt_cents": -27000000,
+    "net_debt_usd": -270000.0,
+    "fully_diluted_shares": 17014513,
+    "blended_equity_value_cents": 2484743781,
+    "blended_equity_value_usd": 24847437.81,
+    "implied_share_price_usd": 1.4604,
+    "tv_share_of_ev_pct": 76.3,
+    "gordon_tv_share_of_ev_pct": 73.81,
+    "exit_mult_tv_share_of_ev_pct": 78.36,
+    "implied_ltm_ev_rev": 4.1,
+    "implied_ltm_ev_ebitda": 20.48,
+    "implied_ltm_ev_sde": 17.31,
+    "y1_revenue_growth_pct": 30.0,
+    "ltm_ebitda_margin_pct": 20.0,
+    "rule_of_40_score_pct": 50.0,
+    "rule_of_40_outperformer": true,
+    "rule_of_40_multiple_premium_pct": 10.0,
+    "wacc_sensitivity_per_100bps_pct": 11.98,
+    "recommended_ev_range_usd": {
+      "low_ev_cents": 1658162166,
+      "mid_ev_cents": 1967846269,
+      "high_ev_cents": 2349999771,
+      "low_ev_usd": 16581621.66,
+      "mid_ev_usd": 19678462.69,
+      "high_ev_usd": 23499997.71,
+      "low_equity_cents": 1685162166,
+      "mid_equity_cents": 1994846269,
+      "high_equity_cents": 2376999771,
+      "low_equity_usd": 16851621.66,
+      "mid_equity_usd": 19948462.69,
+      "high_equity_usd": 23769997.71,
+      "low_share_price_usd": 0.9904,
+      "mid_share_price_usd": 1.1724,
+      "high_share_price_usd": 1.397,
+      "football_field_min_ev_cents": 539600000,
+      "football_field_max_ev_cents": 3050555504,
+      "football_field_min_ev_usd": 5396000.0,
+      "football_field_max_ev_usd": 30505555.04,
+      "dcf_weight_pct": 60.0,
+      "comps_weight_pct": 40.0,
+      "methodology_note": "60% Intrinsic DCF (average of Gordon Growth & Exit Multiple) + 40% Market Comps (average of EV/LTM Revenue, EV/LTM EBITDA & SDE Multiple)"
+    }
+  },
+  "sensitivity_matrix": {
+    "methodology": "DCF Gordon Growth",
+    "wacc_axis_pct": [
+      10.48125,
+      11.48125,
+      12.48125,
+      13.48125,
+      14.48125
+    ],
+    "growth_axis_pct": [
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0
+    ],
+    "ev_grid_cents": [
+      [
+        2606258865,
+        2741139550,
+        2894049398,
+        3068862179,
+        3270647039
+      ],
+      [
+        2299849098,
+        2403274009,
+        2518893456,
+        2648999287,
+        2796496038
+      ],
+      [
+        2052896065,
+        2134126038,
+        2223923444,
+        2323719169,
+        2435281524
+      ],
+      [
+        1849823116,
+        1914880630,
+        1986145181,
+        2064549575,
+        2151223384
+      ],
+      [
+        1680047675,
+        1733006360,
+        1790577669,
+        1853391669,
+        1922198658
+      ]
+    ],
+    "ev_grid_usd": [
+      [
+        26062588.65,
+        27411395.5,
+        28940493.98,
+        30688621.79,
+        32706470.39
+      ],
+      [
+        22998490.98,
+        24032740.09,
+        25188934.56,
+        26489992.87,
+        27964960.38
+      ],
+      [
+        20528960.65,
+        21341260.38,
+        22239234.44,
+        23237191.69,
+        24352815.24
+      ],
+      [
+        18498231.16,
+        19148806.3,
+        19861451.81,
+        20645495.75,
+        21512233.84
+      ],
+      [
+        16800476.75,
+        17330063.6,
+        17905776.69,
+        18533916.69,
+        19221986.58
+      ]
+    ],
+    "base_row_index": 2,
+    "base_col_index": 2,
+    "wacc_axis_clamped": false,
+    "growth_axis_clamped": false,
+    "wacc_sensitivity_per_100bps_pct": 11.98,
+    "monotonicity_verified": true
+  },
+  "football_field": [
+    {
+      "method": "DCF Gordon Growth",
+      "category": "INTRINSIC_DCF",
+      "basis_detail": "WACC 11.48%\u201313.48% | g 2.50%\u20133.50%",
+      "low_ev_cents": 1914880630,
+      "mid_ev_cents": 2223923444,
+      "high_ev_cents": 2648999287,
+      "low_ev_usd": 19148806.3,
+      "mid_ev_usd": 22239234.44,
+      "high_ev_usd": 26489992.87,
+      "low_equity_cents": 1941880630,
+      "mid_equity_cents": 2250923444,
+      "high_equity_cents": 2675999287,
+      "low_equity_usd": 19418806.3,
+      "mid_equity_usd": 22509234.44,
+      "high_equity_usd": 26759992.87,
+      "low_share_price_usd": 1.1413,
+      "implied_share_price_usd": 1.3229,
+      "high_share_price_usd": 1.5728,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "DCF Exit Multiple",
+      "category": "INTRINSIC_DCF",
+      "basis_detail": "WACC 11.48%\u201313.48% | 8.0x\u201310.0x Y5 EBITDA",
+      "low_ev_cents": 2359171034,
+      "mid_ev_cents": 2691564118,
+      "high_ev_cents": 3050555504,
+      "low_ev_usd": 23591710.34,
+      "mid_ev_usd": 26915641.18,
+      "high_ev_usd": 30505555.04,
+      "low_equity_cents": 2386171034,
+      "mid_equity_cents": 2718564118,
+      "high_equity_cents": 3077555504,
+      "low_equity_usd": 23861710.34,
+      "mid_equity_usd": 27185641.18,
+      "high_equity_usd": 30775555.04,
+      "low_share_price_usd": 1.4024,
+      "implied_share_price_usd": 1.5978,
+      "high_share_price_usd": 1.8088,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "EV / LTM Revenue",
+      "category": "MARKET_COMPS",
+      "basis_detail": "2.2x / 3.0x / 4.0x LTM Revenue ($6,000,000.00)",
+      "low_ev_cents": 1320000000,
+      "mid_ev_cents": 1800000000,
+      "high_ev_cents": 2400000000,
+      "low_ev_usd": 13200000.0,
+      "mid_ev_usd": 18000000.0,
+      "high_ev_usd": 24000000.0,
+      "low_equity_cents": 1347000000,
+      "mid_equity_cents": 1827000000,
+      "high_equity_cents": 2427000000,
+      "low_equity_usd": 13470000.0,
+      "mid_equity_usd": 18270000.0,
+      "high_equity_usd": 24270000.0,
+      "low_share_price_usd": 0.7917,
+      "implied_share_price_usd": 1.0738,
+      "high_share_price_usd": 1.4264,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "EV / LTM EBITDA",
+      "category": "MARKET_COMPS",
+      "basis_detail": "8.0x / 10.5x / 13.5x LTM EBITDA ($1,200,000.00)",
+      "low_ev_cents": 960000000,
+      "mid_ev_cents": 1260000000,
+      "high_ev_cents": 1620000000,
+      "low_ev_usd": 9600000.0,
+      "mid_ev_usd": 12600000.0,
+      "high_ev_usd": 16200000.0,
+      "low_equity_cents": 987000000,
+      "mid_equity_cents": 1287000000,
+      "high_equity_cents": 1647000000,
+      "low_equity_usd": 9870000.0,
+      "mid_equity_usd": 12870000.0,
+      "high_equity_usd": 16470000.0,
+      "low_share_price_usd": 0.5801,
+      "implied_share_price_usd": 0.7564,
+      "high_share_price_usd": 0.968,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "SDE Multiple",
+      "category": "MARKET_COMPS",
+      "basis_detail": "3.8x / 4.5x / 5.5x LTM SDE ($1,420,000.00)",
+      "low_ev_cents": 539600000,
+      "mid_ev_cents": 639000000,
+      "high_ev_cents": 781000000,
+      "low_ev_usd": 5396000.0,
+      "mid_ev_usd": 6390000.0,
+      "high_ev_usd": 7810000.0,
+      "low_equity_cents": 566600000,
+      "mid_equity_cents": 666000000,
+      "high_equity_cents": 808000000,
+      "low_equity_usd": 5666000.0,
+      "mid_equity_usd": 6660000.0,
+      "high_equity_usd": 8080000.0,
+      "low_share_price_usd": 0.333,
+      "implied_share_price_usd": 0.3914,
+      "high_share_price_usd": 0.4749,
+      "ev_bridge_verified": true
+    }
+  ],
+  "recommended_ev_range_usd": {
+    "low_ev_cents": 1658162166,
+    "mid_ev_cents": 1967846269,
+    "high_ev_cents": 2349999771,
+    "low_ev_usd": 16581621.66,
+    "mid_ev_usd": 19678462.69,
+    "high_ev_usd": 23499997.71,
+    "low_equity_cents": 1685162166,
+    "mid_equity_cents": 1994846269,
+    "high_equity_cents": 2376999771,
+    "low_equity_usd": 16851621.66,
+    "mid_equity_usd": 19948462.69,
+    "high_equity_usd": 23769997.71,
+    "low_share_price_usd": 0.9904,
+    "mid_share_price_usd": 1.1724,
+    "high_share_price_usd": 1.397,
+    "football_field_min_ev_cents": 539600000,
+    "football_field_max_ev_cents": 3050555504,
+    "football_field_min_ev_usd": 5396000.0,
+    "football_field_max_ev_usd": 30505555.04,
+    "dcf_weight_pct": 60.0,
+    "comps_weight_pct": 40.0,
+    "methodology_note": "60% Intrinsic DCF (average of Gordon Growth & Exit Multiple) + 40% Market Comps (average of EV/LTM Revenue, EV/LTM EBITDA & SDE Multiple)"
+  },
+  "alerts": [
+    {
+      "code": "TERMINAL_VALUE_DOMINANCE",
+      "severity": "MEDIUM",
+      "scope": "DCF_TERMINAL_VALUE",
+      "amount_cents": 1875301147,
+      "amount_usd": 18753011.47,
+      "title": "Terminal Value Accounts for 76.30% of Blended EV",
+      "message": "Present value of terminal value ($18,753,011.47) represents 76.30% of Blended DCF Enterprise Value ($24,577,437.81), exceeding the 75.00% governance threshold. Cross-check long-term growth and exit multiple assumptions against market comps."
+    },
+    {
+      "code": "WACC_SENSITIVITY_HIGH",
+      "severity": "MEDIUM",
+      "scope": "SENSITIVITY_MATRIX",
+      "amount_cents": 266374138,
+      "amount_usd": 2663741.38,
+      "title": "High Discount-Rate Sensitivity (11.98% EV / 100 bps WACC)",
+      "message": "A \u00b1100 bps WACC shift changes Gordon Growth Enterprise Value by an average of 11.98% ($2,663,741.38), exceeding the 10.00% duration threshold. Validate beta, size premium, and target leverage."
+    },
+    {
+      "code": "NET_CASH_BRIDGE_BOOST",
+      "severity": "INFO",
+      "scope": "EV_EQUITY_BRIDGE",
+      "amount_cents": 27000000,
+      "amount_usd": 270000.0,
+      "title": "Net Cash Balance Sheet Boosts Equity Value by +$270,000.00",
+      "message": "Cash & equivalents ($1,450,000.00) exceed total debt ($1,180,000.00), delivering a +$270,000.00 net-cash equity bridge uplift."
+    },
+    {
+      "code": "RULE_OF_40_OUTPERFORMER",
+      "severity": "INFO",
+      "scope": "RULE_OF_40_COMPS",
+      "amount_cents": 0,
+      "amount_usd": 0.0,
+      "title": "Rule-of-40 Outperformer (50.00% >= 40.00%)",
+      "message": "Y1 Revenue Growth (30.00%) + LTM EBITDA Margin (20.00%) = 50.00% (+10.00% above 40% benchmark), supporting transparent +10.0% upper-quartile multiple-premium positioning in fundraising/M&A comps negotiations."
+    }
+  ],
+  "ufcf_conservation_verified": true,
+  "dcf_conservation_verified": true,
+  "ev_bridge_verified": true,
+  "sensitivity_monotonicity_verified": true,
+  "merkle_leaf_count": 13,
+  "valuation_merkle_root": "50241a2b768467154e9667af693b409d606e4ea61ede70ff3a7c5e2954b3f514",
+  "deterministic": true,
+  "offline": true,
+  "free": true,
+  "rendered_markdown": "## Omni-One M&A & Fundraising Valuation Report: Omni-One Holdings Inc.\n\n> **Omni-One Holdings Inc. M&A & Fundraising Valuation (2026-12-31) [TERMINAL_VALUE_HEAVY]: WACC 12.48125% (12.48%) | Blended DCF EV $24,577,437.81 (Gordon $22,239,234.44 / Exit Mult $26,915,641.18) -> Equity Value $24,847,437.81 ($1.4604/sh)**\n\n- **Status**: `TERMINAL_VALUE_HEAVY` | **Valuation Date**: `2026-12-31` | **WACC**: **`12.48125%`** (`12.48%`) | **Schema**: `valuation-1.0`\n- **Blended DCF Valuation**: Enterprise Value **`$24,577,437.81`** (Gordon `$22,239,234.44` / Exit Mult `$26,915,641.18`) | Net Debt `-$270,000.00` -> Equity Value **`$24,847,437.81`** | Implied Share Price **`$1.4604`** (`17,014,513` FD shares)\n- **Triangulation & Benchmarks**: Recommended EV Range **`$16,581,621.66` \u2013 `$23,499,997.71`** (Mid `$19,678,462.69`) | Implied LTM `4.10x` Rev / `20.48x` EBITDA | Rule-of-40 **`50.00%`** | TV Share of EV **`76.30%`**\n- **4-Way Mathematical Proofs**: UFCF Conservation PASS (`0c`) | DCF Conservation PASS (`0c`) | EV-to-Equity Bridge PASS (`0c`) | 5x5 Monotonicity PASS (`STRICT`)\n- **RFC-6962 Valuation Merkle Root**: `50241a2b768467154e9667af693b409d606e4ea61ede70ff3a7c5e2954b3f514`\n\n### 1. CAPM / WACC Cost of Capital Derivation\n\n| Component | Parameter | Value |\n| --- | --- | ---: |\n| Risk-Free Rate (`Rf`) | US Treasury Benchmark | 4.25% |\n| Equity Risk Premium (`ERP`) | Market Risk Premium | 5.50% |\n| Levered Equity Beta (`\u03b2`) | Systematic Risk Factor | `1.25` |\n| Small-Cap / Size Premium | Illiquidity & Size Adjustment | 2.50% |\n| **Cost of Equity (`Ke`)** | `Rf + \u03b2 * ERP + Size` | **13.625%** |\n| Pre-Tax Cost of Debt (`Kd`) | Blended Debt Yield | 8.00% |\n| Corporate Tax Shield Rate | Statutory / Effective Rate | 25.00% |\n| **After-Tax Cost of Debt** | `Kd * (1 - Tax)` | **6.00%** |\n| Capital Structure Weights | Equity / Debt | `85.00%` / `15.00%` |\n| **Effective Discount Rate (WACC)** | Override Applied: `False` | **12.48125% (`12.48%`)** |\n\n### 2. Unlevered Free Cash Flow (UFCF) Forecast & Present Value Schedule\n\n| Year | Revenue | YoY % | EBITDA | Margin | D&A | EBIT | Taxes | NOPAT | CapEx | \u0394NWC | UFCF | Disc. Factor | PV(UFCF) |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `Y1` | $7,800,000.00 | +30.00% | $1,638,000.00 | 21.00% | $234,000.00 | $1,404,000.00 | $351,000.00 | $1,053,000.00 | $273,000.00 | $180,000.00 | **$834,000.00** | `0.889037` | **$741,456.91** |\n| `Y2` | $9,750,000.00 | +25.00% | $2,242,500.00 | 23.00% | $273,000.00 | $1,969,500.00 | $492,375.00 | $1,477,125.00 | $312,000.00 | $195,000.00 | **$1,243,125.00** | `0.790387` | **$982,549.71** |\n| `Y3` | $11,700,000.00 | +20.00% | $2,925,000.00 | 25.00% | $304,200.00 | $2,620,800.00 | $655,200.00 | $1,965,600.00 | $351,000.00 | $195,000.00 | **$1,723,800.00** | `0.702683` | **$1,211,285.38** |\n| `Y4` | $13,455,000.00 | +15.00% | $3,565,575.00 | 26.50% | $336,375.00 | $3,229,200.00 | $807,300.00 | $2,421,900.00 | $376,740.00 | $175,500.00 | **$2,206,035.00** | `0.624711` | **$1,378,135.32** |\n| `Y5` | $15,069,600.00 | +12.00% | $4,219,488.00 | 28.00% | $376,740.00 | $3,842,748.00 | $960,687.00 | $2,882,061.00 | $376,740.00 | $161,460.00 | **$2,720,601.00** | `0.555392` | **$1,510,999.02** |\n| **TOTAL** | **$57,774,600.00** | - | **$14,590,563.00** | - | - | - | - | - | - | - | **$8,727,561.00** | - | **$5,824,426.34** |\n\n### 3. Dual Terminal Value & Exact Enterprise-to-Equity Value Bridge\n\n| DCF Bridge Component | Gordon Growth (`g=3.00%`) | Exit Multiple (`9.0x`) | Blended DCF (50/50) |\n| --- | ---: | ---: | ---: |\n| PV of Explicit Forecast UFCF | $5,824,426.34 | $5,824,426.34 | $5,824,426.34 |\n| Undiscounted Terminal Value (TV) | $29,555,375.40 | $37,975,392.00 | - |\n| PV of Terminal Value (`PV(TV)`) | $16,414,808.10 | $21,091,214.84 | $18,753,011.47 |\n| Terminal Value % of Enterprise Value | 73.81% | 78.36% | **76.30%** |\n| **Enterprise Value (EV)** | **$22,239,234.44** | **$26,915,641.18** | **$24,577,437.81** |\n| Less: Total Debt | -$1,180,000.00 | -$1,180,000.00 | -$1,180,000.00 |\n| Plus: Cash & Equivalents | +$1,450,000.00 | +$1,450,000.00 | +$1,450,000.00 |\n| **Implied Equity Value (`0c` Bridge)** | **$22,509,234.44** | **$27,185,641.18** | **$24,847,437.81** |\n| **Implied Share Price (`17,014,513` FD)** | **$1.3229** | **$1.5978** | **$1.4604** |\n\n### 4. 5x5 WACC x Terminal Growth Sensitivity Matrix (Gordon Growth EV)\n\n| WACC \\ Terminal `g` | `2.00%` | `2.50%` | `3.00%` | `3.50%` | `4.00%` |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| `10.48%` | $26.06M | $27.41M | $28.94M | $30.69M | $32.71M |\n| `11.48%` | $23.00M | $24.03M | $25.19M | $26.49M | $27.96M |\n| **`12.48%`** | $20.53M | $21.34M | **$22.24M** | $23.24M | $24.35M |\n| `13.48%` | $18.50M | $19.15M | $19.86M | $20.65M | $21.51M |\n| `14.48%` | $16.80M | $17.33M | $17.91M | $18.53M | $19.22M |\n\n### 5. Valuation Football Field & Rule-of-40 / SDE Comps Triangulation\n\n| Valuation Methodology | Category | Basis / Multiples | Bear (Low EV) | Base (Mid EV) | Bull (High EV) | Base Equity Value | Implied Share Price |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |\n| **DCF Gordon Growth** | `INTRINSIC_DCF` | WACC 11.48%\u201313.48% \\| g 2.50%\u20133.50% | $19,148,806.30 | **$22,239,234.44** | $26,489,992.87 | $22,509,234.44 | $1.3229 |\n| **DCF Exit Multiple** | `INTRINSIC_DCF` | WACC 11.48%\u201313.48% \\| 8.0x\u201310.0x Y5 EBITDA | $23,591,710.34 | **$26,915,641.18** | $30,505,555.04 | $27,185,641.18 | $1.5978 |\n| **EV / LTM Revenue** | `MARKET_COMPS` | 2.2x / 3.0x / 4.0x LTM Revenue ($6,000,000.00) | $13,200,000.00 | **$18,000,000.00** | $24,000,000.00 | $18,270,000.00 | $1.0738 |\n| **EV / LTM EBITDA** | `MARKET_COMPS` | 8.0x / 10.5x / 13.5x LTM EBITDA ($1,200,000.00) | $9,600,000.00 | **$12,600,000.00** | $16,200,000.00 | $12,870,000.00 | $0.7564 |\n| **SDE Multiple** | `MARKET_COMPS` | 3.8x / 4.5x / 5.5x LTM SDE ($1,420,000.00) | $5,396,000.00 | **$6,390,000.00** | $7,810,000.00 | $6,660,000.00 | $0.3914 |\n| **Composite Recommended Range** | `TRIANGULATED` | `60% DCF / 40% Comps` | **$16,581,621.66** | **$19,678,462.69** | **$23,499,997.71** | **$19,948,462.69** | **$1.1724** |\n\n- **Rule-of-40 Positioning**: Y1 Revenue Growth `30.00%` + LTM EBITDA Margin `20.00%` = **`50.00%`** (`OUTPERFORMER` | Multiple Premium Context `+10.00%`)\n\n### 6. Valuation Alerts & Risk Disclosures (`4`)\n\n| Severity | Code | Scope | Impact | Title | Detail |\n| --- | --- | --- | ---: | --- | --- |\n| `MEDIUM` | `TERMINAL_VALUE_DOMINANCE` | `DCF_TERMINAL_VALUE` | +$18,753,011.47 | **Terminal Value Accounts for 76.30% of Blended EV** | Present value of terminal value ($18,753,011.47) represents 76.30% of Blended DCF Enterprise Value ($24,577,437.81), exceeding the 75.00% governance threshold. Cross-check long-term growth and exit multiple assumptions against market comps. |\n| `MEDIUM` | `WACC_SENSITIVITY_HIGH` | `SENSITIVITY_MATRIX` | +$2,663,741.38 | **High Discount-Rate Sensitivity (11.98% EV / 100 bps WACC)** | A \u00b1100 bps WACC shift changes Gordon Growth Enterprise Value by an average of 11.98% ($2,663,741.38), exceeding the 10.00% duration threshold. Validate beta, size premium, and target leverage. |\n| `INFO` | `NET_CASH_BRIDGE_BOOST` | `EV_EQUITY_BRIDGE` | +$270,000.00 | **Net Cash Balance Sheet Boosts Equity Value by +$270,000.00** | Cash & equivalents ($1,450,000.00) exceed total debt ($1,180,000.00), delivering a +$270,000.00 net-cash equity bridge uplift. |\n| `INFO` | `RULE_OF_40_OUTPERFORMER` | `RULE_OF_40_COMPS` | - | **Rule-of-40 Outperformer (50.00% >= 40.00%)** | Y1 Revenue Growth (30.00%) + LTM EBITDA Margin (20.00%) = 50.00% (+10.00% above 40% benchmark), supporting transparent +10.0% upper-quartile multiple-premium positioning in fundraising/M&A comps negotiations. |\n\n### 7. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **Valuation Merkle Root**: `50241a2b768467154e9667af693b409d606e4ea61ede70ff3a7c5e2954b3f514`\n- **Invariants**: UFCF Conservation PASS (`0c`) | DCF Conservation PASS (`0c`) | EV Bridge PASS (`0c`) | 5x5 Monotonicity PASS (`STRICT`)\n"
+};
+
+const GOLDEN_VALUATION_OVERRIDE_SNAPSHOT = {
+  "schema_version": "valuation-1.0",
+  "company_name": "Acme Commerce Corp.",
+  "valuation_date": "2026-12-15",
+  "generated_at": "2026-12-08T00:00:00+00:00",
+  "status": "TERMINAL_VALUE_HEAVY",
+  "summary": "Acme Commerce Corp. M&A & Fundraising Valuation (2026-12-15) [TERMINAL_VALUE_HEAVY]: WACC 11.50% (11.50%) | Blended DCF EV $28,453,333.85 (Gordon $23,976,670.56 / Exit Mult $32,929,997.13) -> Equity Value $28,723,333.85 ($1.6882/sh)",
+  "summary_text": "Acme Commerce Corp. M&A & Fundraising Valuation (2026-12-15) [TERMINAL_VALUE_HEAVY]: WACC 11.50% (11.50%) | Blended DCF EV $28,453,333.85 (Gordon $23,976,670.56 / Exit Mult $32,929,997.13) -> Equity Value $28,723,333.85 ($1.6882/sh). PV(Explicit UFCF) $5,997,408.09 | TV Share 78.92% of EV | Net Debt -$270,000.00 | Implied LTM 4.74x Rev / 23.71x EBITDA | Rule-of-40 50.00% | Football Field Recommended EV $18,676,544.89\u2013$26,134,464.27; 4 alert(s) raised.",
+  "wacc_breakdown": {
+    "risk_free_rate_pct": 4.25,
+    "equity_risk_premium_pct": 5.5,
+    "beta": 1.25,
+    "size_premium_pct": 2.5,
+    "cost_of_equity_pct": 13.625,
+    "pre_tax_cost_of_debt_pct": 8.0,
+    "tax_rate_pct": 25.0,
+    "after_tax_cost_of_debt_pct": 6.0,
+    "equity_weight_pct": 85.0,
+    "debt_weight_pct": 15.0,
+    "computed_capm_wacc_pct": 12.48125,
+    "wacc_override_applied": true,
+    "wacc_pct": 11.5,
+    "wacc_display_pct": 11.5,
+    "wacc_decimal": 0.115
+  },
+  "projections": [
+    {
+      "year": 1,
+      "revenue_cents": 780000000,
+      "revenue_usd": 7800000.0,
+      "revenue_growth_pct": 30.0,
+      "ebitda_margin_pct": 21.0,
+      "ebitda_cents": 163800000,
+      "ebitda_usd": 1638000.0,
+      "da_pct_of_rev": 3.0,
+      "da_cents": 23400000,
+      "da_usd": 234000.0,
+      "ebit_cents": 140400000,
+      "ebit_usd": 1404000.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 35100000,
+      "taxes_usd": 351000.0,
+      "nopat_cents": 105300000,
+      "nopat_usd": 1053000.0,
+      "capex_pct_of_rev": 3.5,
+      "capex_cents": 27300000,
+      "capex_usd": 273000.0,
+      "nwc_change_cents": 18000000,
+      "nwc_change_usd": 180000.0,
+      "ufcf_cents": 83400000,
+      "ufcf_usd": 834000.0,
+      "discount_factor": 0.896861,
+      "pv_ufcf_cents": 74798206,
+      "pv_ufcf_usd": 747982.06,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 2,
+      "revenue_cents": 975000000,
+      "revenue_usd": 9750000.0,
+      "revenue_growth_pct": 25.0,
+      "ebitda_margin_pct": 23.0,
+      "ebitda_cents": 224250000,
+      "ebitda_usd": 2242500.0,
+      "da_pct_of_rev": 2.8,
+      "da_cents": 27300000,
+      "da_usd": 273000.0,
+      "ebit_cents": 196950000,
+      "ebit_usd": 1969500.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 49237500,
+      "taxes_usd": 492375.0,
+      "nopat_cents": 147712500,
+      "nopat_usd": 1477125.0,
+      "capex_pct_of_rev": 3.2,
+      "capex_cents": 31200000,
+      "capex_usd": 312000.0,
+      "nwc_change_cents": 19500000,
+      "nwc_change_usd": 195000.0,
+      "ufcf_cents": 124312500,
+      "ufcf_usd": 1243125.0,
+      "discount_factor": 0.80436,
+      "pv_ufcf_cents": 99991956,
+      "pv_ufcf_usd": 999919.56,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 3,
+      "revenue_cents": 1170000000,
+      "revenue_usd": 11700000.0,
+      "revenue_growth_pct": 20.0,
+      "ebitda_margin_pct": 25.0,
+      "ebitda_cents": 292500000,
+      "ebitda_usd": 2925000.0,
+      "da_pct_of_rev": 2.6,
+      "da_cents": 30420000,
+      "da_usd": 304200.0,
+      "ebit_cents": 262080000,
+      "ebit_usd": 2620800.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 65520000,
+      "taxes_usd": 655200.0,
+      "nopat_cents": 196560000,
+      "nopat_usd": 1965600.0,
+      "capex_pct_of_rev": 3.0,
+      "capex_cents": 35100000,
+      "capex_usd": 351000.0,
+      "nwc_change_cents": 19500000,
+      "nwc_change_usd": 195000.0,
+      "ufcf_cents": 172380000,
+      "ufcf_usd": 1723800.0,
+      "discount_factor": 0.721399,
+      "pv_ufcf_cents": 124354720,
+      "pv_ufcf_usd": 1243547.2,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 4,
+      "revenue_cents": 1345500000,
+      "revenue_usd": 13455000.0,
+      "revenue_growth_pct": 15.0,
+      "ebitda_margin_pct": 26.5,
+      "ebitda_cents": 356557500,
+      "ebitda_usd": 3565575.0,
+      "da_pct_of_rev": 2.5,
+      "da_cents": 33637500,
+      "da_usd": 336375.0,
+      "ebit_cents": 322920000,
+      "ebit_usd": 3229200.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 80730000,
+      "taxes_usd": 807300.0,
+      "nopat_cents": 242190000,
+      "nopat_usd": 2421900.0,
+      "capex_pct_of_rev": 2.8,
+      "capex_cents": 37674000,
+      "capex_usd": 376740.0,
+      "nwc_change_cents": 17550000,
+      "nwc_change_usd": 175500.0,
+      "ufcf_cents": 220603500,
+      "ufcf_usd": 2206035.0,
+      "discount_factor": 0.646994,
+      "pv_ufcf_cents": 142729232,
+      "pv_ufcf_usd": 1427292.32,
+      "ufcf_conservation_verified": true
+    },
+    {
+      "year": 5,
+      "revenue_cents": 1506960000,
+      "revenue_usd": 15069600.0,
+      "revenue_growth_pct": 12.0,
+      "ebitda_margin_pct": 28.0,
+      "ebitda_cents": 421948800,
+      "ebitda_usd": 4219488.0,
+      "da_pct_of_rev": 2.5,
+      "da_cents": 37674000,
+      "da_usd": 376740.0,
+      "ebit_cents": 384274800,
+      "ebit_usd": 3842748.0,
+      "effective_tax_rate_pct": 25.0,
+      "taxes_cents": 96068700,
+      "taxes_usd": 960687.0,
+      "nopat_cents": 288206100,
+      "nopat_usd": 2882061.0,
+      "capex_pct_of_rev": 2.5,
+      "capex_cents": 37674000,
+      "capex_usd": 376740.0,
+      "nwc_change_cents": 16146000,
+      "nwc_change_usd": 161460.0,
+      "ufcf_cents": 272060100,
+      "ufcf_usd": 2720601.0,
+      "discount_factor": 0.580264,
+      "pv_ufcf_cents": 157866695,
+      "pv_ufcf_usd": 1578666.95,
+      "ufcf_conservation_verified": true
+    }
+  ],
+  "dcf_summary": {
+    "forecast_years": 5,
+    "wacc_pct": 11.5,
+    "wacc_display_pct": 11.5,
+    "terminal_growth_pct": 2.5,
+    "exit_ebitda_multiple": 11.0,
+    "ltm_revenue_cents": 600000000,
+    "ltm_revenue_usd": 6000000.0,
+    "ltm_ebitda_cents": 120000000,
+    "ltm_ebitda_usd": 1200000.0,
+    "ltm_sde_cents": 142000000,
+    "ltm_sde_usd": 1420000.0,
+    "pv_explicit_ufcf_cents": 599740809,
+    "pv_explicit_ufcf_usd": 5997408.09,
+    "gordon_tv_cents": 3098462250,
+    "gordon_tv_usd": 30984622.5,
+    "pv_gordon_tv_cents": 1797926247,
+    "pv_gordon_tv_usd": 17979262.47,
+    "ev_gordon_cents": 2397667056,
+    "ev_gordon_usd": 23976670.56,
+    "gordon_equity_value_cents": 2424667056,
+    "gordon_equity_value_usd": 24246670.56,
+    "gordon_share_price_usd": 1.4251,
+    "exit_mult_tv_cents": 4641436800,
+    "exit_mult_tv_usd": 46414368.0,
+    "pv_exit_mult_tv_cents": 2693258904,
+    "pv_exit_mult_tv_usd": 26932589.04,
+    "ev_exit_mult_cents": 3292999713,
+    "ev_exit_mult_usd": 32929997.13,
+    "exit_mult_equity_value_cents": 3319999713,
+    "exit_mult_equity_value_usd": 33199997.13,
+    "exit_mult_share_price_usd": 1.9513,
+    "pv_blended_tv_cents": 2245592576,
+    "pv_blended_tv_usd": 22455925.76,
+    "blended_ev_cents": 2845333385,
+    "blended_ev_usd": 28453333.85,
+    "total_debt_cents": 118000000,
+    "total_debt_usd": 1180000.0,
+    "cash_cents": 145000000,
+    "cash_usd": 1450000.0,
+    "net_debt_cents": -27000000,
+    "net_debt_usd": -270000.0,
+    "fully_diluted_shares": 17014513,
+    "blended_equity_value_cents": 2872333385,
+    "blended_equity_value_usd": 28723333.85,
+    "implied_share_price_usd": 1.6882,
+    "tv_share_of_ev_pct": 78.92,
+    "gordon_tv_share_of_ev_pct": 74.99,
+    "exit_mult_tv_share_of_ev_pct": 81.79,
+    "implied_ltm_ev_rev": 4.74,
+    "implied_ltm_ev_ebitda": 23.71,
+    "implied_ltm_ev_sde": 20.04,
+    "y1_revenue_growth_pct": 30.0,
+    "ltm_ebitda_margin_pct": 20.0,
+    "rule_of_40_score_pct": 50.0,
+    "rule_of_40_outperformer": true,
+    "rule_of_40_multiple_premium_pct": 10.0,
+    "wacc_sensitivity_per_100bps_pct": 12.6,
+    "recommended_ev_range_usd": {
+      "low_ev_cents": 1867654489,
+      "mid_ev_cents": 2200400031,
+      "high_ev_cents": 2613446427,
+      "low_ev_usd": 18676544.89,
+      "mid_ev_usd": 22004000.31,
+      "high_ev_usd": 26134464.27,
+      "low_equity_cents": 1894654489,
+      "mid_equity_cents": 2227400031,
+      "high_equity_cents": 2640446427,
+      "low_equity_usd": 18946544.89,
+      "mid_equity_usd": 22274000.31,
+      "high_equity_usd": 26404464.27,
+      "low_share_price_usd": 1.1136,
+      "mid_share_price_usd": 1.3091,
+      "high_share_price_usd": 1.5519,
+      "football_field_min_ev_cents": 539600000,
+      "football_field_max_ev_cents": 3691627976,
+      "football_field_min_ev_usd": 5396000.0,
+      "football_field_max_ev_usd": 36916279.76,
+      "dcf_weight_pct": 60.0,
+      "comps_weight_pct": 40.0,
+      "methodology_note": "60% Intrinsic DCF (average of Gordon Growth & Exit Multiple) + 40% Market Comps (average of EV/LTM Revenue, EV/LTM EBITDA & SDE Multiple)"
+    }
+  },
+  "sensitivity_matrix": {
+    "methodology": "DCF Gordon Growth",
+    "wacc_axis_pct": [
+      9.5,
+      10.5,
+      11.5,
+      12.5,
+      13.5
+    ],
+    "growth_axis_pct": [
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5
+    ],
+    "ev_grid_cents": [
+      [
+        2830057535,
+        2987755878,
+        3167982556,
+        3375936415,
+        3618549251
+      ],
+      [
+        2480570786,
+        2599838889,
+        2734015504,
+        2886082335,
+        3059872999
+      ],
+      [
+        2202087761,
+        2294730585,
+        2397667056,
+        2512713699,
+        2642141173
+      ],
+      [
+        1975197774,
+        2048724086,
+        2129603029,
+        2218995545,
+        2318320564
+      ],
+      [
+        1786962698,
+        1846360767,
+        1911158660,
+        1982127781,
+        2060193815
+      ]
+    ],
+    "ev_grid_usd": [
+      [
+        28300575.35,
+        29877558.78,
+        31679825.56,
+        33759364.15,
+        36185492.51
+      ],
+      [
+        24805707.86,
+        25998388.89,
+        27340155.04,
+        28860823.35,
+        30598729.99
+      ],
+      [
+        22020877.61,
+        22947305.85,
+        23976670.56,
+        25127136.99,
+        26421411.73
+      ],
+      [
+        19751977.74,
+        20487240.86,
+        21296030.29,
+        22189955.45,
+        23183205.64
+      ],
+      [
+        17869626.98,
+        18463607.67,
+        19111586.6,
+        19821277.81,
+        20601938.15
+      ]
+    ],
+    "base_row_index": 2,
+    "base_col_index": 2,
+    "wacc_axis_clamped": false,
+    "growth_axis_clamped": false,
+    "wacc_sensitivity_per_100bps_pct": 12.6,
+    "monotonicity_verified": true
+  },
+  "football_field": [
+    {
+      "method": "DCF Gordon Growth",
+      "category": "INTRINSIC_DCF",
+      "basis_detail": "WACC 10.50%\u201312.50% | g 2.00%\u20133.00%",
+      "low_ev_cents": 2048724086,
+      "mid_ev_cents": 2397667056,
+      "high_ev_cents": 2886082335,
+      "low_ev_usd": 20487240.86,
+      "mid_ev_usd": 23976670.56,
+      "high_ev_usd": 28860823.35,
+      "low_equity_cents": 2075724086,
+      "mid_equity_cents": 2424667056,
+      "high_equity_cents": 2913082335,
+      "low_equity_usd": 20757240.86,
+      "mid_equity_usd": 24246670.56,
+      "high_equity_usd": 29130823.35,
+      "low_share_price_usd": 1.22,
+      "implied_share_price_usd": 1.4251,
+      "high_share_price_usd": 1.7121,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "DCF Exit Multiple",
+      "category": "INTRINSIC_DCF",
+      "basis_detail": "WACC 10.50%\u201312.50% | 10.0x\u201312.0x Y5 EBITDA",
+      "low_ev_cents": 2923635322,
+      "mid_ev_cents": 3292999713,
+      "high_ev_cents": 3691627976,
+      "low_ev_usd": 29236353.22,
+      "mid_ev_usd": 32929997.13,
+      "high_ev_usd": 36916279.76,
+      "low_equity_cents": 2950635322,
+      "mid_equity_cents": 3319999713,
+      "high_equity_cents": 3718627976,
+      "low_equity_usd": 29506353.22,
+      "mid_equity_usd": 33199997.13,
+      "high_equity_usd": 37186279.76,
+      "low_share_price_usd": 1.7342,
+      "implied_share_price_usd": 1.9513,
+      "high_share_price_usd": 2.1856,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "EV / LTM Revenue",
+      "category": "MARKET_COMPS",
+      "basis_detail": "2.2x / 3.0x / 4.0x LTM Revenue ($6,000,000.00)",
+      "low_ev_cents": 1320000000,
+      "mid_ev_cents": 1800000000,
+      "high_ev_cents": 2400000000,
+      "low_ev_usd": 13200000.0,
+      "mid_ev_usd": 18000000.0,
+      "high_ev_usd": 24000000.0,
+      "low_equity_cents": 1347000000,
+      "mid_equity_cents": 1827000000,
+      "high_equity_cents": 2427000000,
+      "low_equity_usd": 13470000.0,
+      "mid_equity_usd": 18270000.0,
+      "high_equity_usd": 24270000.0,
+      "low_share_price_usd": 0.7917,
+      "implied_share_price_usd": 1.0738,
+      "high_share_price_usd": 1.4264,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "EV / LTM EBITDA",
+      "category": "MARKET_COMPS",
+      "basis_detail": "8.0x / 10.5x / 13.5x LTM EBITDA ($1,200,000.00)",
+      "low_ev_cents": 960000000,
+      "mid_ev_cents": 1260000000,
+      "high_ev_cents": 1620000000,
+      "low_ev_usd": 9600000.0,
+      "mid_ev_usd": 12600000.0,
+      "high_ev_usd": 16200000.0,
+      "low_equity_cents": 987000000,
+      "mid_equity_cents": 1287000000,
+      "high_equity_cents": 1647000000,
+      "low_equity_usd": 9870000.0,
+      "mid_equity_usd": 12870000.0,
+      "high_equity_usd": 16470000.0,
+      "low_share_price_usd": 0.5801,
+      "implied_share_price_usd": 0.7564,
+      "high_share_price_usd": 0.968,
+      "ev_bridge_verified": true
+    },
+    {
+      "method": "SDE Multiple",
+      "category": "MARKET_COMPS",
+      "basis_detail": "3.8x / 4.5x / 5.5x LTM SDE ($1,420,000.00)",
+      "low_ev_cents": 539600000,
+      "mid_ev_cents": 639000000,
+      "high_ev_cents": 781000000,
+      "low_ev_usd": 5396000.0,
+      "mid_ev_usd": 6390000.0,
+      "high_ev_usd": 7810000.0,
+      "low_equity_cents": 566600000,
+      "mid_equity_cents": 666000000,
+      "high_equity_cents": 808000000,
+      "low_equity_usd": 5666000.0,
+      "mid_equity_usd": 6660000.0,
+      "high_equity_usd": 8080000.0,
+      "low_share_price_usd": 0.333,
+      "implied_share_price_usd": 0.3914,
+      "high_share_price_usd": 0.4749,
+      "ev_bridge_verified": true
+    }
+  ],
+  "recommended_ev_range_usd": {
+    "low_ev_cents": 1867654489,
+    "mid_ev_cents": 2200400031,
+    "high_ev_cents": 2613446427,
+    "low_ev_usd": 18676544.89,
+    "mid_ev_usd": 22004000.31,
+    "high_ev_usd": 26134464.27,
+    "low_equity_cents": 1894654489,
+    "mid_equity_cents": 2227400031,
+    "high_equity_cents": 2640446427,
+    "low_equity_usd": 18946544.89,
+    "mid_equity_usd": 22274000.31,
+    "high_equity_usd": 26404464.27,
+    "low_share_price_usd": 1.1136,
+    "mid_share_price_usd": 1.3091,
+    "high_share_price_usd": 1.5519,
+    "football_field_min_ev_cents": 539600000,
+    "football_field_max_ev_cents": 3691627976,
+    "football_field_min_ev_usd": 5396000.0,
+    "football_field_max_ev_usd": 36916279.76,
+    "dcf_weight_pct": 60.0,
+    "comps_weight_pct": 40.0,
+    "methodology_note": "60% Intrinsic DCF (average of Gordon Growth & Exit Multiple) + 40% Market Comps (average of EV/LTM Revenue, EV/LTM EBITDA & SDE Multiple)"
+  },
+  "alerts": [
+    {
+      "code": "TERMINAL_VALUE_DOMINANCE",
+      "severity": "MEDIUM",
+      "scope": "DCF_TERMINAL_VALUE",
+      "amount_cents": 2245592576,
+      "amount_usd": 22455925.76,
+      "title": "Terminal Value Accounts for 78.92% of Blended EV",
+      "message": "Present value of terminal value ($22,455,925.76) represents 78.92% of Blended DCF Enterprise Value ($28,453,333.85), exceeding the 75.00% governance threshold. Cross-check long-term growth and exit multiple assumptions against market comps."
+    },
+    {
+      "code": "WACC_SENSITIVITY_HIGH",
+      "severity": "MEDIUM",
+      "scope": "SENSITIVITY_MATRIX",
+      "amount_cents": 302206238,
+      "amount_usd": 3022062.38,
+      "title": "High Discount-Rate Sensitivity (12.60% EV / 100 bps WACC)",
+      "message": "A \u00b1100 bps WACC shift changes Gordon Growth Enterprise Value by an average of 12.60% ($3,022,062.38), exceeding the 10.00% duration threshold. Validate beta, size premium, and target leverage."
+    },
+    {
+      "code": "NET_CASH_BRIDGE_BOOST",
+      "severity": "INFO",
+      "scope": "EV_EQUITY_BRIDGE",
+      "amount_cents": 27000000,
+      "amount_usd": 270000.0,
+      "title": "Net Cash Balance Sheet Boosts Equity Value by +$270,000.00",
+      "message": "Cash & equivalents ($1,450,000.00) exceed total debt ($1,180,000.00), delivering a +$270,000.00 net-cash equity bridge uplift."
+    },
+    {
+      "code": "RULE_OF_40_OUTPERFORMER",
+      "severity": "INFO",
+      "scope": "RULE_OF_40_COMPS",
+      "amount_cents": 0,
+      "amount_usd": 0.0,
+      "title": "Rule-of-40 Outperformer (50.00% >= 40.00%)",
+      "message": "Y1 Revenue Growth (30.00%) + LTM EBITDA Margin (20.00%) = 50.00% (+10.00% above 40% benchmark), supporting transparent +10.0% upper-quartile multiple-premium positioning in fundraising/M&A comps negotiations."
+    }
+  ],
+  "ufcf_conservation_verified": true,
+  "dcf_conservation_verified": true,
+  "ev_bridge_verified": true,
+  "sensitivity_monotonicity_verified": true,
+  "merkle_leaf_count": 13,
+  "valuation_merkle_root": "7acd90e2f369d8c6c94432ac8d7b763d1ec28e84b45fda7f21ea5b7b59f01953",
+  "deterministic": true,
+  "offline": true,
+  "free": true,
+  "rendered_markdown": "## Omni-One M&A & Fundraising Valuation Report: Acme Commerce Corp.\n\n> **Acme Commerce Corp. M&A & Fundraising Valuation (2026-12-15) [TERMINAL_VALUE_HEAVY]: WACC 11.50% (11.50%) | Blended DCF EV $28,453,333.85 (Gordon $23,976,670.56 / Exit Mult $32,929,997.13) -> Equity Value $28,723,333.85 ($1.6882/sh)**\n\n- **Status**: `TERMINAL_VALUE_HEAVY` | **Valuation Date**: `2026-12-15` | **WACC**: **`11.50000%`** (`11.50%`) | **Schema**: `valuation-1.0`\n- **Blended DCF Valuation**: Enterprise Value **`$28,453,333.85`** (Gordon `$23,976,670.56` / Exit Mult `$32,929,997.13`) | Net Debt `-$270,000.00` -> Equity Value **`$28,723,333.85`** | Implied Share Price **`$1.6882`** (`17,014,513` FD shares)\n- **Triangulation & Benchmarks**: Recommended EV Range **`$18,676,544.89` \u2013 `$26,134,464.27`** (Mid `$22,004,000.31`) | Implied LTM `4.74x` Rev / `23.71x` EBITDA | Rule-of-40 **`50.00%`** | TV Share of EV **`78.92%`**\n- **4-Way Mathematical Proofs**: UFCF Conservation PASS (`0c`) | DCF Conservation PASS (`0c`) | EV-to-Equity Bridge PASS (`0c`) | 5x5 Monotonicity PASS (`STRICT`)\n- **RFC-6962 Valuation Merkle Root**: `7acd90e2f369d8c6c94432ac8d7b763d1ec28e84b45fda7f21ea5b7b59f01953`\n\n### 1. CAPM / WACC Cost of Capital Derivation\n\n| Component | Parameter | Value |\n| --- | --- | ---: |\n| Risk-Free Rate (`Rf`) | US Treasury Benchmark | 4.25% |\n| Equity Risk Premium (`ERP`) | Market Risk Premium | 5.50% |\n| Levered Equity Beta (`\u03b2`) | Systematic Risk Factor | `1.25` |\n| Small-Cap / Size Premium | Illiquidity & Size Adjustment | 2.50% |\n| **Cost of Equity (`Ke`)** | `Rf + \u03b2 * ERP + Size` | **13.625%** |\n| Pre-Tax Cost of Debt (`Kd`) | Blended Debt Yield | 8.00% |\n| Corporate Tax Shield Rate | Statutory / Effective Rate | 25.00% |\n| **After-Tax Cost of Debt** | `Kd * (1 - Tax)` | **6.00%** |\n| Capital Structure Weights | Equity / Debt | `85.00%` / `15.00%` |\n| **Effective Discount Rate (WACC)** | Override Applied: `True` | **11.50000% (`11.50%`)** |\n\n### 2. Unlevered Free Cash Flow (UFCF) Forecast & Present Value Schedule\n\n| Year | Revenue | YoY % | EBITDA | Margin | D&A | EBIT | Taxes | NOPAT | CapEx | \u0394NWC | UFCF | Disc. Factor | PV(UFCF) |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `Y1` | $7,800,000.00 | +30.00% | $1,638,000.00 | 21.00% | $234,000.00 | $1,404,000.00 | $351,000.00 | $1,053,000.00 | $273,000.00 | $180,000.00 | **$834,000.00** | `0.896861` | **$747,982.06** |\n| `Y2` | $9,750,000.00 | +25.00% | $2,242,500.00 | 23.00% | $273,000.00 | $1,969,500.00 | $492,375.00 | $1,477,125.00 | $312,000.00 | $195,000.00 | **$1,243,125.00** | `0.804360` | **$999,919.56** |\n| `Y3` | $11,700,000.00 | +20.00% | $2,925,000.00 | 25.00% | $304,200.00 | $2,620,800.00 | $655,200.00 | $1,965,600.00 | $351,000.00 | $195,000.00 | **$1,723,800.00** | `0.721399` | **$1,243,547.20** |\n| `Y4` | $13,455,000.00 | +15.00% | $3,565,575.00 | 26.50% | $336,375.00 | $3,229,200.00 | $807,300.00 | $2,421,900.00 | $376,740.00 | $175,500.00 | **$2,206,035.00** | `0.646994` | **$1,427,292.32** |\n| `Y5` | $15,069,600.00 | +12.00% | $4,219,488.00 | 28.00% | $376,740.00 | $3,842,748.00 | $960,687.00 | $2,882,061.00 | $376,740.00 | $161,460.00 | **$2,720,601.00** | `0.580264` | **$1,578,666.95** |\n| **TOTAL** | **$57,774,600.00** | - | **$14,590,563.00** | - | - | - | - | - | - | - | **$8,727,561.00** | - | **$5,997,408.09** |\n\n### 3. Dual Terminal Value & Exact Enterprise-to-Equity Value Bridge\n\n| DCF Bridge Component | Gordon Growth (`g=2.50%`) | Exit Multiple (`11.0x`) | Blended DCF (50/50) |\n| --- | ---: | ---: | ---: |\n| PV of Explicit Forecast UFCF | $5,997,408.09 | $5,997,408.09 | $5,997,408.09 |\n| Undiscounted Terminal Value (TV) | $30,984,622.50 | $46,414,368.00 | - |\n| PV of Terminal Value (`PV(TV)`) | $17,979,262.47 | $26,932,589.04 | $22,455,925.76 |\n| Terminal Value % of Enterprise Value | 74.99% | 81.79% | **78.92%** |\n| **Enterprise Value (EV)** | **$23,976,670.56** | **$32,929,997.13** | **$28,453,333.85** |\n| Less: Total Debt | -$1,180,000.00 | -$1,180,000.00 | -$1,180,000.00 |\n| Plus: Cash & Equivalents | +$1,450,000.00 | +$1,450,000.00 | +$1,450,000.00 |\n| **Implied Equity Value (`0c` Bridge)** | **$24,246,670.56** | **$33,199,997.13** | **$28,723,333.85** |\n| **Implied Share Price (`17,014,513` FD)** | **$1.4251** | **$1.9513** | **$1.6882** |\n\n### 4. 5x5 WACC x Terminal Growth Sensitivity Matrix (Gordon Growth EV)\n\n| WACC \\ Terminal `g` | `1.50%` | `2.00%` | `2.50%` | `3.00%` | `3.50%` |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| `9.50%` | $28.30M | $29.88M | $31.68M | $33.76M | $36.19M |\n| `10.50%` | $24.81M | $26.00M | $27.34M | $28.86M | $30.60M |\n| **`11.50%`** | $22.02M | $22.95M | **$23.98M** | $25.13M | $26.42M |\n| `12.50%` | $19.75M | $20.49M | $21.30M | $22.19M | $23.18M |\n| `13.50%` | $17.87M | $18.46M | $19.11M | $19.82M | $20.60M |\n\n### 5. Valuation Football Field & Rule-of-40 / SDE Comps Triangulation\n\n| Valuation Methodology | Category | Basis / Multiples | Bear (Low EV) | Base (Mid EV) | Bull (High EV) | Base Equity Value | Implied Share Price |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |\n| **DCF Gordon Growth** | `INTRINSIC_DCF` | WACC 10.50%\u201312.50% \\| g 2.00%\u20133.00% | $20,487,240.86 | **$23,976,670.56** | $28,860,823.35 | $24,246,670.56 | $1.4251 |\n| **DCF Exit Multiple** | `INTRINSIC_DCF` | WACC 10.50%\u201312.50% \\| 10.0x\u201312.0x Y5 EBITDA | $29,236,353.22 | **$32,929,997.13** | $36,916,279.76 | $33,199,997.13 | $1.9513 |\n| **EV / LTM Revenue** | `MARKET_COMPS` | 2.2x / 3.0x / 4.0x LTM Revenue ($6,000,000.00) | $13,200,000.00 | **$18,000,000.00** | $24,000,000.00 | $18,270,000.00 | $1.0738 |\n| **EV / LTM EBITDA** | `MARKET_COMPS` | 8.0x / 10.5x / 13.5x LTM EBITDA ($1,200,000.00) | $9,600,000.00 | **$12,600,000.00** | $16,200,000.00 | $12,870,000.00 | $0.7564 |\n| **SDE Multiple** | `MARKET_COMPS` | 3.8x / 4.5x / 5.5x LTM SDE ($1,420,000.00) | $5,396,000.00 | **$6,390,000.00** | $7,810,000.00 | $6,660,000.00 | $0.3914 |\n| **Composite Recommended Range** | `TRIANGULATED` | `60% DCF / 40% Comps` | **$18,676,544.89** | **$22,004,000.31** | **$26,134,464.27** | **$22,274,000.31** | **$1.3091** |\n\n- **Rule-of-40 Positioning**: Y1 Revenue Growth `30.00%` + LTM EBITDA Margin `20.00%` = **`50.00%`** (`OUTPERFORMER` | Multiple Premium Context `+10.00%`)\n\n### 6. Valuation Alerts & Risk Disclosures (`4`)\n\n| Severity | Code | Scope | Impact | Title | Detail |\n| --- | --- | --- | ---: | --- | --- |\n| `MEDIUM` | `TERMINAL_VALUE_DOMINANCE` | `DCF_TERMINAL_VALUE` | +$22,455,925.76 | **Terminal Value Accounts for 78.92% of Blended EV** | Present value of terminal value ($22,455,925.76) represents 78.92% of Blended DCF Enterprise Value ($28,453,333.85), exceeding the 75.00% governance threshold. Cross-check long-term growth and exit multiple assumptions against market comps. |\n| `MEDIUM` | `WACC_SENSITIVITY_HIGH` | `SENSITIVITY_MATRIX` | +$3,022,062.38 | **High Discount-Rate Sensitivity (12.60% EV / 100 bps WACC)** | A \u00b1100 bps WACC shift changes Gordon Growth Enterprise Value by an average of 12.60% ($3,022,062.38), exceeding the 10.00% duration threshold. Validate beta, size premium, and target leverage. |\n| `INFO` | `NET_CASH_BRIDGE_BOOST` | `EV_EQUITY_BRIDGE` | +$270,000.00 | **Net Cash Balance Sheet Boosts Equity Value by +$270,000.00** | Cash & equivalents ($1,450,000.00) exceed total debt ($1,180,000.00), delivering a +$270,000.00 net-cash equity bridge uplift. |\n| `INFO` | `RULE_OF_40_OUTPERFORMER` | `RULE_OF_40_COMPS` | - | **Rule-of-40 Outperformer (50.00% >= 40.00%)** | Y1 Revenue Growth (30.00%) + LTM EBITDA Margin (20.00%) = 50.00% (+10.00% above 40% benchmark), supporting transparent +10.0% upper-quartile multiple-premium positioning in fundraising/M&A comps negotiations. |\n\n### 7. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **Valuation Merkle Root**: `7acd90e2f369d8c6c94432ac8d7b763d1ec28e84b45fda7f21ea5b7b59f01953`\n- **Invariants**: UFCF Conservation PASS (`0c`) | DCF Conservation PASS (`0c`) | EV Bridge PASS (`0c`) | 5x5 Monotonicity PASS (`STRICT`)\n"
+};
+
+function goldenLeaseAccountingPayload() {
+  return JSON.parse(JSON.stringify(GOLDEN_LEASE_ACCOUNTING_SNAPSHOT));
+}
+
+function goldenValuationPayload(override = false) {
+  return JSON.parse(JSON.stringify(override ? GOLDEN_VALUATION_OVERRIDE_SNAPSHOT : GOLDEN_VALUATION_SNAPSHOT));
+}
+
+// -- auditLeases() checks (13 checks) ---------------------------------------
+
+await ok("sidecar roundtrip: auditLeases default arg sends { demo: true } to POST /api/v1/seller/lease-accounting", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/lease-accounting");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "lease842-1.0");
+  assert.equal(res.status, "ASC842_COMPLIANT");
+  assert.equal(res.liability_conservation_verified, true);
+  assert.equal(res.rou_conservation_verified, true);
+  assert.equal(res.straight_line_verified, true);
+  assert.equal(res.maturity_tieout_verified, true);
+  assert.equal(res.liability_split_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditLeases forwards custom lease_payload, shop_name, as_of_period & report_month_index + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const customLeasePayload = {
+    leases: [{ lease_id: "LSE-WH-01", classification: "OPERATING", term_months: 36, ibr_annual_pct: 6.6 }],
+  };
+  const res = await client.auditLeases({
+    demo: false,
+    lease_payload: customLeasePayload,
+    shop_name: "our shop",
+    as_of_period: "2026-12",
+    report_month_index: 1,
+    timeoutMs: 8500,
+    apiKey: "lease842-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/lease-accounting");
+  assert.equal(requests[0].headers["X-API-Key"], "lease842-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into lease-accounting JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into lease-accounting JSON body");
+  assert.deepEqual(requests[0].body.lease_payload, customLeasePayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.as_of_period, "2026-12");
+  assert.equal(requests[0].body.report_month_index, 1);
+  assert.equal(res.as_of_period, "2026-12");
+  assert.equal(res.report_month_index, 1);
+});
+
+await ok("sidecar roundtrip: auditLeases verifies Proof 1 — exact 0c lease liability amortization zero-payoff conservation ($673,584.19 -> 0c)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.liability_conservation_verified, true);
+  assert.equal(res.leases.length, 3);
+  for (const lease of res.leases) {
+    assert.equal(lease.liability_conservation_verified, true);
+    const sched = lease.amortization_schedule;
+    assert.equal(sched.length, lease.term_months);
+    assert.equal(sched[sched.length - 1].ending_liability_cents, 0, `${lease.lease_id} did not pay off to 0c`);
+    assert.equal(
+      lease.initial_lease_liability_cents + lease.total_imputed_interest_cents - lease.total_undiscounted_payments_cents,
+      0,
+      `${lease.lease_id} liability conservation residual !== 0c`,
+    );
+    assert.equal(lease.total_principal_reduction_cents, lease.initial_lease_liability_cents);
+  }
+  const sumInitLiab = res.leases.reduce((acc, l) => acc + l.initial_lease_liability_cents, 0);
+  assert.equal(sumInitLiab, res.portfolio_summary.total_initial_lease_liability_cents);
+  assert.equal(res.portfolio_summary.total_initial_lease_liability_usd, 673584.19);
+});
+
+await ok("sidecar roundtrip: auditLeases verifies Proof 2 — exact 0c ROU asset zero-amortization conservation ($677,584.19 -> 0c)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.rou_conservation_verified, true);
+  for (const lease of res.leases) {
+    assert.equal(lease.rou_conservation_verified, true);
+    const sched = lease.amortization_schedule;
+    assert.equal(sched[sched.length - 1].ending_rou_cents, 0, `${lease.lease_id} ROU did not amortize to 0c`);
+    const sumAmort = sched.reduce((acc, r) => acc + r.rou_amortization_cents, 0);
+    assert.equal(sumAmort, lease.initial_rou_asset_cents, `${lease.lease_id} sum(ROU amort) !== initial ROU`);
+    assert.equal(
+      lease.initial_lease_liability_cents + lease.initial_direct_costs_cents - lease.lease_incentives_cents,
+      lease.initial_rou_asset_cents,
+    );
+  }
+  const sumInitRou = res.leases.reduce((acc, l) => acc + l.initial_rou_asset_cents, 0);
+  assert.equal(sumInitRou, res.portfolio_summary.total_initial_rou_asset_cents);
+  assert.equal(res.portfolio_summary.total_initial_rou_asset_usd, 677584.19);
+});
+
+await ok("sidecar roundtrip: auditLeases verifies Proof 3 — exact 0c ASC 842 operating lease straight-line expense with free-rent abatement", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.straight_line_verified, true);
+  const whLease = res.leases.find((l) => l.lease_id === "LSE-WH-01");
+  assert.ok(whLease, "missing LSE-WH-01 operating lease");
+  assert.equal(whLease.classification, "OPERATING");
+  assert.deepEqual(whLease.free_rent_months, [1, 2]);
+  assert.equal(whLease.amortization_schedule[0].cash_payment_cents, 0, "month 1 should be $0 free-rent abatement");
+  assert.equal(whLease.amortization_schedule[0].is_free_rent, true);
+  assert.ok(whLease.amortization_schedule[0].principal_reduction_cents < 0, "free-rent month must accrete liability");
+  assert.equal(whLease.total_accretion_usd, 4174.61);
+  const expectedNetCost =
+    whLease.total_undiscounted_payments_cents +
+    whLease.initial_direct_costs_cents -
+    whLease.lease_incentives_cents;
+  const sumExpense = whLease.amortization_schedule.reduce((acc, r) => acc + r.total_expense_cents, 0);
+  assert.equal(sumExpense, expectedNetCost, "operating straight-line cost conservation drift !== 0c");
+  const minExp = Math.min(...whLease.amortization_schedule.map((r) => r.total_expense_cents));
+  const maxExp = Math.max(...whLease.amortization_schedule.map((r) => r.total_expense_cents));
+  assert.ok(maxExp - minExp <= 1, "straight-line monthly expenses must differ by at most 1c");
+});
+
+await ok("sidecar roundtrip: auditLeases verifies Proof 4 — exact 0c ASC 842-20-50-6 maturity footnote tie-out ($740,289.60 - $66,705.41 === $673,584.19)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.maturity_tieout_verified, true);
+  const buckets = res.maturity_schedule.filter((r) => r.row_type === "MATURITY_BUCKET");
+  assert.equal(buckets.length, 6);
+  assert.deepEqual(
+    buckets.map((b) => b.bucket),
+    ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "Thereafter"],
+  );
+  const bucketSum = buckets.reduce((acc, b) => acc + b.total_cents, 0);
+  const subtotalRow = res.maturity_schedule.find((r) => r.bucket_code === "TOTAL_UNDISCOUNTED");
+  const interestRow = res.maturity_schedule.find((r) => r.bucket_code === "LESS_IMPUTED_INTEREST");
+  const tieoutRow = res.maturity_schedule.find((r) => r.bucket_code === "TOTAL_LEASE_LIABILITIES");
+  assert.equal(bucketSum, subtotalRow.total_cents);
+  assert.equal(bucketSum, res.portfolio_summary.total_undiscounted_payments_cents);
+  assert.equal(subtotalRow.total_cents + interestRow.total_cents, tieoutRow.total_cents);
+  assert.equal(tieoutRow.total_cents, res.portfolio_summary.total_initial_lease_liability_cents);
+  assert.equal(tieoutRow.total_usd, 673584.19);
+});
+
+await ok("sidecar roundtrip: auditLeases verifies Proof 5 — exact 0c Short-Term (<=12m) + Long-Term (>12m) lease liability split", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.liability_split_verified, true);
+  const ps = res.portfolio_summary;
+  assert.equal(
+    ps.short_term_liability_cents + ps.long_term_liability_cents,
+    ps.total_initial_lease_liability_cents,
+    "portfolio commencement ST + LT !== initial lease liability",
+  );
+  assert.equal(
+    ps.report_month_short_term_liability_cents + ps.report_month_long_term_liability_cents,
+    ps.report_month_ending_liability_cents,
+    "portfolio report-month ST + LT !== ending lease liability",
+  );
+  for (const lease of res.leases) {
+    assert.equal(lease.liability_split_verified, true);
+    assert.equal(
+      lease.short_term_liability_cents + lease.long_term_liability_cents,
+      lease.initial_lease_liability_cents,
+      `${lease.lease_id} ST + LT !== initial lease liability`,
+    );
+  }
+});
+
+await ok("sidecar roundtrip: auditLeases verifies Proof 6 — balanced 14-line CPA ASC 842 GL ($709,449.81 DR === CR) & verbatim citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.journal_entries.length, 14);
+  const sumDr = res.journal_entries.reduce((acc, j) => acc + j.debit_cents, 0);
+  const sumCr = res.journal_entries.reduce((acc, j) => acc + j.credit_cents, 0);
+  assert.equal(sumDr, sumCr, "ASC 842 GL debits !== credits");
+  assert.equal(sumDr, res.total_debits_cents);
+  assert.equal(sumCr, res.total_credits_cents);
+  assert.equal(res.total_debits_usd, 709449.81);
+  assert.equal(res.total_credits_usd, 709449.81);
+  assert.equal(res.journal_entries[0].citation, "[lease842:init_op_rou]");
+  assert.equal(res.journal_entries[13].citation, "[lease842:p1:fin_cash]");
+  for (const j of res.journal_entries) {
+    assert.ok(j.citation.startsWith("[lease842:"), "lease842 citation stripped");
+  }
+});
+
+await ok("sidecar roundtrip: auditLeases verifies 7-leaf RFC-6962 lease842_merkle_root & tamper sensitivity", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.merkle_leaf_count, 7);
+  assert.equal(res.lease842_merkle_root, "024b1da38e8b88ff7ef756e5ef6b133ba6023df2801f7e8041e7bacff5f77707");
+  assert.match(res.lease842_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 lease842_merkle_root");
+  const claims = [
+    { kind: "portfolio", total_initial_lease_liability_cents: res.portfolio_summary.total_initial_lease_liability_cents },
+    ...res.leases.map((l) => ({ kind: "lease", lease_id: l.lease_id, init_cents: l.initial_lease_liability_cents })),
+    { kind: "journal", total_debits_cents: res.total_debits_cents, total_credits_cents: res.total_credits_cents },
+  ];
+  const rootOrig = rfc6962MerkleRoot(claims.map((c) => rfc6962HashLeaf(canonicalJson(c))));
+  const claimsTampered = JSON.parse(JSON.stringify(claims));
+  claimsTampered[0].total_initial_lease_liability_cents += 1;
+  const rootTampered = rfc6962MerkleRoot(claimsTampered.map((c) => rfc6962HashLeaf(canonicalJson(c))));
+  assert.notEqual(rootTampered, rootOrig, "RFC-6962 Merkle root failed to detect 1c lease liability tamper");
+});
+
+await ok("sidecar roundtrip: auditLeases distinguishes Operating (flat straight-line) vs Finance (front-loaded interest + ROU amort) leases", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(res.portfolio_summary.operating_lease_count, 2);
+  assert.equal(res.portfolio_summary.finance_lease_count, 1);
+  const opLease = res.leases.find((l) => l.lease_id === "LSE-WH-01");
+  const finLease = res.leases.find((l) => l.lease_id === "LSE-EQ-03");
+  assert.ok(opLease && finLease);
+  assert.equal(finLease.classification, "FINANCE");
+  const finSched = finLease.amortization_schedule;
+  const opSched = opLease.amortization_schedule;
+  assert.ok(
+    finSched[0].total_expense_cents > finSched[finSched.length - 1].total_expense_cents,
+    "finance lease total expense must be front-loaded",
+  );
+  assert.ok(
+    Math.abs(opSched[0].total_expense_cents - opSched[opSched.length - 1].total_expense_cents) <= 1,
+    "operating lease total expense must be straight-line",
+  );
+});
+
+await ok("sidecar roundtrip: auditLeases preserves rendered_markdown, 4 alerts & deterministic/offline/free flags", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenLeaseAccountingPayload()));
+  const res = await client.auditLeases({ demo: true });
+  assert.ok(res.rendered_markdown.includes("lease842-1.0"));
+  assert.ok(res.summary.includes("ASC842_COMPLIANT"));
+  assert.equal(res.alerts.length, 4);
+  assert.ok(res.alerts.some((a) => a.code === "FREE_RENT_ACCRETION_DETECTED"));
+  assert.ok(res.alerts.some((a) => a.code === "FINANCE_LEASE_DEBT_COVENANT_IMPACT"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditLeases retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenLeaseAccountingPayload());
+  });
+  const res = await client.auditLeases({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditLeases");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/lease-accounting");
+  assert.equal(res.liability_conservation_verified, true);
+  assert.equal(res.maturity_tieout_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditLeases fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide lease_payload or set demo=true." }),
+  );
+  await assert.rejects(client.auditLeases({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditLeases must not retry");
+});
+
+// -- runValuation() checks (13 checks) --------------------------------------
+
+await ok("sidecar roundtrip: runValuation default arg sends { demo: true } to POST /api/v1/seller/valuation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/valuation");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "valuation-1.0");
+  assert.equal(res.status, "TERMINAL_VALUE_HEAVY");
+  assert.equal(res.ufcf_conservation_verified, true);
+  assert.equal(res.dcf_conservation_verified, true);
+  assert.equal(res.ev_bridge_verified, true);
+  assert.equal(res.sensitivity_monotonicity_verified, true);
+});
+
+await ok("sidecar roundtrip: runValuation forwards custom valuation_payload, WACC/terminal overrides & transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenValuationPayload(true)));
+  const customValPayload = { ltm_revenue_usd: 6000000, ltm_ebitda_usd: 1200000 };
+  const res = await client.runValuation({
+    demo: false,
+    valuation_payload: customValPayload,
+    company_name: "Acme Commerce Corp.",
+    valuation_date: "2026-12-15",
+    wacc_override_pct: 11.5,
+    terminal_growth_pct: 2.5,
+    exit_ebitda_multiple: 11.0,
+    timeoutMs: 9200,
+    apiKey: "valuation-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/valuation");
+  assert.equal(requests[0].headers["X-API-Key"], "valuation-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into valuation JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into valuation JSON body");
+  assert.deepEqual(requests[0].body.valuation_payload, customValPayload);
+  assert.equal(requests[0].body.wacc_override_pct, 11.5);
+  assert.equal(requests[0].body.terminal_growth_pct, 2.5);
+  assert.equal(requests[0].body.exit_ebitda_multiple, 11.0);
+  assert.equal(res.company_name, "Acme Commerce Corp.");
+  assert.equal(res.wacc_breakdown.wacc_override_applied, true);
+  assert.equal(res.dcf_summary.wacc_pct, 11.5);
+  assert.equal(res.dcf_summary.terminal_growth_pct, 2.5);
+  assert.equal(res.dcf_summary.exit_ebitda_multiple, 11.0);
+});
+
+await ok("sidecar roundtrip: runValuation verifies CAPM Cost of Equity (13.625%) & WACC (12.48125%) breakdown math", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  const w = res.wacc_breakdown;
+  const expectedKe = w.risk_free_rate_pct + w.beta * w.equity_risk_premium_pct + w.size_premium_pct;
+  assert.ok(Math.abs(w.cost_of_equity_pct - expectedKe) < 1e-9, "CAPM Cost of Equity mismatch");
+  assert.equal(w.cost_of_equity_pct, 13.625);
+  const expectedKdAt = w.pre_tax_cost_of_debt_pct * (1 - w.tax_rate_pct / 100);
+  assert.ok(Math.abs(w.after_tax_cost_of_debt_pct - expectedKdAt) < 1e-9, "after-tax Kd mismatch");
+  assert.equal(w.equity_weight_pct + w.debt_weight_pct, 100.0, "WACC capital weights must sum to 100%");
+  const expectedWacc = (w.equity_weight_pct * w.cost_of_equity_pct + w.debt_weight_pct * w.after_tax_cost_of_debt_pct) / 100;
+  assert.ok(Math.abs(w.wacc_pct - expectedWacc) < 1e-9, "WACC derivation mismatch");
+  assert.equal(w.wacc_pct, 12.48125);
+});
+
+await ok("sidecar roundtrip: runValuation verifies Proof 1 — exact 0c 5-year Unlevered Free Cash Flow (UFCF) conservation", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.equal(res.ufcf_conservation_verified, true);
+  assert.equal(res.projections.length, 5);
+  res.projections.forEach((p, idx) => {
+    assert.equal(p.year, idx + 1);
+    assert.equal(p.ufcf_conservation_verified, true);
+    assert.equal(p.ebitda_cents - p.da_cents, p.ebit_cents, `Y${p.year} EBITDA - D&A !== EBIT`);
+    assert.equal(p.ebit_cents - p.taxes_cents, p.nopat_cents, `Y${p.year} EBIT - Taxes !== NOPAT`);
+    assert.equal(
+      p.nopat_cents + p.da_cents - p.capex_cents - p.nwc_change_cents,
+      p.ufcf_cents,
+      `Y${p.year} UFCF conservation drift !== 0c`,
+    );
+    assert.ok(p.discount_factor > 0 && p.discount_factor < 1, `Y${p.year} invalid discount_factor`);
+  });
+  assert.equal(res.projections[0].ufcf_usd, 834000.0);
+});
+
+await ok("sidecar roundtrip: runValuation verifies Proof 2 — exact 0c Gordon ($22.24M) & Exit-Multiple ($26.92M) DCF EV conservation", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.equal(res.dcf_conservation_verified, true);
+  const d = res.dcf_summary;
+  const sumPvExplicit = res.projections.reduce((acc, p) => acc + p.pv_ufcf_cents, 0);
+  assert.equal(sumPvExplicit, d.pv_explicit_ufcf_cents, "sum(PV explicit UFCF) mismatch");
+  assert.equal(d.pv_explicit_ufcf_usd, 5824426.34);
+  assert.equal(
+    d.pv_explicit_ufcf_cents + d.pv_gordon_tv_cents,
+    d.ev_gordon_cents,
+    "Gordon Growth EV conservation drift !== 0c",
+  );
+  assert.equal(
+    d.pv_explicit_ufcf_cents + d.pv_exit_mult_tv_cents,
+    d.ev_exit_mult_cents,
+    "Exit-Multiple EV conservation drift !== 0c",
+  );
+  assert.equal(d.ev_gordon_usd, 22239234.44);
+  assert.equal(d.ev_exit_mult_usd, 26915641.18);
+  assert.equal(d.blended_ev_usd, 24577437.81);
+});
+
+await ok("sidecar roundtrip: runValuation verifies Proof 3 — exact 0c Enterprise Value to Equity Value bridge ($24.85M / $1.4604/sh)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.equal(res.ev_bridge_verified, true);
+  const d = res.dcf_summary;
+  assert.equal(d.total_debt_cents - d.cash_cents, d.net_debt_cents);
+  assert.equal(d.net_debt_usd, -270000.0);
+  assert.equal(d.ev_gordon_cents - d.net_debt_cents, d.gordon_equity_value_cents, "Gordon EV->Equity bridge drift !== 0c");
+  assert.equal(d.ev_exit_mult_cents - d.net_debt_cents, d.exit_mult_equity_value_cents, "Exit-Mult EV->Equity bridge drift !== 0c");
+  assert.equal(d.blended_ev_cents - d.net_debt_cents, d.blended_equity_value_cents, "Blended EV->Equity bridge drift !== 0c");
+  assert.equal(d.blended_equity_value_usd, 24847437.81);
+  assert.equal(d.implied_share_price_usd, 1.4604);
+});
+
+await ok("sidecar roundtrip: runValuation verifies Proof 4 — strict 5x5 WACC x Terminal Growth monotonicity invariant", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.equal(res.sensitivity_monotonicity_verified, true);
+  const sm = res.sensitivity_matrix;
+  assert.equal(sm.monotonicity_verified, true);
+  assert.equal(sm.wacc_axis_pct.length, 5);
+  assert.equal(sm.growth_axis_pct.length, 5);
+  assert.equal(sm.ev_grid_cents.length, 5);
+  assert.ok(sm.growth_axis_pct[4] < sm.wacc_axis_pct[0], "terminal growth must remain strictly below WACC");
+  for (let i = 0; i < 5; i++) {
+    assert.equal(sm.ev_grid_cents[i].length, 5);
+    for (let j = 0; j < 5; j++) {
+      if (j < 4) {
+        assert.ok(sm.ev_grid_cents[i][j + 1] > sm.ev_grid_cents[i][j], `dEV/dg <= 0 at row ${i}, col ${j}`);
+      }
+      if (i < 4) {
+        assert.ok(sm.ev_grid_cents[i + 1][j] < sm.ev_grid_cents[i][j], `dEV/dWACC >= 0 at row ${i}, col ${j}`);
+      }
+    }
+  }
+  assert.equal(sm.ev_grid_cents[sm.base_row_index][sm.base_col_index], res.dcf_summary.ev_gordon_cents);
+});
+
+await ok("sidecar roundtrip: runValuation verifies 5-method Valuation Football Field ordering & per-row EV bridge", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.equal(res.football_field.length, 5);
+  assert.deepEqual(
+    res.football_field.map((r) => r.method),
+    ["DCF Gordon Growth", "DCF Exit Multiple", "EV / LTM Revenue", "EV / LTM EBITDA", "SDE Multiple"],
+  );
+  const netDebt = res.dcf_summary.net_debt_cents;
+  for (const row of res.football_field) {
+    assert.equal(row.ev_bridge_verified, true);
+    assert.ok(row.low_ev_cents <= row.mid_ev_cents, `${row.method} low > mid`);
+    assert.ok(row.mid_ev_cents <= row.high_ev_cents, `${row.method} mid > high`);
+    assert.equal(row.low_ev_cents - netDebt, row.low_equity_cents);
+    assert.equal(row.mid_ev_cents - netDebt, row.mid_equity_cents);
+    assert.equal(row.high_ev_cents - netDebt, row.high_equity_cents);
+  }
+  assert.equal(res.football_field[0].mid_ev_cents, res.dcf_summary.ev_gordon_cents);
+  assert.equal(res.football_field[1].mid_ev_cents, res.dcf_summary.ev_exit_mult_cents);
+});
+
+await ok("sidecar roundtrip: runValuation verifies Rule of 40 (50.0% outperformer) & implied LTM multiples", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  const d = res.dcf_summary;
+  assert.equal(d.y1_revenue_growth_pct, 30.0);
+  assert.equal(d.ltm_ebitda_margin_pct, 20.0);
+  assert.equal(d.rule_of_40_score_pct, 50.0);
+  assert.equal(d.rule_of_40_outperformer, true);
+  assert.equal(d.implied_ltm_ev_rev, 4.1);
+  assert.equal(d.implied_ltm_ev_ebitda, 20.48);
+  assert.equal(d.implied_ltm_ev_sde, 17.31);
+  assert.equal(d.tv_share_of_ev_pct, 76.3);
+});
+
+await ok("sidecar roundtrip: runValuation verifies 13-leaf RFC-6962 valuation_merkle_root & tamper sensitivity", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.equal(res.merkle_leaf_count, 13);
+  assert.equal(res.valuation_merkle_root, "50241a2b768467154e9667af693b409d606e4ea61ede70ff3a7c5e2954b3f514");
+  assert.match(res.valuation_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 valuation_merkle_root");
+  const claims = [
+    { kind: "dcf", ev_gordon_cents: res.dcf_summary.ev_gordon_cents, blended_equity_value_cents: res.dcf_summary.blended_equity_value_cents },
+    ...res.projections.map((p) => ({ kind: "proj", year: p.year, ufcf_cents: p.ufcf_cents })),
+  ];
+  const rootOrig = rfc6962MerkleRoot(claims.map((c) => rfc6962HashLeaf(canonicalJson(c))));
+  const claimsTampered = JSON.parse(JSON.stringify(claims));
+  claimsTampered[1].ufcf_cents += 1;
+  const rootTampered = rfc6962MerkleRoot(claimsTampered.map((c) => rfc6962HashLeaf(canonicalJson(c))));
+  assert.notEqual(rootTampered, rootOrig, "RFC-6962 Merkle root failed to detect 1c UFCF tamper");
+});
+
+await ok("sidecar roundtrip: runValuation preserves rendered_markdown, 4 governance alerts & deterministic/offline/free flags", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenValuationPayload(false)));
+  const res = await client.runValuation({ demo: true });
+  assert.ok(res.rendered_markdown.includes("valuation-1.0"));
+  assert.ok(res.summary.includes("TERMINAL_VALUE_HEAVY"));
+  assert.equal(res.alerts.length, 4);
+  assert.ok(res.alerts.some((a) => a.code === "TERMINAL_VALUE_DOMINANCE"));
+  assert.ok(res.alerts.some((a) => a.code === "RULE_OF_40_OUTPERFORMER"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: runValuation retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenValuationPayload(false));
+  });
+  const res = await client.runValuation({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on runValuation");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/valuation");
+  assert.equal(res.ufcf_conservation_verified, true);
+  assert.equal(res.dcf_conservation_verified, true);
+  assert.equal(res.ev_bridge_verified, true);
+  assert.equal(res.sensitivity_monotonicity_verified, true);
+});
+
+await ok("sidecar roundtrip: runValuation fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide valuation_payload or set demo=true." }),
+  );
+  await assert.rejects(client.runValuation({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on runValuation must not retry");
 });
 
 // ---------------------------------------------------------------------------

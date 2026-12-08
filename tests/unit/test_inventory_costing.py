@@ -212,6 +212,7 @@ def test_stdlib_only_imports_ast() -> None:
     source_path = Path(ic.__file__)
     tree = ast.parse(source_path.read_text(encoding="utf-8"))
     stdlib_names = sys.stdlib_module_names
+    allowed_internal = {"omni_one.core.exact_math"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -219,7 +220,9 @@ def test_stdlib_only_imports_ast() -> None:
                 assert root_mod in stdlib_names, f"Non-stdlib import: {alias.name}"
         elif isinstance(node, ast.ImportFrom) and node.module:
             root_mod = node.module.split(".")[0]
-            assert root_mod in stdlib_names, f"Non-stdlib from-import: {node.module}"
+            assert (
+                root_mod in stdlib_names or node.module in allowed_internal
+            ), f"Non-stdlib from-import: {node.module}"
 
 
 def test_no_deprecated_datetime_apis_and_no_type_ignore() -> None:

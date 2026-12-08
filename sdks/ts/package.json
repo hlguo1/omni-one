@@ -1,7 +1,7 @@
 {
   "name": "@omni-one/sdk-ts",
-  "version": "4.0.0",
-  "description": "Omni-One TypeScript SDK (v4.0, 47 endpoints) — local-first Seller OS client including ASC 740 corporate tax provision & 8-engine Board Pack orchestrator (fetch-based, node18+ & browser). $0, offline-friendly, citation-preserving.",
+  "version": "4.1.0",
+  "description": "Omni-One TypeScript SDK (v4.1, 49 endpoints) — local-first Seller OS client including ASC 842 / IFRS 16 lease accounting & 5-year DCF/Comps valuation engine (fetch-based, node18+ & browser). $0, offline-friendly, citation-preserving.",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -60,7 +60,14 @@
     "rd-tax-credit",
     "board-pack",
     "merkle-of-merkle",
-    "governance"
+    "governance",
+    "asc-842",
+    "ifrs-16",
+    "lease-accounting",
+    "rou-asset",
+    "dcf-valuation",
+    "wacc",
+    "rule-of-40"
   ],
   "author": "Omni-One Contributors",
   "license": "Apache-2.0",

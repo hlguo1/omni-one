@@ -235,6 +235,7 @@ def test_pure_stdlib_only_zero_type_ignore_and_py310_utc_hygiene() -> None:
 
     tree = ast.parse(src_text)
     stdlib_names = set(sys.stdlib_module_names)
+    allowed_internal = {"omni_one.core.exact_math"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -242,7 +243,9 @@ def test_pure_stdlib_only_zero_type_ignore_and_py310_utc_hygiene() -> None:
                 assert top in stdlib_names, f"Non-stdlib import: {alias.name}"
         elif isinstance(node, ast.ImportFrom) and node.module:
             top = node.module.split(".")[0]
-            assert top in stdlib_names, f"Non-stdlib from-import: {node.module}"
+            assert (
+                top in stdlib_names or node.module in allowed_internal
+            ), f"Non-stdlib from-import: {node.module}"
 
 
 def test_merkle_primitives_match_vcp_rfc6962_bit_for_bit() -> None:

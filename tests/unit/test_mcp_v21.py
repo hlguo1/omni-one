@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_60_tools_and_explicit_schemas():
-    """All 60 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 60
+def test_mcp_62_tools_and_explicit_schemas():
+    """All 62 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 62
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 60
+    assert len(tools) == 62
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -76,6 +76,8 @@ def test_mcp_60_tools_and_explicit_schemas():
         "inventory_costing",
         "tax_provision",
         "board_pack",
+        "lease_accounting",
+        "valuation",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -94,7 +96,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "4.0.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "4.1.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -325,11 +327,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (37), resources/templates/list (2), resources/read for all 39 + -32002 unknown URI."""
+    """resources/list (39), resources/templates/list (2), resources/read for all 41 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 37
+    assert len(resources) == 39
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -368,6 +370,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/inventory-costing",
         "omni://shop/tax-provision",
         "omni://shop/board-pack",
+        "omni://shop/lease-accounting",
+        "omni://shop/valuation",
         "omni://vcp/spec",
     ]
 
@@ -375,7 +379,7 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 39
+    assert len(resources) + len(templates) == 41
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
@@ -912,6 +916,43 @@ def test_mcp_resources_list_templates_and_read():
     assert bp_obj["strict_csp_html_verified"] is True
     assert len(bp_obj["board_pack_merkle_root"]) == 64
 
+    # Read omni://shop/lease-accounting (ASC 842 / IFRS 16 Lease Accounting)
+    r_la = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 374, "method": "resources/read", "params": {"uri": "omni://shop/lease-accounting"}}
+    )
+    assert r_la is not None
+    la_content = r_la["result"]["contents"][0]
+    assert la_content["mimeType"] == "application/json"
+    la_obj = json.loads(la_content["text"])
+    assert la_obj["schema_version"] == "lease842-1.0"
+    assert la_obj["status"] == "ASC842_COMPLIANT"
+    assert la_obj["liability_conservation_verified"] is True
+    assert la_obj["rou_conservation_verified"] is True
+    assert la_obj["straight_line_verified"] is True
+    assert la_obj["maturity_tieout_verified"] is True
+    assert la_obj["liability_split_verified"] is True
+    assert la_obj["journal_balanced"] is True
+    assert la_obj["portfolio_summary"]["total_initial_lease_liability_usd"] == 673_584.19
+    assert len(la_obj["lease842_merkle_root"]) == 64
+
+    # Read omni://shop/valuation (5-Year CAPM/WACC DCF & Comps Valuation Engine)
+    r_vl = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 375, "method": "resources/read", "params": {"uri": "omni://shop/valuation"}}
+    )
+    assert r_vl is not None
+    vl_content = r_vl["result"]["contents"][0]
+    assert vl_content["mimeType"] == "application/json"
+    vl_obj = json.loads(vl_content["text"])
+    assert vl_obj["schema_version"] == "valuation-1.0"
+    assert vl_obj["status"] == "TERMINAL_VALUE_HEAVY"
+    assert vl_obj["ufcf_conservation_verified"] is True
+    assert vl_obj["dcf_conservation_verified"] is True
+    assert vl_obj["ev_bridge_verified"] is True
+    assert vl_obj["sensitivity_monotonicity_verified"] is True
+    assert vl_obj["dcf_summary"]["blended_ev_usd"] == 24_577_437.81
+    assert vl_obj["dcf_summary"]["blended_equity_value_usd"] == 24_847_437.81
+    assert len(vl_obj["valuation_merkle_root"]) == 64
+
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
         "shop": "our shop",
@@ -1417,7 +1458,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "4.0.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "4.1.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1459,6 +1500,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_inventory_costing is mcp_tools.tool_inventory_costing
     assert mcp.tool_tax_provision is mcp_tools.tool_tax_provision
     assert mcp.tool_board_pack is mcp_tools.tool_board_pack
+    assert mcp.tool_lease_accounting is mcp_tools.tool_lease_accounting
+    assert mcp.tool_valuation is mcp_tools.tool_valuation
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1491,13 +1534,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_inventory_costing is mcp_tools.tool_inventory_costing
     assert mcp_pkg.tool_tax_provision is mcp_tools.tool_tax_provision
     assert mcp_pkg.tool_board_pack is mcp_tools.tool_board_pack
-    assert len(mcp_tools.list_mcp_tools()) == 60
+    assert mcp_pkg.tool_lease_accounting is mcp_tools.tool_lease_accounting
+    assert mcp_pkg.tool_valuation is mcp_tools.tool_valuation
+    assert len(mcp_tools.list_mcp_tools()) == 62
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 37
+    assert len(mcp_resources.list_mcp_resources()) == 39
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -5461,6 +5506,282 @@ def test_mcp_v40_board_pack_tool(tmp_path: Path):
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v41_lease_accounting_tool():
+    """lease_accounting MCP tool audits ASC 842 / IFRS 16 leases with 6 exact 0c proofs, custom payloads, shorthand & formats."""
+    from omni_one.packs.lease_accounting import demo_lease_accounting_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 790,
+            "method": "tools/call",
+            "params": {
+                "name": "lease_accounting",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP Lease Corp",
+                    "as_of_period": "2026-12",
+                    "report_month_index": 1,
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    la = r_demo["result"]["structuredContent"]
+    assert la["schema_version"] == "lease842-1.0"
+    assert la["shop_name"] == "MCP Lease Corp"
+    assert la["as_of_period"] == "2026-12"
+    assert la["report_month_index"] == 1
+    assert la["status"] == "ASC842_COMPLIANT"
+    assert la["liability_conservation_verified"] is True
+    assert la["rou_conservation_verified"] is True
+    assert la["straight_line_verified"] is True
+    assert la["maturity_tieout_verified"] is True
+    assert la["liability_split_verified"] is True
+    assert la["journal_balanced"] is True
+    assert la["portfolio_summary"]["total_initial_lease_liability_usd"] == 673_584.19
+    assert la["portfolio_summary"]["total_initial_rou_asset_usd"] == 677_584.19
+    assert len(la["lease842_merkle_root"]) == 64
+
+    # 2) Explicit custom lease_payload enforces demo=False (even if demo=True passed)
+    custom = demo_lease_accounting_payload()
+    custom["shop_name"] = "Custom MCP Lease Co"
+    custom["as_of_period"] = "2027-03"
+    custom["leases"] = [custom["leases"][2]]
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 791,
+            "method": "tools/call",
+            "params": {
+                "name": "lease_accounting",
+                "arguments": {"lease_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP Lease Co"
+    assert rc["as_of_period"] == "2027-03"
+    assert rc["portfolio_summary"]["lease_count"] == 1
+    assert rc["portfolio_summary"]["total_initial_lease_liability_usd"] == 103_330.4
+    assert rc["lease842_merkle_root"] != la["lease842_merkle_root"]
+    assert rc["liability_conservation_verified"] is True
+    assert rc["rou_conservation_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) Top-level leases shorthand enforces demo=False (even if demo=True passed)
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 792,
+            "method": "tools/call",
+            "params": {
+                "name": "lease_accounting",
+                "arguments": {
+                    "demo": True,
+                    "shop_name": "Shorthand MCP Lease",
+                    "as_of_period": "2027-06",
+                    "leases": [custom["leases"][0]],
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["shop_name"] == "Shorthand MCP Lease"
+    assert rs["as_of_period"] == "2027-06"
+    assert rs["portfolio_summary"]["lease_count"] == 1
+    assert rs["journal_balanced"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 842 / IFRS 16 Lease Accounting"),
+        ("terminal", "OMNI-ONE ASC 842 / IFRS 16 LEASE ACCOUNTING & FOOTNOTE AUDIT"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 793,
+                "method": "tools/call",
+                "params": {"name": "lease_accounting", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (794, {"demo": False}),
+        (795, {"demo": "yes"}),
+        (796, {"lease_payload": "not-a-dict"}),
+        (797, {"leases": "not-a-list"}),
+        (798, {"demo": True, "shop_name": 123}),
+        (799, {"demo": True, "as_of_period": 2026}),
+        (800, {"demo": True, "report_month_index": True}),
+        (801, {"demo": True, "report_month_index": 0}),
+        (802, {"demo": True, "report_month_index": 99}),
+        (803, {"demo": True, "seed": True}),
+        (804, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "lease_accounting", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v41_valuation_tool():
+    """valuation MCP tool computes 5-year CAPM/WACC DCF, 5x5 sensitivity & Football Field with 4 proofs, custom payloads, shorthand & formats."""
+    from omni_one.packs.valuation_engine import demo_valuation_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 810,
+            "method": "tools/call",
+            "params": {
+                "name": "valuation",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "company_name": "MCP Val Holdings",
+                    "valuation_date": "2026-12-31",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    vl = r_demo["result"]["structuredContent"]
+    assert vl["schema_version"] == "valuation-1.0"
+    assert vl["company_name"] == "MCP Val Holdings"
+    assert vl["valuation_date"] == "2026-12-31"
+    assert vl["status"] == "TERMINAL_VALUE_HEAVY"
+    assert vl["ufcf_conservation_verified"] is True
+    assert vl["dcf_conservation_verified"] is True
+    assert vl["ev_bridge_verified"] is True
+    assert vl["sensitivity_monotonicity_verified"] is True
+    assert vl["dcf_summary"]["blended_ev_usd"] == 24_577_437.81
+    assert vl["dcf_summary"]["blended_equity_value_usd"] == 24_847_437.81
+    assert vl["dcf_summary"]["implied_share_price_usd"] == 1.4604
+    assert len(vl["valuation_merkle_root"]) == 64
+
+    # 2) Explicit custom valuation_payload enforces demo=False (even if demo=True passed)
+    custom = demo_valuation_payload()
+    custom["company_name"] = "Custom MCP Val Corp"
+    custom["valuation_date"] = "2027-06-30"
+    custom["ev_bridge"]["total_debt_usd"] = 0.0
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 811,
+            "method": "tools/call",
+            "params": {
+                "name": "valuation",
+                "arguments": {"valuation_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["company_name"] == "Custom MCP Val Corp"
+    assert rc["valuation_date"] == "2027-06-30"
+    assert rc["dcf_summary"]["total_debt_usd"] == 0.0
+    assert rc["valuation_merkle_root"] != vl["valuation_merkle_root"]
+    assert rc["ufcf_conservation_verified"] is True
+    assert rc["dcf_conservation_verified"] is True
+    assert rc["ev_bridge_verified"] is True
+    assert rc["sensitivity_monotonicity_verified"] is True
+
+    # 3) Top-level projections shorthand enforces demo=False (even if demo=True passed)
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 812,
+            "method": "tools/call",
+            "params": {
+                "name": "valuation",
+                "arguments": {
+                    "demo": True,
+                    "company_name": "Shorthand MCP Val",
+                    "valuation_date": "2027-03-31",
+                    "ltm_revenue_usd": custom["ltm_revenue_usd"],
+                    "ltm_ebitda_usd": custom["ltm_ebitda_usd"],
+                    "ltm_sde_usd": custom["ltm_sde_usd"],
+                    "projections": custom["projections"],
+                    "wacc_inputs": custom["wacc_inputs"],
+                    "terminal_value_inputs": custom["terminal_value_inputs"],
+                    "ev_bridge": custom["ev_bridge"],
+                    "wacc_override_pct": 13.5,
+                    "terminal_growth_pct": 2.5,
+                    "exit_ebitda_multiple": 8.5,
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["company_name"] == "Shorthand MCP Val"
+    assert rs["valuation_date"] == "2027-03-31"
+    assert rs["wacc_breakdown"]["wacc_override_applied"] is True
+    assert rs["wacc_breakdown"]["wacc_pct"] == 13.5
+    assert rs["dcf_summary"]["terminal_growth_pct"] == 2.5
+    assert rs["dcf_summary"]["exit_ebitda_multiple"] == 8.5
+    assert rs["ev_bridge_verified"] is True
+    assert rs["sensitivity_monotonicity_verified"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One M&A & Fundraising Valuation Report"),
+        ("terminal", "OMNI-ONE 5-YEAR CAPM/WACC DCF & COMPS VALUATION ENGINE"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 813,
+                "method": "tools/call",
+                "params": {"name": "valuation", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (814, {"demo": False}),
+        (815, {"demo": "yes"}),
+        (816, {"valuation_payload": "not-a-dict"}),
+        (817, {"projections": "not-a-list"}),
+        (818, {"demo": True, "company_name": 123}),
+        (819, {"demo": True, "valuation_date": "not-a-date"}),
+        (820, {"demo": True, "wacc_override_pct": True}),
+        (821, {"demo": True, "wacc_override_pct": 2.0, "terminal_growth_pct": 3.0}),
+        (822, {"demo": True, "terminal_growth_pct": -1.0}),
+        (823, {"demo": True, "exit_ebitda_multiple": -2.0}),
+        (824, {"demo": True, "seed": True}),
+        (825, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "valuation", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
 
 
 

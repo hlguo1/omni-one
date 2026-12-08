@@ -1,0 +1,127 @@
+"""Omni-One modular CLI sidecar command subpackage (`commerce`, `corporate`, `institutional`, `common`)."""
+from __future__ import annotations
+
+import typer
+
+from omni_one.cli_commands.sidecar_groups.commerce import (
+    _normalize_promo_csv_rows,
+    _normalize_shipping_csv_rows,
+    _normalize_supplier_csv_rows,
+    ad_roas_command,
+    cohorts_command,
+    dead_stock_command,
+    digest,
+    fee_audit_command,
+    landed_cost_command,
+    notify_command,
+    pricing_command,
+    promo_audit_command,
+    rebalance_command,
+    register_commerce_sidecars,
+    sentinel_command,
+    shipping_audit_command,
+    suppliers_command,
+)
+from omni_one.cli_commands.sidecar_groups.common import (
+    _emit_formatted_cli_report,
+    _load_json_object_file,
+    _load_records_file,
+    _normalize_bool_csv_cell,
+)
+from omni_one.cli_commands.sidecar_groups.corporate import (
+    _normalize_payroll_csv_rows,
+    ar_aging_command,
+    audit_packet,
+    budget_variance_command,
+    cfo_command,
+    chargebacks_command,
+    diff,
+    fx_command,
+    ledger,
+    nexus_command,
+    payouts_command,
+    payroll_command,
+    portfolio_command,
+    prove,
+    register_corporate_sidecars,
+    runway_command,
+    statements_command,
+    subscriptions_command,
+    tax_season_command,
+)
+from omni_one.cli_commands.sidecar_groups.institutional import (
+    board_pack_command,
+    cap_table_command,
+    debt_covenants_command,
+    intercompany_command,
+    inventory_costing_command,
+    lease_accounting_command,
+    register_institutional_sidecars,
+    rev_rec_command,
+    tax_provision_command,
+    treasury_sweep_command,
+    valuation_command,
+)
+
+
+def register_sidecars(app: typer.Typer) -> None:
+    """Register pure-sidecar CLI commands onto `app`."""
+    register_commerce_sidecars(app)
+    register_corporate_sidecars(app)
+    register_institutional_sidecars(app)
+
+
+__all__ = [
+    "_emit_formatted_cli_report",
+    "_load_json_object_file",
+    "_load_records_file",
+    "_normalize_bool_csv_cell",
+    "_normalize_payroll_csv_rows",
+    "_normalize_promo_csv_rows",
+    "_normalize_shipping_csv_rows",
+    "_normalize_supplier_csv_rows",
+    "ad_roas_command",
+    "ar_aging_command",
+    "audit_packet",
+    "board_pack_command",
+    "budget_variance_command",
+    "cap_table_command",
+    "cfo_command",
+    "chargebacks_command",
+    "cohorts_command",
+    "dead_stock_command",
+    "debt_covenants_command",
+    "diff",
+    "digest",
+    "fee_audit_command",
+    "fx_command",
+    "intercompany_command",
+    "inventory_costing_command",
+    "landed_cost_command",
+    "lease_accounting_command",
+    "ledger",
+    "nexus_command",
+    "notify_command",
+    "payouts_command",
+    "payroll_command",
+    "portfolio_command",
+    "pricing_command",
+    "promo_audit_command",
+    "prove",
+    "rebalance_command",
+    "register_commerce_sidecars",
+    "register_corporate_sidecars",
+    "register_institutional_sidecars",
+    "register_sidecars",
+    "rev_rec_command",
+    "runway_command",
+    "sentinel_command",
+    "shipping_audit_command",
+    "statements_command",
+    "subscriptions_command",
+    "suppliers_command",
+    "tax_provision_command",
+    "tax_season_command",
+    "treasury_sweep_command",
+    "valuation_command",
+]

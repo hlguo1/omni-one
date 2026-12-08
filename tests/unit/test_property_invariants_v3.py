@@ -1,7 +1,7 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v4.0).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v4.1).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-3,104 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+3,424 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
 promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
@@ -11,9 +11,13 @@ multi-entity intercompany elimination & ASC 830 FX consolidation, multi-facility
 & bank covenant SOFR rate-shock, ASC 606 deferred revenue waterfall & multi-element SSP
 recognition, corporate treasury FDIC sweep & ACT/360 T-Bill yield ladder, ASC 330 inventory
 valuation & 3-method COGS cost-flow (FIFO/LIFO/WAC + LCNRV), ASC 740 corporate tax provision
-(Schedule M-1 / IRC §41 R&D credit / IRC §6655 safe-harbor), and 8-engine Board Deck & Investor
-Governance Merkle-of-Merkles orchestrator invariants across ALL 24 Omni-One v2.8–v4.0 engines
-(pushing Omni-One's combined platform mathematical proof suite past 4,684+ trials):
+(Schedule M-1 / IRC §41 R&D credit / IRC §6655 safe-harbor), 8-engine Board Deck & Investor
+Governance Merkle-of-Merkles orchestrator, ASC 842 / IFRS 16 lease accounting (ROU asset,
+liability amortization, maturity tie-out, ST/LT split & CPA journal), and M&A / fundraising
+CAPM WACC DCF valuation (UFCF conservation, dual terminal value, EV-to-equity bridge, 5x5
+sensitivity monotonicity & Football Field triangulation) invariants across ALL 26 Omni-One
+v2.8–v4.1 engines (pushing Omni-One's combined platform mathematical proof count past the
+historic 5,004+ proofs milestone — 5,000+ Proofs Milestone!):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -366,6 +370,43 @@ Governance Merkle-of-Merkles orchestrator invariants across ALL 24 Omni-One v2.8
         `http://`/`https://` URLs, zero `.jpg`/`.jpeg` references) on every `include_html=True`
         trial.
       - Repeat-call determinism and strict `copy.deepcopy` non-mutation of inputs.
+25. **ASC 842 / IFRS 16 Lease Accounting, ROU Amortization & Maturity Tie-Out** (160 trials):
+    - Across 160 randomized multi-lease portfolios (1–4 leases mixing `OPERATING` and
+      `FINANCE`, terms `6–84` months spanning all 6 maturity buckets `Year 1..5` + `Thereafter`,
+      monthly base rents `$500–$50,000`, annual escalations `0%–8%`, `0–3` free-rent abatement
+      months triggering liability accretion, IBRs `0.0%–12.0%` including exact `0.0%`
+      zero-discount edge cases, initial direct costs & lease incentives with strict `ROU > 0`,
+      and varied `report_month_index` across `1..min_term`):
+      - Exact 6-way `0c` ASC 842 proofs: `liability_conservation_verified is True`
+        (`sum(principal_reduction) == initial_liability`, `ending_liability == 0`),
+        `rou_conservation_verified is True` (`sum(rou_amortization) == initial_rou_asset`,
+        `ending_rou == 0`), `straight_line_verified is True` (every Operating lease satisfies
+        `sum(total_expense) == sum(cash) + idc - incentives` with `<= 1c` Hamilton spread),
+        `maturity_tieout_verified is True` (`sum(maturity_buckets) - imputed_interest ==
+        total_initial_lease_liability`), `liability_split_verified is True`
+        (`short_term + long_term == total_initial_lease_liability`), and `journal_balanced
+        is True` (`total_debits_cents == total_credits_cents`).
+      - Deterministic 64-hex RFC-6962 `lease842_merkle_root` invariant to repeated calls AND
+        arbitrary lease-order permutations, with strict `copy.deepcopy` non-mutation.
+26. **M&A & Fundraising Valuation Engine (CAPM WACC, Dual-TV DCF & 5x5 Sensitivity)** (160 trials):
+    - Across 160 randomized 5-year valuation models (varied revenue/EBITDA/D&A/CapEx/ΔNWC
+      forecasts, CAPM WACC components Rf `1%–6%`, Beta `0.6–2.2`, ERP `4%–7%`, Size `0%–4%`,
+      Kd `3%–12%`, equity/debt weights summing to `100%` including `100%` equity / `0%` debt,
+      terminal growth `0.0%–4.5%` strictly `< WACC - 1.5%`, exit EBITDA multiples `5.0x–18.0x`,
+      debt & cash balances spanning net-cash, net-debt, and negative-equity distress regimes,
+      and varied FD share counts):
+      - Exact 4-way valuation proofs: `ufcf_conservation_verified is True`
+        (`NOPAT + DA - CapEx - dNWC == UFCF` every year, `0c` drift),
+        `dcf_conservation_verified is True` (`ev_gordon == sum(pv_ufcf) + pv_tv_gg` AND
+        `ev_exit_mult == sum(pv_ufcf) + pv_tv_mult`, `0c` drift), `ev_bridge_verified is True`
+        (`equity_value == ev - total_debt + cash` across EVERY valuation method, `0c` drift),
+        and `sensitivity_monotonicity_verified is True` (strict row & column monotonicity
+        across the entire 5x5 WACC x Terminal Growth matrix).
+      - Paired comparative-statics probes on ALL 160 trials: increasing `wacc_override_pct`
+        strictly decreases Gordon EV; increasing `terminal_growth_pct` strictly increases
+        Gordon EV; increasing `exit_ebitda_multiple` strictly increases Exit-Multiple EV.
+      - Deterministic 64-hex RFC-6962 `valuation_merkle_root`, repeat-call determinism, and
+        strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -488,6 +529,19 @@ from omni_one.packs.landed_cost import (
     SUPPORTED_ALLOCATION_BASES,
     compute_landed_costs,
 )
+from omni_one.packs.lease_accounting import (
+    ALERT_CODES as LEASE_ALERT_CODES,
+)
+from omni_one.packs.lease_accounting import (
+    ALERT_SEVERITIES as LEASE_ALERT_SEVERITIES,
+)
+from omni_one.packs.lease_accounting import (
+    LEASE_ACCOUNTING_SCHEMA_VERSION,
+    LEASE_CHART_OF_ACCOUNTS,
+    LEASE_CLASSIFICATIONS,
+    LEASE_STATUSES,
+    audit_leases,
+)
 from omni_one.packs.nexus_monitor import (
     STATE_NEXUS_THRESHOLDS,
     audit_economic_nexus,
@@ -572,6 +626,18 @@ from omni_one.packs.treasury_sweep import (
     TREASURY_SCHEMA_VERSION,
     TREASURY_STATUSES,
     optimize_treasury_sweep,
+)
+from omni_one.packs.valuation_engine import (
+    ALERT_CODES as VALUATION_ALERT_CODES,
+)
+from omni_one.packs.valuation_engine import (
+    ALERT_SEVERITIES as VALUATION_ALERT_SEVERITIES,
+)
+from omni_one.packs.valuation_engine import (
+    FOOTBALL_FIELD_METHODS,
+    VALUATION_SCHEMA_VERSION,
+    VALUATION_STATUSES,
+    run_valuation,
 )
 from omni_one.packs.warehouse_rebalancer import (
     CELL_STATUSES,
@@ -13871,4 +13937,1054 @@ def test_board_pack_merkle_orchestrator_invariants_140_trials() -> None:
     assert partial_override_trials >= 10
     assert repeat_determinism_checked >= 20
     assert tamper_probes_verified == 8
+
+
+# ===========================================================================
+# 25. ASC 842 / IFRS 16 Lease Accounting & Maturity Tie-Out (160 trials)
+# ===========================================================================
+
+_LEASE_MATURITY_KEYS: tuple[str, ...] = (
+    "year_1",
+    "year_2",
+    "year_3",
+    "year_4",
+    "year_5",
+    "thereafter",
+)
+
+_LEASE_MATURITY_CODES: tuple[str, ...] = (
+    "YEAR_1",
+    "YEAR_2",
+    "YEAR_3",
+    "YEAR_4",
+    "YEAR_5",
+    "THEREAFTER",
+)
+
+_LEASE_TERM_BUCKETS: tuple[tuple[int, int], ...] = (
+    (6, 12),
+    (13, 24),
+    (25, 36),
+    (37, 48),
+    (49, 60),
+    (61, 84),
+)
+
+_LEASE_ASSET_NAMES: tuple[str, ...] = (
+    "Fulfillment Warehouse — Dallas TX",
+    "Flagship Retail Studio — Austin TX",
+    "Automated Conveyor & Sortation Line",
+    "East Coast 3PL Distribution Hub",
+    "Cold-Chain Storage Facility",
+    "Robotic Pick-and-Pack Fleet",
+    "HQ Design & Photography Loft",
+    "Regional Freight Cross-Dock",
+)
+
+_LEASE_LESSORS: tuple[str, ...] = (
+    "Prologis Industrial REIT",
+    "Apex Industrial Equipment Finance",
+    "Harborview Commercial Properties",
+    "Meridian Logistics Realty",
+    "Summit Capital Leasing LLC",
+)
+
+
+def _lease_round_cents(amount_usd: float) -> int:
+    return int((Decimal(str(amount_usd)) * _HUNDRED).quantize(_ONE, rounding=ROUND_HALF_UP))
+
+
+def test_lease_accounting_asc842_invariants_160_trials() -> None:
+    """Prove 6-way 0c ASC 842 conservation, maturity tie-out, ST/LT split, journal & Merkle invariance across 160 trials."""
+    rng = random.Random(20260926)
+
+    seen_statuses: set[str] = set()
+    seen_classifications: set[str] = set()
+    seen_alerts: set[str] = set()
+    seen_gl_codes: set[str] = set()
+    seen_maturity_buckets: set[str] = set()
+
+    zero_ibr_trials = 0
+    accretion_trials = 0
+    operating_only_trials = 0
+    finance_only_trials = 0
+    mixed_portfolio_trials = 0
+    net_idc_positive_trials = 0
+    net_incentive_positive_trials = 0
+    hamilton_spread_one_cent_trials = 0
+    permutation_invariance_verified = 0
+    final_month_report_trials = 0
+    repeat_determinism_verified = 0
+
+    for trial in range(160):
+        regime = trial % 10
+        leases_input: list[dict[str, Any]] = []
+
+        if regime == 0:
+            # Clean ASC842_COMPLIANT operating portfolio (balanced rents, <5% escalation, <60m term)
+            lease_count = rng.choice([2, 3])
+            base_anchor = rng.uniform(3_500.0, 9_500.0)
+            for idx in range(lease_count):
+                term_m = rng.randint(18, 48)
+                base_rent = round(base_anchor * rng.uniform(0.85, 1.15), 2)
+                esc_pct = 0.0 if idx % 2 == 0 else round(rng.uniform(0.5, 2.75), 2)
+                n_free = 1 if (idx == 0 and trial % 20 == 0) else 0
+                free_spec: Any = [1] if n_free == 1 else []
+                ibr_pct = round(rng.uniform(2.5, 7.0), 2)
+                pv_lb = base_rent * (term_m - n_free) / ((1.0 + ibr_pct / 1200.0) ** term_m)
+                idc = 0.0 if rng.random() < 0.4 else round(rng.uniform(200.0, min(5_000.0, pv_lb * 0.10)), 2)
+                inc = 0.0 if rng.random() < 0.4 else round(rng.uniform(200.0, min(5_000.0, pv_lb * 0.10)), 2)
+                leases_input.append(
+                    {
+                        "lease_id": f"LSE-{trial:03d}-{idx + 1:02d}",
+                        "name": f"{_LEASE_ASSET_NAMES[(trial + idx) % len(_LEASE_ASSET_NAMES)]} #{idx + 1}",
+                        "lessor": _LEASE_LESSORS[(trial + idx) % len(_LEASE_LESSORS)],
+                        "classification": "OPERATING",
+                        "term_months": term_m,
+                        "base_monthly_rent_usd": base_rent,
+                        "annual_escalation_pct": esc_pct,
+                        "free_rent_months": free_spec,
+                        "ibr_annual_pct": ibr_pct,
+                        "initial_direct_costs_usd": idc,
+                        "lease_incentives_usd": inc,
+                    }
+                )
+        else:
+            if regime == 1:
+                # Finance-only portfolio
+                lease_count = rng.randint(1, 3)
+                cls_plan = ["FINANCE"] * lease_count
+            elif regime == 2:
+                # Exact 0.0% IBR zero-discount edge case across all leases
+                lease_count = rng.randint(1, 4)
+                if lease_count >= 2:
+                    cls_plan = ["OPERATING", "FINANCE"] + [
+                        rng.choice(LEASE_CLASSIFICATIONS) for _ in range(lease_count - 2)
+                    ]
+                    rng.shuffle(cls_plan)
+                else:
+                    cls_plan = [rng.choice(LEASE_CLASSIFICATIONS)]
+            elif regime == 3:
+                # Long-term Thereafter (61-84m) + high escalation + multi-month free rent accretion
+                lease_count = rng.randint(2, 4)
+                cls_plan = ["OPERATING", "FINANCE"] + [
+                    rng.choice(LEASE_CLASSIFICATIONS) for _ in range(lease_count - 2)
+                ]
+                rng.shuffle(cls_plan)
+            else:
+                lease_count = 1 if (trial % 17 == 4) else rng.randint(2, 4)
+                if lease_count >= 2 and trial % 4 != 0:
+                    cls_plan = ["OPERATING", "FINANCE"] + [
+                        rng.choice(LEASE_CLASSIFICATIONS) for _ in range(lease_count - 2)
+                    ]
+                    rng.shuffle(cls_plan)
+                else:
+                    cls_plan = [rng.choice(LEASE_CLASSIFICATIONS) for _ in range(lease_count)]
+
+            for idx in range(lease_count):
+                cls = cls_plan[idx]
+                if regime == 3 and idx == 0:
+                    term_m = rng.randint(61, 84)
+                    base_rent = round(rng.uniform(15_000.0, 50_000.0), 2)
+                    esc_pct = round(rng.uniform(5.0, 8.0), 2)
+                    n_free = rng.choice([2, 3])
+                    ibr_pct = round(rng.uniform(5.5, 12.0), 2)
+                else:
+                    lo_m, hi_m = _LEASE_TERM_BUCKETS[(trial + idx) % len(_LEASE_TERM_BUCKETS)]
+                    term_m = rng.randint(lo_m, hi_m)
+                    base_rent = round(rng.uniform(500.0, 50_000.0), 2)
+                    esc_pct = 0.0 if rng.random() < 0.25 else round(rng.uniform(0.25, 8.0), 2)
+                    n_free = rng.randint(0, 3)
+                    if regime == 2:
+                        ibr_pct = 0.0
+                    else:
+                        ibr_pct = 0.0 if rng.random() < 0.10 else round(rng.uniform(0.25, 12.0), 2)
+
+                # Build free_rent_months using leading lists, mid-term lists, and integer counts
+                if n_free == 0:
+                    free_spec = 0 if rng.random() < 0.30 else []
+                elif rng.random() < 0.35:
+                    free_spec = n_free  # int leading-count convention
+                elif rng.random() < 0.70:
+                    free_spec = list(range(1, n_free + 1))
+                else:
+                    candidate_pool = list(range(1, min(term_m, 12)))
+                    free_spec = sorted(rng.sample(candidate_pool, k=min(n_free, len(candidate_pool))))
+
+                # Conservative lower bound on PV liability so initial_rou_asset_cents > 0 strictly
+                pv_lb = base_rent * (term_m - n_free) / ((1.0 + ibr_pct / 1200.0) ** term_m)
+                max_idc = min(30_000.0, max(150.0, pv_lb * 0.18))
+                max_inc = round(max(0.0, pv_lb * 0.25), 2)
+
+                idc = 0.0 if rng.random() < 0.28 else round(rng.uniform(100.0, max_idc), 2)
+
+                inc_mode = rng.random()
+                if inc_mode < 0.28 or max_inc < 50.0:
+                    inc = 0.0
+                elif inc_mode < 0.65 and max_inc > idc + 50.0:
+                    # Force incentives > IDC to exercise net cash-in initial recognition journal
+                    inc = round(rng.uniform(idc + 25.0, max_inc), 2)
+                else:
+                    inc = round(rng.uniform(50.0, max_inc), 2)
+
+                leases_input.append(
+                    {
+                        "lease_id": f"LSE-{trial:03d}-{idx + 1:02d}",
+                        "name": f"{_LEASE_ASSET_NAMES[(trial + idx) % len(_LEASE_ASSET_NAMES)]} #{idx + 1}",
+                        "lessor": _LEASE_LESSORS[(trial + idx) % len(_LEASE_LESSORS)],
+                        "classification": cls,
+                        "term_months": term_m,
+                        "base_monthly_rent_usd": base_rent,
+                        "annual_escalation_pct": esc_pct,
+                        "free_rent_months": free_spec,
+                        "ibr_annual_pct": ibr_pct,
+                        "initial_direct_costs_usd": idc,
+                        "lease_incentives_usd": inc,
+                    }
+                )
+
+        min_term = min(int(x["term_months"]) for x in leases_input)
+        free_months_within_min: list[int] = []
+        for l_spec in leases_input:
+            raw_f = l_spec["free_rent_months"]
+            f_list = list(range(1, raw_f + 1)) if isinstance(raw_f, int) else list(raw_f)
+            free_months_within_min.extend(m for m in f_list if 1 <= m <= min_term)
+
+        if trial % 8 == 0:
+            report_month_index = 1
+        elif trial % 8 == 1:
+            report_month_index = min_term
+            final_month_report_trials += 1
+        elif trial % 8 == 2 and free_months_within_min:
+            report_month_index = rng.choice(free_months_within_min)
+        else:
+            report_month_index = rng.randint(1, min_term)
+
+        payload: dict[str, Any] = {
+            "shop_name": f"Omni-Lease Co #{trial}",
+            "as_of_period": f"2026-{(trial % 12) + 1:02d}",
+            "leases": leases_input,
+        }
+        payload_snap = copy.deepcopy(payload)
+        res = audit_leases(payload, report_month_index=report_month_index)
+
+        # 1) Zero input mutation & finite numeric hygiene
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == LEASE_ACCOUNTING_SCHEMA_VERSION
+        assert res["status"] in LEASE_STATUSES
+        assert res["report_month_index"] == report_month_index
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        # 2) All 6 top-level exact-cent verification flags
+        assert res["liability_conservation_verified"] is True
+        assert res["rou_conservation_verified"] is True
+        assert res["straight_line_verified"] is True
+        assert res["maturity_tieout_verified"] is True
+        assert res["liability_split_verified"] is True
+        assert res["journal_balanced"] is True
+
+        ps = res["portfolio_summary"]
+        leases_out = res["leases"]
+        maturity_sched = res["maturity_schedule"]
+        journal_entries = res["journal_entries"]
+        alerts_out = res["alerts"]
+
+        assert len(leases_out) == len(leases_input)
+        assert int(ps["lease_count"]) == len(leases_input)
+
+        op_count = int(ps["operating_lease_count"])
+        fin_count = int(ps["finance_lease_count"])
+        assert op_count + fin_count == len(leases_input)
+        if op_count > 0 and fin_count == 0:
+            operating_only_trials += 1
+        elif fin_count > 0 and op_count == 0:
+            finance_only_trials += 1
+        elif op_count > 0 and fin_count > 0:
+            mixed_portfolio_trials += 1
+
+        if any(float(x["ibr_annual_pct"]) == 0.0 for x in leases_input):
+            zero_ibr_trials += 1
+
+        trial_had_accretion = False
+        trial_had_net_idc_pos = False
+        trial_had_net_inc_pos = False
+
+        # 3) Independent per-lease algebraic proofs (0c drift)
+        for lease_in, lease_out in zip(leases_input, leases_out, strict=True):
+            cls = str(lease_out["classification"])
+            assert cls in LEASE_CLASSIFICATIONS
+            seen_classifications.add(cls)
+
+            term_m = int(lease_out["term_months"])
+            assert term_m == int(lease_in["term_months"])
+            sched = lease_out["amortization_schedule"]
+            assert len(sched) == term_m
+
+            init_liab_c = int(lease_out["initial_lease_liability_cents"])
+            init_rou_c = int(lease_out["initial_rou_asset_cents"])
+            idc_c = int(lease_out["initial_direct_costs_cents"])
+            inc_c = int(lease_out["lease_incentives_cents"])
+            assert idc_c == _lease_round_cents(float(lease_in["initial_direct_costs_usd"]))
+            assert inc_c == _lease_round_cents(float(lease_in["lease_incentives_usd"]))
+            assert init_liab_c > 0
+            assert init_rou_c > 0
+            assert init_rou_c == init_liab_c + idc_c - inc_c
+
+            if idc_c > inc_c:
+                trial_had_net_idc_pos = True
+            elif inc_c > idc_c:
+                trial_had_net_inc_pos = True
+
+            # Per-lease verification flags
+            assert lease_out["liability_conservation_verified"] is True
+            assert lease_out["rou_conservation_verified"] is True
+            assert lease_out["straight_line_verified"] is True
+            assert lease_out["maturity_tieout_verified"] is True
+            assert lease_out["liability_split_verified"] is True
+
+            # Row-by-row liability & ROU continuity
+            prev_end_liab = init_liab_c
+            prev_end_rou = init_rou_c
+            sum_cash_c = 0
+            sum_int_c = 0
+            sum_princ_c = 0
+            sum_rou_amort_c = 0
+            sum_exp_c = 0
+
+            for m_idx, row in enumerate(sched, start=1):
+                assert int(row["month"]) == m_idx
+                open_l = int(row["opening_liability_cents"])
+                cash_c = int(row["cash_payment_cents"])
+                int_c = int(row["interest_cents"])
+                princ_c = int(row["principal_reduction_cents"])
+                end_l = int(row["ending_liability_cents"])
+                open_r = int(row["opening_rou_cents"])
+                amort_r = int(row["rou_amortization_cents"])
+                end_r = int(row["ending_rou_cents"])
+                exp_c = int(row["total_expense_cents"])
+
+                assert open_l == prev_end_liab
+                assert open_r == prev_end_rou
+                assert cash_c == int_c + princ_c
+                assert open_l - princ_c == end_l
+                assert open_r - amort_r == end_r
+                assert exp_c == int_c + amort_r
+
+                sum_cash_c += cash_c
+                sum_int_c += int_c
+                sum_princ_c += princ_c
+                sum_rou_amort_c += amort_r
+                sum_exp_c += exp_c
+                prev_end_liab = end_l
+                prev_end_rou = end_r
+
+            # Liability & ROU lifetime conservation (exact 0c drift & terminal zero)
+            assert sum_princ_c == init_liab_c == int(lease_out["total_principal_reduction_cents"])
+            assert int(sched[-1]["ending_liability_cents"]) == 0
+            assert sum_int_c == int(lease_out["total_imputed_interest_cents"])
+            assert sum_cash_c == int(lease_out["total_undiscounted_payments_cents"])
+            assert sum_rou_amort_c == init_rou_c == int(lease_out["total_rou_amortization_cents"])
+            assert int(sched[-1]["ending_rou_cents"]) == 0
+
+            # Exact 0.0% IBR edge case identity
+            if float(lease_in["ibr_annual_pct"]) == 0.0:
+                assert init_liab_c == sum_cash_c
+                assert sum_int_c == 0
+                assert all(int(r["interest_cents"]) == 0 for r in sched)
+                assert all(int(r["principal_reduction_cents"]) == int(r["cash_payment_cents"]) for r in sched)
+
+            # Free-rent accretion check when IBR > 0 and free months precede final payoff
+            free_months_norm = list(lease_out["free_rent_months"])
+            if float(lease_in["ibr_annual_pct"]) > 0.0 and any(m < term_m for m in free_months_norm):
+                assert len(lease_out["free_rent_accretion_months"]) >= 1
+                assert int(lease_out["total_accretion_cents"]) > 0
+                trial_had_accretion = True
+
+            # Straight-line verification (exact lifetime cost + <= 1c Hamilton spread)
+            expected_lifetime_cost_c = sum_cash_c + idc_c - inc_c
+            assert sum_exp_c == expected_lifetime_cost_c == int(lease_out["total_lease_cost_cents"])
+            if cls == "OPERATING":
+                exp_vals = [int(r["total_expense_cents"]) for r in sched]
+                spread = max(exp_vals) - min(exp_vals)
+                assert spread <= 1
+                if expected_lifetime_cost_c % term_m != 0:
+                    assert spread == 1
+                    hamilton_spread_one_cent_trials += 1
+            else:
+                amort_vals = [int(r["rou_amortization_cents"]) for r in sched]
+                assert max(amort_vals) - min(amort_vals) <= 1
+
+            # Per-lease maturity bucket tie-out
+            mb = lease_out["maturity_buckets"]
+            mb_sum_c = sum(int(mb[f"{k}_cents"]) for k in _LEASE_MATURITY_KEYS)
+            for k in _LEASE_MATURITY_KEYS:
+                if int(mb[f"{k}_cents"]) > 0:
+                    seen_maturity_buckets.add(k)
+            assert mb_sum_c == sum_cash_c == int(mb["total_undiscounted_cents"])
+            assert mb_sum_c - int(mb["imputed_interest_cents"]) == init_liab_c
+            assert int(mb["present_value_liability_cents"]) == init_liab_c
+
+            # Per-lease ST/LT liability split (commencement + active report month)
+            st_c = int(lease_out["short_term_liability_cents"])
+            lt_c = int(lease_out["long_term_liability_cents"])
+            assert st_c >= 0 and lt_c >= 0
+            assert st_c + lt_c == init_liab_c
+            if term_m <= 12:
+                assert lt_c == 0
+                assert st_c == init_liab_c
+
+            rm_snap = lease_out["report_month_snapshot"]
+            assert rm_snap["active"] is True
+            assert int(rm_snap["month"]) == report_month_index
+            rm_st_c = int(lease_out["report_month_short_term_liability_cents"])
+            rm_lt_c = int(lease_out["report_month_long_term_liability_cents"])
+            assert rm_st_c >= 0 and rm_lt_c >= 0
+            assert rm_st_c + rm_lt_c == int(rm_snap["ending_liability_cents"])
+
+        if trial_had_accretion:
+            accretion_trials += 1
+        if trial_had_net_idc_pos:
+            net_idc_positive_trials += 1
+        if trial_had_net_inc_pos:
+            net_incentive_positive_trials += 1
+
+        # 4) Consolidated Portfolio Maturity Tie-Out & ST/LT Split (0c drift)
+        tot_init_liab_c = int(ps["total_initial_lease_liability_cents"])
+        tot_init_rou_c = int(ps["total_initial_rou_asset_cents"])
+        assert tot_init_liab_c == sum(int(x["initial_lease_liability_cents"]) for x in leases_out)
+        assert tot_init_rou_c == sum(int(x["initial_rou_asset_cents"]) for x in leases_out)
+        assert int(ps["short_term_liability_cents"]) + int(ps["long_term_liability_cents"]) == tot_init_liab_c
+        assert (
+            int(ps["report_month_short_term_liability_cents"])
+            + int(ps["report_month_long_term_liability_cents"])
+            == int(ps["report_month_ending_liability_cents"])
+        )
+
+        bucket_rows = [r for r in maturity_sched if r["row_type"] == "MATURITY_BUCKET"]
+        assert tuple(r["bucket_code"] for r in bucket_rows) == _LEASE_MATURITY_CODES
+        row_by_code = {str(r["bucket_code"]): r for r in maturity_sched}
+        sum_tot_buckets = sum(int(r["total_cents"]) for r in bucket_rows)
+        sum_op_buckets = sum(int(r["operating_cents"]) for r in bucket_rows)
+        sum_fin_buckets = sum(int(r["finance_cents"]) for r in bucket_rows)
+
+        assert sum_tot_buckets == int(row_by_code["TOTAL_UNDISCOUNTED"]["total_cents"])
+        assert sum_op_buckets == int(row_by_code["TOTAL_UNDISCOUNTED"]["operating_cents"])
+        assert sum_fin_buckets == int(row_by_code["TOTAL_UNDISCOUNTED"]["finance_cents"])
+
+        # LESS_IMPUTED_INTEREST is stored negative in reconciliation row
+        tot_imp_row = -int(row_by_code["LESS_IMPUTED_INTEREST"]["total_cents"])
+        op_imp_row = -int(row_by_code["LESS_IMPUTED_INTEREST"]["operating_cents"])
+        fin_imp_row = -int(row_by_code["LESS_IMPUTED_INTEREST"]["finance_cents"])
+        assert tot_imp_row == int(ps["total_imputed_interest_cents"])
+        assert sum_tot_buckets - tot_imp_row == tot_init_liab_c == int(
+            row_by_code["TOTAL_LEASE_LIABILITIES"]["total_cents"]
+        )
+        assert sum_op_buckets - op_imp_row == int(ps["operating_initial_lease_liability_cents"]) == int(
+            row_by_code["TOTAL_LEASE_LIABILITIES"]["operating_cents"]
+        )
+        assert sum_fin_buckets - fin_imp_row == int(ps["finance_initial_lease_liability_cents"]) == int(
+            row_by_code["TOTAL_LEASE_LIABILITIES"]["finance_cents"]
+        )
+
+        # 5) Balanced CPA Journal Entry proof (global AND per entry_type 0c balance)
+        sum_dr = sum(int(e["debit_cents"]) for e in journal_entries)
+        sum_cr = sum(int(e["credit_cents"]) for e in journal_entries)
+        assert sum_dr == sum_cr == int(res["total_debits_cents"]) == int(res["total_credits_cents"])
+        assert sum_dr > 0
+
+        by_entry_type: dict[str, list[int]] = {}
+        for je in journal_entries:
+            code = str(je["account_code"])
+            assert code in LEASE_CHART_OF_ACCOUNTS
+            seen_gl_codes.add(code)
+            dr_c = int(je["debit_cents"])
+            cr_c = int(je["credit_cents"])
+            assert dr_c >= 0 and cr_c >= 0
+            assert (dr_c == 0) ^ (cr_c == 0)
+            et = str(je["entry_type"])
+            pair = by_entry_type.setdefault(et, [0, 0])
+            pair[0] += dr_c
+            pair[1] += cr_c
+        for _et, (et_dr, et_cr) in by_entry_type.items():
+            assert et_dr == et_cr
+
+        for alert in alerts_out:
+            assert alert["code"] in LEASE_ALERT_CODES
+            assert alert["severity"] in LEASE_ALERT_SEVERITIES
+            seen_alerts.add(str(alert["code"]))
+
+        # 6) Valid 64-hex RFC-6962 Merkle root, repeat-call determinism & lease-order permutation invariance
+        merkle_root = res["lease842_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = audit_leases(payload, report_month_index=report_month_index)
+        assert payload == payload_snap
+        assert res_repeat["lease842_merkle_root"] == merkle_root
+        assert res_repeat["status"] == res["status"]
+        assert res_repeat["portfolio_summary"] == ps
+        assert res_repeat["leases"] == leases_out
+        assert res_repeat["maturity_schedule"] == maturity_sched
+        assert res_repeat["journal_entries"] == journal_entries
+        assert res_repeat["alerts"] == alerts_out
+        assert res_repeat["rendered_markdown"] == res["rendered_markdown"]
+        repeat_determinism_verified += 1
+
+        if len(leases_input) >= 2:
+            perm_payload = copy.deepcopy(payload)
+            perm_leases = list(perm_payload["leases"])
+            rng.shuffle(perm_leases)
+            if perm_leases == perm_payload["leases"]:
+                perm_leases.reverse()
+            perm_payload["leases"] = perm_leases
+            perm_snap = copy.deepcopy(perm_payload)
+
+            res_perm = audit_leases(perm_payload, report_month_index=report_month_index)
+            assert perm_payload == perm_snap
+            assert res_perm["lease842_merkle_root"] == merkle_root
+            assert res_perm["status"] == res["status"]
+            assert res_perm["portfolio_summary"] == ps
+            assert res_perm["maturity_schedule"] == maturity_sched
+            assert res_perm["journal_entries"] == journal_entries
+            assert res_perm["alerts"] == alerts_out
+            permutation_invariance_verified += 1
+
+    # 7) Full-spectrum coverage assertions across all 160 trials
+    assert seen_statuses == set(LEASE_STATUSES)
+    assert seen_classifications == set(LEASE_CLASSIFICATIONS)
+    assert seen_alerts == set(LEASE_ALERT_CODES)
+    assert seen_gl_codes == set(LEASE_CHART_OF_ACCOUNTS.keys())
+    assert seen_maturity_buckets == set(_LEASE_MATURITY_KEYS)
+    assert zero_ibr_trials >= 20
+    assert accretion_trials >= 40
+    assert operating_only_trials >= 15
+    assert finance_only_trials >= 15
+    assert mixed_portfolio_trials >= 80
+    assert net_idc_positive_trials >= 30
+    assert net_incentive_positive_trials >= 30
+    assert hamilton_spread_one_cent_trials >= 30
+    assert final_month_report_trials >= 15
+    assert repeat_determinism_verified == 160
+    assert permutation_invariance_verified >= 110
+
+
+# ===========================================================================
+# 26. M&A & Fundraising Valuation Engine — CAPM WACC, Dual-TV DCF & 5x5 Matrix (160 trials)
+# ===========================================================================
+
+_VAL_COMPANY_NAMES: tuple[str, ...] = (
+    "Northstar Commerce Inc.",
+    "Redwood Cloud Holdings",
+    "Harbor & Pine Brands",
+    "Meridian SaaS Corp.",
+    "Apex Foundry Group",
+    "Summit Omnichannel LLC",
+    "Vanguard Digital Inc.",
+    "Cedar Craft Consumer Co.",
+)
+
+_VAL_DATES: tuple[str, ...] = (
+    "2026-03-31",
+    "2026-06-30",
+    "2026-09-30",
+    "2026-12-31",
+    "2027-03-31",
+)
+
+_FOUR_DP_VAL = Decimal("0.0001")
+_FIVE_DP_VAL = Decimal("0.00001")
+
+
+def _val_dec_5dp(val: Decimal) -> float:
+    q = val.quantize(_FIVE_DP_VAL, rounding=ROUND_HALF_UP)
+    return 0.0 if q == 0 else float(q)
+
+
+def _val_dec_4dp(val: Decimal) -> float:
+    q = val.quantize(_FOUR_DP_VAL, rounding=ROUND_HALF_UP)
+    return 0.0 if q == 0 else float(q)
+
+
+def _val_expected_pps(equity_cents: int, fd_shares: int) -> float:
+    if equity_cents <= 0:
+        return 0.0
+    pps_dec = (Decimal(equity_cents) / _HUNDRED) / Decimal(fd_shares)
+    return _val_dec_4dp(pps_dec)
+
+
+def test_valuation_engine_dcf_invariants_160_trials() -> None:
+    """Prove 4-way 0c DCF/UFCF/EV-bridge invariants, 5x5 monotonicity & comparative statics across 160 trials."""
+    rng = random.Random(20260927)
+
+    seen_statuses: set[str] = set()
+    seen_alerts: set[str] = set()
+
+    all_equity_trials = 0
+    zero_growth_trials = 0
+    net_cash_trials = 0
+    net_debt_healthy_trials = 0
+    negative_equity_trials = 0
+    zero_net_debt_trials = 0
+    unclamped_center_verified = 0
+    growth_clamped_trials = 0
+    explicit_dollar_proj_trials = 0
+    comparative_statics_verified = 0
+    repeat_determinism_verified = 0
+    merkle_sensitivity_verified = 0
+
+    for trial in range(160):
+        regime = trial % 5
+
+        # 1) CAPM WACC inputs spanning Rf 1-6%, Beta 0.6-2.2, ERP 4-7%, Size 0-4%, Kd 3-12%, We+Wd == 100%
+        omit_kd = False
+        if regime == 0:
+            # VALUATION_READY target: higher WACC, modest growth, modest exit multiple, net cash
+            rf = round(rng.uniform(4.5, 6.0), 2)
+            beta = round(rng.uniform(1.55, 2.2), 2)
+            erp = round(rng.uniform(5.6, 7.0), 2)
+            size_prem = round(rng.uniform(2.2, 4.0), 2)
+            kd_pre = round(rng.uniform(7.0, 12.0), 2)
+            tax_rate = round(rng.uniform(18.0, 30.0), 2)
+            wd_tenths = 0 if rng.random() < 0.35 else rng.randint(50, 200)
+        elif regime == 1:
+            # TERMINAL_VALUE_HEAVY + RULE_OF_40_OUTPERFORMER + WACC_SENSITIVITY_HIGH target
+            rf = round(rng.uniform(1.0, 3.5), 2)
+            beta = round(rng.uniform(0.6, 1.25), 2)
+            erp = round(rng.uniform(4.0, 5.5), 2)
+            size_prem = 0.0 if rng.random() < 0.30 else round(rng.uniform(0.25, 1.75), 2)
+            kd_pre = round(rng.uniform(3.0, 7.5), 2)
+            tax_rate = round(rng.uniform(15.0, 28.0), 2)
+            wd_tenths = 0 if rng.random() < 0.25 else rng.randint(50, 350)
+        elif regime == 3:
+            # Dedicated 100% equity / 0% debt capital structure regime
+            rf = round(rng.uniform(1.0, 6.0), 2)
+            beta = round(rng.uniform(0.6, 2.2), 2)
+            erp = round(rng.uniform(4.0, 7.0), 2)
+            size_prem = 0.0 if rng.random() < 0.25 else round(rng.uniform(0.25, 4.0), 2)
+            kd_pre = round(rng.uniform(3.0, 12.0), 2)
+            tax_rate = 0.0 if trial % 15 == 3 else round(rng.uniform(10.0, 35.0), 2)
+            wd_tenths = 0
+            omit_kd = (trial // 5) % 2 == 0
+        else:
+            # Regime 2 (distress) and Regime 4 (full-range randomized sweep)
+            rf = round(rng.uniform(1.0, 6.0), 2)
+            beta = round(rng.uniform(0.6, 2.2), 2)
+            erp = round(rng.uniform(4.0, 7.0), 2)
+            size_prem = 0.0 if rng.random() < 0.20 else round(rng.uniform(0.25, 4.0), 2)
+            kd_pre = round(rng.uniform(3.0, 12.0), 2)
+            tax_rate = 0.0 if rng.random() < 0.12 else round(rng.uniform(10.0, 35.0), 2)
+            wd_tenths = rng.randint(50, 500) if regime == 2 else rng.randint(0, 500)
+
+        wd = wd_tenths / 10.0
+        we = (1000 - wd_tenths) / 10.0
+        assert Decimal(str(we)) + Decimal(str(wd)) == _HUNDRED
+
+        rf_d = Decimal(str(rf))
+        beta_d = Decimal(str(beta))
+        erp_d = Decimal(str(erp))
+        sp_d = Decimal(str(size_prem))
+        kd_d = Decimal(0) if omit_kd else Decimal(str(kd_pre))
+        tax_d = Decimal(str(tax_rate))
+        we_d = Decimal(str(we))
+        wd_d = Decimal(str(wd))
+
+        ke_d = rf_d + (beta_d * erp_d) + sp_d
+        kd_after_d = kd_d * (_HUNDRED - tax_d) / _HUNDRED
+        capm_wacc_d = ((we_d * ke_d) + (wd_d * kd_after_d)) / _HUNDRED
+        assert capm_wacc_d > Decimal("2.0")
+
+        # 2) Terminal growth strictly in [0.0%, 4.5%] AND strictly < WACC - 1.5%
+        max_g_float = min(4.5, float(capm_wacc_d) - 1.55)
+        assert max_g_float >= 0.50
+        if regime == 0:
+            g_pct = 0.0 if (trial // 5) % 2 == 0 else round(rng.uniform(0.10, min(1.25, max_g_float)), 2)
+            exit_mult = round(rng.uniform(5.0, 6.2), 2)
+        elif regime == 1:
+            g_lo = min(2.0, max_g_float * 0.60)
+            g_pct = round(rng.uniform(g_lo, max_g_float), 2)
+            exit_mult = round(rng.uniform(11.0, 18.0), 2)
+        else:
+            g_pct = 0.0 if rng.random() < 0.12 else round(rng.uniform(0.10, max_g_float), 2)
+            exit_mult = round(rng.uniform(5.0, 18.0), 2)
+
+        g_d = Decimal(str(g_pct))
+        exit_mult_d = Decimal(str(exit_mult))
+        assert Decimal(0) <= g_d <= Decimal("4.5")
+        assert g_d < capm_wacc_d - Decimal("1.5")
+
+        # 3) Randomized 5-year revenue/EBITDA/D&A/CapEx/ΔNWC forecast (strictly positive UFCF each year)
+        ltm_rev = round(rng.uniform(2_000_000.0, 35_000_000.0), 2)
+        if regime == 0:
+            ltm_margin = round(rng.uniform(15.0, 26.0), 2)
+            y1_growth = rng.uniform(-0.04, 0.09)
+            step_growth_range = (-0.03, 0.05)
+            ebitda_margin_range = (24.0, 38.0)
+        elif regime == 1:
+            ltm_margin = round(rng.uniform(18.0, 30.0), 2)
+            y1_growth = rng.uniform(0.26, 0.45)
+            step_growth_range = (0.14, 0.28)
+            ebitda_margin_range = (20.0, 36.0)
+        else:
+            ltm_margin = round(rng.uniform(12.0, 32.0), 2)
+            y1_growth = rng.uniform(-0.05, 0.40)
+            step_growth_range = (-0.04, 0.25)
+            ebitda_margin_range = (15.0, 40.0)
+
+        ltm_ebitda = round(ltm_rev * ltm_margin / 100.0, 2)
+        ltm_sde = round(ltm_ebitda + rng.uniform(50_000.0, 350_000.0), 2)
+
+        use_explicit_dollars = regime == 4 and (trial // 5) % 2 == 0
+        if use_explicit_dollars:
+            explicit_dollar_proj_trials += 1
+
+        projections_in: list[dict[str, Any]] = []
+        curr_rev = ltm_rev
+        for yr in range(1, 6):
+            g_rate = y1_growth if yr == 1 else rng.uniform(*step_growth_range)
+            curr_rev = round(max(1_000_000.0, curr_rev * (1.0 + g_rate)), 2)
+            eb_m = round(rng.uniform(*ebitda_margin_range), 2)
+            da_p = round(rng.uniform(1.0, 5.5), 2)
+            cx_p = round(rng.uniform(0.5, 5.0), 2)
+            yr_tax = tax_rate if rng.random() < 0.70 else round(rng.uniform(0.0, 35.0), 2)
+
+            # Conservative pre-NWC operating cash flow so UFCF > 0 strictly every year
+            est_ebitda = curr_rev * eb_m / 100.0
+            est_da = curr_rev * da_p / 100.0
+            est_ebit = max(0.0, est_ebitda - est_da)
+            est_nopat = est_ebit * (1.0 - yr_tax / 100.0)
+            est_capex = curr_rev * cx_p / 100.0
+            est_pre_nwc = est_nopat + est_da - est_capex
+            nwc_hi = min(curr_rev * 0.03, est_pre_nwc * 0.40)
+            nwc_lo = -curr_rev * 0.02
+            nwc_chg = round(rng.uniform(nwc_lo, max(0.0, nwc_hi)), 2)
+
+            if use_explicit_dollars:
+                projections_in.append(
+                    {
+                        "year": yr,
+                        "revenue_usd": curr_rev,
+                        "ebitda_usd": round(est_ebitda, 2),
+                        "da_usd": round(est_da, 2),
+                        "capex_usd": round(est_capex, 2),
+                        "nwc_change_usd": nwc_chg,
+                        "effective_tax_rate_pct": yr_tax,
+                    }
+                )
+            else:
+                projections_in.append(
+                    {
+                        "year": yr,
+                        "revenue_usd": curr_rev,
+                        "ebitda_margin_pct": eb_m,
+                        "da_pct_of_rev": da_p,
+                        "capex_pct_of_rev": cx_p,
+                        "nwc_change_usd": nwc_chg,
+                        "effective_tax_rate_pct": yr_tax,
+                    }
+                )
+
+        # 4) Debt, Cash & FD Share Count covering net-cash, net-debt, zero-net-debt, and distress regimes
+        fd_shares = rng.randint(100_000, 100_000_000)
+        y5_rev = float(projections_in[-1]["revenue_usd"])
+
+        if regime == 2:
+            # Negative-equity distress regime: total_debt >> blended EV
+            cash_usd = round(rng.uniform(100_000.0, 2_500_000.0), 2)
+            debt_usd = round(cash_usd + y5_rev * rng.uniform(55.0, 95.0), 2)
+        elif regime == 0:
+            # Net-cash regime
+            debt_usd = 0.0 if wd_tenths == 0 else round(rng.uniform(100_000.0, ltm_rev * 0.25), 2)
+            cash_usd = round(debt_usd + rng.uniform(250_000.0, ltm_rev * 0.50), 2)
+        elif regime == 4 and (trial // 5) % 4 == 0:
+            # Exact zero net-debt edge case
+            bal = round(rng.uniform(500_000.0, 5_000_000.0), 2)
+            debt_usd = bal
+            cash_usd = bal
+        elif rng.random() < 0.50:
+            # Net-cash regime
+            debt_usd = 0.0 if wd_tenths == 0 else round(rng.uniform(100_000.0, ltm_rev * 0.40), 2)
+            cash_usd = round(debt_usd + rng.uniform(150_000.0, ltm_rev * 0.60), 2)
+        else:
+            # Healthy net-debt regime (strictly < EV so equity remains positive)
+            cash_usd = round(rng.uniform(100_000.0, ltm_rev * 0.25), 2)
+            debt_usd = round(cash_usd + rng.uniform(200_000.0, ltm_ebitda * 2.5), 2)
+
+        wacc_inputs: dict[str, Any] = {
+            "risk_free_rate_pct": rf,
+            "equity_risk_premium_pct": erp,
+            "beta": beta,
+            "size_premium_pct": size_prem,
+            "tax_rate_pct": tax_rate,
+            "equity_weight_pct": we,
+            "debt_weight_pct": wd,
+        }
+        if not omit_kd:
+            wacc_inputs["pre_tax_cost_of_debt_pct"] = kd_pre
+
+        payload: dict[str, Any] = {
+            "company_name": f"{_VAL_COMPANY_NAMES[trial % len(_VAL_COMPANY_NAMES)]} #{trial}",
+            "valuation_date": _VAL_DATES[trial % len(_VAL_DATES)],
+            "ltm_revenue_usd": ltm_rev,
+            "ltm_ebitda_usd": ltm_ebitda,
+            "ltm_sde_usd": ltm_sde,
+            "projections": projections_in,
+            "wacc_inputs": wacc_inputs,
+            "terminal_value_inputs": {
+                "terminal_growth_pct": g_pct,
+                "exit_ebitda_multiple": exit_mult,
+            },
+            "ev_bridge": {
+                "total_debt_usd": debt_usd,
+                "cash_and_equivalents_usd": cash_usd,
+                "fully_diluted_shares": fd_shares,
+            },
+        }
+        if regime == 4:
+            rev_b = round(rng.uniform(1.5, 3.0), 1)
+            eb_b = round(rng.uniform(6.0, 9.5), 1)
+            sde_b = round(rng.uniform(3.0, 4.5), 1)
+            payload["comps_benchmarks"] = {
+                "ev_revenue_multiples": {"bear": rev_b, "base": round(rev_b + 0.8, 1), "bull": round(rev_b + 1.8, 1)},
+                "ev_ebitda_multiples": {"bear": eb_b, "base": round(eb_b + 2.5, 1), "bull": round(eb_b + 5.0, 1)},
+                "sde_multiples": {"bear": sde_b, "base": round(sde_b + 0.8, 1), "bull": round(sde_b + 1.8, 1)},
+            }
+
+        payload_snap = copy.deepcopy(payload)
+        res = run_valuation(payload)
+
+        # 5) Zero input mutation & finite numeric hygiene
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == VALUATION_SCHEMA_VERSION
+        assert res["status"] in VALUATION_STATUSES
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        # 6) All 4 top-level mathematical proof flags
+        assert res["ufcf_conservation_verified"] is True
+        assert res["dcf_conservation_verified"] is True
+        assert res["ev_bridge_verified"] is True
+        assert res["sensitivity_monotonicity_verified"] is True
+
+        wb = res["wacc_breakdown"]
+        projs_out = res["projections"]
+        dcf = res["dcf_summary"]
+        sens = res["sensitivity_matrix"]
+        ff = res["football_field"]
+        rec = res["recommended_ev_range_usd"]
+        alerts_out = res["alerts"]
+
+        # 7) Independent CAPM / WACC verification
+        assert wb["wacc_override_applied"] is False
+        assert float(wb["equity_weight_pct"]) + float(wb["debt_weight_pct"]) == 100.0
+        assert wb["cost_of_equity_pct"] == _val_dec_5dp(ke_d)
+        assert wb["after_tax_cost_of_debt_pct"] == _val_dec_5dp(kd_after_d)
+        assert wb["computed_capm_wacc_pct"] == _val_dec_5dp(capm_wacc_d)
+        assert wb["wacc_pct"] == _val_dec_5dp(capm_wacc_d)
+        if wd_tenths == 0:
+            all_equity_trials += 1
+            assert wb["wacc_pct"] == wb["cost_of_equity_pct"]
+        if g_pct == 0.0:
+            zero_growth_trials += 1
+
+        # 8) UFCF Conservation (exact 0c every year)
+        assert len(projs_out) == 5
+        sum_pv_ufcf_c = 0
+        for idx, p_row in enumerate(projs_out, start=1):
+            assert int(p_row["year"]) == idx
+            assert p_row["ufcf_conservation_verified"] is True
+            ebitda_c = int(p_row["ebitda_cents"])
+            da_c = int(p_row["da_cents"])
+            ebit_c = int(p_row["ebit_cents"])
+            taxes_c = int(p_row["taxes_cents"])
+            nopat_c = int(p_row["nopat_cents"])
+            capex_c = int(p_row["capex_cents"])
+            nwc_c = int(p_row["nwc_change_cents"])
+            ufcf_c = int(p_row["ufcf_cents"])
+            pv_c = int(p_row["pv_ufcf_cents"])
+
+            assert ebitda_c > 0
+            assert ebit_c == ebitda_c - da_c
+            assert nopat_c == ebit_c - taxes_c
+            assert nopat_c + da_c - capex_c - nwc_c == ufcf_c
+            assert ufcf_c > 0
+            assert pv_c > 0
+            sum_pv_ufcf_c += pv_c
+
+        pv_exp_c = int(dcf["pv_explicit_ufcf_cents"])
+        assert sum_pv_ufcf_c == pv_exp_c
+
+        # 9) Dual Terminal Value & Blended DCF Enterprise Value Conservation (exact 0c)
+        pv_tv_gg_c = int(dcf["pv_gordon_tv_cents"])
+        ev_gg_c = int(dcf["ev_gordon_cents"])
+        pv_tv_em_c = int(dcf["pv_exit_mult_tv_cents"])
+        ev_em_c = int(dcf["ev_exit_mult_cents"])
+        blended_ev_c = int(dcf["blended_ev_cents"])
+        pv_bl_tv_c = int(dcf["pv_blended_tv_cents"])
+
+        assert ev_gg_c == pv_exp_c + pv_tv_gg_c
+        assert ev_em_c == pv_exp_c + pv_tv_em_c
+        expected_blended_c = int(
+            (Decimal(ev_gg_c + ev_em_c) / Decimal(2)).quantize(_ONE, rounding=ROUND_HALF_UP)
+        )
+        assert blended_ev_c == expected_blended_c
+        assert blended_ev_c == pv_exp_c + pv_bl_tv_c
+
+        # 10) EV-to-Equity Value Bridge Conservation across EVERY methodology (exact 0c)
+        tot_debt_c = int(dcf["total_debt_cents"])
+        cash_c = int(dcf["cash_cents"])
+        net_debt_c = int(dcf["net_debt_cents"])
+        assert net_debt_c == tot_debt_c - cash_c
+
+        gg_eq_c = int(dcf["gordon_equity_value_cents"])
+        em_eq_c = int(dcf["exit_mult_equity_value_cents"])
+        bl_eq_c = int(dcf["blended_equity_value_cents"])
+        assert gg_eq_c == ev_gg_c - tot_debt_c + cash_c
+        assert em_eq_c == ev_em_c - tot_debt_c + cash_c
+        assert bl_eq_c == blended_ev_c - tot_debt_c + cash_c
+
+        assert dcf["gordon_share_price_usd"] == _val_expected_pps(gg_eq_c, fd_shares)
+        assert dcf["exit_mult_share_price_usd"] == _val_expected_pps(em_eq_c, fd_shares)
+        assert dcf["implied_share_price_usd"] == _val_expected_pps(bl_eq_c, fd_shares)
+
+        if net_debt_c < 0:
+            net_cash_trials += 1
+            assert bl_eq_c > blended_ev_c
+        elif net_debt_c == 0:
+            zero_net_debt_trials += 1
+            assert bl_eq_c == blended_ev_c
+        elif bl_eq_c < 0:
+            negative_equity_trials += 1
+            assert res["status"] == "NEGATIVE_EQUITY_ALERT"
+            assert dcf["implied_share_price_usd"] == 0.0
+        else:
+            net_debt_healthy_trials += 1
+            assert 0 <= bl_eq_c < blended_ev_c
+
+        assert tuple(r["method"] for r in ff) == FOOTBALL_FIELD_METHODS
+        for ff_row in ff:
+            assert ff_row["ev_bridge_verified"] is True
+            lo_ev = int(ff_row["low_ev_cents"])
+            mi_ev = int(ff_row["mid_ev_cents"])
+            hi_ev = int(ff_row["high_ev_cents"])
+            assert lo_ev <= mi_ev <= hi_ev
+            assert int(ff_row["low_equity_cents"]) == lo_ev - tot_debt_c + cash_c
+            assert int(ff_row["mid_equity_cents"]) == mi_ev - tot_debt_c + cash_c
+            assert int(ff_row["high_equity_cents"]) == hi_ev - tot_debt_c + cash_c
+            assert ff_row["low_share_price_usd"] == _val_expected_pps(int(ff_row["low_equity_cents"]), fd_shares)
+            assert ff_row["implied_share_price_usd"] == _val_expected_pps(int(ff_row["mid_equity_cents"]), fd_shares)
+            assert ff_row["high_share_price_usd"] == _val_expected_pps(int(ff_row["high_equity_cents"]), fd_shares)
+
+        assert int(rec["low_equity_cents"]) == int(rec["low_ev_cents"]) - tot_debt_c + cash_c
+        assert int(rec["mid_equity_cents"]) == int(rec["mid_ev_cents"]) - tot_debt_c + cash_c
+        assert int(rec["high_equity_cents"]) == int(rec["high_ev_cents"]) - tot_debt_c + cash_c
+
+        # 11) Strict 5x5 WACC x Terminal Growth Sensitivity Matrix Monotonicity
+        assert sens["monotonicity_verified"] is True
+        w_axis = sens["wacc_axis_pct"]
+        g_axis = sens["growth_axis_pct"]
+        ev_grid = sens["ev_grid_cents"]
+        assert len(w_axis) == 5 and len(g_axis) == 5 and len(ev_grid) == 5
+        assert all(len(row) == 5 for row in ev_grid)
+        assert all(g_axis[c] >= 0.0 for c in range(5))
+        assert all(g_axis[c + 1] > g_axis[c] for c in range(4))
+        assert all(w_axis[r + 1] > w_axis[r] for r in range(4))
+        assert all(w_axis[r] > g_axis[c] for r in range(5) for c in range(5))
+
+        # Strict monotonicity across ALL rows (increasing g -> strictly higher EV)
+        # and ALL columns (increasing WACC -> strictly lower EV)
+        for r in range(5):
+            for c in range(4):
+                assert int(ev_grid[r][c + 1]) > int(ev_grid[r][c])
+        for c in range(5):
+            for r in range(4):
+                assert int(ev_grid[r + 1][c]) < int(ev_grid[r][c])
+
+        if sens["growth_axis_clamped"]:
+            growth_clamped_trials += 1
+        if not sens["wacc_axis_clamped"] and not sens["growth_axis_clamped"]:
+            assert int(sens["base_row_index"]) == 2
+            assert int(sens["base_col_index"]) == 2
+            assert int(ev_grid[2][2]) == ev_gg_c
+            unclamped_center_verified += 1
+
+        for alert in alerts_out:
+            assert alert["code"] in VALUATION_ALERT_CODES
+            assert alert["severity"] in VALUATION_ALERT_SEVERITIES
+            seen_alerts.add(str(alert["code"]))
+
+        # 12) Paired comparative-statics probes on ALL 160 trials
+        # (a) Increasing wacc_override_pct strictly decreases Gordon EV & Exit-Multiple EV
+        wacc_hi = capm_wacc_d + Decimal("1.00")
+        res_hi_wacc = run_valuation(payload, wacc_override_pct=wacc_hi)
+        assert payload == payload_snap
+        assert res_hi_wacc["wacc_breakdown"]["wacc_override_applied"] is True
+        assert int(res_hi_wacc["dcf_summary"]["ev_gordon_cents"]) < ev_gg_c
+        assert int(res_hi_wacc["dcf_summary"]["ev_exit_mult_cents"]) < ev_em_c
+
+        # (b) Increasing terminal_growth_pct strictly increases Gordon EV & leaves Exit-Multiple EV invariant
+        g_hi = g_d + Decimal("0.50")
+        res_hi_g = run_valuation(payload, terminal_growth_pct=g_hi)
+        assert payload == payload_snap
+        assert int(res_hi_g["dcf_summary"]["ev_gordon_cents"]) > ev_gg_c
+        assert int(res_hi_g["dcf_summary"]["ev_exit_mult_cents"]) == ev_em_c
+
+        # (c) Increasing exit_ebitda_multiple strictly increases Exit-Multiple EV & leaves Gordon EV invariant
+        mult_hi = exit_mult_d + Decimal("1.00")
+        res_hi_mult = run_valuation(payload, exit_ebitda_multiple=mult_hi)
+        assert payload == payload_snap
+        assert int(res_hi_mult["dcf_summary"]["ev_exit_mult_cents"]) > ev_em_c
+        assert int(res_hi_mult["dcf_summary"]["ev_gordon_cents"]) == ev_gg_c
+        comparative_statics_verified += 1
+
+        # 13) Valid 64-hex RFC-6962 Merkle root, repeat-call determinism & sensitivity
+        merkle_root = res["valuation_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = run_valuation(payload)
+        assert payload == payload_snap
+        assert res_repeat["valuation_merkle_root"] == merkle_root
+        assert res_repeat["status"] == res["status"]
+        assert res_repeat["wacc_breakdown"] == wb
+        assert res_repeat["projections"] == projs_out
+        assert res_repeat["dcf_summary"] == dcf
+        assert res_repeat["sensitivity_matrix"] == sens
+        assert res_repeat["football_field"] == ff
+        assert res_repeat["recommended_ev_range_usd"] == rec
+        assert res_repeat["alerts"] == alerts_out
+        assert res_repeat["rendered_markdown"] == res["rendered_markdown"]
+        repeat_determinism_verified += 1
+
+        assert res_hi_wacc["valuation_merkle_root"] != merkle_root
+        assert res_hi_g["valuation_merkle_root"] != merkle_root
+        assert res_hi_mult["valuation_merkle_root"] != merkle_root
+        merkle_sensitivity_verified += 1
+
+    # 14) Full-spectrum coverage assertions across all 160 trials
+    assert seen_statuses == set(VALUATION_STATUSES)
+    assert seen_alerts == set(VALUATION_ALERT_CODES)
+    assert all_equity_trials >= 32
+    assert zero_growth_trials >= 12
+    assert net_cash_trials >= 40
+    assert net_debt_healthy_trials >= 20
+    assert negative_equity_trials >= 30
+    assert zero_net_debt_trials >= 5
+    assert unclamped_center_verified >= 60
+    assert growth_clamped_trials >= 20
+    assert explicit_dollar_proj_trials >= 12
+    assert comparative_statics_verified == 160
+    assert repeat_determinism_verified == 160
+    assert merkle_sensitivity_verified == 160
+
 

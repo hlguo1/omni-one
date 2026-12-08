@@ -734,10 +734,11 @@ def test_openapi_tags_ops(openapi_tags):
 def test_openapi_tags_mcp6(openapi_tags):
     """openapi-tags: mcp tools & resources count matches wired registry."""
     d = openapi_tags
-    assert d["mcp"]["version"] == "4.0.0", f"{d}"
-    assert d["mcp"]["tools"] == 60, f"{d}"
-    assert d["mcp"]["resources"] == 39, f"{d}"
+    assert d["mcp"]["version"] == "4.1.0", f"{d}"
+    assert d["mcp"]["tools"] == 62, f"{d}"
+    assert d["mcp"]["resources"] == 41, f"{d}"
     assert "v4_0_capabilities" in d and len(d["v4_0_capabilities"]) >= 4, f"{d}"
+    assert "v4_1_capabilities" in d and len(d["v4_1_capabilities"]) >= 4, f"{d}"
     assert isinstance(d["tags"], list) and len(d["tags"]) >= 8
 
 def test_openapi_tags_mcp_server(openapi_tags):
@@ -1285,4 +1286,36 @@ def test_seller_extra2_21(briefing, scen_run, operations):
     assert briefing["kpis"]["gmv"] == operations["briefing_kpis"]["gmv"] == 274.0
     assert scen_run["total"] == operations["scenarios"]["total"] == 8
     assert briefing["kpis"]["true_profit"] == 169.09
+
+
+def test_seller_v41_lease_accounting_matrix(client):
+    """v4.1 matrix: POST /api/v1/seller/lease-accounting returns all 6 exact 0c ASC 842 proofs."""
+    r = client.post("/api/v1/seller/lease-accounting", json={"demo": True})
+    assert r.status_code == 200, r.text[:400]
+    d = r.json()
+    assert d["schema_version"] == "lease842-1.0"
+    assert d["liability_conservation_verified"] is True
+    assert d["rou_conservation_verified"] is True
+    assert d["straight_line_verified"] is True
+    assert d["maturity_tieout_verified"] is True
+    assert d["liability_split_verified"] is True
+    assert d["journal_balanced"] is True
+    assert d["portfolio_summary"]["total_initial_lease_liability_usd"] == 673_584.19
+    assert len(d["lease842_merkle_root"]) == 64
+
+
+def test_seller_v41_valuation_matrix(client):
+    """v4.1 matrix: POST /api/v1/seller/valuation returns all 4 institutional DCF & comps proofs."""
+    r = client.post("/api/v1/seller/valuation", json={"demo": True})
+    assert r.status_code == 200, r.text[:400]
+    d = r.json()
+    assert d["schema_version"] == "valuation-1.0"
+    assert d["ufcf_conservation_verified"] is True
+    assert d["dcf_conservation_verified"] is True
+    assert d["ev_bridge_verified"] is True
+    assert d["sensitivity_monotonicity_verified"] is True
+    assert d["dcf_summary"]["blended_ev_usd"] == 24_577_437.81
+    assert d["dcf_summary"]["blended_equity_value_usd"] == 24_847_437.81
+    assert len(d["valuation_merkle_root"]) == 64
+
 

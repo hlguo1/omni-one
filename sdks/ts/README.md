@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v4.0)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v4.1)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v4.0.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v4.1.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v4.0 sidecars (47 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v4.1 sidecars (49 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v4.0 Sidecar Examples
+## v2.0–v4.1 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -728,7 +728,56 @@ console.log(
 );
 ```
 
-## API Surface (47 Endpoints)
+### ASC 842 / IFRS 16 Lease Accounting & 5-Year DCF / Comps Valuation Engine (`auditLeases`, `runValuation`)
+
+```ts
+// Audit operating & finance leases under FASB ASC 842 / IFRS 16 with penny-exact PV
+// Lease Liability ($673,584.19), Right-of-Use (ROU) Asset ($677,584.19), free-rent
+// abatement straight-line operating expense, ASC 842-20-50-6 maturity footnote tie-out
+// ($740,289.60 - $66,705.41 === $673,584.19), ST/LT split & balanced CPA GL ($709,449.81)
+const leases = await client.auditLeases({
+  demo: true,
+  shop_name: "our shop",
+  as_of_period: "2026-12",
+  report_month_index: 1,
+});
+console.log(
+  leases.schema_version, // "lease842-1.0"
+  leases.status, // "ASC842_COMPLIANT"
+  leases.liability_conservation_verified, // true (3 leases pay down to exact 0c)
+  leases.rou_conservation_verified, // true (ROU assets amortize to exact 0c)
+  leases.straight_line_verified, // true (operating SL expense conserved over 2mo free rent + 3% esc)
+  leases.maturity_tieout_verified, // true ($740,289.60 - $66,705.41 === $673,584.19, 0c)
+  leases.liability_split_verified, // true ($222,291.41 ST + $451,292.78 LT === $673,584.19, 0c)
+  leases.journal_balanced, // true ($709,449.81 DR === $709,449.81 CR across 14 GL lines)
+  leases.lease842_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment (7 leaves)
+);
+
+// Run institutional CAPM/WACC (12.48125%) 5-year DCF & Comparable Company Valuation with
+// dual Terminal Value (Gordon Growth $22.24M & 9.0x Exit EBITDA $26.92M -> $24.58M Blended EV),
+// net-cash EV-to-Equity bridge ($24.85M / $1.4604/sh), Rule of 40 (50.0%), 5x5 WACC x Growth
+// monotonicity & 5-method Valuation Football Field (incl. SDE Multiple)
+const val = await client.runValuation({
+  demo: true,
+  company_name: "Omni-One Holdings Inc.",
+  valuation_date: "2026-12-31",
+  terminal_growth_pct: 3.0,
+  exit_ebitda_multiple: 9.0,
+});
+console.log(
+  val.schema_version, // "valuation-1.0"
+  val.ufcf_conservation_verified, // true (NOPAT + D&A - CapEx - nwc_change === UFCF, 0c)
+  val.dcf_conservation_verified, // true ($5.82M PV UFCF + PV TV === EV for Gordon & Exit Mult)
+  val.ev_bridge_verified, // true ($24,577,437.81 EV + $1.45M Cash - $1.18M Debt === $24,847,437.81)
+  val.sensitivity_monotonicity_verified, // true (strict 5x5 WACC x Growth monotonicity)
+  val.dcf_summary.blended_ev_usd, // 24577437.81
+  val.dcf_summary.blended_equity_value_usd, // 24847437.81 ($1.4604/sh)
+  val.dcf_summary.rule_of_40_score_pct, // 50.0 (Rule-of-40 Outperformer)
+  val.valuation_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment (13 leaves)
+);
+```
+
+## API Surface (49 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -744,7 +793,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v4.0 Sidecars (41 Endpoints)
+### v2.0–v4.1 Sidecars (43 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -790,8 +839,10 @@ console.log(
 | `auditInventoryCosting(req)` | `POST /api/v1/seller/inventory-costing` | `InventoryCostingResponse` |
 | `computeTaxProvision(req)` | `POST /api/v1/seller/tax-provision` | `TaxProvisionResponse` |
 | `generateBoardPack(req)` | `POST /api/v1/seller/board-pack` | `BoardPackResponse` |
+| `auditLeases(req)` | `POST /api/v1/seller/lease-accounting` | `LeaseAccountingResponse` |
+| `runValuation(req)` | `POST /api/v1/seller/valuation` | `ValuationResponse` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse`, `DebtCovenantsRequest`, `DebtPortfolioSummary`, `DebtFacilityRow`, `DebtCovenantResult`, `DebtRateShockScenario`, `DebtJournalEntry`, `DebtCovenantsResponse`, `RevRecRequest`, `RevRecPeriodSummary`, `RevRecContractRow`, `RevRecRollforwardRow`, `RevRecJournalEntry`, `RevRecResponse`, `TreasurySweepRequest`, `TreasuryPreSweepSummary`, `TreasuryPostSweepSummary`, `TreasuryAccountRow`, `TreasuryTransferRow`, `TreasuryJournalEntry`, `TreasurySweepResponse`, `InventoryCostingRequest`, `InventoryMethodTotals`, `InventorySkuBreakdown`, `InventoryJournalEntry`, `InventoryCostingResponse`, `TaxProvisionRequest`, `TaxProvisionM1Bridge`, `TaxProvisionSummary`, `TaxProvisionQuarterlyRow`, `TaxProvisionJournalEntry`, `TaxProvisionResponse`, `BoardPackRequest`, `BoardPackPillarCard`, `BoardPackResolution`, `BoardPackMerkleChain`, `BoardPackResponse` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse`, `DebtCovenantsRequest`, `DebtPortfolioSummary`, `DebtFacilityRow`, `DebtCovenantResult`, `DebtRateShockScenario`, `DebtJournalEntry`, `DebtCovenantsResponse`, `RevRecRequest`, `RevRecPeriodSummary`, `RevRecContractRow`, `RevRecRollforwardRow`, `RevRecJournalEntry`, `RevRecResponse`, `TreasurySweepRequest`, `TreasuryPreSweepSummary`, `TreasuryPostSweepSummary`, `TreasuryAccountRow`, `TreasuryTransferRow`, `TreasuryJournalEntry`, `TreasurySweepResponse`, `InventoryCostingRequest`, `InventoryMethodTotals`, `InventorySkuBreakdown`, `InventoryJournalEntry`, `InventoryCostingResponse`, `TaxProvisionRequest`, `TaxProvisionM1Bridge`, `TaxProvisionSummary`, `TaxProvisionQuarterlyRow`, `TaxProvisionJournalEntry`, `TaxProvisionResponse`, `BoardPackRequest`, `BoardPackPillarCard`, `BoardPackResolution`, `BoardPackMerkleChain`, `BoardPackResponse`, `LeaseAccountingRequest`, `LeasePortfolioSummary`, `LeaseScheduleSummary`, `LeaseMaturityBucket`, `LeaseJournalEntry`, `LeaseAccountingResponse`, `ValuationRequest`, `ValuationWaccBreakdown`, `ValuationYearProjection`, `ValuationDcfSummary`, `ValuationFootballFieldRow`, `ValuationResponse` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -799,10 +850,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  TaxProvisionRequest,
-  TaxProvisionResponse,
-  BoardPackRequest,
-  BoardPackResponse,
+  LeaseAccountingRequest,
+  LeaseAccountingResponse,
+  ValuationRequest,
+  ValuationResponse,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -825,13 +876,13 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# 390+ offline checks (no network): asserts method shapes, all 47 v4.0 endpoints,
-# sidecar mock-HTTP roundtrips, exact 0c ASC 740 Schedule M-1 bridge / current +
-# deferred tax provision / ETR reconciliation / IRC §41 ASC 14%/6% & $500k QSB R&D
-# credit / IRC §6655 Hamilton quarterly safe-harbor / balanced CPA tax GL, 8-engine
-# Board Pack live orchestration / 100-pt Board Readiness rubric / 8-leaf RFC-6962
-# Merkle-of-Merkles provenance chain / zero-CDN strict-CSP HTML packet, verbatim
-# citations, and 429 retry / 400 fail-fast logic
+# 425+ offline checks (no network): asserts method shapes, all 49 v4.1 endpoints,
+# sidecar mock-HTTP roundtrips, exact 0c ASC 842 / IFRS 16 lease accounting proofs
+# (liability zero-payoff, ROU zero-amortization, free-rent straight-line conservation,
+# ASC 842-20-50-6 maturity footnote tie-out, ST/LT split, balanced CPA GL), institutional
+# CAPM/WACC 5-year DCF & Comps valuation proofs (0c UFCF conservation, Gordon & Exit-Multiple
+# EV conservation, EV-to-Equity bridge, strict 5x5 WACC x Growth monotonicity, Valuation
+# Football Field), RFC-6962 Merkle roots, verbatim citations, and 429 retry / 400 fail-fast logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

@@ -1,17 +1,25 @@
 """
-Omni-One MCP server v4.0 — backward-compatible facade over `omni_one.mcp` (60 Tools Milestone).
+Omni-One MCP server v4.1 — backward-compatible facade over `omni_one.mcp` (62 Tools · 5,000+ Proofs).
 
-Exposes Seller OS, ASC 740 Corporate Tax Provision, Schedule M-1, IRC §41 R&D Tax Credit
-& IRC §6655 Quarterly Safe-Harbor Planner (exact 0c Schedule M-1 bridge, IRC §164 state
-deductibility, exact 0c current+deferred provision conservation, ASC 740-10-50-12 ETR
-reconciliation, 14%/6% ASC R&D credit & $500k QSB payroll-offset cap, Hamilton quarterly
-installments, balanced CPA ASC 740 journal & RFC-6962 taxprov_merkle_root), 8-Engine
-Executive Board Pack & Merkle-of-Merkles Governance Orchestrator (live composition of 8
-corporate-finance engines, transparent 100-pt governance rubric & letter grade, ranked
-board resolutions with verbatim citations, depth-3 RFC-6962 Merkle-of-Merkles chain with
-O(log 8) inclusion proofs, zero-CDN strict-CSP printable HTML packet &
-board_pack_merkle_root), Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimizer
-(0c sweep & transfer conservation, $250k per-charter FDIC compliance, T+0 operating
+Exposes Seller OS, FASB ASC 842 / IFRS 16 Lease Accounting & Footnote Disclosure Engine
+(exact 0c present-value lease liability & ROU asset amortization, free-rent abatement
+accretion & annual escalations with Hamilton straight-line operating lease cost conservation,
+ASC 842-20-50-6 maturity footnote PV tie-out, Short-Term <=12m / Long-Term >12m split,
+balanced CPA ASC 842 journal & RFC-6962 lease842_merkle_root), 5-Year CAPM/WACC Discounted
+Cash Flow (DCF) & Comparable Company Valuation Engine (CAPM Ke/WACC derivation, exact 0c
+5-year UFCF waterfall, dual Gordon Growth & Exit EBITDA Multiple EV, exact EV-to-Equity
+bridge, Rule-of-40 diagnostics, strictly monotonic 5x5 WACC x Terminal Growth sensitivity
+matrix, 5-method Valuation Football Field & RFC-6962 valuation_merkle_root), ASC 740 Corporate
+Tax Provision, Schedule M-1, IRC §41 R&D Tax Credit & IRC §6655 Quarterly Safe-Harbor Planner
+(exact 0c Schedule M-1 bridge, IRC §164 state deductibility, exact 0c current+deferred
+provision conservation, ASC 740-10-50-12 ETR reconciliation, 14%/6% ASC R&D credit & $500k
+QSB payroll-offset cap, Hamilton quarterly installments, balanced CPA ASC 740 journal &
+RFC-6962 taxprov_merkle_root), 8-Engine Executive Board Pack & Merkle-of-Merkles Governance
+Orchestrator (live composition of 8 corporate-finance engines, transparent 100-pt governance
+rubric & letter grade, ranked board resolutions with verbatim citations, depth-3 RFC-6962
+Merkle-of-Merkles chain with O(log 8) inclusion proofs, zero-CDN strict-CSP printable HTML
+packet & board_pack_merkle_root), Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder
+Optimizer (0c sweep & transfer conservation, $250k per-charter FDIC compliance, T+0 operating
 liquidity floor, 31 U.S.C. § 3124 state-tax-exempt US Treasury TEY, 31 CFR Part 356
 Appendix B ACT/360 T-Bill pricing, balanced CPA treasury transfer journal & RFC-6962
 treasury_merkle_root), ASC 330 Perpetual Inventory Costing (FIFO / LIFO / Weighted-Average)
@@ -80,9 +88,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (60 tools, full JSON Schema per tool)
+       - tools/list               (62 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (37 concrete omni:// resources)
+       - resources/list           (39 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -160,6 +168,7 @@ from omni_one.mcp.tools import (
     tool_intercompany,
     tool_inventory_costing,
     tool_landed_cost,
+    tool_lease_accounting,
     tool_margin_sentinel,
     tool_micro_close,
     tool_morning_digest,
@@ -193,6 +202,7 @@ from omni_one.mcp.tools import (
     tool_tax_provision,
     tool_tax_season,
     tool_treasury_sweep,
+    tool_valuation,
     tool_verify_close,
     tool_vision_analyze,
     tool_vision_close,
@@ -255,6 +265,7 @@ __all__ = [
     "tool_intercompany",
     "tool_inventory_costing",
     "tool_landed_cost",
+    "tool_lease_accounting",
     "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",
@@ -288,6 +299,7 @@ __all__ = [
     "tool_tax_provision",
     "tool_tax_season",
     "tool_treasury_sweep",
+    "tool_valuation",
     "tool_verify_close",
     "tool_vision_analyze",
     "tool_vision_close",

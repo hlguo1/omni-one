@@ -24,7 +24,7 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert init["jsonrpc"] == "2.0"
     assert init["id"] == 1
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "4.0.0"}
+    assert init["result"]["serverInfo"] == {"name": "omni-one", "version": "4.1.0"}
 
     # Notifications return None (no response on wire per JSON-RPC 2.0)
     assert handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,8 +35,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert tl is not None
     tools = tl["result"]["tools"]
-    assert len(tools) == 60
-    assert len(TOOLS) == 60
+    assert len(tools) == 62
+    assert len(TOOLS) == 62
     names = {t["name"] for t in tools}
     assert {
         "seller_close",
@@ -83,16 +83,18 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
         "inventory_costing",
         "tax_provision",
         "board_pack",
+        "lease_accounting",
+        "valuation",
     } <= names
     for t in tools:
         assert "description" in t and t["description"]
         assert "inputSchema" in t and t["inputSchema"].get("type") == "object"
-    assert len(list_mcp_tools()) == 60
+    assert len(list_mcp_tools()) == 62
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     assert rl is not None and rt is not None
-    assert len(rl["result"]["resources"]) == 37
+    assert len(rl["result"]["resources"]) == 39
     assert len(rt["result"]["resourceTemplates"]) == 2
     res_uris = {r["uri"] for r in rl["result"]["resources"]}
     assert "omni://shop/audit-manifest" in res_uris
@@ -127,6 +129,8 @@ def test_mcp_jsonrpc_handshake_and_tools_list():
     assert "omni://shop/inventory-costing" in res_uris
     assert "omni://shop/tax-provision" in res_uris
     assert "omni://shop/board-pack" in res_uris
+    assert "omni://shop/lease-accounting" in res_uris
+    assert "omni://shop/valuation" in res_uris
 
 
 def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
@@ -791,7 +795,62 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert bp_data["strict_csp_html_verified"] is True
     assert len(bp_data["board_pack_merkle_root"]) == 64
 
-    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v4.0 resources)
+    # 7p) v4.1 lease_accounting & valuation via JSON-RPC (62 tools · 5,000+ proofs)
+    la_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 83,
+        "method": "tools/call",
+        "params": {
+            "name": "lease_accounting",
+            "arguments": {
+                "demo": True,
+                "shop_name": "JSON-RPC Lease Corp",
+                "as_of_period": "2026-12",
+                "report_month_index": 1,
+            },
+        },
+    })
+    assert la_resp is not None and la_resp["result"]["isError"] is False
+    la_data = la_resp["result"]["structuredContent"]
+    assert la_data["schema_version"] == "lease842-1.0"
+    assert la_data["shop_name"] == "JSON-RPC Lease Corp"
+    assert la_data["status"] == "ASC842_COMPLIANT"
+    assert la_data["liability_conservation_verified"] is True
+    assert la_data["rou_conservation_verified"] is True
+    assert la_data["straight_line_verified"] is True
+    assert la_data["maturity_tieout_verified"] is True
+    assert la_data["liability_split_verified"] is True
+    assert la_data["journal_balanced"] is True
+    assert la_data["portfolio_summary"]["total_initial_lease_liability_usd"] == 673_584.19
+    assert len(la_data["lease842_merkle_root"]) == 64
+
+    val_resp = handle_message({
+        "jsonrpc": "2.0",
+        "id": 84,
+        "method": "tools/call",
+        "params": {
+            "name": "valuation",
+            "arguments": {
+                "demo": True,
+                "company_name": "JSON-RPC Val Holdings",
+                "valuation_date": "2026-12-31",
+            },
+        },
+    })
+    assert val_resp is not None and val_resp["result"]["isError"] is False
+    val_data = val_resp["result"]["structuredContent"]
+    assert val_data["schema_version"] == "valuation-1.0"
+    assert val_data["company_name"] == "JSON-RPC Val Holdings"
+    assert val_data["status"] == "TERMINAL_VALUE_HEAVY"
+    assert val_data["ufcf_conservation_verified"] is True
+    assert val_data["dcf_conservation_verified"] is True
+    assert val_data["ev_bridge_verified"] is True
+    assert val_data["sensitivity_monotonicity_verified"] is True
+    assert val_data["dcf_summary"]["blended_ev_usd"] == 24_577_437.81
+    assert val_data["dcf_summary"]["blended_equity_value_usd"] == 24_847_437.81
+    assert len(val_data["valuation_merkle_root"]) == 64
+
+    # 8) resources/read via omni_one.mcp.protocol directly (v2.3–v4.1 resources)
     from omni_one.mcp.protocol import handle_message as pkg_handle_message
 
     rm = pkg_handle_message({
@@ -1233,6 +1292,43 @@ def test_mcp_jsonrpc_tools_call_v2_tools(tmp_path: Path):
     assert bp_res_payload["strict_csp_html_verified"] is True
     assert len(bp_res_payload["board_pack_merkle_root"]) == 64
 
+    rla = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 85,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/lease-accounting"},
+    })
+    assert rla is not None and "result" in rla
+    la_res_payload = json.loads(rla["result"]["contents"][0]["text"])
+    assert la_res_payload["schema_version"] == "lease842-1.0"
+    assert la_res_payload["status"] == "ASC842_COMPLIANT"
+    assert la_res_payload["liability_conservation_verified"] is True
+    assert la_res_payload["rou_conservation_verified"] is True
+    assert la_res_payload["straight_line_verified"] is True
+    assert la_res_payload["maturity_tieout_verified"] is True
+    assert la_res_payload["liability_split_verified"] is True
+    assert la_res_payload["journal_balanced"] is True
+    assert la_res_payload["portfolio_summary"]["total_initial_lease_liability_usd"] == 673_584.19
+    assert len(la_res_payload["lease842_merkle_root"]) == 64
+
+    rvl = pkg_handle_message({
+        "jsonrpc": "2.0",
+        "id": 86,
+        "method": "resources/read",
+        "params": {"uri": "omni://shop/valuation"},
+    })
+    assert rvl is not None and "result" in rvl
+    vl_res_payload = json.loads(rvl["result"]["contents"][0]["text"])
+    assert vl_res_payload["schema_version"] == "valuation-1.0"
+    assert vl_res_payload["status"] == "TERMINAL_VALUE_HEAVY"
+    assert vl_res_payload["ufcf_conservation_verified"] is True
+    assert vl_res_payload["dcf_conservation_verified"] is True
+    assert vl_res_payload["ev_bridge_verified"] is True
+    assert vl_res_payload["sensitivity_monotonicity_verified"] is True
+    assert vl_res_payload["dcf_summary"]["blended_ev_usd"] == 24_577_437.81
+    assert vl_res_payload["dcf_summary"]["blended_equity_value_usd"] == 24_847_437.81
+    assert len(vl_res_payload["valuation_merkle_root"]) == 64
+
     # 9) Unknown method & unknown tool error codes
     unk_m = handle_message({"jsonrpc": "2.0", "id": 14, "method": "nope/method"})
     assert unk_m is not None and unk_m["error"]["code"] == -32601
@@ -1265,6 +1361,6 @@ def test_mcp_legacy_line_protocol_and_stdio_subprocess():
     lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 3  # notification produced no line
     assert lines[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-    assert lines[0]["result"]["serverInfo"]["version"] == "4.0.0"
-    assert len(lines[1]["result"]["tools"]) == 60
+    assert lines[0]["result"]["serverInfo"]["version"] == "4.1.0"
+    assert len(lines[1]["result"]["tools"]) == 62
     assert lines[2]["ok"] is True and lines[2]["result"]["deltas"]["cogs_savings_usd"] > 0

@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 60 MCP tools + 39 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 62 MCP tools + 41 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "4.0.0"
-    assert data["mcp"]["tools"] == 60
-    assert data["mcp"]["resources"] == 39
+    assert data["mcp"]["version"] == "4.1.0"
+    assert data["mcp"]["tools"] == 62
+    assert data["mcp"]["resources"] == 41
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -101,6 +101,11 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "eight_engine_board_pack_orchestrator_and_merkle_of_merkles_governance" in data["v4_0_capabilities"]
     assert "accountant_pwa_v4_0_live_board_pack_and_merkle_of_merkles_studio" in data["v4_0_capabilities"]
     assert "mcp_60_tools_milestone_and_typescript_sdk_v4_0_parity" in data["v4_0_capabilities"]
+    assert "v4_1_capabilities" in data
+    assert "asc842_ifrs16_lease_accounting_rou_amortization_and_maturity_tieout" in data["v4_1_capabilities"]
+    assert "five_year_capm_wacc_dcf_sensitivity_matrix_and_comps_football_field" in data["v4_1_capabilities"]
+    assert "accountant_pwa_v4_1_live_dcf_wacc_and_comps_valuation_studio" in data["v4_1_capabilities"]
+    assert "mcp_62_tools_5000_proofs_milestone_and_typescript_sdk_v4_1_parity" in data["v4_1_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -5237,6 +5242,391 @@ def test_sdk_v40_tax_provision_and_board_pack_local_and_http_parity(
     assert isinstance(html_loc, str) and isinstance(html_htt, str)
     assert html_loc == html_htt
     assert "default-src 'none'" in html_loc
+
+
+def test_api_seller_lease_accounting_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/lease-accounting supports demo, report_month_index, custom payload, leases shorthand, formats, 400/422 errors & counter invariant."""
+    from omni_one.api.routes.seller_sidecars import LeaseAccountingRequest
+    from omni_one.packs.lease_accounting import demo_lease_accounting_payload
+
+    assert hasattr(LeaseAccountingRequest, "from_payload")
+
+    # 1) Default demo
+    r = api_client.post(
+        "/api/v1/seller/lease-accounting",
+        json={
+            "demo": True,
+            "seed": 42,
+            "shop_name": "API Lease Corp",
+            "as_of_period": "2026-12",
+            "report_month_index": 1,
+        },
+    )
+    assert r.status_code == 200, r.text
+    la = r.json()
+    assert la["schema_version"] == "lease842-1.0"
+    assert la["shop_name"] == "API Lease Corp"
+    assert la["as_of_period"] == "2026-12"
+    assert la["report_month_index"] == 1
+    assert la["status"] == "ASC842_COMPLIANT"
+    assert la["liability_conservation_verified"] is True
+    assert la["rou_conservation_verified"] is True
+    assert la["straight_line_verified"] is True
+    assert la["maturity_tieout_verified"] is True
+    assert la["liability_split_verified"] is True
+    assert la["journal_balanced"] is True
+    ps = la["portfolio_summary"]
+    assert ps["lease_count"] == 3
+    assert ps["total_initial_lease_liability_usd"] == 673_584.19
+    assert ps["total_initial_rou_asset_usd"] == 677_584.19
+    assert ps["short_term_liability_usd"] == 222_291.41
+    assert ps["long_term_liability_usd"] == 451_292.78
+    assert ps["total_undiscounted_payments_usd"] == 740_289.6
+    assert ps["total_imputed_interest_usd"] == 66_705.41
+    assert la["total_debits_usd"] == la["total_credits_usd"] == 709_449.81
+    assert len(la["lease842_merkle_root"]) == 64
+
+    # 2) Active report_month_index override (month 13 hits 3% escalation step-up)
+    r_m13 = api_client.post(
+        "/api/v1/seller/lease-accounting",
+        json={"demo": True, "report_month_index": 13},
+    )
+    assert r_m13.status_code == 200, r_m13.text
+    m13 = r_m13.json()
+    assert m13["report_month_index"] == 13
+    assert m13["liability_conservation_verified"] is True
+    assert m13["rou_conservation_verified"] is True
+    assert m13["journal_balanced"] is True
+
+    # 3) Custom lease_payload enforces demo=False & preserves embedded metadata
+    custom_payload = demo_lease_accounting_payload()
+    custom_payload["shop_name"] = "Custom API Lease Co"
+    custom_payload["as_of_period"] = "2027-03"
+    custom_payload["leases"] = [custom_payload["leases"][2]]
+    r_custom = api_client.post(
+        "/api/v1/seller/lease-accounting",
+        json={"lease_payload": custom_payload, "demo": True},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["shop_name"] == "Custom API Lease Co"
+    assert cu["as_of_period"] == "2027-03"
+    assert cu["portfolio_summary"]["lease_count"] == 1
+    assert cu["portfolio_summary"]["finance_lease_count"] == 1
+    assert cu["portfolio_summary"]["total_initial_lease_liability_usd"] == 103_330.4
+    assert cu["liability_conservation_verified"] is True
+    assert cu["rou_conservation_verified"] is True
+    assert cu["journal_balanced"] is True
+
+    # 4) Top-level leases shorthand enforces demo=False
+    r_short = api_client.post(
+        "/api/v1/seller/lease-accounting",
+        json={
+            "demo": True,
+            "shop_name": "Shorthand API Lease",
+            "as_of_period": "2027-06",
+            "leases": [custom_payload["leases"][0]],
+        },
+    )
+    assert r_short.status_code == 200, r_short.text
+    sh = r_short.json()
+    assert sh["shop_name"] == "Shorthand API Lease"
+    assert sh["as_of_period"] == "2027-06"
+    assert sh["portfolio_summary"]["lease_count"] == 1
+    assert sh["journal_balanced"] is True
+
+    # 5) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 842 / IFRS 16 Lease Accounting"),
+        ("terminal", "OMNI-ONE ASC 842 / IFRS 16 LEASE ACCOUNTING & FOOTNOTE AUDIT"),
+    ):
+        rf = api_client.post(
+            "/api/v1/seller/lease-accounting",
+            json={"demo": True, "format": fmt},
+        )
+        assert rf.status_code == 200, rf.text
+        df = rf.json()
+        assert df["format"] == fmt and marker in df["rendered"]
+
+    # 6) Strict 400/422 validation + 20-counter invariant
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"demo": True, "seed": True},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "as_of_period": 202612},
+        {"demo": True, "report_month_index": True},
+        {"demo": True, "report_month_index": "1"},
+        {"demo": True, "report_month_index": 0},
+        {"demo": True, "report_month_index": 99},
+        {"demo": True, "format": "xml"},
+        {"lease_payload": "not-a-dict"},
+        {"leases": "not-a-list"},
+        {"lease_payload": {"leases": [{"classification": "BOGUS", "term_months": 12, "base_monthly_rent_usd": 1000, "ibr_annual_pct": 5}]}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/lease-accounting", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/lease-accounting", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_valuation_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/valuation supports demo, WACC/growth/exit overrides, custom payload, projections shorthand, formats, 400/422 errors & counter invariant."""
+    from omni_one.api.routes.seller_sidecars import ValuationRequest
+    from omni_one.packs.valuation_engine import demo_valuation_payload
+
+    assert hasattr(ValuationRequest, "from_payload")
+
+    # 1) Default demo
+    r = api_client.post(
+        "/api/v1/seller/valuation",
+        json={
+            "demo": True,
+            "seed": 42,
+            "company_name": "API Val Holdings",
+            "valuation_date": "2026-12-31",
+        },
+    )
+    assert r.status_code == 200, r.text
+    vl = r.json()
+    assert vl["schema_version"] == "valuation-1.0"
+    assert vl["company_name"] == "API Val Holdings"
+    assert vl["valuation_date"] == "2026-12-31"
+    assert vl["status"] == "TERMINAL_VALUE_HEAVY"
+    assert vl["ufcf_conservation_verified"] is True
+    assert vl["dcf_conservation_verified"] is True
+    assert vl["ev_bridge_verified"] is True
+    assert vl["sensitivity_monotonicity_verified"] is True
+    ds = vl["dcf_summary"]
+    assert ds["pv_explicit_ufcf_usd"] == 5_824_426.34
+    assert ds["ev_gordon_usd"] == 22_239_234.44
+    assert ds["ev_exit_mult_usd"] == 26_915_641.18
+    assert ds["blended_ev_usd"] == 24_577_437.81
+    assert ds["blended_equity_value_usd"] == 24_847_437.81
+    assert ds["implied_share_price_usd"] == 1.4604
+    assert ds["rule_of_40_score_pct"] == 50.0
+    assert len(vl["football_field"]) == 5
+    assert len(vl["valuation_merkle_root"]) == 64
+
+    # 2) Explicit WACC, terminal_growth_pct & exit_ebitda_multiple overrides
+    r_ov = api_client.post(
+        "/api/v1/seller/valuation",
+        json={
+            "demo": True,
+            "wacc_override_pct": 14.0,
+            "terminal_growth_pct": 2.5,
+            "exit_ebitda_multiple": 8.0,
+        },
+    )
+    assert r_ov.status_code == 200, r_ov.text
+    ov = r_ov.json()
+    assert ov["wacc_breakdown"]["wacc_override_applied"] is True
+    assert ov["wacc_breakdown"]["wacc_pct"] == 14.0
+    assert ov["dcf_summary"]["terminal_growth_pct"] == 2.5
+    assert ov["dcf_summary"]["exit_ebitda_multiple"] == 8.0
+    assert ov["dcf_summary"]["blended_ev_usd"] < ds["blended_ev_usd"]
+    assert ov["ufcf_conservation_verified"] is True
+    assert ov["dcf_conservation_verified"] is True
+    assert ov["ev_bridge_verified"] is True
+    assert ov["sensitivity_monotonicity_verified"] is True
+
+    # 3) Custom valuation_payload enforces demo=False & preserves embedded metadata
+    custom_payload = demo_valuation_payload()
+    custom_payload["company_name"] = "Custom API Val Corp"
+    custom_payload["valuation_date"] = "2027-06-30"
+    custom_payload["ev_bridge"]["total_debt_usd"] = 0.0
+    r_custom = api_client.post(
+        "/api/v1/seller/valuation",
+        json={"valuation_payload": custom_payload, "demo": True},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["company_name"] == "Custom API Val Corp"
+    assert cu["valuation_date"] == "2027-06-30"
+    assert cu["dcf_summary"]["total_debt_usd"] == 0.0
+    assert cu["ev_bridge_verified"] is True
+    assert cu["sensitivity_monotonicity_verified"] is True
+
+    # 4) Top-level projections shorthand enforces demo=False
+    r_short = api_client.post(
+        "/api/v1/seller/valuation",
+        json={
+            "demo": True,
+            "company_name": "Shorthand API Val",
+            "valuation_date": "2027-03-31",
+            "ltm_revenue_usd": custom_payload["ltm_revenue_usd"],
+            "ltm_ebitda_usd": custom_payload["ltm_ebitda_usd"],
+            "ltm_sde_usd": custom_payload["ltm_sde_usd"],
+            "projections": custom_payload["projections"],
+            "wacc_inputs": custom_payload["wacc_inputs"],
+            "terminal_value_inputs": custom_payload["terminal_value_inputs"],
+            "ev_bridge": custom_payload["ev_bridge"],
+        },
+    )
+    assert r_short.status_code == 200, r_short.text
+    sh = r_short.json()
+    assert sh["company_name"] == "Shorthand API Val"
+    assert sh["valuation_date"] == "2027-03-31"
+    assert sh["ev_bridge_verified"] is True
+    assert sh["dcf_conservation_verified"] is True
+
+    # 5) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One M&A & Fundraising Valuation Report"),
+        ("terminal", "OMNI-ONE 5-YEAR CAPM/WACC DCF & COMPS VALUATION ENGINE"),
+    ):
+        rf = api_client.post(
+            "/api/v1/seller/valuation",
+            json={"demo": True, "format": fmt},
+        )
+        assert rf.status_code == 200, rf.text
+        df = rf.json()
+        assert df["format"] == fmt and marker in df["rendered"]
+
+    # 6) Strict 400/422 validation + 20-counter invariant
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"demo": True, "seed": True},
+        {"demo": True, "company_name": 123},
+        {"demo": True, "valuation_date": "not-a-date"},
+        {"demo": True, "wacc_override_pct": True},
+        {"demo": True, "wacc_override_pct": 2.0, "terminal_growth_pct": 3.0},
+        {"demo": True, "terminal_growth_pct": -1.0},
+        {"demo": True, "exit_ebitda_multiple": -2.0},
+        {"demo": True, "format": "xml"},
+        {"valuation_payload": "not-a-dict"},
+        {"projections": "not-a-list"},
+    ):
+        r_bad = api_client.post("/api/v1/seller/valuation", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/valuation", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v41_lease_accounting_and_valuation_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient audit_leases and run_valuation achieve bit-for-bit local + HTTP parity."""
+    from omni_one.packs.lease_accounting import demo_lease_accounting_payload
+    from omni_one.packs.valuation_engine import demo_valuation_payload
+
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient(base_url="http://testserver")
+
+    def _http_post(path: str, payload: dict):
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    def _without_ts(obj: dict) -> dict:
+        out = dict(obj)
+        assert isinstance(out.pop("generated_at", None), str)
+        return out
+
+    # 1) Lease Accounting parity (demo + report_month_index + custom payload + markdown + terminal)
+    la_local = local_sdk.audit_leases(
+        demo=True,
+        seed=42,
+        shop_name="SDK Lease Corp",
+        as_of_period="2026-12",
+        report_month_index=13,
+    )
+    la_http = http_sdk.audit_leases(
+        demo=True,
+        seed=42,
+        shop_name="SDK Lease Corp",
+        as_of_period="2026-12",
+        report_month_index=13,
+    )
+    assert _without_ts(la_local) == _without_ts(la_http)
+    assert la_local["lease842_merkle_root"] == la_http["lease842_merkle_root"]
+    assert la_local["liability_conservation_verified"] is True
+    assert la_local["rou_conservation_verified"] is True
+    assert la_local["straight_line_verified"] is True
+    assert la_local["maturity_tieout_verified"] is True
+    assert la_local["liability_split_verified"] is True
+    assert la_local["journal_balanced"] is True
+
+    custom_la = demo_lease_accounting_payload()
+    custom_la["shop_name"] = "Custom SDK Lease Corp"
+    custom_la["as_of_period"] = "2027-01"
+    assert _without_ts(
+        local_sdk.audit_leases(lease_payload=custom_la, demo=False)
+    ) == _without_ts(
+        http_sdk.audit_leases(lease_payload=custom_la, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 842 / IFRS 16 Lease Accounting"),
+        ("terminal", "OMNI-ONE ASC 842 / IFRS 16 LEASE ACCOUNTING & FOOTNOTE AUDIT"),
+    ):
+        l_loc = local_sdk.audit_leases(demo=True, seed=42, format=fmt)
+        l_htt = http_sdk.audit_leases(demo=True, seed=42, format=fmt)
+        assert _without_ts(l_loc) == _without_ts(l_htt)
+        assert marker in l_loc["rendered"]
+
+    # 2) Valuation Engine parity (demo + overrides + custom payload + markdown + terminal)
+    vl_local = local_sdk.run_valuation(
+        demo=True,
+        seed=42,
+        company_name="SDK Val Holdings",
+        valuation_date="2026-12-31",
+        wacc_override_pct=13.5,
+        terminal_growth_pct=2.75,
+        exit_ebitda_multiple=9.5,
+    )
+    vl_http = http_sdk.run_valuation(
+        demo=True,
+        seed=42,
+        company_name="SDK Val Holdings",
+        valuation_date="2026-12-31",
+        wacc_override_pct=13.5,
+        terminal_growth_pct=2.75,
+        exit_ebitda_multiple=9.5,
+    )
+    assert _without_ts(vl_local) == _without_ts(vl_http)
+    assert vl_local["valuation_merkle_root"] == vl_http["valuation_merkle_root"]
+    assert vl_local["ufcf_conservation_verified"] is True
+    assert vl_local["dcf_conservation_verified"] is True
+    assert vl_local["ev_bridge_verified"] is True
+    assert vl_local["sensitivity_monotonicity_verified"] is True
+
+    custom_vl = demo_valuation_payload()
+    custom_vl["company_name"] = "Custom SDK Val Corp"
+    custom_vl["valuation_date"] = "2027-06-30"
+    assert _without_ts(
+        local_sdk.run_valuation(valuation_payload=custom_vl, demo=False)
+    ) == _without_ts(
+        http_sdk.run_valuation(valuation_payload=custom_vl, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One M&A & Fundraising Valuation Report"),
+        ("terminal", "OMNI-ONE 5-YEAR CAPM/WACC DCF & COMPS VALUATION ENGINE"),
+    ):
+        v_loc = local_sdk.run_valuation(demo=True, seed=42, format=fmt)
+        v_htt = http_sdk.run_valuation(demo=True, seed=42, format=fmt)
+        assert _without_ts(v_loc) == _without_ts(v_htt)
+        assert marker in v_loc["rendered"]
+
+    # 3) SDK client-side input validation errors
+    with pytest.raises(ValueError):
+        local_sdk.audit_leases(demo=False)
+    bad_lease_kwargs: dict[str, object] = {"demo": True, "report_month_index": True}
+    with pytest.raises(ValueError):
+        local_sdk.audit_leases(**bad_lease_kwargs)  # noqa: B017
+    with pytest.raises(ValueError):
+        local_sdk.run_valuation(demo=False)
+    with pytest.raises(ValueError):
+        local_sdk.run_valuation(demo=True, wacc_override_pct=float("nan"))
+
 
 
 

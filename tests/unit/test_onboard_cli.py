@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=4.0.0" in p_insp.stdout
-    assert "60 tools" in p_insp.stdout
-    assert "37 concrete resources" in p_insp.stdout
+    assert "server=4.1.0" in p_insp.stdout
+    assert "62 tools" in p_insp.stdout
+    assert "39 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -612,7 +612,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v4.0 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v4.1 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -620,17 +620,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "4.0.0" in lines[0]
-    assert "60 tools" in lines[0]
+    assert "4.1.0" in lines[0]
+    assert "62 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "4.0.0"
-    assert v["mcp_version"] == "4.0.0"
-    assert v["mcp_tools"] == 60
-    assert v["mcp_resources"] == 39
+    assert v["edition"] == "4.1.0"
+    assert v["mcp_version"] == "4.1.0"
+    assert v["mcp_tools"] == 62
+    assert v["mcp_resources"] == 41
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -647,7 +647,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "4.0.0"
+    assert d["edition"] == "4.1.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -3152,6 +3152,203 @@ def test_cli_board_pack_demo_input_flags_html_markdown_json_out_and_errors(tmp_p
     bad_json.write_text(json.dumps({"engine_inputs": {"bogus_engine": {}}}), encoding="utf-8")
     assert _run_cli(["board-pack", "--input", str(bad_json)], env).returncode == 1
     assert _run_cli(["board-pack", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_lease_accounting_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one lease-accounting supports --demo, --input JSON, --shop-name, --as-of-period, --report-month-index, --markdown, --json, --out, completion, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.lease_accounting import demo_lease_accounting_payload
+
+    assert cli_facade.lease_accounting_command is cli_cmds.lease_accounting_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["lease-accounting", "--demo", "--shop-name", "CLI Lease Corp"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE ASC 842 / IFRS 16 LEASE ACCOUNTING & FOOTNOTE AUDIT" in p_term.stdout
+    assert "CLI Lease Corp" in p_term.stdout
+    assert "ASC842_COMPLIANT" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --shop-name, --as-of-period, --report-month-index, --out
+    json_out_path = tmp_path / "lease_accounting_out.json"
+    p_json = _run_cli(
+        [
+            "lease-accounting",
+            "--demo",
+            "--shop-name",
+            "JSON Lease Corp",
+            "--as-of-period",
+            "2026-12",
+            "--report-month-index",
+            "1",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "lease842-1.0"
+    assert obj["shop_name"] == "JSON Lease Corp"
+    assert obj["as_of_period"] == "2026-12"
+    assert obj["report_month_index"] == 1
+    assert obj["status"] == "ASC842_COMPLIANT"
+    assert obj["liability_conservation_verified"] is True
+    assert obj["rou_conservation_verified"] is True
+    assert obj["straight_line_verified"] is True
+    assert obj["maturity_tieout_verified"] is True
+    assert obj["liability_split_verified"] is True
+    assert obj["journal_balanced"] is True
+    assert obj["portfolio_summary"]["total_initial_lease_liability_usd"] == 673_584.19
+    assert obj["portfolio_summary"]["total_initial_rou_asset_usd"] == 677_584.19
+    assert len(obj["lease842_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "lease_accounting_report.md"
+    p_md_out = _run_cli(["lease-accounting", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One ASC 842 / IFRS 16 Lease Accounting" in md_out_path.read_text(encoding="utf-8")
+
+    p_md = _run_cli(["lease-accounting", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One ASC 842 / IFRS 16 Lease Accounting" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_lease_accounting_payload()
+    custom_payload["shop_name"] = "File Lease Corp"
+    custom_payload["as_of_period"] = "2027-03"
+    custom_payload["leases"] = [custom_payload["leases"][2]]
+    la_json = tmp_path / "lease_input.json"
+    la_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["lease-accounting", "--input", str(la_json), "--report-month-index", "6", "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File Lease Corp"
+    assert fobj["as_of_period"] == "2027-03"
+    assert fobj["report_month_index"] == 6
+    assert fobj["portfolio_summary"]["lease_count"] == 1
+    assert fobj["liability_conservation_verified"] is True
+    assert fobj["rou_conservation_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    # 5) Dynamic completion scripts include both v4.1 commands
+    for sh in ("bash", "zsh", "fish"):
+        p_comp = _run_cli(["completion", sh], env)
+        assert p_comp.returncode == 0, p_comp.stderr + p_comp.stdout
+        assert "lease-accounting" in p_comp.stdout
+        assert "valuation" in p_comp.stdout
+
+    # 6) Friendly exit 1 on errors
+    assert _run_cli(["lease-accounting", "--no-demo"], env).returncode == 1
+    assert _run_cli(["lease-accounting", "--demo", "--report-month-index", "0"], env).returncode == 1
+    assert _run_cli(["lease-accounting", "--demo", "--report-month-index", "99"], env).returncode == 1
+    bad_json = tmp_path / "bad_lease.json"
+    bad_json.write_text(json.dumps({"leases": "not-a-list"}), encoding="utf-8")
+    assert _run_cli(["lease-accounting", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["lease-accounting", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_valuation_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one valuation supports --demo, --input JSON, --company-name, --valuation-date, --wacc-pct, --terminal-growth-pct, --exit-multiple, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.valuation_engine import demo_valuation_payload
+
+    assert cli_facade.valuation_command is cli_cmds.valuation_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["valuation", "--demo", "--company-name", "CLI Val Holdings"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE 5-YEAR CAPM/WACC DCF & COMPS VALUATION ENGINE" in p_term.stdout
+    assert "CLI Val Holdings" in p_term.stdout
+    assert "TERMINAL_VALUE_HEAVY" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --company-name, --valuation-date, --wacc-pct, --terminal-growth-pct, --exit-multiple, --out
+    json_out_path = tmp_path / "valuation_out.json"
+    p_json = _run_cli(
+        [
+            "valuation",
+            "--demo",
+            "--company-name",
+            "JSON Val Corp",
+            "--valuation-date",
+            "2026-12-31",
+            "--wacc-pct",
+            "13.0",
+            "--terminal-growth-pct",
+            "2.5",
+            "--exit-multiple",
+            "8.5",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "valuation-1.0"
+    assert obj["company_name"] == "JSON Val Corp"
+    assert obj["valuation_date"] == "2026-12-31"
+    assert obj["wacc_breakdown"]["wacc_override_applied"] is True
+    assert obj["wacc_breakdown"]["wacc_pct"] == 13.0
+    assert obj["dcf_summary"]["terminal_growth_pct"] == 2.5
+    assert obj["dcf_summary"]["exit_ebitda_multiple"] == 8.5
+    assert obj["ufcf_conservation_verified"] is True
+    assert obj["dcf_conservation_verified"] is True
+    assert obj["ev_bridge_verified"] is True
+    assert obj["sensitivity_monotonicity_verified"] is True
+    assert len(obj["valuation_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "valuation_report.md"
+    p_md_out = _run_cli(["valuation", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One M&A & Fundraising Valuation Report" in md_out_path.read_text(encoding="utf-8")
+
+    p_md = _run_cli(["valuation", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One M&A & Fundraising Valuation Report" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_valuation_payload()
+    custom_payload["company_name"] = "File Val Corp"
+    custom_payload["valuation_date"] = "2027-06-30"
+    custom_payload["ev_bridge"]["total_debt_usd"] = 0.0
+    vl_json = tmp_path / "valuation_input.json"
+    vl_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["valuation", "--input", str(vl_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["company_name"] == "File Val Corp"
+    assert fobj["valuation_date"] == "2027-06-30"
+    assert fobj["dcf_summary"]["total_debt_usd"] == 0.0
+    assert fobj["ufcf_conservation_verified"] is True
+    assert fobj["dcf_conservation_verified"] is True
+    assert fobj["ev_bridge_verified"] is True
+    assert fobj["sensitivity_monotonicity_verified"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["valuation", "--no-demo"], env).returncode == 1
+    assert _run_cli(["valuation", "--demo", "--valuation-date", "not-a-date"], env).returncode == 1
+    assert _run_cli(["valuation", "--demo", "--wacc-pct", "2.0", "--terminal-growth-pct", "3.0"], env).returncode == 1
+    assert _run_cli(["valuation", "--demo", "--exit-multiple", "-1.0"], env).returncode == 1
+    bad_json = tmp_path / "bad_valuation.json"
+    bad_json.write_text(json.dumps({"projections": "not-a-list"}), encoding="utf-8")
+    assert _run_cli(["valuation", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["valuation", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
 
 
 
