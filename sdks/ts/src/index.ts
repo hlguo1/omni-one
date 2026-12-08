@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "4.0.0";
+export const SDK_VERSION = "4.1.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v4.0 Sidecar Response Interfaces
+// v2.0–v4.1 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -6322,6 +6322,444 @@ export interface BoardPackResponse {
   [extra: string]: unknown;
 }
 
+/**
+ * Portfolio-level ASC 842 / IFRS 16 lease balance sheet, expense, maturity, and
+ * weighted-average footnote summary inside `LeaseAccountingResponse.portfolio_summary`
+ * (`lease842-1.0`).
+ */
+export interface LeasePortfolioSummary {
+  lease_count: number;
+  operating_lease_count: number;
+  finance_lease_count: number;
+  total_initial_rou_asset_cents: number;
+  total_initial_rou_asset_usd: number;
+  total_initial_lease_liability_cents: number;
+  total_initial_lease_liability_usd: number;
+  operating_initial_rou_asset_cents: number;
+  operating_initial_rou_asset_usd: number;
+  operating_initial_lease_liability_cents: number;
+  operating_initial_lease_liability_usd: number;
+  finance_initial_rou_asset_cents: number;
+  finance_initial_rou_asset_usd: number;
+  finance_initial_lease_liability_cents: number;
+  finance_initial_lease_liability_usd: number;
+  short_term_liability_cents: number;
+  short_term_liability_usd: number;
+  long_term_liability_cents: number;
+  long_term_liability_usd: number;
+  report_month_ending_rou_asset_cents: number;
+  report_month_ending_rou_asset_usd: number;
+  report_month_ending_liability_cents: number;
+  report_month_ending_liability_usd: number;
+  report_month_short_term_liability_cents: number;
+  report_month_short_term_liability_usd: number;
+  report_month_long_term_liability_cents: number;
+  report_month_long_term_liability_usd: number;
+  total_undiscounted_payments_cents: number;
+  total_undiscounted_payments_usd: number;
+  total_imputed_interest_cents: number;
+  total_imputed_interest_usd: number;
+  total_initial_direct_costs_cents: number;
+  total_initial_direct_costs_usd: number;
+  total_lease_incentives_cents: number;
+  total_lease_incentives_usd: number;
+  total_lifetime_lease_cost_cents: number;
+  total_lifetime_lease_cost_usd: number;
+  weighted_avg_remaining_term_months: number;
+  weighted_avg_remaining_term_years: number;
+  weighted_avg_discount_rate_pct: number;
+  operating_weighted_avg_term_months: number;
+  operating_weighted_avg_discount_rate_pct: number;
+  finance_weighted_avg_term_months: number;
+  finance_weighted_avg_discount_rate_pct: number;
+  period_total_lease_expense_cents: number;
+  period_total_lease_expense_usd: number;
+  period_operating_lease_expense_cents: number;
+  period_operating_lease_expense_usd: number;
+  period_finance_interest_expense_cents: number;
+  period_finance_interest_expense_usd: number;
+  period_finance_rou_amortization_cents: number;
+  period_finance_rou_amortization_usd: number;
+  period_cash_outflow_cents: number;
+  period_cash_outflow_usd: number;
+  period_principal_reduction_cents: number;
+  period_principal_reduction_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-lease ASC 842 / IFRS 16 amortization, ROU asset rollforward, free-rent
+ * straight-line expense, and conservation status row inside
+ * `LeaseAccountingResponse.leases` (`lease842-1.0`).
+ */
+export interface LeaseScheduleSummary {
+  lease_id: string;
+  name: string;
+  lessor: string;
+  classification: "OPERATING" | "FINANCE" | string;
+  term_months: number;
+  base_monthly_rent_cents: number;
+  base_monthly_rent_usd: number;
+  annual_escalation_pct: number;
+  free_rent_months: number[];
+  free_rent_month_count: number;
+  ibr_annual_pct: number;
+  monthly_discount_rate_pct: number;
+  initial_direct_costs_cents: number;
+  initial_direct_costs_usd: number;
+  lease_incentives_cents: number;
+  lease_incentives_usd: number;
+  initial_lease_liability_cents: number;
+  initial_lease_liability_usd: number;
+  initial_rou_asset_cents: number;
+  initial_rou_asset_usd: number;
+  short_term_liability_cents: number;
+  short_term_liability_usd: number;
+  long_term_liability_cents: number;
+  long_term_liability_usd: number;
+  report_month_short_term_liability_cents: number;
+  report_month_short_term_liability_usd: number;
+  report_month_long_term_liability_cents: number;
+  report_month_long_term_liability_usd: number;
+  total_undiscounted_payments_cents: number;
+  total_undiscounted_payments_usd: number;
+  total_imputed_interest_cents: number;
+  total_imputed_interest_usd: number;
+  total_lease_cost_cents: number;
+  total_lease_cost_usd: number;
+  total_principal_reduction_cents: number;
+  total_principal_reduction_usd: number;
+  total_rou_amortization_cents: number;
+  total_rou_amortization_usd: number;
+  total_expense_cents: number;
+  total_expense_usd: number;
+  free_rent_accretion_months: number[];
+  total_accretion_cents: number;
+  total_accretion_usd: number;
+  has_escalation_step_up: boolean;
+  period_1_snapshot: Record<string, unknown>;
+  report_month_snapshot: Record<string, unknown>;
+  maturity_buckets: Record<string, unknown>;
+  amortization_schedule: Array<Record<string, unknown>>;
+  /** True iff lease liability pays down penny-exactly to `0c` at lease end. */
+  liability_conservation_verified: boolean;
+  /** True iff ROU asset amortizes penny-exactly to `0c` at lease end. */
+  rou_conservation_verified: boolean;
+  /** True iff operating lease straight-line expense conserves total net lease cost to `0c`. */
+  straight_line_verified: boolean;
+  /** True iff undiscounted maturity buckets less imputed interest equal PV lease liability (`0c`). */
+  maturity_tieout_verified: boolean;
+  /** True iff ST (`<=12m`) + LT (`>12m`) liability equals total lease liability (`0c`). */
+  liability_split_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 842-20-50-6 undiscounted future lease payment maturity bucket & tie-out row
+ * (`Year 1`..`Year 5`, `Thereafter`, `Total Undiscounted Lease Payments`,
+ * `Less: Imputed Interest`, `Total Lease Liabilities (Present Value)`) inside
+ * `LeaseAccountingResponse.maturity_schedule` (`lease842-1.0`).
+ */
+export interface LeaseMaturityBucket {
+  bucket: string;
+  bucket_code: string;
+  row_type: "MATURITY_BUCKET" | "SUBTOTAL" | "RECONCILIATION" | "TIE_OUT" | string;
+  operating_cents: number;
+  operating_usd: number;
+  finance_cents: number;
+  finance_usd: number;
+  total_cents: number;
+  total_usd: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry CPA ASC 842 lease accounting journal line inside
+ * `LeaseAccountingResponse.journal_entries` (`lease842-1.0`).
+ */
+export interface LeaseJournalEntry {
+  entry_type:
+    | "INITIAL_RECOGNITION_OPERATING"
+    | "INITIAL_RECOGNITION_FINANCE"
+    | "OPERATING_LEASE_PERIOD"
+    | "FINANCE_LEASE_PERIOD"
+    | string;
+  entry_group: "INITIAL_RECOGNITION" | "PERIOD_ENTRY" | string;
+  entry_date: string;
+  account_code: string;
+  account_name: string;
+  account_type: "ASSET" | "CONTRA_ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE" | string;
+  debit_cents: number;
+  debit_usd: number;
+  credit_cents: number;
+  credit_usd: number;
+  memo: string;
+  /** Verbatim `[lease842:...]` / `[file:line]` citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 842 / IFRS 16 Lease Accounting Engine response
+ * (`lease842-1.0`, POST /api/v1/seller/lease-accounting).
+ * Enforces 6 exact `0c` conservation proofs:
+ *  1. `liability_conservation_verified`: lease liability pays down to exact `0c`
+ *  2. `rou_conservation_verified`: ROU asset amortizes to exact `0c`
+ *  3. `straight_line_verified`: operating lease straight-line expense conserves total net cost
+ *     across free-rent abatements & rent escalations (`0c` drift)
+ *  4. `maturity_tieout_verified`: ASC 842-20-50-6 maturity buckets minus imputed interest equal
+ *     PV lease liability (`0c` drift)
+ *  5. `liability_split_verified`: Short-Term (`<=12m`) + Long-Term (`>12m`) === total liability
+ *  6. `journal_balanced`: CPA ASC 842 GL debits equal credits (`0c` drift)
+ * Sealed under RFC-6962 `lease842_merkle_root`.
+ */
+export interface LeaseAccountingResponse {
+  schema_version: string;
+  shop_name: string;
+  as_of_period: string;
+  report_month_index: number;
+  generated_at?: string;
+  status: "ASC842_COMPLIANT" | "REVIEW_REQUIRED" | string;
+  summary: string;
+  summary_text: string;
+  portfolio_summary: LeasePortfolioSummary;
+  leases: LeaseScheduleSummary[];
+  maturity_schedule: LeaseMaturityBucket[];
+  journal_entries: LeaseJournalEntry[];
+  total_debits_cents: number;
+  total_credits_cents: number;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  alerts: Array<Record<string, unknown>>;
+  /** True iff every lease liability amortizes penny-exactly to `0c` at lease end. */
+  liability_conservation_verified: boolean;
+  /** True iff every Right-of-Use (ROU) asset amortizes penny-exactly to `0c` at lease end. */
+  rou_conservation_verified: boolean;
+  /** True iff operating lease straight-line cost equals total net undiscounted payments + IDC - incentives (`0c`). */
+  straight_line_verified: boolean;
+  /** True iff ASC 842-20-50-6 maturity footnote buckets less imputed interest tie to PV lease liability (`0c`). */
+  maturity_tieout_verified: boolean;
+  /** True iff Short-Term (`<=12m`) + Long-Term (`>12m`) lease liability equals total liability (`0c`). */
+  liability_split_verified: boolean;
+  /** True iff CPA ASC 842 journal debits equal credits to exact `0c`. */
+  journal_balanced: boolean;
+  merkle_leaf_count: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing lease schedules, maturity footnote & GL entries. */
+  lease842_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * CAPM Cost of Equity and Weighted Average Cost of Capital (WACC) derivation inside
+ * `ValuationResponse.wacc_breakdown` (`valuation-1.0`).
+ */
+export interface ValuationWaccBreakdown {
+  risk_free_rate_pct: number;
+  equity_risk_premium_pct: number;
+  beta: number;
+  size_premium_pct: number;
+  cost_of_equity_pct: number;
+  pre_tax_cost_of_debt_pct: number;
+  tax_rate_pct: number;
+  after_tax_cost_of_debt_pct: number;
+  equity_weight_pct: number;
+  debt_weight_pct: number;
+  computed_capm_wacc_pct: number;
+  wacc_override_applied: boolean;
+  wacc_pct: number;
+  wacc_display_pct: number;
+  wacc_decimal: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Single explicit forecast year inside `ValuationResponse.projections` (`valuation-1.0`).
+ * Enforces exact `0c` Unlevered Free Cash Flow conservation:
+ * `nopat_cents + da_cents - capex_cents - nwc_change_cents === ufcf_cents`.
+ */
+export interface ValuationYearProjection {
+  year: number;
+  revenue_cents: number;
+  revenue_usd: number;
+  revenue_growth_pct: number;
+  ebitda_margin_pct: number;
+  ebitda_cents: number;
+  ebitda_usd: number;
+  da_pct_of_rev: number;
+  da_cents: number;
+  da_usd: number;
+  ebit_cents: number;
+  ebit_usd: number;
+  effective_tax_rate_pct: number;
+  taxes_cents: number;
+  taxes_usd: number;
+  nopat_cents: number;
+  nopat_usd: number;
+  capex_pct_of_rev: number;
+  capex_cents: number;
+  capex_usd: number;
+  nwc_change_cents: number;
+  nwc_change_usd: number;
+  ufcf_cents: number;
+  ufcf_usd: number;
+  discount_factor: number;
+  pv_ufcf_cents: number;
+  pv_ufcf_usd: number;
+  /** True iff `nopat_cents + da_cents - capex_cents - nwc_change_cents === ufcf_cents` (`0c`). */
+  ufcf_conservation_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Dual-method 5-year DCF Enterprise Value, EV-to-Equity Value bridge, implied multiples,
+ * Rule of 40 diagnostics, and weighted Football Field range inside
+ * `ValuationResponse.dcf_summary` (`valuation-1.0`).
+ */
+export interface ValuationDcfSummary {
+  forecast_years: number;
+  wacc_pct: number;
+  wacc_display_pct: number;
+  terminal_growth_pct: number;
+  exit_ebitda_multiple: number;
+  ltm_revenue_cents: number;
+  ltm_revenue_usd: number;
+  ltm_ebitda_cents: number;
+  ltm_ebitda_usd: number;
+  ltm_sde_cents: number;
+  ltm_sde_usd: number;
+  pv_explicit_ufcf_cents: number;
+  pv_explicit_ufcf_usd: number;
+  gordon_tv_cents: number;
+  gordon_tv_usd: number;
+  pv_gordon_tv_cents: number;
+  pv_gordon_tv_usd: number;
+  ev_gordon_cents: number;
+  ev_gordon_usd: number;
+  gordon_equity_value_cents: number;
+  gordon_equity_value_usd: number;
+  gordon_share_price_usd: number;
+  exit_mult_tv_cents: number;
+  exit_mult_tv_usd: number;
+  pv_exit_mult_tv_cents: number;
+  pv_exit_mult_tv_usd: number;
+  ev_exit_mult_cents: number;
+  ev_exit_mult_usd: number;
+  exit_mult_equity_value_cents: number;
+  exit_mult_equity_value_usd: number;
+  exit_mult_share_price_usd: number;
+  pv_blended_tv_cents: number;
+  pv_blended_tv_usd: number;
+  blended_ev_cents: number;
+  blended_ev_usd: number;
+  total_debt_cents: number;
+  total_debt_usd: number;
+  cash_cents: number;
+  cash_usd: number;
+  net_debt_cents: number;
+  net_debt_usd: number;
+  fully_diluted_shares: number;
+  blended_equity_value_cents: number;
+  blended_equity_value_usd: number;
+  implied_share_price_usd: number;
+  tv_share_of_ev_pct: number;
+  gordon_tv_share_of_ev_pct: number;
+  exit_mult_tv_share_of_ev_pct: number;
+  implied_ltm_ev_rev: number;
+  implied_ltm_ev_ebitda: number;
+  implied_ltm_ev_sde: number;
+  y1_revenue_growth_pct: number;
+  ltm_ebitda_margin_pct: number;
+  rule_of_40_score_pct: number;
+  rule_of_40_outperformer: boolean;
+  rule_of_40_multiple_premium_pct: number;
+  wacc_sensitivity_per_100bps_pct: number;
+  recommended_ev_range_usd: Record<string, unknown>;
+  [extra: string]: unknown;
+}
+
+/**
+ * Multi-methodology Valuation Football Field range row (`DCF Gordon Growth`,
+ * `DCF Exit Multiple`, `EV / LTM Revenue`, `EV / LTM EBITDA`, `SDE Multiple`) inside
+ * `ValuationResponse.football_field` (`valuation-1.0`).
+ */
+export interface ValuationFootballFieldRow {
+  method:
+    | "DCF Gordon Growth"
+    | "DCF Exit Multiple"
+    | "EV / LTM Revenue"
+    | "EV / LTM EBITDA"
+    | "SDE Multiple"
+    | string;
+  category: "INTRINSIC_DCF" | "MARKET_COMPS" | string;
+  basis_detail: string;
+  low_ev_cents: number;
+  mid_ev_cents: number;
+  high_ev_cents: number;
+  low_ev_usd: number;
+  mid_ev_usd: number;
+  high_ev_usd: number;
+  low_equity_cents: number;
+  mid_equity_cents: number;
+  high_equity_cents: number;
+  low_equity_usd: number;
+  mid_equity_usd: number;
+  high_equity_usd: number;
+  low_share_price_usd: number;
+  implied_share_price_usd: number;
+  high_share_price_usd: number;
+  /** True iff `ev + cash - debt === equity` holds to exact `0c` across low, mid & high. */
+  ev_bridge_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * 5-Year DCF & Comparable Company Valuation Engine response
+ * (`valuation-1.0`, POST /api/v1/seller/valuation).
+ * Enforces 4 institutional mathematical invariants:
+ *  1. `ufcf_conservation_verified`: exact `0c` UFCF conservation (`NOPAT + D&A - CapEx - nwc_change === UFCF`)
+ *  2. `dcf_conservation_verified`: exact `0c` Gordon Growth & Exit-Multiple EV conservation
+ *     (`PV(explicit UFCF) + PV(TV) === EV`)
+ *  3. `ev_bridge_verified`: exact `0c` EV-to-Equity bridge (`EV - Net Debt === EV + Cash - Total Debt === Equity`)
+ *  4. `sensitivity_monotonicity_verified`: strict `5x5` WACC x Terminal Growth monotonicity
+ *     (`dEV/dWACC < 0` and `dEV/dg > 0` across every grid step)
+ * Sealed under RFC-6962 `valuation_merkle_root`.
+ */
+export interface ValuationResponse {
+  schema_version: string;
+  company_name: string;
+  valuation_date: string;
+  generated_at?: string;
+  status: "VALUATION_READY" | "TERMINAL_VALUE_HEAVY" | "NEGATIVE_EQUITY_ALERT" | string;
+  summary: string;
+  summary_text: string;
+  wacc_breakdown: ValuationWaccBreakdown;
+  projections: ValuationYearProjection[];
+  dcf_summary: ValuationDcfSummary;
+  sensitivity_matrix: Record<string, unknown>;
+  football_field: ValuationFootballFieldRow[];
+  alerts: Array<Record<string, unknown>>;
+  /** True iff `NOPAT + D&A - CapEx - nwc_change === UFCF` holds to exact `0c` across all 5 forecast years. */
+  ufcf_conservation_verified: boolean;
+  /** True iff `PV(explicit UFCF) + PV(Terminal Value) === Enterprise Value` for both Gordon & Exit-Multiple (`0c`). */
+  dcf_conservation_verified: boolean;
+  /** True iff `EV + Cash - Total Debt === Equity Value` holds to exact `0c` across DCF & Football Field. */
+  ev_bridge_verified: boolean;
+  /** True iff every row/column of the `5x5` WACC x Terminal Growth grid obeys strict partial-derivative monotonicity. */
+  sensitivity_monotonicity_verified: boolean;
+  merkle_leaf_count: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing WACC, 5Y projections, DCF summary, sensitivity & football field. */
+  valuation_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -7133,6 +7571,36 @@ export interface BoardPackRequest extends RequestOptions {
   include_html?: boolean;
   seed?: number;
   format?: "json" | "markdown" | "terminal" | "html";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditLeases (POST /api/v1/seller/lease-accounting).
+ */
+export interface LeaseAccountingRequest extends RequestOptions {
+  demo?: boolean;
+  lease_payload?: Record<string, unknown>;
+  shop_name?: string;
+  as_of_period?: string;
+  report_month_index?: number;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for runValuation (POST /api/v1/seller/valuation).
+ */
+export interface ValuationRequest extends RequestOptions {
+  demo?: boolean;
+  valuation_payload?: Record<string, unknown>;
+  company_name?: string;
+  valuation_date?: string;
+  wacc_override_pct?: number;
+  terminal_growth_pct?: number;
+  exit_ebitda_multiple?: number;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
   [extra: string]: unknown;
 }
 
@@ -8381,6 +8849,45 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<BoardPackResponse>(ENDPOINTS.sellerBoardPack, body, transportOpts);
   }
+
+  // -- v4.1 Engines (ASC 842 / IFRS 16 Lease Accounting & 5-Year DCF Valuation) -
+
+  /**
+   * Audit corporate operating and finance lease portfolios under FASB ASC 842 / IFRS 16
+   * (`lease842-1.0`), computing penny-exact present-value Lease Liabilities, Right-of-Use
+   * (ROU) Assets, free-rent abatement straight-line operating lease expense, ASC 842-20-50-6
+   * undiscounted maturity footnotes with imputed-interest tie-out, Short-Term (`<=12m`) /
+   * Long-Term (`>12m`) liability splits, and balanced CPA ASC 842 GL entries, enforcing
+   * 6 exact `0c` conservation proofs (`liability_conservation_verified`,
+   * `rou_conservation_verified`, `straight_line_verified`, `maturity_tieout_verified`,
+   * `liability_split_verified`, `journal_balanced`) sealed under `lease842_merkle_root`.
+   * POST /api/v1/seller/lease-accounting.
+   */
+  async auditLeases(
+    req: LeaseAccountingRequest = { demo: true },
+  ): Promise<LeaseAccountingResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<LeaseAccountingResponse>(ENDPOINTS.sellerLeaseAccounting, body, transportOpts);
+  }
+
+  /**
+   * Run an institutional 5-year Discounted Cash Flow (DCF) and Comparable Company
+   * Valuation Engine (`valuation-1.0`), computing CAPM Cost of Equity and WACC,
+   * 5-year Unlevered Free Cash Flow (UFCF) projections, dual-method Terminal Value
+   * (Gordon Growth & Exit EBITDA Multiple), Enterprise Value to Equity Value bridge,
+   * Rule of 40 diagnostics, a `5x5` WACC x Terminal Growth sensitivity matrix, and a
+   * multi-methodology Valuation Football Field, enforcing exact `0c` conservation and
+   * strict monotonicity (`ufcf_conservation_verified`, `dcf_conservation_verified`,
+   * `ev_bridge_verified`, `sensitivity_monotonicity_verified`) sealed under
+   * `valuation_merkle_root`.
+   * POST /api/v1/seller/valuation.
+   */
+  async runValuation(
+    req: ValuationRequest = { demo: true },
+  ): Promise<ValuationResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<ValuationResponse>(ENDPOINTS.sellerValuation, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -8401,7 +8908,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v4.0 parity — 47 endpoints)
+ * ENDPOINT MAP (v4.1 parity — 49 endpoints)
  *  POST /api/v1/seller/briefing           { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run      { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations         { demo, seed }                -> OperationsResult
@@ -8449,6 +8956,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/inventory-costing  { demo | costing_payload, reporting_method } -> InventoryCostingResponse
  *  POST /api/v1/seller/tax-provision      { demo | tax_payload, tax_year } -> TaxProvisionResponse
  *  POST /api/v1/seller/board-pack         { demo | board_payload, quarter, include_html } -> BoardPackResponse
+ *  POST /api/v1/seller/lease-accounting   { demo | lease_payload, as_of_period, report_month_index } -> LeaseAccountingResponse
+ *  POST /api/v1/seller/valuation          { demo | valuation_payload, wacc_override_pct, terminal_growth_pct } -> ValuationResponse
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -8505,6 +9014,8 @@ export const ENDPOINTS = {
   sellerInventoryCosting: "/api/v1/seller/inventory-costing",
   sellerTaxProvision: "/api/v1/seller/tax-provision",
   sellerBoardPack: "/api/v1/seller/board-pack",
+  sellerLeaseAccounting: "/api/v1/seller/lease-accounting",
+  sellerValuation: "/api/v1/seller/valuation",
 } as const;
 
 /** Endpoint path union type. */

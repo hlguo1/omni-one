@@ -1,4 +1,4 @@
-"""Omni-One modular MCP package (v4.0 — 60 tools, 37 concrete resources + 2 templates, 4 prompts)."""
+"""Omni-One modular MCP package (v4.1 — 62 tools, 39 concrete resources + 2 templates, 4 prompts)."""
 from __future__ import annotations
 
 from omni_one.mcp.common import (
@@ -51,6 +51,7 @@ from omni_one.mcp.tools import (
     tool_intercompany,
     tool_inventory_costing,
     tool_landed_cost,
+    tool_lease_accounting,
     tool_margin_sentinel,
     tool_micro_close,
     tool_morning_digest,
@@ -84,6 +85,7 @@ from omni_one.mcp.tools import (
     tool_tax_provision,
     tool_tax_season,
     tool_treasury_sweep,
+    tool_valuation,
     tool_verify_close,
     tool_vision_analyze,
     tool_vision_close,
@@ -134,6 +136,7 @@ __all__ = [
     "tool_intercompany",
     "tool_inventory_costing",
     "tool_landed_cost",
+    "tool_lease_accounting",
     "tool_margin_sentinel",
     "tool_micro_close",
     "tool_morning_digest",
@@ -167,6 +170,7 @@ __all__ = [
     "tool_tax_provision",
     "tool_tax_season",
     "tool_treasury_sweep",
+    "tool_valuation",
     "tool_verify_close",
     "tool_vision_analyze",
     "tool_vision_close",

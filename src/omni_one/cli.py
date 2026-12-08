@@ -10,7 +10,7 @@ Command modules registered onto `app`:
     landed-cost, dead-stock, ad-roas, cfo, subscriptions, nexus, payouts, chargebacks,
     statements, rebalance, ar-aging, promo-audit, budget-variance, suppliers, payroll,
     shipping-audit, cap-table, intercompany, debt-covenants, rev-rec, treasury-sweep,
-    inventory-costing, tax-provision, board-pack
+    inventory-costing, tax-provision, board-pack, lease-accounting, valuation
   - `omni_one.cli_commands.mcp_cli`: `mcp` sub-app (serve, install, uninstall, inspect)
   - `omni_one.cli_commands.closes`: pipeline-close, vision-close, micro-close, revops-close,
     ops-close, returns-close, cashflow-close, reputation-close, forecast-close, rollup-close, auto
@@ -61,6 +61,7 @@ from omni_one.cli_commands import (
     intercompany_command,
     inventory_costing_command,
     landed_cost_command,
+    lease_accounting_command,
     ledger,
     mcp_app,
     mcp_inspect,
@@ -99,6 +100,7 @@ from omni_one.cli_commands import (
     tax_provision_command,
     tax_season_command,
     treasury_sweep_command,
+    valuation_command,
     verify,
     version_command,
     vision_close,
@@ -151,6 +153,7 @@ __all__ = [
     "intercompany_command",
     "inventory_costing_command",
     "landed_cost_command",
+    "lease_accounting_command",
     "ledger",
     "main",
     "mcp_app",
@@ -190,6 +193,7 @@ __all__ = [
     "tax_provision_command",
     "tax_season_command",
     "treasury_sweep_command",
+    "valuation_command",
     "verify",
     "version_command",
     "vision_close",

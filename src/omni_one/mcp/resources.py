@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v4.0 (37 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v4.1 (39 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -228,6 +228,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/board-pack",
         "name": "8-Engine Executive Board Pack & Merkle-of-Merkles Governance Packet",
         "description": "Deterministic live orchestration of 8 corporate-finance engines (GAAP 3-Statements, Subscriptions, Cash Runway, Cap Table, Debt Covenants, Treasury FDIC Sweep, ASC 606 RevRec, Multi-Entity Intercompany Consolidation) with transparent 100-point Board Readiness rubric & grade, ranked dollar-quantified board resolutions, depth-3 RFC-6962 Merkle-of-Merkles provenance chain with O(log 8) proofs, and zero-CDN strict-CSP printable HTML packet.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/lease-accounting",
+        "name": "ASC 842 / IFRS 16 Lease Accounting & ROU Balance-Sheet Footnote",
+        "description": "Deterministic 3-lease ASC 842 / IFRS 16 portfolio (Operating & Finance leases with free-rent abatement accretion and 3% annual escalations) with 6-way exact 0c conservation proofs (liability zero-payoff, ROU zero-amortization, Hamilton straight-line operating cost, ASC 842-20-50-6 maturity footnote PV tie-out, Short-Term <=12m / Long-Term >12m split, balanced CPA ASC 842 journal) and RFC-6962 lease842_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/valuation",
+        "name": "5-Year CAPM/WACC DCF, 5x5 Sensitivity & Comps Valuation Football Field",
+        "description": "Deterministic institutional M&A and fundraising valuation engine with transparent CAPM Cost of Equity & WACC, exact 0c 5-year UFCF waterfall, dual Gordon Growth & Exit EBITDA Multiple EV, exact EV-to-Equity bridge & implied share price, Rule-of-40 diagnostics, strictly monotonic 5x5 WACC x Terminal Growth sensitivity grid, 5-method Valuation Football Field, and RFC-6962 valuation_merkle_root.",
         "mimeType": "application/json",
     },
     {
@@ -980,6 +992,34 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(board_pack_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/lease-accounting":
+        from omni_one.packs.lease_accounting import audit_leases
+
+        lease_report = audit_leases(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(lease_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/valuation":
+        from omni_one.packs.valuation_engine import run_valuation
+
+        val_report = run_valuation(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(val_report, indent=2, default=str),
                 }
             ]
         }

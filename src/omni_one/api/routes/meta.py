@@ -249,6 +249,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "accountant_pwa_v4_0_live_board_pack_and_merkle_of_merkles_studio",
                 "mcp_60_tools_milestone_and_typescript_sdk_v4_0_parity",
             ],
+            "v4_1_capabilities": [
+                "asc842_ifrs16_lease_accounting_rou_amortization_and_maturity_tieout",
+                "five_year_capm_wacc_dcf_sensitivity_matrix_and_comps_football_field",
+                "accountant_pwa_v4_1_live_dcf_wacc_and_comps_valuation_studio",
+                "mcp_62_tools_5000_proofs_milestone_and_typescript_sdk_v4_1_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

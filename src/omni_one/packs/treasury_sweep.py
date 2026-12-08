@@ -53,14 +53,35 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import json
-import math
 import re
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from fractions import Fraction
+from decimal import Decimal
 from typing import Any
+
+from omni_one.core.exact_math import HUNDRED as _HUNDRED
+from omni_one.core.exact_math import ONE as _ONE
+from omni_one.core.exact_math import ZERO as _ZERO
+from omni_one.core.exact_math import as_dict as _as_dict
+from omni_one.core.exact_math import cents_field as _cents_field
+from omni_one.core.exact_math import cents_to_usd as _cents_to_usd
+from omni_one.core.exact_math import clean_single_line as _clean_single_line
+from omni_one.core.exact_math import dec_to_float_2dp as _dec_to_float_2dp
+from omni_one.core.exact_math import fmt_pct as _fmt_pct
+from omni_one.core.exact_math import fmt_usd as _fmt_usd
+from omni_one.core.exact_math import hamilton_apportion, hash_node
+from omni_one.core.exact_math import hash_leaf as _hash_leaf
+from omni_one.core.exact_math import jcs_dumps as _canonical_json
+from omni_one.core.exact_math import md_cell as _md_escape
+from omni_one.core.exact_math import merkle_root as _core_merkle_root
+from omni_one.core.exact_math import opt_float as _opt_float
+from omni_one.core.exact_math import parse_money_cents as _parse_money_cents
+from omni_one.core.exact_math import parse_strict_bool as _parse_strict_bool
+from omni_one.core.exact_math import parse_strict_decimal as _parse_strict_decimal
+from omni_one.core.exact_math import parse_strict_int as _parse_strict_int
+from omni_one.core.exact_math import round_decimal as _round_decimal
+from omni_one.core.exact_math import round_int_half_up as _round_int_half_up
+from omni_one.core.exact_math import safe_int as _safe_int
 
 SCHEMA_VERSION = "treasury-1.0"
 TREASURY_SCHEMA_VERSION = SCHEMA_VERSION
@@ -134,11 +155,7 @@ TREASURY_CHART_OF_ACCOUNTS: dict[str, dict[str, str]] = {
     },
 }
 
-_ZERO = Decimal(0)
-_ONE = Decimal(1)
-_CENT = Decimal("0.01")
 _PRICE_6DP = Decimal("0.000001")
-_HUNDRED = Decimal(100)
 _DAYS_360 = Decimal(360)
 _DAYS_365 = Decimal(365)
 
@@ -158,82 +175,13 @@ _IDLE_YIELD_DRAG_HIGH_BPS = 200
 
 _ISO_DATE_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 
-_LEAF_PREFIX = b"\x00"
-_NODE_PREFIX = b"\x01"
 _EMPTY_MERKLE_ROOT = hashlib.sha256(b"OMNI-ONE:TREASURY:EMPTY").hexdigest()
+_hash_node = hash_node
 
 
 # ---------------------------------------------------------------------------
-# Exact Decimal, Fraction, Date, Validation & Display Formatting Helpers
+# Treasury-Specific Validation, Formatting, Hamilton & Merkle Wrappers
 # ---------------------------------------------------------------------------
-
-
-def _as_dict(value: Any) -> dict[str, Any]:
-    return value if isinstance(value, dict) else {}
-
-
-def _clean_single_line(text: Any) -> str:
-    return " ".join(str(text or "").replace("\r", " ").replace("\n", " ").split())
-
-
-def _md_escape(text: Any) -> str:
-    return _clean_single_line(text).replace("|", "\\|")
-
-
-def _parse_strict_bool(value: Any, name: str) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError(f"{name} must be a boolean, got {value!r}")
-    return value
-
-
-def _parse_strict_decimal(value: Any, name: str) -> Decimal:
-    """Strictly parse a numeric scalar into a finite `Decimal`, rejecting bool/NaN/Inf."""
-    if value is None or isinstance(value, bool):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    if isinstance(value, Decimal):
-        dec = value
-    elif isinstance(value, int):
-        dec = Decimal(value)
-    elif isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value!r}")
-        dec = Decimal(str(value))
-    else:
-        raw = str(value).strip().replace(",", "")
-        if raw.startswith("$"):
-            raw = raw[1:].strip()
-        elif raw.startswith("-$"):
-            raw = "-" + raw[2:].strip()
-        elif raw.startswith("+$"):
-            raw = raw[2:].strip()
-        if not raw:
-            raise ValueError(f"{name} must be a finite number, got {value!r}")
-        try:
-            dec = Decimal(raw)
-        except (InvalidOperation, ValueError) as exc:
-            raise ValueError(f"{name} must be a finite number, got {value!r}") from exc
-    if not dec.is_finite():
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return dec
-
-
-def _parse_strict_int(
-    value: Any,
-    name: str,
-    *,
-    min_value: int | None = None,
-    max_value: int | None = None,
-) -> int:
-    """Strictly parse a finite whole integer within optional bounds, rejecting bool/NaN/Inf."""
-    dec = _parse_strict_decimal(value, name)
-    if dec != dec.to_integral_value():
-        raise ValueError(f"{name} must be an integer, got {value!r}")
-    val = int(dec)
-    if min_value is not None and val < min_value:
-        raise ValueError(f"{name} must be >= {min_value}, got {value!r}")
-    if max_value is not None and val > max_value:
-        raise ValueError(f"{name} must be <= {max_value}, got {value!r}")
-    return val
 
 
 def _parse_iso_date(value: Any, name: str) -> date:
@@ -252,66 +200,9 @@ def _parse_iso_date(value: Any, name: str) -> date:
     return parsed
 
 
-def _quantize_cent(value: Decimal) -> Decimal:
-    q = value.quantize(_CENT, rounding=ROUND_HALF_UP)
-    return _ZERO if q == _ZERO else q
-
-
-def _round_int_half_up(value: Decimal) -> int:
-    return int(value.quantize(_ONE, rounding=ROUND_HALF_UP))
-
-
-def _to_cents(value: Decimal) -> int:
-    return int(_quantize_cent(value) * _HUNDRED)
-
-
-def _cents_to_usd(cents: int) -> float:
-    if cents == 0:
-        return 0.0
-    return float(Decimal(cents) / _HUNDRED)
-
-
-def _dec_to_float_2dp(value: Decimal) -> float:
-    q = value.quantize(_CENT, rounding=ROUND_HALF_UP)
-    return 0.0 if q == _ZERO else float(q)
-
-
 def _dec_to_float_6dp(value: Decimal) -> float:
-    q = value.quantize(_PRICE_6DP, rounding=ROUND_HALF_UP)
+    q = _round_decimal(value, _PRICE_6DP)
     return 0.0 if q == _ZERO else float(q)
-
-
-def _parse_money_cents(
-    row: dict[str, Any],
-    *,
-    usd_keys: tuple[str, ...],
-    cents_keys: tuple[str, ...],
-    context: str,
-    allow_zero: bool = True,
-    required: bool = False,
-    default_cents: int | None = 0,
-) -> int | None:
-    """Strictly parse a non-negative monetary amount from `*_usd` or `*_cents` keys into integer cents."""
-    for uk in usd_keys:
-        if uk in row and row[uk] is not None:
-            dec = _parse_strict_decimal(row[uk], f"{context}.{uk}")
-            if allow_zero:
-                if dec < _ZERO:
-                    raise ValueError(f"{context}.{uk} must be >= 0, got {row[uk]!r}")
-            else:
-                if dec <= _ZERO:
-                    raise ValueError(f"{context}.{uk} must be > 0, got {row[uk]!r}")
-            cents = _to_cents(dec)
-            if not allow_zero and cents <= 0:
-                raise ValueError(f"{context}.{uk} must round to > 0 cents, got {row[uk]!r}")
-            return cents
-    for ck in cents_keys:
-        if ck in row and row[ck] is not None:
-            min_v = 0 if allow_zero else 1
-            return _parse_strict_int(row[ck], f"{context}.{ck}", min_value=min_v)
-    if required:
-        raise ValueError(f"{context} missing required monetary field {usd_keys[0]}")
-    return default_cents
 
 
 def _parse_rate_pct(
@@ -335,21 +226,6 @@ def _parse_rate_pct(
     return dec
 
 
-def _fmt_usd(cents: int, *, signed: bool = False) -> str:
-    abs_val = abs(Decimal(cents)) / _HUNDRED
-    if signed:
-        prefix = "+" if cents >= 0 else "-"
-        return f"{prefix}${abs_val:,.2f}"
-    prefix = "-" if cents < 0 else ""
-    return f"{prefix}${abs_val:,.2f}"
-
-
-def _fmt_pct(value: float | None) -> str:
-    if value is None or not math.isfinite(value):
-        return "N/A"
-    return f"{value:.2f}%"
-
-
 def _fmt_bps(bps: int, *, signed: bool = True) -> str:
     if signed:
         sign = "+" if bps >= 0 else "-"
@@ -357,95 +233,14 @@ def _fmt_bps(bps: int, *, signed: bool = True) -> str:
     return f"{bps} bps"
 
 
-def _cents_field(mapping: dict[str, Any], cents_key: str, usd_key: str) -> int:
-    """Lenient cent extractor used exclusively by Markdown display renderers."""
-    raw_c = mapping.get(cents_key)
-    if isinstance(raw_c, int) and not isinstance(raw_c, bool):
-        return raw_c
-    raw_u = mapping.get(usd_key, 0.0)
-    try:
-        return _to_cents(_parse_strict_decimal(raw_u, usd_key))
-    except ValueError:
-        return 0
-
-
-def _opt_float(mapping: dict[str, Any], key: str) -> float | None:
-    val = mapping.get(key)
-    if val is None or isinstance(val, bool):
-        return None
-    if isinstance(val, (int, float, Decimal)):
-        fval = float(val)
-        return fval if math.isfinite(fval) else None
-    return None
-
-
-def _safe_int(value: Any, default: int = 0) -> int:
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        return int(value)
-    except (ValueError, TypeError):
-        return default
-
-
-# ---------------------------------------------------------------------------
-# Exact Rational Hamilton Largest-Remainder Apportionment
-# ---------------------------------------------------------------------------
-
-
 def _apportion_hamilton(total_units: int, weights: Sequence[int | Decimal]) -> list[int]:
-    """Apportion non-negative integer `total_units` via exact Hamilton Largest-Remainder.
-
-    Uses exact `fractions.Fraction` quotas so floor and remainder comparisons suffer zero
-    floating-point or Decimal truncation drift. Equal remainders break deterministically by
-    lowest index. Guarantees `sum(allocated) == total_units` and `all(x >= 0)`.
-    """
-    if isinstance(total_units, bool) or not isinstance(total_units, int) or total_units < 0:
-        raise ValueError(f"total_units must be a non-negative int, got {total_units!r}")
-    n = len(weights)
-    if n == 0:
-        if total_units == 0:
-            return []
-        raise ValueError("Cannot apportion positive total_units across empty weights")
-    if total_units == 0:
-        return [0] * n
-
-    frac_weights: list[Fraction] = []
-    for idx, w in enumerate(weights):
-        if isinstance(w, bool):
-            raise ValueError(f"weights[{idx}] must be numeric, got {w!r}")
-        fw = Fraction(w)
-        if fw < 0:
-            raise ValueError(f"weights[{idx}] must be >= 0, got {w!r}")
-        frac_weights.append(fw)
-
-    total_weight = sum(frac_weights, Fraction(0))
-    if total_weight == 0:
-        frac_weights = [Fraction(1)] * n
-        total_weight = Fraction(n)
-
-    floors: list[int] = []
-    remainders: list[tuple[Fraction, int]] = []
-    total_frac = Fraction(total_units)
-
-    for idx, fw in enumerate(frac_weights):
-        quota = (total_frac * fw) / total_weight
-        floor_i = quota.numerator // quota.denominator
-        rem_i = quota - floor_i
-        floors.append(floor_i)
-        remainders.append((rem_i, idx))
-
-    leftover = total_units - sum(floors)
-    remainders.sort(key=lambda pair: (-pair[0], pair[1]))
-    for k in range(leftover):
-        _, target_idx = remainders[k]
-        floors[target_idx] += 1
-
-    if sum(floors) != total_units:
-        raise AssertionError(f"Hamilton apportionment violated: {sum(floors)} != {total_units}")
-    return floors
+    """Apportion non-negative integer `total_units` via canonical `exact_math.hamilton_apportion`."""
+    return hamilton_apportion(
+        total_units,
+        weights,
+        allow_negative_total=False,
+        equal_fallback_on_zero_weights=True,
+    )
 
 
 def _apportion_hamilton_capped(
@@ -499,71 +294,9 @@ def _apportion_hamilton_capped(
     return allocated, remaining
 
 
-# ---------------------------------------------------------------------------
-# RFC-8785 JCS Canonical JSON & RFC-6962 Domain-Separated SHA-256 Merkle Tree
-# ---------------------------------------------------------------------------
-
-
-def _jcs_normalize(obj: Any) -> Any:
-    """RFC-8785 (JCS) compatible normalization so Python and JS hash identically."""
-    if isinstance(obj, bool) or obj is None:
-        return obj
-    if isinstance(obj, Decimal):
-        if obj == _ZERO:
-            return 0
-        if obj == obj.to_integral_value() and abs(obj) < Decimal("1e15"):
-            return int(obj)
-        return float(obj)
-    if isinstance(obj, float):
-        if obj == 0.0:
-            return 0
-        if obj.is_integer() and abs(obj) < 1e15:
-            return int(obj)
-        return obj
-    if isinstance(obj, dict):
-        return {str(k): _jcs_normalize(v) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple)):
-        return [_jcs_normalize(v) for v in obj]
-    return obj
-
-
-def _canonical_json(obj: Any) -> str:
-    """Canonical deterministic RFC-8785 JCS JSON string."""
-    return json.dumps(
-        _jcs_normalize(obj),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=str,
-    )
-
-
-def _hash_leaf(data: bytes | str) -> str:
-    """RFC-6962 domain-separated Merkle leaf hash: SHA-256(0x00 || payload)."""
-    raw = data.encode("utf-8") if isinstance(data, str) else data
-    return hashlib.sha256(_LEAF_PREFIX + raw).hexdigest()
-
-
-def _hash_node(left_hex: str, right_hex: str) -> str:
-    """RFC-6962 domain-separated Merkle internal node hash: SHA-256(0x01 || left || right)."""
-    return hashlib.sha256(
-        _NODE_PREFIX + bytes.fromhex(left_hex) + bytes.fromhex(right_hex)
-    ).hexdigest()
-
-
-def _merkle_root(leaf_hashes: list[str]) -> str:
-    """Compute binary RFC-6962 Merkle root from an ordered list of hex leaf hashes."""
-    if not leaf_hashes:
-        return _EMPTY_MERKLE_ROOT
-    level = list(leaf_hashes)
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(_hash_node(level[i], level[i + 1]))
-        level = next_level
-    return level[0]
+def _merkle_root(leaf_hashes: Sequence[str]) -> str:
+    """Compute binary RFC-6962 Merkle root with Treasury domain empty root."""
+    return _core_merkle_root(leaf_hashes, empty_root=_EMPTY_MERKLE_ROOT)
 
 
 # ---------------------------------------------------------------------------

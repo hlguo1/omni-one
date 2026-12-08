@@ -36,13 +36,54 @@ from __future__ import annotations
 import copy
 import hashlib
 import html
-import json
 import math
 import re
+from collections.abc import Sequence
 from datetime import datetime, timezone
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
+from omni_one.core.exact_math import (
+    as_dict as _as_dict,
+)
+from omni_one.core.exact_math import (
+    cents_to_usd as _cents_to_usd,
+)
+from omni_one.core.exact_math import (
+    clean_single_line as _clean_single_line,
+)
+from omni_one.core.exact_math import (
+    fmt_pct as _fmt_pct,
+)
+from omni_one.core.exact_math import (
+    fmt_usd as _fmt_usd,
+)
+from omni_one.core.exact_math import (
+    hash_leaf as _hash_leaf,
+)
+from omni_one.core.exact_math import (
+    is_hex64 as _is_hex64,
+)
+from omni_one.core.exact_math import (
+    jcs_dumps as _canonical_json,
+)
+from omni_one.core.exact_math import (
+    md_cell as _md_escape,
+)
+from omni_one.core.exact_math import (
+    merkle_inclusion_proof as _merkle_proof,
+)
+from omni_one.core.exact_math import (
+    merkle_root as _core_merkle_root,
+)
+from omni_one.core.exact_math import (
+    parse_strict_bool as _parse_strict_bool,
+)
+from omni_one.core.exact_math import (
+    to_cents as _to_cents,
+)
+from omni_one.core.exact_math import (
+    verify_merkle_inclusion_proof as _verify_merkle_proof,
+)
 from omni_one.packs.cap_table import demo_cap_table_payload, simulate_cap_table
 from omni_one.packs.cash_runway import make_demo_runway_scenario, simulate_cash_runway
 from omni_one.packs.debt_covenants import audit_debt_covenants, demo_debt_covenants_payload
@@ -178,13 +219,8 @@ _DEFAULT_QUARTER = "2026-Q4"
 _DEFAULT_PREPARED_FOR = "Board of Directors & Institutional Investors"
 _DEFAULT_DEMO_SEED = 42
 
-_LEAF_PREFIX = b"\x00"
-_NODE_PREFIX = b"\x01"
 _EMPTY_MERKLE_ROOT = hashlib.sha256(b"OMNI-ONE:BOARDPACK:EMPTY").hexdigest()
 
-_CENT = Decimal("0.01")
-_HUNDRED = Decimal(100)
-_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _EXTERNAL_URL_RE = re.compile(r"(?:https?:)?//", re.IGNORECASE)
 _JPEG_REF_RE = re.compile(r"\.jpe?g\b", re.IGNORECASE)
 _DISALLOWED_HTML_TAG_RE = re.compile(r"<\s*(?:script|link|iframe|object|embed)\b", re.IGNORECASE)
@@ -195,34 +231,12 @@ _DISALLOWED_HTML_TAG_RE = re.compile(r"<\s*(?:script|link|iframe|object|embed)\b
 # ---------------------------------------------------------------------------
 
 
-def _as_dict(value: Any) -> dict[str, Any]:
-    return value if isinstance(value, dict) else {}
-
-
-def _clean_single_line(text: Any) -> str:
-    return " ".join(str(text or "").replace("\r", " ").replace("\n", " ").split())
-
-
-def _md_escape(text: Any) -> str:
-    return _clean_single_line(text).replace("|", "\\|")
-
-
 def _esc(val: Any) -> str:
     return (
         html.escape("" if val is None else str(val), quote=True)
         .replace("\u2028", "&#8232;")
         .replace("\u2029", "&#8233;")
     )
-
-
-def _is_hex64(value: Any) -> bool:
-    return isinstance(value, str) and bool(_HEX64_RE.match(value))
-
-
-def _parse_strict_bool(value: Any, name: str) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError(f"{name} must be a bool, got {type(value).__name__}")
-    return value
 
 
 def _parse_non_empty_str(value: Any, name: str) -> str:
@@ -234,34 +248,6 @@ def _parse_non_empty_str(value: Any, name: str) -> str:
     return cleaned
 
 
-def _to_decimal(value: Any) -> Decimal:
-    if value is None or isinstance(value, bool):
-        return Decimal(0)
-    if isinstance(value, Decimal):
-        return value if value.is_finite() else Decimal(0)
-    if isinstance(value, int):
-        return Decimal(value)
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            return Decimal(0)
-        return Decimal(str(value))
-    raw = str(value).strip().replace(",", "")
-    if raw.startswith("$"):
-        raw = raw[1:].strip()
-    if not raw:
-        return Decimal(0)
-    try:
-        dec = Decimal(raw)
-    except (InvalidOperation, ValueError):
-        return Decimal(0)
-    return dec if dec.is_finite() else Decimal(0)
-
-
-def _to_cents(value: Any) -> int:
-    dec = _to_decimal(value)
-    return int(dec.quantize(_CENT, rounding=ROUND_HALF_UP) * _HUNDRED)
-
-
 def _int_cents(mapping: dict[str, Any], cents_key: str, usd_key: str | None = None) -> int:
     raw = mapping.get(cents_key)
     if isinstance(raw, int) and not isinstance(raw, bool):
@@ -269,27 +255,6 @@ def _int_cents(mapping: dict[str, Any], cents_key: str, usd_key: str | None = No
     if usd_key is not None and usd_key in mapping:
         return _to_cents(mapping.get(usd_key))
     return 0
-
-
-def _cents_to_usd(cents: int) -> float:
-    if cents == 0:
-        return 0.0
-    return float(Decimal(cents) / _HUNDRED)
-
-
-def _fmt_usd(cents: int, *, signed: bool = False) -> str:
-    abs_val = abs(Decimal(cents)) / _HUNDRED
-    if signed:
-        prefix = "+" if cents >= 0 else "-"
-        return f"{prefix}${abs_val:,.2f}"
-    prefix = "-" if cents < 0 else ""
-    return f"{prefix}${abs_val:,.2f}"
-
-
-def _fmt_pct(value: float | None) -> str:
-    if value is None or not math.isfinite(value):
-        return "N/A"
-    return f"{value:.2f}%"
 
 
 def _fmt_ratio(value: float | None) -> str:
@@ -316,29 +281,6 @@ def _grade_for_score(score: int) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _jcs_normalize(obj: Any) -> Any:
-    """RFC-8785 (JCS) compatible normalization for deterministic cross-runtime hashing."""
-    if isinstance(obj, bool) or obj is None:
-        return obj
-    if isinstance(obj, Decimal):
-        if obj == 0:
-            return 0
-        if obj == obj.to_integral_value() and abs(obj) < Decimal("1e15"):
-            return int(obj)
-        return float(obj)
-    if isinstance(obj, float):
-        if obj == 0.0:
-            return 0
-        if obj.is_integer() and abs(obj) < 1e15:
-            return int(obj)
-        return obj
-    if isinstance(obj, dict):
-        return {str(k): _jcs_normalize(v) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple)):
-        return [_jcs_normalize(v) for v in obj]
-    return obj
-
-
 def _strip_volatile_fields(obj: Any) -> Any:
     """Recursively drop volatile timestamp/HTML keys before hashing legacy engine outputs."""
     if isinstance(obj, dict):
@@ -352,85 +294,9 @@ def _strip_volatile_fields(obj: Any) -> Any:
     return obj
 
 
-def _canonical_json(obj: Any) -> str:
-    return json.dumps(
-        _jcs_normalize(obj),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=str,
-    )
-
-
-def _hash_leaf(data: bytes | str) -> str:
-    """RFC-6962 domain-separated Merkle leaf hash: SHA-256(0x00 || payload)."""
-    raw = data.encode("utf-8") if isinstance(data, str) else data
-    return hashlib.sha256(_LEAF_PREFIX + raw).hexdigest()
-
-
-def _hash_node(left_hex: str, right_hex: str) -> str:
-    """RFC-6962 domain-separated Merkle internal node hash: SHA-256(0x01 || left || right)."""
-    return hashlib.sha256(
-        _NODE_PREFIX + bytes.fromhex(left_hex) + bytes.fromhex(right_hex)
-    ).hexdigest()
-
-
-def _merkle_root(leaf_hashes: list[str]) -> str:
-    """Compute binary RFC-6962 Merkle root from an ordered list of 64-hex leaf hashes."""
-    if not leaf_hashes:
-        return _EMPTY_MERKLE_ROOT
-    level = list(leaf_hashes)
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        next_level: list[str] = []
-        for idx in range(0, len(level), 2):
-            next_level.append(_hash_node(level[idx], level[idx + 1]))
-        level = next_level
-    return level[0]
-
-
-def _merkle_proof(leaf_hashes: list[str], index: int) -> list[dict[str, str]]:
-    """Build O(log N) RFC-6962 Merkle inclusion proof path for leaf at `index`."""
-    if not leaf_hashes or index < 0 or index >= len(leaf_hashes):
-        raise IndexError(f"leaf index {index} out of range (n={len(leaf_hashes)})")
-    path: list[dict[str, str]] = []
-    level = list(leaf_hashes)
-    idx = index
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        if idx % 2 == 0:
-            path.append({"side": "right", "hash": level[idx + 1]})
-        else:
-            path.append({"side": "left", "hash": level[idx - 1]})
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(_hash_node(level[i], level[i + 1]))
-        level = next_level
-        idx //= 2
-    return path
-
-
-def _verify_merkle_proof(leaf_hash: str, path: list[dict[str, str]], expected_root: str) -> bool:
-    """Verify an RFC-6962 Merkle inclusion proof against `expected_root`."""
-    if not _is_hex64(leaf_hash) or not _is_hex64(expected_root):
-        return False
-    cur = leaf_hash
-    for step in path:
-        if not isinstance(step, dict):
-            return False
-        side = step.get("side")
-        sib = step.get("hash")
-        if not _is_hex64(sib):
-            return False
-        if side == "right":
-            cur = _hash_node(cur, str(sib))
-        elif side == "left":
-            cur = _hash_node(str(sib), cur)
-        else:
-            return False
-    return cur == expected_root
+def _merkle_root(leaf_hashes: Sequence[str]) -> str:
+    """Compute binary RFC-6962 Merkle root from an ordered sequence of 64-hex leaf hashes."""
+    return _core_merkle_root(leaf_hashes, empty_root=_EMPTY_MERKLE_ROOT)
 
 
 def _derive_child_merkle_root(engine_id: str, engine_result: dict[str, Any]) -> tuple[str, str]:

@@ -1,5 +1,5 @@
 /**
- * Omni-One v4.0 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v4.1 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -141,6 +141,7 @@
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     applyTheme(next);
     if (typeof renderBoardStudio === "function") renderBoardStudio();
+    if (typeof renderValuationStudio === "function") renderValuationStudio();
     try { localStorage.setItem("omni_showcase_theme", next); } catch (e) {}
     showToast(next === "dark" ? "Obsidian Vault theme active" : "Archival Ivory theme active");
   }
@@ -173,10 +174,14 @@
     }
     var y = window.scrollY + 140;
     var activeHref = "";
+    var deckEl = document.getElementById("studio-deck");
     for (var i = 0; i < spyLinks.length; i++) {
       var href = spyLinks[i].getAttribute("href");
       var sec = href ? document.querySelector(href) : null;
-      if (sec && sec.offsetTop <= y) activeHref = href;
+      if (sec && sec.offsetParent === null && deckEl && href.indexOf("-studio") !== -1) {
+        sec = deckEl;
+      }
+      if (sec && sec.offsetParent !== null && sec.offsetTop <= y) activeHref = href;
     }
     for (var j = 0; j < spyLinks.length; j++) {
       spyLinks[j].classList.toggle("active", spyLinks[j].getAttribute("href") === activeHref);
@@ -4303,7 +4308,632 @@
   renderBoardStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 27-Chapter Living Documentation Reader
+     7I. Live 5-Year CAPM/WACC DCF & Comps Football Field Simulator (#valuation-studio · v4.1)
+         Exact integer-cent pure-JS mirror of src/omni_one/packs/valuation_engine.py
+         (valuation-1.0 · ADR-0022). Zero external CDNs · Zero drift on Base Case.
+     ------------------------------------------------------------------------ */
+  var valSvg = document.getElementById("valuation-svg");
+  var valPresetBtnsEl = document.getElementById("valPresetBtns");
+  var valWaccSlider = document.getElementById("val-wacc");
+  var valGrowthSlider = document.getElementById("val-growth");
+  var valExitMultSlider = document.getElementById("val-exit-mult");
+  var valNetCashSlider = document.getElementById("val-net-cash");
+  var valWaccOut = document.getElementById("valWaccOut");
+  var valGrowthOut = document.getElementById("valGrowthOut");
+  var valExitMultOut = document.getElementById("valExitMultOut");
+  var valNetCashOut = document.getElementById("valNetCashOut");
+  var valBanner = document.getElementById("valuationBanner");
+  var valStatusPill = document.getElementById("valuationStatusPill");
+  var valDirectiveText = document.getElementById("valuationDirectiveText");
+  var valConservationBadge = document.getElementById("valuationConservationBadge");
+  var valMetricEv = document.getElementById("valMetricEv");
+  var valMetricEvSub = document.getElementById("valMetricEvSub");
+  var valMetricEquity = document.getElementById("valMetricEquity");
+  var valMetricEquitySub = document.getElementById("valMetricEquitySub");
+  var valMetricPps = document.getElementById("valMetricPps");
+  var valMetricPpsSub = document.getElementById("valMetricPpsSub");
+  var valMetricRule40 = document.getElementById("valMetricRule40");
+  var valMetricRule40Sub = document.getElementById("valMetricRule40Sub");
+
+  var VAL_DEMO = {
+    ufcfCents: [83400000, 124312500, 172380000, 220603500, 272060100],
+    y5EbitdaCents: 421948800,
+    fdShares: 17014513,
+    ltmRevCents: 600000000,
+    ltmEbitdaCents: 120000000,
+    ltmSdeCents: 142000000,
+    ruleOf40Pct: 50.0
+  };
+
+  var VAL_PRESETS = {
+    base_case: {
+      waccPct: 12.48125,
+      gPct: 3.0,
+      exitMult: 9.0,
+      netCashUsd: 270000
+    },
+    bull_strategic: {
+      waccPct: 10.5,
+      gPct: 3.5,
+      exitMult: 12.0,
+      netCashUsd: 1500000
+    },
+    bear_rate_hike: {
+      waccPct: 15.5,
+      gPct: 2.0,
+      exitMult: 7.0,
+      netCashUsd: -1000000
+    }
+  };
+
+  var valState = {
+    waccPct: VAL_PRESETS.base_case.waccPct,
+    gPct: VAL_PRESETS.base_case.gPct,
+    exitMult: VAL_PRESETS.base_case.exitMult,
+    netCashUsd: VAL_PRESETS.base_case.netCashUsd
+  };
+  var activeValPreset = "base_case";
+
+  function valRoundHalfUp(x) {
+    return x >= 0 ? Math.floor(x + 0.5 + 1e-12) : -Math.floor(-x + 0.5 + 1e-12);
+  }
+
+  function valFmtM(cents) {
+    var m = cents / 100000000;
+    return (m < 0 ? "-$" : "$") + Math.abs(m).toFixed(2) + "M";
+  }
+
+  function valFmtSignedUsd(usd) {
+    var absStr = Math.abs(Math.round(usd)).toLocaleString("en-US");
+    if (usd > 0) return "+$" + absStr;
+    if (usd < 0) return "-$" + absStr;
+    return "$0";
+  }
+
+  function valFmtCompactSignedUsd(usd) {
+    var absUsd = Math.abs(usd);
+    var sign = usd > 0 ? "+" : usd < 0 ? "-" : "";
+    if (absUsd >= 1000000) return sign + "$" + (absUsd / 1000000).toFixed(2) + "M";
+    if (absUsd >= 1000) return sign + "$" + Math.round(absUsd / 1000) + "k";
+    return sign + "$" + Math.round(absUsd);
+  }
+
+  function valComputeDcfPoint(waccPct, gPct, exitMult) {
+    var w = waccPct / 100.0;
+    var g = gPct / 100.0;
+    var spread = Math.max(0.005, w - g);
+    var pvExplicit = 0;
+    for (var t = 0; t < VAL_DEMO.ufcfCents.length; t++) {
+      pvExplicit += valRoundHalfUp(VAL_DEMO.ufcfCents[t] / Math.pow(1 + w, t + 1));
+    }
+    var ufcf5 = VAL_DEMO.ufcfCents[4];
+    var tvGordon = valRoundHalfUp((ufcf5 * (1 + g)) / spread);
+    var pvTvGordon = valRoundHalfUp(tvGordon / Math.pow(1 + w, 5));
+    var evGordon = pvExplicit + pvTvGordon;
+
+    var tvExit = valRoundHalfUp(VAL_DEMO.y5EbitdaCents * exitMult);
+    var pvTvExit = valRoundHalfUp(tvExit / Math.pow(1 + w, 5));
+    var evExit = pvExplicit + pvTvExit;
+
+    var evBlended = valRoundHalfUp((evGordon + evExit) / 2.0);
+    return {
+      pvExplicit: pvExplicit,
+      pvTvGordon: pvTvGordon,
+      evGordon: evGordon,
+      pvTvExit: pvTvExit,
+      evExit: evExit,
+      evBlended: evBlended
+    };
+  }
+
+  function computeValuationStudio(waccPct, gPct, exitMult, netCashUsd) {
+    var base = valComputeDcfPoint(waccPct, gPct, exitMult);
+    var netCashCents = Math.round(netCashUsd * 100);
+    var eqGordon = base.evGordon + netCashCents;
+    var eqExit = base.evExit + netCashCents;
+    var eqBlended = base.evBlended + netCashCents;
+
+    var ppsGordon = eqGordon / 100.0 / VAL_DEMO.fdShares;
+    var ppsExit = eqExit / 100.0 / VAL_DEMO.fdShares;
+    var ppsBlended = eqBlended / 100.0 / VAL_DEMO.fdShares;
+
+    var tvShareBlendedPct = base.evBlended > 0 ? ((base.evBlended - base.pvExplicit) / base.evBlended) * 100.0 : 0.0;
+
+    // Football Field ranges matching valuation_engine.py (WACC +/- 1.0%, g +/- 0.5%, Exit +/- 1.0x)
+    var gordonLow = valComputeDcfPoint(waccPct + 1.0, Math.max(0.5, gPct - 0.5), exitMult).evGordon;
+    var gordonHigh = valComputeDcfPoint(Math.max(gPct + 1.0, waccPct - 1.0), gPct + 0.5, exitMult).evGordon;
+    var exitLow = valComputeDcfPoint(waccPct + 1.0, gPct, Math.max(1.0, exitMult - 1.0)).evExit;
+    var exitHigh = valComputeDcfPoint(Math.max(gPct + 1.0, waccPct - 1.0), gPct, exitMult + 1.0).evExit;
+
+    var footballField = [
+      { label: "DCF Gordon Growth", kind: "dcf", low: gordonLow, mid: base.evGordon, high: gordonHigh },
+      { label: "DCF Exit Multiple", kind: "dcf", low: exitLow, mid: base.evExit, high: exitHigh },
+      { label: "EV / LTM Revenue", kind: "comp", low: Math.round(VAL_DEMO.ltmRevCents * 2.2), mid: Math.round(VAL_DEMO.ltmRevCents * 3.0), high: Math.round(VAL_DEMO.ltmRevCents * 4.0) },
+      { label: "EV / LTM EBITDA", kind: "comp", low: Math.round(VAL_DEMO.ltmEbitdaCents * 8.0), mid: Math.round(VAL_DEMO.ltmEbitdaCents * 10.5), high: Math.round(VAL_DEMO.ltmEbitdaCents * 13.5) },
+      { label: "SDE Multiple", kind: "comp", low: Math.round(VAL_DEMO.ltmSdeCents * 3.8), mid: Math.round(VAL_DEMO.ltmSdeCents * 4.5), high: Math.round(VAL_DEMO.ltmSdeCents * 5.5) }
+    ];
+
+    // 3x3 WACC x Terminal Growth sensitivity grid (WACC -1%, Base, +1% x g -0.5%, Base, +0.5%)
+    var waccAxis = [waccPct - 1.0, waccPct, waccPct + 1.0];
+    var gAxis = [gPct - 0.5, gPct, gPct + 0.5];
+    var grid = [];
+    var minGrid = Infinity;
+    var maxGrid = -Infinity;
+    for (var r = 0; r < 3; r++) {
+      var row = [];
+      for (var c = 0; c < 3; c++) {
+        var pt = valComputeDcfPoint(waccAxis[r], gAxis[c], exitMult);
+        var cellEq = pt.evGordon + netCashCents;
+        row.push({
+          waccPct: waccAxis[r],
+          gPct: gAxis[c],
+          evCents: pt.evGordon,
+          pps: cellEq / 100.0 / VAL_DEMO.fdShares
+        });
+        if (pt.evGordon < minGrid) minGrid = pt.evGordon;
+        if (pt.evGordon > maxGrid) maxGrid = pt.evGordon;
+      }
+      grid.push(row);
+    }
+
+    var monotonic = true;
+    for (var ri = 0; ri < 3; ri++) {
+      if (!(grid[ri][0].evCents < grid[ri][1].evCents && grid[ri][1].evCents < grid[ri][2].evCents)) monotonic = false;
+    }
+    for (var ci = 0; ci < 3; ci++) {
+      if (!(grid[0][ci].evCents > grid[1][ci].evCents && grid[1][ci].evCents > grid[2][ci].evCents)) monotonic = false;
+    }
+
+    var dcfConserved = (base.evGordon === base.pvExplicit + base.pvTvGordon) && (base.evExit === base.pvExplicit + base.pvTvExit);
+    var evBridgeVerified = (eqBlended === base.evBlended + netCashCents);
+
+    var status = tvShareBlendedPct >= 75.0 ? "TERMINAL_VALUE_HEAVY" : (waccPct >= 14.5 ? "HIGH_RATE_DISCOUNT" : "BALANCED_DCF");
+    var statusTone = status === "HIGH_RATE_DISCOUNT" ? "bear" : (base.evBlended >= 3000000000 ? "bull" : "heavy");
+
+    return {
+      waccPct: waccPct,
+      gPct: gPct,
+      exitMult: exitMult,
+      netCashUsd: netCashUsd,
+      netCashCents: netCashCents,
+      pvExplicit: base.pvExplicit,
+      evGordon: base.evGordon,
+      evExit: base.evExit,
+      evBlended: base.evBlended,
+      eqGordon: eqGordon,
+      eqExit: eqExit,
+      eqBlended: eqBlended,
+      ppsGordon: ppsGordon,
+      ppsExit: ppsExit,
+      ppsBlended: ppsBlended,
+      tvShareBlendedPct: tvShareBlendedPct,
+      ruleOf40Pct: VAL_DEMO.ruleOf40Pct,
+      footballField: footballField,
+      waccAxis: waccAxis,
+      gAxis: gAxis,
+      grid: grid,
+      minGrid: minGrid,
+      maxGrid: maxGrid,
+      monotonic: monotonic,
+      dcfConserved: dcfConserved,
+      evBridgeVerified: evBridgeVerified,
+      status: status,
+      statusTone: statusTone
+    };
+  }
+
+  function drawValuationStudioSvg(m) {
+    if (!valSvg) return;
+    var isDark = root.getAttribute("data-theme") === "dark";
+    var ink = isDark ? "#ede8dd" : "#171614";
+    var muted = isDark ? "#a8a293" : "#5e594f";
+    var gridStroke = isDark ? "rgba(237,232,221,0.12)" : "rgba(23,22,20,0.10)";
+    var surface = isDark ? "rgba(237,232,221,0.04)" : "rgba(23,22,20,0.03)";
+    var emerald = isDark ? "#4ad198" : "#0a6847";
+    var emeraldFill = isDark ? "rgba(74,209,152,0.28)" : "rgba(10,104,71,0.18)";
+    var brass = isDark ? "#d2ac67" : "#926d35";
+    var brassFill = isDark ? "rgba(210,172,103,0.28)" : "rgba(146,109,53,0.18)";
+    var copper = isDark ? "#e88c52" : "#a64a17";
+    var crimson = isDark ? "#f06f78" : "#9f212b";
+    var pillBg = isDark ? "#1a1815" : "#fdfcf8";
+
+    var plotL = 132;
+    var plotR = 620;
+    var plotW = plotR - plotL;
+    var maxHighM = 30.5;
+    for (var i = 0; i < m.footballField.length; i++) {
+      var hiM = m.footballField[i].high / 100000000;
+      if (hiM > maxHighM) maxHighM = hiM;
+    }
+    var domainMaxM = Math.max(36, Math.ceil((maxHighM * 1.15) / 4) * 4);
+    function xScale(cents) {
+      var valM = Math.max(0, cents / 100000000);
+      return plotL + (Math.min(valM, domainMaxM) / domainMaxM) * plotW;
+    }
+
+    var out = [];
+    // Top band header
+    out.push('<text x="12" y="13" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="9.5" font-weight="700" letter-spacing="0.4">5-METHODOLOGY VALUATION FOOTBALL FIELD (EV $M)</text>');
+    out.push('<text x="' + plotR + '" y="13" text-anchor="end" fill="' + emerald + '" font-family="ui-monospace,Menlo,monospace" font-size="9.5" font-weight="700">Blended EV: ' + valFmtM(m.evBlended) + ' (' + (m.ppsBlended >= 0 ? "$" : "-$") + Math.abs(m.ppsBlended).toFixed(4) + '/sh)</text>');
+
+    // Gridlines & x-axis ticks
+    for (var tk = 0; tk <= 4; tk++) {
+      var tickM = (domainMaxM / 4) * tk;
+      var tx = plotL + (plotW / 4) * tk;
+      out.push('<line x1="' + tx.toFixed(1) + '" y1="24" x2="' + tx.toFixed(1) + '" y2="165" stroke="' + gridStroke + '" stroke-width="1"/>');
+      out.push('<text x="' + tx.toFixed(1) + '" y="177" text-anchor="middle" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="8.8">$' + tickM + 'M</text>');
+    }
+
+    // 5 Football Field Range Bars
+    var y0 = 31;
+    var rowH = 26;
+    var barH = 16;
+    for (var idx = 0; idx < m.footballField.length; idx++) {
+      var row = m.footballField[idx];
+      var ry = y0 + idx * rowH;
+      var xLo = xScale(row.low);
+      var xMid = xScale(row.mid);
+      var xHi = xScale(row.high);
+      var bw = Math.max(8, xHi - xLo);
+      var strokeCol = row.kind === "dcf" ? emerald : brass;
+      var fillCol = row.kind === "dcf" ? emeraldFill : brassFill;
+
+      out.push('<rect x="' + plotL + '" y="' + ry + '" width="' + plotW + '" height="' + barH + '" rx="3" fill="' + surface + '"/>');
+      out.push('<text x="' + (plotL - 8) + '" y="' + (ry + 11.5) + '" text-anchor="end" fill="' + ink + '" font-family="ui-monospace,Menlo,monospace" font-size="9.3" font-weight="' + (row.kind === "dcf" ? "700" : "500") + '">' + escHtml(row.label) + '</text>');
+      out.push('<rect x="' + xLo.toFixed(1) + '" y="' + ry + '" width="' + bw.toFixed(1) + '" height="' + barH + '" rx="3" fill="' + fillCol + '" stroke="' + strokeCol + '" stroke-width="1.35"/>');
+      // Midpoint diamond
+      var cy = ry + barH / 2;
+      out.push('<polygon points="' + xMid.toFixed(1) + ',' + (cy - 4.2).toFixed(1) + ' ' + (xMid + 4.2).toFixed(1) + ',' + cy.toFixed(1) + ' ' + xMid.toFixed(1) + ',' + (cy + 4.2).toFixed(1) + ' ' + (xMid - 4.2).toFixed(1) + ',' + cy.toFixed(1) + '" fill="' + strokeCol + '"/>');
+
+      // Low / High value labels
+      var lowTxt = "$" + (row.low / 100000000).toFixed(1) + "M";
+      var hiTxt = "$" + (row.high / 100000000).toFixed(1) + "M";
+      var loLabelX = xLo - 4;
+      if (loLabelX > plotL + 34) {
+        out.push('<text x="' + loLabelX.toFixed(1) + '" y="' + (ry + 11.2) + '" text-anchor="end" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="8.4">' + lowTxt + '</text>');
+      }
+      var hiLabelX = xHi + 4;
+      if (hiLabelX < plotR - 36) {
+        out.push('<text x="' + hiLabelX.toFixed(1) + '" y="' + (ry + 11.2) + '" text-anchor="start" fill="' + ink + '" font-family="ui-monospace,Menlo,monospace" font-size="8.4" font-weight="600">' + hiTxt + '</text>');
+      } else {
+        out.push('<text x="' + (xHi - 4).toFixed(1) + '" y="' + (ry + 11.2) + '" text-anchor="end" fill="' + ink + '" font-family="ui-monospace,Menlo,monospace" font-size="8.4" font-weight="600">' + hiTxt + '</text>');
+      }
+    }
+
+    // Vertical Blended DCF EV Reference Line
+    var xBlend = xScale(m.evBlended);
+    out.push('<line x1="' + xBlend.toFixed(1) + '" y1="22" x2="' + xBlend.toFixed(1) + '" y2="165" stroke="' + copper + '" stroke-width="1.65" stroke-dasharray="4,3"/>');
+    var tagX = Math.max(plotL + 46, Math.min(plotR - 46, xBlend));
+    out.push('<rect x="' + (tagX - 44).toFixed(1) + '" y="18" width="88" height="13" rx="3" fill="' + pillBg + '" stroke="' + copper + '" stroke-width="1"/>');
+    out.push('<text x="' + tagX.toFixed(1) + '" y="27.3" text-anchor="middle" fill="' + copper + '" font-family="ui-monospace,Menlo,monospace" font-size="8.2" font-weight="700">Blended ' + valFmtM(m.evBlended) + '</text>');
+
+    // Band divider
+    out.push('<line x1="12" y1="187" x2="620" y2="187" stroke="' + gridStroke + '" stroke-width="1"/>');
+
+    // Bottom Band: 3x3 WACC x Growth Sensitivity Mini-Heatmap
+    out.push('<text x="12" y="201" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="9.2" font-weight="700" letter-spacing="0.3">3×3 WACC × TERMINAL GROWTH SENSITIVITY (GORDON EV)</text>');
+    out.push('<text x="620" y="201" text-anchor="end" fill="' + (m.dcfConserved && m.monotonic ? emerald : crimson) + '" font-family="ui-monospace,Menlo,monospace" font-size="8.8" font-weight="700">dcf_conservation_verified: ' + String(m.dcfConserved) + ' (0c drift)</text>');
+
+    var colGap = 5;
+    var colW = (plotW - colGap * 2) / 3;
+    var gLabels = [
+      "g -0.5% (" + m.gAxis[0].toFixed(2) + "%)",
+      "Base g (" + m.gAxis[1].toFixed(2) + "%)",
+      "g +0.5% (" + m.gAxis[2].toFixed(2) + "%)"
+    ];
+    for (var gc = 0; gc < 3; gc++) {
+      var gx = plotL + gc * (colW + colGap) + colW / 2;
+      out.push('<text x="' + gx.toFixed(1) + '" y="216" text-anchor="middle" fill="' + (gc === 1 ? ink : muted) + '" font-family="ui-monospace,Menlo,monospace" font-size="8.5" font-weight="' + (gc === 1 ? "700" : "500") + '">' + gLabels[gc] + '</text>');
+    }
+
+    var wLabels = [
+      "WACC -1% (" + m.waccAxis[0].toFixed(2) + "%)",
+      "Base (" + m.waccAxis[1].toFixed(2) + "%)",
+      "WACC +1% (" + m.waccAxis[2].toFixed(2) + "%)"
+    ];
+    var cellH = 21;
+    var cellGap = 4;
+    var gridY0 = 221;
+    var span = Math.max(1, m.maxGrid - m.minGrid);
+    for (var wr = 0; wr < 3; wr++) {
+      var cyTop = gridY0 + wr * (cellH + cellGap);
+      out.push('<text x="' + (plotL - 8) + '" y="' + (cyTop + 13.5) + '" text-anchor="end" fill="' + (wr === 1 ? ink : muted) + '" font-family="ui-monospace,Menlo,monospace" font-size="8.6" font-weight="' + (wr === 1 ? "700" : "500") + '">' + wLabels[wr] + '</text>');
+      for (var wc = 0; wc < 3; wc++) {
+        var cell = m.grid[wr][wc];
+        var cxLeft = plotL + wc * (colW + colGap);
+        var norm = (cell.evCents - m.minGrid) / span;
+        var isCenter = wr === 1 && wc === 1;
+        var bgCell;
+        if (norm >= 0.62) {
+          bgCell = isDark ? "rgba(74,209,152," + (0.14 + norm * 0.22).toFixed(2) + ")" : "rgba(10,104,71," + (0.10 + norm * 0.16).toFixed(2) + ")";
+        } else if (norm <= 0.34) {
+          bgCell = isDark ? "rgba(240,111,120,0.18)" : "rgba(159,33,43,0.10)";
+        } else {
+          bgCell = isDark ? "rgba(210,172,103,0.18)" : "rgba(146,109,53,0.12)";
+        }
+        var cellStroke = isCenter ? copper : gridStroke;
+        var cellSw = isCenter ? "1.8" : "1";
+        out.push('<rect x="' + cxLeft.toFixed(1) + '" y="' + cyTop.toFixed(1) + '" width="' + colW.toFixed(1) + '" height="' + cellH + '" rx="3.5" fill="' + bgCell + '" stroke="' + cellStroke + '" stroke-width="' + cellSw + '"/>');
+        var cellTxt = valFmtM(cell.evCents) + " · $" + cell.pps.toFixed(2) + "/sh";
+        out.push('<text x="' + (cxLeft + colW / 2).toFixed(1) + '" y="' + (cyTop + 13.8).toFixed(1) + '" text-anchor="middle" fill="' + ink + '" font-family="ui-monospace,Menlo,monospace" font-size="8.8" font-weight="' + (isCenter ? "700" : "500") + '">' + cellTxt + '</text>');
+      }
+    }
+
+    // Proof micro-footer
+    out.push('<text x="12" y="305" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="8.5">Monotonicity: ' + (m.monotonic ? "STRICT PASS (EV ↓ as WACC ↑, ↑ as g ↑)" : "CHECK") + ' · PV Explicit 5-Yr UFCF: ' + valFmtM(m.pvExplicit) + ' · TV Share: ' + m.tvShareBlendedPct.toFixed(1) + '%</text>');
+    valSvg.innerHTML = out.join("");
+  }
+
+  function renderValuationStudio() {
+    if (!valSvg) return;
+    var m = computeValuationStudio(valState.waccPct, valState.gPct, valState.exitMult, valState.netCashUsd);
+    drawValuationStudioSvg(m);
+
+    if (valWaccOut) valWaccOut.textContent = m.waccPct.toFixed(2) + "%";
+    if (valGrowthOut) valGrowthOut.textContent = m.gPct.toFixed(2) + "%";
+    if (valExitMultOut) valExitMultOut.textContent = m.exitMult.toFixed(1) + "x";
+    if (valNetCashOut) valNetCashOut.textContent = valFmtSignedUsd(m.netCashUsd);
+
+    if (valConservationBadge) {
+      valConservationBadge.textContent = "dcf_conservation_verified: " + String(m.dcfConserved) + " (0c drift)";
+    }
+
+    if (valBanner) {
+      valBanner.classList.toggle("deficit", m.statusTone === "bear");
+      valBanner.classList.toggle("surplus", m.statusTone === "bull");
+    }
+    if (valStatusPill) {
+      valStatusPill.textContent = m.status;
+      valStatusPill.className = "val-status-pill " + m.statusTone;
+    }
+    if (valDirectiveText) {
+      valDirectiveText.textContent =
+        "Blended EV " + valFmtM(m.evBlended) +
+        " (Gordon " + valFmtM(m.evGordon) + " · Exit " + valFmtM(m.evExit) +
+        " · TV " + m.tvShareBlendedPct.toFixed(1) + "%) → Equity " + valFmtM(m.eqBlended) +
+        " ($" + m.ppsBlended.toFixed(4) + "/sh) · Rule-of-40 " + m.ruleOf40Pct.toFixed(1) + "% OUTPERFORMER";
+    }
+
+    if (valMetricEv) {
+      valMetricEv.textContent = valFmtM(m.evBlended);
+      valMetricEv.className = "vmetric-v tabular " + (m.statusTone === "bear" ? "warn" : "safe");
+    }
+    if (valMetricEvSub) {
+      valMetricEvSub.textContent = "Gordon " + valFmtM(m.evGordon) + " · Exit " + valFmtM(m.evExit);
+    }
+    if (valMetricEquity) {
+      valMetricEquity.textContent = valFmtM(m.eqBlended);
+      valMetricEquity.className = "vmetric-v tabular " + (m.eqBlended < 1800000000 ? "warn" : "safe");
+    }
+    if (valMetricEquitySub) {
+      var bridgeLbl = m.netCashUsd >= 0 ? "Net Cash " : "Net Debt ";
+      valMetricEquitySub.textContent = bridgeLbl + valFmtCompactSignedUsd(m.netCashUsd) + " · 0c bridge";
+    }
+    if (valMetricPps) {
+      valMetricPps.textContent = "$" + m.ppsBlended.toFixed(4) + "/sh";
+      valMetricPps.className = "vmetric-v tabular " + (m.ppsBlended < 1.1 ? "warn" : "safe");
+    }
+    if (valMetricPpsSub) {
+      valMetricPpsSub.textContent = "17,014,513 FD · G $" + m.ppsGordon.toFixed(2) + " / E $" + m.ppsExit.toFixed(2);
+    }
+    if (valMetricRule40) {
+      valMetricRule40.textContent = m.ruleOf40Pct.toFixed(1) + "%";
+      valMetricRule40.className = "vmetric-v tabular safe";
+    }
+    if (valMetricRule40Sub) {
+      valMetricRule40Sub.textContent = "OUTPERFORMER · TV " + m.tvShareBlendedPct.toFixed(1) + "%";
+    }
+
+    if (valPresetBtnsEl) {
+      var pBtns = valPresetBtnsEl.querySelectorAll("[data-val-preset]");
+      for (var pi = 0; pi < pBtns.length; pi++) {
+        var on = pBtns[pi].getAttribute("data-val-preset") === activeValPreset;
+        pBtns[pi].classList.toggle("active", on);
+        pBtns[pi].setAttribute("aria-pressed", String(on));
+      }
+    }
+  }
+
+  if (valPresetBtnsEl) {
+    valPresetBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-val-preset]");
+      if (!btn) return;
+      var k = btn.getAttribute("data-val-preset");
+      var pr = VAL_PRESETS[k];
+      if (!pr) return;
+      activeValPreset = k;
+      valState = {
+        waccPct: pr.waccPct,
+        gPct: pr.gPct,
+        exitMult: pr.exitMult,
+        netCashUsd: pr.netCashUsd
+      };
+      if (valWaccSlider) valWaccSlider.value = String(pr.waccPct);
+      if (valGrowthSlider) valGrowthSlider.value = String(pr.gPct);
+      if (valExitMultSlider) valExitMultSlider.value = String(pr.exitMult);
+      if (valNetCashSlider) valNetCashSlider.value = String(pr.netCashUsd);
+      renderValuationStudio();
+    });
+  }
+
+  function bindValSlider(el, prop, parser) {
+    if (!el) return;
+    el.addEventListener("input", function () {
+      valState[prop] = parser(el.value);
+      activeValPreset = "";
+      renderValuationStudio();
+    });
+  }
+  bindValSlider(valWaccSlider, "waccPct", parseFloat);
+  bindValSlider(valGrowthSlider, "gPct", parseFloat);
+  bindValSlider(valExitMultSlider, "exitMult", parseFloat);
+  bindValSlider(valNetCashSlider, "netCashUsd", function (v) { return parseInt(v, 10); });
+
+  renderValuationStudio();
+
+  /* ------------------------------------------------------------------------
+     7J. Sleek Tabbed Studio Deck (#studio-deck · 9 Interactive Studios)
+     ------------------------------------------------------------------------ */
+  var studioDeckEl = document.getElementById("studio-deck");
+  var STUDIO_IDS = [
+    "valuation-studio",
+    "board-studio",
+    "treasury-studio",
+    "debt-studio",
+    "captable-studio",
+    "vcp-studio",
+    "nexus-studio",
+    "poas-studio",
+    "runway-studio"
+  ];
+  var STUDIO_RENDERERS = {
+    "valuation-studio": renderValuationStudio,
+    "board-studio": renderBoardStudio,
+    "treasury-studio": renderTreasuryStudio,
+    "debt-studio": renderDebtStudio,
+    "captable-studio": renderCapTableStudio,
+    "vcp-studio": renderVcpStudio,
+    "nexus-studio": renderNexusStudio,
+    "poas-studio": renderPoasStudio,
+    "runway-studio": renderRunwayStudio
+  };
+  var activeStudioId = "valuation-studio";
+  var studioViewAll = false;
+
+  function isStudioId(id) {
+    return STUDIO_IDS.indexOf(id) !== -1;
+  }
+
+  function syncStudioDeck() {
+    if (!studioDeckEl) return;
+    studioDeckEl.classList.toggle("is-view-all", studioViewAll);
+    var panels = studioDeckEl.querySelectorAll("[data-studio-panel]");
+    for (var i = 0; i < panels.length; i++) {
+      var p = panels[i];
+      var pid = p.getAttribute("data-studio-panel");
+      var show = studioViewAll || pid === activeStudioId;
+      p.classList.toggle("studio-panel-hidden", !show);
+      if (show) p.classList.add("is-visible");
+      p.setAttribute("aria-hidden", show ? "false" : "true");
+    }
+    var tabs = studioDeckEl.querySelectorAll("[data-studio-tab]");
+    for (var j = 0; j < tabs.length; j++) {
+      var tid = tabs[j].getAttribute("data-studio-tab");
+      var isAct = !studioViewAll && tid === activeStudioId;
+      tabs[j].classList.toggle("active", isAct);
+      tabs[j].setAttribute("aria-selected", isAct ? "true" : "false");
+    }
+    var allBtn = studioDeckEl.querySelector("[data-studio-view-all]");
+    if (allBtn) {
+      allBtn.classList.toggle("active", studioViewAll);
+      allBtn.setAttribute("aria-pressed", studioViewAll ? "true" : "false");
+    }
+  }
+
+  function activateStudio(id) {
+    var target = isStudioId(id) ? id : "valuation-studio";
+    activeStudioId = target;
+    studioViewAll = false;
+    syncStudioDeck();
+    var fn = STUDIO_RENDERERS[target];
+    if (typeof fn === "function") fn();
+    if (typeof updateScrollChrome === "function") updateScrollChrome();
+  }
+
+  function setStudioViewAll(flag) {
+    studioViewAll = Boolean(flag);
+    syncStudioDeck();
+    if (studioViewAll) {
+      for (var i = 0; i < STUDIO_IDS.length; i++) {
+        var fn = STUDIO_RENDERERS[STUDIO_IDS[i]];
+        if (typeof fn === "function") fn();
+      }
+    } else {
+      var activeFn = STUDIO_RENDERERS[activeStudioId];
+      if (typeof activeFn === "function") activeFn();
+    }
+    if (typeof updateScrollChrome === "function") updateScrollChrome();
+  }
+
+  function jumpToStudio(id, smooth) {
+    var target = isStudioId(id) ? id : "valuation-studio";
+    activateStudio(target);
+    var el = document.getElementById(target);
+    var scrollEl = studioViewAll ? el : (studioDeckEl || el);
+    if (scrollEl && typeof scrollEl.scrollIntoView === "function") {
+      scrollEl.scrollIntoView({ behavior: smooth === false ? "auto" : "smooth" });
+    }
+  }
+
+  if (studioDeckEl) {
+    var studioTabsBarEl = studioDeckEl.querySelector(".studio-tabs-bar");
+    if (studioTabsBarEl) {
+      studioTabsBarEl.addEventListener("click", function (ev) {
+        var tabBtn = ev.target.closest("[data-studio-tab]");
+        if (tabBtn) {
+          activateStudio(tabBtn.getAttribute("data-studio-tab"));
+          return;
+        }
+        var allBtn = ev.target.closest("[data-studio-view-all]");
+        if (allBtn) {
+          setStudioViewAll(!studioViewAll);
+        }
+      });
+      studioTabsBarEl.addEventListener("keydown", function (ev) {
+        var btns = Array.prototype.slice.call(studioTabsBarEl.querySelectorAll(".studio-tab"));
+        var idx = btns.indexOf(document.activeElement);
+        if (idx === -1) return;
+        var nextIdx = -1;
+        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % btns.length;
+        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + btns.length) % btns.length;
+        else if (ev.key === "Home") nextIdx = 0;
+        else if (ev.key === "End") nextIdx = btns.length - 1;
+        if (nextIdx !== -1) {
+          ev.preventDefault();
+          btns[nextIdx].focus();
+          btns[nextIdx].click();
+        }
+      });
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    var link = ev.target.closest('a[href^="#"]');
+    if (!link) return;
+    var href = link.getAttribute("href");
+    if (!href || href.length < 2) return;
+    var targetId = href.slice(1);
+    if (!isStudioId(targetId)) return;
+    ev.preventDefault();
+    try {
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", "#" + targetId);
+      }
+    } catch (e) {}
+    jumpToStudio(targetId, true);
+  });
+
+  function routeStudioFromHash(scrollNow) {
+    var h = (window.location.hash || "").replace(/^#/, "");
+    if (isStudioId(h)) {
+      activateStudio(h);
+      if (scrollNow) {
+        jumpToStudio(h, true);
+      } else {
+        setTimeout(function () { jumpToStudio(h, false); }, 0);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener("hashchange", function () { routeStudioFromHash(true); });
+  if (!routeStudioFromHash(false)) {
+    syncStudioDeck();
+  }
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 28-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -4428,7 +5058,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v4.0 (60 Tools · 39 URIs) & CLI Command Theater (40 Interactive Sessions)
+     10. Chapter VI — MCP v4.1 (62 Tools · 41 URIs) & CLI Command Theater (42 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -4445,13 +5075,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v4.0.0 stdio handshake (60 Tools · 39 URIs)</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v4.1.0 stdio handshake (62 Tools · 41 URIs)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 60 tools · 39 URIs (incl. <span class="hl-key">omni://shop/tax-provision</span> &amp; <span class="hl-key">omni://shop/board-pack</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/board-pack</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">boardpack-1.0</span>", "status": "<span class="hl-key">CRITICAL_GOVERNANCE_ALERT</span>", "governance_score": <span class="hl-key">63</span>, "grade": "<span class="hl-key">D</span>",\n' +
-        '   "master_merkle_root": "<span class="hl-ok">cb9b0106d58c…0ca704eb</span>", "all_subengines_verified": <span class="hl-ok">true</span>, "merkle_chain_verified": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 62 tools · 41 URIs (incl. <span class="hl-key">omni://shop/lease-accounting</span> &amp; <span class="hl-key">omni://shop/valuation</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/valuation</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">valuation-1.0</span>", "wacc_pct": <span class="hl-key">12.48125</span>, "blended_ev_usd": <span class="hl-ok">24577437.81</span>, "blended_equity_usd": <span class="hl-ok">24847437.81</span>,\n' +
+        '   "implied_share_price_usd": <span class="hl-ok">1.4604</span>, "rule_of_40_pct": <span class="hl-ok">50.0</span>, "dcf_conservation_verified": <span class="hl-ok">true</span>, "ev_bridge_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -4470,7 +5100,7 @@
         '<span class="hl-ok">●</span> Watching <span class="hl-key">./inbox</span> (SHA-256 folder state polling · debounce 2.0s)\n' +
         '<span class="hl-dim">[08:02:14]</span> Detected <span class="hl-key">shopify_orders_today.csv</span> + <span class="hl-key">etsy_ledger.csv</span>\n' +
         '<span class="hl-ok">[08:02:16]</span> Close completed in <span class="hl-ok">205.9ms</span> · chain_hash linked\n' +
-        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/cap-table</span>, <span class="hl-key">omni://shop/intercompany</span> &amp; <span class="hl-key">omni://shop/cfo-brief</span>'
+        '<span class="hl-ok">[08:02:16]</span> Atomic snapshot updated → <span class="hl-key">omni://shop/latest</span>, <span class="hl-key">omni://shop/lease-accounting</span>, <span class="hl-key">omni://shop/valuation</span> &amp; <span class="hl-key">omni://shop/board-pack</span>'
     },
     ledger: {
       cmd: "omni-one ledger --demo --format beancount",
@@ -4902,6 +5532,30 @@
         '<span class="hl-ok">✓</span> 4 Master Invariants: <span class="hl-ok">all_subengines_verified</span> · <span class="hl-ok">governance_score_valid</span> · <span class="hl-ok">merkle_chain_verified</span> · <span class="hl-ok">strict_csp_html_verified</span>\n' +
         '<span class="hl-ok">✓</span> Strict-CSP Zero-CDN HTML Packet: <span class="hl-ok">28,093 bytes</span> (default-src \'none\') → <span class="hl-key">./omni-board-pack.html</span>\n' +
         '<span class="hl-ok">✓</span> Merkle-of-Merkles Master Root (8 leaves, depth 3): <span class="hl-dim">cb9b0106d58c57649b55912dc191fbca…0ca704eb · live in #board-studio</span>'
+    },
+    "lease-accounting": {
+      cmd: "omni-one lease-accounting --demo",
+      output:
+        '<span class="hl-dim"># FASB ASC 842 / IFRS 16 Lease Accounting, ROU Asset &amp; Footnote Maturity Engine (lease842-1.0 · ADR-0022 · 0c drift)</span>\n' +
+        '<span class="hl-ok">✓</span> Status: <span class="hl-ok">ASC842_COMPLIANT</span> · 3 Leases (2 Operating: <span class="hl-key">LSE-WH-01</span> Dallas Warehouse 36m w/ 2m free-rent + 3% esc, <span class="hl-key">LSE-HQ-02</span> HQ Studio 24m; 1 Finance: <span class="hl-key">LSE-EQ-03</span> Packaging 36m)\n' +
+        '<span class="hl-ok">✓</span> Initial ROU Asset: <span class="hl-ok">$677,584.19</span> · Initial Lease Liability: <span class="hl-ok">$673,584.19</span> (ST <span class="hl-ok">$222,291.41</span> + LT <span class="hl-ok">$451,292.78</span> · 0c drift)\n' +
+        '<span class="hl-ok">✓</span> ASC 842 Footnote Maturity Tie-Out: Undiscounted <span class="hl-ok">$740,289.60</span> − Imputed Interest <span class="hl-key">$66,705.41</span> == <span class="hl-ok">$673,584.19</span> (0c drift)\n' +
+        '  Weighted-Avg Remaining Term: <span class="hl-ok">32.58 mo</span> (2.72 yr) · Weighted-Avg IBR: <span class="hl-ok">6.52%</span>\n' +
+        '<span class="hl-ok">✓</span> Period-1 Expense: <span class="hl-ok">$23,826.10</span> vs Cash <span class="hl-dim">$11,700.00</span> (LSE-WH-01 free-rent liability accretion <span class="hl-key">+$2,081.58</span> M1 / <span class="hl-key">+$2,093.03</span> M2)\n' +
+        '<span class="hl-ok">✓</span> 6-Way Proof: <span class="hl-ok">liability_conservation_verified</span> · <span class="hl-ok">rou_conservation_verified</span> · <span class="hl-ok">straight_line_verified</span> · <span class="hl-ok">maturity_tieout_verified</span> · <span class="hl-ok">liability_split_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
+        '<span class="hl-ok">✓</span> Balanced 14-line CPA GL <span class="hl-ok">$709,449.81</span> DR == CR (0c) · <span class="hl-dim">merkle_root 024b1da38e8b88ff7ef756e5ef6b133b…5f77707 · omni://shop/lease-accounting</span>'
+    },
+    valuation: {
+      cmd: "omni-one valuation --demo",
+      output:
+        '<span class="hl-dim"># 5-Year CAPM/WACC DCF, EV-to-Equity Bridge &amp; Comps Football Field Valuation Engine (valuation-1.0 · ADR-0022 · 0c drift)</span>\n' +
+        '<span class="hl-key">!</span> Status: <span class="hl-key">TERMINAL_VALUE_HEAVY</span> · CAPM WACC <span class="hl-ok">12.48125%</span> (Ke <span class="hl-ok">13.625%</span> · After-Tax Kd <span class="hl-ok">6.00%</span> · 85/15 capital weights)\n' +
+        '<span class="hl-ok">✓</span> PV Explicit 5-Yr UFCF: <span class="hl-ok">$5,824,426.34</span> · Gordon EV (3.00% g): <span class="hl-ok">$22,239,234.44</span> ($1.3229/sh) · Exit Mult EV (9.0x): <span class="hl-ok">$26,915,641.18</span> ($1.5978/sh)\n' +
+        '<span class="hl-ok">✓</span> Blended DCF EV: <span class="hl-ok">$24,577,437.81</span> (TV Share 76.30%) · EV Bridge: −Debt $1,180,000 +Cash $1,450,000 (Net Cash <span class="hl-ok">+$270,000.00</span>)\n' +
+        '<span class="hl-ok">✓</span> Blended Equity Value: <span class="hl-ok">$24,847,437.81</span> · Implied Share Price: <span class="hl-ok">$1.4604/sh</span> (17,014,513 FD) · Rule-of-40: <span class="hl-ok">50.00%</span> (RULE_OF_40_OUTPERFORMER)\n' +
+        '<span class="hl-ok">✓</span> Composite 60/40 Football Field EV: <span class="hl-ok">$16.58M – $19.68M – $23.50M</span> (5-Method Span $5.40M – $30.51M)\n' +
+        '<span class="hl-ok">✓</span> 4-Way Proof: <span class="hl-ok">ufcf_conservation_verified</span> · <span class="hl-ok">dcf_conservation_verified</span> · <span class="hl-ok">ev_bridge_verified</span> · <span class="hl-ok">sensitivity_monotonicity_verified</span>\n' +
+        '<span class="hl-ok">✓</span> Merkle Root (13 leaves): <span class="hl-dim">50241a2b768467154e9667af693b409d…54b3f514 · live in #valuation-studio · omni://shop/valuation</span>'
     }
   };
 
@@ -4961,9 +5615,19 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Live 5-Year CAPM/WACC DCF & Comps Football Field Studio (#valuation-studio)", sub: "Interactive 5-year DCF simulator: Base $24.58M EV ($1.4604/sh) → Strategic Bull $35M+ ($2.07/sh) → Rate-Hike Bear w/ 3×3 monotonic heatmap", cat: "Action", run: function () {
+      jumpToStudio("valuation-studio", true);
+    }},
+    { title: "Inspect FASB ASC 842 / IFRS 16 Lease Accounting (41 · lease-accounting)", sub: "3 leases (2 Op, 1 Fin) · ROU $677,584.19 · Liab $673,584.19 ($222.3k ST + $451.3k LT) · Footnote $740.3k − $66.7k · $709,449.81 GL (0c)", cat: "Action", run: function () {
+      renderSession("lease-accounting");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect 5-Year CAPM/WACC DCF & Comps Valuation Engine (42 · valuation)", sub: "WACC 12.48125% · Blended EV $24.58M · Equity $24.85M ($1.4604/sh) · Rule-of-40 50.0% · 5-Method Football Field & 3×3 matrix (0c)", cat: "Action", run: function () {
+      renderSession("valuation");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Live 8-Pillar Boardroom Governance & Merkle-of-Merkles Studio (#board-studio)", sub: "Interactive 8-engine boardroom simulator: 63/100 (D) → 90/100 (A) → 97/100 (A) with live pure-JS RFC-6962 depth-3 Master Root rehashing", cat: "Action", run: function () {
-      var el = document.getElementById("board-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("board-studio", true);
     }},
     { title: "Inspect ASC 740 Corporate Tax Provision & IRC §41 R&D Credit (39 · tax-provision)", sub: "M-1 $850k → $840k · R&D Credit $37,800 · DTA $24.8k/DTL $31.4k · Provision $188,267.75 (22.15% ETR) · Q4 Due $40k · $213,096 GL (0c)", cat: "Action", run: function () {
       renderSession("tax-provision");
@@ -4974,8 +5638,7 @@
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
     { title: "Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio)", sub: "Exact integer-cent FDIC sweep simulator: $800k → $0 uninsured, APY 0.37% → 4.03% (4.45% CA TEY), +$53,115/yr gross & $5,422/yr CA tax saved", cat: "Action", run: function () {
-      var el = document.getElementById("treasury-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("treasury-studio", true);
     }},
     { title: "Inspect Corporate Treasury FDIC Sweep & T-Bill Ladder (37 · treasury-sweep)", sub: "$1.45M cash · $800k → $0 uninsured · APY 0.37% → 4.03% (4.45% TEY) · +$53,114.92/yr gross · $5,421.90/yr CA tax saved · $1.25M GL (0c)", cat: "Action", run: function () {
       renderSession("treasury-sweep");
@@ -4986,8 +5649,7 @@
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
     { title: "Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio)", sub: "Exact integer-cent debt & covenant simulator: $1.18M debt, 40.62% RBF APR, DSCR 0.99x BREACH → Refinance RBF COMPLIANT (1.51x) & SOFR +300 bps shock", cat: "Action", run: function () {
-      var el = document.getElementById("debt-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("debt-studio", true);
     }},
     { title: "Inspect Debt Schedule, Bank Covenants & SOFR Stress (35 · debt-covenants)", sub: "$1,180,000 debt · RBF-01 40.62% APR (49.10% EAR) · DSCR 0.99x COVENANT_BREACH (-$127,947.35 cushion) · SOFR +300bps +$9.3k · $52,804.83 GL (0c)", cat: "Action", run: function () {
       renderSession("debt-covenants");
@@ -4998,8 +5660,7 @@
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
     { title: "Live Startup Cap Table, SAFE & Exit Waterfall Studio (#captable-studio)", sub: "Exact BigInt rational + 10,000 bps Hamilton solver: 17,014,513 FD sh, 49.96% Founders, $8M TAKE_PREFERENCE vs $20M CONVERT_TO_COMMON", cat: "Action", run: function () {
-      var el = document.getElementById("captable-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("captable-studio", true);
     }},
     { title: "Inspect Startup Cap Table & Exit Waterfall Simulator (33 · cap-table)", sub: "Pre $12M + $3M Series A = $15M Post · $0.8816 PPS · 17,014,513 FD sh · Founders 49.96% · $20M Exit $11,101,633.37 (0c)", cat: "Action", run: function () {
       renderSession("cap-table");
@@ -5010,8 +5671,7 @@
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
     { title: "Live Browser RFC-6962 Cryptographic Tamper & Merkle Proof Playground (#vcp-studio)", sub: "Pure-JS FIPS 180-4 SHA-256 over real kpi:true_profit ($169.09) 6-hop proof — flip +$0.01 and watch VERIFIED → TAMPERED", cat: "Action", run: function () {
-      var el = document.getElementById("vcp-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("vcp-studio", true);
     }},
     { title: "Inspect Employer Payroll Burden & Marginal Commissions (31 · payroll)", sub: "6 emp (5.5 FTE) · Gross $36,552 + Burden $5,991.86 (16.39%) = $42,543.86 · LER 9.33 · Balanced Accrual GL (0c)", cat: "Action", run: function () {
       renderSession("payroll");
@@ -5022,8 +5682,7 @@
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
     { title: "Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio)", sub: "Toggle FL/GA/WA/PA/CO/CA/TX/NY registrations & watch $14,791.68 → $6,774.84 → $0.00 exposure recompute live", cat: "Action", run: function () {
-      var el = document.getElementById("nexus-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("nexus-studio", true);
     }},
     { title: "Inspect FP&A Budget-vs-Actuals & Price/Volume Variance (29 · budget-variance)", sub: "YTD Rev $1.2M → $1,264,850 (+$64,850 = Vol +$123k + Price -$58.15k) · NI $100,859.60 · FY Reforecast $154,971.60 (0c)", cat: "Action", run: function () {
       renderSession("budget-variance");
@@ -5058,8 +5717,7 @@
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
     { title: "Interactive Ad-Spend POAS & Stop-Loss Studio (#poas-studio)", sub: "Test Golden Demo / Apparel / Skincare presets, Break-Even ROAS, Net Profit waterfall & Stop-Loss verdicts live", cat: "Action", run: function () {
-      var el = document.getElementById("poas-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("poas-studio", true);
     }},
     { title: "Inspect Recurring Revenue & Dunning Engine (21 · subscriptions)", sub: "Exact 0c MRR waterfall ($858→$1,066 · ARR $12,792 · NRR 113.99% · GRR 93.12% · 4.53x QR · $237/mo dunning)", cat: "Action", run: function () {
       renderSession("subscriptions");
@@ -5082,8 +5740,7 @@
       if (presetSmallTamperBtn) presetSmallTamperBtn.click();
     }},
     { title: "Interactive 30-Day Working-Capital Runway Simulator", sub: "Slide Opening Cash & Payout Lag, negotiate NET0 → SPLIT_50_50 → NET15/NET30 (+$934.40 lift)", cat: "Action", run: function () {
-      var el = document.getElementById("runway-studio");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+      jumpToStudio("runway-studio", true);
     }},
     { title: "Inspect Landed-Cost & Tariff Margin Shield (17 · landed-cost)", sub: "Exact 0c Hamilton apportionment ($2,344.25 landed · 1413 bps illusion) & +10%/+25%/+50% tariff stress tests", cat: "Action", run: function () {
       renderSession("landed-cost");
@@ -5157,7 +5814,7 @@
     }}
   ];
 
-  // Index all 27 Living Docs chapters
+  // Index all 28 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -5170,7 +5827,7 @@
     });
   });
 
-  // Index all 60 MCP tools (v4.0 Milestone)
+  // Index all 62 MCP tools (v4.1 Release)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -5207,7 +5864,9 @@
     treasury_sweep: "treasury-sweep",
     inventory_costing: "inventory-costing",
     tax_provision: "tax-provision",
-    board_pack: "board-pack"
+    board_pack: "board-pack",
+    lease_accounting: "lease-accounting",
+    valuation: "valuation"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help install install-dev demo close auto closes briefing scenarios \
-	test test-all test-cov e2e eval serve docker \
+	test test-parallel test-all test-cov e2e eval serve docker \
 	lint typecheck docs-check check-docs sdk-check pwa-smoke mcp-inspect \
 	bench bench-full verify format doctor clean
 
@@ -10,7 +10,7 @@ SRC = PYTHONPATH=src
 LOCALE ?= en
 
 help: ## Show available developer targets
-	@printf "Omni-One v3.4 Developer Targets:\n\n"
+	@printf "Omni-One v4.1 Developer Targets:\n\n"
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 install: ## Install minimal $0 runtime dependencies + editable package
@@ -65,6 +65,20 @@ mcp-inspect: ## Inspect live MCP JSON-RPC 2.0 server (tools, resources, prompts,
 
 test: ## Run unit, integration, and generated Python SDK tests (0 omni_one DeprecationWarnings)
 	$(SRC) $(PY) -m pytest tests/unit tests/integration sdks/gen/python/tests/ -W error::DeprecationWarning:omni_one -q
+
+test-parallel: ## Run unit, integration & SDK tests across 2 deterministic stdlib parallel shards
+	$(SRC) $(PY) -c 'import concurrent.futures, os, pathlib, shutil, subprocess, sys, tempfile, time; \
+roots = ["tests/unit", "tests/integration", "sdks/gen/python/tests"]; \
+files = sorted({str(p) for r in roots for p in pathlib.Path(r).rglob("test_*.py")}, key=lambda s: (-os.path.getsize(s), s)); \
+shards, weights = [[], []], [0, 0]; \
+[ (idx := 0 if weights[0] <= weights[1] else 1, shards[idx].append(f), weights.__setitem__(idx, weights[idx] + os.path.getsize(f))) for f in files ]; \
+t0 = time.perf_counter(); \
+run_shard = lambda i: (lambda td: (subprocess.run([sys.executable, "-m", "pytest", *shards[i], "-W", "error::DeprecationWarning:omni_one", "-q"], env={**os.environ, "OMNI_DATA_DIR": td, "DUCKDB_PATH": os.path.join(td, "omni.duckdb"), "AUDIT_PATH": os.path.join(td, "audit.jsonl")}, capture_output=True, text=True), td))(tempfile.mkdtemp(prefix=f"omni-shard-{i+1}-")); \
+ex = concurrent.futures.ThreadPoolExecutor(max_workers=2); \
+res = list(ex.map(run_shard, [0, 1])); ex.shutdown(wait=True); \
+[ (print(f"=== Shard {i+1}/2 ({len(shards[i])} files, rc={p.returncode}) ==="), print(p.stdout, end=""), print(p.stderr, end="", file=sys.stderr), shutil.rmtree(td, ignore_errors=True)) for i, (p, td) in enumerate(res) ]; \
+print(f"test-parallel finished in {time.perf_counter() - t0:.2f}s ({len(files)} test files across 2 shards)"); \
+sys.exit(0 if all(p.returncode == 0 for p, _ in res) else 1)'
 
 test-all: test sdk-check ## Run Python test suite plus TypeScript and codegen SDK checks
 
