@@ -21,6 +21,7 @@
  * mirrored here (and vice versa).
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -360,24 +361,24 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.9 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v4.0 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.9.0 with hlguo1/omni-one repo URL, v3.9 keywords and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.9.0");
+await ok("package.json bumped to 4.0.0 with hlguo1/omni-one repo URL, v4.0 keywords and zero runtime deps", async () => {
+  assert.equal(pkg.version, "4.0.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
-  assert.ok(String(pkg.description).includes("45 endpoints"), "package.json description missing 45 endpoints");
-  for (const kw of ["treasury", "fdic-sweep", "t-bills", "fifo-lifo", "asc-330", "lcnrv"]) {
+  assert.ok(String(pkg.description).includes("47 endpoints"), "package.json description missing 47 endpoints");
+  for (const kw of ["asc-740", "tax-provision", "rd-tax-credit", "board-pack", "merkle-of-merkle", "governance"]) {
     assert.ok((pkg.keywords ?? []).includes(kw), `package.json missing keyword ${kw}`);
   }
 });
 
-await ok('index.ts sets SDK_VERSION = "3.9.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.9\.0"/);
+await ok('index.ts sets SDK_VERSION = "4.0.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"4\.0\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -474,6 +475,11 @@ const V39_ENDPOINTS = {
   sellerInventoryCosting: "/api/v1/seller/inventory-costing",
 };
 
+const V40_ENDPOINTS = {
+  sellerTaxProvision: "/api/v1/seller/tax-provision",
+  sellerBoardPack: "/api/v1/seller/board-pack",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -491,6 +497,7 @@ const ALL_ENDPOINTS = {
   ...V37_ENDPOINTS,
   ...V38_ENDPOINTS,
   ...V39_ENDPOINTS,
+  ...V40_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -664,6 +671,25 @@ await ok("close.ts re-exports all 12 v3.9 treasury FDIC sweep & ASC 330 inventor
   }
 });
 
+await ok("close.ts re-exports all 11 v4.0 ASC 740 tax provision & 8-engine Board Pack types", async () => {
+  for (const sym of [
+    "TaxProvisionRequest",
+    "TaxProvisionM1Bridge",
+    "TaxProvisionSummary",
+    "TaxProvisionQuarterlyRow",
+    "TaxProvisionJournalEntry",
+    "TaxProvisionResponse",
+    "BoardPackRequest",
+    "BoardPackPillarCard",
+    "BoardPackResolution",
+    "BoardPackMerkleChain",
+    "BoardPackResponse",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
 const V24_INTERFACES = [
   "VerifyCloseResult",
   "SimulateProfitResult",
@@ -775,6 +801,13 @@ const V39_INTERFACES = [
   "TreasurySweepResponse",
   "InventoryCostingRequest",
   "InventoryCostingResponse",
+];
+
+const V40_INTERFACES = [
+  "TaxProvisionRequest",
+  "TaxProvisionResponse",
+  "BoardPackRequest",
+  "BoardPackResponse",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -952,6 +985,20 @@ const V39_SUB_INTERFACES = {
   ],
 };
 
+const V40_SUB_INTERFACES = {
+  TaxProvisionResponse: [
+    "TaxProvisionM1Bridge",
+    "TaxProvisionSummary",
+    "TaxProvisionQuarterlyRow",
+    "TaxProvisionJournalEntry",
+  ],
+  BoardPackResponse: [
+    "BoardPackPillarCard",
+    "BoardPackResolution",
+    "BoardPackMerkleChain",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -965,6 +1012,7 @@ const SUB_INTERFACES = {
   ...V37_SUB_INTERFACES,
   ...V38_SUB_INTERFACES,
   ...V39_SUB_INTERFACES,
+  ...V40_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -983,6 +1031,7 @@ for (const iface of [
   ...V37_INTERFACES,
   ...V38_INTERFACES,
   ...V39_INTERFACES,
+  ...V40_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -1079,6 +1128,11 @@ const V39_METHODS = [
   "auditInventoryCosting",
 ];
 
+const V40_METHODS = [
+  "computeTaxProvision",
+  "generateBoardPack",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -1095,6 +1149,7 @@ for (const method of [
   ...V37_METHODS,
   ...V38_METHODS,
   ...V39_METHODS,
+  ...V40_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1353,21 +1408,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerInventoryCosting, body, req);
     }
+    computeTaxProvision(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerTaxProvision, body, req);
+    }
+    generateBoardPack(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerBoardPack, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.9.0",
+    SDK_VERSION: "4.0.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.9.0" and all 45 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.9.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 45);
+await ok(`runtime SDK_VERSION === "4.0.0" and all 47 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "4.0.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 47);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1396,6 +1459,8 @@ await ok(`runtime SDK_VERSION === "3.9.0" and all 45 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerRevRec, "/api/v1/seller/rev-rec");
   assert.equal(sdk.ENDPOINTS.sellerTreasurySweep, "/api/v1/seller/treasury-sweep");
   assert.equal(sdk.ENDPOINTS.sellerInventoryCosting, "/api/v1/seller/inventory-costing");
+  assert.equal(sdk.ENDPOINTS.sellerTaxProvision, "/api/v1/seller/tax-provision");
+  assert.equal(sdk.ENDPOINTS.sellerBoardPack, "/api/v1/seller/board-pack");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1467,6 +1532,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditDebtCovenants() and r
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes optimizeTreasurySweep() and auditInventoryCosting()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.optimizeTreasurySweep, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.auditInventoryCosting, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes computeTaxProvision() and generateBoardPack()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.computeTaxProvision, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.generateBoardPack, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -19442,6 +19516,2135 @@ await ok("sidecar roundtrip: auditInventoryCosting fails fast on 400 (1 attempt)
   );
   await assert.rejects(client.auditInventoryCosting({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on auditInventoryCosting must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// v4.0 Major Release Parity: ASC 740 Tax Provision & 8-Engine Board Pack
+// ---------------------------------------------------------------------------
+
+function canonicalJson(obj) {
+  if (obj === null || typeof obj !== "object") return JSON.stringify(obj);
+  if (Array.isArray(obj)) return "[" + obj.map(canonicalJson).join(",") + "]";
+  const keys = Object.keys(obj).sort();
+  return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson(obj[k])).join(",") + "}";
+}
+
+function rfc6962HashLeaf(payload) {
+  return createHash("sha256")
+    .update(Buffer.concat([Buffer.from([0x00]), Buffer.from(payload, "utf8")]))
+    .digest("hex");
+}
+
+function rfc6962HashNode(leftHex, rightHex) {
+  return createHash("sha256")
+    .update(
+      Buffer.concat([
+        Buffer.from([0x01]),
+        Buffer.from(leftHex, "hex"),
+        Buffer.from(rightHex, "hex"),
+      ]),
+    )
+    .digest("hex");
+}
+
+function rfc6962MerkleRoot(leafHashes) {
+  if (!leafHashes.length) return createHash("sha256").update(Buffer.alloc(0)).digest("hex");
+  let level = [...leafHashes];
+  while (level.length > 1) {
+    if (level.length % 2 === 1) level.push(level[level.length - 1]);
+    const next = [];
+    for (let i = 0; i < level.length; i += 2) {
+      next.push(rfc6962HashNode(level[i], level[i + 1]));
+    }
+    level = next;
+  }
+  return level[0];
+}
+
+function rfc6962VerifyProof(leafHex, proof, expectedRoot) {
+  let cur = leafHex;
+  for (const step of proof) {
+    cur = step.side === "left" ? rfc6962HashNode(step.hash, cur) : rfc6962HashNode(cur, step.hash);
+  }
+  return cur === expectedRoot;
+}
+
+function goldenTaxProvisionPayload() {
+  return (
+{
+  "schema_version": "taxprov-1.0",
+  "shop_name": "our shop",
+  "tax_year": 2026,
+  "generated_at": "2026-12-08T02:00:56.596286+00:00",
+  "status": "ESTIMATED_PAYMENT_DUE",
+  "summary": "our shop ASC 740 Tax Provision (TY 2026) [ESTIMATED_PAYMENT_DUE]: Pre-Tax Book $850,000.00 -> Taxable Income $840,000.00 | Current Tax $181,734.00 (after $37,800.00 IRC \u00a741 R&D credit) + Deferred Tax +$6,533.75 = Total Provision $188,267.75 (ETR 22.15%)",
+  "summary_text": "our shop ASC 740 Tax Provision (TY 2026) [ESTIMATED_PAYMENT_DUE]: Pre-Tax Book $850,000.00 -> Taxable Income $840,000.00 | Current Tax $181,734.00 (after $37,800.00 IRC \u00a741 R&D credit) + Deferred Tax +$6,533.75 = Total Provision $188,267.75 (ETR 22.15%). Combined enacted rate 26.135% (Fed 21.00% + Net State 5.135%); DTA $24,828.25 / DTL $31,362.00; IRC \u00a76655 Safe Harbor $160,000.00 (Q4 Cash Due $40,000.00); CPA Journal DR == CR $213,096.00; 4 alert(s) raised.",
+  "m1_bridge": {
+    "pre_tax_book_income_cents": 85000000,
+    "pre_tax_book_income_usd": 850000.0,
+    "permanent_differences": [
+      {
+        "id": "PERM-MEALS-50",
+        "name": "50% Disallowed Business Meals",
+        "category": "IRC_274_MEALS",
+        "amount_cents": 1800000,
+        "amount_usd": 18000.0,
+        "direction": "ADD_BACK",
+        "tax_effect_cents": 470430,
+        "tax_effect_usd": 4704.3
+      },
+      {
+        "id": "PERM-PENALTIES",
+        "name": "Non-Deductible Regulatory/Parking Penalties",
+        "category": "IRC_162F_PENALTIES",
+        "amount_cents": 700000,
+        "amount_usd": 7000.0,
+        "direction": "ADD_BACK",
+        "tax_effect_cents": 182945,
+        "tax_effect_usd": 1829.45
+      },
+      {
+        "id": "PERM-MUNI-INTEREST",
+        "name": "Tax-Exempt Municipal Bond Interest",
+        "category": "IRC_103_EXEMPT_INCOME",
+        "amount_cents": -1000000,
+        "amount_usd": -10000.0,
+        "direction": "DEDUCTION",
+        "tax_effect_cents": -261350,
+        "tax_effect_usd": -2613.5
+      }
+    ],
+    "net_permanent_diff_cents": 1500000,
+    "net_permanent_diff_usd": 15000.0,
+    "temporary_differences": [
+      {
+        "id": "TEMP-MACRS-DEPR",
+        "name": "MACRS Accelerated Depreciation vs GAAP SL",
+        "category": "IRC_168_DEPRECIATION",
+        "amount_cents": -12000000,
+        "amount_usd": -120000.0,
+        "deferred_classification": "DTL",
+        "dta_cents": 0,
+        "dta_usd": 0.0,
+        "dtl_cents": 3136200,
+        "dtl_usd": 31362.0,
+        "deferred_tax_expense_impact_cents": 3136200,
+        "deferred_tax_expense_impact_usd": 31362.0
+      },
+      {
+        "id": "TEMP-ASC606-DEFREV",
+        "name": "ASC 606 Deferred Revenue Tax Acceleration",
+        "category": "IRC_451C_DEFERRED_REV",
+        "amount_cents": 4500000,
+        "amount_usd": 45000.0,
+        "deferred_classification": "DTA",
+        "dta_cents": 1176075,
+        "dta_usd": 11760.75,
+        "dtl_cents": 0,
+        "dtl_usd": 0.0,
+        "deferred_tax_expense_impact_cents": -1176075,
+        "deferred_tax_expense_impact_usd": -11760.75
+      },
+      {
+        "id": "TEMP-SEC461-ACCRUALS",
+        "name": "Accrued Bonus & Warranty Reserves (Sec. 461)",
+        "category": "IRC_461H_ACCRUALS",
+        "amount_cents": 3500000,
+        "amount_usd": 35000.0,
+        "deferred_classification": "DTA",
+        "dta_cents": 914725,
+        "dta_usd": 9147.25,
+        "dtl_cents": 0,
+        "dtl_usd": 0.0,
+        "deferred_tax_expense_impact_cents": -914725,
+        "deferred_tax_expense_impact_usd": -9147.25
+      },
+      {
+        "id": "TEMP-ASC326-CECL",
+        "name": "ASC 326 CECL Bad Debt Allowance",
+        "category": "IRC_166_BAD_DEBT",
+        "amount_cents": 1500000,
+        "amount_usd": 15000.0,
+        "deferred_classification": "DTA",
+        "dta_cents": 392025,
+        "dta_usd": 3920.25,
+        "dtl_cents": 0,
+        "dtl_usd": 0.0,
+        "deferred_tax_expense_impact_cents": -392025,
+        "deferred_tax_expense_impact_usd": -3920.25
+      }
+    ],
+    "net_temporary_diff_cents": -2500000,
+    "net_temporary_diff_usd": -25000.0,
+    "taxable_income_cents": 84000000,
+    "taxable_income_usd": 840000.0,
+    "federal_taxable_income_cents": 78540000,
+    "federal_taxable_income_usd": 785400.0,
+    "nol_generated_cents": 0,
+    "nol_generated_usd": 0.0,
+    "m1_bridge_verified": true
+  },
+  "provision_summary": {
+    "federal_statutory_rate_pct": 21.0,
+    "blended_state_rate_pct": 6.5,
+    "net_state_rate_pct": 5.135,
+    "combined_statutory_rate_pct": 26.135,
+    "pre_tax_book_income_cents": 85000000,
+    "pre_tax_book_income_usd": 850000.0,
+    "net_permanent_diff_cents": 1500000,
+    "net_permanent_diff_usd": 15000.0,
+    "net_temporary_diff_cents": -2500000,
+    "net_temporary_diff_usd": -25000.0,
+    "taxable_income_cents": 84000000,
+    "taxable_income_usd": 840000.0,
+    "federal_taxable_income_cents": 78540000,
+    "federal_taxable_income_usd": 785400.0,
+    "nol_generated_cents": 0,
+    "nol_generated_usd": 0.0,
+    "current_federal_tax_gross_cents": 16493400,
+    "current_federal_tax_gross_usd": 164934.0,
+    "rd_credit_gross_cents": 3780000,
+    "rd_credit_gross_usd": 37800.0,
+    "rd_credit_applied_current_cents": 3780000,
+    "rd_credit_applied_current_usd": 37800.0,
+    "current_federal_tax_net_cents": 12713400,
+    "current_federal_tax_net_usd": 127134.0,
+    "current_state_tax_cents": 5460000,
+    "current_state_tax_usd": 54600.0,
+    "current_tax_gross_cents": 21953400,
+    "current_tax_gross_usd": 219534.0,
+    "current_tax_net_cents": 18173400,
+    "current_tax_net_usd": 181734.0,
+    "temp_dta_cents": 2482825,
+    "temp_dta_usd": 24828.25,
+    "nol_dta_cents": 0,
+    "nol_dta_usd": 0.0,
+    "rd_credit_carryforward_dta_cents": 0,
+    "rd_credit_carryforward_dta_usd": 0.0,
+    "gross_dta_cents": 2482825,
+    "gross_dta_usd": 24828.25,
+    "valuation_allowance_cents": 0,
+    "valuation_allowance_usd": 0.0,
+    "total_dta_cents": 2482825,
+    "total_dta_usd": 24828.25,
+    "total_dtl_cents": 3136200,
+    "total_dtl_usd": 31362.0,
+    "net_deferred_tax_position_cents": -653375,
+    "net_deferred_tax_position_usd": -6533.75,
+    "net_deferred_tax_expense_cents": 653375,
+    "net_deferred_tax_expense_usd": 6533.75,
+    "total_tax_provision_cents": 18826775,
+    "total_tax_provision_usd": 188267.75,
+    "effective_tax_rate_pct": 22.15,
+    "etr_vs_federal_bps": 115,
+    "etr_vs_combined_bps": -399,
+    "net_income_after_tax_cents": 66173225,
+    "net_income_after_tax_usd": 661732.25,
+    "required_annual_safe_harbor_cents": 16000000,
+    "required_annual_safe_harbor_usd": 160000.0,
+    "total_estimated_payments_ytd_cents": 12000000,
+    "total_estimated_payments_ytd_usd": 120000.0,
+    "q4_cash_due_cents": 4000000,
+    "q4_cash_due_usd": 40000.0,
+    "remaining_safe_harbor_due_cents": 4000000,
+    "remaining_safe_harbor_due_usd": 40000.0,
+    "extension_true_up_due_cents": 2173400,
+    "extension_true_up_due_usd": 21734.0,
+    "overpayment_refund_cents": 0,
+    "overpayment_refund_usd": 0.0,
+    "safe_harbor_method": "PRIOR_YEAR_100PCT_SAFE_HARBOR",
+    "is_large_corp": false
+  },
+  "etr_reconciliation": {
+    "pre_tax_book_income_cents": 85000000,
+    "pre_tax_book_income_usd": 850000.0,
+    "federal_statutory_rate_pct": 21.0,
+    "combined_statutory_rate_pct": 26.135,
+    "expected_tax_at_fed_statutory_cents": 17850000,
+    "expected_tax_at_fed_statutory_usd": 178500.0,
+    "bridge_items": [
+      {
+        "code": "STATE_TAX_NET_OF_FED",
+        "label": "State & Local Income Taxes (Net of Federal Benefit, 5.135%)",
+        "category": "STATE_TAX",
+        "tax_effect_cents": 4364750,
+        "tax_effect_usd": 43647.5,
+        "rate_impact_pct": 5.14
+      },
+      {
+        "code": "PERM:PERM-MEALS-50",
+        "label": "Permanent Diff: 50% Disallowed Business Meals",
+        "category": "PERMANENT_DIFFERENCE",
+        "tax_effect_cents": 470430,
+        "tax_effect_usd": 4704.3,
+        "rate_impact_pct": 0.55
+      },
+      {
+        "code": "PERM:PERM-MUNI-INTEREST",
+        "label": "Permanent Diff: Tax-Exempt Municipal Bond Interest",
+        "category": "PERMANENT_DIFFERENCE",
+        "tax_effect_cents": -261350,
+        "tax_effect_usd": -2613.5,
+        "rate_impact_pct": -0.31
+      },
+      {
+        "code": "PERM:PERM-PENALTIES",
+        "label": "Permanent Diff: Non-Deductible Regulatory/Parking Penalties",
+        "category": "PERMANENT_DIFFERENCE",
+        "tax_effect_cents": 182945,
+        "tax_effect_usd": 1829.45,
+        "rate_impact_pct": 0.22
+      },
+      {
+        "code": "IRC_41_RD_CREDIT",
+        "label": "IRC \u00a741 Federal R&D Tax Credit (ASC_STANDARD_14PCT)",
+        "category": "TAX_CREDIT",
+        "tax_effect_cents": -3780000,
+        "tax_effect_usd": -37800.0,
+        "rate_impact_pct": -4.45
+      }
+    ],
+    "bridge_items_sum_cents": 976775,
+    "bridge_items_sum_usd": 9767.75,
+    "total_tax_provision_cents": 18826775,
+    "total_tax_provision_usd": 188267.75,
+    "effective_tax_rate_pct": 22.15,
+    "etr_variance_vs_fed_pct": 1.15,
+    "etr_variance_vs_combined_pct": -3.99,
+    "etr_reconciliation_verified": true
+  },
+  "rd_credit_detail": {
+    "method": "ASC_STANDARD_14PCT",
+    "asc_rate_pct": 14.0,
+    "current_year_qre_cents": 42000000,
+    "current_year_qre_usd": 420000.0,
+    "prior_3yr_qre_cents": [
+      26000000,
+      30000000,
+      34000000
+    ],
+    "prior_3yr_qre_usd": [
+      260000.0,
+      300000.0,
+      340000.0
+    ],
+    "prior_3yr_avg_qre_cents": 30000000,
+    "prior_3yr_avg_qre_usd": 300000.0,
+    "base_amount_cents": 15000000,
+    "base_amount_usd": 150000.0,
+    "excess_qre_cents": 27000000,
+    "excess_qre_usd": 270000.0,
+    "gross_credit_cents": 3780000,
+    "gross_credit_usd": 37800.0,
+    "is_qualified_small_business": true,
+    "qsb_payroll_offset_cap_cents": 50000000,
+    "qsb_payroll_offset_cap_usd": 500000.0,
+    "qsb_payroll_offset_requested_cents": 0,
+    "qsb_payroll_offset_requested_usd": 0.0,
+    "qsb_payroll_offset_applied_cents": 0,
+    "qsb_payroll_offset_applied_usd": 0.0,
+    "qsb_payroll_offset_capped": false,
+    "income_tax_credit_available_cents": 3780000,
+    "income_tax_credit_available_usd": 37800.0,
+    "income_tax_credit_applied_current_cents": 3780000,
+    "income_tax_credit_applied_current_usd": 37800.0,
+    "income_tax_credit_carryforward_cents": 0,
+    "income_tax_credit_carryforward_usd": 0.0
+  },
+  "estimated_tax_summary": {
+    "tax_year": 2026,
+    "is_large_corp": false,
+    "safe_harbor_method": "PRIOR_YEAR_100PCT_SAFE_HARBOR",
+    "current_year_tax_liability_cents": 18173400,
+    "current_year_tax_liability_usd": 181734.0,
+    "prior_year_tax_liability_cents": 16000000,
+    "prior_year_tax_liability_usd": 160000.0,
+    "required_annual_safe_harbor_cents": 16000000,
+    "required_annual_safe_harbor_usd": 160000.0,
+    "total_payments_made_ytd_cents": 12000000,
+    "total_payments_made_ytd_usd": 120000.0,
+    "remaining_safe_harbor_due_cents": 4000000,
+    "remaining_safe_harbor_due_usd": 40000.0,
+    "q4_due_date": "2026-12-15",
+    "q4_cash_due_cents": 4000000,
+    "q4_cash_due_usd": 40000.0,
+    "extension_due_date": "2027-04-15",
+    "extension_true_up_due_cents": 2173400,
+    "extension_true_up_due_usd": 21734.0,
+    "overpayment_refund_cents": 0,
+    "overpayment_refund_usd": 0.0,
+    "below_irs_500_de_minimis": false,
+    "safe_harbor_met": false
+  },
+  "quarterly_schedule": [
+    {
+      "quarter": "Q1",
+      "quarter_number": 1,
+      "due_date": "2026-04-15",
+      "required_cents": 4000000,
+      "required_usd": 40000.0,
+      "paid_cents": 4000000,
+      "paid_usd": 40000.0,
+      "quarter_variance_cents": 0,
+      "quarter_variance_usd": 0.0,
+      "cumulative_required_cents": 4000000,
+      "cumulative_required_usd": 40000.0,
+      "cumulative_paid_cents": 4000000,
+      "cumulative_paid_usd": 40000.0,
+      "cumulative_shortfall_cents": 0,
+      "cumulative_shortfall_usd": 0.0,
+      "cumulative_overpayment_cents": 0,
+      "cumulative_overpayment_usd": 0.0,
+      "remaining_due_cents": 0,
+      "remaining_due_usd": 0.0,
+      "status": "PAID"
+    },
+    {
+      "quarter": "Q2",
+      "quarter_number": 2,
+      "due_date": "2026-06-15",
+      "required_cents": 4000000,
+      "required_usd": 40000.0,
+      "paid_cents": 4000000,
+      "paid_usd": 40000.0,
+      "quarter_variance_cents": 0,
+      "quarter_variance_usd": 0.0,
+      "cumulative_required_cents": 8000000,
+      "cumulative_required_usd": 80000.0,
+      "cumulative_paid_cents": 8000000,
+      "cumulative_paid_usd": 80000.0,
+      "cumulative_shortfall_cents": 0,
+      "cumulative_shortfall_usd": 0.0,
+      "cumulative_overpayment_cents": 0,
+      "cumulative_overpayment_usd": 0.0,
+      "remaining_due_cents": 0,
+      "remaining_due_usd": 0.0,
+      "status": "PAID"
+    },
+    {
+      "quarter": "Q3",
+      "quarter_number": 3,
+      "due_date": "2026-09-15",
+      "required_cents": 4000000,
+      "required_usd": 40000.0,
+      "paid_cents": 4000000,
+      "paid_usd": 40000.0,
+      "quarter_variance_cents": 0,
+      "quarter_variance_usd": 0.0,
+      "cumulative_required_cents": 12000000,
+      "cumulative_required_usd": 120000.0,
+      "cumulative_paid_cents": 12000000,
+      "cumulative_paid_usd": 120000.0,
+      "cumulative_shortfall_cents": 0,
+      "cumulative_shortfall_usd": 0.0,
+      "cumulative_overpayment_cents": 0,
+      "cumulative_overpayment_usd": 0.0,
+      "remaining_due_cents": 0,
+      "remaining_due_usd": 0.0,
+      "status": "PAID"
+    },
+    {
+      "quarter": "Q4",
+      "quarter_number": 4,
+      "due_date": "2026-12-15",
+      "required_cents": 4000000,
+      "required_usd": 40000.0,
+      "paid_cents": 0,
+      "paid_usd": 0.0,
+      "quarter_variance_cents": -4000000,
+      "quarter_variance_usd": -40000.0,
+      "cumulative_required_cents": 16000000,
+      "cumulative_required_usd": 160000.0,
+      "cumulative_paid_cents": 12000000,
+      "cumulative_paid_usd": 120000.0,
+      "cumulative_shortfall_cents": 4000000,
+      "cumulative_shortfall_usd": 40000.0,
+      "cumulative_overpayment_cents": 0,
+      "cumulative_overpayment_usd": 0.0,
+      "remaining_due_cents": 4000000,
+      "remaining_due_usd": 40000.0,
+      "status": "DUE"
+    }
+  ],
+  "journal_entries": [
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "CURRENT_TAX_FEDERAL",
+      "account_code": "8100",
+      "account_name": "Income Tax Expense \u2014 Current (Federal)",
+      "account_type": "EXPENSE",
+      "debit_cents": 12713400,
+      "credit_cents": 0,
+      "debit_usd": 127134.0,
+      "credit_usd": 0.0,
+      "memo": "Record TY 2026 current federal corporate income tax expense (net of IRC \u00a741 credits)",
+      "citation": "[taxprov:current_fed_exp:2026]"
+    },
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "CURRENT_TAX_FEDERAL",
+      "account_code": "2310",
+      "account_name": "Federal Income Tax Payable",
+      "account_type": "LIABILITY",
+      "debit_cents": 0,
+      "credit_cents": 12713400,
+      "debit_usd": 0.0,
+      "credit_usd": 127134.0,
+      "memo": "Accrue TY 2026 federal corporate income tax payable (Form 1120)",
+      "citation": "[taxprov:current_fed_pay:2026]"
+    },
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "CURRENT_TAX_STATE",
+      "account_code": "8110",
+      "account_name": "Income Tax Expense \u2014 Current (State)",
+      "account_type": "EXPENSE",
+      "debit_cents": 5460000,
+      "credit_cents": 0,
+      "debit_usd": 54600.0,
+      "credit_usd": 0.0,
+      "memo": "Record TY 2026 current blended state corporate income tax expense",
+      "citation": "[taxprov:current_state_exp:2026]"
+    },
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "CURRENT_TAX_STATE",
+      "account_code": "2320",
+      "account_name": "State Income Tax Payable",
+      "account_type": "LIABILITY",
+      "debit_cents": 0,
+      "credit_cents": 5460000,
+      "debit_usd": 0.0,
+      "credit_usd": 54600.0,
+      "memo": "Accrue TY 2026 state corporate income tax payable",
+      "citation": "[taxprov:current_state_pay:2026]"
+    },
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "DEFERRED_TAX",
+      "account_code": "1420",
+      "account_name": "Deferred Tax Asset (DTA)",
+      "account_type": "ASSET",
+      "debit_cents": 2482825,
+      "credit_cents": 0,
+      "debit_usd": 24828.25,
+      "credit_usd": 0.0,
+      "memo": "Recognize TY 2026 ASC 740 Deferred Tax Assets (temporary diffs / NOL / credit carryforward)",
+      "citation": "[taxprov:dta:2026]"
+    },
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "DEFERRED_TAX",
+      "account_code": "8150",
+      "account_name": "Income Tax Expense (Benefit) \u2014 Deferred",
+      "account_type": "EXPENSE",
+      "debit_cents": 653375,
+      "credit_cents": 0,
+      "debit_usd": 6533.75,
+      "credit_usd": 0.0,
+      "memo": "Record TY 2026 net ASC 740 deferred income tax expense",
+      "citation": "[taxprov:def_tax_exp:2026]"
+    },
+    {
+      "entry_date": "2026-12-31",
+      "entry_type": "DEFERRED_TAX",
+      "account_code": "2510",
+      "account_name": "Deferred Tax Liability (DTL)",
+      "account_type": "LIABILITY",
+      "debit_cents": 0,
+      "credit_cents": 3136200,
+      "debit_usd": 0.0,
+      "credit_usd": 31362.0,
+      "memo": "Recognize TY 2026 ASC 740 Deferred Tax Liabilities (taxable temporary differences)",
+      "citation": "[taxprov:dtl:2026]"
+    }
+  ],
+  "total_debits_cents": 21309600,
+  "total_credits_cents": 21309600,
+  "total_debits_usd": 213096.0,
+  "total_credits_usd": 213096.0,
+  "alerts": [
+    {
+      "code": "Q4_ESTIMATED_TAX_CASH_DUE",
+      "severity": "HIGH",
+      "scope": "TY-2026-Q4",
+      "amount_cents": 4000000,
+      "amount_usd": 40000.0,
+      "title": "Q4 Estimated Tax Safe-Harbor Cash Due ($40,000.00 by 2026-12-15)",
+      "message": "Remit $40,000.00 by 2026-12-15 to satisfy the IRC \u00a76655 annual safe harbor of $160,000.00 (PRIOR_YEAR_100PCT_SAFE_HARBOR; $120,000.00 paid YTD). Additional $21,734.00 return true-up due 2027-04-15."
+    },
+    {
+      "code": "DTL_MACRS_DEFERRED_LIABILITY",
+      "severity": "MEDIUM",
+      "scope": "MACRS Accelerated Depreciation vs GAAP SL",
+      "amount_cents": 3136200,
+      "amount_usd": 31362.0,
+      "title": "Deferred Tax Liability Recognized ($31,362.00)",
+      "message": "Taxable temporary differences (MACRS Accelerated Depreciation vs GAAP SL) create $31,362.00 of ASC 740 Deferred Tax Liabilities at 26.135% combined rate (net deferred tax expense/benefit +$6,533.75 after $24,828.25 DTA)."
+    },
+    {
+      "code": "ETR_VARIANCE_MATERIAL",
+      "severity": "MEDIUM",
+      "scope": "TY-2026-ETR",
+      "amount_cents": -3387975,
+      "amount_usd": -33879.75,
+      "title": "Material Effective Tax Rate Variance (22.15% ETR vs 26.14% Combined Statutory)",
+      "message": "Effective Tax Rate of 22.15% is 3.99 pp (399 bps) below the 26.135% combined enacted statutory rate (-$33,879.75 provision impact); disclose material rate drivers in ASC 740-10-50-12 footnote."
+    },
+    {
+      "code": "RD_TAX_CREDIT_CAPTURED",
+      "severity": "INFO",
+      "scope": "IRC-41-ASC_STANDARD_14PCT",
+      "amount_cents": 3780000,
+      "amount_usd": 37800.0,
+      "title": "IRC \u00a741 Federal R&D Tax Credit Captured ($37,800.00)",
+      "message": "Computed $37,800.00 gross federal R&D credit under ASC_STANDARD_14PCT (14.00% on $270,000.00 excess QREs): $37,800.00 applied to current federal tax, $0.00 QSB payroll offset (IRC \u00a741(h)), $0.00 credit carryforward (20-yr IRC \u00a739). Retain contemporaneous Form 6765 study."
+    }
+  ],
+  "m1_bridge_verified": true,
+  "provision_conservation_verified": true,
+  "etr_reconciliation_verified": true,
+  "quarterly_schedule_verified": true,
+  "journal_balanced": true,
+  "merkle_leaf_count": 15,
+  "taxprov_merkle_root": "81fb19a92aa68e3595a91b8afb4871ebf722e773c6ae2309c2e4efa1164935f7",
+  "deterministic": true,
+  "offline": true,
+  "free": true,
+  "rendered_markdown": "## Omni-One ASC 740 Corporate Tax Provision, IRC \u00a741 R&D Credit & IRC \u00a76655 Planner: our shop\n\n> **our shop ASC 740 Tax Provision (TY 2026) [ESTIMATED_PAYMENT_DUE]: Pre-Tax Book $850,000.00 -> Taxable Income $840,000.00 | Current Tax $181,734.00 (after $37,800.00 IRC \u00a741 R&D credit) + Deferred Tax +$6,533.75 = Total Provision $188,267.75 (ETR 22.15%)**\n\n- **Status**: `ESTIMATED_PAYMENT_DUE` | **Tax Year**: `2026` | **Enacted Rates**: Fed `21.00%` + State `6.50%` (Net `5.135%` -> Combined `26.135%`) | **Schema**: `taxprov-1.0`\n- **Provision Summary**: Pre-Tax Book **`$850,000.00`** -> Taxable Income **`$840,000.00`** | Current Tax **`$181,734.00`** (Gross `$219,534.00`) + Deferred **`+$6,533.75`** = Total Provision **`$188,267.75`** | ETR **`22.15%`** (`-399 bps` vs combined) | After-Tax Net Income **`$661,732.25`**\n- **Deferred Tax, R&D Credit & Safe Harbor**: DTA **`$24,828.25`** / DTL **`$31,362.00`** | IRC \u00a741 R&D Credit **`$37,800.00`** | IRC \u00a76655 Safe Harbor **`$160,000.00`** (Q4 Cash Due **`$40,000.00`**)\n- **5-Way Exact-Cent ASC 740 Proofs**: M-1 Bridge PASS (`0c`) | Provision Conservation PASS (`0c`) | ETR Tie-Out PASS (`0c`) | Quarterly Schedule PASS (`0c`) | CPA Journal PASS (`0c`)\n- **RFC-6962 TaxProv Merkle Root**: `81fb19a92aa68e3595a91b8afb4871ebf722e773c6ae2309c2e4efa1164935f7`\n\n### 1. Schedule M-1 Book-to-Tax Bridge & Deferred Tax Schedule (TY `2026`)\n\n| Schedule M-1 Component | Category | Classification | Book-to-Tax Adjustment | DTA Created | DTL Created | Tax / Deferred Impact |\n| --- | --- | --- | ---: | ---: | ---: | ---: |\n| **Pre-Tax Book Income (GAAP)** | `BOOK_INCOME` | `BASE` | **$850,000.00** | - | - | - |\n| 50% Disallowed Business Meals | `IRC_274_MEALS` | `PERMANENT` | +$18,000.00 | - | - | +$4,704.30 |\n| Non-Deductible Regulatory/Parking Penalties | `IRC_162F_PENALTIES` | `PERMANENT` | +$7,000.00 | - | - | +$1,829.45 |\n| Tax-Exempt Municipal Bond Interest | `IRC_103_EXEMPT_INCOME` | `PERMANENT` | -$10,000.00 | - | - | -$2,613.50 |\n| **Subtotal: Net Permanent Differences** | `PERM_NET` | `PERMANENT` | **+$15,000.00** | - | - | - |\n| MACRS Accelerated Depreciation vs GAAP SL | `IRC_168_DEPRECIATION` | `DTL` | -$120,000.00 | - | $31,362.00 | +$31,362.00 |\n| ASC 606 Deferred Revenue Tax Acceleration | `IRC_451C_DEFERRED_REV` | `DTA` | +$45,000.00 | $11,760.75 | - | -$11,760.75 |\n| Accrued Bonus & Warranty Reserves (Sec. 461) | `IRC_461H_ACCRUALS` | `DTA` | +$35,000.00 | $9,147.25 | - | -$9,147.25 |\n| ASC 326 CECL Bad Debt Allowance | `IRC_166_BAD_DEBT` | `DTA` | +$15,000.00 | $3,920.25 | - | -$3,920.25 |\n| **Subtotal: Net Temporary Differences** | `TEMP_NET` | `DEFERRED` | **-$25,000.00** | **$24,828.25** | **$31,362.00** | **+$6,533.75** |\n| **Taxable Income (Schedule M-1 Verified `0c`)** | `TAXABLE_INCOME` | `RESULT` | **$840,000.00** | **$24,828.25** | **$31,362.00** | **$188,267.75** |\n\n### 2. ASC 740 Effective Tax Rate (ETR) Reconciliation Bridge\n\n| Reconciling Item | Category | Tax Provision Impact | Rate Impact (% PTBI) |\n| --- | --- | ---: | ---: |\n| **Expected Tax at Federal Statutory Rate (21.00%)** | `STATUTORY_BASE` | **$178,500.00** | **21.00%** |\n| State & Local Income Taxes (Net of Federal Benefit, 5.135%) | `STATE_TAX` | +$43,647.50 | +5.14% |\n| Permanent Diff: 50% Disallowed Business Meals | `PERMANENT_DIFFERENCE` | +$4,704.30 | +0.55% |\n| Permanent Diff: Tax-Exempt Municipal Bond Interest | `PERMANENT_DIFFERENCE` | -$2,613.50 | -0.31% |\n| Permanent Diff: Non-Deductible Regulatory/Parking Penalties | `PERMANENT_DIFFERENCE` | +$1,829.45 | +0.22% |\n| IRC \u00a741 Federal R&D Tax Credit (ASC_STANDARD_14PCT) | `TAX_CREDIT` | -$37,800.00 | -4.45% |\n| **Total Income Tax Provision (Exact `0c` Tie-Out)** | `EFFECTIVE_TAX` | **$188,267.75** | **22.15%** |\n\n### 3. IRC \u00a741 Federal R&D Tax Credit (Alternative Simplified Credit)\n\n| IRC \u00a741 Metric | Value |\n| --- | ---: |\n| ASC Calculation Method | `ASC_STANDARD_14PCT` (`14.00%`) |\n| Current-Year Qualified Research Expenses (QRE) | $420,000.00 |\n| Prior 3-Year Average QRE | $300,000.00 |\n| 50% Statutory Base Amount | $150,000.00 |\n| Excess QRE Eligible for Credit | $270,000.00 |\n| **Gross Federal R&D Tax Credit** | **$37,800.00** |\n| QSB Eligible / IRC \u00a741(h) Payroll Offset Applied (Cap `$500,000.00`) | `True` / $0.00 |\n| Applied Against Current Federal Income Tax | **$37,800.00** |\n| Unused Credit Carryforward (20-Yr IRC \u00a739 DTA) | $0.00 |\n\n### 4. IRC \u00a76655 Quarterly Estimated Tax Safe-Harbor Schedule (TY `2026`)\n\n- **Safe-Harbor Basis**: `PRIOR_YEAR_100PCT_SAFE_HARBOR` | **Large Corp**: `False` | **Required Annual**: `$160,000.00` | **Paid YTD**: `$120,000.00` | **Q4 Cash Due**: **`$40,000.00`** | **Return True-Up (`2027-04-15`)**: `$21,734.00`\n\n| Quarter | Due Date | Required (Hamilton) | Paid YTD | Quarter Variance | Cumulative Required | Cumulative Paid | Remaining Cash Due | Status |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n| `Q1` | `2026-04-15` | $40,000.00 | $40,000.00 | +$0.00 | $40,000.00 | $40,000.00 | **$0.00** | `PAID` |\n| `Q2` | `2026-06-15` | $40,000.00 | $40,000.00 | +$0.00 | $80,000.00 | $80,000.00 | **$0.00** | `PAID` |\n| `Q3` | `2026-09-15` | $40,000.00 | $40,000.00 | +$0.00 | $120,000.00 | $120,000.00 | **$0.00** | `PAID` |\n| `Q4` | `2026-12-15` | $40,000.00 | $0.00 | -$40,000.00 | $160,000.00 | $120,000.00 | **$40,000.00** | `DUE` |\n| **TOTAL** | **Hamilton Conservation (`0c` drift)** | **$160,000.00** | **$120,000.00** | **-$40,000.00** | **$160,000.00** | **$120,000.00** | **$40,000.00** | |\n\n### 5. Balanced CPA ASC 740 Tax Provision Journal Entry (`2026-12-31`)\n\n| Entry Type | GL Account | Account Name | Type | Debit | Credit | Memo |\n| --- | --- | --- | --- | ---: | ---: | --- |\n| `CURRENT_TAX_FEDERAL` | `8100` | Income Tax Expense \u2014 Current (Federal) | `EXPENSE` | $127,134.00 |  | Record TY 2026 current federal corporate income tax expense (net of IRC \u00a741 credits) |\n| `CURRENT_TAX_FEDERAL` | `2310` | Federal Income Tax Payable | `LIABILITY` |  | $127,134.00 | Accrue TY 2026 federal corporate income tax payable (Form 1120) |\n| `CURRENT_TAX_STATE` | `8110` | Income Tax Expense \u2014 Current (State) | `EXPENSE` | $54,600.00 |  | Record TY 2026 current blended state corporate income tax expense |\n| `CURRENT_TAX_STATE` | `2320` | State Income Tax Payable | `LIABILITY` |  | $54,600.00 | Accrue TY 2026 state corporate income tax payable |\n| `DEFERRED_TAX` | `1420` | Deferred Tax Asset (DTA) | `ASSET` | $24,828.25 |  | Recognize TY 2026 ASC 740 Deferred Tax Assets (temporary diffs / NOL / credit carryforward) |\n| `DEFERRED_TAX` | `8150` | Income Tax Expense (Benefit) \u2014 Deferred | `EXPENSE` | $6,533.75 |  | Record TY 2026 net ASC 740 deferred income tax expense |\n| `DEFERRED_TAX` | `2510` | Deferred Tax Liability (DTL) | `LIABILITY` |  | $31,362.00 | Recognize TY 2026 ASC 740 Deferred Tax Liabilities (taxable temporary differences) |\n| **TOTAL** | | **Balanced ASC 740 Tax Provision Journal (`0c` drift)** | | **$213,096.00** | **$213,096.00** | |\n\n### 6. ASC 740 Tax Alerts & Compliance Disclosures (`4`)\n\n| Severity | Code | Scope | Impact | Title | Detail |\n| --- | --- | --- | ---: | --- | --- |\n| `HIGH` | `Q4_ESTIMATED_TAX_CASH_DUE` | `TY-2026-Q4` | $40,000.00 | **Q4 Estimated Tax Safe-Harbor Cash Due ($40,000.00 by 2026-12-15)** | Remit $40,000.00 by 2026-12-15 to satisfy the IRC \u00a76655 annual safe harbor of $160,000.00 (PRIOR_YEAR_100PCT_SAFE_HARBOR; $120,000.00 paid YTD). Additional $21,734.00 return true-up due 2027-04-15. |\n| `MEDIUM` | `DTL_MACRS_DEFERRED_LIABILITY` | `MACRS Accelerated Depreciation vs GAAP SL` | $31,362.00 | **Deferred Tax Liability Recognized ($31,362.00)** | Taxable temporary differences (MACRS Accelerated Depreciation vs GAAP SL) create $31,362.00 of ASC 740 Deferred Tax Liabilities at 26.135% combined rate (net deferred tax expense/benefit +$6,533.75 after $24,828.25 DTA). |\n| `MEDIUM` | `ETR_VARIANCE_MATERIAL` | `TY-2026-ETR` | -$33,879.75 | **Material Effective Tax Rate Variance (22.15% ETR vs 26.14% Combined Statutory)** | Effective Tax Rate of 22.15% is 3.99 pp (399 bps) below the 26.135% combined enacted statutory rate (-$33,879.75 provision impact); disclose material rate drivers in ASC 740-10-50-12 footnote. |\n| `INFO` | `RD_TAX_CREDIT_CAPTURED` | `IRC-41-ASC_STANDARD_14PCT` | $37,800.00 | **IRC \u00a741 Federal R&D Tax Credit Captured ($37,800.00)** | Computed $37,800.00 gross federal R&D credit under ASC_STANDARD_14PCT (14.00% on $270,000.00 excess QREs): $37,800.00 applied to current federal tax, $0.00 QSB payroll offset (IRC \u00a741(h)), $0.00 credit carryforward (20-yr IRC \u00a739). Retain contemporaneous Form 6765 study. |\n\n### 7. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **TaxProv Merkle Root**: `81fb19a92aa68e3595a91b8afb4871ebf722e773c6ae2309c2e4efa1164935f7`\n- **Invariants**: M-1 Bridge PASS (`0c`) | Provision PASS (`0c`) | ETR Tie-Out PASS (`0c`) | Quarterly PASS (`0c`) | CPA Journal PASS (`0c`)\n"
+}
+  );
+}
+
+function goldenBoardPackPayload({ includeHtml = true } = {}) {
+  const payload = (
+{
+  "schema_version": "boardpack-1.0",
+  "company_name": "Omni-One Holdings Inc.",
+  "quarter": "2026-Q4",
+  "prepared_for": "Board of Directors & Institutional Investors",
+  "generated_at": "2026-12-08T02:00:56.639848+00:00",
+  "status": "CRITICAL_GOVERNANCE_ALERT",
+  "governance_score": 63,
+  "governance_grade": "D",
+  "summary": "Omni-One Holdings Inc. (2026-Q4) [CRITICAL_GOVERNANCE_ALERT]: Board Readiness Grade D (63/100) | 8/8 Pillars Sealed (root cb9b0106d58c) | 9 Resolution(s) (3 CRITICAL, 3 HIGH) | GAAP Net Rev $460,750.00 | Treasury Cash $1,450,000.00 | Total Debt $1,180,000.00",
+  "summary_text": "Omni-One Holdings Inc. (2026-Q4) [CRITICAL_GOVERNANCE_ALERT]: Board Readiness Grade D (63/100) | 8/8 Pillars Sealed (root cb9b0106d58c) | 9 Resolution(s) (3 CRITICAL, 3 HIGH) | GAAP Net Rev $460,750.00 | Treasury Cash $1,450,000.00 | Total Debt $1,180,000.00",
+  "pillar_count": 8,
+  "pillars": [
+    {
+      "pillar_id": "financial_statements",
+      "engine_id": "financial_statements",
+      "pillar_name": "GAAP 3-Statement Financials",
+      "category": "GAAP Financial Reporting",
+      "schema_version": "statements-1.0",
+      "status": "TIED_OUT_CLEAN",
+      "verified": true,
+      "verification_checks": {
+        "balance_sheet_balanced": true,
+        "retained_earnings_reconciled": true,
+        "cash_flow_reconciled": true,
+        "three_statement_tied_out": true
+      },
+      "earned_points": 15,
+      "max_points": 15,
+      "score_pct": 100.0,
+      "alert_count": 0,
+      "critical_alert_count": 0,
+      "high_alert_count": 0,
+      "merkle_root": "ed766dd73d7981cf554ebc917c4dd750df9d3730cddc1d5b72da1f7d55acd1bc",
+      "merkle_root_source": "derived:rfc6962_canonical_sha256",
+      "kpis": {
+        "net_revenue_cents": 46075000,
+        "net_revenue_usd": 460750.0,
+        "gross_profit_cents": 29488000,
+        "gross_profit_usd": 294880.0,
+        "gross_margin_pct": 64.0,
+        "ebitda_cents": 8327000,
+        "ebitda_usd": 83270.0,
+        "ebitda_margin_pct": 18.07,
+        "net_income_cents": 5662760,
+        "net_income_usd": 56627.6,
+        "operating_cash_flow_cents": 5986000,
+        "operating_cash_flow_usd": 59860.0,
+        "free_cash_flow_cents": 4136000,
+        "free_cash_flow_usd": 41360.0,
+        "ending_cash_cents": 16836000,
+        "ending_cash_usd": 168360.0,
+        "total_assets_cents": 46736000,
+        "total_assets_usd": 467360.0,
+        "total_equity_cents": 26462760,
+        "total_equity_usd": 264627.6,
+        "current_ratio": 3.81
+      },
+      "summary": "Omni-One Holdings Inc. (2026-Q3, as of 2026-09-30): Net Rev $460,750.00 | GP $294,880.00 (64.0%) | EBITDA $83,270.00 (18.1%) | Net Income $56,627.60 | OCF $59,860.00 | Ending Cash $168,360.00 | Assets $467,360.00 == L+E (4-Way GAAP Tie-Out VERIFIED, 0c)",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "ff9070e9ca48ceb5f080f704cc7eda76a52a4b72ca29973c994b410613c279de"
+    },
+    {
+      "pillar_id": "subscription_metrics",
+      "engine_id": "subscription_metrics",
+      "pillar_name": "Recurring Revenue & Retention",
+      "category": "SaaS & Recurring Revenue",
+      "schema_version": "subscriptions-1.0",
+      "status": "HYPERGROWTH",
+      "verified": true,
+      "verification_checks": {
+        "mrr_conservation_verified": true
+      },
+      "earned_points": 10,
+      "max_points": 12,
+      "score_pct": 83.33,
+      "alert_count": 3,
+      "critical_alert_count": 0,
+      "high_alert_count": 1,
+      "merkle_root": "ea10a27512665a1a1048378b65b0a6b5c5f455ce17018261d918f7ecf2a5be68",
+      "merkle_root_source": "derived:rfc6962_canonical_sha256",
+      "kpis": {
+        "ending_mrr_cents": 106600,
+        "ending_mrr_usd": 1066.0,
+        "net_new_mrr_cents": 20800,
+        "net_new_mrr_usd": 208.0,
+        "arr_cents": 1279200,
+        "arr_usd": 12792.0,
+        "nrr_pct": 113.99,
+        "grr_pct": 93.12,
+        "quick_ratio": 4.53,
+        "active_subscribers": 14,
+        "dunning_subscribers": 3,
+        "dunning_at_risk_arr_cents": 284400,
+        "dunning_at_risk_arr_usd": 2844.0
+      },
+      "summary": "Omni-One Holdings Inc. (2026-11, HYPERGROWTH): MRR $1,066.00 (+$208.00 net new) | ARR $12,792.00 | NRR 113.99% | GRR 93.12% | Quick Ratio 4.53x | Dunning recovery $237.00/mo (3 accts)",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "35d0aa80729bc0294b541712974a7997a602308a47742afb3a4a8a75b97ae0c6"
+    },
+    {
+      "pillar_id": "cash_runway",
+      "engine_id": "cash_runway",
+      "pillar_name": "Working-Capital Cash Runway",
+      "category": "Short-Term Liquidity",
+      "schema_version": "runway-1.0",
+      "status": "SQUEEZE_RISK",
+      "verified": true,
+      "verification_checks": {
+        "conservation_verified": true
+      },
+      "earned_points": 4,
+      "max_points": 13,
+      "score_pct": 30.77,
+      "alert_count": 4,
+      "critical_alert_count": 1,
+      "high_alert_count": 2,
+      "merkle_root": "7e6505d53a7c6539f500f0f2d21940516d9b16f3c49efd17fe9f1244c07a3540",
+      "merkle_root_source": "derived:rfc6962_canonical_sha256",
+      "kpis": {
+        "opening_cash_cents": 85000,
+        "opening_cash_usd": 850.0,
+        "trough_balance_cents": -17340,
+        "trough_balance_usd": -173.4,
+        "trough_day": 3,
+        "trough_date": "2026-10-13",
+        "ending_balance_cents": 773041,
+        "ending_balance_usd": 7730.41,
+        "safety_buffer_cents": 50000,
+        "safety_buffer_usd": 500.0,
+        "cash_positive_all_days": false,
+        "supplier_terms": "NET0",
+        "best_term_alternative": "NET15",
+        "best_term_lift_cents": 93440
+      },
+      "summary": "SQUEEZE_RISK: -$173.40 trough on Day 3 (2026-10-13) \u00b7 ending $7,730.41 \u00b7 safe draw today $0.00 \u00b7 0d runway (negative Day 1)",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "9542deaa1b15c9eb0a3a87772ca30a0b003f9c725abc4b135ebe5949e2153883"
+    },
+    {
+      "pillar_id": "cap_table",
+      "engine_id": "cap_table",
+      "pillar_name": "Cap Table & Equity Governance",
+      "category": "Equity & Dilution",
+      "schema_version": "captable-1.0",
+      "status": "CONTROL_ALERT",
+      "verified": true,
+      "verification_checks": {
+        "share_conservation_verified": true,
+        "ownership_conservation_verified": true,
+        "exit_conservation_verified": true
+      },
+      "earned_points": 8,
+      "max_points": 12,
+      "score_pct": 66.67,
+      "alert_count": 4,
+      "critical_alert_count": 0,
+      "high_alert_count": 3,
+      "merkle_root": "2adfece75de525050a4f9afcffd412b3fe76e27e80617ae2e5bdebcf28310f7b",
+      "merkle_root_source": "native:cap_table_merkle_root",
+      "kpis": {
+        "round_name": "Series A",
+        "pre_money_valuation_cents": 1200000000,
+        "pre_money_valuation_usd": 12000000.0,
+        "new_money_cents": 300000000,
+        "new_money_usd": 3000000.0,
+        "post_money_valuation_cents": 1500000000,
+        "post_money_valuation_usd": 15000000.0,
+        "founder_pre_pct": 85.0,
+        "founder_post_pct": 49.96,
+        "total_liquidation_preference_cents": 451500000,
+        "total_liquidation_preference_usd": 4515000.0,
+        "total_fully_diluted_shares": 17014513
+      },
+      "summary": "Omni-One Holdings Inc. Series A (CONTROL_ALERT): $12,000,000.00 pre + $3,000,000.00 new = $15,000,000.00 post @ $0.8816/sh | FD Shares: 17,014,513 | Founders: 85.00% -> 49.96% (-35.04 pp) | Pool: 10.00% (+901,451 top-up)",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "6b22982d031f07db294df3021c8624e9738d0d0e9ec3488b5768de1dc37b0d66"
+    },
+    {
+      "pillar_id": "debt_covenants",
+      "engine_id": "debt_covenants",
+      "pillar_name": "Debt Facilities & Bank Covenants",
+      "category": "Credit & Covenant Risk",
+      "schema_version": "debt-1.0",
+      "status": "COVENANT_BREACH",
+      "verified": true,
+      "verification_checks": {
+        "amortization_conservation_verified": true,
+        "debt_service_conservation_verified": true,
+        "journal_balanced": true
+      },
+      "earned_points": 4,
+      "max_points": 15,
+      "score_pct": 26.67,
+      "alert_count": 4,
+      "critical_alert_count": 2,
+      "high_alert_count": 1,
+      "merkle_root": "ed0e5c6858013a97c6bb7bc5c341604de1e94e5b958aecab15bff44e5d228345",
+      "merkle_root_source": "native:debt_merkle_root",
+      "kpis": {
+        "facility_count": 4,
+        "total_debt_cents": 118000000,
+        "total_debt_usd": 1180000.0,
+        "annual_debt_service_cents": 48635788,
+        "annual_debt_service_usd": 486357.88,
+        "weighted_avg_rate_pct": 12.28,
+        "floating_debt_share_pct": 26.27,
+        "ebitda_cents": 48000000,
+        "ebitda_usd": 480000.0,
+        "dscr": 0.99,
+        "fccr": 0.83,
+        "leverage_ratio": 2.46,
+        "covenant_breach_count": 2,
+        "covenant_watch_count": 0
+      },
+      "summary": "Omni-One Holdings Inc. (2026-Q4, SOFR +0 bps) [COVENANT_BREACH]: Total Debt $1,180,000.00 across 4 facilities (Wtd APR 12.28%) | NTM Debt Service $486,357.88 | DSCR 0.99x | FCCR 0.83x | Leverage 2.46x | EBITDA Cushion -$127,947.35",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "733d272a7dfded1ac3c40813f2c4380876a5d36a4f2a1c7efeffa1d806d76e6d"
+    },
+    {
+      "pillar_id": "treasury_sweep",
+      "engine_id": "treasury_sweep",
+      "pillar_name": "Corporate Treasury & FDIC Sweep",
+      "category": "Treasury & Counterparty Safety",
+      "schema_version": "treasury-1.0",
+      "status": "FDIC_RISK_CRITICAL",
+      "verified": true,
+      "verification_checks": {
+        "sweep_conservation_verified": true,
+        "transfer_conservation_verified": true,
+        "fdic_compliance_verified": true,
+        "liquidity_floor_verified": true,
+        "journal_balanced": true
+      },
+      "earned_points": 4,
+      "max_points": 11,
+      "score_pct": 36.36,
+      "alert_count": 4,
+      "critical_alert_count": 1,
+      "high_alert_count": 2,
+      "merkle_root": "4402e96b6ee51bb63682192b662780e9dc835139af1b88803449e86754201d25",
+      "merkle_root_source": "native:treasury_merkle_root",
+      "kpis": {
+        "total_cash_cents": 145000000,
+        "total_cash_usd": 1450000.0,
+        "pre_sweep_uninsured_cents": 80000000,
+        "pre_sweep_uninsured_usd": 800000.0,
+        "pre_sweep_uninsured_pct": 55.17,
+        "post_sweep_uninsured_cents": 0,
+        "post_sweep_uninsured_usd": 0.0,
+        "pre_sweep_apy_pct": 0.37,
+        "post_sweep_apy_pct": 4.03,
+        "post_sweep_tey_pct": 4.45,
+        "incremental_gross_yield_cents": 5311492,
+        "incremental_gross_yield_usd": 53114.92,
+        "incremental_after_tax_yield_cents": 4084954,
+        "incremental_after_tax_yield_usd": 40849.54,
+        "state_tax_saved_cents": 542190,
+        "state_tax_saved_usd": 5421.9
+      },
+      "summary": "Omni-One Holdings Inc. Treasury Sweep (2026-12-07) [FDIC_RISK_CRITICAL]: Total Cash $1,450,000.00 | Uninsured $800,000.00 (55.17%) -> $0.00 (0.00%) | Blended APY 0.37% -> 4.03% (TEY 4.45%) | Incremental Yield +$53,114.92/yr gross (+$40,849.54/yr after-tax)",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "d2df143bf3d5d52de38a50470159471275945b3e3d12bb39aae8e57b10e7cf23"
+    },
+    {
+      "pillar_id": "rev_rec",
+      "engine_id": "rev_rec",
+      "pillar_name": "ASC 606 Revenue Recognition",
+      "category": "Revenue Accounting & Audit",
+      "schema_version": "revrec-1.0",
+      "status": "AUDIT_READY",
+      "verified": true,
+      "verification_checks": {
+        "ssp_conservation_verified": true,
+        "recognition_conservation_verified": true,
+        "rollforward_conservation_verified": true,
+        "liability_split_verified": true,
+        "journal_balanced": true
+      },
+      "earned_points": 10,
+      "max_points": 11,
+      "score_pct": 90.91,
+      "alert_count": 4,
+      "critical_alert_count": 0,
+      "high_alert_count": 0,
+      "merkle_root": "809ff05210fb7c9888e29029e4de14b25d2bf8af987c0e8d5241e17ca0c8ffab",
+      "merkle_root_source": "native:revrec_merkle_root",
+      "kpis": {
+        "contract_count": 4,
+        "net_tcv_cents": 11200000,
+        "net_tcv_usd": 112000.0,
+        "period_recognized_cents": 1210000,
+        "period_recognized_usd": 12100.0,
+        "ending_deferred_cents": 8040000,
+        "ending_deferred_usd": 80400.0,
+        "short_term_deferred_cents": 6040000,
+        "short_term_deferred_usd": 60400.0,
+        "long_term_deferred_cents": 2000000,
+        "long_term_deferred_usd": 20000.0,
+        "book_to_bill_ratio": 1.49
+      },
+      "summary": "Omni-One Holdings Inc. ASC 606 RevRec (2026-12) [AUDIT_READY]: 4 contract(s) ($112,000.00 net TCV) | Period Billings $18,500.00 (-$500.00 CM) | Recognized $12,100.00 | Ending Deferred $80,400.00 (ST $60,400.00 / LT $20,000.00) | Book-to-Bill 1.49x",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "677ae3db55177c3089486159e4417a6055daddf1f311d1a694085ebd0133fadf"
+    },
+    {
+      "pillar_id": "intercompany_consolidation",
+      "engine_id": "intercompany_consolidation",
+      "pillar_name": "Multi-Entity Consolidation & FX",
+      "category": "Group Consolidation & FX",
+      "schema_version": "interco-1.0",
+      "status": "RECONCILIATION_ACTION_NEEDED",
+      "verified": true,
+      "verification_checks": {
+        "all_entities_balanced": true,
+        "eliminations_balanced": true,
+        "consolidated_balanced": true,
+        "consolidation_conservation_verified": true,
+        "cta_conservation_verified": true
+      },
+      "earned_points": 8,
+      "max_points": 11,
+      "score_pct": 72.73,
+      "alert_count": 3,
+      "critical_alert_count": 0,
+      "high_alert_count": 0,
+      "merkle_root": "eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c",
+      "merkle_root_source": "native:consolidation_merkle_root",
+      "kpis": {
+        "entity_count": 3,
+        "consolidated_revenue_cents": 50380000,
+        "consolidated_revenue_usd": 503800.0,
+        "consolidated_net_income_cents": 12936000,
+        "consolidated_net_income_usd": 129360.0,
+        "consolidated_total_assets_cents": 76280000,
+        "consolidated_total_assets_usd": 762800.0,
+        "consolidated_total_equity_cents": 59680000,
+        "consolidated_total_equity_usd": 596800.0,
+        "total_eliminations_cents": 12955000,
+        "total_eliminations_usd": 129550.0,
+        "unrealized_inventory_profit_cents": 420000,
+        "unrealized_inventory_profit_usd": 4200.0,
+        "total_cta_cents": 740000,
+        "total_cta_usd": 7400.0,
+        "total_mismatch_cents": 35000,
+        "total_mismatch_usd": 350.0
+      },
+      "summary": "Omni-One Holdings Inc. (2026-Q4, USD) [RECONCILIATION_ACTION_NEEDED]: Consolidated 3 legal entities \u2014 Combined Revenue $566,800.00 -> Consolidated Revenue $503,800.00 | Net Income $129,360.00 | Total Eliminations $129,550.00 (Unrealized Inventory Profit $4,200.00) | Total CTA +$7,400.00 | Consolidated Assets $762,800.00 == L+E $762,800.00 | Mismatches: 1 ($350.00).",
+      "used_custom_override": true,
+      "merkle_leaf_hash": "7055e6c7b006853d07a6c8834bed5820d60d825ff5ef9dc4bf38e871044c707b"
+    }
+  ],
+  "governance_rubric": [
+    {
+      "pillar_id": "financial_statements",
+      "pillar_name": "GAAP 3-Statement Financials",
+      "status": "TIED_OUT_CLEAN",
+      "max_points": 15,
+      "earned_points": 15,
+      "deducted_points": 0,
+      "score_pct": 100.0,
+      "verified": true,
+      "rationale": "4-Way GAAP Tie-Out (BS/RE/CF/Cross-Tie) (7/7); GAAP Profitability (Net Income & EBITDA) (3/3); Cash Flow Generation (OCF & FCF) (3/3); Balance Sheet Liquidity (Current Ratio) (2/2)",
+      "breakdown": [
+        {
+          "criterion": "4-Way GAAP Tie-Out (BS/RE/CF/Cross-Tie)",
+          "earned": 7,
+          "max": 7,
+          "passed": true,
+          "detail": "All 4 GAAP tie-out identities verified at 0c drift"
+        },
+        {
+          "criterion": "GAAP Profitability (Net Income & EBITDA)",
+          "earned": 3,
+          "max": 3,
+          "passed": true,
+          "detail": "Positive GAAP Net Income $56,627.60 (12.29%)"
+        },
+        {
+          "criterion": "Cash Flow Generation (OCF & FCF)",
+          "earned": 3,
+          "max": 3,
+          "passed": true,
+          "detail": "OCF $59,860.00, FCF $41,360.00"
+        },
+        {
+          "criterion": "Balance Sheet Liquidity (Current Ratio)",
+          "earned": 2,
+          "max": 2,
+          "passed": true,
+          "detail": "Current ratio 3.81x (>= 1.50x target)"
+        }
+      ]
+    },
+    {
+      "pillar_id": "subscription_metrics",
+      "pillar_name": "Recurring Revenue & Retention",
+      "status": "HYPERGROWTH",
+      "max_points": 12,
+      "earned_points": 10,
+      "deducted_points": 2,
+      "score_pct": 83.33,
+      "verified": true,
+      "rationale": "MRR Waterfall Conservation (3/3); Recurring Growth & Retention Posture (5/5); Gross Revenue Retention (GRR) (2/2); Involuntary Churn & Dunning Hygiene (0/2)",
+      "breakdown": [
+        {
+          "criterion": "MRR Waterfall Conservation",
+          "earned": 3,
+          "max": 3,
+          "passed": true,
+          "detail": "Exact integer-cent MRR waterfall conserved"
+        },
+        {
+          "criterion": "Recurring Growth & Retention Posture",
+          "earned": 5,
+          "max": 5,
+          "passed": true,
+          "detail": "Status HYPERGROWTH (NRR 113.99%, Quick Ratio 4.53)"
+        },
+        {
+          "criterion": "Gross Revenue Retention (GRR)",
+          "earned": 2,
+          "max": 2,
+          "passed": true,
+          "detail": "GRR 93.12% (target >= 90.00%)"
+        },
+        {
+          "criterion": "Involuntary Churn & Dunning Hygiene",
+          "earned": 0,
+          "max": 2,
+          "passed": false,
+          "detail": "Elevated dunning exposure: 3 account(s), $2,844.00 ARR (22.23% MRR)"
+        }
+      ]
+    },
+    {
+      "pillar_id": "cash_runway",
+      "pillar_name": "Working-Capital Cash Runway",
+      "status": "SQUEEZE_RISK",
+      "max_points": 13,
+      "earned_points": 4,
+      "deducted_points": 9,
+      "score_pct": 30.77,
+      "verified": true,
+      "rationale": "Daily Cash Ledger Conservation (3/3); Short-Term Solvency & Runway Cushion (1/8); Operating Safety-Buffer Headroom (0/2)",
+      "breakdown": [
+        {
+          "criterion": "Daily Cash Ledger Conservation",
+          "earned": 3,
+          "max": 3,
+          "passed": true,
+          "detail": "30-day cash rollforward conserved at 0c drift"
+        },
+        {
+          "criterion": "Short-Term Solvency & Runway Cushion",
+          "earned": 1,
+          "max": 8,
+          "passed": false,
+          "detail": "SQUEEZE_RISK: cash deficit -$173.40 projected on Day 3 (2026-10-13)"
+        },
+        {
+          "criterion": "Operating Safety-Buffer Headroom",
+          "earned": 0,
+          "max": 2,
+          "passed": false,
+          "detail": "Negative trough (-$173.40) with $0.00 safe owner draw"
+        }
+      ]
+    },
+    {
+      "pillar_id": "cap_table",
+      "pillar_name": "Cap Table & Equity Governance",
+      "status": "CONTROL_ALERT",
+      "max_points": 12,
+      "earned_points": 8,
+      "deducted_points": 4,
+      "score_pct": 66.67,
+      "verified": true,
+      "rationale": "3-Way Share, Ownership & Exit Waterfall Conservation (4/4); Founder Voting Control & Dilution Posture (2/6); Liquidation Preference Term Hygiene (2/2)",
+      "breakdown": [
+        {
+          "criterion": "3-Way Share, Ownership & Exit Waterfall Conservation",
+          "earned": 4,
+          "max": 4,
+          "passed": true,
+          "detail": "All share, 10,000 bps ownership & exit payouts conserved"
+        },
+        {
+          "criterion": "Founder Voting Control & Dilution Posture",
+          "earned": 2,
+          "max": 6,
+          "passed": false,
+          "detail": "CONTROL_ALERT: founder ownership falls to 49.96% (< 50.00% voting majority)"
+        },
+        {
+          "criterion": "Liquidation Preference Term Hygiene",
+          "earned": 2,
+          "max": 2,
+          "passed": true,
+          "detail": "Clean 1.00x non-participating preference ($4,515,000.00 stack)"
+        }
+      ]
+    },
+    {
+      "pillar_id": "debt_covenants",
+      "pillar_name": "Debt Facilities & Bank Covenants",
+      "status": "COVENANT_BREACH",
+      "max_points": 15,
+      "earned_points": 4,
+      "deducted_points": 11,
+      "score_pct": 26.67,
+      "verified": true,
+      "rationale": "Debt Amortization, Service & GL Journal Conservation (4/4); Bank Credit Agreement Covenant Compliance (0/9); Cost-of-Debt / RBF Refinancing Hygiene (0/1); Floating-Rate SOFR Exposure Discipline (0/1)",
+      "breakdown": [
+        {
+          "criterion": "Debt Amortization, Service & GL Journal Conservation",
+          "earned": 4,
+          "max": 4,
+          "passed": true,
+          "detail": "Amortization, debt service & GL journal balanced at 0c drift"
+        },
+        {
+          "criterion": "Bank Credit Agreement Covenant Compliance",
+          "earned": 0,
+          "max": 9,
+          "passed": false,
+          "detail": "COVENANT_BREACH on DSCR, FCCR (DSCR 0.99x, FCCR 0.83x)"
+        },
+        {
+          "criterion": "Cost-of-Debt / RBF Refinancing Hygiene",
+          "earned": 0,
+          "max": 1,
+          "passed": false,
+          "detail": "High-cost RBF facility detected (>25% effective APR)"
+        },
+        {
+          "criterion": "Floating-Rate SOFR Exposure Discipline",
+          "earned": 0,
+          "max": 1,
+          "passed": false,
+          "detail": "Floating SOFR share 26.27% (target < 25.00%)"
+        }
+      ]
+    },
+    {
+      "pillar_id": "treasury_sweep",
+      "pillar_name": "Corporate Treasury & FDIC Sweep",
+      "status": "FDIC_RISK_CRITICAL",
+      "max_points": 11,
+      "earned_points": 4,
+      "deducted_points": 7,
+      "score_pct": 36.36,
+      "verified": true,
+      "rationale": "5-Way Treasury Sweep, FDIC, Liquidity & GL Conservation (4/4); FDIC Protection & Yield Optimization Posture (0/6); Single-Bank Counterparty Diversification (0/1)",
+      "breakdown": [
+        {
+          "criterion": "5-Way Treasury Sweep, FDIC, Liquidity & GL Conservation",
+          "earned": 4,
+          "max": 4,
+          "passed": true,
+          "detail": "All 5 treasury conservation & GL invariants verified at 0c drift"
+        },
+        {
+          "criterion": "FDIC Protection & Yield Optimization Posture",
+          "earned": 0,
+          "max": 6,
+          "passed": false,
+          "detail": "FDIC_RISK_CRITICAL: $800,000.00 (55.17%) uninsured bank deposits"
+        },
+        {
+          "criterion": "Single-Bank Counterparty Diversification",
+          "earned": 0,
+          "max": 1,
+          "passed": false,
+          "detail": "Single-bank concentration 63.45% at Choice Financial Group"
+        }
+      ]
+    },
+    {
+      "pillar_id": "rev_rec",
+      "pillar_name": "ASC 606 Revenue Recognition",
+      "status": "AUDIT_READY",
+      "max_points": 11,
+      "earned_points": 10,
+      "deducted_points": 1,
+      "score_pct": 90.91,
+      "verified": true,
+      "rationale": "5-Way ASC 606 SSP, Waterfall, Split & GL Conservation (5/5); ASC 606 External Audit Readiness (5/5); Backlog Diversification & Footnote Hygiene (0/1)",
+      "breakdown": [
+        {
+          "criterion": "5-Way ASC 606 SSP, Waterfall, Split & GL Conservation",
+          "earned": 5,
+          "max": 5,
+          "passed": true,
+          "detail": "All 5 ASC 606 conservation & GL invariants verified at 0c drift"
+        },
+        {
+          "criterion": "ASC 606 External Audit Readiness",
+          "earned": 5,
+          "max": 5,
+          "passed": true,
+          "detail": "AUDIT_READY across 4 contract(s) (Ending Deferred $80,400.00)"
+        },
+        {
+          "criterion": "Backlog Diversification & Footnote Hygiene",
+          "earned": 0,
+          "max": 1,
+          "passed": false,
+          "detail": "2 ASC 606 disclosure / concentration watch item(s)"
+        }
+      ]
+    },
+    {
+      "pillar_id": "intercompany_consolidation",
+      "pillar_name": "Multi-Entity Consolidation & FX",
+      "status": "RECONCILIATION_ACTION_NEEDED",
+      "max_points": 11,
+      "earned_points": 8,
+      "deducted_points": 3,
+      "score_pct": 72.73,
+      "verified": true,
+      "rationale": "5-Way Multi-Entity, Elimination & ASC 830 CTA Conservation (5/5); Group Consolidation Cleanliness (3/5); Zero Intercompany Suspense Balance (0/1)",
+      "breakdown": [
+        {
+          "criterion": "5-Way Multi-Entity, Elimination & ASC 830 CTA Conservation",
+          "earned": 5,
+          "max": 5,
+          "passed": true,
+          "detail": "All 5 consolidation & CTA conservation checks verified at 0c drift"
+        },
+        {
+          "criterion": "Group Consolidation Cleanliness",
+          "earned": 3,
+          "max": 5,
+          "passed": false,
+          "detail": "RECONCILIATION_ACTION_NEEDED: 1 reciprocal mismatch(es) ($350.00 suspense)"
+        },
+        {
+          "criterion": "Zero Intercompany Suspense Balance",
+          "earned": 0,
+          "max": 1,
+          "passed": false,
+          "detail": "$350.00 reclassified to intercompany suspense"
+        }
+      ]
+    }
+  ],
+  "board_resolutions": [
+    {
+      "rank": 1,
+      "resolution_id": "RES-DEBT-COVENANT-CURE",
+      "pillar_id": "debt_covenants",
+      "severity": "CRITICAL",
+      "severity_rank": 0,
+      "title": "Cure 2 bank covenant breach(es) (DSCR, FCCR) across $1,180,000.00 credit portfolio",
+      "impact_usd_cents": 118000000,
+      "impact_usd": 1180000.0,
+      "recommended_motion": "Authorize lender waiver negotiation and equity/EBITDA cure plan (binding EBITDA cure gap $154,311.56; DSCR 0.99x, FCCR 0.83x) to prevent default acceleration on $1,180,000.00 debt.",
+      "owner": "CFO & Treasury Committee",
+      "target_timeline": "Immediate (0-7 Days)",
+      "citation": "[debt_covenants:DSCR, FCCR]"
+    },
+    {
+      "rank": 2,
+      "resolution_id": "RES-TREASURY-FDIC-SWEEP",
+      "pillar_id": "treasury_sweep",
+      "severity": "CRITICAL",
+      "severity_rank": 0,
+      "title": "Eliminate $800,000.00 (55.17%) uninsured FDIC deposit exposure & capture +$53,114.92/yr yield",
+      "impact_usd_cents": 80000000,
+      "impact_usd": 800000.0,
+      "recommended_motion": "Approve Corporate Treasury Investment Policy and execute 5 sweep transfer(s) totaling $1,250,000.00 into US T-Bill ladder & 100%-Treasury Gov MMF, reducing uninsured deposits to $0.00 and lifting yield from 0.37% to 4.03% APY (+$40,849.54/yr after-tax).",
+      "owner": "CFO & Corporate Treasurer",
+      "target_timeline": "Immediate (0-5 Days)",
+      "citation": "[treasury_sweep:UNINSURED_DEPOSIT_RISK]"
+    },
+    {
+      "rank": 3,
+      "resolution_id": "RES-RUNWAY-DEFICIT-BRIDGE",
+      "pillar_id": "cash_runway",
+      "severity": "CRITICAL",
+      "severity_rank": 0,
+      "title": "Prevent projected Day-3 cash deficit (-$173.40 trough vs $500.00 floor)",
+      "impact_usd_cents": 93440,
+      "impact_usd": 934.4,
+      "recommended_motion": "Freeze discretionary draws at $0.00 and negotiate supplier PO terms from NET0 to NET15 (+$934.40 trough lift -> $761.00) before Day 3.",
+      "owner": "CFO & Supply Chain Lead",
+      "target_timeline": "Immediate (0-3 Days)",
+      "citation": "[cash_runway:day_3]"
+    },
+    {
+      "rank": 4,
+      "resolution_id": "RES-CAPTABLE-CONTROL-GUARD",
+      "pillar_id": "cap_table",
+      "severity": "HIGH",
+      "severity_rank": 1,
+      "title": "Review Series A ($3,000,000.00) dilution & founder control drop (85.00% -> 49.96%)",
+      "impact_usd_cents": 300000000,
+      "impact_usd": 3000000.0,
+      "recommended_motion": "Evaluate post-closing option-pool sizing, SAFE cap compression, and Board seat / voting protective provisions before signing Series A definitive documents.",
+      "owner": "CEO, General Counsel & Board",
+      "target_timeline": "Prior to Term Sheet Execution",
+      "citation": "[cap_table:FOUNDER_DILUTION_ALERT]"
+    },
+    {
+      "rank": 5,
+      "resolution_id": "RES-DEBT-RBF-REFINANCE",
+      "pillar_id": "debt_covenants",
+      "severity": "HIGH",
+      "severity_rank": 1,
+      "title": "Refinance high-APR RBF advance ($150,000.00 principal, 40.62% effective APR)",
+      "impact_usd_cents": 15000000,
+      "impact_usd": 150000.0,
+      "recommended_motion": "Retire or refinance $150,000.00 RBF balance ($19,500.00 fee / 40.62% APR) into lower-cost bank facility upon covenant cure.",
+      "owner": "CFO & Treasury Committee",
+      "target_timeline": "Within 30 Days",
+      "citation": "[debt_covenants:HIGH_EFFECTIVE_APR_RBF]"
+    },
+    {
+      "rank": 6,
+      "resolution_id": "RES-SUBS-DUNNING-RECOVERY",
+      "pillar_id": "subscription_metrics",
+      "severity": "HIGH",
+      "severity_rank": 1,
+      "title": "Recover 3 past-due dunning subscriber(s) ($2,844.00 ARR / 22.23% MRR)",
+      "impact_usd_cents": 284400,
+      "impact_usd": 2844.0,
+      "recommended_motion": "Authorize smart card-updater & multi-touch dunning outreach across 3 past-due account(s) to protect $237.00/mo MRR ($2,844.00 ARR).",
+      "owner": "VP Revenue & RevOps",
+      "target_timeline": "Immediate (0-7 Days)",
+      "citation": "[subscription_metrics:dunning_recovery_queue]"
+    },
+    {
+      "rank": 7,
+      "resolution_id": "RES-CAPTABLE-LIQ-OVERHANG",
+      "pillar_id": "cap_table",
+      "severity": "MEDIUM",
+      "severity_rank": 2,
+      "title": "Govern $4,515,000.00 preferred liquidation preference stack (1.00x)",
+      "impact_usd_cents": 451500000,
+      "impact_usd": 4515000.0,
+      "recommended_motion": "Document seniority and exit-waterfall clearing thresholds across the $4,515,000.00 preferred preference stack in Series A charter.",
+      "owner": "CEO, General Counsel & Board",
+      "target_timeline": "Prior to Closing",
+      "citation": "[cap_table:LIQUIDATION_OVERHANG]"
+    },
+    {
+      "rank": 8,
+      "resolution_id": "RES-REVREC-BACKLOG-DISCLOSURE",
+      "pillar_id": "rev_rec",
+      "severity": "MEDIUM",
+      "severity_rank": 2,
+      "title": "Approve ASC 606 backlog concentration & deferred revenue disclosures ($44,000.00)",
+      "impact_usd_cents": 4400000,
+      "impact_usd": 44000.0,
+      "recommended_motion": "Review Unrecognized Backlog Concentration (CTR-002) ($44,000.00) and present $20,000.00 as Non-Current Deferred Revenue under ASC 606-10-45-2.",
+      "owner": "Controller & Audit Committee",
+      "target_timeline": "Next Audit Committee Review",
+      "citation": "[rev_rec:UNRECOGNIZED_BACKLOG_CONCENTRATION]"
+    },
+    {
+      "rank": 9,
+      "resolution_id": "RES-INTERCO-SUSPENSE-CLEAR",
+      "pillar_id": "intercompany_consolidation",
+      "severity": "MEDIUM",
+      "severity_rank": 2,
+      "title": "Clear $350.00 intercompany reciprocal mismatch (IC-03: US-OPCO vs UK-SUBCO)",
+      "impact_usd_cents": 35000,
+      "impact_usd": 350.0,
+      "recommended_motion": "Reconcile FX/cutoff timing variance on IC-03 (US-OPCO vs UK-SUBCO) to clear $350.00 out of intercompany suspense prior to external audit lock.",
+      "owner": "Group Controller",
+      "target_timeline": "Within 14 Days",
+      "citation": "[intercompany_consolidation:IC-03]"
+    }
+  ],
+  "executive_kpis": {
+    "gaap_net_revenue_cents": 46075000,
+    "gaap_net_revenue_usd": 460750.0,
+    "gaap_gross_margin_pct": 64.0,
+    "gaap_ebitda_cents": 8327000,
+    "gaap_ebitda_usd": 83270.0,
+    "gaap_net_income_cents": 5662760,
+    "gaap_net_income_usd": 56627.6,
+    "gaap_free_cash_flow_cents": 4136000,
+    "gaap_free_cash_flow_usd": 41360.0,
+    "gaap_ending_cash_cents": 16836000,
+    "gaap_ending_cash_usd": 168360.0,
+    "mrr_cents": 106600,
+    "mrr_usd": 1066.0,
+    "arr_cents": 1279200,
+    "arr_usd": 12792.0,
+    "nrr_pct": 113.99,
+    "grr_pct": 93.12,
+    "dunning_at_risk_arr_cents": 284400,
+    "dunning_at_risk_arr_usd": 2844.0,
+    "runway_trough_balance_cents": -17340,
+    "runway_trough_balance_usd": -173.4,
+    "runway_trough_day": 3,
+    "runway_status": "SQUEEZE_RISK",
+    "post_money_valuation_cents": 1500000000,
+    "post_money_valuation_usd": 15000000.0,
+    "founder_post_round_ownership_pct": 49.96,
+    "liquidation_preference_stack_cents": 451500000,
+    "liquidation_preference_stack_usd": 4515000.0,
+    "total_debt_cents": 118000000,
+    "total_debt_usd": 1180000.0,
+    "dscr": 0.99,
+    "fccr": 0.83,
+    "leverage_ratio": 2.46,
+    "covenant_breach_count": 2,
+    "treasury_total_cash_cents": 145000000,
+    "treasury_total_cash_usd": 1450000.0,
+    "pre_sweep_uninsured_cents": 80000000,
+    "pre_sweep_uninsured_usd": 800000.0,
+    "post_sweep_uninsured_cents": 0,
+    "post_sweep_uninsured_usd": 0.0,
+    "treasury_yield_pickup_gross_cents": 5311492,
+    "treasury_yield_pickup_gross_usd": 53114.92,
+    "treasury_yield_pickup_after_tax_cents": 4084954,
+    "treasury_yield_pickup_after_tax_usd": 40849.54,
+    "deferred_revenue_ending_cents": 8040000,
+    "deferred_revenue_ending_usd": 80400.0,
+    "period_recognized_revenue_cents": 1210000,
+    "period_recognized_revenue_usd": 12100.0,
+    "book_to_bill_ratio": 1.49,
+    "consolidated_revenue_cents": 50380000,
+    "consolidated_revenue_usd": 503800.0,
+    "consolidated_net_income_cents": 12936000,
+    "consolidated_net_income_usd": 129360.0,
+    "consolidated_total_assets_cents": 76280000,
+    "consolidated_total_assets_usd": 762800.0,
+    "intercompany_eliminations_cents": 12955000,
+    "intercompany_eliminations_usd": 129550.0,
+    "intercompany_mismatch_cents": 35000,
+    "intercompany_mismatch_usd": 350.0,
+    "total_alerts_count": 26,
+    "resolution_count": 9,
+    "critical_resolution_count": 3,
+    "high_resolution_count": 3,
+    "total_resolution_exposure_cents": 969312840,
+    "total_resolution_exposure_usd": 9693128.4
+  },
+  "merkle_chain": {
+    "algorithm": "SHA-256-Merkle-RFC6962",
+    "domain_separation": {
+      "leaf_prefix_hex": "00",
+      "node_prefix_hex": "01"
+    },
+    "leaf_count": 8,
+    "tree_depth": 3,
+    "board_pack_merkle_root": "cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb",
+    "native_root_count": 5,
+    "derived_root_count": 3,
+    "pillar_commitments": [
+      {
+        "pillar_id": "financial_statements",
+        "schema_version": "statements-1.0",
+        "status": "TIED_OUT_CLEAN",
+        "verified": true,
+        "earned_points": 15,
+        "max_points": 15,
+        "alert_count": 0,
+        "child_merkle_root": "ed766dd73d7981cf554ebc917c4dd750df9d3730cddc1d5b72da1f7d55acd1bc",
+        "merkle_root_source": "derived:rfc6962_canonical_sha256",
+        "leaf_hash": "ff9070e9ca48ceb5f080f704cc7eda76a52a4b72ca29973c994b410613c279de",
+        "merkle_proof": [
+          {
+            "side": "right",
+            "hash": "35d0aa80729bc0294b541712974a7997a602308a47742afb3a4a8a75b97ae0c6"
+          },
+          {
+            "side": "right",
+            "hash": "1f2b57195b1603d31a548feaeab005eb2e93d040195aa26fce9a0adda8006f18"
+          },
+          {
+            "side": "right",
+            "hash": "8294689d5b27b240b5abae5224211c28eedc27639929694cc08e775c0ad792dd"
+          }
+        ]
+      },
+      {
+        "pillar_id": "subscription_metrics",
+        "schema_version": "subscriptions-1.0",
+        "status": "HYPERGROWTH",
+        "verified": true,
+        "earned_points": 10,
+        "max_points": 12,
+        "alert_count": 3,
+        "child_merkle_root": "ea10a27512665a1a1048378b65b0a6b5c5f455ce17018261d918f7ecf2a5be68",
+        "merkle_root_source": "derived:rfc6962_canonical_sha256",
+        "leaf_hash": "35d0aa80729bc0294b541712974a7997a602308a47742afb3a4a8a75b97ae0c6",
+        "merkle_proof": [
+          {
+            "side": "left",
+            "hash": "ff9070e9ca48ceb5f080f704cc7eda76a52a4b72ca29973c994b410613c279de"
+          },
+          {
+            "side": "right",
+            "hash": "1f2b57195b1603d31a548feaeab005eb2e93d040195aa26fce9a0adda8006f18"
+          },
+          {
+            "side": "right",
+            "hash": "8294689d5b27b240b5abae5224211c28eedc27639929694cc08e775c0ad792dd"
+          }
+        ]
+      },
+      {
+        "pillar_id": "cash_runway",
+        "schema_version": "runway-1.0",
+        "status": "SQUEEZE_RISK",
+        "verified": true,
+        "earned_points": 4,
+        "max_points": 13,
+        "alert_count": 4,
+        "child_merkle_root": "7e6505d53a7c6539f500f0f2d21940516d9b16f3c49efd17fe9f1244c07a3540",
+        "merkle_root_source": "derived:rfc6962_canonical_sha256",
+        "leaf_hash": "9542deaa1b15c9eb0a3a87772ca30a0b003f9c725abc4b135ebe5949e2153883",
+        "merkle_proof": [
+          {
+            "side": "right",
+            "hash": "6b22982d031f07db294df3021c8624e9738d0d0e9ec3488b5768de1dc37b0d66"
+          },
+          {
+            "side": "left",
+            "hash": "f9534b02bd040c3f45c4fe711ec08caf47422896a983ef7dce4086337e712f2a"
+          },
+          {
+            "side": "right",
+            "hash": "8294689d5b27b240b5abae5224211c28eedc27639929694cc08e775c0ad792dd"
+          }
+        ]
+      },
+      {
+        "pillar_id": "cap_table",
+        "schema_version": "captable-1.0",
+        "status": "CONTROL_ALERT",
+        "verified": true,
+        "earned_points": 8,
+        "max_points": 12,
+        "alert_count": 4,
+        "child_merkle_root": "2adfece75de525050a4f9afcffd412b3fe76e27e80617ae2e5bdebcf28310f7b",
+        "merkle_root_source": "native:cap_table_merkle_root",
+        "leaf_hash": "6b22982d031f07db294df3021c8624e9738d0d0e9ec3488b5768de1dc37b0d66",
+        "merkle_proof": [
+          {
+            "side": "left",
+            "hash": "9542deaa1b15c9eb0a3a87772ca30a0b003f9c725abc4b135ebe5949e2153883"
+          },
+          {
+            "side": "left",
+            "hash": "f9534b02bd040c3f45c4fe711ec08caf47422896a983ef7dce4086337e712f2a"
+          },
+          {
+            "side": "right",
+            "hash": "8294689d5b27b240b5abae5224211c28eedc27639929694cc08e775c0ad792dd"
+          }
+        ]
+      },
+      {
+        "pillar_id": "debt_covenants",
+        "schema_version": "debt-1.0",
+        "status": "COVENANT_BREACH",
+        "verified": true,
+        "earned_points": 4,
+        "max_points": 15,
+        "alert_count": 4,
+        "child_merkle_root": "ed0e5c6858013a97c6bb7bc5c341604de1e94e5b958aecab15bff44e5d228345",
+        "merkle_root_source": "native:debt_merkle_root",
+        "leaf_hash": "733d272a7dfded1ac3c40813f2c4380876a5d36a4f2a1c7efeffa1d806d76e6d",
+        "merkle_proof": [
+          {
+            "side": "right",
+            "hash": "d2df143bf3d5d52de38a50470159471275945b3e3d12bb39aae8e57b10e7cf23"
+          },
+          {
+            "side": "right",
+            "hash": "53d16f5b5c135598b9110d112b0f03e89b546bb850fb10785c625a523128b919"
+          },
+          {
+            "side": "left",
+            "hash": "c8d71fe0393ae4ae2371dc197a1dc7b375a2cd86d8c1fa71e91b09bdc8821b37"
+          }
+        ]
+      },
+      {
+        "pillar_id": "treasury_sweep",
+        "schema_version": "treasury-1.0",
+        "status": "FDIC_RISK_CRITICAL",
+        "verified": true,
+        "earned_points": 4,
+        "max_points": 11,
+        "alert_count": 4,
+        "child_merkle_root": "4402e96b6ee51bb63682192b662780e9dc835139af1b88803449e86754201d25",
+        "merkle_root_source": "native:treasury_merkle_root",
+        "leaf_hash": "d2df143bf3d5d52de38a50470159471275945b3e3d12bb39aae8e57b10e7cf23",
+        "merkle_proof": [
+          {
+            "side": "left",
+            "hash": "733d272a7dfded1ac3c40813f2c4380876a5d36a4f2a1c7efeffa1d806d76e6d"
+          },
+          {
+            "side": "right",
+            "hash": "53d16f5b5c135598b9110d112b0f03e89b546bb850fb10785c625a523128b919"
+          },
+          {
+            "side": "left",
+            "hash": "c8d71fe0393ae4ae2371dc197a1dc7b375a2cd86d8c1fa71e91b09bdc8821b37"
+          }
+        ]
+      },
+      {
+        "pillar_id": "rev_rec",
+        "schema_version": "revrec-1.0",
+        "status": "AUDIT_READY",
+        "verified": true,
+        "earned_points": 10,
+        "max_points": 11,
+        "alert_count": 4,
+        "child_merkle_root": "809ff05210fb7c9888e29029e4de14b25d2bf8af987c0e8d5241e17ca0c8ffab",
+        "merkle_root_source": "native:revrec_merkle_root",
+        "leaf_hash": "677ae3db55177c3089486159e4417a6055daddf1f311d1a694085ebd0133fadf",
+        "merkle_proof": [
+          {
+            "side": "right",
+            "hash": "7055e6c7b006853d07a6c8834bed5820d60d825ff5ef9dc4bf38e871044c707b"
+          },
+          {
+            "side": "left",
+            "hash": "cd5673836c0158bee251a135c20073e813b30f4893ea7c7e6c3889275c389039"
+          },
+          {
+            "side": "left",
+            "hash": "c8d71fe0393ae4ae2371dc197a1dc7b375a2cd86d8c1fa71e91b09bdc8821b37"
+          }
+        ]
+      },
+      {
+        "pillar_id": "intercompany_consolidation",
+        "schema_version": "interco-1.0",
+        "status": "RECONCILIATION_ACTION_NEEDED",
+        "verified": true,
+        "earned_points": 8,
+        "max_points": 11,
+        "alert_count": 3,
+        "child_merkle_root": "eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c",
+        "merkle_root_source": "native:consolidation_merkle_root",
+        "leaf_hash": "7055e6c7b006853d07a6c8834bed5820d60d825ff5ef9dc4bf38e871044c707b",
+        "merkle_proof": [
+          {
+            "side": "left",
+            "hash": "677ae3db55177c3089486159e4417a6055daddf1f311d1a694085ebd0133fadf"
+          },
+          {
+            "side": "left",
+            "hash": "cd5673836c0158bee251a135c20073e813b30f4893ea7c7e6c3889275c389039"
+          },
+          {
+            "side": "left",
+            "hash": "c8d71fe0393ae4ae2371dc197a1dc7b375a2cd86d8c1fa71e91b09bdc8821b37"
+          }
+        ]
+      }
+    ],
+    "verified": true
+  },
+  "board_pack_merkle_root": "cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb",
+  "all_subengines_verified": true,
+  "merkle_chain_verified": true,
+  "governance_score_valid": true,
+  "strict_csp_html_verified": true,
+  "rendered_markdown": "## Omni-One Executive Board Pack: Omni-One Holdings Inc. (2026-Q4) \u2014 Grade `D` (`63/100`)\n\n> **Omni-One Holdings Inc. (2026-Q4) [CRITICAL_GOVERNANCE_ALERT]: Board Readiness Grade D (63/100) | 8/8 Pillars Sealed (root cb9b0106d58c) | 9 Resolution(s) (3 CRITICAL, 3 HIGH) | GAAP Net Rev $460,750.00 | Treasury Cash $1,450,000.00 | Total Debt $1,180,000.00**\n\n- **Prepared For**: Board of Directors & Institutional Investors | **Status**: `CRITICAL_GOVERNANCE_ALERT` | **Schema**: `boardpack-1.0` | **All 8 Sub-Engines Verified**: `True` | **Merkle Chain Verified**: `True`\n\n### Executive KPI Snapshot\n\n| Metric | Value |\n| --- | ---: |\n| GAAP Net Revenue / EBITDA | $460,750.00 / $83,270.00 |\n| Consolidated Revenue / Total Assets | $503,800.00 / $762,800.00 |\n| Subscription ARR / NRR | $12,792.00 / 113.99% |\n| Cash Runway Trough (Day 3) | -$173.40 (`SQUEEZE_RISK`) |\n| Post-Money Valuation / Founder Post-Round | $15,000,000.00 / 49.96% |\n| Total Credit Debt / DSCR | $1,180,000.00 / 0.99x |\n| Corporate Treasury Cash / Pre-Sweep Uninsured | $1,450,000.00 / $800,000.00 |\n| ASC 606 Ending Deferred Revenue | $80,400.00 (B2B 1.49x) |\n\n### 8-Pillar Governance Scorecard & Audit Verification\n\n| Pillar | Status | Verified | Score | Alerts | Child Root |\n| --- | --- | --- | ---: | ---: | --- |\n| **GAAP 3-Statement Financials** (`financial_statements`) | `TIED_OUT_CLEAN` | `PASS` | 15/15 | 0 | `ed766dd73d7981cf` |\n| **Recurring Revenue & Retention** (`subscription_metrics`) | `HYPERGROWTH` | `PASS` | 10/12 | 3 | `ea10a27512665a1a` |\n| **Working-Capital Cash Runway** (`cash_runway`) | `SQUEEZE_RISK` | `PASS` | 4/13 | 4 | `7e6505d53a7c6539` |\n| **Cap Table & Equity Governance** (`cap_table`) | `CONTROL_ALERT` | `PASS` | 8/12 | 4 | `2adfece75de52505` |\n| **Debt Facilities & Bank Covenants** (`debt_covenants`) | `COVENANT_BREACH` | `PASS` | 4/15 | 4 | `ed0e5c6858013a97` |\n| **Corporate Treasury & FDIC Sweep** (`treasury_sweep`) | `FDIC_RISK_CRITICAL` | `PASS` | 4/11 | 4 | `4402e96b6ee51bb6` |\n| **ASC 606 Revenue Recognition** (`rev_rec`) | `AUDIT_READY` | `PASS` | 10/11 | 4 | `809ff05210fb7c98` |\n| **Multi-Entity Consolidation & FX** (`intercompany_consolidation`) | `RECONCILIATION_ACTION_NEEDED` | `PASS` | 8/11 | 3 | `eb7fc51640ae3d61` |\n| **TOTAL BOARD READINESS** | **`CRITICAL_GOVERNANCE_ALERT`** | **`True`** | **63/100** | **26** | Grade **`D`** |\n\n### Prioritized Dollar-Quantified Board Resolutions\n\n| Rank | Severity | Resolution ID | Pillar | Quantified Impact | Motion |\n| ---: | --- | --- | --- | ---: | --- |\n| 1 | `CRITICAL` | `RES-DEBT-COVENANT-CURE` | `debt_covenants` | **$1,180,000.00** | **Cure 2 bank covenant breach(es) (DSCR, FCCR) across $1,180,000.00 credit portfolio** \u2014 Authorize lender waiver negotiation and equity/EBITDA cure plan (binding EBITDA cure gap $154,311.56; DSCR 0.99x, FCCR 0.83x) to prevent default acceleration on $1,180,000.00 debt. |\n| 2 | `CRITICAL` | `RES-TREASURY-FDIC-SWEEP` | `treasury_sweep` | **$800,000.00** | **Eliminate $800,000.00 (55.17%) uninsured FDIC deposit exposure & capture +$53,114.92/yr yield** \u2014 Approve Corporate Treasury Investment Policy and execute 5 sweep transfer(s) totaling $1,250,000.00 into US T-Bill ladder & 100%-Treasury Gov MMF, reducing uninsured deposits to $0.00 and lifting yield from 0.37% to 4.03% APY (+$40,849.54/yr after-tax). |\n| 3 | `CRITICAL` | `RES-RUNWAY-DEFICIT-BRIDGE` | `cash_runway` | **$934.40** | **Prevent projected Day-3 cash deficit (-$173.40 trough vs $500.00 floor)** \u2014 Freeze discretionary draws at $0.00 and negotiate supplier PO terms from NET0 to NET15 (+$934.40 trough lift -> $761.00) before Day 3. |\n| 4 | `HIGH` | `RES-CAPTABLE-CONTROL-GUARD` | `cap_table` | **$3,000,000.00** | **Review Series A ($3,000,000.00) dilution & founder control drop (85.00% -> 49.96%)** \u2014 Evaluate post-closing option-pool sizing, SAFE cap compression, and Board seat / voting protective provisions before signing Series A definitive documents. |\n| 5 | `HIGH` | `RES-DEBT-RBF-REFINANCE` | `debt_covenants` | **$150,000.00** | **Refinance high-APR RBF advance ($150,000.00 principal, 40.62% effective APR)** \u2014 Retire or refinance $150,000.00 RBF balance ($19,500.00 fee / 40.62% APR) into lower-cost bank facility upon covenant cure. |\n| 6 | `HIGH` | `RES-SUBS-DUNNING-RECOVERY` | `subscription_metrics` | **$2,844.00** | **Recover 3 past-due dunning subscriber(s) ($2,844.00 ARR / 22.23% MRR)** \u2014 Authorize smart card-updater & multi-touch dunning outreach across 3 past-due account(s) to protect $237.00/mo MRR ($2,844.00 ARR). |\n| 7 | `MEDIUM` | `RES-CAPTABLE-LIQ-OVERHANG` | `cap_table` | **$4,515,000.00** | **Govern $4,515,000.00 preferred liquidation preference stack (1.00x)** \u2014 Document seniority and exit-waterfall clearing thresholds across the $4,515,000.00 preferred preference stack in Series A charter. |\n| 8 | `MEDIUM` | `RES-REVREC-BACKLOG-DISCLOSURE` | `rev_rec` | **$44,000.00** | **Approve ASC 606 backlog concentration & deferred revenue disclosures ($44,000.00)** \u2014 Review Unrecognized Backlog Concentration (CTR-002) ($44,000.00) and present $20,000.00 as Non-Current Deferred Revenue under ASC 606-10-45-2. |\n| 9 | `MEDIUM` | `RES-INTERCO-SUSPENSE-CLEAR` | `intercompany_consolidation` | **$350.00** | **Clear $350.00 intercompany reciprocal mismatch (IC-03: US-OPCO vs UK-SUBCO)** \u2014 Reconcile FX/cutoff timing variance on IC-03 (US-OPCO vs UK-SUBCO) to clear $350.00 out of intercompany suspense prior to external audit lock. |\n\n### Merkle-of-Merkles Provenance Chain (RFC-6962 SHA-256)\n\n- **`board_pack_merkle_root`**: `cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb`\n- **Leaves**: `8` | **Tree Depth**: `3` | **Verified**: `True`\n\n| Pillar | Provenance Source | Child Root (64-Hex) | Leaf Hash |\n| --- | --- | --- | --- |\n| `financial_statements` | `derived:rfc6962_canonical_sha256` | `ed766dd73d7981cf554ebc917c4dd750df9d3730cddc1d5b72da1f7d55acd1bc` | `ff9070e9ca48ceb5` |\n| `subscription_metrics` | `derived:rfc6962_canonical_sha256` | `ea10a27512665a1a1048378b65b0a6b5c5f455ce17018261d918f7ecf2a5be68` | `35d0aa80729bc029` |\n| `cash_runway` | `derived:rfc6962_canonical_sha256` | `7e6505d53a7c6539f500f0f2d21940516d9b16f3c49efd17fe9f1244c07a3540` | `9542deaa1b15c9eb` |\n| `cap_table` | `native:cap_table_merkle_root` | `2adfece75de525050a4f9afcffd412b3fe76e27e80617ae2e5bdebcf28310f7b` | `6b22982d031f07db` |\n| `debt_covenants` | `native:debt_merkle_root` | `ed0e5c6858013a97c6bb7bc5c341604de1e94e5b958aecab15bff44e5d228345` | `733d272a7dfded1a` |\n| `treasury_sweep` | `native:treasury_merkle_root` | `4402e96b6ee51bb63682192b662780e9dc835139af1b88803449e86754201d25` | `d2df143bf3d5d52d` |\n| `rev_rec` | `native:revrec_merkle_root` | `809ff05210fb7c9888e29029e4de14b25d2bf8af987c0e8d5241e17ca0c8ffab` | `677ae3db55177c30` |\n| `intercompany_consolidation` | `native:consolidation_merkle_root` | `eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c` | `7055e6c7b006853d` |\n",
+  "rendered_html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:;\">\n<title>Omni-One Executive Board Pack \u2014 Omni-One Holdings Inc. (2026-Q4)</title>\n<style>\n:root {\n  --bg: #f8fafc; --card: #ffffff; --fg: #0f172a; --muted: #475569;\n  --border: #e2e8f0; --accent: #2563eb; --ok: #059669; --warn: #d97706; --danger: #dc2626;\n  --code-bg: #f1f5f9;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #0b1120; --card: #111827; --fg: #f1f5f9; --muted: #94a3b8;\n    --border: #1e293b; --accent: #60a5fa; --ok: #34d399; --warn: #fbbf24; --danger: #f87171;\n    --code-bg: #1e293b;\n  }\n}\n* { box-sizing: border-box; }\nbody {\n  margin: 0; padding: 24px; background: var(--bg); color: var(--fg);\n  font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;\n  line-height: 1.45; font-size: 14px;\n}\n.wrap { max-width: 1180px; margin: 0 auto; }\nheader {\n  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;\n  gap: 14px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 2px solid var(--border);\n}\nh1 { margin: 0 0 4px 0; font-size: 22px; letter-spacing: -0.02em; }\nh2 { margin: 0 0 12px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }\n.headline { margin: 6px 0 0 0; font-size: 14px; font-weight: 600; }\n.badges { display: flex; flex-wrap: wrap; gap: 6px; }\n.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 16px; }\n.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }\n.kpi .lbl { font-size: 11px; text-transform: uppercase; color: var(--muted); display: block; letter-spacing: 0.04em; }\n.kpi .val { font-size: 21px; font-weight: 800; margin-top: 4px; display: block; }\n.kpi .sub { font-size: 12px; color: var(--muted); }\n.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }\n.chart-svg { width: 100%; height: auto; display: block; }\n.badge {\n  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;\n}\n.badge-ok { background: rgba(16,185,129,0.16); color: var(--ok); }\n.badge-warn { background: rgba(245,158,11,0.16); color: var(--warn); }\n.badge-danger { background: rgba(239,68,68,0.16); color: var(--danger); }\n.badge-info { background: rgba(59,130,246,0.16); color: var(--accent); }\n.badge-neutral { background: rgba(100,116,139,0.16); color: var(--muted); }\n.muted { color: var(--muted); font-size: 12px; }\n.cite { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }\n.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; word-break: break-all; }\n.tbl-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }\n.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }\n.tbl th, .tbl td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }\n.tbl th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }\n.tbl th.num, .tbl td.num { text-align: right; white-space: nowrap; }\n.tot-row td { border-top: 2px solid var(--border); border-bottom: none; padding-top: 10px; }\n.ok-banner { padding: 10px 12px; border-radius: 8px; background: rgba(16,185,129,0.12); color: var(--ok); font-weight: 600; }\nfooter.merkle {\n  margin-top: 18px; padding: 16px; background: var(--card); border: 1px solid var(--border);\n  border-radius: 10px; font-size: 12px;\n}\n.row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }\n.hash-val {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; word-break: break-all;\n  background: var(--code-bg); padding: 8px 10px; border-radius: 6px; margin: 4px 0 12px 0;\n}\n@media print {\n  :root { --bg: #ffffff; --card: #ffffff; --fg: #0f172a; --muted: #334155; --border: #cbd5e1; --code-bg: #f1f5f9; }\n  body { padding: 0; font-size: 11.5px; }\n  .card, .kpi, footer.merkle { break-inside: avoid; }\n}\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n  <header>\n    <div>\n      <h1>Executive Board Pack &amp; Governance Packet \u00b7 Omni-One Holdings Inc.</h1>\n      <div class=\"muted\">Quarter: 2026-Q4 \u00b7 Prepared For: Board of Directors &amp; Institutional Investors \u00b7 Schema: boardpack-1.0 \u00b7 Zero-CDN \u00b7 Offline \u00b7 $0</div>\n      <p class=\"headline\">Omni-One Holdings Inc. (2026-Q4) [CRITICAL_GOVERNANCE_ALERT]: Board Readiness Grade D (63/100) | 8/8 Pillars Sealed (root cb9b0106d58c) | 9 Resolution(s) (3 CRITICAL, 3 HIGH) | GAAP Net Rev $460,750.00 | Treasury Cash $1,450,000.00 | Total Debt $1,180,000.00</p>\n    </div>\n    <div class=\"badges\">\n      <span class=\"badge badge-danger\">Grade D \u00b7 63/100</span>\n      <span class=\"badge badge-danger\">CRITICAL_GOVERNANCE_ALERT</span>\n      <span class=\"badge badge-ok\">8 Engines VERIFIED</span>\n      <span class=\"badge badge-ok\">Merkle Chain SEALED</span>\n    </div>\n  </header>\n\n  <section class=\"kpi-grid\">\n    <div class=\"kpi\"><span class=\"lbl\">GAAP Net Revenue</span><span class=\"val\">$460,750.00</span><span class=\"sub\">EBITDA $83,270.00 \u00b7 GM 64.00%</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">Consolidated Revenue</span><span class=\"val\">$503,800.00</span><span class=\"sub\">Assets $762,800.00</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">Recurring ARR / NRR</span><span class=\"val\">$12,792.00</span><span class=\"sub\">NRR 113.99% \u00b7 GRR 93.12%</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">Corporate Treasury Cash</span><span class=\"val\">$1,450,000.00</span><span class=\"sub\">Uninsured $800,000.00 \u00b7 +$53,114.92/yr</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">Total Credit / DSCR</span><span class=\"val\">$1,180,000.00</span><span class=\"sub\">DSCR 0.99x \u00b7 2 breach(es)</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">ASC 606 Deferred Backlog</span><span class=\"val\">$80,400.00</span><span class=\"sub\">Book-to-Bill 1.49x</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">Post-Money &amp; Control</span><span class=\"val\">$15,000,000.00</span><span class=\"sub\">Founders 49.96% post-round</span></div>\n    <div class=\"kpi\"><span class=\"lbl\">Board Resolutions</span><span class=\"val\">9</span><span class=\"sub\">3 CRITICAL \u00b7 3 HIGH</span></div>\n  </section>\n\n  <section class=\"card\">\n    <h2>8-Pillar Board Readiness Governance Scorecard (63/100 \u00b7 Grade D)</h2>\n    <svg class=\"chart-svg\" viewBox=\"0 0 660 220\" role=\"img\" aria-label=\"Board Readiness Governance Score 63 out of 100, Grade D\"><path d=\"M 36.0 128.0 A 76.0 76.0 0 0 1 188.0 128.0\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.14\" stroke-width=\"15\" stroke-linecap=\"round\"/><path d=\"M 36.0 128.0 A 76.0 76.0 0 0 1 142.2 58.3\" fill=\"none\" stroke=\"#d97706\" stroke-width=\"15\" stroke-linecap=\"round\"/><text x=\"112\" y=\"102\" text-anchor=\"middle\" font-size=\"34\" font-weight=\"800\" fill=\"currentColor\">63</text><text x=\"112\" y=\"126\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\" fill=\"#d97706\">Grade D</text><text x=\"112\" y=\"148\" text-anchor=\"middle\" font-size=\"10.5\" fill=\"currentColor\" opacity=\"0.72\">Board Readiness / 100</text><text x=\"112\" y=\"168\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#d97706\">CRITICAL_GOVERNANCE_ALERT</text><text x=\"236\" y=\"29\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">GAAP Financials</text><rect x=\"356\" y=\"18\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"18\" width=\"240.0\" height=\"13\" rx=\"6\" fill=\"#059669\"/><text x=\"606\" y=\"29\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">15/15</text><text x=\"236\" y=\"53\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">Subscriptions</text><rect x=\"356\" y=\"42\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"42\" width=\"200.0\" height=\"13\" rx=\"6\" fill=\"#059669\"/><text x=\"606\" y=\"53\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">10/12</text><text x=\"236\" y=\"77\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">Cash Runway</text><rect x=\"356\" y=\"66\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"66\" width=\"73.8\" height=\"13\" rx=\"6\" fill=\"#dc2626\"/><text x=\"606\" y=\"77\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">4/13</text><text x=\"236\" y=\"101\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">Cap Table</text><rect x=\"356\" y=\"90\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"90\" width=\"160.0\" height=\"13\" rx=\"6\" fill=\"#d97706\"/><text x=\"606\" y=\"101\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">8/12</text><text x=\"236\" y=\"125\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">Debt Covenants</text><rect x=\"356\" y=\"114\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"114\" width=\"64.0\" height=\"13\" rx=\"6\" fill=\"#dc2626\"/><text x=\"606\" y=\"125\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">4/15</text><text x=\"236\" y=\"149\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">Treasury Sweep</text><rect x=\"356\" y=\"138\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"138\" width=\"87.3\" height=\"13\" rx=\"6\" fill=\"#dc2626\"/><text x=\"606\" y=\"149\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">4/11</text><text x=\"236\" y=\"173\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">ASC 606 RevRec</text><rect x=\"356\" y=\"162\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"162\" width=\"218.2\" height=\"13\" rx=\"6\" fill=\"#059669\"/><text x=\"606\" y=\"173\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">10/11</text><text x=\"236\" y=\"197\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\">Consolidation</text><rect x=\"356\" y=\"186\" width=\"240\" height=\"13\" rx=\"6\" fill=\"currentColor\" opacity=\"0.12\"/><rect x=\"356\" y=\"186\" width=\"174.5\" height=\"13\" rx=\"6\" fill=\"#d97706\"/><text x=\"606\" y=\"197\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">8/11</text></svg>\n  </section>\n\n  <section class=\"card\">\n    <h2>Prioritized Dollar-Quantified Board Resolutions</h2>\n    <div class=\"tbl-wrap\"><table class=\"tbl\"><thead><tr><th>Rank</th><th>Severity</th><th>Resolution ID</th><th class=\"num\">Quantified Impact</th><th>Executive Motion &amp; Rationale</th><th>Owner &amp; Timeline</th></tr></thead><tbody><tr><td><strong>#1</strong></td><td><span class=\"badge badge-danger\">CRITICAL</span></td><td><code class=\"cite\">RES-DEBT-COVENANT-CURE</code><div class=\"muted\">debt_covenants</div></td><td class=\"num\"><strong>$1,180,000.00</strong></td><td><strong>Cure 2 bank covenant breach(es) (DSCR, FCCR) across $1,180,000.00 credit portfolio</strong><div class=\"muted\">Authorize lender waiver negotiation and equity/EBITDA cure plan (binding EBITDA cure gap $154,311.56; DSCR 0.99x, FCCR 0.83x) to prevent default acceleration on $1,180,000.00 debt.</div></td><td>CFO &amp; Treasury Committee<div class=\"muted\">Immediate (0-7 Days)</div></td></tr><tr><td><strong>#2</strong></td><td><span class=\"badge badge-danger\">CRITICAL</span></td><td><code class=\"cite\">RES-TREASURY-FDIC-SWEEP</code><div class=\"muted\">treasury_sweep</div></td><td class=\"num\"><strong>$800,000.00</strong></td><td><strong>Eliminate $800,000.00 (55.17%) uninsured FDIC deposit exposure &amp; capture +$53,114.92/yr yield</strong><div class=\"muted\">Approve Corporate Treasury Investment Policy and execute 5 sweep transfer(s) totaling $1,250,000.00 into US T-Bill ladder &amp; 100%-Treasury Gov MMF, reducing uninsured deposits to $0.00 and lifting yield from 0.37% to 4.03% APY (+$40,849.54/yr after-tax).</div></td><td>CFO &amp; Corporate Treasurer<div class=\"muted\">Immediate (0-5 Days)</div></td></tr><tr><td><strong>#3</strong></td><td><span class=\"badge badge-danger\">CRITICAL</span></td><td><code class=\"cite\">RES-RUNWAY-DEFICIT-BRIDGE</code><div class=\"muted\">cash_runway</div></td><td class=\"num\"><strong>$934.40</strong></td><td><strong>Prevent projected Day-3 cash deficit (-$173.40 trough vs $500.00 floor)</strong><div class=\"muted\">Freeze discretionary draws at $0.00 and negotiate supplier PO terms from NET0 to NET15 (+$934.40 trough lift -&gt; $761.00) before Day 3.</div></td><td>CFO &amp; Supply Chain Lead<div class=\"muted\">Immediate (0-3 Days)</div></td></tr><tr><td><strong>#4</strong></td><td><span class=\"badge badge-warn\">HIGH</span></td><td><code class=\"cite\">RES-CAPTABLE-CONTROL-GUARD</code><div class=\"muted\">cap_table</div></td><td class=\"num\"><strong>$3,000,000.00</strong></td><td><strong>Review Series A ($3,000,000.00) dilution &amp; founder control drop (85.00% -&gt; 49.96%)</strong><div class=\"muted\">Evaluate post-closing option-pool sizing, SAFE cap compression, and Board seat / voting protective provisions before signing Series A definitive documents.</div></td><td>CEO, General Counsel &amp; Board<div class=\"muted\">Prior to Term Sheet Execution</div></td></tr><tr><td><strong>#5</strong></td><td><span class=\"badge badge-warn\">HIGH</span></td><td><code class=\"cite\">RES-DEBT-RBF-REFINANCE</code><div class=\"muted\">debt_covenants</div></td><td class=\"num\"><strong>$150,000.00</strong></td><td><strong>Refinance high-APR RBF advance ($150,000.00 principal, 40.62% effective APR)</strong><div class=\"muted\">Retire or refinance $150,000.00 RBF balance ($19,500.00 fee / 40.62% APR) into lower-cost bank facility upon covenant cure.</div></td><td>CFO &amp; Treasury Committee<div class=\"muted\">Within 30 Days</div></td></tr><tr><td><strong>#6</strong></td><td><span class=\"badge badge-warn\">HIGH</span></td><td><code class=\"cite\">RES-SUBS-DUNNING-RECOVERY</code><div class=\"muted\">subscription_metrics</div></td><td class=\"num\"><strong>$2,844.00</strong></td><td><strong>Recover 3 past-due dunning subscriber(s) ($2,844.00 ARR / 22.23% MRR)</strong><div class=\"muted\">Authorize smart card-updater &amp; multi-touch dunning outreach across 3 past-due account(s) to protect $237.00/mo MRR ($2,844.00 ARR).</div></td><td>VP Revenue &amp; RevOps<div class=\"muted\">Immediate (0-7 Days)</div></td></tr><tr><td><strong>#7</strong></td><td><span class=\"badge badge-info\">MEDIUM</span></td><td><code class=\"cite\">RES-CAPTABLE-LIQ-OVERHANG</code><div class=\"muted\">cap_table</div></td><td class=\"num\"><strong>$4,515,000.00</strong></td><td><strong>Govern $4,515,000.00 preferred liquidation preference stack (1.00x)</strong><div class=\"muted\">Document seniority and exit-waterfall clearing thresholds across the $4,515,000.00 preferred preference stack in Series A charter.</div></td><td>CEO, General Counsel &amp; Board<div class=\"muted\">Prior to Closing</div></td></tr><tr><td><strong>#8</strong></td><td><span class=\"badge badge-info\">MEDIUM</span></td><td><code class=\"cite\">RES-REVREC-BACKLOG-DISCLOSURE</code><div class=\"muted\">rev_rec</div></td><td class=\"num\"><strong>$44,000.00</strong></td><td><strong>Approve ASC 606 backlog concentration &amp; deferred revenue disclosures ($44,000.00)</strong><div class=\"muted\">Review Unrecognized Backlog Concentration (CTR-002) ($44,000.00) and present $20,000.00 as Non-Current Deferred Revenue under ASC 606-10-45-2.</div></td><td>Controller &amp; Audit Committee<div class=\"muted\">Next Audit Committee Review</div></td></tr><tr><td><strong>#9</strong></td><td><span class=\"badge badge-info\">MEDIUM</span></td><td><code class=\"cite\">RES-INTERCO-SUSPENSE-CLEAR</code><div class=\"muted\">intercompany_consolidation</div></td><td class=\"num\"><strong>$350.00</strong></td><td><strong>Clear $350.00 intercompany reciprocal mismatch (IC-03: US-OPCO vs UK-SUBCO)</strong><div class=\"muted\">Reconcile FX/cutoff timing variance on IC-03 (US-OPCO vs UK-SUBCO) to clear $350.00 out of intercompany suspense prior to external audit lock.</div></td><td>Group Controller<div class=\"muted\">Within 14 Days</div></td></tr></tbody><tfoot><tr class=\"tot-row\"><td colspan=\"3\"><strong>Total Quantified Governance Exposure (9 motion(s))</strong></td><td class=\"num\"><strong>$9,693,128.40</strong></td><td colspan=\"2\" class=\"muted\">Sorted deterministically by (severity_rank, -impact_usd_cents, resolution_id)</td></tr></tfoot></table></div>\n  </section>\n\n  <section class=\"card\">\n    <h2>8-Engine Institutional Audit &amp; Conservation Matrix</h2>\n    <div class=\"tbl-wrap\"><table class=\"tbl\">\n      <thead><tr><th>Pillar Engine</th><th>Status</th><th>Audit Checks</th><th class=\"num\">Score</th><th class=\"num\">Alerts</th><th>Executive Summary</th><th>Child Root</th></tr></thead>\n      <tbody><tr><td><strong>GAAP 3-Statement Financials</strong><div class=\"muted\"><code class=\"cite\">financial_statements</code> \u00b7 statements-1.0</div></td><td><span class=\"badge badge-ok\">TIED_OUT_CLEAN</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>15/15</strong></td><td class=\"num\">0</td><td>Omni-One Holdings Inc. (2026-Q3, as of 2026-09-30): Net Rev $460,750.00 | GP $294,880.00 (64.0%) | EBITDA $83,270.00 (18.1%) | Net Income $56,627.60 | OCF $59,860.00 | Ending Cash $168,360.00 | Assets $467,360.00 == L+E (4-Way GAAP Tie-Out VERIFIED, 0c)</td><td class=\"mono\">ed766dd73d7981\u2026<div class=\"muted\">derived:rfc6962_canonical_sha256</div></td></tr><tr><td><strong>Recurring Revenue &amp; Retention</strong><div class=\"muted\"><code class=\"cite\">subscription_metrics</code> \u00b7 subscriptions-1.0</div></td><td><span class=\"badge badge-ok\">HYPERGROWTH</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>10/12</strong></td><td class=\"num\">3</td><td>Omni-One Holdings Inc. (2026-11, HYPERGROWTH): MRR $1,066.00 (+$208.00 net new) | ARR $12,792.00 | NRR 113.99% | GRR 93.12% | Quick Ratio 4.53x | Dunning recovery $237.00/mo (3 accts)</td><td class=\"mono\">ea10a27512665a\u2026<div class=\"muted\">derived:rfc6962_canonical_sha256</div></td></tr><tr><td><strong>Working-Capital Cash Runway</strong><div class=\"muted\"><code class=\"cite\">cash_runway</code> \u00b7 runway-1.0</div></td><td><span class=\"badge badge-danger\">SQUEEZE_RISK</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>4/13</strong></td><td class=\"num\">4</td><td>SQUEEZE_RISK: -$173.40 trough on Day 3 (2026-10-13) \u00b7 ending $7,730.41 \u00b7 safe draw today $0.00 \u00b7 0d runway (negative Day 1)</td><td class=\"mono\">7e6505d53a7c65\u2026<div class=\"muted\">derived:rfc6962_canonical_sha256</div></td></tr><tr><td><strong>Cap Table &amp; Equity Governance</strong><div class=\"muted\"><code class=\"cite\">cap_table</code> \u00b7 captable-1.0</div></td><td><span class=\"badge badge-warn\">CONTROL_ALERT</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>8/12</strong></td><td class=\"num\">4</td><td>Omni-One Holdings Inc. Series A (CONTROL_ALERT): $12,000,000.00 pre + $3,000,000.00 new = $15,000,000.00 post @ $0.8816/sh | FD Shares: 17,014,513 | Founders: 85.00% -&gt; 49.96% (-35.04 pp) | Pool: 10.00% (+901,451 top-up)</td><td class=\"mono\">2adfece75de525\u2026<div class=\"muted\">native:cap_table_merkle_root</div></td></tr><tr><td><strong>Debt Facilities &amp; Bank Covenants</strong><div class=\"muted\"><code class=\"cite\">debt_covenants</code> \u00b7 debt-1.0</div></td><td><span class=\"badge badge-danger\">COVENANT_BREACH</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>4/15</strong></td><td class=\"num\">4</td><td>Omni-One Holdings Inc. (2026-Q4, SOFR +0 bps) [COVENANT_BREACH]: Total Debt $1,180,000.00 across 4 facilities (Wtd APR 12.28%) | NTM Debt Service $486,357.88 | DSCR 0.99x | FCCR 0.83x | Leverage 2.46x | EBITDA Cushion -$127,947.35</td><td class=\"mono\">ed0e5c6858013a\u2026<div class=\"muted\">native:debt_merkle_root</div></td></tr><tr><td><strong>Corporate Treasury &amp; FDIC Sweep</strong><div class=\"muted\"><code class=\"cite\">treasury_sweep</code> \u00b7 treasury-1.0</div></td><td><span class=\"badge badge-danger\">FDIC_RISK_CRITICAL</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>4/11</strong></td><td class=\"num\">4</td><td>Omni-One Holdings Inc. Treasury Sweep (2026-12-07) [FDIC_RISK_CRITICAL]: Total Cash $1,450,000.00 | Uninsured $800,000.00 (55.17%) -&gt; $0.00 (0.00%) | Blended APY 0.37% -&gt; 4.03% (TEY 4.45%) | Incremental Yield +$53,114.92/yr gross (+$40,849.54/yr after-tax)</td><td class=\"mono\">4402e96b6ee51b\u2026<div class=\"muted\">native:treasury_merkle_root</div></td></tr><tr><td><strong>ASC 606 Revenue Recognition</strong><div class=\"muted\"><code class=\"cite\">rev_rec</code> \u00b7 revrec-1.0</div></td><td><span class=\"badge badge-ok\">AUDIT_READY</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>10/11</strong></td><td class=\"num\">4</td><td>Omni-One Holdings Inc. ASC 606 RevRec (2026-12) [AUDIT_READY]: 4 contract(s) ($112,000.00 net TCV) | Period Billings $18,500.00 (-$500.00 CM) | Recognized $12,100.00 | Ending Deferred $80,400.00 (ST $60,400.00 / LT $20,000.00) | Book-to-Bill 1.49x</td><td class=\"mono\">809ff05210fb7c\u2026<div class=\"muted\">native:revrec_merkle_root</div></td></tr><tr><td><strong>Multi-Entity Consolidation &amp; FX</strong><div class=\"muted\"><code class=\"cite\">intercompany_consolidation</code> \u00b7 interco-1.0</div></td><td><span class=\"badge badge-warn\">RECONCILIATION_ACTION_NEEDED</span></td><td><span class=\"badge badge-ok\">VERIFIED</span></td><td class=\"num\"><strong>8/11</strong></td><td class=\"num\">3</td><td>Omni-One Holdings Inc. (2026-Q4, USD) [RECONCILIATION_ACTION_NEEDED]: Consolidated 3 legal entities \u2014 Combined Revenue $566,800.00 -&gt; Consolidated Revenue $503,800.00 | Net Income $129,360.00 | Total Eliminations $129,550.00 (Unrealized Inventory Profit $4,200.00) | Total CTA +$7,400.00 | Consolidated Assets $762,800.00 == L+E $762,800.00 | Mismatches: 1 ($350.00).</td><td class=\"mono\">eb7fc51640ae3d\u2026<div class=\"muted\">native:consolidation_merkle_root</div></td></tr></tbody>\n    </table></div>\n  </section>\n\n  <section class=\"card\">\n    <h2>100-Point Deterministic Governance Rubric</h2>\n    <div class=\"tbl-wrap\"><table class=\"tbl\">\n      <thead><tr><th>Pillar</th><th class=\"num\">Max</th><th class=\"num\">Earned</th><th class=\"num\">Deducted</th><th>Audit Rationale</th></tr></thead>\n      <tbody><tr><td><strong>GAAP 3-Statement Financials</strong></td><td class=\"num\">15</td><td class=\"num\"><strong>15</strong></td><td class=\"num\">0</td><td>4-Way GAAP Tie-Out (BS/RE/CF/Cross-Tie) (7/7); GAAP Profitability (Net Income &amp; EBITDA) (3/3); Cash Flow Generation (OCF &amp; FCF) (3/3); Balance Sheet Liquidity (Current Ratio) (2/2)</td></tr><tr><td><strong>Recurring Revenue &amp; Retention</strong></td><td class=\"num\">12</td><td class=\"num\"><strong>10</strong></td><td class=\"num\">-2</td><td>MRR Waterfall Conservation (3/3); Recurring Growth &amp; Retention Posture (5/5); Gross Revenue Retention (GRR) (2/2); Involuntary Churn &amp; Dunning Hygiene (0/2)</td></tr><tr><td><strong>Working-Capital Cash Runway</strong></td><td class=\"num\">13</td><td class=\"num\"><strong>4</strong></td><td class=\"num\">-9</td><td>Daily Cash Ledger Conservation (3/3); Short-Term Solvency &amp; Runway Cushion (1/8); Operating Safety-Buffer Headroom (0/2)</td></tr><tr><td><strong>Cap Table &amp; Equity Governance</strong></td><td class=\"num\">12</td><td class=\"num\"><strong>8</strong></td><td class=\"num\">-4</td><td>3-Way Share, Ownership &amp; Exit Waterfall Conservation (4/4); Founder Voting Control &amp; Dilution Posture (2/6); Liquidation Preference Term Hygiene (2/2)</td></tr><tr><td><strong>Debt Facilities &amp; Bank Covenants</strong></td><td class=\"num\">15</td><td class=\"num\"><strong>4</strong></td><td class=\"num\">-11</td><td>Debt Amortization, Service &amp; GL Journal Conservation (4/4); Bank Credit Agreement Covenant Compliance (0/9); Cost-of-Debt / RBF Refinancing Hygiene (0/1); Floating-Rate SOFR Exposure Discipline (0/1)</td></tr><tr><td><strong>Corporate Treasury &amp; FDIC Sweep</strong></td><td class=\"num\">11</td><td class=\"num\"><strong>4</strong></td><td class=\"num\">-7</td><td>5-Way Treasury Sweep, FDIC, Liquidity &amp; GL Conservation (4/4); FDIC Protection &amp; Yield Optimization Posture (0/6); Single-Bank Counterparty Diversification (0/1)</td></tr><tr><td><strong>ASC 606 Revenue Recognition</strong></td><td class=\"num\">11</td><td class=\"num\"><strong>10</strong></td><td class=\"num\">-1</td><td>5-Way ASC 606 SSP, Waterfall, Split &amp; GL Conservation (5/5); ASC 606 External Audit Readiness (5/5); Backlog Diversification &amp; Footnote Hygiene (0/1)</td></tr><tr><td><strong>Multi-Entity Consolidation &amp; FX</strong></td><td class=\"num\">11</td><td class=\"num\"><strong>8</strong></td><td class=\"num\">-3</td><td>5-Way Multi-Entity, Elimination &amp; ASC 830 CTA Conservation (5/5); Group Consolidation Cleanliness (3/5); Zero Intercompany Suspense Balance (0/1)</td></tr></tbody>\n      <tfoot><tr class=\"tot-row\">\n        <td><strong>Total Board Readiness Score</strong> <span class=\"badge badge-ok\">RUBRIC VERIFIED</span></td>\n        <td class=\"num\"><strong>100</strong></td>\n        <td class=\"num\"><strong>63</strong></td>\n        <td class=\"num\"><strong>-37</strong></td>\n        <td class=\"muted\">Grade D \u00b7 Scale: A (90+), B (80-89), C (70-79), D (60-69), F (&lt;60)</td>\n      </tr></tfoot>\n    </table></div>\n  </section>\n\n  <footer class=\"merkle\">\n    <div class=\"row-head\">\n      <strong>Merkle-of-Merkles Cryptographic Provenance Chain (RFC-6962 SHA-256)</strong>\n      <span class=\"badge badge-ok\">0x00 Leaf / 0x01 Node \u00b7 Depth 3</span>\n      <span class=\"badge badge-info\">5 Native + 3 Canonical Roots</span>\n    </div>\n    <div class=\"muted\">Master <code>board_pack_merkle_root</code></div>\n    <div class=\"hash-val\">cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb</div>\n    <div class=\"tbl-wrap\"><table class=\"tbl\">\n      <thead><tr><th>Pillar</th><th>Root Provenance</th><th>Child Cryptographic Root (64-Hex)</th><th>Master Leaf &amp; Proof</th></tr></thead>\n      <tbody><tr><td><code class=\"cite\">financial_statements</code></td><td>derived:rfc6962_canonical_sha256</td><td class=\"mono\">ed766dd73d7981cf554ebc917c4dd750df9d3730cddc1d5b72da1f7d55acd1bc</td><td class=\"mono\">ff9070e9ca48ceb5f080\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">subscription_metrics</code></td><td>derived:rfc6962_canonical_sha256</td><td class=\"mono\">ea10a27512665a1a1048378b65b0a6b5c5f455ce17018261d918f7ecf2a5be68</td><td class=\"mono\">35d0aa80729bc0294b54\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">cash_runway</code></td><td>derived:rfc6962_canonical_sha256</td><td class=\"mono\">7e6505d53a7c6539f500f0f2d21940516d9b16f3c49efd17fe9f1244c07a3540</td><td class=\"mono\">9542deaa1b15c9eb0a3a\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">cap_table</code></td><td>native:cap_table_merkle_root</td><td class=\"mono\">2adfece75de525050a4f9afcffd412b3fe76e27e80617ae2e5bdebcf28310f7b</td><td class=\"mono\">6b22982d031f07db294d\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">debt_covenants</code></td><td>native:debt_merkle_root</td><td class=\"mono\">ed0e5c6858013a97c6bb7bc5c341604de1e94e5b958aecab15bff44e5d228345</td><td class=\"mono\">733d272a7dfded1ac3c4\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">treasury_sweep</code></td><td>native:treasury_merkle_root</td><td class=\"mono\">4402e96b6ee51bb63682192b662780e9dc835139af1b88803449e86754201d25</td><td class=\"mono\">d2df143bf3d5d52de38a\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">rev_rec</code></td><td>native:revrec_merkle_root</td><td class=\"mono\">809ff05210fb7c9888e29029e4de14b25d2bf8af987c0e8d5241e17ca0c8ffab</td><td class=\"mono\">677ae3db55177c308948\u2026 (3 hops)</td></tr><tr><td><code class=\"cite\">intercompany_consolidation</code></td><td>native:consolidation_merkle_root</td><td class=\"mono\">eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c</td><td class=\"mono\">7055e6c7b006853d07a6\u2026 (3 hops)</td></tr></tbody>\n    </table></div>\n  </footer>\n</div>\n</body>\n</html>\n",
+  "deterministic": true,
+  "offline": true,
+  "free": true
+}
+  );
+  if (!includeHtml) {
+    payload.rendered_html = null;
+  }
+  return payload;
+}
+
+await ok("sidecar roundtrip: computeTaxProvision default arg sends { demo: true } to POST /api/v1/seller/tax-provision", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/tax-provision");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "taxprov-1.0");
+  assert.equal(res.status, "ESTIMATED_PAYMENT_DUE");
+  assert.equal(res.m1_bridge_verified, true);
+  assert.equal(res.provision_conservation_verified, true);
+  assert.equal(res.etr_reconciliation_verified, true);
+  assert.equal(res.quarterly_schedule_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision forwards custom tax_payload, tax_year & statutory rates + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const customTaxPayload = {
+    pre_tax_book_income_usd: 850000.0,
+    permanent_differences: [{ id: "PERM-MEALS-50", amount_usd: 18000.0 }],
+    current_year_qre_usd: 420000.0,
+  };
+  const res = await client.computeTaxProvision({
+    demo: false,
+    tax_payload: customTaxPayload,
+    shop_name: "our shop",
+    tax_year: 2026,
+    federal_rate_pct: 21.0,
+    state_rate_pct: 6.5,
+    timeoutMs: 9500,
+    apiKey: "taxprov-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/tax-provision");
+  assert.equal(requests[0].headers["X-API-Key"], "taxprov-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into tax-provision JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into tax-provision JSON body");
+  assert.deepEqual(requests[0].body.tax_payload, customTaxPayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.tax_year, 2026);
+  assert.equal(requests[0].body.federal_rate_pct, 21.0);
+  assert.equal(requests[0].body.state_rate_pct, 6.5);
+  assert.equal(res.shop_name, "our shop");
+  assert.equal(res.tax_year, 2026);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies exact 0c Schedule M-1 Book-to-Tax & IRC §164 state deduction bridge", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision({ demo: true });
+  const m1 = res.m1_bridge;
+  const ps = res.provision_summary;
+  assert.equal(m1.m1_bridge_verified, true);
+  const permSum = m1.permanent_differences.reduce((acc, item) => acc + item.amount_cents, 0);
+  const tempSum = m1.temporary_differences.reduce((acc, item) => acc + item.amount_cents, 0);
+  assert.equal(permSum, m1.net_permanent_diff_cents);
+  assert.equal(tempSum, m1.net_temporary_diff_cents);
+  assert.equal(
+    m1.pre_tax_book_income_cents + m1.net_permanent_diff_cents + m1.net_temporary_diff_cents,
+    m1.taxable_income_cents,
+    "Schedule M-1 taxable_income conservation drift",
+  );
+  assert.equal(
+    m1.taxable_income_cents - ps.current_state_tax_cents,
+    m1.federal_taxable_income_cents,
+    "IRC §164 federal state-tax deduction drift",
+  );
+  assert.equal(m1.taxable_income_usd, 840000.0);
+  assert.equal(m1.federal_taxable_income_usd, 785400.0);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies exact 0c ASC 740 current + deferred provision conservation ($188,267.75)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision({ demo: true });
+  const ps = res.provision_summary;
+  assert.equal(res.provision_conservation_verified, true);
+  assert.equal(ps.federal_statutory_rate_pct, 21.0);
+  assert.equal(ps.blended_state_rate_pct, 6.5);
+  assert.equal(ps.net_state_rate_pct, 5.135);
+  assert.equal(ps.combined_statutory_rate_pct, 26.135);
+  assert.equal(
+    ps.current_federal_tax_gross_cents - ps.rd_credit_applied_current_cents,
+    ps.current_federal_tax_net_cents,
+  );
+  assert.equal(ps.current_federal_tax_net_cents + ps.current_state_tax_cents, ps.current_tax_net_cents);
+  assert.equal(ps.total_dta_cents - ps.total_dtl_cents, ps.net_deferred_tax_position_cents);
+  assert.equal(-ps.net_deferred_tax_position_cents, ps.net_deferred_tax_expense_cents);
+  assert.equal(
+    ps.current_tax_net_cents + ps.net_deferred_tax_expense_cents,
+    ps.total_tax_provision_cents,
+    "ASC 740 current + deferred !== total tax provision",
+  );
+  assert.equal(ps.pre_tax_book_income_cents - ps.total_tax_provision_cents, ps.net_income_after_tax_cents);
+  assert.equal(ps.total_tax_provision_usd, 188267.75);
+  assert.equal(ps.effective_tax_rate_pct, 22.15);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies exact 0c ASC 740-10-50-12 statutory-to-ETR reconciliation bridge", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision({ demo: true });
+  const etr = res.etr_reconciliation;
+  assert.equal(res.etr_reconciliation_verified, true);
+  assert.equal(etr.etr_reconciliation_verified, true);
+  const itemsSum = etr.bridge_items.reduce((acc, item) => acc + item.tax_effect_cents, 0);
+  assert.equal(itemsSum, etr.bridge_items_sum_cents);
+  assert.equal(
+    etr.expected_tax_at_fed_statutory_cents + itemsSum,
+    etr.total_tax_provision_cents,
+    "ASC 740-10-50-12 ETR bridge failed to reconcile to 0c",
+  );
+  assert.equal(etr.total_tax_provision_cents, res.provision_summary.total_tax_provision_cents);
+  assert.equal(etr.effective_tax_rate_pct, 22.15);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies IRC §41 ASC 14% R&D credit ($37,800.00) & $500k QSB cap", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision({ demo: true });
+  const rd = res.rd_credit_detail;
+  assert.equal(rd.method, "ASC_STANDARD_14PCT");
+  assert.equal(rd.asc_rate_pct, 14.0);
+  assert.equal(rd.current_year_qre_cents - rd.base_amount_cents, rd.excess_qre_cents);
+  assert.equal(Math.round((rd.excess_qre_cents * rd.asc_rate_pct) / 100), rd.gross_credit_cents);
+  assert.equal(rd.gross_credit_usd, 37800.0);
+  assert.equal(rd.income_tax_credit_applied_current_cents, res.provision_summary.rd_credit_applied_current_cents);
+  assert.equal(rd.qsb_payroll_offset_cap_cents, 50000000);
+  assert.ok(rd.qsb_payroll_offset_applied_cents <= rd.qsb_payroll_offset_cap_cents);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies QSB payroll-offset cap enforcement (<= $500,000.00)", async () => {
+  const qsbPayload = goldenTaxProvisionPayload();
+  qsbPayload.rd_credit_detail.is_qualified_small_business = true;
+  qsbPayload.rd_credit_detail.qsb_payroll_offset_requested_cents = 65000000;
+  qsbPayload.rd_credit_detail.qsb_payroll_offset_applied_cents = 50000000;
+  qsbPayload.rd_credit_detail.qsb_payroll_offset_applied_usd = 500000.0;
+  qsbPayload.rd_credit_detail.qsb_payroll_offset_capped = true;
+  const { client } = makeMockClient(() => mockResponse(200, qsbPayload));
+  const res = await client.computeTaxProvision({ demo: false, tax_payload: { is_qualified_small_business: true } });
+  assert.equal(res.rd_credit_detail.is_qualified_small_business, true);
+  assert.equal(res.rd_credit_detail.qsb_payroll_offset_capped, true);
+  assert.equal(res.rd_credit_detail.qsb_payroll_offset_applied_cents, 50000000);
+  assert.ok(res.rd_credit_detail.qsb_payroll_offset_applied_cents <= res.rd_credit_detail.qsb_payroll_offset_cap_cents);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies exact 0c IRC §6655 Hamilton quarterly safe-harbor schedule ($160,000.00)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision({ demo: true });
+  assert.equal(res.quarterly_schedule_verified, true);
+  assert.equal(res.quarterly_schedule.length, 4);
+  let cumulativeReq = 0;
+  let cumulativePaid = 0;
+  const expectedDue = ["2026-04-15", "2026-06-15", "2026-09-15", "2026-12-15"];
+  res.quarterly_schedule.forEach((row, idx) => {
+    assert.equal(row.quarter, `Q${idx + 1}`);
+    assert.equal(row.quarter_number, idx + 1);
+    assert.equal(row.due_date, expectedDue[idx]);
+    cumulativeReq += row.required_cents;
+    cumulativePaid += row.paid_cents;
+    assert.equal(row.cumulative_required_cents, cumulativeReq);
+    assert.equal(row.cumulative_paid_cents, cumulativePaid);
+    assert.equal(row.paid_cents - row.required_cents, row.quarter_variance_cents);
+  });
+  assert.equal(cumulativeReq, res.provision_summary.required_annual_safe_harbor_cents);
+  assert.equal(cumulativePaid, res.provision_summary.total_estimated_payments_ytd_cents);
+  assert.equal(cumulativeReq, 16000000);
+  assert.equal(res.provision_summary.q4_cash_due_usd, 40000.0);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision verifies balanced CPA ASC 740 GL ($213,096.00 DR === CR), 15-leaf RFC-6962 root & citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTaxProvisionPayload()));
+  const res = await client.computeTaxProvision({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.journal_entries.length, 7);
+  const sumDr = res.journal_entries.reduce((acc, j) => acc + j.debit_cents, 0);
+  const sumCr = res.journal_entries.reduce((acc, j) => acc + j.credit_cents, 0);
+  assert.equal(sumDr, sumCr, "ASC 740 GL debits !== credits");
+  assert.equal(sumDr, res.total_debits_cents);
+  assert.equal(sumCr, res.total_credits_cents);
+  assert.equal(res.total_debits_usd, 213096.0);
+  assert.equal(res.total_credits_usd, 213096.0);
+  assert.equal(res.merkle_leaf_count, 15);
+  assert.equal(res.taxprov_merkle_root, "81fb19a92aa68e3595a91b8afb4871ebf722e773c6ae2309c2e4efa1164935f7");
+  assert.match(res.taxprov_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 taxprov_merkle_root");
+  assert.ok(res.rendered_markdown.includes("taxprov-1.0"));
+  assert.equal(res.journal_entries[0].citation, "[taxprov:current_fed_exp:2026]");
+  assert.equal(res.journal_entries[6].citation, "[taxprov:dtl:2026]");
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenTaxProvisionPayload());
+  });
+  const res = await client.computeTaxProvision({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on computeTaxProvision");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/tax-provision");
+  assert.equal(res.m1_bridge_verified, true);
+  assert.equal(res.provision_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: computeTaxProvision fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide tax_payload or set demo=true." }),
+  );
+  await assert.rejects(client.computeTaxProvision({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on computeTaxProvision must not retry");
+});
+
+await ok("sidecar roundtrip: generateBoardPack default arg sends { demo: true } to POST /api/v1/seller/board-pack", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload()));
+  const res = await client.generateBoardPack();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/board-pack");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "boardpack-1.0");
+  assert.equal(res.status, "CRITICAL_GOVERNANCE_ALERT");
+  assert.equal(res.pillar_count, 8);
+  assert.equal(res.all_subengines_verified, true);
+  assert.equal(res.merkle_chain_verified, true);
+  assert.equal(res.governance_score_valid, true);
+  assert.equal(res.strict_csp_html_verified, true);
+});
+
+await ok("sidecar roundtrip: generateBoardPack forwards custom board_payload, company_name, quarter & include_html + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload()));
+  const customBoardPayload = {
+    quarter: "2026-Q4",
+    company_name: "Omni-One Holdings Inc.",
+  };
+  const res = await client.generateBoardPack({
+    demo: false,
+    board_payload: customBoardPayload,
+    company_name: "Omni-One Holdings Inc.",
+    quarter: "2026-Q4",
+    prepared_for: "Board of Directors & Institutional Investors",
+    include_html: true,
+    timeoutMs: 11000,
+    apiKey: "boardpack-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/board-pack");
+  assert.equal(requests[0].headers["X-API-Key"], "boardpack-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into board-pack JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into board-pack JSON body");
+  assert.deepEqual(requests[0].body.board_payload, customBoardPayload);
+  assert.equal(requests[0].body.company_name, "Omni-One Holdings Inc.");
+  assert.equal(requests[0].body.quarter, "2026-Q4");
+  assert.equal(requests[0].body.prepared_for, "Board of Directors & Institutional Investors");
+  assert.equal(requests[0].body.include_html, true);
+  assert.equal(res.company_name, "Omni-One Holdings Inc.");
+  assert.equal(res.quarter, "2026-Q4");
+});
+
+await ok("sidecar roundtrip: generateBoardPack verifies all 8 live-composed corporate-finance sub-engine pillars", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload()));
+  const res = await client.generateBoardPack({ demo: true });
+  assert.equal(res.all_subengines_verified, true);
+  assert.equal(res.pillar_count, 8);
+  assert.equal(res.pillars.length, 8);
+  const expectedOrder = [
+    "financial_statements",
+    "subscription_metrics",
+    "cash_runway",
+    "cap_table",
+    "debt_covenants",
+    "treasury_sweep",
+    "rev_rec",
+    "intercompany_consolidation",
+  ];
+  assert.deepEqual(res.pillars.map((p) => p.pillar_id), expectedOrder);
+  for (const pillar of res.pillars) {
+    assert.equal(pillar.verified, true, `pillar ${pillar.pillar_id} not verified`);
+    assert.match(pillar.merkle_root, /^[0-9a-f]{64}$/, `pillar ${pillar.pillar_id} invalid merkle_root`);
+    assert.match(pillar.merkle_leaf_hash, /^[0-9a-f]{64}$/, `pillar ${pillar.pillar_id} invalid merkle_leaf_hash`);
+  }
+});
+
+await ok("sidecar roundtrip: generateBoardPack verifies transparent 100-point Board Readiness governance rubric conservation (63/100 Grade D)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload()));
+  const res = await client.generateBoardPack({ demo: true });
+  assert.equal(res.governance_score_valid, true);
+  assert.equal(res.governance_rubric.length, 8);
+  const possibleSum = res.pillars.reduce((acc, p) => acc + p.max_points, 0);
+  const earnedSum = res.pillars.reduce((acc, p) => acc + p.earned_points, 0);
+  const rubricEarnedSum = res.governance_rubric.reduce((acc, r) => acc + r.earned_points, 0);
+  const rubricMaxSum = res.governance_rubric.reduce((acc, r) => acc + r.max_points, 0);
+  assert.equal(possibleSum, 100, "Board Pack pillar max_points must sum exactly to 100");
+  assert.equal(rubricMaxSum, 100, "Board Pack rubric max_points must sum exactly to 100");
+  assert.equal(earnedSum, res.governance_score, "governance_score !== sum of pillar earned_points");
+  assert.equal(rubricEarnedSum, res.governance_score, "governance_score !== sum of rubric earned_points");
+  assert.equal(res.governance_score, 63);
+  assert.equal(res.governance_grade, "D");
+});
+
+await ok("sidecar roundtrip: generateBoardPack cryptographically recomputes depth-3 8-leaf RFC-6962 Merkle-of-Merkles & all O(log 8) inclusion proofs", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload()));
+  const res = await client.generateBoardPack({ demo: true });
+  const chain = res.merkle_chain;
+  assert.equal(res.merkle_chain_verified, true);
+  assert.equal(chain.verified, true);
+  assert.equal(chain.algorithm, "SHA-256-Merkle-RFC6962");
+  assert.equal(chain.leaf_count, 8);
+  assert.equal(chain.tree_depth, 3);
+  assert.equal(chain.native_root_count, 5);
+  assert.equal(chain.derived_root_count, 3);
+  assert.equal(chain.pillar_commitments.length, 8);
+
+  const recomputedLeafHashes = chain.pillar_commitments.map((comm, idx) => {
+    const pillar = res.pillars[idx];
+    assert.equal(comm.pillar_id, pillar.pillar_id);
+    assert.equal(comm.child_merkle_root, pillar.merkle_root);
+    const commitmentPayload = {
+      company_name: res.company_name,
+      quarter: res.quarter,
+      pillar_id: comm.pillar_id,
+      schema_version: comm.schema_version,
+      status: comm.status,
+      verified: Boolean(comm.verified),
+      earned_points: comm.earned_points,
+      max_points: comm.max_points,
+      alert_count: comm.alert_count,
+      child_merkle_root: comm.child_merkle_root,
+      merkle_root_source: comm.merkle_root_source,
+    };
+    const expectedLeaf = rfc6962HashLeaf(canonicalJson(commitmentPayload));
+    assert.equal(comm.leaf_hash, expectedLeaf, `leaf_hash mismatch for ${comm.pillar_id}`);
+    assert.equal(pillar.merkle_leaf_hash, expectedLeaf);
+    assert.equal(comm.merkle_proof.length, 3, `expected O(log 8) = 3 proof steps for ${comm.pillar_id}`);
+    assert.equal(
+      rfc6962VerifyProof(expectedLeaf, comm.merkle_proof, res.board_pack_merkle_root),
+      true,
+      `Merkle inclusion proof failed for ${comm.pillar_id}`,
+    );
+    return expectedLeaf;
+  });
+
+  const recomputedMaster = rfc6962MerkleRoot(recomputedLeafHashes);
+  assert.equal(recomputedMaster, "cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb");
+  assert.equal(chain.board_pack_merkle_root, recomputedMaster);
+  assert.equal(res.board_pack_merkle_root, recomputedMaster);
+});
+
+await ok("sidecar roundtrip: generateBoardPack Merkle-of-Merkles master root detects 1-nibble child engine tamper", async () => {
+  const payload = goldenBoardPackPayload();
+  const originalLeaves = payload.merkle_chain.pillar_commitments.map((c) => c.leaf_hash);
+  const originalMaster = rfc6962MerkleRoot(originalLeaves);
+  assert.equal(originalMaster, payload.board_pack_merkle_root);
+
+  // Flip 1 hex nibble in child #5 (treasury_sweep) child_merkle_root and recompute leaf + master root
+  const comm = payload.merkle_chain.pillar_commitments[5];
+  const flippedChar = comm.child_merkle_root[0] === "a" ? "b" : "a";
+  const tamperedChildRoot = flippedChar + comm.child_merkle_root.slice(1);
+  const tamperedLeaf = rfc6962HashLeaf(
+    canonicalJson({
+      company_name: payload.company_name,
+      quarter: payload.quarter,
+      pillar_id: comm.pillar_id,
+      schema_version: comm.schema_version,
+      status: comm.status,
+      verified: Boolean(comm.verified),
+      earned_points: comm.earned_points,
+      max_points: comm.max_points,
+      alert_count: comm.alert_count,
+      child_merkle_root: tamperedChildRoot,
+      merkle_root_source: comm.merkle_root_source,
+    }),
+  );
+  assert.equal(
+    rfc6962VerifyProof(tamperedLeaf, comm.merkle_proof, originalMaster),
+    false,
+    "tampered leaf must fail Merkle inclusion proof",
+  );
+  const tamperedLeaves = [...originalLeaves];
+  tamperedLeaves[5] = tamperedLeaf;
+  const tamperedMaster = rfc6962MerkleRoot(tamperedLeaves);
+  assert.notEqual(tamperedMaster, originalMaster, "Merkle-of-Merkles root failed to detect child tamper");
+});
+
+await ok("sidecar roundtrip: generateBoardPack preserves 9 ranked board_resolutions & verbatim [engine:code] citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload()));
+  const res = await client.generateBoardPack({ demo: true });
+  assert.equal(res.board_resolutions.length, 9);
+  assert.equal(res.board_resolutions[0].rank, 1);
+  assert.equal(res.board_resolutions[0].resolution_id, "RES-DEBT-COVENANT-CURE");
+  assert.equal(res.board_resolutions[0].severity, "CRITICAL");
+  assert.equal(res.board_resolutions[0].citation, "[debt_covenants:DSCR, FCCR]");
+  assert.equal(res.board_resolutions[1].citation, "[treasury_sweep:UNINSURED_DEPOSIT_RISK]");
+  assert.equal(res.board_resolutions[2].citation, "[cash_runway:day_3]");
+  assert.equal(res.board_resolutions[8].citation, "[intercompany_consolidation:IC-03]");
+  for (const r of res.board_resolutions) {
+    assert.ok(r.recommended_motion.length > 20, `${r.resolution_id} missing recommended_motion`);
+    assert.ok(r.citation.startsWith("[") && r.citation.includes(":"), `${r.resolution_id} citation stripped`);
+  }
+});
+
+await ok("sidecar roundtrip: generateBoardPack verifies zero-CDN strict-CSP printable HTML packet & markdown", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenBoardPackPayload({ includeHtml: true })));
+  const res = await client.generateBoardPack({ demo: true, include_html: true });
+  assert.equal(res.strict_csp_html_verified, true);
+  assert.equal(typeof res.rendered_html, "string");
+  assert.ok(res.rendered_html.includes("default-src 'none'"), "HTML packet missing strict CSP default-src 'none'");
+  assert.ok(res.rendered_html.includes(res.board_pack_merkle_root), "HTML packet missing Merkle-of-Merkles root");
+  assert.ok(!/https?:\/\/(cdn\.|unpkg\.com|cdn\.jsdelivr\.net)/i.test(res.rendered_html), "external CDN found in HTML");
+  assert.ok(!/<script\b/i.test(res.rendered_html), "unexpected <script> tag in printable Board Pack HTML");
+  assert.ok(res.rendered_markdown.includes("boardpack-1.0"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: generateBoardPack with include_html: false omits HTML while keeping strict_csp_html_verified", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(200, goldenBoardPackPayload({ includeHtml: false })),
+  );
+  const res = await client.generateBoardPack({ demo: true, include_html: false });
+  assert.equal(requests[0].body.include_html, false);
+  assert.equal(res.rendered_html, null);
+  assert.equal(res.strict_csp_html_verified, true);
+  assert.equal(res.merkle_chain_verified, true);
+});
+
+await ok("sidecar roundtrip: generateBoardPack retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenBoardPackPayload());
+  });
+  const res = await client.generateBoardPack({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on generateBoardPack");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/board-pack");
+  assert.equal(res.all_subengines_verified, true);
+  assert.equal(res.merkle_chain_verified, true);
+  assert.equal(res.governance_score_valid, true);
+});
+
+await ok("sidecar roundtrip: generateBoardPack fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide board_payload or set demo=true." }),
+  );
+  await assert.rejects(client.generateBoardPack({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on generateBoardPack must not retry");
 });
 
 // ---------------------------------------------------------------------------

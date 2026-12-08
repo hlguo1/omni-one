@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.9 (58 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v4.0 (60 tools)."""
 from __future__ import annotations
 
 import base64
@@ -3212,6 +3212,239 @@ def tool_inventory_costing(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_tax_provision(args: dict[str, Any]) -> dict[str, Any]:
+    """Compute ASC 740 corporate tax provision, Schedule M-1, IRC §41 R&D credit & IRC §6655 safe harbor."""
+    from omni_one.packs.tax_provision import (
+        compute_tax_provision,
+        format_tax_provision_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_tax_provision_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(
+            f"Unsupported tax_provision format {fmt!r}. Use json|markdown|terminal."
+        )
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_shop = args.get("shop_name") if args.get("shop_name") is not None else args.get("shop")
+    if raw_shop is not None and not isinstance(raw_shop, str):
+        raise ValueError("shop_name must be a string")
+    shop_name = raw_shop if raw_shop is not None else "our shop"
+
+    raw_year = args.get("tax_year")
+    if raw_year is not None:
+        if isinstance(raw_year, bool) or not isinstance(raw_year, int):
+            raise ValueError("tax_year must be an integer")
+        tax_year = raw_year
+    else:
+        tax_year = 2026
+
+    raw_fed = args.get("federal_rate_pct")
+    federal_rate_pct: float | None = None
+    if raw_fed is not None:
+        if isinstance(raw_fed, bool) or not isinstance(raw_fed, (int, float)):
+            raise ValueError("federal_rate_pct must be a finite number")
+        f_fed = float(raw_fed)
+        if not math.isfinite(f_fed):
+            raise ValueError("federal_rate_pct must be finite")
+        federal_rate_pct = f_fed
+
+    raw_state = args.get("state_rate_pct")
+    state_rate_pct: float | None = None
+    if raw_state is not None:
+        if isinstance(raw_state, bool) or not isinstance(raw_state, (int, float)):
+            raise ValueError("state_rate_pct must be a finite number")
+        f_state = float(raw_state)
+        if not math.isfinite(f_state):
+            raise ValueError("state_rate_pct must be finite")
+        state_rate_pct = f_state
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "tax_payload" in args and args["tax_payload"] is not None:
+        raw_payload = args["tax_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("tax_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif any(
+        k in args and args[k] is not None
+        for k in (
+            "pre_tax_book_income_usd",
+            "pre_tax_book_income_cents",
+            "book_income_usd",
+            "book_income_cents",
+        )
+    ):
+        payload_obj = {}
+        for k in (
+            "shop_name",
+            "tax_year",
+            "pre_tax_book_income_usd",
+            "pre_tax_book_income_cents",
+            "book_income_usd",
+            "book_income_cents",
+            "federal_statutory_rate_pct",
+            "federal_rate_pct",
+            "blended_state_rate_pct",
+            "state_rate_pct",
+            "permanent_differences",
+            "temporary_differences",
+            "rd_credit",
+            "estimated_payments",
+            "valuation_allowance_pct",
+            "valuation_allowance_usd",
+            "valuation_allowance_cents",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide tax_payload or set demo=True.")
+
+    report = compute_tax_provision(
+        payload_obj,
+        demo=use_demo,
+        shop_name=shop_name,
+        tax_year=tax_year,
+        federal_rate_pct=federal_rate_pct,
+        state_rate_pct=state_rate_pct,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_tax_provision_markdown(report))
+        if fmt == "markdown"
+        else _render_tax_provision_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_board_pack(args: dict[str, Any]) -> dict[str, Any]:
+    """Orchestrate 8 canonical corporate-finance engines into a Merkle-of-Merkles Board Pack."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.board_pack import (
+        format_board_pack_markdown,
+        generate_board_pack,
+        render_board_pack_html,
+    )
+    from omni_one.sdk.ops_sidecars import _render_board_pack_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal", "html"}:
+        raise ValueError(
+            f"Unsupported board_pack format {fmt!r}. Use json|markdown|terminal|html."
+        )
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_company = args.get("company_name")
+    if raw_company is not None and not isinstance(raw_company, str):
+        raise ValueError("company_name must be a string")
+    company_name = raw_company if raw_company is not None else "Omni-One Holdings Inc."
+
+    raw_quarter = args.get("quarter")
+    if raw_quarter is not None and not isinstance(raw_quarter, str):
+        raise ValueError("quarter must be a string")
+    quarter = raw_quarter if raw_quarter is not None else "2026-Q4"
+
+    raw_prepared = args.get("prepared_for")
+    if raw_prepared is not None and not isinstance(raw_prepared, str):
+        raise ValueError("prepared_for must be a string")
+    prepared_for = (
+        raw_prepared
+        if raw_prepared is not None
+        else "Board of Directors & Institutional Investors"
+    )
+
+    raw_include_html = args.get("include_html", True)
+    if raw_include_html is not None and not isinstance(raw_include_html, bool):
+        raise ValueError("include_html must be a boolean")
+    include_html = True if raw_include_html is None else raw_include_html
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "board_payload" in args and args["board_payload"] is not None:
+        raw_payload = args["board_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("board_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif "engine_inputs" in args and args["engine_inputs"] is not None:
+        raw_ei = args["engine_inputs"]
+        if not isinstance(raw_ei, dict):
+            raise ValueError("engine_inputs must be a dict")
+        payload_obj = {}
+        for k in ("company_name", "quarter", "prepared_for", "engine_inputs"):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide board_payload or set demo=True.")
+
+    report = generate_board_pack(
+        payload_obj,
+        demo=use_demo,
+        company_name=company_name,
+        quarter=quarter,
+        prepared_for=prepared_for,
+        include_html=include_html or (fmt == "html"),
+    )
+
+    out: dict[str, Any] = dict(report)
+    raw_html_out = args.get("html_out")
+    if raw_html_out:
+        safe_out = _resolve_safe_out_path(str(raw_html_out), default_filename="board_pack.html")
+        html_doc = str(report.get("rendered_html") or render_board_pack_html(report))
+        written_path = atomic_write_text(safe_out, html_doc)
+        raw_bytes = html_doc.encode("utf-8")
+        out["html_out"] = written_path
+        out["html_bytes"] = len(raw_bytes)
+        out["html_sha256"] = hashlib.sha256(raw_bytes).hexdigest()
+
+    if fmt == "json":
+        return out
+    if fmt == "markdown":
+        rendered = str(report.get("rendered_markdown") or format_board_pack_markdown(report))
+    elif fmt == "terminal":
+        rendered = _render_board_pack_terminal(report)
+    else:
+        rendered = str(report.get("rendered_html") or render_board_pack_html(report))
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -3405,6 +3638,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "rev_rec": tool_rev_rec,
     "treasury_sweep": tool_treasury_sweep,
     "inventory_costing": tool_inventory_costing,
+    "tax_provision": tool_tax_provision,
+    "board_pack": tool_board_pack,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -5050,6 +5285,86 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "tax_provision": {
+        "description": "Compute ASC 740 corporate income tax provision, Schedule M-1 book-to-tax reconciliation, IRC §164 state tax deductibility (combined enacted rate), DTA/DTL & valuation allowance, ASC 740-10-50-12 ETR reconciliation bridge, IRC §41 Alternative Simplified R&D Credit (14%/6% ASC & $500k QSB payroll-tax offset cap), and IRC §6655 Hamilton Largest-Remainder quarterly safe-harbor schedule (taxprov-1.0), asserting 5-way 0c proofs (m1_bridge_verified, provision_conservation_verified, etr_reconciliation_verified, quarterly_schedule_verified, journal_balanced), balanced CPA ASC 740 journal entries, and an RFC-6962 SHA-256 taxprov_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "tax_payload": {
+                    "type": "object",
+                    "description": "Optional structured ASC 740 tax provision payload dict ({shop_name?, tax_year?, pre_tax_book_income_usd, federal_statutory_rate_pct?, blended_state_rate_pct?, permanent_differences?, temporary_differences?, rd_credit?, estimated_payments?, valuation_allowance_pct?})",
+                },
+                "pre_tax_book_income_usd": {
+                    "type": "number",
+                    "description": "Optional top-level GAAP pre-tax book income in USD (shorthand; automatically enforces demo=False)",
+                },
+                "shop_name": {"type": "string", "default": "our shop"},
+                "tax_year": {
+                    "type": "integer",
+                    "default": 2026,
+                    "description": "Corporate tax year (1900-2999, default 2026)",
+                },
+                "federal_rate_pct": {
+                    "type": "number",
+                    "description": "Optional federal statutory corporate income tax rate override in percent (0-100, default 21.0)",
+                },
+                "state_rate_pct": {
+                    "type": "number",
+                    "description": "Optional blended state/local corporate income tax rate override in percent (0-100)",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "board_pack": {
+        "description": "Orchestrate 8 canonical deterministic Omni-One corporate-finance engines live (GAAP 3-Statements, Recurring Revenue Subscriptions, Cash Runway, Cap Table, Debt Covenants, Corporate Treasury FDIC Sweep, ASC 606 RevRec, Multi-Entity ASC 830 Intercompany Consolidation) into a cryptographically sealed Board Pack & Governance Packet (boardpack-1.0), computing a transparent 100-point Board Readiness rubric & grade, ranked dollar-quantified board resolutions with verbatim citations, a depth-3 RFC-6962 Merkle-of-Merkles provenance chain with O(log 8) inclusion proofs (board_pack_merkle_root), and an optional zero-CDN strict-CSP printable HTML executive packet.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "board_payload": {
+                    "type": "object",
+                    "description": "Optional structured Board Pack payload dict ({company_name?, quarter?, prepared_for?, engine_inputs?: {...}})",
+                },
+                "engine_inputs": {
+                    "type": "object",
+                    "description": "Optional per-pillar engine override map shorthand (automatically enforces demo=False)",
+                },
+                "company_name": {"type": "string", "default": "Omni-One Holdings Inc."},
+                "quarter": {
+                    "type": "string",
+                    "default": "2026-Q4",
+                    "description": "Board reporting quarter label (default '2026-Q4')",
+                },
+                "prepared_for": {
+                    "type": "string",
+                    "default": "Board of Directors & Institutional Investors",
+                    "description": "Board packet recipient header",
+                },
+                "include_html": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Attach zero-CDN strict-CSP printable HTML executive packet in rendered_html (default true)",
+                },
+                "html_out": {
+                    "type": "string",
+                    "description": "Optional output HTML file path inside allowed roots to write board_pack.html",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal", "html"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -5078,6 +5393,7 @@ __all__ = [
     "tool_ar_aging",
     "tool_audit_packet",
     "tool_auto",
+    "tool_board_pack",
     "tool_budget_variance",
     "tool_cap_table",
     "tool_cash_runway",
@@ -5125,6 +5441,7 @@ __all__ = [
     "tool_subscriptions",
     "tool_suppliers",
     "tool_tax_cash_reserve",
+    "tool_tax_provision",
     "tool_tax_season",
     "tool_treasury_sweep",
     "tool_verify_close",

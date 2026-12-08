@@ -695,6 +695,244 @@ class InventoryCostingRequest:
         )
 
 
+@dataclass(frozen=True)
+class TaxProvisionRequest:
+    """Validated request schema matching TypeScript `TaxProvisionRequest` (`POST /api/v1/seller/tax-provision`)."""
+
+    demo: bool
+    seed: int
+    tax_payload: dict[str, Any] | None
+    shop_name: str
+    tax_year: int
+    federal_rate_pct: float | None
+    state_rate_pct: float | None
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> TaxProvisionRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported tax-provision format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_shop = (
+            payload.get("shop_name")
+            if payload.get("shop_name") is not None
+            else payload.get("shop")
+        )
+        if raw_shop is not None and not isinstance(raw_shop, str):
+            raise HTTPException(status_code=400, detail="shop_name must be a string")
+        shop_name = raw_shop if raw_shop is not None else "our shop"
+
+        raw_year = payload.get("tax_year")
+        if raw_year is not None:
+            if isinstance(raw_year, bool) or not isinstance(raw_year, int):
+                raise HTTPException(status_code=400, detail="tax_year must be an integer")
+            tax_year = raw_year
+        else:
+            tax_year = 2026
+
+        raw_fed = payload.get("federal_rate_pct")
+        federal_rate_pct: float | None = None
+        if raw_fed is not None:
+            if isinstance(raw_fed, bool) or not isinstance(raw_fed, (int, float)):
+                raise HTTPException(
+                    status_code=400, detail="federal_rate_pct must be a finite number"
+                )
+            f_fed = float(raw_fed)
+            if not math.isfinite(f_fed):
+                raise HTTPException(status_code=400, detail="federal_rate_pct must be finite")
+            federal_rate_pct = f_fed
+
+        raw_state = payload.get("state_rate_pct")
+        state_rate_pct: float | None = None
+        if raw_state is not None:
+            if isinstance(raw_state, bool) or not isinstance(raw_state, (int, float)):
+                raise HTTPException(
+                    status_code=400, detail="state_rate_pct must be a finite number"
+                )
+            f_state = float(raw_state)
+            if not math.isfinite(f_state):
+                raise HTTPException(status_code=400, detail="state_rate_pct must be finite")
+            state_rate_pct = f_state
+
+        tp_payload: dict[str, Any] | None
+        use_demo: bool
+        if "tax_payload" in payload and payload["tax_payload"] is not None:
+            raw_tp = payload["tax_payload"]
+            if not isinstance(raw_tp, dict):
+                raise HTTPException(
+                    status_code=400, detail="tax_payload must be a JSON object"
+                )
+            tp_payload = raw_tp
+            use_demo = False
+        elif any(
+            k in payload and payload[k] is not None
+            for k in (
+                "pre_tax_book_income_usd",
+                "pre_tax_book_income_cents",
+                "book_income_usd",
+                "book_income_cents",
+            )
+        ):
+            tp_payload = {}
+            for k in (
+                "shop_name",
+                "tax_year",
+                "pre_tax_book_income_usd",
+                "pre_tax_book_income_cents",
+                "book_income_usd",
+                "book_income_cents",
+                "federal_statutory_rate_pct",
+                "federal_rate_pct",
+                "blended_state_rate_pct",
+                "state_rate_pct",
+                "permanent_differences",
+                "temporary_differences",
+                "rd_credit",
+                "estimated_payments",
+                "valuation_allowance_pct",
+                "valuation_allowance_usd",
+                "valuation_allowance_cents",
+            ):
+                if k in payload and payload[k] is not None:
+                    tp_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            tp_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide tax_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            tax_payload=tp_payload,
+            shop_name=shop_name,
+            tax_year=tax_year,
+            federal_rate_pct=federal_rate_pct,
+            state_rate_pct=state_rate_pct,
+            format=fmt,
+        )
+
+
+@dataclass(frozen=True)
+class BoardPackRequest:
+    """Validated request schema matching TypeScript `BoardPackRequest` (`POST /api/v1/seller/board-pack`)."""
+
+    demo: bool
+    seed: int
+    board_payload: dict[str, Any] | None
+    company_name: str
+    quarter: str
+    prepared_for: str
+    include_html: bool
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> BoardPackRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal", "html"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported board-pack format {fmt!r}. Use json|markdown|terminal|html.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_company = payload.get("company_name")
+        if raw_company is not None and not isinstance(raw_company, str):
+            raise HTTPException(status_code=400, detail="company_name must be a string")
+        company_name = raw_company if raw_company is not None else "Omni-One Holdings Inc."
+
+        raw_quarter = payload.get("quarter")
+        if raw_quarter is not None and not isinstance(raw_quarter, str):
+            raise HTTPException(status_code=400, detail="quarter must be a string")
+        quarter = raw_quarter if raw_quarter is not None else "2026-Q4"
+
+        raw_prepared = payload.get("prepared_for")
+        if raw_prepared is not None and not isinstance(raw_prepared, str):
+            raise HTTPException(status_code=400, detail="prepared_for must be a string")
+        prepared_for = (
+            raw_prepared
+            if raw_prepared is not None
+            else "Board of Directors & Institutional Investors"
+        )
+
+        raw_include_html = payload.get("include_html", True)
+        if raw_include_html is not None and not isinstance(raw_include_html, bool):
+            raise HTTPException(status_code=400, detail="include_html must be a boolean")
+        include_html = True if raw_include_html is None else raw_include_html
+
+        bp_payload: dict[str, Any] | None
+        use_demo: bool
+        if "board_payload" in payload and payload["board_payload"] is not None:
+            raw_bp = payload["board_payload"]
+            if not isinstance(raw_bp, dict):
+                raise HTTPException(
+                    status_code=400, detail="board_payload must be a JSON object"
+                )
+            bp_payload = raw_bp
+            use_demo = False
+        elif "engine_inputs" in payload and payload["engine_inputs"] is not None:
+            raw_ei = payload["engine_inputs"]
+            if not isinstance(raw_ei, dict):
+                raise HTTPException(
+                    status_code=400, detail="engine_inputs must be a JSON object"
+                )
+            bp_payload = {}
+            for k in ("company_name", "quarter", "prepared_for", "engine_inputs"):
+                if k in payload and payload[k] is not None:
+                    bp_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            bp_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide board_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            board_payload=bp_payload,
+            company_name=company_name,
+            quarter=quarter,
+            prepared_for=prepared_for,
+            include_html=include_html,
+            format=fmt,
+        )
+
+
 _UPLOAD_ALLOWED_EXT = {
     ".csv", ".tsv", ".txt", ".json", ".eml", ".md", ".log",
     ".jpg", ".jpeg", ".png", ".webp", ".pdf",
@@ -4057,6 +4295,100 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/tax-provision",
+        tags=["Seller OS"],
+        summary="ASC 740 CORPORATE TAX PROVISION, IRC §41 R&D CREDIT & IRC §6655 SAFE HARBOR: 5-way 0c proofs & CPA journal ($0)",
+    )
+    async def seller_tax_provision(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Compute ASC 740 corporate income tax provision, Schedule M-1 bridge, IRC §41 R&D credit and IRC §6655 safe harbor."""
+        from omni_one.packs.tax_provision import (
+            compute_tax_provision,
+            format_tax_provision_markdown,
+        )
+        from omni_one.sdk.ops_sidecars import _render_tax_provision_terminal
+
+        req = TaxProvisionRequest.from_payload(payload)
+        try:
+            res = compute_tax_provision(
+                req.tax_payload,
+                demo=req.demo,
+                shop_name=req.shop_name,
+                tax_year=req.tax_year,
+                federal_rate_pct=req.federal_rate_pct,
+                state_rate_pct=req.state_rate_pct,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_tax_provision_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_tax_provision_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/board-pack",
+        tags=["Seller OS"],
+        summary="8-ENGINE BOARD PACK & MERKLE-OF-MERKLES GOVERNANCE ORCHESTRATOR: 100-pt rubric, resolutions & strict-CSP HTML ($0)",
+    )
+    async def seller_board_pack(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Orchestrate 8 deterministic corporate-finance engines live into a Merkle-of-Merkles Board Pack (JSON, HTML, Markdown, or terminal)."""
+        from omni_one.packs.board_pack import (
+            BOARD_PACK_HTML_CSP,
+            format_board_pack_markdown,
+            generate_board_pack,
+            render_board_pack_html,
+        )
+        from omni_one.sdk.ops_sidecars import _render_board_pack_terminal
+
+        req = BoardPackRequest.from_payload(payload)
+        try:
+            res = generate_board_pack(
+                req.board_payload,
+                demo=req.demo,
+                company_name=req.company_name,
+                quarter=req.quarter,
+                prepared_for=req.prepared_for,
+                include_html=req.include_html or (req.format == "html"),
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "html":
+            html_str = str(res.get("rendered_html") or render_board_pack_html(res))
+            return HTMLResponse(
+                content=html_str,
+                media_type="text/html; charset=utf-8",
+                headers={
+                    "Content-Security-Policy": BOARD_PACK_HTML_CSP,
+                    "X-Board-Pack-Merkle-Root": str(res.get("board_pack_merkle_root") or ""),
+                },
+            )
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_board_pack_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_board_pack_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],
@@ -4219,11 +4551,13 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
 
 
 __all__ = [
+    "BoardPackRequest",
     "CapTableRequest",
     "DebtCovenantsRequest",
     "IntercompanyRequest",
     "InventoryCostingRequest",
     "RevRecRequest",
+    "TaxProvisionRequest",
     "TreasurySweepRequest",
     "_UPLOAD_ALLOWED_EXT",
     "_UPLOAD_MAX_FILES",

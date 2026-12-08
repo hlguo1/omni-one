@@ -2816,6 +2816,220 @@ def inventory_costing_command(
     typer.echo(rendered, nl=False)
 
 
+def tax_provision_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Compute built-in C-Corp ASC 740 tax provision, IRC §41 R&D credit & IRC §6655 safe-harbor fixture",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a tax_payload object",
+    ),
+    shop_name: str = typer.Option(
+        "our shop",
+        "--shop-name",
+        "--shop",
+        help="Shop or corporation display name",
+    ),
+    tax_year: int = typer.Option(
+        2026,
+        "--tax-year",
+        help="Corporate tax year (1900-2999, default 2026)",
+    ),
+    federal_rate_pct: float | None = typer.Option(
+        None,
+        "--federal-rate-pct",
+        help="Optional federal statutory corporate tax rate override % (0-100, default 21.0)",
+    ),
+    state_rate_pct: float | None = typer.Option(
+        None,
+        "--state-rate-pct",
+        help="Optional blended state/local corporate tax rate override % (0-100)",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """TAX-PROVISION: ASC 740 Schedule M-1, DTA/DTL, ETR bridge, IRC §41 R&D credit & IRC §6655 safe harbor ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.tax_provision import (
+        compute_tax_provision,
+        format_tax_provision_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_tax_provision_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="ASC 740 tax provision payload")
+            report = compute_tax_provision(
+                payload,
+                demo=False,
+                shop_name=shop_name,
+                tax_year=tax_year,
+                federal_rate_pct=federal_rate_pct,
+                state_rate_pct=state_rate_pct,
+            )
+        elif demo:
+            report = compute_tax_provision(
+                None,
+                demo=True,
+                shop_name=shop_name,
+                tax_year=tax_year,
+                federal_rate_pct=federal_rate_pct,
+                state_rate_pct=state_rate_pct,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to compute ASC 740 corporate tax provision."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_tax_provision_markdown(report))
+    else:
+        rendered = _render_tax_provision_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
+def board_pack_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Orchestrate all 8 canonical deterministic engines into a Merkle-of-Merkles Board Pack",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a board_payload object",
+    ),
+    company_name: str = typer.Option(
+        "Omni-One Holdings Inc.",
+        "--company-name",
+        help="Company or holding group display name",
+    ),
+    quarter: str = typer.Option(
+        "2026-Q4",
+        "--quarter",
+        help="Board reporting quarter label (default '2026-Q4')",
+    ),
+    prepared_for: str = typer.Option(
+        "Board of Directors & Institutional Investors",
+        "--prepared-for",
+        help="Board packet recipient header",
+    ),
+    include_html: bool = typer.Option(
+        True,
+        "--include-html/--no-html",
+        help="Include zero-CDN strict-CSP printable HTML executive packet in output (default True)",
+    ),
+    html_out: str | None = typer.Option(
+        None,
+        "--html-out",
+        help="Optional output path to write zero-CDN strict-CSP board_pack.html",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """BOARD-PACK: 8-engine Merkle-of-Merkles Board Pack, 100-pt governance rubric & strict-CSP HTML ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.board_pack import (
+        format_board_pack_markdown,
+        generate_board_pack,
+        render_board_pack_html,
+    )
+    from omni_one.sdk.ops_sidecars import _render_board_pack_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="Board Pack payload")
+            report = generate_board_pack(
+                payload,
+                demo=False,
+                company_name=company_name,
+                quarter=quarter,
+                prepared_for=prepared_for,
+                include_html=include_html,
+            )
+        elif demo:
+            report = generate_board_pack(
+                None,
+                demo=True,
+                company_name=company_name,
+                quarter=quarter,
+                prepared_for=prepared_for,
+                include_html=include_html,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to generate 8-engine Merkle-of-Merkles Board Pack."
+            )
+
+        written_html_path: str | None = None
+        if html_out:
+            target = Path(html_out).expanduser()
+            if target.exists() and target.is_dir():
+                target = target / "board_pack.html"
+            html_doc = str(report.get("rendered_html") or render_board_pack_html(report))
+            written_html_path = atomic_write_text(target, html_doc)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        out_payload: dict[str, Any] = dict(report)
+        if written_html_path is not None:
+            out_payload["html_out"] = written_html_path
+        rendered = json.dumps(out_payload, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_board_pack_markdown(report))
+        if written_html_path is not None:
+            rendered += f"\n> **HTML Board Packet**: `{written_html_path}`\n"
+    else:
+        rendered = _render_board_pack_terminal(report)
+        if written_html_path is not None:
+            rendered += f"HTML BOARD PACKET: {written_html_path}\n"
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+            if written_html_path is not None:
+                console.print(f"[green]wrote {written_html_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -2854,12 +3068,15 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="rev-rec")(rev_rec_command)
     app.command(name="treasury-sweep")(treasury_sweep_command)
     app.command(name="inventory-costing")(inventory_costing_command)
+    app.command(name="tax-provision")(tax_provision_command)
+    app.command(name="board-pack")(board_pack_command)
 
 
 __all__ = [
     "ad_roas_command",
     "ar_aging_command",
     "audit_packet",
+    "board_pack_command",
     "budget_variance_command",
     "cap_table_command",
     "cfo_command",
@@ -2892,6 +3109,7 @@ __all__ = [
     "statements_command",
     "subscriptions_command",
     "suppliers_command",
+    "tax_provision_command",
     "tax_season_command",
     "treasury_sweep_command",
 ]

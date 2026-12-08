@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.9)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v4.0)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.9.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v4.0.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.9 sidecars (45 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v4.0 sidecars (47 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.9 Sidecar Examples
+## v2.0–v4.0 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -679,7 +679,56 @@ console.log(
 );
 ```
 
-## API Surface (45 Endpoints)
+### ASC 740 Corporate Tax Provision & 8-Engine Board Pack Orchestrator (`computeTaxProvision`, `generateBoardPack`)
+
+```ts
+// Compute ASC 740 corporate income tax provision, Book-to-Tax Schedule M-1 bridge,
+// IRC §164 net state rate (21.0% + 6.5%*(1-0.21) = 26.135%), DTA/DTL & valuation allowance,
+// ASC 740-10-50-12 ETR reconciliation, IRC §41 ASC 14%/6% & $500k QSB payroll-offset cap,
+// IRC §6655 Hamilton quarterly safe-harbor installments & balanced CPA GL entries
+const taxProv = await client.computeTaxProvision({
+  demo: true,
+  shop_name: "our shop",
+  tax_year: 2026,
+  federal_rate_pct: 21.0,
+  state_rate_pct: 6.5,
+});
+console.log(
+  taxProv.m1_bridge_verified, // true ($850,000 + $15,000 - $25,000 === $840,000 taxable, 0c)
+  taxProv.provision_conservation_verified, // true ($181,734.00 current + $6,533.75 deferred === $188,267.75, 0c)
+  taxProv.etr_reconciliation_verified, // true ($178,500 fed stat + $9,767.75 bridge === $188,267.75, 0c)
+  taxProv.quarterly_schedule_verified, // true ($40,000 x 4 === $160,000.00 IRC §6655 safe harbor, 0c)
+  taxProv.journal_balanced, // true ($213,096.00 DR === $213,096.00 CR across 7 CPA GL lines)
+  taxProv.provision_summary.effective_tax_rate_pct, // 22.15 (-399 bps vs 26.135% combined statutory)
+  taxProv.provision_summary.rd_credit_applied_current_usd, // 37800.0 (IRC §41 ASC 14%)
+  taxProv.taxprov_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment (15 leaves)
+);
+
+// Live-compose 8 deterministic Omni-One corporate-finance engines (GAAP 3-Statements,
+// Subscriptions, Cash Runway, Cap Table, Debt Covenants, Treasury Sweep, ASC 606 Rev-Rec,
+// ASC 830 Intercompany Consolidation) into a Merkle-of-Merkles Board Pack with a 100-pt
+// governance rubric, ranked board resolutions, O(log 8) inclusion proofs & strict-CSP HTML
+const boardPack = await client.generateBoardPack({
+  demo: true,
+  company_name: "Omni-One Holdings Inc.",
+  quarter: "2026-Q4",
+  prepared_for: "Board of Directors & Institutional Investors",
+  include_html: true,
+});
+console.log(
+  boardPack.pillar_count, // 8 live-composed engines (5 native + 3 derived RFC-6962 roots)
+  boardPack.governance_score, // 63 (0..100 transparent Board Readiness score, golden demo)
+  boardPack.governance_grade, // "D" ("CRITICAL_GOVERNANCE_ALERT": 3 CRITICAL, 3 HIGH motions)
+  boardPack.all_subengines_verified, // true (8/8 child engines verified)
+  boardPack.merkle_chain_verified, // true (8-leaf depth-3 Merkle-of-Merkles & O(log 8) proofs verified)
+  boardPack.governance_score_valid, // true (score === sum of rubric earned_points === 63)
+  boardPack.strict_csp_html_verified, // true (zero-CDN default-src 'none' printable HTML)
+  boardPack.board_pack_merkle_root, // 64-hex-char RFC-6962 Merkle-of-Merkles master root
+  boardPack.board_resolutions[0]?.citation, // "[debt_covenants:DSCR, FCCR]" (verbatim citation)
+);
+```
+
+## API Surface (47 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -695,7 +744,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.9 Sidecars (39 Endpoints)
+### v2.0–v4.0 Sidecars (41 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -739,8 +788,10 @@ console.log(
 | `runRevRecWaterfall(req)` | `POST /api/v1/seller/rev-rec` | `RevRecResponse` |
 | `optimizeTreasurySweep(req)` | `POST /api/v1/seller/treasury-sweep` | `TreasurySweepResponse` |
 | `auditInventoryCosting(req)` | `POST /api/v1/seller/inventory-costing` | `InventoryCostingResponse` |
+| `computeTaxProvision(req)` | `POST /api/v1/seller/tax-provision` | `TaxProvisionResponse` |
+| `generateBoardPack(req)` | `POST /api/v1/seller/board-pack` | `BoardPackResponse` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse`, `DebtCovenantsRequest`, `DebtPortfolioSummary`, `DebtFacilityRow`, `DebtCovenantResult`, `DebtRateShockScenario`, `DebtJournalEntry`, `DebtCovenantsResponse`, `RevRecRequest`, `RevRecPeriodSummary`, `RevRecContractRow`, `RevRecRollforwardRow`, `RevRecJournalEntry`, `RevRecResponse`, `TreasurySweepRequest`, `TreasuryPreSweepSummary`, `TreasuryPostSweepSummary`, `TreasuryAccountRow`, `TreasuryTransferRow`, `TreasuryJournalEntry`, `TreasurySweepResponse`, `InventoryCostingRequest`, `InventoryMethodTotals`, `InventorySkuBreakdown`, `InventoryJournalEntry`, `InventoryCostingResponse` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse`, `DebtCovenantsRequest`, `DebtPortfolioSummary`, `DebtFacilityRow`, `DebtCovenantResult`, `DebtRateShockScenario`, `DebtJournalEntry`, `DebtCovenantsResponse`, `RevRecRequest`, `RevRecPeriodSummary`, `RevRecContractRow`, `RevRecRollforwardRow`, `RevRecJournalEntry`, `RevRecResponse`, `TreasurySweepRequest`, `TreasuryPreSweepSummary`, `TreasuryPostSweepSummary`, `TreasuryAccountRow`, `TreasuryTransferRow`, `TreasuryJournalEntry`, `TreasurySweepResponse`, `InventoryCostingRequest`, `InventoryMethodTotals`, `InventorySkuBreakdown`, `InventoryJournalEntry`, `InventoryCostingResponse`, `TaxProvisionRequest`, `TaxProvisionM1Bridge`, `TaxProvisionSummary`, `TaxProvisionQuarterlyRow`, `TaxProvisionJournalEntry`, `TaxProvisionResponse`, `BoardPackRequest`, `BoardPackPillarCard`, `BoardPackResolution`, `BoardPackMerkleChain`, `BoardPackResponse` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -748,10 +799,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  TreasurySweepRequest,
-  TreasurySweepResponse,
-  InventoryCostingRequest,
-  InventoryCostingResponse,
+  TaxProvisionRequest,
+  TaxProvisionResponse,
+  BoardPackRequest,
+  BoardPackResponse,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -774,13 +825,13 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# 360+ offline checks (no network): asserts method shapes, all 45 v3.9 endpoints,
-# sidecar mock-HTTP roundtrips, exact 0c treasury sweep & transfer conservation /
-# FDIC $250k per-charter compliance / T+0 liquidity floor / state-tax-exempt T-Bill
-# TEY optimization / balanced CPA treasury GL, exact 0c ASC 330 FIFO/LIFO/WAC GAFS
-# conservation / exact LIFO Reserve duality & tax shield / ASC 330-10-35 LCNRV
-# write-down conservation / balanced CPA inventory GL, RFC-6962 Merkle roots,
-# verbatim citations, and retry/error logic
+# 390+ offline checks (no network): asserts method shapes, all 47 v4.0 endpoints,
+# sidecar mock-HTTP roundtrips, exact 0c ASC 740 Schedule M-1 bridge / current +
+# deferred tax provision / ETR reconciliation / IRC §41 ASC 14%/6% & $500k QSB R&D
+# credit / IRC §6655 Hamilton quarterly safe-harbor / balanced CPA tax GL, 8-engine
+# Board Pack live orchestration / 100-pt Board Readiness rubric / 8-leaf RFC-6962
+# Merkle-of-Merkles provenance chain / zero-CDN strict-CSP HTML packet, verbatim
+# citations, and 429 retry / 400 fail-fast logic
 ```
 
 See `tests/run.mjs` and `../../examples/sdk_ts_demo.mjs`.

@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 58 MCP tools + 37 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 60 MCP tools + 39 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.9.0"
-    assert data["mcp"]["tools"] == 58
-    assert data["mcp"]["resources"] == 37
+    assert data["mcp"]["version"] == "4.0.0"
+    assert data["mcp"]["tools"] == 60
+    assert data["mcp"]["resources"] == 39
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -96,6 +96,11 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "corporate_treasury_fdic_sweep_and_us_tbill_yield_ladder_optimizer" in data["v3_9_capabilities"]
     assert "asc330_perpetual_inventory_costing_fifo_lifo_wac_and_lcnrv_auditor" in data["v3_9_capabilities"]
     assert "mcp_58_tools_and_typescript_sdk_v3_9_parity" in data["v3_9_capabilities"]
+    assert "v4_0_capabilities" in data
+    assert "asc740_corporate_tax_provision_irc41_rd_credit_and_irc6655_safe_harbor" in data["v4_0_capabilities"]
+    assert "eight_engine_board_pack_orchestrator_and_merkle_of_merkles_governance" in data["v4_0_capabilities"]
+    assert "accountant_pwa_v4_0_live_board_pack_and_merkle_of_merkles_studio" in data["v4_0_capabilities"]
+    assert "mcp_60_tools_milestone_and_typescript_sdk_v4_0_parity" in data["v4_0_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -4863,6 +4868,376 @@ def test_sdk_v39_treasury_sweep_and_inventory_costing_local_and_http_parity(
         i_htt = http_sdk.audit_inventory_costing(demo=True, seed=42, format=fmt)
         assert _without_ts(i_loc) == _without_ts(i_htt)
         assert marker in i_loc["rendered"]
+
+
+def test_api_seller_tax_provision_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/tax-provision supports demo, rate overrides, custom payloads, shorthand, formats, 400/422 errors & counter invariant."""
+    from omni_one.api.routes.seller_sidecars import TaxProvisionRequest
+    from omni_one.packs.tax_provision import demo_tax_provision_payload
+
+    assert hasattr(TaxProvisionRequest, "from_payload")
+
+    # 1) Default demo
+    r = api_client.post(
+        "/api/v1/seller/tax-provision",
+        json={"demo": True, "seed": 42, "shop_name": "API Tax Corp", "tax_year": 2026},
+    )
+    assert r.status_code == 200, r.text
+    tp = r.json()
+    assert tp["schema_version"] == "taxprov-1.0"
+    assert tp["shop_name"] == "API Tax Corp"
+    assert tp["tax_year"] == 2026
+    assert tp["status"] == "ESTIMATED_PAYMENT_DUE"
+    assert tp["m1_bridge_verified"] is True
+    assert tp["provision_conservation_verified"] is True
+    assert tp["etr_reconciliation_verified"] is True
+    assert tp["quarterly_schedule_verified"] is True
+    assert tp["journal_balanced"] is True
+    assert tp["provision_summary"]["pre_tax_book_income_usd"] == 850_000.0
+    assert tp["provision_summary"]["taxable_income_usd"] == 840_000.0
+    assert tp["provision_summary"]["federal_taxable_income_usd"] == 785_400.0
+    assert tp["provision_summary"]["total_tax_provision_usd"] == 188_267.75
+    assert tp["provision_summary"]["effective_tax_rate_pct"] == 22.15
+    assert tp["rd_credit_detail"]["gross_credit_usd"] == 37_800.0
+    assert tp["total_debits_usd"] == tp["total_credits_usd"] == 213_096.0
+    assert len(tp["taxprov_merkle_root"]) == 64
+
+    # 2) Explicit federal & state statutory rate overrides
+    r_ov = api_client.post(
+        "/api/v1/seller/tax-provision",
+        json={"demo": True, "federal_rate_pct": 21.0, "state_rate_pct": 0.0},
+    )
+    assert r_ov.status_code == 200, r_ov.text
+    ov = r_ov.json()
+    assert ov["provision_summary"]["blended_state_rate_pct"] == 0.0
+    assert ov["provision_summary"]["current_state_tax_usd"] == 0.0
+    assert ov["etr_reconciliation_verified"] is True
+    assert ov["journal_balanced"] is True
+
+    # 3) Custom tax_payload enforces demo=False & preserves embedded metadata
+    custom_payload = demo_tax_provision_payload()
+    custom_payload["shop_name"] = "Custom API Tax Corp"
+    custom_payload["tax_year"] = 2027
+    custom_payload["pre_tax_book_income_usd"] = 500_000.0
+    r_custom = api_client.post(
+        "/api/v1/seller/tax-provision",
+        json={"tax_payload": custom_payload, "demo": True},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["shop_name"] == "Custom API Tax Corp"
+    assert cu["tax_year"] == 2027
+    assert cu["provision_summary"]["pre_tax_book_income_usd"] == 500_000.0
+    assert cu["m1_bridge_verified"] is True
+    assert cu["provision_conservation_verified"] is True
+    assert cu["etr_reconciliation_verified"] is True
+    assert cu["quarterly_schedule_verified"] is True
+    assert cu["journal_balanced"] is True
+
+    # 4) Top-level pre_tax_book_income_usd shorthand enforces demo=False
+    r_short = api_client.post(
+        "/api/v1/seller/tax-provision",
+        json={
+            "shop_name": "Shorthand API Tax",
+            "tax_year": 2027,
+            "pre_tax_book_income_usd": 300_000.0,
+            "state_rate_pct": 5.0,
+        },
+    )
+    assert r_short.status_code == 200, r_short.text
+    sh = r_short.json()
+    assert sh["shop_name"] == "Shorthand API Tax"
+    assert sh["provision_summary"]["pre_tax_book_income_usd"] == 300_000.0
+    assert sh["m1_bridge_verified"] is True
+    assert sh["journal_balanced"] is True
+
+    # 5) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 740 Corporate Tax Provision"),
+        ("terminal", "OMNI-ONE ASC 740 CORPORATE TAX PROVISION & R&D CREDIT"),
+    ):
+        rf = api_client.post(
+            "/api/v1/seller/tax-provision",
+            json={"demo": True, "format": fmt},
+        )
+        assert rf.status_code == 200, rf.text
+        df = rf.json()
+        assert df["format"] == fmt and marker in df["rendered"]
+
+    # 6) Strict 400/422 validation + 20-counter invariant
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"demo": True, "seed": True},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "tax_year": True},
+        {"demo": True, "tax_year": "2026"},
+        {"demo": True, "tax_year": 1800},
+        {"demo": True, "federal_rate_pct": True},
+        {"demo": True, "federal_rate_pct": 120.0},
+        {"demo": True, "state_rate_pct": -1.0},
+        {"demo": True, "format": "xml"},
+        {"tax_payload": "not-a-dict"},
+        {"tax_payload": {"pre_tax_book_income_usd": "bad"}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/tax-provision", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/tax-provision", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_board_pack_demo_custom_params_html_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/board-pack supports demo, include_html, custom payloads, html/markdown/terminal formats, strict CSP, 400/422 errors & counter invariant."""
+    from omni_one.api.routes.seller_sidecars import BoardPackRequest
+    from omni_one.packs.board_pack import (
+        demo_board_pack_payload,
+        verify_board_pack_merkle_chain,
+    )
+
+    assert hasattr(BoardPackRequest, "from_payload")
+
+    # 1) Default demo (include_html=True)
+    r = api_client.post(
+        "/api/v1/seller/board-pack",
+        json={
+            "demo": True,
+            "seed": 42,
+            "company_name": "API Holdings Inc.",
+            "quarter": "2026-Q4",
+            "prepared_for": "Board & Audit Committee",
+            "include_html": True,
+        },
+    )
+    assert r.status_code == 200, r.text
+    bp = r.json()
+    assert bp["schema_version"] == "boardpack-1.0"
+    assert bp["company_name"] == "API Holdings Inc."
+    assert bp["quarter"] == "2026-Q4"
+    assert bp["prepared_for"] == "Board & Audit Committee"
+    assert bp["pillar_count"] == 8
+    assert bp["governance_score"] == 63
+    assert bp["governance_grade"] == "D"
+    assert bp["all_subengines_verified"] is True
+    assert bp["merkle_chain_verified"] is True
+    assert bp["governance_score_valid"] is True
+    assert bp["strict_csp_html_verified"] is True
+    assert "default-src 'none'" in bp["rendered_html"]
+    assert len(bp["board_pack_merkle_root"]) == 64
+    assert verify_board_pack_merkle_chain(bp)["verified"] is True
+
+    # 2) include_html=False omits HTML
+    r_nohtml = api_client.post(
+        "/api/v1/seller/board-pack",
+        json={"demo": True, "include_html": False},
+    )
+    assert r_nohtml.status_code == 200, r_nohtml.text
+    nh = r_nohtml.json()
+    assert nh["rendered_html"] == ""
+    assert nh["merkle_chain_verified"] is True
+
+    # 3) Custom board_payload enforces demo=False & preserves embedded metadata
+    custom_payload = demo_board_pack_payload()
+    custom_payload["company_name"] = "Custom API Board Corp"
+    custom_payload["quarter"] = "2027-Q1"
+    custom_payload["engine_inputs"]["treasury_sweep"]["accounts"] = [
+        custom_payload["engine_inputs"]["treasury_sweep"]["accounts"][2]
+    ]
+    r_custom = api_client.post(
+        "/api/v1/seller/board-pack",
+        json={"board_payload": custom_payload, "demo": True, "include_html": False},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["company_name"] == "Custom API Board Corp"
+    assert cu["quarter"] == "2027-Q1"
+    assert cu["executive_kpis"]["treasury_total_cash_usd"] == 150_000.0
+    assert cu["all_subengines_verified"] is True
+    assert cu["merkle_chain_verified"] is True
+
+    # 4) Top-level engine_inputs shorthand enforces demo=False
+    r_short = api_client.post(
+        "/api/v1/seller/board-pack",
+        json={
+            "company_name": "Shorthand API Board",
+            "quarter": "2027-Q2",
+            "engine_inputs": {"treasury_sweep": custom_payload["engine_inputs"]["treasury_sweep"]},
+            "include_html": False,
+        },
+    )
+    assert r_short.status_code == 200, r_short.text
+    sh = r_short.json()
+    assert sh["company_name"] == "Shorthand API Board"
+    assert sh["executive_kpis"]["treasury_total_cash_usd"] == 150_000.0
+    assert sh["merkle_chain_verified"] is True
+
+    # 5) HTML response enforces strict CSP + X-Board-Pack-Merkle-Root
+    r_html = api_client.post(
+        "/api/v1/seller/board-pack",
+        json={"demo": True, "format": "html"},
+    )
+    assert r_html.status_code == 200
+    assert "text/html" in r_html.headers.get("content-type", "")
+    assert "default-src 'none'" in r_html.headers.get("content-security-policy", "")
+    assert len(r_html.headers.get("x-board-pack-merkle-root", "")) == 64
+    assert "<!DOCTYPE html>" in r_html.text
+
+    # 6) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Executive Board Pack"),
+        ("terminal", "OMNI-ONE 8-ENGINE BOARD PACK & MERKLE-OF-MERKLES GOVERNANCE"),
+    ):
+        rf = api_client.post(
+            "/api/v1/seller/board-pack",
+            json={"demo": True, "format": fmt, "include_html": False},
+        )
+        assert rf.status_code == 200, rf.text
+        df = rf.json()
+        assert df["format"] == fmt and marker in df["rendered"]
+
+    # 7) Strict 400/422 validation + 20-counter invariant
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"demo": True, "seed": True},
+        {"demo": True, "company_name": 123},
+        {"demo": True, "quarter": "   "},
+        {"demo": True, "prepared_for": 999},
+        {"demo": True, "include_html": "yes"},
+        {"demo": True, "format": "xml"},
+        {"board_payload": "not-a-dict"},
+        {"engine_inputs": "not-a-dict"},
+        {"engine_inputs": {"unknown_engine": {}}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/board-pack", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/board-pack", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v40_tax_provision_and_board_pack_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient compute_tax_provision and generate_board_pack achieve bit-for-bit local + HTTP parity."""
+    from omni_one.packs.board_pack import demo_board_pack_payload
+    from omni_one.packs.tax_provision import demo_tax_provision_payload
+
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient(base_url="http://testserver")
+
+    def _http_post(path: str, payload: dict):
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _http_post_text(path: str, payload: dict) -> str:
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.text
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+    monkeypatch.setattr(http_sdk, "_post_text", _http_post_text)
+
+    def _without_ts(obj: dict) -> dict:
+        out = dict(obj)
+        assert isinstance(out.pop("generated_at", None), str)
+        return out
+
+    # 1) Tax Provision parity (demo + rate overrides + custom payload + markdown + terminal)
+    tp_local = local_sdk.compute_tax_provision(
+        demo=True,
+        seed=42,
+        shop_name="SDK Tax Corp",
+        tax_year=2026,
+        federal_rate_pct=21.0,
+        state_rate_pct=6.5,
+    )
+    tp_http = http_sdk.compute_tax_provision(
+        demo=True,
+        seed=42,
+        shop_name="SDK Tax Corp",
+        tax_year=2026,
+        federal_rate_pct=21.0,
+        state_rate_pct=6.5,
+    )
+    assert _without_ts(tp_local) == _without_ts(tp_http)
+    assert tp_local["taxprov_merkle_root"] == tp_http["taxprov_merkle_root"]
+    assert tp_local["m1_bridge_verified"] is True
+    assert tp_local["provision_conservation_verified"] is True
+    assert tp_local["etr_reconciliation_verified"] is True
+    assert tp_local["quarterly_schedule_verified"] is True
+    assert tp_local["journal_balanced"] is True
+
+    custom_tp = demo_tax_provision_payload()
+    custom_tp["shop_name"] = "Custom SDK Tax Corp"
+    custom_tp["tax_year"] = 2027
+    assert _without_ts(
+        local_sdk.compute_tax_provision(tax_payload=custom_tp, demo=False)
+    ) == _without_ts(
+        http_sdk.compute_tax_provision(tax_payload=custom_tp, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 740 Corporate Tax Provision"),
+        ("terminal", "OMNI-ONE ASC 740 CORPORATE TAX PROVISION & R&D CREDIT"),
+    ):
+        t_loc = local_sdk.compute_tax_provision(demo=True, seed=42, format=fmt)
+        t_htt = http_sdk.compute_tax_provision(demo=True, seed=42, format=fmt)
+        assert _without_ts(t_loc) == _without_ts(t_htt)
+        assert marker in t_loc["rendered"]
+
+    # 2) Board Pack parity (demo + include_html + custom payload + markdown + terminal + html)
+    bp_local = local_sdk.generate_board_pack(
+        demo=True,
+        seed=42,
+        company_name="SDK Holdings Inc.",
+        quarter="2026-Q4",
+        prepared_for="Board of Directors",
+        include_html=True,
+    )
+    bp_http = http_sdk.generate_board_pack(
+        demo=True,
+        seed=42,
+        company_name="SDK Holdings Inc.",
+        quarter="2026-Q4",
+        prepared_for="Board of Directors",
+        include_html=True,
+    )
+    assert isinstance(bp_local, dict) and isinstance(bp_http, dict)
+    assert _without_ts(bp_local) == _without_ts(bp_http)
+    assert bp_local["board_pack_merkle_root"] == bp_http["board_pack_merkle_root"]
+    assert bp_local["all_subengines_verified"] is True
+    assert bp_local["merkle_chain_verified"] is True
+    assert bp_local["governance_score_valid"] is True
+    assert bp_local["strict_csp_html_verified"] is True
+
+    custom_bp = demo_board_pack_payload()
+    custom_bp["company_name"] = "Custom SDK Board Corp"
+    custom_bp["quarter"] = "2027-Q1"
+    cbp_loc = local_sdk.generate_board_pack(board_payload=custom_bp, demo=False, include_html=False)
+    cbp_htt = http_sdk.generate_board_pack(board_payload=custom_bp, demo=False, include_html=False)
+    assert isinstance(cbp_loc, dict) and isinstance(cbp_htt, dict)
+    assert _without_ts(cbp_loc) == _without_ts(cbp_htt)
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Executive Board Pack"),
+        ("terminal", "OMNI-ONE 8-ENGINE BOARD PACK & MERKLE-OF-MERKLES GOVERNANCE"),
+    ):
+        b_loc = local_sdk.generate_board_pack(demo=True, seed=42, include_html=False, format=fmt)
+        b_htt = http_sdk.generate_board_pack(demo=True, seed=42, include_html=False, format=fmt)
+        assert isinstance(b_loc, dict) and isinstance(b_htt, dict)
+        assert _without_ts(b_loc) == _without_ts(b_htt)
+        assert marker in b_loc["rendered"]
+
+    html_loc = local_sdk.generate_board_pack(demo=True, seed=42, format="html")
+    html_htt = http_sdk.generate_board_pack(demo=True, seed=42, format="html")
+    assert isinstance(html_loc, str) and isinstance(html_htt, str)
+    assert html_loc == html_htt
+    assert "default-src 'none'" in html_loc
+
 
 
 

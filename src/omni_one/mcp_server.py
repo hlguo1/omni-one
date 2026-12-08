@@ -1,7 +1,16 @@
 """
-Omni-One MCP server v3.9 — backward-compatible facade over `omni_one.mcp` (58 Tools).
+Omni-One MCP server v4.0 — backward-compatible facade over `omni_one.mcp` (60 Tools Milestone).
 
-Exposes Seller OS, Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimizer
+Exposes Seller OS, ASC 740 Corporate Tax Provision, Schedule M-1, IRC §41 R&D Tax Credit
+& IRC §6655 Quarterly Safe-Harbor Planner (exact 0c Schedule M-1 bridge, IRC §164 state
+deductibility, exact 0c current+deferred provision conservation, ASC 740-10-50-12 ETR
+reconciliation, 14%/6% ASC R&D credit & $500k QSB payroll-offset cap, Hamilton quarterly
+installments, balanced CPA ASC 740 journal & RFC-6962 taxprov_merkle_root), 8-Engine
+Executive Board Pack & Merkle-of-Merkles Governance Orchestrator (live composition of 8
+corporate-finance engines, transparent 100-pt governance rubric & letter grade, ranked
+board resolutions with verbatim citations, depth-3 RFC-6962 Merkle-of-Merkles chain with
+O(log 8) inclusion proofs, zero-CDN strict-CSP printable HTML packet &
+board_pack_merkle_root), Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimizer
 (0c sweep & transfer conservation, $250k per-charter FDIC compliance, T+0 operating
 liquidity floor, 31 U.S.C. § 3124 state-tax-exempt US Treasury TEY, 31 CFR Part 356
 Appendix B ACT/360 T-Bill pricing, balanced CPA treasury transfer journal & RFC-6962
@@ -71,9 +80,9 @@ Protocol support (stdio, zero extra dependencies):
        - initialize
        - notifications/initialized
        - ping
-       - tools/list               (58 tools, full JSON Schema per tool)
+       - tools/list               (60 tools, full JSON Schema per tool)
        - tools/call               (standard content:[{type:"text",text:...}] + structuredContent)
-       - resources/list           (35 concrete omni:// resources)
+       - resources/list           (37 concrete omni:// resources)
        - resources/templates/list (2 parameterized omni:// URI templates)
        - resources/read           (JSON + Markdown payloads, -32002 on unknown URI)
        - prompts/list             (4 grounded seller prompts)
@@ -133,6 +142,7 @@ from omni_one.mcp.tools import (
     tool_ar_aging,
     tool_audit_packet,
     tool_auto,
+    tool_board_pack,
     tool_budget_variance,
     tool_cap_table,
     tool_cash_runway,
@@ -180,6 +190,7 @@ from omni_one.mcp.tools import (
     tool_subscriptions,
     tool_suppliers,
     tool_tax_cash_reserve,
+    tool_tax_provision,
     tool_tax_season,
     tool_treasury_sweep,
     tool_verify_close,
@@ -226,6 +237,7 @@ __all__ = [
     "tool_ar_aging",
     "tool_audit_packet",
     "tool_auto",
+    "tool_board_pack",
     "tool_budget_variance",
     "tool_cap_table",
     "tool_cash_runway",
@@ -273,6 +285,7 @@ __all__ = [
     "tool_subscriptions",
     "tool_suppliers",
     "tool_tax_cash_reserve",
+    "tool_tax_provision",
     "tool_tax_season",
     "tool_treasury_sweep",
     "tool_verify_close",

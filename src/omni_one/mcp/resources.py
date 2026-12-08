@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.9 (35 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v4.0 (37 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -216,6 +216,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/inventory-costing",
         "name": "ASC 330 Perpetual Inventory Costing (FIFO / LIFO / WAC) & LCNRV Audit",
         "description": "Deterministic 3-SKU ASC 330 perpetual inventory valuation comparing FIFO, LIFO, and Moving Weighted-Average Cost simultaneously with exact 0c GAFS & unit conservation, exact LIFO Reserve duality & tax shield, ASC 330-10-35 LCNRV write-down conservation, balanced CPA inventory journal, and RFC-6962 invcost_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/tax-provision",
+        "name": "ASC 740 Corporate Tax Provision, IRC §41 R&D Credit & IRC §6655 Safe Harbor",
+        "description": "Deterministic C-Corp ASC 740 income tax provision with exact 0c Schedule M-1 book-to-tax bridge, IRC §164 state deductibility (26.135% combined statutory rate), DTA/DTL & valuation allowance, ASC 740-10-50-12 ETR reconciliation, IRC §41 14%/6% ASC R&D credit & $500k QSB payroll-offset cap, IRC §6655 Hamilton quarterly installments, balanced CPA ASC 740 journal, and RFC-6962 taxprov_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/board-pack",
+        "name": "8-Engine Executive Board Pack & Merkle-of-Merkles Governance Packet",
+        "description": "Deterministic live orchestration of 8 corporate-finance engines (GAAP 3-Statements, Subscriptions, Cash Runway, Cap Table, Debt Covenants, Treasury FDIC Sweep, ASC 606 RevRec, Multi-Entity Intercompany Consolidation) with transparent 100-point Board Readiness rubric & grade, ranked dollar-quantified board resolutions, depth-3 RFC-6962 Merkle-of-Merkles provenance chain with O(log 8) proofs, and zero-CDN strict-CSP printable HTML packet.",
         "mimeType": "application/json",
     },
     {
@@ -940,6 +952,34 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(invcost_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/tax-provision":
+        from omni_one.packs.tax_provision import compute_tax_provision
+
+        taxprov_report = compute_tax_provision(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(taxprov_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/board-pack":
+        from omni_one.packs.board_pack import generate_board_pack
+
+        board_pack_report = generate_board_pack(demo=True, include_html=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(board_pack_report, indent=2, default=str),
                 }
             ]
         }
