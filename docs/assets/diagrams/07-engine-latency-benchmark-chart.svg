@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-labelledby="title07 desc07">
+  <title id="title07">44-Engine Deterministic Latency &amp; Throughput Benchmark Chart</title>
+  <desc id="desc07">Horizontal bar chart showing exact verified median latencies and operations per second from docs/BENCHMARKS.md across 12 flagship Omni-One workloads on CPython 3.12 (2 vCPU, $0 LLM).</desc>
+
+  <!-- Outer frame -->
+  <rect x="2" y="2" width="1116" height="476" rx="18" fill="#f6f3ec" stroke="#131513" stroke-opacity="0.16" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="19.5" font-weight="800" fill="#131513">44-Engine Deterministic Latency &amp; Throughput Benchmarks</text>
+  <text x="28" y="57" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" fill="#3f433d">Exact median wall-clock latency &amp; ops/sec from docs/BENCHMARKS.md (CPython 3.12 · 2 vCPU · Pure stdlib · $0.00 LLM)</text>
+
+  <!-- Plot Panel -->
+  <rect x="28" y="74" width="1064" height="332" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+
+  <!-- X-axis Gridlines: x=262 (0ms) to x=842 (20ms) => 29 px/ms -->
+  <line x1="262" y1="88" x2="262" y2="380" stroke="#9b988e" stroke-width="1.2"/>
+  <line x1="291" y1="88" x2="291" y2="380" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="407" y1="88" x2="407" y2="380" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="552" y1="88" x2="552" y2="380" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="697" y1="88" x2="697" y2="380" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="842" y1="88" x2="842" y2="380" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+
+  <text x="262" y="395" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">0 ms</text>
+  <text x="291" y="395" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">1 ms</text>
+  <text x="407" y="395" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">5 ms</text>
+  <text x="552" y="395" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">10 ms</text>
+  <text x="697" y="395" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">15 ms</text>
+  <text x="842" y="395" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">20 ms</text>
+
+  <!-- 12 rows: y = 92 + i*24, bar height = 16 -->
+  <!-- 1. close_diff: 0.410 ms -> 11.9px -->
+  <text x="250" y="104" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">close_diff</text>
+  <rect x="262" y="92" width="12" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="104" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">0.41 ms</text>
+  <text x="944" y="104" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·  2,440 diffs/sec</text>
+
+  <!-- 2. accounting_ledger: 0.485 ms -> 14.1px -->
+  <text x="250" y="128" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">accounting_ledger</text>
+  <rect x="262" y="116" width="14" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="128" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">0.49 ms</text>
+  <text x="944" y="128" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·  2,061 ledgers/sec</text>
+
+  <!-- 3. fee_auditor: 0.689 ms -> 20.0px -->
+  <text x="250" y="152" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">fee_auditor</text>
+  <rect x="262" y="140" width="20" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="152" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">0.69 ms</text>
+  <text x="944" y="152" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·  1,452 audits/sec</text>
+
+  <!-- 4. ad_roas: 0.818 ms -> 23.7px -->
+  <text x="250" y="176" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">ad_roas</text>
+  <rect x="262" y="164" width="24" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="176" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">0.82 ms</text>
+  <text x="944" y="176" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·  1,223 analyses/sec</text>
+
+  <!-- 5. nexus_monitor: 1.05 ms -> 30.5px -->
+  <text x="250" y="200" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">nexus_monitor (51 states)</text>
+  <rect x="262" y="188" width="31" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="200" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">1.05 ms</text>
+  <text x="944" y="200" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    948 audits/sec</text>
+
+  <!-- 6. financial_statements: 1.71 ms -> 49.6px -->
+  <text x="250" y="224" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">financial_statements (GAAP)</text>
+  <rect x="262" y="212" width="50" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="224" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">1.71 ms</text>
+  <text x="944" y="224" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    585 packages/sec</text>
+
+  <!-- 7. tax_provision: 2.23 ms -> 64.7px -->
+  <text x="250" y="248" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">tax_provision (ASC 740)</text>
+  <rect x="262" y="236" width="65" height="16" rx="3" fill="#0a6847"/>
+  <text x="860" y="248" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0a6847">2.23 ms</text>
+  <text x="944" y="248" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    449 provisions/sec</text>
+
+  <!-- 8. treasury_sweep: 3.34 ms -> 96.9px -->
+  <text x="250" y="272" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">treasury_sweep (FDIC)</text>
+  <rect x="262" y="260" width="97" height="16" rx="3" fill="#926d35"/>
+  <text x="860" y="272" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#926d35">3.34 ms</text>
+  <text x="944" y="272" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    300 sweeps/sec</text>
+
+  <!-- 9. valuation_engine: 3.41 ms -> 98.9px -->
+  <text x="250" y="296" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">valuation_engine (5Y DCF)</text>
+  <rect x="262" y="284" width="99" height="16" rx="3" fill="#926d35"/>
+  <text x="860" y="296" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#926d35">3.41 ms</text>
+  <text x="944" y="296" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    293 valuations/sec</text>
+
+  <!-- 10. lease_accounting: 8.24 ms -> 239.0px -->
+  <text x="250" y="320" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">lease_accounting (ASC 842)</text>
+  <rect x="262" y="308" width="239" height="16" rx="3" fill="#a15224"/>
+  <text x="860" y="320" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a15224">8.24 ms</text>
+  <text x="944" y="320" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    121 audits/sec</text>
+
+  <!-- 11. vcp_merkle_tree: 9.45 ms -> 274.1px -->
+  <text x="250" y="344" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">vcp_merkle (500 claims)</text>
+  <rect x="262" y="332" width="274" height="16" rx="3" fill="#a15224"/>
+  <text x="860" y="344" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a15224">9.45 ms</text>
+  <text x="944" y="344" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·    106 trees/sec</text>
+
+  <!-- 12. cold_import_ms: 16.75 ms -> 485.8px -->
+  <text x="250" y="368" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">cold_import (PEP 562)</text>
+  <rect x="262" y="356" width="486" height="16" rx="3" fill="#131513"/>
+  <text x="860" y="368" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">16.75 ms</text>
+  <text x="944" y="368" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">·   59.7 imports/sec</text>
+
+  <!-- Bottom KPI Strip -->
+  <rect x="28" y="420" width="1064" height="42" rx="10" fill="#131513"/>
+  <text x="560" y="445.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#6be5b2">44 BENCHMARKED WORKLOADS  ·  20.97s QUICK SUITE  ·  0¢ DRIFT  ·  5,004+ PROPERTY PROOFS</text>
+</svg>

@@ -2224,6 +2224,199 @@
   }
 
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Visual Diagrams & Charting Atlas (#diagrams-atlas) */
+  .diagram-atlas-shell {
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-plate);
+    overflow: hidden;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .diagram-tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0.78rem 1rem;
+    background: var(--bg-sunken);
+    border-bottom: 1px solid var(--line-strong);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .diagram-stage-wrap {
+    padding: clamp(0.9rem, 2.2vw, 1.5rem);
+    min-width: 0;
+  }
+
+  .diagram-stage-frame {
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: #f6f3ec;
+    padding: clamp(0.45rem, 1.1vw, 0.8rem);
+    overflow: hidden;
+  }
+
+  .diagram-stage-frame img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 10px;
+  }
+
+  .diagram-stage-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem 1.5rem;
+    margin-top: 1.05rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .diagram-stage-copy {
+    flex: 1 1 420px;
+    min-width: 0;
+  }
+
+  .diagram-stage-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--emerald);
+    margin-bottom: 0.3rem;
+  }
+
+  .diagram-stage-title {
+    margin: 0 0 0.35rem;
+    font-size: 1.12rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .diagram-stage-caption {
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+    line-height: 1.58;
+    color: var(--ink-secondary);
+  }
+
+  .diagram-stage-source {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .diagram-highlights {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+  }
+
+  .diagram-highlight-chip {
+    font-family: var(--mono);
+    font-size: 0.71rem;
+    padding: 0.24rem 0.58rem;
+    border-radius: 999px;
+    background: var(--bg-sunken);
+    border: 1px solid var(--line);
+    color: var(--ink-secondary);
+  }
+
+  .diagram-stage-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  .diagram-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1.35rem;
+    padding-top: 1.35rem;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .diagram-grid-hidden {
+    display: none !important;
+  }
+
+  .diagram-mini-card {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    overflow: hidden;
+    cursor: pointer;
+    min-width: 0;
+    transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .diagram-mini-card:hover {
+    border-color: var(--emerald);
+    transform: translateY(-2px);
+  }
+
+  .diagram-mini-card.active {
+    border-color: var(--emerald);
+    box-shadow: 0 0 0 2px var(--emerald-ring);
+  }
+
+  .diagram-mini-thumb {
+    width: 100%;
+    background: #f6f3ec;
+    padding: 0.55rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .diagram-mini-thumb img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 6px;
+  }
+
+  .diagram-mini-foot {
+    padding: 0.72rem 0.9rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .diagram-mini-cat {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--emerald);
+  }
+
+  .diagram-mini-title {
+    font-size: 0.87rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.35;
+  }
 }
 
 @layer motion {
@@ -2313,7 +2506,8 @@
   .arch-layers-grid,
   .specimen-strip,
   .tool-list,
-  .docs-nav-list { grid-template-columns: minmax(0, 1fr); }
+  .docs-nav-list,
+  .diagram-overview-grid { grid-template-columns: minmax(0, 1fr); }
 
   .vcp-spec-cell { border-right: none; border-top: 1px solid var(--line-dark); }
   .vcp-spec-cell:first-child { border-top: none; }
@@ -2359,4 +2553,6 @@
   .vcp-spec-head { padding: 1rem 1.05rem; }
   .arch-layer,
   .vcp-spec-cell { padding: 1.05rem; }
+  .diagram-tabs-bar { padding: 0.55rem; gap: 6px; }
+  .diagram-stage-wrap { padding: 0.78rem; }
 }

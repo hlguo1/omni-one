@@ -1338,6 +1338,7 @@
         <a href="#get-started">Get Started</a>
         <a href="#proof-lab">Live Proof</a>
         <a href="#valuation-studio">9 Studios</a>
+        <a href="#diagrams-atlas">Diagrams</a>
         <a href="#living-docs">Docs</a>
         <a href="#code-craft">Code</a>
         <a href="#mcp-theater">MCP &amp; CLI</a>
@@ -2948,6 +2949,70 @@
     </section>
 
     <!-- ===================================================================
+         Chapter 03B — Visual Diagrams & Charting Atlas (8 Pure Vector SVGs)
+         =================================================================== -->
+    <section id="diagrams-atlas" class="chapter" aria-labelledby="diagramsAtlasTitle">
+      <div class="wrap">
+        <header class="chapter-head reveal">
+          <div>
+            <div class="chapter-num">03B · Visual Diagrams &amp; Charting Atlas</div>
+            <h2 id="diagramsAtlasTitle" class="chapter-title">
+              Economics, fee charging, latency &amp; architecture — in pure vector SVG.
+            </h2>
+          </div>
+          <p class="chapter-lead">
+            Inspect <code>$0</code> local-first vs. cloud TCO charging, 8-channel marketplace fee schedules
+            (<code>DEFAULT_FEE_SCHEDULES</code>), verified 44-engine median latency benchmarks, and our v4.1
+            Quad-Facade blueprint alongside core VCP &amp; MCP diagrams. All 8 diagrams render natively offline with
+            zero external fonts or raster images.
+          </p>
+        </header>
+
+        <div id="diagramAtlasShell" class="diagram-atlas-shell reveal">
+          <div class="diagram-tabs-bar" role="tablist" aria-label="Visual Architecture and Charging Diagrams">
+            <button type="button" role="tab" class="studio-tab active" data-diagram-tab="05" aria-selected="true">05 · $0 vs SaaS Charging</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="06" aria-selected="false">06 · 8-Channel Fee Rates</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="07" aria-selected="false">07 · 44-Engine Latency</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="08" aria-selected="false">08 · Quad-Facade Map</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="01" aria-selected="false">01 · Morning Close Flow</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="02" aria-selected="false">02 · VCP Merkle Proof</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="03" aria-selected="false">03 · MCP Architecture</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="04" aria-selected="false">04 · Safe-to-Spend Walk</button>
+            <button type="button" role="tab" class="studio-tab studio-tab-all" data-diagram-grid="true" aria-pressed="false">Show All 8 Grid</button>
+          </div>
+
+          <div id="diagramStage" class="diagram-stage-wrap">
+            <div class="diagram-stage-frame">
+              <img id="diagramStageImg" src="./assets/diagrams/05-saas-vs-local-charging-cost.svg" alt="Omni-One Cost and Charging Architecture — $0 Local-First vs Cloud Finance Stacks" width="1120" height="480" decoding="async">
+            </div>
+
+            <div class="diagram-stage-meta">
+              <div class="diagram-stage-copy">
+                <div id="diagramStageCategory" class="diagram-stage-kicker">Pricing &amp; Charging Economics · Diagram 05</div>
+                <h3 id="diagramStageTitle" class="diagram-stage-title">Cost &amp; Charging Architecture — $0 Local-First vs. Cloud Finance Stacks</h3>
+                <p id="diagramStageCaption" class="diagram-stage-caption">
+                  Compares annualized TCO of Omni-One Apache-2.0 ($0/yr forever, $0 per-seat charging, $0 LLM fees, 0% GMV cut) against illustrative SMB ($3,600–$9,600/yr) and Series-A ($24,000–$72,000/yr) stacks across local, Docker, and air-gapped deployment modes.
+                </p>
+                <div id="diagramStageSource" class="diagram-stage-source">Source: render.yaml · docker-compose.yml · README.md · SELLER_MAX_LLM_USD=0.0</div>
+                <div id="diagramStageHighlights" class="diagram-highlights">
+                  <span class="diagram-highlight-chip">$0 / yr Forever License</span>
+                  <span class="diagram-highlight-chip">0% GMV Take-Rate</span>
+                  <span class="diagram-highlight-chip">$0 LLM Arithmetic Tax</span>
+                </div>
+              </div>
+              <div class="diagram-stage-actions">
+                <a id="diagramOpenBtn" class="btn btn-ghost" href="./assets/diagrams/05-saas-vs-local-charging-cost.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+                <a id="diagramDownloadBtn" class="btn btn-primary" href="./assets/diagrams/05-saas-vs-local-charging-cost.svg" download="05-saas-vs-local-charging-cost.svg">Download .svg</a>
+              </div>
+            </div>
+
+            <div id="diagramOverviewGrid" class="diagram-overview-grid diagram-grid-hidden" aria-label="All 8 Architecture and Charging Diagrams Grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
          Chapter 04 — Living Documentation Monograph Reader (28 Chapters)
          =================================================================== -->
     <section id="living-docs" class="chapter chapter-sunken" aria-labelledby="livingDocsTitle">
@@ -3357,6 +3422,7 @@
         <a href="./seller.html">Classic Seller OS</a>
         <a href="./assets/close-sample.json">Sample JSON</a>
         <a href="/api/docs">OpenAPI Docs</a>
+        <a href="https://github.com/hlguo1/omni-one" target="_blank" rel="noopener">GitHub Repo</a>
       </nav>
     </div>
   </footer>

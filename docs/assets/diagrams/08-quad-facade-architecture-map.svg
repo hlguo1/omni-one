@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-labelledby="title08 desc08">
+  <title id="title08">Omni-One v4.1 Quad-Facade Layered Architecture &amp; Data Flow</title>
+  <desc id="desc08">Four-layer unidirectional architecture from L1 10-channel ingest, L2 shared stdlib exact_math kernel and 5 engine domains, L3 RFC-6962/8785 VCP integrity, to L4 thin backwards-compatible facades across CLI, REST, MCP, SDKs, and Offline PWAs.</desc>
+
+  <defs>
+    <marker id="arrowMap08" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0a6847"/>
+    </marker>
+  </defs>
+
+  <!-- Outer frame -->
+  <rect x="2" y="2" width="1116" height="476" rx="18" fill="#f6f3ec" stroke="#131513" stroke-opacity="0.16" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="19.5" font-weight="800" fill="#131513">Omni-One v4.1 — Quad-Facade Layered Architecture &amp; Data Flow</text>
+  <text x="28" y="57" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" fill="#3f433d">Strict L1 → L2 → L3 → L4 dependency flow backed by core/exact_math.py (stdlib-only) and thin modular surface facades</text>
+
+  <!-- Column 1: L1 Foundation Ingest -->
+  <rect x="28" y="74" width="220" height="332" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+  <rect x="28" y="74" width="220" height="36" rx="14" fill="#edf6f1"/>
+  <rect x="28" y="98" width="220" height="12" fill="#edf6f1"/>
+  <text x="44" y="97" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#0a6847">L1 · FOUNDATION INGEST</text>
+
+  <rect x="42" y="122" width="192" height="72" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="54" y="142" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">10 Commerce Channels</text>
+  <text x="54" y="160" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">Shopify · Etsy · Amazon · TikTok</text>
+  <text x="54" y="177" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">eBay · Woo · Square · Faire · Stripe</text>
+
+  <rect x="42" y="204" width="192" height="58" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="54" y="224" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">Offline OCR &amp; Fuzzy Parse</text>
+  <text x="54" y="244" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">vision.py + seller_parse.py</text>
+
+  <rect x="42" y="272" width="192" height="58" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="54" y="292" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">Source Provenance</text>
+  <text x="54" y="312" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">Verbatim [file:line] anchors</text>
+
+  <rect x="42" y="340" width="192" height="52" rx="9" fill="#131513"/>
+  <text x="138" y="362" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#f2efe8">Salted SHA-256 PII Redact</text>
+  <text x="138" y="379" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6be5b2">Zero network · Cython-free</text>
+
+  <!-- Arrow L1 -> L2 -->
+  <line x1="250" y1="240" x2="272" y2="240" stroke="#0a6847" stroke-width="2.2" marker-end="url(#arrowMap08)"/>
+
+  <!-- Column 2: L2 Kernel & 5 Engine Domains -->
+  <rect x="276" y="74" width="278" height="332" rx="14" fill="#fdfcf8" stroke="#0a6847" stroke-opacity="0.45" stroke-width="1.6"/>
+  <rect x="276" y="74" width="278" height="36" rx="14" fill="#edf6f1"/>
+  <rect x="276" y="98" width="278" height="12" fill="#edf6f1"/>
+  <text x="292" y="97" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#0a6847">L2 · KERNEL &amp; 5 DOMAINS</text>
+
+  <!-- Kernel Card -->
+  <rect x="290" y="120" width="250" height="62" rx="9" fill="#131513"/>
+  <text x="304" y="140" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#6be5b2">core/exact_math.py (553 LOC)</text>
+  <text x="304" y="157" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#e49c68">Decimal cents · Fraction Hamilton</text>
+  <text x="304" y="172" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#a3a29a">RFC-6962 helpers · stdlib-only (48 tests)</text>
+
+  <!-- 5 Domain Rows -->
+  <rect x="290" y="190" width="250" height="36" rx="7" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="302" y="212" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#131513">1. Daily Close &amp; Proof</text>
+  <text x="530" y="212" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#696d65">close · diff</text>
+
+  <rect x="290" y="232" width="250" height="36" rx="7" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="302" y="254" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#131513">2. Accounting, GAAP &amp; Tax</text>
+  <text x="530" y="254" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#696d65">ASC 606/842/740</text>
+
+  <rect x="290" y="274" width="250" height="36" rx="7" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="302" y="296" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#131513">3. Treasury, Debt &amp; Cash</text>
+  <text x="530" y="296" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#696d65">FDIC · DSCR · FX</text>
+
+  <rect x="290" y="316" width="250" height="36" rx="7" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="302" y="338" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#131513">4. Operations &amp; Growth</text>
+  <text x="530" y="338" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#696d65">fees · ads · payroll</text>
+
+  <rect x="290" y="358" width="250" height="36" rx="7" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="302" y="380" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#131513">5. Cap-Table &amp; Governance</text>
+  <text x="530" y="380" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#696d65">SAFE · DCF · board</text>
+
+  <!-- Arrow L2 -> L3 -->
+  <line x1="556" y1="240" x2="578" y2="240" stroke="#0a6847" stroke-width="2.2" marker-end="url(#arrowMap08)"/>
+
+  <!-- Column 3: L3 VCP v1 Integrity -->
+  <rect x="582" y="74" width="216" height="332" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+  <rect x="582" y="74" width="216" height="36" rx="14" fill="#f7f2e7"/>
+  <rect x="582" y="98" width="216" height="12" fill="#f7f2e7"/>
+  <text x="598" y="97" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#926d35">L3 · VCP v1 INTEGRITY</text>
+
+  <rect x="596" y="122" width="188" height="62" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="608" y="142" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">RFC-6962 + RFC-8785</text>
+  <text x="608" y="160" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">JCS canonical JSON</text>
+  <text x="608" y="176" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">9.45 ms / 500 claims</text>
+
+  <rect x="596" y="194" width="188" height="62" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="608" y="214" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">O(log N) Proof Cards</text>
+  <text x="608" y="232" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">Zero-PII disclosure cards</text>
+  <text x="608" y="248" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">891.5 roundtrips / sec</text>
+
+  <rect x="596" y="266" width="188" height="62" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="608" y="286" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">13-File Audit Packet</text>
+  <text x="608" y="304" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">Reproducible .zip archive</text>
+  <text x="608" y="320" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">Standalone stdlib verify.py</text>
+
+  <rect x="596" y="338" width="188" height="54" rx="9" fill="#edf6f1" stroke="#0a6847" stroke-opacity="0.35"/>
+  <text x="690" y="361" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="800" fill="#0a6847">5,004+ Property Proofs</text>
+  <text x="690" y="378" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">0c *_verified invariants</text>
+
+  <!-- Arrow L3 -> L4 -->
+  <line x1="800" y1="240" x2="822" y2="240" stroke="#0a6847" stroke-width="2.2" marker-end="url(#arrowMap08)"/>
+
+  <!-- Column 4: L4 Quad-Facade Surfaces -->
+  <rect x="826" y="74" width="266" height="332" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+  <rect x="826" y="74" width="266" height="36" rx="14" fill="#f9efe9"/>
+  <rect x="826" y="98" width="266" height="12" fill="#f9efe9"/>
+  <text x="842" y="97" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#a15224">L4 · QUAD-FACADE SURFACES</text>
+
+  <rect x="840" y="122" width="238" height="60" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="854" y="142" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">CLI · sidecars.py (104 LOC)</text>
+  <text x="854" y="160" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">→ cli_commands/sidecar_groups/</text>
+  <text x="854" y="174" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">42 CLI commands / interactive tabs</text>
+
+  <rect x="840" y="190" width="238" height="60" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="854" y="210" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">REST · seller_sidecars (46 LOC)</text>
+  <text x="854" y="228" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">→ api/routes/sidecars/</text>
+  <text x="854" y="242" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">FastAPI OpenAPI · 49 endpoints</text>
+
+  <rect x="840" y="258" width="238" height="60" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="854" y="278" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">MCP · tools.py (146 LOC)</text>
+  <text x="854" y="296" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">→ mcp/tool_modules/</text>
+  <text x="854" y="310" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">62 tools · 41 URIs · 4 prompts</text>
+
+  <rect x="840" y="326" width="238" height="66" rx="9" fill="#f6f3ec" stroke="#d8d1c2"/>
+  <text x="854" y="346" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#131513">SDKs · ops_sidecars (54 LOC)</text>
+  <text x="854" y="364" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3f433d">→ sdk/ops/ + @omni-one/sdk-ts</text>
+  <text x="854" y="379" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#0a6847">v4.1.0 + Offline Zero-CDN PWAs</text>
+
+  <!-- Bottom Invariant Strip -->
+  <rect x="28" y="420" width="1064" height="42" rx="10" fill="#131513"/>
+  <text x="560" y="445.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#6be5b2">350 LOC THIN FACADES  ·  16.75 ms COLD IMPORT  ·  0 RUFF  ·  0 MYPY  ·  22 ADRs</text>
+</svg>

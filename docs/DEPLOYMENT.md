@@ -18,6 +18,20 @@ docker compose up -d && curl -sf http://localhost:5003/health
 `docker-compose.yml`: one `api` service, `./data` volume (`DUCKDB_PATH`, `AUDIT_PATH`,
 `ALLOWED_ROOT=/app/data/inbox`), `SELLER_LLM=mock`. Drop seller files into `./data/inbox`.
 
+## GitHub Pages (Static Showcase & Offline PWAs)
+
+Live showcase & diagrams: <https://hlguo1.github.io/omni-one/>
+
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) deploys the entire zero-CDN `web/` directory directly from `main`:
+
+- `/` → Flagship Interactive Showcase & `#diagrams-atlas` (`web/index.html`)
+- `/assets/diagrams/` → 8 vector SVG architecture, charging, and latency diagrams
+- `/close/` → Daily Close & CFO Studio PWA (offline pure-JS mode)
+- `/accountant/` → CPA Verifier & 3-Statement Studio PWA
+- `/guide/` → Visual 3-Min Guide
+
+Enable once per repository in **Settings → Pages → Source: GitHub Actions** (`build_type: workflow`), then pushes touching `web/**` deploy automatically.
+
 ## Render Free Docker (public demo)
 
 Live demo: <https://omni-one-dw5t.onrender.com/>

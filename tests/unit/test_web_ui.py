@@ -262,6 +262,11 @@ def test_flagship_showcase_and_assets_served():
         "6.0ms",
         "6.6ms",
         "5,000+",
+        "diagrams-atlas",
+        "diagramStageImg",
+        "data-diagram-tab",
+        "data-diagram-grid",
+        "05-saas-vs-local-charging-cost.svg",
     ):
         assert marker in showcase.text, marker
 
@@ -278,8 +283,32 @@ def test_flagship_showcase_and_assets_served():
         "/assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
         "/assets/diagrams/03-mcp-architecture.svg",
         "/assets/diagrams/04-safe-to-spend-waterfall.svg",
+        "/assets/diagrams/05-saas-vs-local-charging-cost.svg",
+        "/assets/diagrams/06-marketplace-fee-charging-comparison.svg",
+        "/assets/diagrams/07-engine-latency-benchmark-chart.svg",
+        "/assets/diagrams/08-quad-facade-architecture-map.svg",
     ):
-        assert client.get(asset).status_code == 200, asset
+        resp = client.get(asset)
+        assert resp.status_code == 200, asset
+        if asset.endswith(".svg"):
+            svg_body = resp.text.lstrip()
+            assert svg_body.startswith("<svg"), asset
+            assert (
+                re.search(
+                    r"(?:src|href|xlink:href)\s*=\s*[\"'][^\"']+\.jpe?g",
+                    svg_body,
+                    re.IGNORECASE,
+                )
+                is None
+            ), asset
+            assert (
+                re.search(
+                    r"<(?:script|link)\b[^>]+(?:src|href)=[\"']https?://",
+                    svg_body,
+                    re.IGNORECASE,
+                )
+                is None
+            ), asset
 
     docs_js = client.get("/assets/docs-data.js").text
     for marker in (
@@ -760,6 +789,15 @@ def test_flagship_showcase_and_assets_served():
         "data-studio-panel",
         "activateStudio",
         "jumpToStudio",
+        "DIAGRAM_CATALOG",
+        "diagramStageImg",
+        "activateDiagram",
+        "setDiagramGridVisible",
+        "jumpToDiagram",
+        "05-saas-vs-local-charging-cost.svg",
+        "06-marketplace-fee-charging-comparison.svg",
+        "07-engine-latency-benchmark-chart.svg",
+        "08-quad-facade-architecture-map.svg",
         "conservation_verified",
     ):
         assert marker in showcase_js, marker

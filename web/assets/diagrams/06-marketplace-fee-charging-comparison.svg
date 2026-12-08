@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-labelledby="title06 desc06">
+  <title id="title06">8-Channel Marketplace &amp; Payment Fee Charging Comparison</title>
+  <desc id="desc06">Exact DEFAULT_FEE_SCHEDULES from fee_auditor.py per $100.00 order sorted low to high from Square ($2.70) to Amazon ($15.00), paired with the automated overcharge audit pipeline.</desc>
+
+  <defs>
+    <marker id="arrowEm06" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#36c98e"/>
+    </marker>
+  </defs>
+
+  <!-- Outer frame -->
+  <rect x="2" y="2" width="1116" height="476" rx="18" fill="#f6f3ec" stroke="#131513" stroke-opacity="0.16" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="19.5" font-weight="800" fill="#131513">8-Channel Marketplace &amp; Payment Fee Charging Comparison</text>
+  <text x="28" y="57" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" fill="#3f433d">Exact DEFAULT_FEE_SCHEDULES on a $100.00 domestic order (src/omni_one/packs/fee_auditor.py · Decimal cents)</text>
+
+  <!-- Left Panel: Horizontal Stacked Bar Chart -->
+  <rect x="28" y="74" width="698" height="388" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+  <text x="48" y="102" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#131513">Fee Charged per $100.00 Order (Sorted Low → High)</text>
+
+  <!-- Legend -->
+  <rect x="448" y="90" width="12" height="12" rx="3" fill="#0a6847"/>
+  <text x="466" y="100" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#3f433d">% Rate Fee</text>
+  <rect x="548" y="90" width="12" height="12" rx="3" fill="#926d35"/>
+  <text x="566" y="100" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#3f433d">Fixed $ / Order</text>
+  <line x1="48" y1="112" x2="706" y2="112" stroke="#e5dfd1" stroke-width="1"/>
+
+  <!-- Vertical Axis Gridlines: x=196 ($0) to x=496 ($15) => 20 px per $1 -->
+  <line x1="196" y1="122" x2="196" y2="412" stroke="#9b988e" stroke-width="1.2"/>
+  <line x1="296" y1="122" x2="296" y2="412" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="396" y1="122" x2="396" y2="412" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="496" y1="122" x2="496" y2="412" stroke="#ebe6db" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="196" y="427" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">$0</text>
+  <text x="296" y="427" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">$5</text>
+  <text x="396" y="427" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">$10</text>
+  <text x="496" y="427" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">$15</text>
+
+  <!-- Bar scale: 20 px per $1. 8 rows: y=130 + i*35, height=22 -->
+  <!-- 1. Square Standard: $2.60 (52px) + $0.10 (2px) = $2.70 -->
+  <text x="184" y="145" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">Square Standard</text>
+  <rect x="196" y="130" width="52" height="22" rx="4" fill="#0a6847"/>
+  <rect x="247" y="130" width="4" height="22" rx="2" fill="#926d35"/>
+  <text x="260" y="145" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">$2.70</text>
+  <text x="308" y="145" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(2.60%+$0.10) · Net $97.30</text>
+
+  <!-- 2. Shopify Payments: $2.90 (58px) + $0.30 (6px) = $3.20 -->
+  <text x="184" y="180" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">Shopify Payments</text>
+  <rect x="196" y="165" width="58" height="22" rx="4" fill="#0a6847"/>
+  <rect x="253" y="165" width="7" height="22" rx="2" fill="#926d35"/>
+  <text x="269" y="180" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">$3.20</text>
+  <text x="317" y="180" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(2.90%+$0.30) · Net $96.80</text>
+
+  <!-- 3. Stripe Card: $2.90 (58px) + $0.30 (6px) = $3.20 -->
+  <text x="184" y="215" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">Stripe Standard</text>
+  <rect x="196" y="200" width="58" height="22" rx="4" fill="#0a6847"/>
+  <rect x="253" y="200" width="7" height="22" rx="2" fill="#926d35"/>
+  <text x="269" y="215" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">$3.20</text>
+  <text x="317" y="215" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(2.90%+$0.30) · Net $96.80</text>
+
+  <!-- 4. PayPal Commercial: $3.49 (69.8px) + $0.49 (9.8px) = $3.98 -->
+  <text x="184" y="250" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">PayPal Checkout</text>
+  <rect x="196" y="235" width="70" height="22" rx="4" fill="#0a6847"/>
+  <rect x="265" y="235" width="11" height="22" rx="2" fill="#926d35"/>
+  <text x="285" y="250" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#131513">$3.98</text>
+  <text x="333" y="250" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(3.49%+$0.49) · Net $96.02</text>
+
+  <!-- 5. TikTok Shop: $6.00 (120px) + $0.00 = $6.00 -->
+  <text x="184" y="285" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">TikTok Shop</text>
+  <rect x="196" y="270" width="120" height="22" rx="4" fill="#a15224"/>
+  <text x="325" y="285" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a15224">$6.00</text>
+  <text x="373" y="285" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(6.00%+$0.00) · Net $94.00</text>
+
+  <!-- 6. Etsy Standard: $9.50 (190px) + $0.45 (9px) = $9.95 -->
+  <text x="184" y="320" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">Etsy Standard*</text>
+  <rect x="196" y="305" width="190" height="22" rx="4" fill="#a15224"/>
+  <rect x="385" y="305" width="10" height="22" rx="2" fill="#926d35"/>
+  <text x="404" y="320" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a15224">$9.95</text>
+  <text x="452" y="320" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(9.50%+$0.45) · Net $90.05</text>
+
+  <!-- 7. eBay Final Value: $13.25 (265px) + $0.30 (6px) = $13.55 -->
+  <text x="184" y="355" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">eBay Final Value</text>
+  <rect x="196" y="340" width="265" height="22" rx="4" fill="#a82828"/>
+  <rect x="460" y="340" width="7" height="22" rx="2" fill="#926d35"/>
+  <text x="476" y="355" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a82828">$13.55</text>
+  <text x="530" y="355" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(13.25%+$0.30) · Net $86.45</text>
+
+  <!-- 8. Amazon Referral: $15.00 (300px) + $0.00 = $15.00 -->
+  <text x="184" y="390" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">Amazon Referral</text>
+  <rect x="196" y="375" width="300" height="22" rx="4" fill="#a82828"/>
+  <text x="505" y="390" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a82828">$15.00</text>
+  <text x="559" y="390" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(15.00%+$0.00) · Net $85.00</text>
+
+  <!-- Footnote -->
+  <text x="48" y="447" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11" fill="#696d65">*Etsy Standard = 6.5% transaction + 3.0% payment processing + $0.25/$0.20 fixed (excludes +12–15% Offsite Ads).</text>
+
+  <!-- Right Panel: Automated Overcharge Detection & Dispute Flow -->
+  <rect x="742" y="74" width="350" height="388" rx="14" fill="#131513"/>
+  <text x="764" y="104" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14.5" font-weight="800" fill="#f2efe8">omni-one fee-audit Pipeline</text>
+  <text x="764" y="122" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a29a">Overcharge audit · fee-audit-1.0 · 0.69 ms</text>
+
+  <!-- Step 1 -->
+  <rect x="764" y="138" width="306" height="58" rx="9" fill="#1b1f1c" stroke="#36c98e" stroke-opacity="0.45"/>
+  <text x="780" y="160" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#6be5b2">1. Published Schedule Baseline</text>
+  <text x="780" y="180" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#c1beb5">DEFAULT_FEE_SCHEDULES (Decimal cents)</text>
+
+  <line x1="917" y1="196" x2="917" y2="212" stroke="#36c98e" stroke-width="1.8" marker-end="url(#arrowEm06)"/>
+
+  <!-- Step 2 -->
+  <rect x="764" y="214" width="306" height="58" rx="9" fill="#1b1f1c" stroke="#d4ad70" stroke-opacity="0.45"/>
+  <text x="780" y="236" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#d4ad70">2. Actual Settlement CSV Ingest</text>
+  <text x="780" y="256" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#c1beb5">Normalizes all 8 channels + payouts</text>
+
+  <line x1="917" y1="272" x2="917" y2="288" stroke="#36c98e" stroke-width="1.8" marker-end="url(#arrowEm06)"/>
+
+  <!-- Step 3 -->
+  <rect x="764" y="290" width="306" height="58" rx="9" fill="#1b1f1c" stroke="#e29560" stroke-opacity="0.45"/>
+  <text x="780" y="312" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#e49c68">3. Overcharge Delta Detection</text>
+  <text x="780" y="332" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#c1beb5">Flags unannounced fees &amp; tier mismatches</text>
+
+  <line x1="917" y1="348" x2="917" y2="364" stroke="#36c98e" stroke-width="1.8" marker-end="url(#arrowEm06)"/>
+
+  <!-- Step 4 -->
+  <rect x="764" y="366" width="306" height="58" rx="9" fill="#1b1f1c" stroke="#36c98e" stroke-opacity="0.65"/>
+  <text x="780" y="388" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#6be5b2">4. Copy-Paste Dispute Ticket</text>
+  <text x="780" y="408" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#c1beb5">Verbatim [file:line] proof · $29.40/d demo</text>
+
+  <text x="917" y="447" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a29a">CLI: fee-audit · REST: /seller/fee-audit</text>
+</svg>
