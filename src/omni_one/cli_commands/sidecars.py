@@ -2624,6 +2624,198 @@ def rev_rec_command(
     typer.echo(rendered, nl=False)
 
 
+def treasury_sweep_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Optimize built-in $1.45M multi-bank corporate cash portfolio & US T-Bill ladder",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a treasury_payload object",
+    ),
+    shop_name: str = typer.Option(
+        "our shop",
+        "--shop-name",
+        "--shop",
+        help="Shop or company display name",
+    ),
+    as_of_date: str = typer.Option(
+        "2026-12-07",
+        "--as-of-date",
+        help="Valuation and transfer settlement date in YYYY-MM-DD format (default '2026-12-07')",
+    ),
+    state_tax_pct: float | None = typer.Option(
+        None,
+        "--state-tax-pct",
+        help="Optional marginal state income tax rate override % (e.g. 9.3 for CA Treasury state-tax exemption)",
+    ),
+    federal_tax_pct: float | None = typer.Option(
+        None,
+        "--federal-tax-pct",
+        help="Optional marginal federal income tax rate override % (e.g. 24.0)",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """TREASURY-SWEEP: 0c FDIC $250k per-charter sweep, T+0 liquidity floor & ACT/360 US T-Bill ladder ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.treasury_sweep import (
+        format_treasury_sweep_markdown,
+        optimize_treasury_sweep,
+    )
+    from omni_one.sdk.ops_sidecars import _render_treasury_sweep_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="Treasury sweep payload")
+            report = optimize_treasury_sweep(
+                payload,
+                demo=False,
+                shop_name=shop_name,
+                as_of_date=as_of_date,
+                state_tax_rate_pct=state_tax_pct,
+                federal_tax_rate_pct=federal_tax_pct,
+            )
+        elif demo:
+            report = optimize_treasury_sweep(
+                None,
+                demo=True,
+                shop_name=shop_name,
+                as_of_date=as_of_date,
+                state_tax_rate_pct=state_tax_pct,
+                federal_tax_rate_pct=federal_tax_pct,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to run corporate treasury FDIC sweep & T-Bill ladder optimizer."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_treasury_sweep_markdown(report))
+    else:
+        rendered = _render_treasury_sweep_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
+def inventory_costing_command(
+    demo: bool = typer.Option(
+        True,
+        "--demo/--no-demo",
+        help="Audit built-in 3-SKU ASC 330 inventory costing fixture (FIFO / LIFO / WAC + LCNRV write-downs)",
+    ),
+    input_file: str | None = typer.Option(
+        None,
+        "--input",
+        "--file",
+        help="Path to JSON file containing a costing_payload object",
+    ),
+    shop_name: str = typer.Option(
+        "our shop",
+        "--shop-name",
+        "--shop",
+        help="Shop or entity display name",
+    ),
+    period: str = typer.Option(
+        "2026-Q4",
+        "--period",
+        help="Reporting period label (default '2026-Q4')",
+    ),
+    method: str = typer.Option(
+        "FIFO",
+        "--method",
+        help="Active cost-flow reporting method: FIFO|LIFO|WEIGHTED_AVERAGE",
+    ),
+    tax_rate_pct: float | None = typer.Option(
+        None,
+        "--tax-rate-pct",
+        help="Optional marginal tax rate override % (0-100) for LIFO Reserve tax-shield math",
+    ),
+    seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
+    out: str | None = typer.Option(
+        None,
+        "--out",
+        help="Optional output file path to write JSON, Markdown, or terminal report",
+    ),
+) -> None:
+    """INVENTORY-COSTING: ASC 330 perpetual FIFO/LIFO/WAC COGS, LIFO Reserve & LCNRV audit ($0)."""
+    from omni_one.infra.store import atomic_write_text
+    from omni_one.packs.inventory_costing import (
+        audit_inventory_costing,
+        format_inventory_costing_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_inventory_costing_terminal
+
+    _ = seed
+    try:
+        if input_file:
+            payload = _load_json_object_file(input_file, kind="ASC 330 inventory costing payload")
+            report = audit_inventory_costing(
+                payload,
+                demo=False,
+                shop_name=shop_name,
+                period=period,
+                reporting_method=method,
+                marginal_tax_rate_pct=tax_rate_pct,
+            )
+        elif demo:
+            report = audit_inventory_costing(
+                None,
+                demo=True,
+                shop_name=shop_name,
+                period=period,
+                reporting_method=method,
+                marginal_tax_rate_pct=tax_rate_pct,
+            )
+        else:
+            raise ValueError(
+                "Pass --demo or --input PATH to run ASC 330 perpetual inventory costing & LCNRV audit."
+            )
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if json_out:
+        rendered = json.dumps(report, indent=2, sort_keys=True, default=str) + "\n"
+    elif markdown:
+        rendered = str(report.get("rendered_markdown") or format_inventory_costing_markdown(report))
+    else:
+        rendered = _render_inventory_costing_terminal(report)
+
+    if out:
+        out_path = atomic_write_text(Path(out).expanduser(), rendered)
+        if json_out:
+            typer.echo(rendered, nl=False)
+        else:
+            console.print(f"[green]wrote {out_path}[/green]")
+        return
+    typer.echo(rendered, nl=False)
+
+
 def register_sidecars(app: typer.Typer) -> None:
     """Register pure-sidecar CLI commands onto `app`."""
     app.command()(prove)
@@ -2660,6 +2852,8 @@ def register_sidecars(app: typer.Typer) -> None:
     app.command(name="intercompany")(intercompany_command)
     app.command(name="debt-covenants")(debt_covenants_command)
     app.command(name="rev-rec")(rev_rec_command)
+    app.command(name="treasury-sweep")(treasury_sweep_command)
+    app.command(name="inventory-costing")(inventory_costing_command)
 
 
 __all__ = [
@@ -2678,6 +2872,7 @@ __all__ = [
     "fee_audit_command",
     "fx_command",
     "intercompany_command",
+    "inventory_costing_command",
     "landed_cost_command",
     "ledger",
     "nexus_command",
@@ -2698,4 +2893,5 @@ __all__ = [
     "subscriptions_command",
     "suppliers_command",
     "tax_season_command",
+    "treasury_sweep_command",
 ]

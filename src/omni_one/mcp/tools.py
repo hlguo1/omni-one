@@ -1,4 +1,4 @@
-"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.8 (56 tools)."""
+"""MCP tool handlers and explicit JSON Schemas for Omni-One v3.9 (58 tools)."""
 from __future__ import annotations
 
 import base64
@@ -3003,6 +3003,215 @@ def tool_rev_rec(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def tool_treasury_sweep(args: dict[str, Any]) -> dict[str, Any]:
+    """Optimize corporate treasury FDIC $250k per-charter sweep, T+0 liquidity floor & US T-Bill yield ladder."""
+    from omni_one.packs.treasury_sweep import (
+        format_treasury_sweep_markdown,
+        optimize_treasury_sweep,
+    )
+    from omni_one.sdk.ops_sidecars import _render_treasury_sweep_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(
+            f"Unsupported treasury_sweep format {fmt!r}. Use json|markdown|terminal."
+        )
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_shop = args.get("shop_name") if args.get("shop_name") is not None else args.get("shop")
+    if raw_shop is not None and not isinstance(raw_shop, str):
+        raise ValueError("shop_name must be a string")
+    shop_name = raw_shop if raw_shop is not None else "our shop"
+
+    raw_as_of = args.get("as_of_date")
+    if raw_as_of is not None and not isinstance(raw_as_of, str):
+        raise ValueError("as_of_date must be a string")
+    as_of_date = raw_as_of if raw_as_of is not None else "2026-12-07"
+
+    raw_state_tax = args.get("state_tax_rate_pct")
+    state_tax_rate_pct: float | None = None
+    if raw_state_tax is not None:
+        if isinstance(raw_state_tax, bool) or not isinstance(raw_state_tax, (int, float)):
+            raise ValueError("state_tax_rate_pct must be a finite number")
+        f_state = float(raw_state_tax)
+        if not math.isfinite(f_state):
+            raise ValueError("state_tax_rate_pct must be finite")
+        state_tax_rate_pct = f_state
+
+    raw_fed_tax = args.get("federal_tax_rate_pct")
+    federal_tax_rate_pct: float | None = None
+    if raw_fed_tax is not None:
+        if isinstance(raw_fed_tax, bool) or not isinstance(raw_fed_tax, (int, float)):
+            raise ValueError("federal_tax_rate_pct must be a finite number")
+        f_fed = float(raw_fed_tax)
+        if not math.isfinite(f_fed):
+            raise ValueError("federal_tax_rate_pct must be finite")
+        federal_tax_rate_pct = f_fed
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "treasury_payload" in args and args["treasury_payload"] is not None:
+        raw_payload = args["treasury_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("treasury_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif "accounts" in args and args["accounts"] is not None:
+        payload_obj = {}
+        for k in (
+            "shop_name",
+            "as_of_date",
+            "policy",
+            "accounts",
+            "destinations",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide treasury_payload or set demo=True.")
+
+    report = optimize_treasury_sweep(
+        payload_obj,
+        demo=use_demo,
+        shop_name=shop_name,
+        as_of_date=as_of_date,
+        state_tax_rate_pct=state_tax_rate_pct,
+        federal_tax_rate_pct=federal_tax_rate_pct,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_treasury_sweep_markdown(report))
+        if fmt == "markdown"
+        else _render_treasury_sweep_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
+def tool_inventory_costing(args: dict[str, Any]) -> dict[str, Any]:
+    """Audit ASC 330 perpetual FIFO/LIFO/WAC inventory valuation, LIFO Reserve duality & LCNRV write-downs."""
+    from omni_one.packs.inventory_costing import (
+        audit_inventory_costing,
+        format_inventory_costing_markdown,
+    )
+    from omni_one.sdk.ops_sidecars import _render_inventory_costing_terminal
+
+    raw_seed = args.get("seed", 42)
+    if isinstance(raw_seed, bool):
+        raise ValueError("seed must be an integer")
+    int(raw_seed if raw_seed is not None else 42)
+
+    fmt = str(args.get("format") or "json").strip().lower()
+    if fmt not in {"json", "markdown", "terminal"}:
+        raise ValueError(
+            f"Unsupported inventory_costing format {fmt!r}. Use json|markdown|terminal."
+        )
+
+    raw_demo = args.get("demo", True)
+    if raw_demo is not None and not isinstance(raw_demo, bool):
+        raise ValueError("demo must be a boolean")
+    demo_flag = True if raw_demo is None else raw_demo
+
+    raw_shop = args.get("shop_name") if args.get("shop_name") is not None else args.get("shop")
+    if raw_shop is not None and not isinstance(raw_shop, str):
+        raise ValueError("shop_name must be a string")
+    shop_name = raw_shop if raw_shop is not None else "our shop"
+
+    raw_period = args.get("period")
+    if raw_period is not None and not isinstance(raw_period, str):
+        raise ValueError("period must be a string")
+    period = raw_period if raw_period is not None else "2026-Q4"
+
+    raw_method = (
+        args.get("reporting_method")
+        if args.get("reporting_method") is not None
+        else args.get("method")
+    )
+    if raw_method is not None and not isinstance(raw_method, str):
+        raise ValueError("reporting_method must be a string")
+    reporting_method = raw_method if raw_method is not None else "FIFO"
+
+    raw_tax = (
+        args.get("marginal_tax_rate_pct")
+        if args.get("marginal_tax_rate_pct") is not None
+        else args.get("tax_rate_pct")
+    )
+    marginal_tax_rate_pct: float | None = None
+    if raw_tax is not None:
+        if isinstance(raw_tax, bool) or not isinstance(raw_tax, (int, float)):
+            raise ValueError("marginal_tax_rate_pct must be a finite number")
+        f_tax = float(raw_tax)
+        if not math.isfinite(f_tax):
+            raise ValueError("marginal_tax_rate_pct must be finite")
+        marginal_tax_rate_pct = f_tax
+
+    payload_obj: dict[str, Any] | None
+    use_demo: bool
+    if "costing_payload" in args and args["costing_payload"] is not None:
+        raw_payload = args["costing_payload"]
+        if not isinstance(raw_payload, dict):
+            raise ValueError("costing_payload must be a dict")
+        payload_obj = raw_payload
+        use_demo = False
+    elif "skus" in args and args["skus"] is not None:
+        payload_obj = {}
+        for k in (
+            "shop_name",
+            "period",
+            "reporting_method",
+            "marginal_tax_rate_pct",
+            "skus",
+        ):
+            if k in args and args[k] is not None:
+                payload_obj[k] = args[k]
+        use_demo = False
+    elif demo_flag:
+        payload_obj = None
+        use_demo = True
+    else:
+        raise ValueError("Provide costing_payload or set demo=True.")
+
+    report = audit_inventory_costing(
+        payload_obj,
+        demo=use_demo,
+        shop_name=shop_name,
+        period=period,
+        reporting_method=reporting_method,
+        marginal_tax_rate_pct=marginal_tax_rate_pct,
+    )
+
+    if fmt == "json":
+        return report
+    out = dict(report)
+    rendered = (
+        str(report.get("rendered_markdown") or format_inventory_costing_markdown(report))
+        if fmt == "markdown"
+        else _render_inventory_costing_terminal(report)
+    )
+    out["format"] = fmt
+    out["content"] = rendered
+    out["rendered"] = rendered
+    return out
+
+
 def tool_pipeline_close(args: dict[str, Any]) -> dict[str, Any]:
     seed = int(args.get("seed", 42))
     from omni_one.packs.pipeline_close import DEMO_RECORDS, build_pipeline_close
@@ -3194,6 +3403,8 @@ TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "intercompany": tool_intercompany,
     "debt_covenants": tool_debt_covenants,
     "rev_rec": tool_rev_rec,
+    "treasury_sweep": tool_treasury_sweep,
+    "inventory_costing": tool_inventory_costing,
     "pipeline_close": tool_pipeline_close,
     "vision_close": tool_vision_close,
     "micro_close": tool_micro_close,
@@ -4771,6 +4982,74 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "treasury_sweep": {
+        "description": "Optimize multi-bank corporate cash FDIC $250k per-charter sweeps, T+0 operating liquidity floors, 31 U.S.C. § 3124 state-tax-exempt US Treasury Tax-Equivalent Yield (TEY), and 31 CFR Part 356 Appendix B ACT/360 US T-Bill yield ladders (treasury-1.0), asserting 5-way 0c conservation proofs (sweep_conservation_verified, transfer_conservation_verified, fdic_compliance_verified, liquidity_floor_verified, journal_balanced), balanced CPA treasury transfer GL entries, and an RFC-6962 SHA-256 treasury_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "treasury_payload": {
+                    "type": "object",
+                    "description": "Optional structured treasury payload dict ({shop_name?, as_of_date?, policy?: {...}, accounts: [...], destinations?: [...]})",
+                },
+                "shop_name": {"type": "string", "default": "our shop"},
+                "as_of_date": {
+                    "type": "string",
+                    "default": "2026-12-07",
+                    "description": "Valuation and transfer settlement date in YYYY-MM-DD format (default '2026-12-07')",
+                },
+                "state_tax_rate_pct": {
+                    "type": "number",
+                    "description": "Optional marginal state/local income tax rate override in percent (0-50) for US Treasury state-tax-exemption TEY math",
+                },
+                "federal_tax_rate_pct": {
+                    "type": "number",
+                    "description": "Optional marginal federal income tax rate override in percent (0-60)",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
+    "inventory_costing": {
+        "description": "Audit ASC 330 perpetual inventory valuation and COGS cost-flow simultaneously across FIFO, LIFO, and Moving Weighted-Average Cost (WEIGHTED_AVERAGE) with ASC 330-10-35 Lower of Cost or Net Realizable Value (LCNRV) write-down testing and LIFO Reserve tax-shield disclosure (invcost-1.0), asserting 5-way 0c conservation proofs (gafs_conservation_verified, unit_conservation_verified, lifo_reserve_verified, lcnrv_conservation_verified, journal_balanced), balanced CPA inventory GL entries, and an RFC-6962 SHA-256 invcost_merkle_root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "boolean", "default": True},
+                "seed": {"type": "integer", "default": 42},
+                "costing_payload": {
+                    "type": "object",
+                    "description": "Optional structured ASC 330 inventory costing payload dict ({shop_name?, period?, reporting_method?, marginal_tax_rate_pct?, skus: [...]})",
+                },
+                "shop_name": {"type": "string", "default": "our shop"},
+                "period": {
+                    "type": "string",
+                    "default": "2026-Q4",
+                    "description": "Reporting period label (default '2026-Q4')",
+                },
+                "reporting_method": {
+                    "type": "string",
+                    "enum": ["FIFO", "LIFO", "WEIGHTED_AVERAGE"],
+                    "default": "FIFO",
+                    "description": "Active reporting cost-flow method (all 3 methods are always evaluated side-by-side)",
+                },
+                "marginal_tax_rate_pct": {
+                    "type": "number",
+                    "description": "Optional marginal tax rate override in percent (0-100) for LIFO Reserve tax-shield computation",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["json", "markdown", "terminal"],
+                    "default": "json",
+                },
+            },
+        },
+    },
 }
 
 
@@ -4814,6 +5093,7 @@ __all__ = [
     "tool_forecast_close",
     "tool_fx_normalize",
     "tool_intercompany",
+    "tool_inventory_costing",
     "tool_landed_cost",
     "tool_margin_sentinel",
     "tool_micro_close",
@@ -4846,6 +5126,7 @@ __all__ = [
     "tool_suppliers",
     "tool_tax_cash_reserve",
     "tool_tax_season",
+    "tool_treasury_sweep",
     "tool_verify_close",
     "tool_vision_analyze",
     "tool_vision_close",

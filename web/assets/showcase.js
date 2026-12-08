@@ -3276,7 +3276,550 @@
   renderDebtStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 25-Chapter Living Documentation Reader
+     7G. Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio · v3.9)
+         Exact integer-cent pure-JS mirror of packs/treasury_sweep.py (treasury-1.0)
+     ------------------------------------------------------------------------ */
+  var treasurySvg = document.getElementById("treasury-svg");
+  var treasuryPresetBtnsEl = document.getElementById("treasuryPresetBtns");
+  var treasuryCashSlider = document.getElementById("treasury-cash");
+  var treasuryFloorSlider = document.getElementById("treasury-floor");
+  var treasuryYieldSlider = document.getElementById("treasury-tbill-yield");
+  var treasuryStateTaxSlider = document.getElementById("treasury-state-tax");
+
+  var TREASURY_PRESETS = {
+    svb_risk: {
+      totalCash: 1450000,
+      operatingFloor: 200000,
+      tbill13Yield: 4.80,
+      stateTaxPct: 9.3,
+      jurisdiction: "CA"
+    },
+    zero_tax_tx: {
+      totalCash: 2000000,
+      operatingFloor: 250000,
+      tbill13Yield: 4.80,
+      stateTaxPct: 0.0,
+      jurisdiction: "TX / FL"
+    },
+    high_tax_nyc: {
+      totalCash: 3000000,
+      operatingFloor: 350000,
+      tbill13Yield: 5.00,
+      stateTaxPct: 13.3,
+      jurisdiction: "CA / NYC"
+    }
+  };
+
+  function treasuryRoundHalfUp(num, den) {
+    return Math.floor((num * 2 + den) / (2 * den));
+  }
+
+  function hamiltonApportionCents(totalCents, weights) {
+    var totalW = 0;
+    for (var i = 0; i < weights.length; i++) totalW += weights[i];
+    if (totalW <= 0 || totalCents <= 0) {
+      return weights.map(function () { return 0; });
+    }
+    var floors = [];
+    var rems = [];
+    var sumFloor = 0;
+    for (i = 0; i < weights.length; i++) {
+      var prod = totalCents * weights[i];
+      var fl = Math.floor(prod / totalW);
+      floors.push(fl);
+      rems.push({ idx: i, rem: prod % totalW });
+      sumFloor += fl;
+    }
+    var leftover = totalCents - sumFloor;
+    rems.sort(function (a, b) {
+      if (b.rem !== a.rem) return b.rem - a.rem;
+      return a.idx - b.idx;
+    });
+    for (i = 0; i < leftover; i++) {
+      floors[rems[i].idx] += 1;
+    }
+    return floors;
+  }
+
+  function fmtTreasuryWholeUsd(cents) {
+    var sign = cents < 0 ? "-" : "";
+    var whole = Math.round(Math.abs(cents) / 100);
+    return sign + "$" + whole.toLocaleString("en-US");
+  }
+
+  function fmtTreasuryExactUsd(cents) {
+    var sign = cents < 0 ? "-" : "";
+    return sign + "$" + (Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtTreasuryCompactUsd(cents) {
+    var absD = Math.abs(cents) / 100;
+    var sign = cents < 0 ? "-" : "";
+    if (absD >= 1000000) return sign + "$" + (absD / 1000000).toFixed(2) + "M";
+    if (absD >= 1000) return sign + "$" + Math.round(absD / 1000) + "k";
+    return sign + "$" + Math.round(absD);
+  }
+
+  function calcAccountAnnualYield(balCents, apyBps, stateTaxTenths, stateTaxExempt) {
+    // apyBps: integer basis points (e.g. 480 = 4.80%); stateTaxTenths: integer tenths of % (e.g. 93 = 9.3%)
+    var grossC = treasuryRoundHalfUp(balCents * apyBps, 10000);
+    var fedC = treasuryRoundHalfUp(grossC * 24, 100);
+    var stateC = 0;
+    var stateSavedC = 0;
+    if (stateTaxExempt) {
+      stateSavedC = treasuryRoundHalfUp(grossC * stateTaxTenths, 1000);
+    } else {
+      stateC = treasuryRoundHalfUp(grossC * stateTaxTenths, 1000);
+    }
+    return {
+      grossC: grossC,
+      fedC: fedC,
+      stateC: stateC,
+      stateSavedC: stateSavedC,
+      afterTaxC: grossC - fedC - stateC
+    };
+  }
+
+  function computeTreasuryStudio(totalCashUsd, operatingFloorUsd, tbill13YieldPct, stateTaxPct) {
+    var FDIC_CAP_C = 25000000;
+    var totalCashC = Math.round(totalCashUsd * 100);
+    var operatingFloorC = Math.round(operatingFloorUsd * 100);
+    var stateTaxTenths = Math.round(stateTaxPct * 10);
+    var stateTaxRate = stateTaxTenths / 1000;
+
+    // Pre-sweep accounts across 3 charters matching Python demo weights [92, 38, 15]
+    var preBals = hamiltonApportionCents(totalCashC, [92, 38, 15]);
+    var chk01Pre = preBals[0];
+    var sav01Pre = preBals[1];
+    var chk02Pre = preBals[2];
+
+    var preUninsuredC =
+      Math.max(0, chk01Pre - FDIC_CAP_C) +
+      Math.max(0, sav01Pre - FDIC_CAP_C) +
+      Math.max(0, chk02Pre - FDIC_CAP_C);
+    var preInsuredC = totalCashC - preUninsuredC;
+    var preUninsuredPct = totalCashC > 0 ? (preUninsuredC / totalCashC) * 100 : 0;
+
+    var yChk01Pre = calcAccountAnnualYield(chk01Pre, 5, stateTaxTenths, false);
+    var ySav01Pre = calcAccountAnnualYield(sav01Pre, 125, stateTaxTenths, false);
+    var yChk02Pre = calcAccountAnnualYield(chk02Pre, 10, stateTaxTenths, false);
+
+    var preGrossC = yChk01Pre.grossC + ySav01Pre.grossC + yChk02Pre.grossC;
+    var preAfterTaxC = yChk01Pre.afterTaxC + ySav01Pre.afterTaxC + yChk02Pre.afterTaxC;
+    var preBlendedApy = totalCashC > 0 ? (preGrossC / totalCashC) * 100 : 0;
+
+    // Treasury yields driven by 13W T-Bill benchmark slider (exact bps integers)
+    var tb13Bps = Math.round(tbill13YieldPct * 100);
+    var mmfBps = Math.max(50, tb13Bps - 35);
+    var tb4Bps = Math.max(50, tb13Bps - 15);
+    var tb26Bps = Math.max(50, tb13Bps - 10);
+
+    // Optimal FDIC-compliant post-sweep allocation (mirrors packs/treasury_sweep.py)
+    var targetLiquidC = Math.min(operatingFloorC, totalCashC);
+    var chk02Post = Math.min(targetLiquidC, chk02Pre, FDIC_CAP_C);
+    var chk01Post = Math.min(targetLiquidC - chk02Post, chk01Pre, FDIC_CAP_C);
+    var mmfSpill = targetLiquidC - chk02Post - chk01Post;
+    var remC = totalCashC - targetLiquidC;
+    var mmfExtra = remC > 0 ? treasuryRoundHalfUp(remC * 20, 100) : 0;
+    var mmfPost = mmfSpill + mmfExtra;
+    var tbillPoolC = remC - mmfExtra;
+    var tbAlloc = hamiltonApportionCents(tbillPoolC, [tb4Bps, tb13Bps, tb26Bps]);
+    var tb4Post = tbAlloc[0];
+    var tb13Post = tbAlloc[1];
+    var tb26Post = tbAlloc[2];
+
+    var checkingPost = chk01Post + chk02Post;
+    var postTotalC = checkingPost + mmfPost + tb4Post + tb13Post + tb26Post;
+    var conserved = postTotalC === totalCashC;
+
+    var postUninsuredC =
+      Math.max(0, chk01Post - FDIC_CAP_C) +
+      Math.max(0, chk02Post - FDIC_CAP_C);
+    var postProtectedC = totalCashC - postUninsuredC;
+    var t0LiquidC = checkingPost + mmfPost;
+    var t0LiquidPct = totalCashC > 0 ? (t0LiquidC / totalCashC) * 100 : 0;
+
+    // Post-sweep yields & CA/State Tax-Equivalent Yield (TEY)
+    var yChk01Post = calcAccountAnnualYield(chk01Post, 5, stateTaxTenths, false);
+    var yChk02Post = calcAccountAnnualYield(chk02Post, 10, stateTaxTenths, false);
+    var yMmfPost = calcAccountAnnualYield(mmfPost, mmfBps, stateTaxTenths, true);
+    var yTb4Post = calcAccountAnnualYield(tb4Post, tb4Bps, stateTaxTenths, true);
+    var yTb13Post = calcAccountAnnualYield(tb13Post, tb13Bps, stateTaxTenths, true);
+    var yTb26Post = calcAccountAnnualYield(tb26Post, tb26Bps, stateTaxTenths, true);
+
+    var postGrossC =
+      yChk01Post.grossC + yChk02Post.grossC + yMmfPost.grossC +
+      yTb4Post.grossC + yTb13Post.grossC + yTb26Post.grossC;
+    var postAfterTaxC =
+      yChk01Post.afterTaxC + yChk02Post.afterTaxC + yMmfPost.afterTaxC +
+      yTb4Post.afterTaxC + yTb13Post.afterTaxC + yTb26Post.afterTaxC;
+    var stateTaxSavedC =
+      yMmfPost.stateSavedC + yTb4Post.stateSavedC +
+      yTb13Post.stateSavedC + yTb26Post.stateSavedC;
+
+    var postBlendedApy = totalCashC > 0 ? (postGrossC / totalCashC) * 100 : 0;
+    var teyDen = Math.max(0.01, 1 - stateTaxRate);
+    var exemptGrossC = yMmfPost.grossC + yTb4Post.grossC + yTb13Post.grossC + yTb26Post.grossC;
+    var taxableGrossC = yChk01Post.grossC + yChk02Post.grossC;
+    var postBlendedTey = totalCashC > 0
+      ? ((taxableGrossC + exemptGrossC / teyDen) / totalCashC) * 100
+      : 0;
+
+    var incGrossC = postGrossC - preGrossC;
+    var incAfterTaxC = postAfterTaxC - preAfterTaxC;
+    var apyLiftBps = Math.round((postBlendedApy - preBlendedApy) * 100);
+    var transferTotalC =
+      Math.max(0, chk01Pre - chk01Post) +
+      sav01Pre +
+      Math.max(0, chk02Pre - chk02Post);
+
+    var preStatus = "OPTIMIZED";
+    if (preUninsuredC > 0) {
+      preStatus = preUninsuredPct >= 25 ? "FDIC_RISK_CRITICAL" : "FDIC_ACTION_NEEDED";
+    }
+    var statusLabel = preStatus === "OPTIMIZED" ? "OPTIMIZED" : (preStatus + " → OPTIMIZED");
+
+    var buckets = [
+      {
+        id: "CHECKING",
+        label: "Operating Checking",
+        sub: "FDIC ≤$250k · T+0",
+        balC: checkingPost,
+        apyPct: checkingPost > 0 ? ((yChk01Post.grossC + yChk02Post.grossC) / checkingPost) * 100 : 0.09,
+        teyPct: checkingPost > 0 ? ((yChk01Post.grossC + yChk02Post.grossC) / checkingPost) * 100 : 0.09,
+        exempt: false,
+        color: "var(--ink-muted)"
+      },
+      {
+        id: "MMF-GOV",
+        label: "Gov MMF (T+0)",
+        sub: "US Gov · T+0 Liquid",
+        balC: mmfPost,
+        apyPct: mmfBps / 100,
+        teyPct: (mmfBps / 100) / teyDen,
+        exempt: true,
+        color: "var(--brass)"
+      },
+      {
+        id: "TBILL-4W",
+        label: "4W US T-Bill",
+        sub: "28d · State-Exempt",
+        balC: tb4Post,
+        apyPct: tb4Bps / 100,
+        teyPct: (tb4Bps / 100) / teyDen,
+        exempt: true,
+        color: "var(--emerald)"
+      },
+      {
+        id: "TBILL-13W",
+        label: "13W US T-Bill",
+        sub: "91d · State-Exempt",
+        balC: tb13Post,
+        apyPct: tb13Bps / 100,
+        teyPct: (tb13Bps / 100) / teyDen,
+        exempt: true,
+        color: "var(--emerald)"
+      },
+      {
+        id: "TBILL-26W",
+        label: "26W US T-Bill",
+        sub: "182d · State-Exempt",
+        balC: tb26Post,
+        apyPct: tb26Bps / 100,
+        teyPct: (tb26Bps / 100) / teyDen,
+        exempt: true,
+        color: "var(--copper)"
+      }
+    ];
+
+    return {
+      totalCashC: totalCashC,
+      operatingFloorC: operatingFloorC,
+      tbill13ApyPct: tb13Bps / 100,
+      tbill13TeyPct: (tb13Bps / 100) / teyDen,
+      stateTaxPct: stateTaxTenths / 10,
+      preInsuredC: preInsuredC,
+      preUninsuredC: preUninsuredC,
+      preUninsuredPct: preUninsuredPct,
+      postProtectedC: postProtectedC,
+      postUninsuredC: postUninsuredC,
+      preGrossC: preGrossC,
+      postGrossC: postGrossC,
+      incGrossC: incGrossC,
+      preAfterTaxC: preAfterTaxC,
+      postAfterTaxC: postAfterTaxC,
+      incAfterTaxC: incAfterTaxC,
+      stateTaxSavedC: stateTaxSavedC,
+      preBlendedApy: preBlendedApy,
+      postBlendedApy: postBlendedApy,
+      postBlendedTey: postBlendedTey,
+      apyLiftBps: apyLiftBps,
+      t0LiquidC: t0LiquidC,
+      t0LiquidPct: t0LiquidPct,
+      transferTotalC: transferTotalC,
+      preStatus: preStatus,
+      statusLabel: statusLabel,
+      conserved: conserved,
+      fdicCompliant: postUninsuredC === 0,
+      buckets: buckets
+    };
+  }
+
+  var activeTreasuryPreset = "svb_risk";
+  var treasuryState = {
+    totalCash: 1450000,
+    operatingFloor: 200000,
+    tbill13Yield: 4.80,
+    stateTaxPct: 9.3
+  };
+
+  function drawTreasuryStudioSvg(m) {
+    if (!treasurySvg) return;
+    var W = 640;
+    var padX = 16;
+    var parts = [];
+
+    // Top band header: Before vs After FDIC Protection Stacked Bar
+    parts.push('<text x="' + padX + '" y="21" font-family="var(--mono)" font-size="9.3" font-weight="700" fill="var(--ink-secondary)">BEFORE vs AFTER FDIC PROTECTION (' + fmtTreasuryCompactUsd(m.totalCashC) + ' CASH)</text>');
+    parts.push('<rect x="386" y="8" width="238" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
+    parts.push('<text x="505" y="20.2" text-anchor="middle" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="var(--emerald)">sweep_conservation_verified: true (0c)</text>');
+
+    var barX = 108;
+    var barW = 398;
+    var preInsW = m.totalCashC > 0 ? (m.preInsuredC / m.totalCashC) * barW : barW;
+    var preUnW = Math.max(0, barW - preInsW);
+
+    // Row 1: Pre-Sweep
+    var yPre = 36;
+    var barH = 22;
+    parts.push('<text x="' + (barX - 10) + '" y="' + (yPre + 14.5) + '" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--ink)">PRE-SWEEP</text>');
+    parts.push('<rect x="' + barX + '" y="' + yPre + '" width="' + barW + '" height="' + barH + '" rx="4" fill="currentColor" fill-opacity="0.06"/>');
+    if (preInsW > 0.5) {
+      parts.push('<rect x="' + barX + '" y="' + yPre + '" width="' + preInsW.toFixed(1) + '" height="' + barH + '" rx="4" fill="var(--emerald)" fill-opacity="0.78"/>');
+      if (preInsW > 74) {
+        parts.push('<text x="' + (barX + preInsW / 2).toFixed(1) + '" y="' + (yPre + 14.2) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="#fdfcf8">FDIC ' + fmtTreasuryCompactUsd(m.preInsuredC) + '</text>');
+      }
+    }
+    if (preUnW > 0.5) {
+      parts.push('<rect x="' + (barX + preInsW).toFixed(1) + '" y="' + yPre + '" width="' + preUnW.toFixed(1) + '" height="' + barH + '" rx="4" fill="var(--crimson)" fill-opacity="0.90"/>');
+      if (preUnW > 86) {
+        parts.push('<text x="' + (barX + preInsW + preUnW / 2).toFixed(1) + '" y="' + (yPre + 14.2) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="#fdfcf8">UNINSURED ' + fmtTreasuryCompactUsd(m.preUninsuredC) + '</text>');
+      }
+    }
+    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPre + 10.5) + '" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="' + (m.preUninsuredC > 0 ? "var(--crimson)" : "var(--emerald)") + '">' + m.preUninsuredPct.toFixed(1) + '% Risk</text>');
+    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPre + 21) + '" font-family="var(--mono)" font-size="8.0" fill="var(--ink-muted)">APY ' + m.preBlendedApy.toFixed(2) + '%</text>');
+
+    // Row 2: Post-Sweep (100% FDIC + US Treasury Protected)
+    var yPost = 68;
+    parts.push('<text x="' + (barX - 10) + '" y="' + (yPost + 14.5) + '" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--emerald)">POST-SWEEP</text>');
+    parts.push('<rect x="' + barX + '" y="' + yPost + '" width="' + barW + '" height="' + barH + '" rx="4" fill="var(--emerald)" fill-opacity="0.92"/>');
+    parts.push('<text x="' + (barX + barW / 2).toFixed(1) + '" y="' + (yPost + 14.2) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.7" font-weight="700" fill="#fdfcf8">100% PROTECTED · FDIC ≤$250k + US TREASURIES ($0 UNINSURED)</text>');
+    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPost + 10.5) + '" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--emerald)">0.0% Risk</text>');
+    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPost + 21) + '" font-family="var(--mono)" font-size="8.0" font-weight="700" fill="var(--emerald)">' + m.postBlendedApy.toFixed(2) + '% (' + m.postBlendedTey.toFixed(2) + '% TEY)</text>');
+
+    // Section divider
+    parts.push('<line x1="' + padX + '" y1="104" x2="' + (W - padX) + '" y2="104" stroke="var(--line-strong)" stroke-width="1"/>');
+
+    // Bottom band: Post-Sweep Treasury Ladder Allocation Bars
+    parts.push('<text x="' + padX + '" y="123" font-family="var(--mono)" font-size="9.3" font-weight="700" fill="var(--ink-secondary)">POST-SWEEP TREASURY LADDER ALLOCATION (5 BUCKETS · 0c DRIFT)</text>');
+    parts.push('<text x="' + (W - padX) + '" y="123" text-anchor="end" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="var(--brass)">T+0 Liquid: ' + fmtTreasuryCompactUsd(m.t0LiquidC) + ' (' + m.t0LiquidPct.toFixed(1) + '%)</text>');
+
+    var maxBucketC = 1;
+    for (var i = 0; i < m.buckets.length; i++) {
+      if (m.buckets[i].balC > maxBucketC) maxBucketC = m.buckets[i].balC;
+    }
+
+    var trackX = 148;
+    var trackW = 296;
+    var rowY0 = 136;
+    var rowStep = 29;
+    var bH = 18;
+
+    for (i = 0; i < m.buckets.length; i++) {
+      var b = m.buckets[i];
+      var ry = rowY0 + i * rowStep;
+      var cy = ry + bH / 2 + 3.4;
+      var sharePct = m.totalCashC > 0 ? (b.balC / m.totalCashC) * 100 : 0;
+      var fillW = b.balC > 0 ? Math.max(6, (b.balC / maxBucketC) * trackW) : 0;
+
+      parts.push('<text x="' + (trackX - 10) + '" y="' + cy.toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9.0" font-weight="600" fill="var(--ink)">' + b.label + '</text>');
+      parts.push('<rect x="' + trackX + '" y="' + ry + '" width="' + trackW + '" height="' + bH + '" rx="3.5" fill="currentColor" fill-opacity="0.07"/>');
+      if (fillW > 0) {
+        parts.push('<rect x="' + trackX + '" y="' + ry + '" width="' + fillW.toFixed(1) + '" height="' + bH + '" rx="3.5" fill="' + b.color + '" fill-opacity="0.88"/>');
+      }
+      if (fillW > 74) {
+        parts.push('<text x="' + (trackX + 8) + '" y="' + cy.toFixed(1) + '" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="#fdfcf8">' + fmtTreasuryWholeUsd(b.balC) + ' (' + sharePct.toFixed(1) + '%)</text>');
+      } else {
+        parts.push('<text x="' + (trackX + fillW + 6).toFixed(1) + '" y="' + cy.toFixed(1) + '" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="var(--ink)">' + fmtTreasuryWholeUsd(b.balC) + '</text>');
+      }
+
+      var yieldStr = b.exempt && m.stateTaxPct > 0
+        ? (b.apyPct.toFixed(2) + "% → " + b.teyPct.toFixed(2) + "% TEY")
+        : (b.apyPct.toFixed(2) + "% APY");
+      parts.push('<text x="' + (trackX + trackW + 10) + '" y="' + cy.toFixed(1) + '" font-family="var(--mono)" font-size="8.7" font-weight="700" fill="' + (b.exempt ? "var(--emerald)" : "var(--ink-muted)") + '">' + yieldStr + '</text>');
+    }
+
+    // Bottom telemetry footer
+    parts.push('<line x1="' + padX + '" y1="288" x2="' + (W - padX) + '" y2="288" stroke="var(--line)" stroke-width="1"/>');
+    parts.push('<text x="' + padX + '" y="302" font-family="var(--mono)" font-size="8.3" fill="var(--ink-muted)">Transfers: ' + fmtTreasuryWholeUsd(m.transferTotalC) + ' · Lift +' + m.apyLiftBps + ' bps · State Tax (' + m.stateTaxPct.toFixed(1) + '%) Saved: ' + fmtTreasuryWholeUsd(m.stateTaxSavedC) + '/yr</text>');
+    parts.push('<text x="' + (W - padX) + '" y="302" text-anchor="end" font-family="var(--mono)" font-size="8.3" font-weight="700" fill="var(--emerald)">DR == CR · 0c drift</text>');
+
+    treasurySvg.innerHTML = parts.join("");
+  }
+
+  function renderTreasuryStudio() {
+    if (!treasurySvg) return;
+    var m = computeTreasuryStudio(
+      treasuryState.totalCash,
+      treasuryState.operatingFloor,
+      treasuryState.tbill13Yield,
+      treasuryState.stateTaxPct
+    );
+
+    var elCashOut = document.getElementById("treasuryCashOut");
+    var elFloorOut = document.getElementById("treasuryFloorOut");
+    var elYieldOut = document.getElementById("treasuryYieldOut");
+    var elStateTaxOut = document.getElementById("treasuryStateTaxOut");
+
+    if (elCashOut) elCashOut.textContent = fmtTreasuryWholeUsd(m.totalCashC);
+    if (elFloorOut) elFloorOut.textContent = fmtTreasuryWholeUsd(m.operatingFloorC);
+    if (elYieldOut) elYieldOut.textContent = m.tbill13ApyPct.toFixed(2) + "%";
+    if (elStateTaxOut) elStateTaxOut.textContent = m.stateTaxPct.toFixed(1) + "%";
+
+    var badge = document.getElementById("treasuryConservationBadge");
+    if (badge) {
+      badge.textContent = "sweep_conservation_verified: " + String(m.conserved) + " (0c drift)";
+    }
+
+    var banner = document.getElementById("treasuryBanner");
+    var pill = document.getElementById("treasuryStatusPill");
+    var directive = document.getElementById("treasuryDirectiveText");
+
+    if (banner) {
+      banner.classList.remove("deficit", "healthy");
+      banner.classList.add(m.preUninsuredC > 0 ? "deficit" : "healthy");
+    }
+    if (pill) {
+      pill.textContent = m.statusLabel;
+      pill.classList.remove("critical", "action", "optimized");
+      if (m.preStatus === "FDIC_RISK_CRITICAL") pill.classList.add("critical");
+      else if (m.preStatus === "FDIC_ACTION_NEEDED") pill.classList.add("action");
+      else pill.classList.add("optimized");
+    }
+    if (directive) {
+      if (m.preUninsuredC > 0) {
+        directive.textContent =
+          "Sweep eliminates " + fmtTreasuryWholeUsd(m.preUninsuredC) + " (" + m.preUninsuredPct.toFixed(2) + "%) uninsured FDIC risk → $0 · " +
+          "APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" + m.postBlendedTey.toFixed(2) + "% TEY) · " +
+          "Gross +" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr · After-Tax +" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr";
+      } else {
+        directive.textContent =
+          "FDIC compliant ($0 uninsured) · Treasury ladder lifts APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" +
+          m.postBlendedTey.toFixed(2) + "% TEY) · Gross +" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr · After-Tax +" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr";
+      }
+    }
+
+    var elUninsured = document.getElementById("treasuryMetricUninsured");
+    var elUninsuredSub = document.getElementById("treasuryMetricUninsuredSub");
+    var elApy = document.getElementById("treasuryMetricApy");
+    var elApySub = document.getElementById("treasuryMetricApySub");
+    var elLift = document.getElementById("treasuryMetricLift");
+    var elLiftSub = document.getElementById("treasuryMetricLiftSub");
+    var elStateSaved = document.getElementById("treasuryMetricStateSaved");
+    var elStateSavedSub = document.getElementById("treasuryMetricStateSavedSub");
+
+    if (elUninsured) {
+      elUninsured.textContent = fmtTreasuryWholeUsd(m.preUninsuredC) + " → $0";
+      elUninsured.classList.toggle("bad", m.preUninsuredC > 0);
+      elUninsured.classList.toggle("safe", m.preUninsuredC === 0);
+    }
+    if (elUninsuredSub) {
+      elUninsuredSub.textContent = m.preUninsuredPct.toFixed(2) + "% → 0.00% · FDIC compliant";
+    }
+    if (elApy) {
+      elApy.textContent = m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "%";
+    }
+    if (elApySub) {
+      elApySub.textContent = m.postBlendedTey.toFixed(2) + "% TEY · +" + m.apyLiftBps + " bps";
+    }
+    if (elLift) {
+      elLift.textContent = "+" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr";
+    }
+    if (elLiftSub) {
+      elLiftSub.textContent = "+" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr after-tax";
+    }
+    if (elStateSaved) {
+      elStateSaved.textContent = fmtTreasuryWholeUsd(m.stateTaxSavedC) + "/yr";
+    }
+    if (elStateSavedSub) {
+      elStateSavedSub.textContent = "13W TEY " + m.tbill13TeyPct.toFixed(2) + "% · T+0 " + fmtTreasuryCompactUsd(m.t0LiquidC) + " (" + m.t0LiquidPct.toFixed(1) + "%)";
+    }
+
+    if (treasuryPresetBtnsEl) {
+      var pBtns = treasuryPresetBtnsEl.querySelectorAll("[data-treasury-preset]");
+      for (var i = 0; i < pBtns.length; i++) {
+        var onP = pBtns[i].getAttribute("data-treasury-preset") === activeTreasuryPreset;
+        pBtns[i].classList.toggle("active", onP);
+        pBtns[i].setAttribute("aria-pressed", onP ? "true" : "false");
+      }
+    }
+
+    drawTreasuryStudioSvg(m);
+  }
+
+  if (treasuryPresetBtnsEl) {
+    treasuryPresetBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-treasury-preset]");
+      if (!btn) return;
+      var key = btn.getAttribute("data-treasury-preset");
+      var pr = TREASURY_PRESETS[key];
+      if (!pr) return;
+      activeTreasuryPreset = key;
+      treasuryState = {
+        totalCash: pr.totalCash,
+        operatingFloor: pr.operatingFloor,
+        tbill13Yield: pr.tbill13Yield,
+        stateTaxPct: pr.stateTaxPct
+      };
+      if (treasuryCashSlider) treasuryCashSlider.value = String(pr.totalCash);
+      if (treasuryFloorSlider) treasuryFloorSlider.value = String(pr.operatingFloor);
+      if (treasuryYieldSlider) treasuryYieldSlider.value = pr.tbill13Yield.toFixed(2);
+      if (treasuryStateTaxSlider) treasuryStateTaxSlider.value = pr.stateTaxPct.toFixed(1);
+      renderTreasuryStudio();
+    });
+  }
+  if (treasuryCashSlider) {
+    treasuryCashSlider.addEventListener("input", function () {
+      treasuryState.totalCash = parseInt(treasuryCashSlider.value, 10);
+      activeTreasuryPreset = "";
+      renderTreasuryStudio();
+    });
+  }
+  if (treasuryFloorSlider) {
+    treasuryFloorSlider.addEventListener("input", function () {
+      treasuryState.operatingFloor = parseInt(treasuryFloorSlider.value, 10);
+      activeTreasuryPreset = "";
+      renderTreasuryStudio();
+    });
+  }
+  if (treasuryYieldSlider) {
+    treasuryYieldSlider.addEventListener("input", function () {
+      treasuryState.tbill13Yield = parseFloat(treasuryYieldSlider.value);
+      activeTreasuryPreset = "";
+      renderTreasuryStudio();
+    });
+  }
+  if (treasuryStateTaxSlider) {
+    treasuryStateTaxSlider.addEventListener("input", function () {
+      treasuryState.stateTaxPct = parseFloat(treasuryStateTaxSlider.value);
+      activeTreasuryPreset = "";
+      renderTreasuryStudio();
+    });
+  }
+  renderTreasuryStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 26-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -3401,7 +3944,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.8 (56 Tools · 35 URIs) & CLI Command Theater (36 Interactive Sessions)
+     10. Chapter VI — MCP v3.9 (58 Tools · 37 URIs) & CLI Command Theater (38 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -3418,13 +3961,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.8.0 stdio handshake (56 Tools · 35 URIs)</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.9.0 stdio handshake (58 Tools · 37 URIs)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 56 tools · 35 URIs (incl. <span class="hl-key">omni://shop/debt-covenants</span> &amp; <span class="hl-key">omni://shop/rev-rec</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/debt-covenants</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">debt-1.0</span>", "status": "<span class="hl-key">COVENANT_BREACH</span>", "total_debt_usd": <span class="hl-ok">1180000.0</span>, "dscr": <span class="hl-key">0.99</span>,\n' +
-        '   "amortization_conservation_verified": <span class="hl-ok">true</span>, "debt_service_conservation_verified": <span class="hl-ok">true</span>, "journal_balanced": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 58 tools · 37 URIs (incl. <span class="hl-key">omni://shop/treasury-sweep</span> &amp; <span class="hl-key">omni://shop/inventory-costing</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/treasury-sweep</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">treasury-1.0</span>", "status": "<span class="hl-key">FDIC_RISK_CRITICAL</span>", "total_cash_usd": <span class="hl-ok">1450000.0</span>, "pre_uninsured_usd": <span class="hl-key">800000.0</span>,\n' +
+        '   "post_uninsured_usd": <span class="hl-ok">0.0</span>, "sweep_conservation_verified": <span class="hl-ok">true</span>, "fdic_compliance_verified": <span class="hl-ok">true</span>, "journal_balanced": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -3823,6 +4366,31 @@
         '<span class="hl-ok">✓</span> Gift Card Breakage (CTR-004 · 8.0%): 2026-12 <span class="hl-ok">$400.00</span> (Cumulative <span class="hl-ok">$600.00</span>)\n' +
         '<span class="hl-ok">✓</span> 4-Way Proof: <span class="hl-ok">ssp_conservation_verified</span> · <span class="hl-ok">recognition_conservation_verified</span> · <span class="hl-ok">rollforward_conservation_verified</span> · <span class="hl-ok">liability_split_verified</span>\n' +
         '<span class="hl-ok">✓</span> Balanced CPA Journal (2026-12) <span class="hl-ok">$31,100.00</span> DR == CR · <span class="hl-dim">merkle_root 8c5806e9d1c6df0de5e62e920f0a1f2b…84156498 · omni://shop/rev-rec</span>'
+    },
+    "treasury-sweep": {
+      cmd: "omni-one treasury-sweep --demo",
+      output:
+        '<span class="hl-dim"># Corporate Treasury FDIC Sweep &amp; US T-Bill Yield Ladder Optimizer (treasury-1.0 · seed=42 · ADR-0020 · 0c drift)</span>\n' +
+        '<span class="hl-key">!</span> Status: <span class="hl-key">FDIC_RISK_CRITICAL</span> · Total Cash <span class="hl-ok">$1,450,000.00</span> (CHK-01 $920k · SAV-01 $380k · CHK-02 $150k)\n' +
+        '<span class="hl-ok">✓</span> FDIC Exposure: Pre-Sweep Uninsured <span class="hl-key">$800,000.00 (55.17%)</span> → Post-Sweep Uninsured <span class="hl-ok">$0.00 (0.00%)</span>\n' +
+        '<span class="hl-ok">✓</span> Post-Sweep Ladder (0c): Checking <span class="hl-ok">$200,000</span> ($50k+$150k) · MMF-GOV <span class="hl-ok">$250,000</span> (4.45%/4.91% TEY · T+0 $450,000 / 31.03%)\n' +
+        '  US T-Bills: TBILL-4W <span class="hl-ok">$328,621.91</span> (4.65%) · TBILL-13W <span class="hl-ok">$339,222.61</span> (4.80%) · TBILL-26W <span class="hl-ok">$332,155.48</span> (4.70%)\n' +
+        '<span class="hl-ok">✓</span> Yield Lift: Blended APY <span class="hl-dim">0.37%</span> → <span class="hl-ok">4.03% (+366 bps)</span> · CA State-Tax-Equivalent APY (9.30%): <span class="hl-ok">4.45%</span>\n' +
+        '<span class="hl-ok">✓</span> Annual Income: Gross <span class="hl-ok">+$53,114.92/yr</span> ($5,360 → $58,474.92) · After-Tax <span class="hl-ok">+$40,849.54/yr</span> · CA State Tax Saved <span class="hl-ok">$5,421.90/yr</span>\n' +
+        '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">sweep_conservation_verified</span> · <span class="hl-ok">transfer_conservation_verified</span> · <span class="hl-ok">fdic_compliance_verified</span> · <span class="hl-ok">liquidity_floor_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
+        '<span class="hl-ok">✓</span> 5 Transfers == Balanced CPA GL <span class="hl-ok">$1,250,000.00</span> DR == CR · <span class="hl-dim">merkle_root 6b4cfa0b616804d8f7b6a6939fe8fcc1…4541298ad · #treasury-studio</span>'
+    },
+    "inventory-costing": {
+      cmd: "omni-one inventory-costing --demo",
+      output:
+        '<span class="hl-dim"># ASC 330 Perpetual Inventory Costing (FIFO / LIFO / WAVG) &amp; LCNRV Auditor (invcost-1.0 · seed=42 · ADR-0020 · 0c drift)</span>\n' +
+        '<span class="hl-key">!</span> Status: <span class="hl-key">WRITEDOWN_ACTION_REQUIRED</span> · 3 SKUs (<span class="hl-ok">940 GAFS u</span> → 540 sold → 400 ending) · GAFS <span class="hl-ok">$40,060.00</span> ($11,040 open + $29,020 purch)\n' +
+        '<span class="hl-ok">✓</span> FIFO (default): COGS <span class="hl-ok">$23,700.00</span> · Gross End <span class="hl-ok">$16,360.00</span> · LCNRV Write-Down <span class="hl-key">$1,200.00</span> (SKU-CERAMIC-MUG) · Net End <span class="hl-ok">$15,160.00</span>\n' +
+        '  LIFO:           COGS <span class="hl-ok">$25,595.00</span> · Gross End <span class="hl-dim">$14,465.00</span> · LCNRV Write-Down <span class="hl-key">$800.00</span> · Net End <span class="hl-ok">$13,665.00</span>\n' +
+        '  WEIGHTED_AVG:   COGS <span class="hl-ok">$24,607.37</span> · Gross End <span class="hl-dim">$15,452.63</span> · LCNRV Write-Down <span class="hl-key">$1,008.00</span> · Net End <span class="hl-ok">$14,444.63</span>\n' +
+        '<span class="hl-ok">✓</span> Exact LIFO Reserve Duality: <span class="hl-ok">$1,895.00</span> (FIFO_End − LIFO_End == LIFO_COGS − FIFO_COGS) · LIFO Tax Shield (25%): <span class="hl-ok">$473.75</span>\n' +
+        '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">gafs_conservation_verified</span> · <span class="hl-ok">unit_conservation_verified</span> · <span class="hl-ok">lifo_reserve_verified</span> · <span class="hl-ok">lcnrv_conservation_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
+        '<span class="hl-ok">✓</span> Balanced FIFO CPA GL <span class="hl-ok">$24,900.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root 04bed628198616c979236c6ace8c77a7…798d8d1179 · omni://shop/inventory-costing</span>'
     }
   };
 
@@ -3882,6 +4450,18 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio)", sub: "Exact integer-cent FDIC sweep simulator: $800k → $0 uninsured, APY 0.37% → 4.03% (4.45% CA TEY), +$53,115/yr gross & $5,422/yr CA tax saved", cat: "Action", run: function () {
+      var el = document.getElementById("treasury-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect Corporate Treasury FDIC Sweep & T-Bill Ladder (37 · treasury-sweep)", sub: "$1.45M cash · $800k → $0 uninsured · APY 0.37% → 4.03% (4.45% TEY) · +$53,114.92/yr gross · $5,421.90/yr CA tax saved · $1.25M GL (0c)", cat: "Action", run: function () {
+      renderSession("treasury-sweep");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect ASC 330 Perpetual Inventory Costing & LCNRV Audit (38 · inventory-costing)", sub: "$40,060 GAFS · FIFO $23,700 / LIFO $25,595 / WAVG $24,607.37 · $1,895 LIFO reserve · $1,200 LCNRV write-down · $24,900 GL (0c)", cat: "Action", run: function () {
+      renderSession("inventory-costing");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio)", sub: "Exact integer-cent debt & covenant simulator: $1.18M debt, 40.62% RBF APR, DSCR 0.99x BREACH → Refinance RBF COMPLIANT (1.51x) & SOFR +300 bps shock", cat: "Action", run: function () {
       var el = document.getElementById("debt-studio");
       if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -4054,7 +4634,7 @@
     }}
   ];
 
-  // Index all 25 Living Docs chapters
+  // Index all 26 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -4067,7 +4647,7 @@
     });
   });
 
-  // Index all 56 MCP tools (v3.8)
+  // Index all 58 MCP tools (v3.9)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -4100,7 +4680,9 @@
     cap_table: "cap-table",
     intercompany: "intercompany",
     debt_covenants: "debt-covenants",
-    rev_rec: "rev-rec"
+    rev_rec: "rev-rec",
+    treasury_sweep: "treasury-sweep",
+    inventory_costing: "inventory-costing"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

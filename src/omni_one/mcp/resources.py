@@ -1,4 +1,4 @@
-"""MCP resource definitions and reader for Omni-One v3.8 (33 concrete resources + 2 URI templates)."""
+"""MCP resource definitions and reader for Omni-One v3.9 (35 concrete resources + 2 URI templates)."""
 from __future__ import annotations
 
 import json
@@ -204,6 +204,18 @@ MCP_RESOURCES: list[dict[str, str]] = [
         "uri": "omni://shop/rev-rec",
         "name": "ASC 606 Deferred Revenue Waterfall & Contract Recognition",
         "description": "Deterministic 4-contract ASC 606 deferred revenue waterfall with Step 4 Hamilton Largest-Remainder SSP allocation, exact 0c POINT_IN_TIME / MILESTONE / RATABLE_MONTHLY / GIFT_CARD_BREAKAGE schedules, 25-month Beg + Bill - CM - Rec == End rollforward conservation, Short-Term (<=12m) vs Long-Term (>12m) balance sheet liability split, balanced CPA ASC 606 journal, and RFC-6962 revrec_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/treasury-sweep",
+        "name": "Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder",
+        "description": "Deterministic multi-bank corporate cash & FDIC $250k per-charter sweep optimizer with exact 0c cash & transfer conservation, T+0 operating liquidity floor, 31 U.S.C. § 3124 state-tax-exempt US Treasury TEY, 31 CFR Part 356 Appendix B ACT/360 T-Bill ladder pricing, balanced CPA treasury transfer journal, and RFC-6962 treasury_merkle_root.",
+        "mimeType": "application/json",
+    },
+    {
+        "uri": "omni://shop/inventory-costing",
+        "name": "ASC 330 Perpetual Inventory Costing (FIFO / LIFO / WAC) & LCNRV Audit",
+        "description": "Deterministic 3-SKU ASC 330 perpetual inventory valuation comparing FIFO, LIFO, and Moving Weighted-Average Cost simultaneously with exact 0c GAFS & unit conservation, exact LIFO Reserve duality & tax shield, ASC 330-10-35 LCNRV write-down conservation, balanced CPA inventory journal, and RFC-6962 invcost_merkle_root.",
         "mimeType": "application/json",
     },
     {
@@ -900,6 +912,34 @@ def read_mcp_resource(uri: str) -> dict[str, Any]:
                     "uri": clean_uri,
                     "mimeType": "application/json",
                     "text": json.dumps(rev_rec_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/treasury-sweep":
+        from omni_one.packs.treasury_sweep import optimize_treasury_sweep
+
+        treasury_report = optimize_treasury_sweep(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(treasury_report, indent=2, default=str),
+                }
+            ]
+        }
+
+    if clean_uri == "omni://shop/inventory-costing":
+        from omni_one.packs.inventory_costing import audit_inventory_costing
+
+        invcost_report = audit_inventory_costing(demo=True)
+        return {
+            "contents": [
+                {
+                    "uri": clean_uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(invcost_report, indent=2, default=str),
                 }
             ]
         }

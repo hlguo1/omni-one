@@ -458,6 +458,243 @@ class RevRecRequest:
         )
 
 
+@dataclass(frozen=True)
+class TreasurySweepRequest:
+    """Validated request schema matching TypeScript `TreasurySweepRequest` (`POST /api/v1/seller/treasury-sweep`)."""
+
+    demo: bool
+    seed: int
+    treasury_payload: dict[str, Any] | None
+    shop_name: str
+    as_of_date: str
+    state_tax_rate_pct: float | None
+    federal_tax_rate_pct: float | None
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> TreasurySweepRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported treasury-sweep format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_shop = (
+            payload.get("shop_name")
+            if payload.get("shop_name") is not None
+            else payload.get("shop")
+        )
+        if raw_shop is not None and not isinstance(raw_shop, str):
+            raise HTTPException(status_code=400, detail="shop_name must be a string")
+        shop_name = raw_shop if raw_shop is not None else "our shop"
+
+        raw_as_of = payload.get("as_of_date")
+        if raw_as_of is not None and not isinstance(raw_as_of, str):
+            raise HTTPException(status_code=400, detail="as_of_date must be a string")
+        as_of_date = raw_as_of if raw_as_of is not None else "2026-12-07"
+
+        raw_state = payload.get("state_tax_rate_pct")
+        state_tax_rate_pct: float | None = None
+        if raw_state is not None:
+            if isinstance(raw_state, bool) or not isinstance(raw_state, (int, float)):
+                raise HTTPException(
+                    status_code=400, detail="state_tax_rate_pct must be a finite number"
+                )
+            f_state = float(raw_state)
+            if not math.isfinite(f_state):
+                raise HTTPException(
+                    status_code=400, detail="state_tax_rate_pct must be finite"
+                )
+            state_tax_rate_pct = f_state
+
+        raw_fed = payload.get("federal_tax_rate_pct")
+        federal_tax_rate_pct: float | None = None
+        if raw_fed is not None:
+            if isinstance(raw_fed, bool) or not isinstance(raw_fed, (int, float)):
+                raise HTTPException(
+                    status_code=400, detail="federal_tax_rate_pct must be a finite number"
+                )
+            f_fed = float(raw_fed)
+            if not math.isfinite(f_fed):
+                raise HTTPException(
+                    status_code=400, detail="federal_tax_rate_pct must be finite"
+                )
+            federal_tax_rate_pct = f_fed
+
+        ts_payload: dict[str, Any] | None
+        use_demo: bool
+        if "treasury_payload" in payload and payload["treasury_payload"] is not None:
+            raw_tp = payload["treasury_payload"]
+            if not isinstance(raw_tp, dict):
+                raise HTTPException(
+                    status_code=400, detail="treasury_payload must be a JSON object"
+                )
+            ts_payload = raw_tp
+            use_demo = False
+        elif "accounts" in payload and payload["accounts"] is not None:
+            ts_payload = {}
+            for k in (
+                "shop_name",
+                "as_of_date",
+                "policy",
+                "accounts",
+                "destinations",
+            ):
+                if k in payload and payload[k] is not None:
+                    ts_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            ts_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide treasury_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            treasury_payload=ts_payload,
+            shop_name=shop_name,
+            as_of_date=as_of_date,
+            state_tax_rate_pct=state_tax_rate_pct,
+            federal_tax_rate_pct=federal_tax_rate_pct,
+            format=fmt,
+        )
+
+
+@dataclass(frozen=True)
+class InventoryCostingRequest:
+    """Validated request schema matching TypeScript `InventoryCostingRequest` (`POST /api/v1/seller/inventory-costing`)."""
+
+    demo: bool
+    seed: int
+    costing_payload: dict[str, Any] | None
+    shop_name: str
+    period: str
+    reporting_method: str
+    marginal_tax_rate_pct: float | None
+    format: str
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> InventoryCostingRequest:
+        raw_seed = payload.get("seed", 42)
+        if isinstance(raw_seed, bool):
+            raise HTTPException(status_code=400, detail="seed must be an integer")
+        try:
+            seed = int(raw_seed) if raw_seed is not None else 42
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid seed: {raw_seed!r}") from exc
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported inventory-costing format {fmt!r}. Use json|markdown|terminal.",
+            )
+
+        raw_demo = payload.get("demo", True)
+        if raw_demo is not None and not isinstance(raw_demo, bool):
+            raise HTTPException(status_code=400, detail="demo must be a boolean")
+        demo_flag = True if raw_demo is None else raw_demo
+
+        raw_shop = (
+            payload.get("shop_name")
+            if payload.get("shop_name") is not None
+            else payload.get("shop")
+        )
+        if raw_shop is not None and not isinstance(raw_shop, str):
+            raise HTTPException(status_code=400, detail="shop_name must be a string")
+        shop_name = raw_shop if raw_shop is not None else "our shop"
+
+        raw_period = payload.get("period")
+        if raw_period is not None and not isinstance(raw_period, str):
+            raise HTTPException(status_code=400, detail="period must be a string")
+        period = raw_period if raw_period is not None else "2026-Q4"
+
+        raw_method = (
+            payload.get("reporting_method")
+            if payload.get("reporting_method") is not None
+            else payload.get("method")
+        )
+        if raw_method is not None and not isinstance(raw_method, str):
+            raise HTTPException(status_code=400, detail="reporting_method must be a string")
+        reporting_method = raw_method if raw_method is not None else "FIFO"
+
+        raw_tax = (
+            payload.get("marginal_tax_rate_pct")
+            if payload.get("marginal_tax_rate_pct") is not None
+            else payload.get("tax_rate_pct")
+        )
+        marginal_tax_rate_pct: float | None = None
+        if raw_tax is not None:
+            if isinstance(raw_tax, bool) or not isinstance(raw_tax, (int, float)):
+                raise HTTPException(
+                    status_code=400, detail="marginal_tax_rate_pct must be a finite number"
+                )
+            f_tax = float(raw_tax)
+            if not math.isfinite(f_tax):
+                raise HTTPException(
+                    status_code=400, detail="marginal_tax_rate_pct must be finite"
+                )
+            marginal_tax_rate_pct = f_tax
+
+        ic_payload: dict[str, Any] | None
+        use_demo: bool
+        if "costing_payload" in payload and payload["costing_payload"] is not None:
+            raw_cp = payload["costing_payload"]
+            if not isinstance(raw_cp, dict):
+                raise HTTPException(
+                    status_code=400, detail="costing_payload must be a JSON object"
+                )
+            ic_payload = raw_cp
+            use_demo = False
+        elif "skus" in payload and payload["skus"] is not None:
+            ic_payload = {}
+            for k in (
+                "shop_name",
+                "period",
+                "reporting_method",
+                "marginal_tax_rate_pct",
+                "skus",
+            ):
+                if k in payload and payload[k] is not None:
+                    ic_payload[k] = payload[k]
+            use_demo = False
+        elif demo_flag:
+            ic_payload = None
+            use_demo = True
+        else:
+            raise HTTPException(
+                status_code=400, detail="Provide costing_payload or set demo=true."
+            )
+
+        return cls(
+            demo=use_demo,
+            seed=seed,
+            costing_payload=ic_payload,
+            shop_name=shop_name,
+            period=period,
+            reporting_method=reporting_method,
+            marginal_tax_rate_pct=marginal_tax_rate_pct,
+            format=fmt,
+        )
+
+
 _UPLOAD_ALLOWED_EXT = {
     ".csv", ".tsv", ".txt", ".json", ".eml", ".md", ".log",
     ".jpg", ".jpeg", ".png", ".webp", ".pdf",
@@ -3738,6 +3975,88 @@ def mount_seller_sidecar_routes(app: FastAPI) -> None:
             return out
         return res
 
+    @app.post(
+        "/api/v1/seller/treasury-sweep",
+        tags=["Seller OS"],
+        summary="CORPORATE TREASURY FDIC SWEEP & US T-BILL LADDER: 0c sweep conservation, $250k per-charter compliance & state-tax-exempt TEY ($0)",
+    )
+    async def seller_treasury_sweep(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Optimize multi-bank corporate cash FDIC sweeps, T+0 liquidity floors and ACT/360 US T-Bill yield ladders."""
+        from omni_one.packs.treasury_sweep import (
+            format_treasury_sweep_markdown,
+            optimize_treasury_sweep,
+        )
+        from omni_one.sdk.ops_sidecars import _render_treasury_sweep_terminal
+
+        req = TreasurySweepRequest.from_payload(payload)
+        try:
+            res = optimize_treasury_sweep(
+                req.treasury_payload,
+                demo=req.demo,
+                shop_name=req.shop_name,
+                as_of_date=req.as_of_date,
+                state_tax_rate_pct=req.state_tax_rate_pct,
+                federal_tax_rate_pct=req.federal_tax_rate_pct,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_treasury_sweep_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_treasury_sweep_terminal(res)
+            return out
+        return res
+
+    @app.post(
+        "/api/v1/seller/inventory-costing",
+        tags=["Seller OS"],
+        summary="ASC 330 PERPETUAL INVENTORY COSTING & LCNRV AUDIT: FIFO/LIFO/WAC 0c GAFS conservation, LIFO Reserve duality & CPA journal ($0)",
+    )
+    async def seller_inventory_costing(payload: dict = Body(default_factory=dict)):  # noqa: B008
+        """Audit ASC 330 perpetual FIFO/LIFO/WAC inventory valuation, LIFO Reserve tax shield and LCNRV write-downs."""
+        from omni_one.packs.inventory_costing import (
+            audit_inventory_costing,
+            format_inventory_costing_markdown,
+        )
+        from omni_one.sdk.ops_sidecars import _render_inventory_costing_terminal
+
+        req = InventoryCostingRequest.from_payload(payload)
+        try:
+            res = audit_inventory_costing(
+                req.costing_payload,
+                demo=req.demo,
+                shop_name=req.shop_name,
+                period=req.period,
+                reporting_method=req.reporting_method,
+                marginal_tax_rate_pct=req.marginal_tax_rate_pct,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        bump("closes_total")
+        if req.format == "markdown":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = str(
+                res.get("rendered_markdown") or format_inventory_costing_markdown(res)
+            )
+            return out
+        if req.format == "terminal":
+            out = dict(res)
+            out["format"] = req.format
+            out["rendered"] = _render_inventory_costing_terminal(res)
+            return out
+        return res
+
     @app.get(
         "/api/v1/seller/checklist",
         tags=["Seller OS"],
@@ -3903,7 +4222,9 @@ __all__ = [
     "CapTableRequest",
     "DebtCovenantsRequest",
     "IntercompanyRequest",
+    "InventoryCostingRequest",
     "RevRecRequest",
+    "TreasurySweepRequest",
     "_UPLOAD_ALLOWED_EXT",
     "_UPLOAD_MAX_FILES",
     "_UPLOAD_MAX_FILE_BYTES",

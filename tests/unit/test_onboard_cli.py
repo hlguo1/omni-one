@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.8.0" in p_insp.stdout
-    assert "56 tools" in p_insp.stdout
-    assert "33 concrete resources" in p_insp.stdout
+    assert "server=3.9.0" in p_insp.stdout
+    assert "58 tools" in p_insp.stdout
+    assert "35 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -612,7 +612,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.8 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.9 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -620,17 +620,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.8.0" in lines[0]
-    assert "56 tools" in lines[0]
+    assert "3.9.0" in lines[0]
+    assert "58 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.8.0"
-    assert v["mcp_version"] == "3.8.0"
-    assert v["mcp_tools"] == 56
-    assert v["mcp_resources"] == 35
+    assert v["edition"] == "3.9.0"
+    assert v["mcp_version"] == "3.9.0"
+    assert v["mcp_tools"] == 58
+    assert v["mcp_resources"] == 37
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -647,7 +647,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.8.0"
+    assert d["edition"] == "3.9.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -2729,5 +2729,209 @@ def test_cli_rev_rec_demo_input_flags_markdown_json_out_and_errors(tmp_path: Pat
     bad_json.write_text(json.dumps({"contracts": "not-a-list"}), encoding="utf-8")
     assert _run_cli(["rev-rec", "--input", str(bad_json)], env).returncode == 1
     assert _run_cli(["rev-rec", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_treasury_sweep_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one treasury-sweep supports --demo, --input JSON, --shop-name, --as-of-date, --state-tax-pct, --federal-tax-pct, --markdown, --json, --out, completion, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.treasury_sweep import demo_treasury_sweep_payload
+
+    assert cli_facade.treasury_sweep_command is cli_cmds.treasury_sweep_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["treasury-sweep", "--demo", "--shop-name", "CLI Treasury Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE CORPORATE TREASURY, FDIC SWEEP & T-BILL LADDER" in p_term.stdout
+    assert "CLI Treasury Co" in p_term.stdout
+    assert "FDIC_RISK_CRITICAL" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --shop-name, --as-of-date, --state-tax-pct, --federal-tax-pct, --out
+    json_out_path = tmp_path / "treasury_out.json"
+    p_json = _run_cli(
+        [
+            "treasury-sweep",
+            "--demo",
+            "--shop-name",
+            "JSON Treasury Corp",
+            "--as-of-date",
+            "2026-12-07",
+            "--state-tax-pct",
+            "9.3",
+            "--federal-tax-pct",
+            "24.0",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "treasury-1.0"
+    assert obj["shop_name"] == "JSON Treasury Corp"
+    assert obj["as_of_date"] == "2026-12-07"
+    assert obj["status"] == "FDIC_RISK_CRITICAL"
+    assert obj["pre_sweep_summary"]["total_cash_usd"] == 1_450_000.0
+    assert obj["post_sweep_summary"]["uninsured_exposure_usd"] == 0.0
+    assert obj["sweep_conservation_verified"] is True
+    assert obj["transfer_conservation_verified"] is True
+    assert obj["fdic_compliance_verified"] is True
+    assert obj["liquidity_floor_verified"] is True
+    assert obj["journal_balanced"] is True
+    assert len(obj["treasury_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "treasury_report.md"
+    p_md_out = _run_cli(["treasury-sweep", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder" in md_out_path.read_text(
+        encoding="utf-8"
+    )
+
+    p_md = _run_cli(["treasury-sweep", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_treasury_sweep_payload()
+    custom_payload["shop_name"] = "File Treasury Corp"
+    custom_payload["as_of_date"] = "2027-01-15"
+    custom_payload["accounts"] = [custom_payload["accounts"][2]]
+    ts_json = tmp_path / "treasury_input.json"
+    ts_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["treasury-sweep", "--input", str(ts_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File Treasury Corp"
+    assert fobj["as_of_date"] == "2027-01-15"
+    assert fobj["pre_sweep_summary"]["total_cash_usd"] == 150_000.0
+    assert fobj["sweep_conservation_verified"] is True
+    assert fobj["fdic_compliance_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    # 5) Dynamic completion scripts include both v3.9 commands
+    for sh in ("bash", "zsh", "fish"):
+        p_comp = _run_cli(["completion", sh], env)
+        assert p_comp.returncode == 0, p_comp.stderr + p_comp.stdout
+        assert "treasury-sweep" in p_comp.stdout
+        assert "inventory-costing" in p_comp.stdout
+
+    # 6) Friendly exit 1 on errors
+    assert _run_cli(["treasury-sweep", "--no-demo"], env).returncode == 1
+    assert _run_cli(["treasury-sweep", "--demo", "--as-of-date", "2026-13-45"], env).returncode == 1
+    assert _run_cli(["treasury-sweep", "--demo", "--state-tax-pct", "-5"], env).returncode == 1
+    bad_json = tmp_path / "bad_treasury.json"
+    bad_json.write_text(json.dumps({"accounts": "not-a-list"}), encoding="utf-8")
+    assert _run_cli(["treasury-sweep", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["treasury-sweep", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_inventory_costing_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one inventory-costing supports --demo, --input JSON, --shop-name, --period, --method, --tax-rate-pct, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.inventory_costing import demo_inventory_costing_payload
+
+    assert cli_facade.inventory_costing_command is cli_cmds.inventory_costing_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["inventory-costing", "--demo", "--shop-name", "CLI Coffee Co"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE ASC 330 INVENTORY VALUATION & COGS AUDIT" in p_term.stdout
+    assert "CLI Coffee Co" in p_term.stdout
+    assert "WRITEDOWN_ACTION_REQUIRED" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --shop-name, --period, --method LIFO, --tax-rate-pct, --out
+    json_out_path = tmp_path / "invcost_out.json"
+    p_json = _run_cli(
+        [
+            "inventory-costing",
+            "--demo",
+            "--shop-name",
+            "JSON Coffee Corp",
+            "--period",
+            "2026-Q4",
+            "--method",
+            "LIFO",
+            "--tax-rate-pct",
+            "30.0",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "invcost-1.0"
+    assert obj["shop_name"] == "JSON Coffee Corp"
+    assert obj["period"] == "2026-Q4"
+    assert obj["reporting_method"] == "LIFO"
+    assert obj["reporting_summary"]["cogs_usd"] == 25_595.0
+    assert obj["reporting_summary"]["lcnrv_writedown_usd"] == 800.0
+    assert obj["lifo_reserve_usd"] == 1_895.0
+    assert obj["lifo_tax_shield_usd"] == 568.5
+    assert obj["gafs_conservation_verified"] is True
+    assert obj["unit_conservation_verified"] is True
+    assert obj["lifo_reserve_verified"] is True
+    assert obj["lcnrv_conservation_verified"] is True
+    assert obj["journal_balanced"] is True
+    assert len(obj["invcost_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "invcost_report.md"
+    p_md_out = _run_cli(["inventory-costing", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One ASC 330 Inventory Valuation & COGS Cost-Flow Audit" in md_out_path.read_text(
+        encoding="utf-8"
+    )
+
+    p_md = _run_cli(["inventory-costing", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One ASC 330 Inventory Valuation & COGS Cost-Flow Audit" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_inventory_costing_payload()
+    custom_payload["shop_name"] = "File Coffee Corp"
+    custom_payload["period"] = "2027-Q1"
+    custom_payload["skus"] = [custom_payload["skus"][0]]
+    ic_json = tmp_path / "invcost_input.json"
+    ic_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(
+        ["inventory-costing", "--input", str(ic_json), "--method", "WEIGHTED_AVERAGE", "--json"],
+        env,
+    )
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File Coffee Corp"
+    assert fobj["period"] == "2027-Q1"
+    assert fobj["reporting_method"] == "WEIGHTED_AVERAGE"
+    assert fobj["reporting_summary"]["sku_count"] == 1
+    assert fobj["gafs_conservation_verified"] is True
+    assert fobj["unit_conservation_verified"] is True
+    assert fobj["lifo_reserve_verified"] is True
+    assert fobj["lcnrv_conservation_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    # 5) Friendly exit 1 on errors
+    assert _run_cli(["inventory-costing", "--no-demo"], env).returncode == 1
+    assert _run_cli(["inventory-costing", "--demo", "--method", "BOGUS"], env).returncode == 1
+    assert _run_cli(["inventory-costing", "--demo", "--tax-rate-pct", "150"], env).returncode == 1
+    bad_json = tmp_path / "bad_invcost.json"
+    bad_json.write_text(json.dumps({"skus": "not-a-list"}), encoding="utf-8")
+    assert _run_cli(["inventory-costing", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["inventory-costing", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
 
 

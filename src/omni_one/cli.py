@@ -9,7 +9,8 @@ Command modules registered onto `app`:
     sentinel, notify, fee-audit, portfolio, runway, cohorts, tax-season, pricing,
     landed-cost, dead-stock, ad-roas, cfo, subscriptions, nexus, payouts, chargebacks,
     statements, rebalance, ar-aging, promo-audit, budget-variance, suppliers, payroll,
-    shipping-audit, cap-table, intercompany, debt-covenants, rev-rec
+    shipping-audit, cap-table, intercompany, debt-covenants, rev-rec, treasury-sweep,
+    inventory-costing
   - `omni_one.cli_commands.mcp_cli`: `mcp` sub-app (serve, install, uninstall, inspect)
   - `omni_one.cli_commands.closes`: pipeline-close, vision-close, micro-close, revops-close,
     ops-close, returns-close, cashflow-close, reputation-close, forecast-close, rollup-close, auto
@@ -57,6 +58,7 @@ from omni_one.cli_commands import (
     fx_command,
     history,
     intercompany_command,
+    inventory_costing_command,
     landed_cost_command,
     ledger,
     mcp_app,
@@ -94,6 +96,7 @@ from omni_one.cli_commands import (
     subscriptions_command,
     suppliers_command,
     tax_season_command,
+    treasury_sweep_command,
     verify,
     version_command,
     vision_close,
@@ -143,6 +146,7 @@ __all__ = [
     "fx_command",
     "history",
     "intercompany_command",
+    "inventory_costing_command",
     "landed_cost_command",
     "ledger",
     "main",
@@ -181,6 +185,7 @@ __all__ = [
     "subscriptions_command",
     "suppliers_command",
     "tax_season_command",
+    "treasury_sweep_command",
     "verify",
     "version_command",
     "vision_close",

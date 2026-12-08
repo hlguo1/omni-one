@@ -1,16 +1,18 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.8).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.9).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-2,544 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+2,824 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
 promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
 supplier OTIF scorecard & unit cost-creep, employer payroll burden & marginal-bracket commission,
 parcel carrier DIM-weight & GSR recovery, startup cap table SAFE/note dilution & exit waterfall,
 multi-entity intercompany elimination & ASC 830 FX consolidation, multi-facility debt schedule
-& bank covenant SOFR rate-shock, and ASC 606 deferred revenue waterfall & multi-element SSP
-recognition invariants across ALL 20 Omni-One v2.8–v3.8 engines in < 25s (pushing Omni-One's
-combined platform mathematical proof suite past 4,124+ trials):
+& bank covenant SOFR rate-shock, ASC 606 deferred revenue waterfall & multi-element SSP
+recognition, corporate treasury FDIC sweep & ACT/360 T-Bill yield ladder, and ASC 330
+inventory valuation & 3-method COGS cost-flow (FIFO/LIFO/WAC + LCNRV) invariants across ALL 22
+Omni-One v2.8–v3.9 engines in < 30s (pushing Omni-One's combined platform mathematical proof
+suite past 4,404+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -289,6 +291,44 @@ combined platform mathematical proof suite past 4,124+ trials):
         total_credits_cents`).
       - Deterministic 64-hex RFC-6962 `revrec_merkle_root` across repeated calls.
       - Strict `copy.deepcopy` non-mutation of inputs.
+21. **Corporate Treasury, FDIC Sweep & ACT/360 US T-Bill Yield Ladder Optimizer** (140 trials):
+    - Across 140 randomized multi-bank corporate cash portfolios (1–4 depository accounts across
+      distinct & shared bank charters, balances `$0–$5,000,000`, APYs `0.00%–4.50%`, randomized
+      operating cash floors & upcoming 30d obligations, state tax rates `0.0%–13.3%`, federal
+      tax rates `0.0%–37.0%`, and `FDIC_SWEEP_NETWORK`, `GOV_MMF`, and 4W/13W/26W `US_TBILL`
+      destinations):
+      - Exact 5-way `0c` treasury proofs: `sweep_conservation_verified is True`
+        (`sum(post_cents) == sum(pre_cents) == total_cash_cents`),
+        `transfer_conservation_verified is True` (`sum(out) == sum(in)` and exact transfer
+        replay reproduces every post-sweep balance), `fdic_compliance_verified is True`
+        (every depository charter `<= fdic_cap` and `post_uninsured_cents == 0`),
+        `liquidity_floor_verified is True` (`post_t0_liquid >= min(required_liquid, total_cash)`),
+        and `journal_balanced is True` (`total_debits_cents == total_credits_cents`).
+      - Yield improvement / non-degradation (`post_gross >= pre_gross`, `post_after_tax >=
+        pre_after_tax`, `yield_pickup_bps >= 0`), exact ACT/360 T-Bill pricing, and exact
+        `state_tax_saved_cents >= 0` (`== 0` whenever `state_tax_rate == 0`).
+      - Deterministic 64-hex RFC-6962 `treasury_merkle_root` invariant to repeated calls AND
+        arbitrary account/destination permutations.
+      - Strict `copy.deepcopy` non-mutation of inputs.
+22. **ASC 330 Inventory Valuation, 3-Method Perpetual Cost-Flow & LCNRV Auditor** (140 trials):
+    - Across 140 randomized multi-SKU inventory periods (1–4 SKUs per trial with opening layers,
+      1–5 chronological purchases & sales strictly enforcing `cumulative_sold <= available`,
+      dedicated full-stockout `ending_units == 0`, constant-unit-cost, strictly-rising
+      inflationary, deflationary, and markdown LCNRV write-down scenarios across all 3 reporting
+      methods `FIFO`/`LIFO`/`WEIGHTED_AVERAGE` and `marginal_tax_rate_pct` in `0%–35%`):
+      - Exact 5-way `0c` ASC 330 proofs: `gafs_conservation_verified is True`
+        (`opening + purchases == cogs + gross_ending` for every SKU and all 3 methods),
+        `unit_conservation_verified is True` (`opening + purchased == sold + ending`, `ending >= 0`),
+        `lifo_reserve_verified is True` (`fifo_gross_end - lifo_gross_end == lifo_cogs - fifo_cogs
+        == lifo_reserve_cents`), `lcnrv_conservation_verified is True`
+        (`net_ending == gross_ending - lcnrv_writedown`, `writedown >= 0`), and
+        `journal_balanced is True` (`total_debits_cents == total_credits_cents`).
+      - Exact full-stockout zero-dust proof (`ending_units == 0 => gross_ending_cents == 0`
+        across FIFO, LIFO, and Moving WAC) and constant-price exact equivalence
+        (`FIFO == LIFO == WEIGHTED_AVERAGE` to `0c`).
+      - Deterministic 64-hex RFC-6962 `invcost_merkle_root` invariant to repeated calls AND
+        arbitrary SKU-order permutations.
+      - Strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -381,6 +421,18 @@ from omni_one.packs.intercompany_consolidation import (
     INTERCO_SCHEMA_VERSION,
     consolidate_intercompany,
 )
+from omni_one.packs.inventory_costing import (
+    ALERT_CODES as INVCOST_ALERT_CODES,
+)
+from omni_one.packs.inventory_costing import (
+    COSTING_METHODS,
+    INVENTORY_CHART_OF_ACCOUNTS,
+    INVENTORY_COSTING_STATUSES,
+    audit_inventory_costing,
+)
+from omni_one.packs.inventory_costing import (
+    SCHEMA_VERSION as INVCOST_SCHEMA_VERSION,
+)
 from omni_one.packs.landed_cost import (
     DEFAULT_TARIFF_SCHEDULES,
     SUPPORTED_ALLOCATION_BASES,
@@ -443,6 +495,18 @@ from omni_one.packs.supplier_scorecard import (
     SUPPLIER_SCHEMA_VERSION,
     SUPPLIER_VERDICTS,
     audit_supplier_scorecards,
+)
+from omni_one.packs.treasury_sweep import (
+    ALERT_CODES as TREASURY_ALERT_CODES,
+)
+from omni_one.packs.treasury_sweep import (
+    DEPOSITORY_ACCOUNT_TYPES,
+    DESTINATION_TYPES,
+    FDIC_INSURANCE_CAP_CENTS,
+    TREASURY_CHART_OF_ACCOUNTS,
+    TREASURY_SCHEMA_VERSION,
+    TREASURY_STATUSES,
+    optimize_treasury_sweep,
 )
 from omni_one.packs.warehouse_rebalancer import (
     CELL_STATUSES,
@@ -10848,3 +10912,1698 @@ def test_rev_rec_asc606_invariants_140_trials() -> None:
     assert positive_st_deferred_trials >= 80
     assert positive_lt_deferred_trials >= 30
     assert permutation_invariance_verified >= 80
+
+
+# ---------------------------------------------------------------------------
+# 21. Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder (140 trials)
+# ---------------------------------------------------------------------------
+
+_TREASURY_BANK_CHARTERS: tuple[tuple[str, str], ...] = (
+    ("Mercury / Choice Financial", "Choice Financial Group"),
+    ("Regional Bank NA", "Regional Bank NA"),
+    ("First Citizens NA", "First Citizens NA"),
+    ("JPMorgan Chase Bank", "JPMorgan Chase Bank NA"),
+    ("Silicon Valley Bridge Bank", "First Citizens Commercial Charter"),
+    ("Pacific Crest Commercial", "Pacific Crest Bank NA"),
+)
+
+_TREASURY_TBILL_RUNGS: tuple[tuple[str, str, int], ...] = (
+    ("TBILL-4W", "4-Week US Treasury Bill", 28),
+    ("TBILL-13W", "13-Week US Treasury Bill", 91),
+    ("TBILL-26W", "26-Week US Treasury Bill", 182),
+)
+
+
+def _treasury_build_destinations(
+    rng: random.Random,
+    *,
+    mode: str,
+    max_dep_apy: float,
+    total_cash_c: int,
+    fdic_cap_c: int,
+    state_tax_pct: float,
+) -> list[dict[str, Any]]:
+    """Build realistic deterministic sweep destinations calibrated above depository APYs."""
+    sweep_floor = max(4.10, round(max_dep_apy + 0.05, 2))
+    mmf_floor = max(4.45, round(max_dep_apy + 0.05, 2))
+    tbill_floor = max(4.60, round(max_dep_apy + 0.10, 2))
+
+    sweep_apy = round(rng.uniform(sweep_floor, max(sweep_floor + 0.10, 4.85)), 2)
+    mmf_apy = round(rng.uniform(mmf_floor, max(mmf_floor + 0.10, 5.10)), 2)
+    # Occasionally make FDIC_SWEEP_NETWORK out-yield GOV_MMF after tax so GL 1030 is actively routed
+    if mode == "sweep_beats_mmf":
+        mmf_apy = round(max(mmf_floor, 4.45), 2)
+        min_sweep_to_win = round((mmf_apy / max(0.5, 1.0 - state_tax_pct / 100.0)) + 0.15, 2)
+        sweep_apy = max(sweep_floor, min_sweep_to_win)
+
+    tbill_apys = [
+        round(rng.uniform(tbill_floor, max(tbill_floor + 0.15, 5.45)), 2)
+        for _ in _TREASURY_TBILL_RUNGS
+    ]
+
+    min_charters = max(4, (total_cash_c // max(1, fdic_cap_c)) + 2)
+    sweep_dest: dict[str, Any] = {
+        "destination_id": "SWEEP-ICS",
+        "name": "Insured Bank Sweep Network",
+        "institution": f"IntraFi ICS Network ({min_charters} Partner Charters)",
+        "account_type": "FDIC_SWEEP_NETWORK",
+        "partner_bank_charters": min_charters,
+        "apy_pct": sweep_apy,
+        "liquidity": "T+0",
+        "state_tax_exempt": False,
+        "gl_account_code": "1030",
+    }
+    mmf_dest: dict[str, Any] = {
+        "destination_id": "MMF-GOV",
+        "name": "US Government Money Market Fund",
+        "institution": "100% US Treasury Money Market Custody",
+        "account_type": "GOV_MMF",
+        "apy_pct": mmf_apy,
+        "liquidity": "T+0",
+        "state_tax_exempt": True,
+        "gl_account_code": "1040",
+    }
+    tbill_dests: list[dict[str, Any]] = [
+        {
+            "destination_id": did,
+            "name": dname,
+            "institution": "US Department of the Treasury",
+            "account_type": "US_TBILL",
+            "maturity_days": days,
+            "apy_pct": apy,
+            "liquidity": f"{days}D",
+            "state_tax_exempt": True,
+            "gl_account_code": "1050",
+        }
+        for (did, dname, days), apy in zip(_TREASURY_TBILL_RUNGS, tbill_apys, strict=True)
+    ]
+
+    if mode == "full" or mode == "sweep_beats_mmf":
+        return [sweep_dest, mmf_dest, *tbill_dests]
+    if mode == "mmf_and_tbills":
+        return [mmf_dest, *tbill_dests]
+    if mode == "sweep_and_tbills":
+        return [sweep_dest, *tbill_dests]
+    if mode == "t0_only":
+        return [sweep_dest, mmf_dest]
+    if mode == "tbills_only":
+        return tbill_dests
+    # explicit_weights mode: assign positive caller target_weights across MMF + T-Bills (+ Sweep)
+    weighted = [mmf_dest, *tbill_dests]
+    if rng.random() < 0.5:
+        weighted.insert(0, sweep_dest)
+    for dest in weighted:
+        dest["target_weight"] = round(rng.uniform(10.0, 40.0), 2)
+    return weighted
+
+
+def test_treasury_sweep_invariants_140_trials() -> None:
+    rng = random.Random(20260922)
+
+    seen_statuses: set[str] = set()
+    seen_alerts: set[str] = set()
+    seen_account_counts: set[int] = set()
+    seen_dep_types: set[str] = set()
+    seen_dest_types_allocated: set[str] = set()
+    seen_tbill_maturities: set[int] = set()
+    seen_gl_codes: set[str] = set()
+
+    shared_charter_trials = 0
+    zero_balance_trials = 0
+    whale_balance_trials = 0
+    zero_state_tax_trials = 0
+    positive_state_tax_saved_trials = 0
+    zero_fed_tax_trials = 0
+    explicit_weight_trials = 0
+    custom_fdic_cap_trials = 0
+    permutation_invariance_verified = 0
+
+    for trial in range(140):
+        as_of_str = (date(2026, 1, 15) + timedelta(days=(trial * 3) % 340)).isoformat()
+        used_explicit_weights = False
+
+        if trial == 0:
+            # Kitchen-sink: 4 depository accounts with shared charter, high CA+Fed taxes, obligations > floor
+            fdic_cap_c = FDIC_INSURANCE_CAP_CENTS
+            state_tax_pct = 13.30
+            fed_tax_pct = 37.00
+            policy: dict[str, Any] = {
+                "operating_cash_floor_usd": 250_000.00,
+                "upcoming_30d_obligations_usd": 320_000.00,
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+                "liquidity_tranche_pct": 20.00,
+            }
+            accounts: list[dict[str, Any]] = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Primary Operating Checking",
+                    "institution": "Mercury / Choice Financial",
+                    "bank_charter": "Choice Financial Group",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 1_250_000.37,
+                    "apy_pct": 0.05,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1010",
+                },
+                {
+                    "account_id": "SAV-01",
+                    "name": "Shared Charter Reserve Savings",
+                    "institution": "Mercury / Choice Financial",
+                    "bank_charter": "Choice Financial Group",
+                    "account_type": "DEPOSITORY_SAVINGS",
+                    "balance_usd": 310_000.13,
+                    "apy_pct": 1.25,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1020",
+                },
+                {
+                    "account_id": "SAV-02",
+                    "name": "Regional Money Reserve",
+                    "institution": "Regional Bank NA",
+                    "bank_charter": "Regional Bank NA",
+                    "account_type": "DEPOSITORY_SAVINGS",
+                    "balance_usd": 640_000.50,
+                    "apy_pct": 2.40,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1020",
+                },
+                {
+                    "account_id": "CHK-02",
+                    "name": "Payroll Clearing Account",
+                    "institution": "First Citizens NA",
+                    "bank_charter": "First Citizens NA",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 195_000.00,
+                    "apy_pct": 0.10,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1015",
+                },
+            ]
+            destinations = _treasury_build_destinations(
+                rng,
+                mode="full",
+                max_dep_apy=2.40,
+                total_cash_c=239_500_100,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+        elif trial == 1:
+            # Zero-cash ($0.00) portfolio -> OPTIMIZED, 0 transfers, 0 tax saved
+            fdic_cap_c = FDIC_INSURANCE_CAP_CENTS
+            state_tax_pct = 9.30
+            fed_tax_pct = 24.00
+            policy = {
+                "operating_cash_floor_usd": 150_000.00,
+                "upcoming_30d_obligations_usd": 80_000.00,
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+            }
+            accounts = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Zero Operating Checking",
+                    "institution": "Mercury / Choice Financial",
+                    "bank_charter": "Choice Financial Group",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 0.00,
+                    "apy_pct": 0.00,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1010",
+                },
+                {
+                    "account_id": "SAV-01",
+                    "name": "Zero Reserve Savings",
+                    "institution": "Regional Bank NA",
+                    "bank_charter": "Regional Bank NA",
+                    "account_type": "DEPOSITORY_SAVINGS",
+                    "balance_usd": 0.00,
+                    "apy_pct": 1.50,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1020",
+                },
+            ]
+            destinations = _treasury_build_destinations(
+                rng,
+                mode="full",
+                max_dep_apy=1.50,
+                total_cash_c=0,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+        elif trial == 2:
+            # Positive-cash already OPTIMIZED (single checking <= FDIC cap & <= operating floor -> 0 transfers)
+            fdic_cap_c = FDIC_INSURANCE_CAP_CENTS
+            state_tax_pct = 6.50
+            fed_tax_pct = 21.00
+            policy = {
+                "operating_cash_floor_usd": 200_000.00,
+                "upcoming_30d_obligations_usd": 150_000.00,
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+            }
+            accounts = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Insured Operating Checking",
+                    "institution": "First Citizens NA",
+                    "bank_charter": "First Citizens NA",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 180_000.00,
+                    "apy_pct": 0.25,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1010",
+                },
+            ]
+            destinations = _treasury_build_destinations(
+                rng,
+                mode="full",
+                max_dep_apy=0.25,
+                total_cash_c=18_000_000,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+        elif trial == 3:
+            # 0% state tax (TX/FL) + FDIC_SWEEP_NETWORK beats GOV_MMF -> GL 1030 & state_tax_saved == 0
+            fdic_cap_c = FDIC_INSURANCE_CAP_CENTS
+            state_tax_pct = 0.00
+            fed_tax_pct = 21.00
+            policy = {
+                "operating_cash_floor_usd": 175_000.00,
+                "upcoming_30d_obligations_usd": 140_000.00,
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+                "liquidity_tranche_pct": 30.00,
+            }
+            accounts = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Operating Checking",
+                    "institution": "Mercury / Choice Financial",
+                    "bank_charter": "Choice Financial Group",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 620_000.41,
+                    "apy_pct": 0.05,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1010",
+                },
+                {
+                    "account_id": "CHK-02",
+                    "name": "Payroll Clearing",
+                    "institution": "First Citizens NA",
+                    "bank_charter": "First Citizens NA",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 290_000.59,
+                    "apy_pct": 0.15,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1015",
+                },
+                {
+                    "account_id": "SAV-01",
+                    "name": "High-Yield Savings",
+                    "institution": "Regional Bank NA",
+                    "bank_charter": "Regional Bank NA",
+                    "account_type": "DEPOSITORY_SAVINGS",
+                    "balance_usd": 340_000.00,
+                    "apy_pct": 4.25,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1020",
+                },
+            ]
+            destinations = _treasury_build_destinations(
+                rng,
+                mode="sweep_beats_mmf",
+                max_dep_apy=4.25,
+                total_cash_c=125_000_100,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+        elif trial == 4:
+            # SWEEP_ACTION_RECOMMENDED (fully insured pre-sweep, sweeps excess for yield pickup)
+            fdic_cap_c = FDIC_INSURANCE_CAP_CENTS
+            state_tax_pct = 8.85
+            fed_tax_pct = 0.00
+            policy = {
+                "operating_cash_floor_usd": 100_000.00,
+                "upcoming_30d_obligations_usd": 90_000.00,
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+            }
+            accounts = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Operating Checking",
+                    "institution": "Mercury / Choice Financial",
+                    "bank_charter": "Choice Financial Group",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 240_000.00,
+                    "apy_pct": 0.10,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1010",
+                },
+                {
+                    "account_id": "SAV-01",
+                    "name": "Reserve Savings",
+                    "institution": "Regional Bank NA",
+                    "bank_charter": "Regional Bank NA",
+                    "account_type": "DEPOSITORY_SAVINGS",
+                    "balance_usd": 210_000.00,
+                    "apy_pct": 1.15,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1020",
+                },
+            ]
+            destinations = _treasury_build_destinations(
+                rng,
+                mode="full",
+                max_dep_apy=1.15,
+                total_cash_c=45_000_000,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+        elif trial == 5:
+            # Whale $5,000,000.00 single-bank balance at max 4.50% savings vs T-Bills + MMF
+            fdic_cap_c = FDIC_INSURANCE_CAP_CENTS
+            state_tax_pct = 13.30
+            fed_tax_pct = 37.00
+            policy = {
+                "operating_cash_floor_usd": 500_000.00,
+                "upcoming_30d_obligations_usd": 450_000.00,
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+                "liquidity_tranche_pct": 25.00,
+            }
+            accounts = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Whale Operating Checking",
+                    "institution": "JPMorgan Chase Bank",
+                    "bank_charter": "JPMorgan Chase Bank NA",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": 5_000_000.00,
+                    "apy_pct": 0.00,
+                    "fdic_insured": True,
+                    "liquidity": "T+0",
+                    "state_tax_exempt": False,
+                    "gl_account_code": "1010",
+                },
+            ]
+            destinations = _treasury_build_destinations(
+                rng,
+                mode="full",
+                max_dep_apy=0.00,
+                total_cash_c=500_000_000,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+        else:
+            # 134 randomized multi-bank corporate treasury trials
+            n_accts = rng.randint(1, 4)
+            fdic_cap_c = (
+                rng.choice([10_000_000, 50_000_000])
+                if trial % 13 == 0
+                else FDIC_INSURANCE_CAP_CENTS
+            )
+            if fdic_cap_c != FDIC_INSURANCE_CAP_CENTS:
+                custom_fdic_cap_trials += 1
+
+            state_tax_pct = 0.0 if rng.random() < 0.22 else round(rng.uniform(0.50, 13.30), 2)
+            fed_tax_pct = 0.0 if rng.random() < 0.14 else round(rng.uniform(10.00, 37.00), 2)
+
+            force_all_zero = trial % 31 == 0
+            force_optimized = trial % 19 == 0 and not force_all_zero
+            force_sweep_recommended = trial % 11 == 0 and not force_all_zero and not force_optimized
+            share_charter = n_accts >= 2 and rng.random() < 0.45
+
+            charter_pool = list(rng.sample(_TREASURY_BANK_CHARTERS, k=len(_TREASURY_BANK_CHARTERS)))
+            accounts = []
+            max_dep_apy = 0.0
+            total_cash_c = 0
+
+            for a_idx in range(n_accts):
+                if share_charter and a_idx == 1:
+                    inst_name, charter_name = charter_pool[0]
+                elif share_charter and a_idx == 3 and rng.random() < 0.4:
+                    inst_name, charter_name = charter_pool[2]
+                else:
+                    inst_name, charter_name = charter_pool[a_idx]
+
+                if a_idx == 0 or force_optimized:
+                    acct_type = "DEPOSITORY_CHECKING"
+                else:
+                    acct_type = rng.choice(DEPOSITORY_ACCOUNT_TYPES)
+
+                is_payroll = acct_type == "DEPOSITORY_CHECKING" and a_idx == 1 and rng.random() < 0.55
+                gl_code = (
+                    "1015"
+                    if is_payroll
+                    else ("1010" if acct_type == "DEPOSITORY_CHECKING" else "1020")
+                )
+                acct_prefix = "CHK" if acct_type == "DEPOSITORY_CHECKING" else "SAV"
+                acct_id = f"{acct_prefix}-{a_idx + 1:02d}"
+                acct_name = (
+                    f"Payroll Clearing #{a_idx + 1}"
+                    if is_payroll
+                    else (
+                        f"Operating Checking #{a_idx + 1}"
+                        if acct_type == "DEPOSITORY_CHECKING"
+                        else f"Reserve Savings #{a_idx + 1}"
+                    )
+                )
+
+                if force_all_zero:
+                    bal_c = 0
+                elif force_optimized:
+                    # Keep each distinct charter <= fdic_cap_c (even when shared)
+                    per_acct_cap = fdic_cap_c // 2 if share_charter else fdic_cap_c
+                    bal_c = rng.randint(500_000, max(500_000, per_acct_cap))
+                elif force_sweep_recommended:
+                    per_acct_cap = fdic_cap_c // 2 if share_charter else fdic_cap_c
+                    bal_c = rng.randint(500_000, max(500_000, per_acct_cap))
+                else:
+                    tier = rng.random()
+                    if tier < 0.08:
+                        bal_c = 0
+                    elif tier < 0.35:
+                        bal_c = rng.randint(500_000, 24_999_999)  # $5k .. $249,999.99
+                    elif tier < 0.78:
+                        bal_c = rng.randint(25_000_001, 150_000_000)  # $250k .. $1.5M
+                    else:
+                        bal_c = rng.randint(150_000_001, 500_000_000)  # $1.5M .. $5.0M
+
+                if acct_type == "DEPOSITORY_CHECKING":
+                    apy_val = 0.0 if rng.random() < 0.25 else round(rng.uniform(0.01, 1.75), 2)
+                else:
+                    apy_val = round(rng.uniform(0.25, 4.50), 2)
+
+                max_dep_apy = max(max_dep_apy, apy_val)
+                total_cash_c += bal_c
+                accounts.append(
+                    {
+                        "account_id": acct_id,
+                        "name": acct_name,
+                        "institution": inst_name,
+                        "bank_charter": charter_name,
+                        "account_type": acct_type,
+                        "balance_usd": _cents_to_usd(bal_c),
+                        "apy_pct": apy_val,
+                        "fdic_insured": True,
+                        "liquidity": "T+0",
+                        "state_tax_exempt": False,
+                        "gl_account_code": gl_code,
+                    }
+                )
+
+            dest_mode = rng.choices(
+                [
+                    "full",
+                    "mmf_and_tbills",
+                    "sweep_and_tbills",
+                    "sweep_beats_mmf",
+                    "t0_only",
+                    "tbills_only",
+                    "explicit_weights",
+                ],
+                weights=[32, 16, 14, 10, 10, 8, 10],
+                k=1,
+            )[0]
+            if dest_mode == "explicit_weights":
+                used_explicit_weights = True
+                explicit_weight_trials += 1
+
+            # Calibrate liquidity floor & obligations
+            if force_optimized:
+                floor_c = total_cash_c + rng.randint(0, 10_000_000)
+                oblig_c = rng.randint(0, floor_c)
+            elif force_sweep_recommended:
+                floor_c = rng.randint(0, max(0, total_cash_c // 3))
+                oblig_c = rng.randint(0, max(0, total_cash_c // 3))
+            elif dest_mode == "tbills_only":
+                # Without T+0 destinations, bound required T+0 liquidity to insured checking retention
+                chk_by_charter: dict[str, int] = {}
+                for acct in accounts:
+                    if acct["account_type"] == "DEPOSITORY_CHECKING":
+                        ch = str(acct["bank_charter"])
+                        bal = int(round(float(acct["balance_usd"]) * 100))
+                        chk_by_charter[ch] = chk_by_charter.get(ch, 0) + bal
+                max_insured_chk_c = sum(min(v, fdic_cap_c) for v in chk_by_charter.values())
+                floor_c = rng.randint(0, max_insured_chk_c)
+                oblig_c = rng.randint(0, max_insured_chk_c)
+            else:
+                floor_c = (
+                    0
+                    if rng.random() < 0.10
+                    else rng.randint(1_000_000, min(150_000_000, max(1_000_000, total_cash_c + 20_000_000)))
+                )
+                oblig_c = (
+                    0
+                    if rng.random() < 0.12
+                    else rng.randint(500_000, min(150_000_000, max(500_000, total_cash_c + 10_000_000)))
+                )
+
+            policy = {
+                "operating_cash_floor_usd": _cents_to_usd(floor_c),
+                "upcoming_30d_obligations_usd": _cents_to_usd(oblig_c),
+                "state_tax_rate_pct": state_tax_pct,
+                "federal_tax_rate_pct": fed_tax_pct,
+                "fdic_cap_per_charter_usd": _cents_to_usd(fdic_cap_c),
+            }
+            if rng.random() < 0.55:
+                policy["liquidity_tranche_pct"] = rng.choice([0.0, 10.0, 20.0, 35.0, 50.0, 100.0])
+
+            destinations = _treasury_build_destinations(
+                rng,
+                mode=dest_mode,
+                max_dep_apy=max_dep_apy,
+                total_cash_c=total_cash_c,
+                fdic_cap_c=fdic_cap_c,
+                state_tax_pct=state_tax_pct,
+            )
+
+        seen_account_counts.add(len(accounts))
+        charters_in_trial = [str(a["bank_charter"]) for a in accounts]
+        if len(set(charters_in_trial)) < len(charters_in_trial):
+            shared_charter_trials += 1
+
+        payload: dict[str, Any] = {
+            "shop_name": f"Treasury Commerce Corp #{trial}",
+            "as_of_date": as_of_str,
+            "policy": policy,
+            "accounts": accounts,
+            "destinations": destinations,
+        }
+        payload_snap = copy.deepcopy(payload)
+        res = optimize_treasury_sweep(payload)
+
+        # 1) Zero input mutation & all finite numeric outputs
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == TREASURY_SCHEMA_VERSION
+        assert res["status"] in TREASURY_STATUSES
+        assert res["as_of_date"] == as_of_str
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        pol_out = res["policy"]
+        pre_sum = res["pre_sweep_summary"]
+        post_sum = res["post_sweep_summary"]
+        pre_accts = res["pre_sweep_accounts"]
+        post_allocs = res["post_sweep_allocations"]
+        transfers = res["transfers"]
+        journal_entries = res["journal_entries"]
+        alerts_out = res["alerts"]
+
+        total_cash_out = int(pre_sum["total_cash_cents"])
+        if total_cash_out == 0:
+            zero_balance_trials += 1
+        if total_cash_out >= 300_000_000:
+            whale_balance_trials += 1
+        if state_tax_pct == 0.0:
+            zero_state_tax_trials += 1
+        if fed_tax_pct == 0.0:
+            zero_fed_tax_trials += 1
+
+        for acct in pre_accts:
+            seen_dep_types.add(str(acct["account_type"]))
+
+        # 2) Sweep Conservation (0c drift): sum(post) == sum(pre) == total_cash
+        assert res["sweep_conservation_verified"] is True
+        sum_pre_c = sum(int(a["balance_cents"]) for a in pre_accts)
+        sum_post_c = sum(int(a["balance_cents"]) for a in post_allocs)
+        assert sum_pre_c == sum_post_c == total_cash_out == int(post_sum["total_cash_cents"])
+        assert (
+            int(pre_sum["protected_cash_cents"]) + int(pre_sum["uninsured_exposure_cents"])
+            == total_cash_out
+        )
+        assert (
+            int(post_sum["protected_cash_cents"]) + int(post_sum["uninsured_exposure_cents"])
+            == total_cash_out
+        )
+        assert (
+            int(post_sum["fdic_insured_cents"]) + int(post_sum["treasury_backed_cents"])
+            == int(post_sum["protected_cash_cents"])
+        )
+        assert sum(int(a["net_change_cents"]) for a in post_allocs) == 0
+        for alloc in post_allocs:
+            assert int(alloc["balance_cents"]) >= 0
+            assert int(alloc["balance_cents"]) - int(alloc["pre_balance_cents"]) == int(
+                alloc["net_change_cents"]
+            )
+            if int(alloc["balance_cents"]) > 0 and alloc["account_type"] in DESTINATION_TYPES:
+                seen_dest_types_allocated.add(str(alloc["account_type"]))
+                if alloc["account_type"] == "US_TBILL" and alloc["maturity_days"] is not None:
+                    seen_tbill_maturities.add(int(alloc["maturity_days"]))
+
+        # 3) Transfer Conservation & Exact Simulation Parity (0c drift)
+        assert res["transfer_conservation_verified"] is True
+        sim_bal: dict[str, int] = {
+            str(a["account_id"]): int(a["pre_balance_cents"]) for a in post_allocs
+        }
+        xfer_out_total = 0
+        xfer_in_total = 0
+        for xfer in transfers:
+            amt_c = int(xfer["amount_cents"])
+            assert amt_c > 0
+            sim_bal[str(xfer["from_account_id"])] -= amt_c
+            sim_bal[str(xfer["to_account_id"])] += amt_c
+            xfer_out_total += amt_c
+            xfer_in_total += amt_c
+        assert xfer_out_total == xfer_in_total == int(post_sum["total_transferred_cents"])
+        assert len(transfers) == int(post_sum["transfer_count"])
+        for alloc in post_allocs:
+            assert sim_bal[str(alloc["account_id"])] == int(alloc["balance_cents"])
+
+        # 4) FDIC Compliance (every depository charter <= fdic_cap & post uninsured == 0)
+        assert res["fdic_compliance_verified"] is True
+        assert int(post_sum["uninsured_exposure_cents"]) == 0
+        assert float(post_sum["uninsured_pct"]) == 0.0
+        post_charter_totals: dict[str, int] = {}
+        for alloc in post_allocs:
+            assert int(alloc["uninsured_cents"]) == 0
+            if alloc["account_type"] in DEPOSITORY_ACCOUNT_TYPES:
+                ch = str(alloc["bank_charter"])
+                post_charter_totals[ch] = post_charter_totals.get(ch, 0) + int(alloc["balance_cents"])
+            elif alloc["account_type"] == "FDIC_SWEEP_NETWORK" and alloc["fdic_cap_cents"] is not None:
+                assert int(alloc["balance_cents"]) <= int(alloc["fdic_cap_cents"])
+        resolved_fdic_cap_c = int(pol_out["fdic_cap_per_charter_cents"])
+        for ch_bal in post_charter_totals.values():
+            assert ch_bal <= resolved_fdic_cap_c
+
+        # 5) Operating Liquidity Floor (T+0 >= min(required_liquid, total_cash))
+        assert res["liquidity_floor_verified"] is True
+        req_liq_c = max(
+            int(pol_out["operating_cash_floor_cents"]),
+            int(pol_out["upcoming_30d_obligations_cents"]),
+        )
+        assert req_liq_c == int(pol_out["required_liquid_cash_cents"])
+        eff_floor_c = min(req_liq_c, total_cash_out)
+        assert eff_floor_c == int(pol_out["effective_liquidity_floor_cents"])
+        post_t0_c = sum(int(a["balance_cents"]) for a in post_allocs if bool(a["is_t0_liquid"]))
+        assert post_t0_c == int(post_sum["t0_liquid_cash_cents"])
+        assert post_t0_c >= eff_floor_c
+
+        # 6) Balanced CPA Treasury Transfer Journal (0c drift)
+        assert res["journal_balanced"] is True
+        sum_dr = sum(int(e["debit_cents"]) for e in journal_entries)
+        sum_cr = sum(int(e["credit_cents"]) for e in journal_entries)
+        assert (
+            sum_dr
+            == sum_cr
+            == int(res["total_debits_cents"])
+            == int(res["total_credits_cents"])
+            == int(post_sum["total_transferred_cents"])
+        )
+        for je in journal_entries:
+            code = str(je["account_code"])
+            assert code in TREASURY_CHART_OF_ACCOUNTS
+            seen_gl_codes.add(code)
+
+        # 7) Yield Improvement / Non-Degradation, Tax Identities & ACT/360 T-Bill Exactness
+        for acct in pre_accts:
+            assert int(acct["annual_gross_yield_cents"]) == (
+                int(acct["annual_federal_tax_cents"])
+                + int(acct["annual_state_tax_cents"])
+                + int(acct["annual_after_tax_yield_cents"])
+            )
+        for alloc in post_allocs:
+            assert int(alloc["annual_gross_yield_cents"]) == (
+                int(alloc["annual_federal_tax_cents"])
+                + int(alloc["annual_state_tax_cents"])
+                + int(alloc["annual_after_tax_yield_cents"])
+            )
+            assert int(alloc["state_tax_saved_cents"]) >= 0
+            if alloc["account_type"] == "US_TBILL":
+                price_100 = float(alloc["tbill_discount_price_per_100"])
+                assert 0.0 < price_100 <= 100.0
+                bal_c = int(alloc["balance_cents"])
+                face_c = int(alloc["tbill_maturity_face_value_cents"])
+                disc_c = int(alloc["tbill_maturity_discount_cents"])
+                if bal_c > 0:
+                    assert face_c >= bal_c
+                    assert disc_c == face_c - bal_c >= 0
+                    if float(alloc["apy_pct"]) > 0.0:
+                        assert float(alloc["tbill_bond_equivalent_yield_pct"]) >= float(alloc["apy_pct"])
+                else:
+                    assert face_c == 0 and disc_c == 0
+
+        assert int(pre_sum["annual_gross_yield_cents"]) == (
+            int(pre_sum["annual_federal_tax_cents"])
+            + int(pre_sum["annual_state_tax_cents"])
+            + int(pre_sum["annual_after_tax_yield_cents"])
+        )
+        assert int(post_sum["annual_gross_yield_cents"]) == (
+            int(post_sum["annual_federal_tax_cents"])
+            + int(post_sum["annual_state_tax_cents"])
+            + int(post_sum["annual_after_tax_yield_cents"])
+        )
+
+        # Yield non-degradation & exact incremental deltas
+        assert int(post_sum["annual_gross_yield_cents"]) >= int(pre_sum["annual_gross_yield_cents"])
+        assert int(post_sum["annual_after_tax_yield_cents"]) >= int(
+            pre_sum["annual_after_tax_yield_cents"]
+        )
+        assert int(post_sum["incremental_gross_yield_cents"]) == (
+            int(post_sum["annual_gross_yield_cents"]) - int(pre_sum["annual_gross_yield_cents"])
+        )
+        assert int(post_sum["incremental_after_tax_yield_cents"]) == (
+            int(post_sum["annual_after_tax_yield_cents"])
+            - int(pre_sum["annual_after_tax_yield_cents"])
+        )
+        assert int(post_sum["incremental_gross_yield_cents"]) >= 0
+        assert int(post_sum["incremental_after_tax_yield_cents"]) >= 0
+        assert int(post_sum["yield_pickup_bps"]) >= 0
+        assert float(post_sum["blended_apy_pct"]) >= float(pre_sum["blended_apy_pct"])
+        assert float(post_sum["tax_equivalent_apy_pct"]) >= float(pre_sum["tax_equivalent_apy_pct"])
+
+        # Exact state-tax exemption behavior
+        state_saved_c = int(post_sum["state_tax_saved_cents"])
+        assert state_saved_c >= 0
+        assert state_saved_c == sum(int(a["state_tax_saved_cents"]) for a in post_allocs)
+        if state_tax_pct == 0.0:
+            assert state_saved_c == 0
+            assert int(post_sum["annual_state_tax_cents"]) == 0
+            assert float(post_sum["tax_equivalent_apy_pct"]) == float(post_sum["blended_apy_pct"])
+        elif state_saved_c > 0:
+            positive_state_tax_saved_trials += 1
+
+        if used_explicit_weights:
+            assert res["sweep_conservation_verified"] is True
+
+        for alert in alerts_out:
+            code = str(alert["code"])
+            assert code in TREASURY_ALERT_CODES
+            seen_alerts.add(code)
+
+        # 8) 64-hex RFC-6962 treasury_merkle_root, repeat determinism & account/dest permutation invariance
+        merkle_root = res["treasury_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = optimize_treasury_sweep(payload)
+        assert payload == payload_snap
+        assert res_repeat["treasury_merkle_root"] == merkle_root
+        assert res_repeat["pre_sweep_summary"] == pre_sum
+        assert res_repeat["post_sweep_summary"] == post_sum
+        assert res_repeat["post_sweep_allocations"] == post_allocs
+        assert res_repeat["transfers"] == transfers
+        assert res_repeat["journal_entries"] == journal_entries
+
+        if len(accounts) >= 2 or len(destinations) >= 2:
+            perm_payload = copy.deepcopy(payload)
+            if len(accounts) >= 2:
+                perm_accts = list(perm_payload["accounts"])
+                rng.shuffle(perm_accts)
+                if perm_accts == perm_payload["accounts"]:
+                    perm_accts.reverse()
+                perm_payload["accounts"] = perm_accts
+            if len(destinations) >= 2:
+                perm_dests = list(perm_payload["destinations"])
+                rng.shuffle(perm_dests)
+                if perm_dests == perm_payload["destinations"]:
+                    perm_dests.reverse()
+                perm_payload["destinations"] = perm_dests
+            perm_snap = copy.deepcopy(perm_payload)
+            res_perm = optimize_treasury_sweep(perm_payload)
+            assert perm_payload == perm_snap
+            assert res_perm["treasury_merkle_root"] == merkle_root
+            assert res_perm["pre_sweep_summary"] == pre_sum
+            assert res_perm["post_sweep_summary"] == post_sum
+            assert res_perm["post_sweep_allocations"] == post_allocs
+            assert res_perm["transfers"] == transfers
+            assert res_perm["journal_entries"] == journal_entries
+            permutation_invariance_verified += 1
+
+    assert seen_statuses == set(TREASURY_STATUSES)
+    assert seen_alerts == set(TREASURY_ALERT_CODES)
+    assert seen_account_counts == {1, 2, 3, 4}
+    assert seen_dep_types == set(DEPOSITORY_ACCOUNT_TYPES)
+    assert seen_dest_types_allocated == set(DESTINATION_TYPES)
+    assert seen_tbill_maturities == {28, 91, 182}
+    assert seen_gl_codes == set(TREASURY_CHART_OF_ACCOUNTS.keys())
+    assert shared_charter_trials >= 30
+    assert zero_balance_trials >= 4
+    assert whale_balance_trials >= 25
+    assert zero_state_tax_trials >= 20
+    assert positive_state_tax_saved_trials >= 80
+    assert zero_fed_tax_trials >= 10
+    assert explicit_weight_trials >= 5
+    assert custom_fdic_cap_trials >= 5
+    assert permutation_invariance_verified >= 130
+
+
+# ---------------------------------------------------------------------------
+# 22. ASC 330 Inventory Valuation, 3-Method Cost-Flow & LCNRV (140 trials)
+# ---------------------------------------------------------------------------
+
+_INVCOST_SKU_CATALOG: tuple[tuple[str, str, str], ...] = (
+    ("SKU-ESPRESSO-PRO", "Prosumer Dual-Boiler Espresso Machine", "Flagship Hardware"),
+    ("SKU-CERAMIC-MUG", "Glazed Ceramic Mug Seasonal Edition", "Seasonal Drinkware"),
+    ("SKU-GRINDER-MINI", "Precision Burr Grinder Mini", "Accessories"),
+    ("SKU-LINEN-APRON", "Heavyweight Washed Linen Barista Apron", "Apparel"),
+)
+
+
+def _build_invcost_sku(
+    rng: random.Random,
+    *,
+    sku_idx: int,
+    trial: int,
+    cost_regime: str,
+    nrv_regime: str,
+    force_stockout: bool = False,
+    allow_total_cost_lot: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build one chronologically valid SKU ledger (cumulative sold <= cumulative available)."""
+    base_code, base_name, category = _INVCOST_SKU_CATALOG[sku_idx % len(_INVCOST_SKU_CATALOG)]
+    sku_code = f"{base_code}-{trial:03d}-{sku_idx + 1}"
+
+    day_cursor = date(2026, 10, 1)
+    transactions: list[dict[str, Any]] = []
+
+    base_cost_c = rng.randint(500, 22_000)  # $5.00 .. $220.00
+    has_opening = force_stockout or cost_regime in ("constant", "rising", "falling") or rng.random() < 0.85
+
+    running_avail = 0
+    lot_costs_c: list[int] = []
+    used_non_divisible_total = False
+
+    if has_opening:
+        open_units = rng.randint(15, 220)
+        lot_costs_c.append(base_cost_c)
+        running_avail += open_units
+        transactions.append(
+            {
+                "date": day_cursor.isoformat(),
+                "type": "OPENING",
+                "lot_id": f"OPEN-{sku_idx + 1}",
+                "units": open_units,
+                "unit_cost_usd": _cents_to_usd(base_cost_c),
+            }
+        )
+
+    n_events = rng.randint(2, 5) if (force_stockout or cost_regime in ("rising", "falling")) else rng.randint(1, 5)
+    current_cost_c = base_cost_c
+    purchase_seq = 0
+    sale_seq = 0
+
+    for ev_idx in range(n_events):
+        is_last = ev_idx == n_events - 1
+        # Advance date monotonically (with occasional same-day purchase->sale testing tie-break)
+        day_cursor += timedelta(days=rng.randint(1, 12))
+
+        if force_stockout and is_last:
+            if running_avail == 0:
+                # Add a small replenishment first, then sell it out on the next day
+                purchase_seq += 1
+                p_units = rng.randint(7, 45)
+                current_cost_c = (
+                    base_cost_c
+                    if cost_regime == "constant"
+                    else max(200, current_cost_c + rng.randint(50, 900))
+                )
+                lot_costs_c.append(current_cost_c)
+                running_avail += p_units
+                transactions.append(
+                    {
+                        "date": day_cursor.isoformat(),
+                        "type": "PURCHASE",
+                        "lot_id": f"PO-{sku_idx + 1}-{purchase_seq:02d}",
+                        "units": p_units,
+                        "unit_cost_usd": _cents_to_usd(current_cost_c),
+                    }
+                )
+                day_cursor += timedelta(days=1)
+            sale_seq += 1
+            transactions.append(
+                {
+                    "date": day_cursor.isoformat(),
+                    "type": "SALE",
+                    "lot_id": f"SO-{sku_idx + 1}-{sale_seq:02d}",
+                    "units": running_avail,
+                }
+            )
+            running_avail = 0
+            break
+
+        # Decide PURCHASE vs SALE while keeping cumulative sold <= cumulative available
+        if running_avail == 0 or (cost_regime in ("rising", "falling") and purchase_seq == 0):
+            ev_type = "PURCHASE"
+        elif cost_regime in ("rising", "falling") and is_last and sale_seq == 0:
+            ev_type = "SALE"
+        elif force_stockout and ev_idx == n_events - 2 and purchase_seq == 0:
+            ev_type = "PURCHASE"
+        else:
+            ev_type = "PURCHASE" if rng.random() < 0.52 else "SALE"
+
+        if ev_type == "PURCHASE":
+            purchase_seq += 1
+            p_units = rng.randint(7, 180)
+            if cost_regime == "constant":
+                next_cost_c = base_cost_c
+            elif cost_regime == "rising":
+                step = max(50, int(current_cost_c * rng.uniform(0.08, 0.28)))
+                next_cost_c = current_cost_c + step
+            elif cost_regime == "falling":
+                step = max(50, int(current_cost_c * rng.uniform(0.08, 0.25)))
+                next_cost_c = max(100, current_cost_c - step)
+                if next_cost_c > current_cost_c:
+                    next_cost_c = current_cost_c
+            else:
+                delta = int(base_cost_c * rng.uniform(-0.35, 0.40))
+                next_cost_c = max(150, base_cost_c + delta)
+            current_cost_c = next_cost_c
+            lot_costs_c.append(next_cost_c)
+            running_avail += p_units
+
+            tx_entry: dict[str, Any] = {
+                "date": day_cursor.isoformat(),
+                "type": "PURCHASE",
+                "lot_id": f"PO-{sku_idx + 1}-{purchase_seq:02d}",
+                "units": p_units,
+            }
+            if allow_total_cost_lot and not used_non_divisible_total and cost_regime == "volatile" and rng.random() < 0.25:
+                # Non-divisible extended total_cost_usd stresses Fraction partial-lot consumption
+                odd_total_c = p_units * next_cost_c + rng.randint(1, max(1, p_units - 1))
+                tx_entry["total_cost_usd"] = _cents_to_usd(odd_total_c)
+                used_non_divisible_total = True
+            else:
+                tx_entry["unit_cost_usd"] = _cents_to_usd(next_cost_c)
+            transactions.append(tx_entry)
+        else:
+            sale_seq += 1
+            if not force_stockout and running_avail >= 2 and (is_last or cost_regime in ("rising", "falling")):
+                # Preserve >= 1 ending unit so FIFO vs LIFO vs WAC ending balances stay distinct
+                s_units = rng.randint(1, running_avail - 1)
+            else:
+                s_units = rng.randint(1, running_avail)
+            running_avail -= s_units
+            transactions.append(
+                {
+                    "date": day_cursor.isoformat(),
+                    "type": "SALE",
+                    "lot_id": f"SO-{sku_idx + 1}-{sale_seq:02d}",
+                    "units": s_units,
+                }
+            )
+
+    sku_dict: dict[str, Any] = {
+        "sku": sku_code,
+        "name": base_name,
+        "category": category,
+        "transactions": transactions,
+    }
+
+    min_cost_c = min(lot_costs_c) if lot_costs_c else base_cost_c
+    max_cost_c = max(lot_costs_c) if lot_costs_c else base_cost_c
+
+    if nrv_regime == "high":
+        disposal_c = rng.randint(50, max(100, min_cost_c // 4))
+        sell_c = max_cost_c + disposal_c + rng.randint(200, max(500, max_cost_c))
+        sku_dict["est_selling_price_usd"] = _cents_to_usd(sell_c)
+        sku_dict["selling_disposal_cost_usd"] = _cents_to_usd(disposal_c)
+    elif nrv_regime == "markdown":
+        disposal_c = rng.randint(100, max(150, min_cost_c // 2))
+        target_nrv_c = max(50, int(min_cost_c * rng.uniform(0.35, 0.78)))
+        sell_c = target_nrv_c + disposal_c
+        sku_dict["est_selling_price_usd"] = _cents_to_usd(sell_c)
+        sku_dict["selling_disposal_cost_usd"] = _cents_to_usd(disposal_c)
+    elif nrv_regime == "zero_nrv":
+        # Disposal cost exceeds selling price -> NRV clamps to exact $0.00
+        sell_c = rng.randint(100, max(200, min_cost_c // 2))
+        disposal_c = sell_c + rng.randint(50, 500)
+        sku_dict["est_selling_price_usd"] = _cents_to_usd(sell_c)
+        sku_dict["selling_disposal_cost_usd"] = _cents_to_usd(disposal_c)
+    elif nrv_regime == "mid":
+        disposal_c = rng.randint(50, max(100, min_cost_c // 3))
+        target_nrv_c = rng.randint(max(50, min_cost_c // 2), max_cost_c + 500)
+        sku_dict["est_selling_price_usd"] = _cents_to_usd(target_nrv_c + disposal_c)
+        sku_dict["selling_disposal_cost_usd"] = _cents_to_usd(disposal_c)
+    # else nrv_regime == "none": omit NRV fields completely
+
+    is_exact_unit_lots = not used_non_divisible_total and len(lot_costs_c) >= 1
+    meta = {
+        "sku": sku_code,
+        "is_constant_price": is_exact_unit_lots and len(set(lot_costs_c)) == 1,
+        "is_monotone_rising": is_exact_unit_lots
+        and all(lot_costs_c[i] <= lot_costs_c[i + 1] for i in range(len(lot_costs_c) - 1)),
+        "is_monotone_falling": is_exact_unit_lots
+        and all(lot_costs_c[i] >= lot_costs_c[i + 1] for i in range(len(lot_costs_c) - 1)),
+        "expected_ending_units": running_avail,
+    }
+    return sku_dict, meta
+
+
+def test_inventory_costing_asc330_invariants_140_trials() -> None:
+    rng = random.Random(20260923)
+
+    seen_reporting_methods: set[str] = set()
+    seen_statuses: set[str] = set()
+    seen_alerts: set[str] = set()
+    seen_sku_counts: set[int] = set()
+    seen_gl_codes: set[str] = set()
+
+    full_stockout_skus = 0
+    full_stockout_trials = 0
+    constant_price_trials = 0
+    constant_price_skus = 0
+    strictly_rising_positive_reserve_skus = 0
+    deflationary_negative_reserve_skus = 0
+    lcnrv_writedown_skus = 0
+    zero_nrv_skus = 0
+    no_nrv_skus = 0
+    zero_tax_trials = 0
+    zero_sales_skus = 0
+    permutation_invariance_verified = 0
+
+    for trial in range(140):
+        sku_meta_by_code: dict[str, dict[str, Any]] = {}
+        is_constant_price_trial = False
+
+        if trial == 0:
+            # 4-SKU kitchen sink: rising inflation + LCNRV markdown + exact full stockout + omitted NRV
+            reporting_method = "FIFO"
+            tax_rate_pct = 25.0
+            skus: list[dict[str, Any]] = [
+                {
+                    "sku": "SKU-ESPRESSO-000",
+                    "name": "Prosumer Espresso Machine",
+                    "category": "Flagship Hardware",
+                    "est_selling_price_usd": 280.00,
+                    "selling_disposal_cost_usd": 25.00,
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "O1", "units": 40, "unit_cost_usd": 100.00},
+                        {"date": "2026-10-15", "type": "PURCHASE", "lot_id": "P1", "units": 50, "unit_cost_usd": 120.00},
+                        {"date": "2026-11-01", "type": "SALE", "lot_id": "S1", "units": 45},
+                        {"date": "2026-11-20", "type": "PURCHASE", "lot_id": "P2", "units": 60, "unit_cost_usd": 145.00},
+                        {"date": "2026-12-10", "type": "SALE", "lot_id": "S2", "units": 50},
+                    ],
+                },
+                {
+                    "sku": "SKU-MUG-000",
+                    "name": "Seasonal Glazed Ceramic Mug",
+                    "category": "Seasonal Drinkware",
+                    "est_selling_price_usd": 14.00,
+                    "selling_disposal_cost_usd": 3.00,
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "O2", "units": 150, "unit_cost_usd": 18.00},
+                        {"date": "2026-10-28", "type": "PURCHASE", "lot_id": "P3", "units": 200, "unit_cost_usd": 20.50},
+                        {"date": "2026-11-25", "type": "SALE", "lot_id": "S3", "units": 180},
+                    ],
+                },
+                {
+                    "sku": "SKU-STOCKOUT-000",
+                    "name": "Sold-Out Odd-Cent Burr Kit",
+                    "category": "Accessories",
+                    "est_selling_price_usd": 45.00,
+                    "selling_disposal_cost_usd": 5.00,
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "O3", "units": 7, "unit_cost_usd": 17.33},
+                        {"date": "2026-10-18", "type": "PURCHASE", "lot_id": "P4", "units": 13, "unit_cost_usd": 23.19},
+                        {"date": "2026-11-05", "type": "SALE", "lot_id": "S4", "units": 9},
+                        {"date": "2026-11-19", "type": "PURCHASE", "lot_id": "P5", "units": 11, "unit_cost_usd": 31.07},
+                        {"date": "2026-12-15", "type": "SALE", "lot_id": "S5", "units": 22},
+                    ],
+                },
+                {
+                    "sku": "SKU-DEFLATE-000",
+                    "name": "Deflating Linen Apron (No NRV)",
+                    "category": "Apparel",
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "O4", "units": 80, "unit_cost_usd": 55.00},
+                        {"date": "2026-10-22", "type": "PURCHASE", "lot_id": "P6", "units": 90, "unit_cost_usd": 38.00},
+                        {"date": "2026-11-14", "type": "SALE", "lot_id": "S6", "units": 100},
+                    ],
+                },
+            ]
+            sku_meta_by_code = {
+                "SKU-ESPRESSO-000": {"is_constant_price": False, "is_monotone_rising": True, "is_monotone_falling": False},
+                "SKU-MUG-000": {"is_constant_price": False, "is_monotone_rising": True, "is_monotone_falling": False},
+                "SKU-STOCKOUT-000": {"is_constant_price": False, "is_monotone_rising": True, "is_monotone_falling": False},
+                "SKU-DEFLATE-000": {"is_constant_price": False, "is_monotone_rising": False, "is_monotone_falling": True},
+            }
+        elif trial == 1:
+            # Dedicated constant-price equivalence trial under WEIGHTED_AVERAGE & 0% tax
+            reporting_method = "WEIGHTED_AVERAGE"
+            tax_rate_pct = 0.0
+            is_constant_price_trial = True
+            skus = []
+            for s_idx in range(3):
+                sku_d, meta = _build_invcost_sku(
+                    rng,
+                    sku_idx=s_idx,
+                    trial=trial,
+                    cost_regime="constant",
+                    nrv_regime="high",
+                    force_stockout=False,
+                )
+                skus.append(sku_d)
+                sku_meta_by_code[meta["sku"]] = meta
+        elif trial == 2:
+            # Dedicated full-stockout trial across ALL SKUs under LIFO (including non-divisible total_cost_usd)
+            reporting_method = "LIFO"
+            tax_rate_pct = 21.0
+            skus = [
+                {
+                    "sku": "SKU-FULLOUT-A",
+                    "name": "Prime-Lot Full Exhaustion A",
+                    "category": "Accessories",
+                    "est_selling_price_usd": 60.00,
+                    "selling_disposal_cost_usd": 5.00,
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "A-O", "units": 7, "unit_cost_usd": 11.17},
+                        {"date": "2026-10-14", "type": "PURCHASE", "lot_id": "A-P1", "units": 13, "total_cost_usd": 225.01},
+                        {"date": "2026-11-02", "type": "SALE", "lot_id": "A-S1", "units": 11},
+                        {"date": "2026-11-18", "type": "PURCHASE", "lot_id": "A-P2", "units": 19, "unit_cost_usd": 23.41},
+                        {"date": "2026-12-20", "type": "SALE", "lot_id": "A-S2", "units": 28},
+                    ],
+                },
+                {
+                    "sku": "SKU-FULLOUT-B",
+                    "name": "Prime-Lot Full Exhaustion B",
+                    "category": "Apparel",
+                    "est_selling_price_usd": 12.00,
+                    "selling_disposal_cost_usd": 15.00,
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "B-O", "units": 17, "unit_cost_usd": 29.03},
+                        {"date": "2026-11-01", "type": "PURCHASE", "lot_id": "B-P1", "units": 23, "unit_cost_usd": 37.97},
+                        {"date": "2026-12-01", "type": "SALE", "lot_id": "B-S1", "units": 40},
+                    ],
+                },
+            ]
+            sku_meta_by_code = {
+                "SKU-FULLOUT-A": {"is_constant_price": False, "is_monotone_rising": False, "is_monotone_falling": False},
+                "SKU-FULLOUT-B": {"is_constant_price": False, "is_monotone_rising": True, "is_monotone_falling": False},
+            }
+        elif trial == 3:
+            # Dedicated strictly-rising inflationary trial under LIFO & 35% marginal tax
+            reporting_method = "LIFO"
+            tax_rate_pct = 35.0
+            skus = []
+            for s_idx in range(3):
+                sku_d, meta = _build_invcost_sku(
+                    rng,
+                    sku_idx=s_idx,
+                    trial=trial,
+                    cost_regime="rising",
+                    nrv_regime="high",
+                    force_stockout=False,
+                )
+                skus.append(sku_d)
+                sku_meta_by_code[meta["sku"]] = meta
+        elif trial == 4:
+            # Dedicated deep-markdown LCNRV write-down (including disposal > selling_price -> NRV == $0)
+            reporting_method = "WEIGHTED_AVERAGE"
+            tax_rate_pct = 28.0
+            skus = []
+            for s_idx, nrv_r in enumerate(("zero_nrv", "markdown")):
+                sku_d, meta = _build_invcost_sku(
+                    rng,
+                    sku_idx=s_idx,
+                    trial=trial,
+                    cost_regime="volatile",
+                    nrv_regime=nrv_r,
+                    force_stockout=False,
+                )
+                skus.append(sku_d)
+                sku_meta_by_code[meta["sku"]] = meta
+        elif trial == 5:
+            # Zero-sales single-SKU edge case (COGS == $0, FIFO == LIFO == WAC)
+            reporting_method = "FIFO"
+            tax_rate_pct = 20.0
+            skus = [
+                {
+                    "sku": "SKU-NOSALE-005",
+                    "name": "Zero-Movement Seasonal Stock",
+                    "category": "Seasonal Drinkware",
+                    "est_selling_price_usd": 80.00,
+                    "selling_disposal_cost_usd": 5.00,
+                    "transactions": [
+                        {"date": "2026-10-01", "type": "OPENING", "lot_id": "NS-O", "units": 50, "unit_cost_usd": 20.00},
+                        {"date": "2026-11-10", "type": "PURCHASE", "lot_id": "NS-P", "units": 30, "unit_cost_usd": 24.50},
+                    ],
+                }
+            ]
+            sku_meta_by_code = {
+                "SKU-NOSALE-005": {"is_constant_price": False, "is_monotone_rising": True, "is_monotone_falling": False}
+            }
+        else:
+            n_skus = rng.randint(1, 4)
+            reporting_method = rng.choice(COSTING_METHODS)
+            tax_rate_pct = 0.0 if rng.random() < 0.15 else round(rng.uniform(5.0, 35.0), 2)
+
+            trial_bucket = trial % 7
+            skus = []
+            if trial_bucket == 0:
+                # Dedicated constant-price trial across all SKUs
+                is_constant_price_trial = True
+                for s_idx in range(n_skus):
+                    nrv_r = rng.choices(["high", "markdown", "none"], weights=[60, 25, 15], k=1)[0]
+                    sku_d, meta = _build_invcost_sku(
+                        rng,
+                        sku_idx=s_idx,
+                        trial=trial,
+                        cost_regime="constant",
+                        nrv_regime=nrv_r,
+                        force_stockout=False,
+                    )
+                    skus.append(sku_d)
+                    sku_meta_by_code[meta["sku"]] = meta
+            elif trial_bucket == 1:
+                # Dedicated strictly-rising inflationary trial
+                for s_idx in range(n_skus):
+                    nrv_r = rng.choices(["high", "mid", "none"], weights=[70, 15, 15], k=1)[0]
+                    sku_d, meta = _build_invcost_sku(
+                        rng,
+                        sku_idx=s_idx,
+                        trial=trial,
+                        cost_regime="rising",
+                        nrv_regime=nrv_r,
+                        force_stockout=False,
+                    )
+                    skus.append(sku_d)
+                    sku_meta_by_code[meta["sku"]] = meta
+            elif trial_bucket == 2:
+                # Dedicated full-stockout trial (at least 1 SKU sells out to 0 units; some sell out ALL)
+                all_out = rng.random() < 0.35
+                for s_idx in range(n_skus):
+                    do_out = all_out or s_idx == 0
+                    c_reg = rng.choice(["rising", "falling", "volatile", "constant"])
+                    nrv_r = rng.choice(["high", "markdown", "mid"])
+                    sku_d, meta = _build_invcost_sku(
+                        rng,
+                        sku_idx=s_idx,
+                        trial=trial,
+                        cost_regime=c_reg,
+                        nrv_regime=nrv_r,
+                        force_stockout=do_out,
+                        allow_total_cost_lot=True,
+                    )
+                    skus.append(sku_d)
+                    sku_meta_by_code[meta["sku"]] = meta
+            elif trial_bucket == 3:
+                # Dedicated markdown LCNRV write-down trial
+                for s_idx in range(n_skus):
+                    c_reg = rng.choice(["rising", "falling", "volatile"])
+                    nrv_r = (
+                        "zero_nrv"
+                        if (s_idx == 0 and rng.random() < 0.25)
+                        else ("markdown" if s_idx == 0 else rng.choice(["markdown", "high", "mid"]))
+                    )
+                    sku_d, meta = _build_invcost_sku(
+                        rng,
+                        sku_idx=s_idx,
+                        trial=trial,
+                        cost_regime=c_reg,
+                        nrv_regime=nrv_r,
+                        force_stockout=False,
+                        allow_total_cost_lot=True,
+                    )
+                    skus.append(sku_d)
+                    sku_meta_by_code[meta["sku"]] = meta
+            else:
+                # Clean AUDIT_READY & general mixed randomized trials
+                clean_trial = trial_bucket == 4
+                for s_idx in range(n_skus):
+                    c_reg = rng.choices(
+                        ["rising", "falling", "volatile", "constant"],
+                        weights=[30, 22, 33, 15],
+                        k=1,
+                    )[0]
+                    nrv_r = (
+                        rng.choice(["high", "none"])
+                        if clean_trial
+                        else rng.choices(
+                            ["high", "mid", "markdown", "zero_nrv", "none"],
+                            weights=[45, 20, 20, 5, 10],
+                            k=1,
+                        )[0]
+                    )
+                    do_out = (not clean_trial) and rng.random() < 0.12
+                    sku_d, meta = _build_invcost_sku(
+                        rng,
+                        sku_idx=s_idx,
+                        trial=trial,
+                        cost_regime=c_reg,
+                        nrv_regime=nrv_r,
+                        force_stockout=do_out,
+                        allow_total_cost_lot=True,
+                    )
+                    skus.append(sku_d)
+                    sku_meta_by_code[meta["sku"]] = meta
+
+        seen_reporting_methods.add(reporting_method)
+        seen_sku_counts.add(len(skus))
+        if tax_rate_pct == 0.0:
+            zero_tax_trials += 1
+        if is_constant_price_trial:
+            constant_price_trials += 1
+
+        payload: dict[str, Any] = {
+            "shop_name": f"ASC 330 Retail Ledger #{trial}",
+            "period": f"2026-Q{(trial % 4) + 1}",
+            "reporting_method": reporting_method,
+            "marginal_tax_rate_pct": tax_rate_pct,
+            "skus": skus,
+        }
+        payload_snap = copy.deepcopy(payload)
+        res = audit_inventory_costing(payload)
+
+        # 1) Zero input mutation & all finite numeric outputs
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == INVCOST_SCHEMA_VERSION
+        assert res["status"] in INVENTORY_COSTING_STATUSES
+        assert res["reporting_method"] == reporting_method
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        skus_out = res["skus"]
+        comp = res["method_comparison"]
+        rs = res["reporting_summary"]
+        journal_entries = res["journal_entries"]
+        alerts_out = res["alerts"]
+
+        assert len(skus_out) == len(skus) == int(rs["sku_count"])
+
+        # 2) Top-level 5-way exact-cent proof flags
+        assert res["gafs_conservation_verified"] is True
+        assert res["unit_conservation_verified"] is True
+        assert res["lifo_reserve_verified"] is True
+        assert res["lcnrv_conservation_verified"] is True
+        assert res["journal_balanced"] is True
+
+        trial_has_stockout = False
+
+        # 3) Per-SKU exact verification across ALL THREE methods (FIFO, LIFO, WEIGHTED_AVERAGE)
+        for s_out in skus_out:
+            scode = str(s_out["sku"])
+            meta = sku_meta_by_code[scode]
+
+            assert s_out["gafs_conservation_verified"] is True
+            assert s_out["unit_conservation_verified"] is True
+            assert s_out["lifo_reserve_verified"] is True
+            assert s_out["lcnrv_conservation_verified"] is True
+
+            open_u = int(s_out["opening_units"])
+            purch_u = int(s_out["purchased_units"])
+            sold_u = int(s_out["sold_units"])
+            end_u = int(s_out["ending_units"])
+            assert open_u + purch_u == int(s_out["gafs_units"]) == sold_u + end_u
+            assert end_u >= 0
+            if sold_u == 0:
+                zero_sales_skus += 1
+
+            open_c = int(s_out["opening_inventory_cents"])
+            purch_c = int(s_out["purchases_cents"])
+            gafs_c = int(s_out["gafs_cents"])
+            assert open_c + purch_c == gafs_c
+
+            nrv_provided = bool(s_out["nrv_provided"])
+            if not nrv_provided:
+                no_nrv_skus += 1
+            else:
+                est_p = int(s_out["est_selling_price_cents"])
+                disp_c = int(s_out["selling_disposal_cost_cents"])
+                nrv_u = int(s_out["nrv_per_unit_cents"])
+                assert nrv_u == max(0, est_p - disp_c)
+                assert int(s_out["total_nrv_cents"]) == end_u * nrv_u
+                if nrv_u == 0:
+                    zero_nrv_skus += 1
+
+            methods_map = s_out["methods"]
+            assert set(methods_map.keys()) == set(COSTING_METHODS)
+
+            for m_name in COSTING_METHODS:
+                mrow = methods_map[m_name]
+                assert mrow["gafs_conservation_verified"] is True
+                assert mrow["lcnrv_conservation_verified"] is True
+
+                m_cogs = int(mrow["cogs_cents"])
+                m_gross = int(mrow["gross_ending_inventory_cents"])
+                m_wd = int(mrow["lcnrv_writedown_cents"])
+                m_net = int(mrow["net_ending_inventory_cents"])
+
+                # Exact GAFS conservation (0c drift)
+                assert open_c + purch_c == m_cogs + m_gross
+                # Exact LCNRV conservation (0c drift)
+                assert m_wd >= 0
+                assert m_net == m_gross - m_wd
+                assert m_net >= 0
+                if nrv_provided:
+                    tot_nrv = int(s_out["total_nrv_cents"])
+                    assert m_wd == max(0, m_gross - tot_nrv)
+                    assert m_net == min(m_gross, tot_nrv)
+                else:
+                    assert m_wd == 0
+                    assert m_net == m_gross
+
+                # Exact ending layers tie-out to ending_units and gross_ending_inventory_cents
+                layers = mrow["ending_layers"]
+                assert sum(int(ln["remaining_units"]) for ln in layers) == end_u
+                assert sum(int(ln["remaining_value_cents"]) for ln in layers) == m_gross
+
+            if int(s_out["lcnrv_writedown_cents"]) > 0:
+                lcnrv_writedown_skus += 1
+
+            # Active reporting method top-level fields must match methods[reporting_method]
+            active_m = methods_map[reporting_method]
+            assert int(s_out["cogs_cents"]) == int(active_m["cogs_cents"])
+            assert int(s_out["gross_ending_inventory_cents"]) == int(
+                active_m["gross_ending_inventory_cents"]
+            )
+            assert int(s_out["lcnrv_writedown_cents"]) == int(active_m["lcnrv_writedown_cents"])
+            assert int(s_out["net_ending_inventory_cents"]) == int(
+                active_m["net_ending_inventory_cents"]
+            )
+
+            # Exact LIFO Reserve accounting duality per SKU (0c drift)
+            fifo_m = methods_map["FIFO"]
+            lifo_m = methods_map["LIFO"]
+            wac_m = methods_map["WEIGHTED_AVERAGE"]
+            sku_lifo_res = int(s_out["lifo_reserve_cents"])
+            assert sku_lifo_res == (
+                int(fifo_m["gross_ending_inventory_cents"])
+                - int(lifo_m["gross_ending_inventory_cents"])
+            )
+            assert sku_lifo_res == (int(lifo_m["cogs_cents"]) - int(fifo_m["cogs_cents"]))
+
+            # Full stockout exactness (0c penny dust across FIFO, LIFO, and Moving WAC!)
+            if end_u == 0:
+                trial_has_stockout = True
+                full_stockout_skus += 1
+                for m_name in COSTING_METHODS:
+                    mrow = methods_map[m_name]
+                    assert int(mrow["gross_ending_inventory_cents"]) == 0
+                    assert int(mrow["lcnrv_writedown_cents"]) == 0
+                    assert int(mrow["net_ending_inventory_cents"]) == 0
+                    assert int(mrow["cogs_cents"]) == gafs_c
+                    assert mrow["ending_layers"] == []
+                assert sku_lifo_res == 0
+
+            # Constant-price exact equivalence (FIFO == LIFO == WEIGHTED_AVERAGE to 0c!)
+            if meta["is_constant_price"]:
+                constant_price_skus += 1
+                for field in (
+                    "cogs_cents",
+                    "gross_ending_inventory_cents",
+                    "lcnrv_writedown_cents",
+                    "net_ending_inventory_cents",
+                ):
+                    assert int(fifo_m[field]) == int(lifo_m[field]) == int(wac_m[field])
+                assert sku_lifo_res == 0
+
+            # Exact integer sandwich theorem under monotonic lot costs (zero rounding exceptions!)
+            if meta["is_monotone_rising"]:
+                assert (
+                    int(lifo_m["gross_ending_inventory_cents"])
+                    <= int(wac_m["gross_ending_inventory_cents"])
+                    <= int(fifo_m["gross_ending_inventory_cents"])
+                )
+                assert int(fifo_m["cogs_cents"]) <= int(wac_m["cogs_cents"]) <= int(lifo_m["cogs_cents"])
+                assert sku_lifo_res >= 0
+                if sku_lifo_res > 0:
+                    strictly_rising_positive_reserve_skus += 1
+            if meta["is_monotone_falling"]:
+                assert (
+                    int(fifo_m["gross_ending_inventory_cents"])
+                    <= int(wac_m["gross_ending_inventory_cents"])
+                    <= int(lifo_m["gross_ending_inventory_cents"])
+                )
+                assert int(lifo_m["cogs_cents"]) <= int(wac_m["cogs_cents"]) <= int(fifo_m["cogs_cents"])
+                assert sku_lifo_res <= 0
+                if sku_lifo_res < 0:
+                    deflationary_negative_reserve_skus += 1
+
+        if trial_has_stockout:
+            full_stockout_trials += 1
+
+        # 4) Portfolio-level 3-Method Aggregation & LIFO Reserve Duality (0c drift)
+        for m_name in COSTING_METHODS:
+            mc = comp[m_name]
+            assert mc["gafs_conservation_verified"] is True
+            assert mc["lcnrv_conservation_verified"] is True
+            assert int(mc["opening_inventory_cents"]) == sum(
+                int(s["opening_inventory_cents"]) for s in skus_out
+            )
+            assert int(mc["purchases_cents"]) == sum(int(s["purchases_cents"]) for s in skus_out)
+            assert int(mc["gafs_cents"]) == (
+                int(mc["opening_inventory_cents"]) + int(mc["purchases_cents"])
+            )
+            assert int(mc["cogs_cents"]) == sum(int(s["methods"][m_name]["cogs_cents"]) for s in skus_out)
+            assert int(mc["gross_ending_inventory_cents"]) == sum(
+                int(s["methods"][m_name]["gross_ending_inventory_cents"]) for s in skus_out
+            )
+            assert int(mc["lcnrv_writedown_cents"]) == sum(
+                int(s["methods"][m_name]["lcnrv_writedown_cents"]) for s in skus_out
+            )
+            assert int(mc["net_ending_inventory_cents"]) == sum(
+                int(s["methods"][m_name]["net_ending_inventory_cents"]) for s in skus_out
+            )
+            assert int(mc["opening_inventory_cents"]) + int(mc["purchases_cents"]) == (
+                int(mc["cogs_cents"]) + int(mc["gross_ending_inventory_cents"])
+            )
+            assert int(mc["net_ending_inventory_cents"]) == (
+                int(mc["gross_ending_inventory_cents"]) - int(mc["lcnrv_writedown_cents"])
+            )
+
+        if is_constant_price_trial:
+            for field in (
+                "cogs_cents",
+                "gross_ending_inventory_cents",
+                "lcnrv_writedown_cents",
+                "net_ending_inventory_cents",
+            ):
+                assert (
+                    int(comp["FIFO"][field])
+                    == int(comp["LIFO"][field])
+                    == int(comp["WEIGHTED_AVERAGE"][field])
+                )
+            assert int(res["lifo_reserve_cents"]) == 0
+            assert int(res["lifo_tax_shield_cents"]) == 0
+
+        port_lifo_res = int(res["lifo_reserve_cents"])
+        assert port_lifo_res == int(rs["lifo_reserve_cents"])
+        assert port_lifo_res == sum(int(s["lifo_reserve_cents"]) for s in skus_out)
+        assert port_lifo_res == (
+            int(comp["FIFO"]["gross_ending_inventory_cents"])
+            - int(comp["LIFO"]["gross_ending_inventory_cents"])
+        )
+        assert port_lifo_res == (int(comp["LIFO"]["cogs_cents"]) - int(comp["FIFO"]["cogs_cents"]))
+
+        expected_shield = int(
+            ((Decimal(port_lifo_res) * Decimal(str(tax_rate_pct))) / _HUNDRED).quantize(
+                _ONE, rounding=ROUND_HALF_UP
+            )
+        )
+        assert int(res["lifo_tax_shield_cents"]) == int(rs["lifo_tax_shield_cents"]) == expected_shield
+        if tax_rate_pct == 0.0:
+            assert int(res["lifo_tax_shield_cents"]) == 0
+
+        # 5) Balanced Period CPA Journal Entry (0c drift)
+        sum_dr = sum(int(e["debit_cents"]) for e in journal_entries)
+        sum_cr = sum(int(e["credit_cents"]) for e in journal_entries)
+        expected_journal_total = int(rs["cogs_cents"]) + int(rs["lcnrv_writedown_cents"])
+        assert (
+            sum_dr
+            == sum_cr
+            == int(res["total_debits_cents"])
+            == int(res["total_credits_cents"])
+            == expected_journal_total
+        )
+        for je in journal_entries:
+            code = str(je["account_code"])
+            assert code in INVENTORY_CHART_OF_ACCOUNTS
+            seen_gl_codes.add(code)
+
+        for alert in alerts_out:
+            code = str(alert["code"])
+            assert code in INVCOST_ALERT_CODES
+            seen_alerts.add(code)
+
+        # 6) 64-hex RFC-6962 invcost_merkle_root, repeat determinism & SKU-order permutation invariance
+        merkle_root = res["invcost_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = audit_inventory_costing(payload)
+        assert payload == payload_snap
+        assert res_repeat["invcost_merkle_root"] == merkle_root
+        assert res_repeat["method_comparison"] == comp
+        assert res_repeat["reporting_summary"] == rs
+        assert res_repeat["skus"] == skus_out
+        assert res_repeat["journal_entries"] == journal_entries
+
+        if len(skus) >= 2:
+            perm_payload = copy.deepcopy(payload)
+            perm_skus = list(perm_payload["skus"])
+            rng.shuffle(perm_skus)
+            if perm_skus == perm_payload["skus"]:
+                perm_skus.reverse()
+            perm_payload["skus"] = perm_skus
+            perm_snap = copy.deepcopy(perm_payload)
+            res_perm = audit_inventory_costing(perm_payload)
+            assert perm_payload == perm_snap
+            assert res_perm["invcost_merkle_root"] == merkle_root
+            assert res_perm["method_comparison"] == comp
+            assert res_perm["reporting_summary"] == rs
+            assert res_perm["journal_entries"] == journal_entries
+            assert sorted(res_perm["skus"], key=lambda s: str(s["sku"])) == sorted(
+                skus_out, key=lambda s: str(s["sku"])
+            )
+            permutation_invariance_verified += 1
+
+    assert seen_reporting_methods == set(COSTING_METHODS)
+    assert seen_statuses == set(INVENTORY_COSTING_STATUSES)
+    assert seen_alerts == set(INVCOST_ALERT_CODES)
+    assert seen_sku_counts == {1, 2, 3, 4}
+    assert seen_gl_codes == set(INVENTORY_CHART_OF_ACCOUNTS.keys())
+    assert full_stockout_trials >= 20
+    assert full_stockout_skus >= 25
+    assert constant_price_trials >= 18
+    assert constant_price_skus >= 35
+    assert strictly_rising_positive_reserve_skus >= 35
+    assert deflationary_negative_reserve_skus >= 10
+    assert lcnrv_writedown_skus >= 35
+    assert zero_nrv_skus >= 4
+    assert no_nrv_skus >= 15
+    assert zero_tax_trials >= 12
+    assert zero_sales_skus >= 1
+    assert permutation_invariance_verified >= 90

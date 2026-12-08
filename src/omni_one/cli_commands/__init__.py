@@ -74,6 +74,7 @@ from omni_one.cli_commands.sidecars import (
     fee_audit_command,
     fx_command,
     intercompany_command,
+    inventory_costing_command,
     landed_cost_command,
     ledger,
     nexus_command,
@@ -94,6 +95,7 @@ from omni_one.cli_commands.sidecars import (
     subscriptions_command,
     suppliers_command,
     tax_season_command,
+    treasury_sweep_command,
 )
 
 
@@ -145,6 +147,7 @@ __all__ = [
     "fx_command",
     "history",
     "intercompany_command",
+    "inventory_costing_command",
     "landed_cost_command",
     "ledger",
     "mcp_app",
@@ -186,6 +189,7 @@ __all__ = [
     "subscriptions_command",
     "suppliers_command",
     "tax_season_command",
+    "treasury_sweep_command",
     "verify",
     "version_command",
     "vision_close",

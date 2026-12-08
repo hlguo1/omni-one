@@ -32,7 +32,7 @@ def api_client() -> TestClient:
 
 
 def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient):
-    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 56 MCP tools + 35 resources + 4 prompts."""
+    """Strict invariants: 20 COUNTERS, 9 tags, 12 closes, 58 MCP tools + 37 resources + 4 prompts."""
     assert len(COUNTERS) == 20
 
     r = api_client.get("/api/v1/openapi-tags")
@@ -41,9 +41,9 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert len(data["tags"]) == 9
     assert len(data["closes"]) == 12
     assert data["mcp"]["server"] == "src/omni_one/mcp_server.py"
-    assert data["mcp"]["version"] == "3.8.0"
-    assert data["mcp"]["tools"] == 56
-    assert data["mcp"]["resources"] == 35
+    assert data["mcp"]["version"] == "3.9.0"
+    assert data["mcp"]["tools"] == 58
+    assert data["mcp"]["resources"] == 37
     assert data["mcp"]["prompts"] == 4
     assert data["mcp"]["protocol"] == "2024-11-05"
     assert "v2_4_capabilities" in data
@@ -92,6 +92,10 @@ def test_invariants_counters_tags_closes_and_mcp_metadata(api_client: TestClient
     assert "debt_schedule_bank_covenant_compliance_and_sofr_rate_shock_stress" in data["v3_8_capabilities"]
     assert "asc606_multi_element_revenue_recognition_and_deferred_revenue_waterfall" in data["v3_8_capabilities"]
     assert "mcp_56_tools_and_typescript_sdk_v3_8_parity" in data["v3_8_capabilities"]
+    assert "v3_9_capabilities" in data
+    assert "corporate_treasury_fdic_sweep_and_us_tbill_yield_ladder_optimizer" in data["v3_9_capabilities"]
+    assert "asc330_perpetual_inventory_costing_fifo_lifo_wac_and_lcnrv_auditor" in data["v3_9_capabilities"]
+    assert "mcp_58_tools_and_typescript_sdk_v3_9_parity" in data["v3_9_capabilities"]
 
 
 def test_api_seller_prove_json_html_and_list_claims(api_client: TestClient):
@@ -4549,5 +4553,316 @@ def test_sdk_v38_debt_covenants_and_rev_rec_local_and_http_parity(
         r_htt = http_sdk.run_rev_rec_waterfall(demo=True, seed=42, format=fmt)
         assert _without_ts(r_loc) == _without_ts(r_htt)
         assert marker in r_loc["rendered"]
+
+
+def test_api_seller_treasury_sweep_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/treasury-sweep supports demo, tax overrides, custom payloads, formats, 400/422 errors & counter invariant."""
+    from omni_one.packs.treasury_sweep import demo_treasury_sweep_payload
+
+    # 1) Default demo
+    r = api_client.post(
+        "/api/v1/seller/treasury-sweep",
+        json={"demo": True, "seed": 42, "shop_name": "API Treasury Co", "as_of_date": "2026-12-07"},
+    )
+    assert r.status_code == 200, r.text
+    tr = r.json()
+    assert tr["schema_version"] == "treasury-1.0"
+    assert tr["shop_name"] == "API Treasury Co"
+    assert tr["as_of_date"] == "2026-12-07"
+    assert tr["status"] == "FDIC_RISK_CRITICAL"
+    assert tr["sweep_conservation_verified"] is True
+    assert tr["transfer_conservation_verified"] is True
+    assert tr["fdic_compliance_verified"] is True
+    assert tr["liquidity_floor_verified"] is True
+    assert tr["journal_balanced"] is True
+    assert tr["pre_sweep_summary"]["total_cash_usd"] == 1_450_000.0
+    assert tr["pre_sweep_summary"]["uninsured_exposure_usd"] == 800_000.0
+    assert tr["post_sweep_summary"]["uninsured_exposure_usd"] == 0.0
+    assert tr["post_sweep_summary"]["incremental_gross_yield_usd"] == 53_114.92
+    assert tr["post_sweep_summary"]["state_tax_saved_usd"] == 5_421.9
+    assert tr["total_debits_usd"] == tr["total_credits_usd"] == 1_250_000.0
+    assert len(tr["treasury_merkle_root"]) == 64
+
+    # 2) Tax rate overrides (0% state tax -> state_tax_saved_usd == 0)
+    r_tx = api_client.post(
+        "/api/v1/seller/treasury-sweep",
+        json={"demo": True, "state_tax_rate_pct": 0.0, "federal_tax_rate_pct": 21.0},
+    )
+    assert r_tx.status_code == 200, r_tx.text
+    tx = r_tx.json()
+    assert tx["policy"]["state_tax_rate_pct"] == 0.0
+    assert tx["policy"]["federal_tax_rate_pct"] == 21.0
+    assert tx["post_sweep_summary"]["state_tax_saved_usd"] == 0.0
+    assert tx["sweep_conservation_verified"] is True
+
+    # 3) Custom treasury_payload enforces demo=False and preserves embedded metadata
+    custom_payload = demo_treasury_sweep_payload()
+    custom_payload["shop_name"] = "Custom API Treasury"
+    custom_payload["as_of_date"] = "2027-01-15"
+    custom_payload["accounts"] = [custom_payload["accounts"][2]]  # $150k insured
+    r_custom = api_client.post(
+        "/api/v1/seller/treasury-sweep",
+        json={"treasury_payload": custom_payload},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["shop_name"] == "Custom API Treasury"
+    assert cu["as_of_date"] == "2027-01-15"
+    assert cu["pre_sweep_summary"]["total_cash_usd"] == 150_000.0
+    assert cu["pre_sweep_summary"]["uninsured_exposure_usd"] == 0.0
+    assert cu["sweep_conservation_verified"] is True
+    assert cu["fdic_compliance_verified"] is True
+    assert cu["journal_balanced"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder"),
+        ("terminal", "OMNI-ONE CORPORATE TREASURY, FDIC SWEEP & T-BILL LADDER"),
+    ):
+        rf = api_client.post(
+            "/api/v1/seller/treasury-sweep",
+            json={"demo": True, "format": fmt},
+        )
+        assert rf.status_code == 200, rf.text
+        df = rf.json()
+        assert df["format"] == fmt and marker in df["rendered"]
+
+    # 5) Strict 400/422 validation + 20-counter invariant
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"demo": True, "seed": True},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "as_of_date": "2026-13-45"},
+        {"demo": True, "state_tax_rate_pct": True},
+        {"demo": True, "state_tax_rate_pct": -1.0},
+        {"demo": True, "federal_tax_rate_pct": 99.0},
+        {"demo": True, "format": "xml"},
+        {"treasury_payload": "not-a-dict"},
+        {"treasury_payload": {"accounts": "not-a-list"}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/treasury-sweep", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/treasury-sweep", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_api_seller_inventory_costing_demo_custom_params_formats_and_errors(api_client: TestClient):
+    """POST /api/v1/seller/inventory-costing supports demo, reporting_method/tax overrides, custom payloads, formats, 400/422 errors & counter invariant."""
+    from omni_one.packs.inventory_costing import demo_inventory_costing_payload
+
+    # 1) Default demo (FIFO)
+    r = api_client.post(
+        "/api/v1/seller/inventory-costing",
+        json={"demo": True, "seed": 42, "shop_name": "API Coffee Co", "period": "2026-Q4"},
+    )
+    assert r.status_code == 200, r.text
+    iv = r.json()
+    assert iv["schema_version"] == "invcost-1.0"
+    assert iv["shop_name"] == "API Coffee Co"
+    assert iv["period"] == "2026-Q4"
+    assert iv["reporting_method"] == "FIFO"
+    assert iv["status"] == "WRITEDOWN_ACTION_REQUIRED"
+    assert iv["gafs_conservation_verified"] is True
+    assert iv["unit_conservation_verified"] is True
+    assert iv["lifo_reserve_verified"] is True
+    assert iv["lcnrv_conservation_verified"] is True
+    assert iv["journal_balanced"] is True
+    assert iv["reporting_summary"]["gafs_usd"] == 40_060.0
+    assert iv["reporting_summary"]["cogs_usd"] == 23_700.0
+    assert iv["reporting_summary"]["lcnrv_writedown_usd"] == 1_200.0
+    assert iv["reporting_summary"]["net_ending_inventory_usd"] == 15_160.0
+    assert iv["lifo_reserve_usd"] == 1_895.0
+    assert iv["lifo_tax_shield_usd"] == 473.75
+    assert iv["total_debits_usd"] == iv["total_credits_usd"] == 24_900.0
+    assert len(iv["invcost_merkle_root"]) == 64
+
+    # 2) LIFO and WEIGHTED_AVERAGE overrides
+    r_lifo = api_client.post(
+        "/api/v1/seller/inventory-costing",
+        json={"demo": True, "reporting_method": "LIFO", "marginal_tax_rate_pct": 30.0},
+    )
+    assert r_lifo.status_code == 200, r_lifo.text
+    lv = r_lifo.json()
+    assert lv["reporting_method"] == "LIFO"
+    assert lv["reporting_summary"]["cogs_usd"] == 25_595.0
+    assert lv["reporting_summary"]["lcnrv_writedown_usd"] == 800.0
+    assert lv["lifo_tax_shield_usd"] == 568.5
+
+    r_wac = api_client.post(
+        "/api/v1/seller/inventory-costing",
+        json={"demo": True, "reporting_method": "WEIGHTED_AVERAGE"},
+    )
+    assert r_wac.status_code == 200, r_wac.text
+    wv = r_wac.json()
+    assert wv["reporting_method"] == "WEIGHTED_AVERAGE"
+    assert wv["reporting_summary"]["cogs_usd"] == 24_607.37
+    assert wv["gafs_conservation_verified"] is True
+
+    # 3) Custom costing_payload enforces demo=False & preserves embedded metadata
+    custom_payload = demo_inventory_costing_payload()
+    custom_payload["shop_name"] = "Custom API Costing"
+    custom_payload["period"] = "2027-Q1"
+    custom_payload["skus"] = [custom_payload["skus"][0]]
+    r_custom = api_client.post(
+        "/api/v1/seller/inventory-costing",
+        json={"costing_payload": custom_payload},
+    )
+    assert r_custom.status_code == 200, r_custom.text
+    cu = r_custom.json()
+    assert cu["shop_name"] == "Custom API Costing"
+    assert cu["period"] == "2027-Q1"
+    assert cu["status"] == "AUDIT_READY"
+    assert cu["reporting_summary"]["sku_count"] == 1
+    assert cu["gafs_conservation_verified"] is True
+    assert cu["unit_conservation_verified"] is True
+    assert cu["lifo_reserve_verified"] is True
+    assert cu["lcnrv_conservation_verified"] is True
+    assert cu["journal_balanced"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 330 Inventory Valuation & COGS Cost-Flow Audit"),
+        ("terminal", "OMNI-ONE ASC 330 INVENTORY VALUATION & COGS AUDIT"),
+    ):
+        rf = api_client.post(
+            "/api/v1/seller/inventory-costing",
+            json={"demo": True, "format": fmt},
+        )
+        assert rf.status_code == 200, rf.text
+        df = rf.json()
+        assert df["format"] == fmt and marker in df["rendered"]
+
+    # 5) Strict 400/422 validation + 20-counter invariant
+    for bad_payload in (
+        {"demo": False},
+        {"demo": "yes"},
+        {"demo": True, "seed": True},
+        {"demo": True, "shop_name": 123},
+        {"demo": True, "period": 2026},
+        {"demo": True, "reporting_method": "BOGUS"},
+        {"demo": True, "marginal_tax_rate_pct": True},
+        {"demo": True, "marginal_tax_rate_pct": 150.0},
+        {"demo": True, "format": "xml"},
+        {"costing_payload": "not-a-dict"},
+        {"costing_payload": {"skus": "not-a-list"}},
+    ):
+        r_bad = api_client.post("/api/v1/seller/inventory-costing", json=bad_payload)
+        assert r_bad.status_code == 400, (bad_payload, r_bad.status_code, r_bad.text)
+
+    r_422 = api_client.post("/api/v1/seller/inventory-costing", json=["not-a-dict"])
+    assert r_422.status_code == 422
+    assert len(COUNTERS) == 20
+
+
+def test_sdk_v39_treasury_sweep_and_inventory_costing_local_and_http_parity(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """OmniOneClient optimize_treasury_sweep and audit_inventory_costing achieve bit-for-bit local + HTTP parity."""
+    from omni_one.packs.inventory_costing import demo_inventory_costing_payload
+    from omni_one.packs.treasury_sweep import demo_treasury_sweep_payload
+
+    local_sdk = OmniOneClient.local()
+    http_sdk = OmniOneClient(base_url="http://testserver")
+
+    def _http_post(path: str, payload: dict):
+        resp = api_client.post(path, json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    monkeypatch.setattr(http_sdk, "_post", _http_post)
+
+    def _without_ts(obj: dict) -> dict:
+        out = dict(obj)
+        assert isinstance(out.pop("generated_at", None), str)
+        return out
+
+    # 1) Treasury Sweep parity (demo + tax overrides + custom payload + markdown + terminal)
+    tr_local = local_sdk.optimize_treasury_sweep(
+        demo=True,
+        seed=42,
+        shop_name="SDK Treasury Co",
+        as_of_date="2026-12-07",
+        state_tax_rate_pct=9.3,
+        federal_tax_rate_pct=24.0,
+    )
+    tr_http = http_sdk.optimize_treasury_sweep(
+        demo=True,
+        seed=42,
+        shop_name="SDK Treasury Co",
+        as_of_date="2026-12-07",
+        state_tax_rate_pct=9.3,
+        federal_tax_rate_pct=24.0,
+    )
+    assert _without_ts(tr_local) == _without_ts(tr_http)
+    assert tr_local["treasury_merkle_root"] == tr_http["treasury_merkle_root"]
+    assert tr_local["sweep_conservation_verified"] is True
+    assert tr_local["transfer_conservation_verified"] is True
+    assert tr_local["fdic_compliance_verified"] is True
+    assert tr_local["liquidity_floor_verified"] is True
+    assert tr_local["journal_balanced"] is True
+
+    custom_tr = demo_treasury_sweep_payload()
+    custom_tr["shop_name"] = "Custom SDK Treasury"
+    assert _without_ts(
+        local_sdk.optimize_treasury_sweep(treasury_payload=custom_tr, demo=False)
+    ) == _without_ts(
+        http_sdk.optimize_treasury_sweep(treasury_payload=custom_tr, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder"),
+        ("terminal", "OMNI-ONE CORPORATE TREASURY, FDIC SWEEP & T-BILL LADDER"),
+    ):
+        t_loc = local_sdk.optimize_treasury_sweep(demo=True, seed=42, format=fmt)
+        t_htt = http_sdk.optimize_treasury_sweep(demo=True, seed=42, format=fmt)
+        assert _without_ts(t_loc) == _without_ts(t_htt)
+        assert marker in t_loc["rendered"]
+
+    # 2) Inventory Costing parity (demo + reporting_method + tax + custom payload + markdown + terminal)
+    iv_local = local_sdk.audit_inventory_costing(
+        demo=True,
+        seed=42,
+        shop_name="SDK Coffee Co",
+        period="2026-Q4",
+        reporting_method="WEIGHTED_AVERAGE",
+        marginal_tax_rate_pct=25.0,
+    )
+    iv_http = http_sdk.audit_inventory_costing(
+        demo=True,
+        seed=42,
+        shop_name="SDK Coffee Co",
+        period="2026-Q4",
+        reporting_method="WEIGHTED_AVERAGE",
+        marginal_tax_rate_pct=25.0,
+    )
+    assert _without_ts(iv_local) == _without_ts(iv_http)
+    assert iv_local["invcost_merkle_root"] == iv_http["invcost_merkle_root"]
+    assert iv_local["gafs_conservation_verified"] is True
+    assert iv_local["unit_conservation_verified"] is True
+    assert iv_local["lifo_reserve_verified"] is True
+    assert iv_local["lcnrv_conservation_verified"] is True
+    assert iv_local["journal_balanced"] is True
+
+    custom_iv = demo_inventory_costing_payload()
+    custom_iv["shop_name"] = "Custom SDK Costing"
+    custom_iv["period"] = "2027-Q1"
+    assert _without_ts(
+        local_sdk.audit_inventory_costing(costing_payload=custom_iv, demo=False)
+    ) == _without_ts(
+        http_sdk.audit_inventory_costing(costing_payload=custom_iv, demo=False)
+    )
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 330 Inventory Valuation & COGS Cost-Flow Audit"),
+        ("terminal", "OMNI-ONE ASC 330 INVENTORY VALUATION & COGS AUDIT"),
+    ):
+        i_loc = local_sdk.audit_inventory_costing(demo=True, seed=42, format=fmt)
+        i_htt = http_sdk.audit_inventory_costing(demo=True, seed=42, format=fmt)
+        assert _without_ts(i_loc) == _without_ts(i_htt)
+        assert marker in i_loc["rendered"]
+
 
 
