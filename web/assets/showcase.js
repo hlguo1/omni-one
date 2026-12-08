@@ -4933,6 +4933,241 @@
   }
 
   /* ------------------------------------------------------------------------
+     7K. Interactive Visual Diagrams & Charting Atlas (#diagrams-atlas)
+     ------------------------------------------------------------------------ */
+  var DIAGRAM_CATALOG = [
+    {
+      id: "05",
+      short: "05 · $0 vs SaaS Charging",
+      category: "Pricing & Charging Economics · Diagram 05",
+      title: "Cost & Charging Architecture — $0 Local-First vs. Cloud Finance Stacks",
+      src: "./assets/diagrams/05-saas-vs-local-charging-cost.svg",
+      filename: "05-saas-vs-local-charging-cost.svg",
+      sourceRef: "Source: render.yaml · docker-compose.yml · README.md · SELLER_MAX_LLM_USD=0.0",
+      caption: "Compares annualized TCO of Omni-One Apache-2.0 ($0/yr forever, $0 per-seat charging, $0 LLM fees, 0% GMV cut) against illustrative SMB ($3,600–$9,600/yr) and Series-A ($24,000–$72,000/yr) stacks across local, Docker, and air-gapped deployment modes.",
+      highlights: ["$0 / yr Forever License", "0% GMV Take-Rate", "$0 LLM Arithmetic Tax"]
+    },
+    {
+      id: "06",
+      short: "06 · 8-Channel Fee Rates",
+      category: "Fee Schedule Charging · Diagram 06",
+      title: "8-Channel Marketplace & Payment Fee Charging Comparison",
+      src: "./assets/diagrams/06-marketplace-fee-charging-comparison.svg",
+      filename: "06-marketplace-fee-charging-comparison.svg",
+      sourceRef: "Source: src/omni_one/packs/fee_auditor.py (DEFAULT_FEE_SCHEDULES) · cli: fee-audit",
+      caption: "Plots exact published fee charging per $100.00 domestic order across Square ($2.70), Shopify ($3.20), Stripe ($3.20), PayPal ($3.98), TikTok ($6.00), Etsy ($9.95), eBay ($13.55), and Amazon ($15.00), paired with the automated overcharge dispute pipeline.",
+      highlights: ["8 Native Channels", "0¢ Decimal Rate Drift", "[file:line] Dispute Tickets"]
+    },
+    {
+      id: "07",
+      short: "07 · 44-Engine Latency",
+      category: "Performance Telemetry · Diagram 07",
+      title: "44-Engine Deterministic Latency & Throughput Benchmarks",
+      src: "./assets/diagrams/07-engine-latency-benchmark-chart.svg",
+      filename: "07-engine-latency-benchmark-chart.svg",
+      sourceRef: "Source: benchmarks/bench_suite.py · docs/BENCHMARKS.md · CPython 3.12 (2 vCPU)",
+      caption: "Verified median execution latency and throughput across 12 flagship workloads — from 0.41 ms close_diff and 0.69 ms fee_auditor to 3.41 ms 5Y DCF valuation, 9.45 ms 500-claim RFC-6962 Merkle sealing, and 16.75 ms PEP 562 cold import.",
+      highlights: ["44 Workloads in 20.97s", "0.41–8.24 ms Sidecars", "5,004+ Property Proofs"]
+    },
+    {
+      id: "08",
+      short: "08 · Quad-Facade Map",
+      category: "Systems Blueprint · Diagram 08",
+      title: "Omni-One v4.1 — Quad-Facade Layered Architecture & Data Flow",
+      src: "./assets/diagrams/08-quad-facade-architecture-map.svg",
+      filename: "08-quad-facade-architecture-map.svg",
+      sourceRef: "Source: ARCHITECTURE.md · src/omni_one/core/exact_math.py · sdk/ mcp/ api/ cli_commands/",
+      caption: "Maps the strict unidirectional L1 → L2 → L3 → L4 dependency graph from 10-channel ingest and shared stdlib exact_math.py kernel through RFC-6962 VCP integrity to 4 thin facades across CLI (104 LOC), REST (46 LOC), MCP (146 LOC), and SDKs (54 LOC).",
+      highlights: ["350 LOC Surface Facades", "553 LOC Stdlib Kernel", "62 MCP Tools · 49 SDK EP"]
+    },
+    {
+      id: "01",
+      short: "01 · Morning Close Flow",
+      category: "Operator Workflow · Diagram 01",
+      title: "Omni-One 5-Minute Morning Close Flow",
+      src: "./assets/diagrams/01-morning-close-flow.svg",
+      filename: "01-morning-close-flow.svg",
+      sourceRef: "Source: docs/wiki/01-owner-60-second-start.md · packs/seller_os.py",
+      caption: "End-to-end daily operational loop taking raw marketplace CSVs, payouts, and receipts through deterministic reconciliation, cited alerts, Safe-to-Spend Tax Vault sizing, and 1-click CPA exports.",
+      highlights: ["10-Channel Auto-Sniff", "Zero Column Renaming", "1-Click CPA / Audit ZIP"]
+    },
+    {
+      id: "02",
+      short: "02 · VCP Merkle Proof",
+      category: "Cryptographic Verification · Diagram 02",
+      title: "Verifiable Close Protocol (VCP v1) — Merkle Proofs & Selective Disclosure",
+      src: "./assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
+      filename: "02-vcp-merkle-selective-disclosure.svg",
+      sourceRef: "Source: src/omni_one/core/proof.py · docs/adr/0003-vcp-v1-rfc6962-rfc8785-parity.md",
+      caption: "Visualizes RFC-8785 JCS canonical encoding and RFC-6962 SHA-256 domain-separated Merkle tree construction enabling O(log N) selective disclosure proof cards verified offline without exposing private order lines.",
+      highlights: ["RFC-6962 Domain Tags", "RFC-8785 JCS Parity", "O(log N) Disclosure"]
+    },
+    {
+      id: "03",
+      short: "03 · MCP Architecture",
+      category: "AI Copilot Bridge · Diagram 03",
+      title: "Omni-One MCP Server — Deterministic AI Copilot Architecture",
+      src: "./assets/diagrams/03-mcp-architecture.svg",
+      filename: "03-mcp-architecture.svg",
+      sourceRef: "Source: src/omni_one/mcp_server.py · mcp/tool_modules/ · docs/wiki/05-mcp-ai-copilot-guide.md",
+      caption: "Shows how Claude Desktop, Cursor, and Windsurf connect over stdio JSON-RPC 2.0 to deterministic pure sidecars and LocalStore while enforcing the Zero-LLM-Arithmetic rule.",
+      highlights: ["1-Command Install", "62 Deterministic Tools", "Zero-LLM-Arithmetic"]
+    },
+    {
+      id: "04",
+      short: "04 · Safe-to-Spend Walk",
+      category: "Unit Economics · Diagram 04",
+      title: "Safe-to-Spend Waterfall — Golden Demo Money Walk",
+      src: "./assets/diagrams/04-safe-to-spend-waterfall.svg",
+      filename: "04-safe-to-spend-waterfall.svg",
+      sourceRef: "Source: src/omni_one/packs/tax_cash_reserve.py · evals/corpus/shop_00_golden_demo/",
+      caption: "Golden Demo (seed 42 · 8 orders) cash reconciliation walking from $274.00 GMV minus $16.71 fees, $24.00 shipping, and $64.20 COGS to $169.09 True Profit (61.7%), then $42.27 Tax Vault and $40.00 Restock to $86.82 Safe to Spend.",
+      highlights: ["$274.00 GMV → $169.09 Profit", "$42.27 Tax Vault", "$86.82 Safe Today"]
+    }
+  ];
+
+  var diagramShellEl = document.getElementById("diagramAtlasShell");
+  var diagramImgEl = document.getElementById("diagramStageImg");
+  var diagramCatEl = document.getElementById("diagramStageCategory");
+  var diagramTitleEl = document.getElementById("diagramStageTitle");
+  var diagramCaptionEl = document.getElementById("diagramStageCaption");
+  var diagramSourceEl = document.getElementById("diagramStageSource");
+  var diagramHighlightsEl = document.getElementById("diagramStageHighlights");
+  var diagramOpenBtnEl = document.getElementById("diagramOpenBtn");
+  var diagramDownloadBtnEl = document.getElementById("diagramDownloadBtn");
+  var diagramGridEl = document.getElementById("diagramOverviewGrid");
+  var activeDiagramId = "05";
+  var diagramGridVisible = false;
+
+  function findDiagramItem(id) {
+    for (var i = 0; i < DIAGRAM_CATALOG.length; i++) {
+      if (DIAGRAM_CATALOG[i].id === id) return DIAGRAM_CATALOG[i];
+    }
+    return DIAGRAM_CATALOG[0];
+  }
+
+  function renderDiagramGridCards() {
+    if (!diagramGridEl) return;
+    if (!diagramGridEl.hasChildNodes()) {
+      diagramGridEl.innerHTML = DIAGRAM_CATALOG.map(function (item) {
+        return (
+          '<button type="button" class="diagram-mini-card' + (item.id === activeDiagramId ? " active" : "") + '" data-diagram-card="' + escHtml(item.id) + '">' +
+            '<div class="diagram-mini-thumb">' +
+              '<img src="' + escHtml(item.src) + '" alt="' + escHtml(item.title) + '" width="1120" height="480" loading="lazy" decoding="async">' +
+            "</div>" +
+            '<div class="diagram-mini-foot">' +
+              '<span class="diagram-mini-cat">' + escHtml(item.category) + "</span>" +
+              '<span class="diagram-mini-title">' + escHtml(item.title) + "</span>" +
+            "</div>" +
+          "</button>"
+        );
+      }).join("");
+    }
+    var cards = diagramGridEl.querySelectorAll("[data-diagram-card]");
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.toggle("active", cards[i].getAttribute("data-diagram-card") === activeDiagramId);
+    }
+  }
+
+  function activateDiagram(id) {
+    var item = findDiagramItem(id);
+    activeDiagramId = item.id;
+    if (diagramImgEl) {
+      diagramImgEl.setAttribute("src", item.src);
+      diagramImgEl.setAttribute("alt", item.title);
+    }
+    if (diagramCatEl) diagramCatEl.textContent = item.category;
+    if (diagramTitleEl) diagramTitleEl.textContent = item.title;
+    if (diagramCaptionEl) diagramCaptionEl.textContent = item.caption;
+    if (diagramSourceEl) diagramSourceEl.textContent = item.sourceRef;
+    if (diagramHighlightsEl) {
+      diagramHighlightsEl.innerHTML = item.highlights.map(function (h) {
+        return '<span class="diagram-highlight-chip">' + escHtml(h) + "</span>";
+      }).join("");
+    }
+    if (diagramOpenBtnEl) diagramOpenBtnEl.setAttribute("href", item.src);
+    if (diagramDownloadBtnEl) {
+      diagramDownloadBtnEl.setAttribute("href", item.src);
+      diagramDownloadBtnEl.setAttribute("download", item.filename);
+    }
+    if (diagramShellEl) {
+      var tabs = diagramShellEl.querySelectorAll("[data-diagram-tab]");
+      for (var i = 0; i < tabs.length; i++) {
+        var isAct = tabs[i].getAttribute("data-diagram-tab") === item.id;
+        tabs[i].classList.toggle("active", isAct);
+        tabs[i].setAttribute("aria-selected", isAct ? "true" : "false");
+      }
+    }
+    if (diagramGridVisible) renderDiagramGridCards();
+  }
+
+  function setDiagramGridVisible(flag) {
+    diagramGridVisible = Boolean(flag);
+    if (diagramGridEl) {
+      diagramGridEl.classList.toggle("diagram-grid-hidden", !diagramGridVisible);
+      if (diagramGridVisible) renderDiagramGridCards();
+    }
+    if (diagramShellEl) {
+      var gridBtn = diagramShellEl.querySelector("[data-diagram-grid]");
+      if (gridBtn) {
+        gridBtn.classList.toggle("active", diagramGridVisible);
+        gridBtn.setAttribute("aria-pressed", diagramGridVisible ? "true" : "false");
+      }
+    }
+  }
+
+  function jumpToDiagram(id, smooth) {
+    activateDiagram(id);
+    var sec = document.getElementById("diagrams-atlas");
+    if (sec && typeof sec.scrollIntoView === "function") {
+      sec.scrollIntoView({ behavior: smooth === false ? "auto" : "smooth" });
+    }
+  }
+
+  if (diagramShellEl) {
+    var dTabsBar = diagramShellEl.querySelector(".diagram-tabs-bar");
+    if (dTabsBar) {
+      dTabsBar.addEventListener("click", function (ev) {
+        var tabBtn = ev.target.closest("[data-diagram-tab]");
+        if (tabBtn) {
+          activateDiagram(tabBtn.getAttribute("data-diagram-tab"));
+          return;
+        }
+        var gridBtn = ev.target.closest("[data-diagram-grid]");
+        if (gridBtn) {
+          setDiagramGridVisible(!diagramGridVisible);
+        }
+      });
+      dTabsBar.addEventListener("keydown", function (ev) {
+        var btns = Array.prototype.slice.call(dTabsBar.querySelectorAll(".studio-tab"));
+        var idx = btns.indexOf(document.activeElement);
+        if (idx === -1) return;
+        var nextIdx = -1;
+        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % btns.length;
+        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + btns.length) % btns.length;
+        else if (ev.key === "Home") nextIdx = 0;
+        else if (ev.key === "End") nextIdx = btns.length - 1;
+        if (nextIdx !== -1) {
+          ev.preventDefault();
+          btns[nextIdx].focus();
+          btns[nextIdx].click();
+        }
+      });
+    }
+    if (diagramGridEl) {
+      diagramGridEl.addEventListener("click", function (ev) {
+        var card = ev.target.closest("[data-diagram-card]");
+        if (!card) return;
+        activateDiagram(card.getAttribute("data-diagram-card"));
+        if (diagramShellEl && typeof diagramShellEl.scrollIntoView === "function") {
+          diagramShellEl.scrollIntoView({ behavior: "smooth" });
+        }
+      });
+    }
+    activateDiagram("05");
+  }
+
+  /* ------------------------------------------------------------------------
      8. Chapter IV — Full 28-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
@@ -5811,6 +6046,18 @@
     }},
     { title: "Launch Accountant PWA + 3-Statement Studio (#statementsStudio)", sub: "Live GAAP 3-Statement Lender Pack Studio & offline 13-file Audit Packet verifier", cat: "Jump", run: function () {
       document.getElementById("launch-doors").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Charging & TCO Cost Comparison Chart (05)", sub: "$0 local-first vs. SMB ($3.6k–$9.6k/yr) and Series-A ($24k–$72k/yr) stacks + 3 deployment modes", cat: "Diagram", run: function () {
+      jumpToDiagram("05", true);
+    }},
+    { title: "8-Channel Marketplace Fee Charging Chart (06)", sub: "Exact DEFAULT_FEE_SCHEDULES per $100 order: Square $2.70 → Shopify/Stripe $3.20 → Amazon $15.00", cat: "Diagram", run: function () {
+      jumpToDiagram("06", true);
+    }},
+    { title: "44-Engine Latency & Throughput Benchmark Chart (07)", sub: "Verified CPython 3.12 median latencies (0.41 ms close_diff to 16.75 ms cold import, 44 workloads)", cat: "Diagram", run: function () {
+      jumpToDiagram("07", true);
+    }},
+    { title: "Quad-Facade Layered Architecture Diagram (08)", sub: "Unidirectional L1→L2→L3→L4 flow via core/exact_math.py and 350 LOC surface facades", cat: "Diagram", run: function () {
+      jumpToDiagram("08", true);
     }}
   ];
 

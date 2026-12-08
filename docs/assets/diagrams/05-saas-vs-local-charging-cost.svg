@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-labelledby="title05 desc05">
+  <title id="title05">Omni-One Cost and Charging Architecture — $0 Local-First vs Cloud Finance Stacks</title>
+  <desc id="desc05">Compares annualized Total Cost of Ownership of Omni-One Apache-2.0 at $0 per year with zero per-seat charging, zero LLM tokens, and zero GMV take-rate against illustrative SMB and Series-A cloud stacks, plus 3 deployment modes.</desc>
+
+  <!-- Outer archival frame -->
+  <rect x="2" y="2" width="1116" height="476" rx="18" fill="#f6f3ec" stroke="#131513" stroke-opacity="0.16" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="19.5" font-weight="800" fill="#131513">Cost &amp; Charging Architecture — $0 Local-First vs. Cloud Finance Stacks</text>
+  <text x="28" y="57" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" fill="#3f433d">Zero seat taxes, zero LLM API charges, and 0% GMV take-rate across every tier (SELLER_MAX_LLM_USD=0.0 · Apache-2.0)</text>
+
+  <!-- Top-right badge -->
+  <rect x="868" y="18" width="224" height="32" rx="16" fill="#0a6847"/>
+  <text x="980" y="38.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#fdfcf8">$0 LICENSE · 0% GMV CUT</text>
+
+  <!-- Left Panel: Annualized Stack TCO -->
+  <rect x="28" y="74" width="668" height="332" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+  <text x="48" y="102" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="800" fill="#131513">Annualized Stack Cost &amp; Seat / Usage Charging (USD / Year)</text>
+  <text x="676" y="102" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">Scale: $0 – $72,000 / yr</text>
+  <line x1="48" y1="112" x2="676" y2="112" stroke="#e5dfd1" stroke-width="1"/>
+
+  <!-- Row 1: Omni-One -->
+  <text x="48" y="136" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#0a6847">1. Omni-One (Apache-2.0 · CLI + MCP + 9 Studios + PWAs)</text>
+  <rect x="48" y="148" width="154" height="32" rx="8" fill="#0a6847"/>
+  <text x="125" y="168.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#fdfcf8">$0 / yr Forever</text>
+  <text x="218" y="160" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#131513">$0 per-seat charging  ·  $0 LLM token billing  ·  0% GMV take-rate</text>
+  <text x="218" y="177" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#696d65">All 45 engines, 62 MCP tools &amp; VCP proofs run deterministically offline</text>
+
+  <line x1="48" y1="194" x2="676" y2="194" stroke="#ebe6db" stroke-width="1"/>
+
+  <!-- Row 2: SMB Cloud Stack -->
+  <text x="48" y="218" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#131513">2. Typical SMB Commerce Tooling Stack</text>
+  <text x="334" y="218" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">(Illustrative Industry Reference)</text>
+
+  <!-- Track background width=620px -> $72k=620 => $9.6k=83px ($3.6k=31px) -->
+  <rect x="48" y="229" width="620" height="28" rx="6" fill="#ebe6db"/>
+  <rect x="48" y="229" width="32" height="28" rx="4" fill="#a15224"/>
+  <rect x="80" y="229" width="31" height="28" fill="#926d35"/>
+  <rect x="111" y="229" width="20" height="28" rx="3" fill="#c49b56"/>
+  <text x="144" y="247.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="700" fill="#a15224">$3,600 – $9,600 / yr</text>
+  <text x="308" y="247" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#3f433d">Seats + order-volume tiers + sales-tax filing</text>
+  <text x="48" y="274" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#696d65">Stacked subscriptions: Bookkeeping + Payout Connector + 51-State Nexus + Cash Tooling + CPA prep</text>
+
+  <line x1="48" y1="290" x2="676" y2="290" stroke="#ebe6db" stroke-width="1"/>
+
+  <!-- Row 3: Series-A / Mid-Market Stack -->
+  <text x="48" y="314" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#131513">3. Series-A / Mid-Market Cloud Finance Stack</text>
+  <text x="372" y="314" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#696d65">(Illustrative Industry Reference)</text>
+
+  <rect x="48" y="326" width="620" height="30" rx="6" fill="#ebe6db"/>
+  <rect x="48" y="326" width="212" height="30" rx="5" fill="#a82828"/>
+  <rect x="260" y="326" width="222" height="30" fill="#a15224"/>
+  <rect x="482" y="326" width="186" height="30" rx="5" fill="#926d35"/>
+  <text x="154" y="345" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fdfcf8">ERP + Seats</text>
+  <text x="371" y="345" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fdfcf8">ASC 606/842 + Cap Table</text>
+  <text x="575" y="345" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fdfcf8">FP&amp;A + Audit Fees</text>
+
+  <text x="48" y="378" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="700" fill="#a82828">$24,000 – $72,000 / yr</text>
+  <text x="234" y="378" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#696d65">Per-entity add-ons, board reporting upgrades, &amp; implementation fees</text>
+
+  <!-- Right Panel: Deployment & Charging Modes -->
+  <rect x="712" y="74" width="380" height="332" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
+  <text x="732" y="102" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="800" fill="#131513">Deployment &amp; Charging Modes</text>
+  <line x1="732" y1="112" x2="1072" y2="112" stroke="#e5dfd1" stroke-width="1"/>
+
+  <!-- Mode 1 -->
+  <rect x="732" y="122" width="340" height="82" rx="10" fill="#edf6f1" stroke="#0a6847" stroke-opacity="0.35" stroke-width="1.3"/>
+  <text x="748" y="145" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#131513">01 · Local CLI &amp; Offline PWAs</text>
+  <rect x="974" y="129" width="84" height="22" rx="11" fill="#0a6847"/>
+  <text x="1016" y="144" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fdfcf8">$0 / mo</text>
+  <text x="748" y="167" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#3f433d">omni-one close --demo · file:// PWAs</text>
+  <text x="748" y="186" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#696d65">Zero uploads · Runs 100% on laptop or desktop</text>
+
+  <!-- Mode 2 -->
+  <rect x="732" y="214" width="340" height="82" rx="10" fill="#f7f2e7" stroke="#926d35" stroke-opacity="0.35" stroke-width="1.3"/>
+  <text x="748" y="237" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#131513">02 · Self-Hosted Docker / Render</text>
+  <rect x="958" y="221" width="100" height="22" rx="11" fill="#926d35"/>
+  <text x="1008" y="236" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fdfcf8">$0 license</text>
+  <text x="748" y="259" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#3f433d">docker compose up -d (~$5–$20/mo infra)</text>
+  <text x="748" y="278" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#696d65">FastAPI + DuckDB + tamper-evident audit.jsonl</text>
+
+  <!-- Mode 3 -->
+  <rect x="732" y="306" width="340" height="86" rx="10" fill="#f9efe9" stroke="#a15224" stroke-opacity="0.35" stroke-width="1.3"/>
+  <text x="748" y="329" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#131513">03 · Enterprise / Air-Gapped</text>
+  <rect x="962" y="313" width="96" height="22" rx="11" fill="#a15224"/>
+  <text x="1010" y="328" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fdfcf8">$0 / seat</text>
+  <text x="748" y="351" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#3f433d">49 SDK endpoints · 62 MCP tools · v4.1</text>
+  <text x="748" y="370" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#696d65">13-file Audit .zip + standalone stdlib verify.py</text>
+
+  <!-- Bottom Invariant Strip -->
+  <rect x="28" y="420" width="1064" height="42" rx="10" fill="#131513"/>
+  <text x="560" y="445.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#6be5b2">SELLER_MAX_LLM_USD=0.0  ·  0% GMV TAKE-RATE  ·  0¢ ARITHMETIC DRIFT  ·  APACHE-2.0  ·  ZERO CLOUD LOCK-IN</text>
+</svg>

@@ -9,7 +9,7 @@
 Local-first, offline, `$0` financial & operational close engine — zero LLM arithmetic, RFC-6962 verifiable proofs.
 Turns raw exports from 10 commerce channels into reconciled unit economics, GAAP financial packages, treasury sweeps, and audit-grade Merkle receipts in a single command.
 
-**Live demo:** <https://omni-one-dw5t.onrender.com/> *(free Render tier; sleeps when idle and resets on restart — do not upload real shop data)*.
+**Live showcase & diagrams (GitHub Pages):** <https://hlguo1.github.io/omni-one/> · **Live API demo (Render):** <https://omni-one-dw5t.onrender.com/> *(free Render tier; sleeps when idle — do not upload real shop data)*.
 
 ---
 
