@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.8.0";
+export const SDK_VERSION = "3.9.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.8 Sidecar Response Interfaces
+// v2.0–v3.9 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -5588,6 +5588,409 @@ export interface RevRecResponse {
   [extra: string]: unknown;
 }
 
+/**
+ * Pre-sweep corporate treasury cash, FDIC coverage, uninsured exposure, liquidity
+ * & baseline yield summary inside `TreasurySweepResponse.pre_sweep_summary` (`treasury-1.0`).
+ */
+export interface TreasuryPreSweepSummary {
+  total_cash_cents: number;
+  total_cash_usd: number;
+  fdic_insured_cents: number;
+  fdic_insured_usd: number;
+  protected_cash_cents: number;
+  protected_cash_usd: number;
+  uninsured_exposure_cents: number;
+  uninsured_exposure_usd: number;
+  uninsured_pct: number;
+  blended_apy_pct: number;
+  tax_equivalent_apy_pct: number;
+  annual_gross_yield_cents: number;
+  annual_gross_yield_usd: number;
+  annual_federal_tax_cents: number;
+  annual_federal_tax_usd: number;
+  annual_state_tax_cents: number;
+  annual_state_tax_usd: number;
+  annual_after_tax_yield_cents: number;
+  annual_after_tax_yield_usd: number;
+  t0_liquid_cash_cents: number;
+  t0_liquid_cash_usd: number;
+  max_single_bank_charter: string | null;
+  max_single_bank_cents: number;
+  max_single_bank_usd: number;
+  max_single_bank_pct: number;
+  account_count: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Post-sweep corporate treasury cash, zero-uninsured FDIC protection, T+0 liquidity,
+ * T-Bill ladder WAM & state-tax-exempt US Treasury yield uplift inside
+ * `TreasurySweepResponse.post_sweep_summary` (`treasury-1.0`).
+ */
+export interface TreasuryPostSweepSummary {
+  total_cash_cents: number;
+  total_cash_usd: number;
+  fdic_insured_cents: number;
+  fdic_insured_usd: number;
+  treasury_backed_cents: number;
+  treasury_backed_usd: number;
+  protected_cash_cents: number;
+  protected_cash_usd: number;
+  uninsured_exposure_cents: number;
+  uninsured_exposure_usd: number;
+  uninsured_pct: number;
+  uninsured_reduction_cents: number;
+  uninsured_reduction_usd: number;
+  blended_apy_pct: number;
+  yield_pickup_bps: number;
+  tax_equivalent_apy_pct: number;
+  annual_gross_yield_cents: number;
+  annual_gross_yield_usd: number;
+  annual_federal_tax_cents: number;
+  annual_federal_tax_usd: number;
+  annual_state_tax_cents: number;
+  annual_state_tax_usd: number;
+  annual_after_tax_yield_cents: number;
+  annual_after_tax_yield_usd: number;
+  incremental_gross_yield_cents: number;
+  incremental_gross_yield_usd: number;
+  incremental_after_tax_yield_cents: number;
+  incremental_after_tax_yield_usd: number;
+  state_tax_saved_cents: number;
+  state_tax_saved_usd: number;
+  t0_liquid_cash_cents: number;
+  t0_liquid_cash_usd: number;
+  t0_liquid_pct: number;
+  tbill_ladder_total_cents: number;
+  tbill_ladder_total_usd: number;
+  weighted_avg_maturity_days: number;
+  total_transferred_cents: number;
+  total_transferred_usd: number;
+  transfer_count: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Single bank deposit, ICS sweep network, US Government MMF, or US T-Bill ladder row
+ * inside `TreasurySweepResponse.pre_sweep_accounts` and `post_sweep_allocations` (`treasury-1.0`).
+ */
+export interface TreasuryAccountRow {
+  account_id: string;
+  name: string;
+  institution: string;
+  bank_charter: string;
+  account_type:
+    | "DEPOSITORY_CHECKING"
+    | "DEPOSITORY_SAVINGS"
+    | "FDIC_SWEEP_NETWORK"
+    | "GOV_MMF"
+    | "US_TBILL"
+    | string;
+  role?: string;
+  gl_account_code: string;
+  gl_account_name: string;
+  pre_balance_cents?: number;
+  pre_balance_usd?: number;
+  balance_cents: number;
+  balance_usd: number;
+  net_change_cents?: number;
+  net_change_usd?: number;
+  share_pct: number;
+  apy_pct: number;
+  /** Tax-Equivalent APY reflecting US Treasury state-income-tax exemption (31 U.S.C. § 3124). */
+  tax_equivalent_apy_pct: number;
+  after_tax_apy_pct: number;
+  fdic_insured: boolean;
+  fdic_cap_cents: number | null;
+  fdic_cap_usd: number | null;
+  insured_cents: number;
+  insured_usd: number;
+  uninsured_cents: number;
+  uninsured_usd: number;
+  liquidity: "T+0" | "28D" | "91D" | "182D" | string;
+  is_t0_liquid: boolean;
+  state_tax_exempt: boolean;
+  annual_gross_yield_cents: number;
+  annual_gross_yield_usd: number;
+  annual_federal_tax_cents: number;
+  annual_federal_tax_usd: number;
+  annual_state_tax_cents: number;
+  annual_state_tax_usd: number;
+  annual_after_tax_yield_cents: number;
+  annual_after_tax_yield_usd: number;
+  state_tax_saved_cents: number;
+  state_tax_saved_usd: number;
+  maturity_days?: number | null;
+  maturity_date?: string | null;
+  day_count_convention?: "ACT/360" | "ACT/365" | string;
+  tbill_discount_price_per_100?: number | null;
+  tbill_bond_equivalent_yield_pct?: number | null;
+  tbill_maturity_face_value_cents?: number | null;
+  tbill_maturity_face_value_usd?: number | null;
+  tbill_maturity_discount_cents?: number | null;
+  tbill_maturity_discount_usd?: number | null;
+  [extra: string]: unknown;
+}
+
+/**
+ * Directed cash sweep transfer instruction inside `TreasurySweepResponse.transfers` (`treasury-1.0`).
+ * Every transfer conserves total cash identically (`pre + inflows - outflows === post`, `0c` drift).
+ */
+export interface TreasuryTransferRow {
+  transfer_id: string;
+  from_account_id: string;
+  from_account_name: string;
+  from_institution: string;
+  from_account_type: string;
+  from_gl_account_code: string;
+  to_account_id: string;
+  to_account_name: string;
+  to_institution: string;
+  to_account_type: string;
+  to_gl_account_code: string;
+  amount_cents: number;
+  amount_usd: number;
+  settlement_rail: string;
+  settlement_timing: string;
+  purpose: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry CPA treasury sweep journal line inside
+ * `TreasurySweepResponse.journal_entries` (`treasury-1.0`).
+ */
+export interface TreasuryJournalEntry {
+  entry_date: string;
+  account_code: string;
+  account_name: string;
+  account_type: "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE" | string;
+  debit_cents: number;
+  credit_cents: number;
+  debit_usd: number;
+  credit_usd: number;
+  memo: string;
+  /** Verbatim [treasury:...] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Corporate Treasury FDIC Sweep & US T-Bill Optimizer response
+ * (`treasury-1.0`, POST /api/v1/seller/treasury-sweep).
+ * Enforces exact `0c` total-cash sweep conservation (`sweep_conservation_verified`),
+ * exact `0c` per-account transfer conservation (`transfer_conservation_verified`),
+ * FDIC `$250k` per-charter cap compliance (`fdic_compliance_verified`), T+0 operating
+ * liquidity floor compliance (`liquidity_floor_verified`), state-tax-exempt US Treasury
+ * TEY yield optimization, balanced CPA GL entries (`journal_balanced`), and an
+ * RFC-6962 `treasury_merkle_root`.
+ */
+export interface TreasurySweepResponse {
+  schema_version: string;
+  shop_name: string;
+  as_of_date: string;
+  generated_at?: string;
+  status: "OPTIMIZED" | "SWEEP_ACTION_RECOMMENDED" | "FDIC_RISK_CRITICAL" | string;
+  summary: string;
+  summary_text: string;
+  policy: Record<string, unknown>;
+  pre_sweep_summary: TreasuryPreSweepSummary;
+  post_sweep_summary: TreasuryPostSweepSummary;
+  pre_sweep_accounts: TreasuryAccountRow[];
+  post_sweep_allocations: TreasuryAccountRow[];
+  transfers: TreasuryTransferRow[];
+  journal_entries: TreasuryJournalEntry[];
+  total_debits_cents?: number;
+  total_credits_cents?: number;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  alerts: Array<Record<string, unknown>>;
+  /** True iff total cash pre-sweep equals total cash post-sweep to exact `0c`. */
+  sweep_conservation_verified: boolean;
+  /** True iff `pre + inflows - outflows === post` per account and net transfer sum is `0c`. */
+  transfer_conservation_verified: boolean;
+  /** True iff post-sweep uninsured exposure across all FDIC bank charters is `$0.00` (`0c`). */
+  fdic_compliance_verified: boolean;
+  /** True iff post-sweep T+0 liquidity meets or exceeds the policy liquidity floor. */
+  liquidity_floor_verified: boolean;
+  /** True iff CPA treasury sweep journal debits equal credits to exact `0c`. */
+  journal_balanced: boolean;
+  merkle_leaf_count?: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing pre/post allocations, transfers & GL entries. */
+  treasury_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Portfolio-level ASC 330 inventory cost-flow totals for a single valuation method
+ * (`FIFO`, `LIFO`, or `WEIGHTED_AVERAGE`) inside `InventoryCostingResponse.method_comparison`
+ * and `reporting_summary` (`invcost-1.0`).
+ */
+export interface InventoryMethodTotals {
+  method: "FIFO" | "LIFO" | "WEIGHTED_AVERAGE" | string;
+  opening_units: number;
+  purchased_units: number;
+  gafs_units: number;
+  sold_units: number;
+  ending_units: number;
+  opening_inventory_cents: number;
+  opening_inventory_usd: number;
+  purchases_cents: number;
+  purchases_usd: number;
+  gafs_cents: number;
+  gafs_usd: number;
+  cogs_cents: number;
+  cogs_usd: number;
+  gross_ending_inventory_cents: number;
+  gross_ending_inventory_usd: number;
+  lcnrv_writedown_cents: number;
+  lcnrv_writedown_usd: number;
+  net_ending_inventory_cents: number;
+  net_ending_inventory_usd: number;
+  gafs_conservation_verified: boolean;
+  lcnrv_conservation_verified: boolean;
+  sku_count?: number;
+  writedown_sku_count?: number;
+  stockout_sku_count?: number;
+  lifo_reserve_cents?: number;
+  lifo_reserve_usd?: number;
+  lifo_tax_shield_cents?: number;
+  lifo_tax_shield_usd?: number;
+  marginal_tax_rate_pct?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Per-SKU ASC 330 perpetual FIFO / LIFO / WAC cost-flow & ASC 330-10-35 LCNRV write-down
+ * audit row inside `InventoryCostingResponse.skus` (`invcost-1.0`).
+ */
+export interface InventorySkuBreakdown {
+  sku: string;
+  name: string;
+  category: string;
+  reporting_method: "FIFO" | "LIFO" | "WEIGHTED_AVERAGE" | string;
+  transaction_count: number;
+  opening_units: number;
+  purchased_units: number;
+  gafs_units: number;
+  sold_units: number;
+  ending_units: number;
+  opening_inventory_cents: number;
+  opening_inventory_usd: number;
+  purchases_cents: number;
+  purchases_usd: number;
+  gafs_cents: number;
+  gafs_usd: number;
+  nrv_provided: boolean;
+  est_selling_price_cents: number | null;
+  est_selling_price_usd: number | null;
+  selling_disposal_cost_cents: number | null;
+  selling_disposal_cost_usd: number | null;
+  nrv_per_unit_cents: number | null;
+  nrv_per_unit_usd: number | null;
+  total_nrv_cents: number | null;
+  total_nrv_usd: number | null;
+  first_lot_unit_cost_cents: number;
+  first_lot_unit_cost_usd: number;
+  latest_lot_unit_cost_cents: number;
+  latest_lot_unit_cost_usd: number;
+  unit_cost_inflation_pct: number;
+  lifo_reserve_cents: number;
+  lifo_reserve_usd: number;
+  cogs_cents: number;
+  cogs_usd: number;
+  gross_ending_inventory_cents: number;
+  gross_ending_inventory_usd: number;
+  lcnrv_writedown_cents: number;
+  lcnrv_writedown_usd: number;
+  net_ending_inventory_cents: number;
+  net_ending_inventory_usd: number;
+  ending_unit_cost_usd: number;
+  ending_layers: Array<Record<string, unknown>>;
+  methods: Record<string, Record<string, unknown>>;
+  gafs_conservation_verified: boolean;
+  unit_conservation_verified: boolean;
+  lifo_reserve_verified: boolean;
+  lcnrv_conservation_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry CPA ASC 330 inventory costing & LCNRV write-down journal line
+ * inside `InventoryCostingResponse.journal_entries` (`invcost-1.0`).
+ */
+export interface InventoryJournalEntry {
+  entry_type: "COGS_RECOGNITION" | "LCNRV_WRITEDOWN" | string;
+  account_code: string;
+  account_name: string;
+  account_type: "ASSET" | "CONTRA_ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE" | string;
+  debit_cents: number;
+  credit_cents: number;
+  debit_usd: number;
+  credit_usd: number;
+  memo: string;
+  /** Verbatim [invcost:...] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 330 Inventory Costing (FIFO / LIFO / WAC) & LCNRV Audit Engine response
+ * (`invcost-1.0`, POST /api/v1/seller/inventory-costing).
+ * Enforces exact `0c` Goods Available for Sale conservation across all 3 methods
+ * (`Opening + Purchases === COGS + Ending`, `gafs_conservation_verified`), exact per-SKU
+ * unit conservation (`unit_conservation_verified`), exact LIFO Reserve duality
+ * (`FIFO_End - LIFO_End === LIFO_COGS - FIFO_COGS`, `lifo_reserve_verified`), exact
+ * ASC 330-10-35 LCNRV carrying-value conservation (`lcnrv_conservation_verified`),
+ * balanced CPA GL entries (`journal_balanced`), and an RFC-6962 `invcost_merkle_root`.
+ */
+export interface InventoryCostingResponse {
+  schema_version: string;
+  shop_name: string;
+  period: string;
+  reporting_method: "FIFO" | "LIFO" | "WEIGHTED_AVERAGE" | string;
+  marginal_tax_rate_pct?: number;
+  generated_at?: string;
+  status: "AUDIT_READY" | "WRITEDOWN_ACTION_REQUIRED" | string;
+  summary: string;
+  summary_text: string;
+  method_comparison: Record<string, InventoryMethodTotals>;
+  lifo_reserve_usd: number;
+  lifo_reserve_cents: number;
+  lifo_tax_shield_usd: number;
+  lifo_tax_shield_cents?: number;
+  reporting_summary: InventoryMethodTotals;
+  skus: InventorySkuBreakdown[];
+  journal_entries: InventoryJournalEntry[];
+  total_debits_cents?: number;
+  total_credits_cents?: number;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  alerts: Array<Record<string, unknown>>;
+  /** True iff `Opening + Purchases === COGS + Ending` holds to exact `0c` across FIFO, LIFO & WAC. */
+  gafs_conservation_verified: boolean;
+  /** True iff `opening_units + purchased_units - sold_units === ending_units` on every SKU. */
+  unit_conservation_verified: boolean;
+  /** True iff `FIFO_End - LIFO_End === LIFO_COGS - FIFO_COGS === lifo_reserve_cents` (`0c` drift). */
+  lifo_reserve_verified: boolean;
+  /** True iff `gross_ending_inventory - lcnrv_writedown === net_ending_inventory` (`0c` drift) across all SKUs & methods. */
+  lcnrv_conservation_verified: boolean;
+  /** True iff CPA inventory costing & LCNRV journal debits equal credits to exact `0c`. */
+  journal_balanced: boolean;
+  merkle_leaf_count?: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing method totals, SKU layers & GL entries. */
+  invcost_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -6342,6 +6745,36 @@ export interface RevRecRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for optimizeTreasurySweep (POST /api/v1/seller/treasury-sweep).
+ */
+export interface TreasurySweepRequest extends RequestOptions {
+  demo?: boolean;
+  treasury_payload?: Record<string, unknown>;
+  shop_name?: string;
+  as_of_date?: string;
+  state_tax_rate_pct?: number;
+  federal_tax_rate_pct?: number;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for auditInventoryCosting (POST /api/v1/seller/inventory-costing).
+ */
+export interface InventoryCostingRequest extends RequestOptions {
+  demo?: boolean;
+  costing_payload?: Record<string, unknown>;
+  shop_name?: string;
+  period?: string;
+  reporting_method?: "FIFO" | "LIFO" | "WEIGHTED_AVERAGE";
+  marginal_tax_rate_pct?: number;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -6644,10 +7077,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.7):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.9):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.7 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v3.9 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -6661,7 +7094,9 @@ export function repliesToTxt(close: CloseBundle): string {
  *        auditArAging, auditPromoMargins,
  *        analyzeBudgetVariance, auditSuppliers,
  *        auditPayrollBurden, auditShippingInvoices,
- *        simulateCapTable, consolidateIntercompany.
+ *        simulateCapTable, consolidateIntercompany,
+ *        auditDebtCovenants, runRevRecWaterfall,
+ *        optimizeTreasurySweep, auditInventoryCosting.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -7505,6 +7940,45 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<RevRecResponse>(ENDPOINTS.sellerRevRec, body, transportOpts);
   }
+
+  // -- v3.9 Sidecar Engines (Treasury FDIC Sweep & ASC 330 Inventory Costing) -
+
+  /**
+   * Optimize corporate treasury cash allocation across FDIC-insured bank charters
+   * (`$250k` per-charter cap), ICS sweep networks, and state-tax-exempt US Treasury
+   * T-Bills (`treasury-1.0`), enforcing exact `0c` total-cash sweep conservation
+   * (`sweep_conservation_verified`), exact `0c` net transfer conservation
+   * (`transfer_conservation_verified`), zero uninsured FDIC exposure
+   * (`fdic_compliance_verified`), T+0 operating liquidity floor protection
+   * (`liquidity_floor_verified`), state-tax-exempt US Treasury TEY optimization,
+   * balanced CPA treasury GL entries (`journal_balanced`), and an RFC-6962
+   * `treasury_merkle_root`.
+   * POST /api/v1/seller/treasury-sweep.
+   */
+  async optimizeTreasurySweep(
+    req: TreasurySweepRequest = { demo: true },
+  ): Promise<TreasurySweepResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<TreasurySweepResponse>(ENDPOINTS.sellerTreasurySweep, body, transportOpts);
+  }
+
+  /**
+   * Audit ASC 330 inventory cost-flow valuation across FIFO, LIFO, and Weighted-Average
+   * Cost (WAC) with ASC 330-10-35 Lower of Cost or Net Realizable Value (LCNRV)
+   * write-down testing (`invcost-1.0`), enforcing exact `0c` Goods Available for Sale
+   * conservation (`Opening + Purchases === COGS + Ending`, `gafs_conservation_verified`),
+   * exact per-SKU unit conservation (`unit_conservation_verified`), exact LIFO Reserve
+   * duality (`FIFO_End - LIFO_End === LIFO_COGS - FIFO_COGS`, `lifo_reserve_verified`),
+   * exact LCNRV carrying-value conservation (`lcnrv_conservation_verified`), balanced
+   * CPA GL entries (`journal_balanced`), and an RFC-6962 `invcost_merkle_root`.
+   * POST /api/v1/seller/inventory-costing.
+   */
+  async auditInventoryCosting(
+    req: InventoryCostingRequest = { demo: true },
+  ): Promise<InventoryCostingResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<InventoryCostingResponse>(ENDPOINTS.sellerInventoryCosting, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -7525,50 +7999,52 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.8 parity — 43 endpoints)
- *  POST /api/v1/seller/briefing         { demo, folder?, seed }       -> BriefingBundle
- *  POST /api/v1/seller/scenarios/run    { demo, folder?, seed }       -> ScenariosResult
- *  POST /api/v1/seller/operations       { demo, seed }                -> OperationsResult
- *  POST /api/v1/seller/close            { demo, folder?, seed, shop } -> CloseBundle
- *  POST /api/v1/analyze                 { records }                   -> AnalyzeResult
- *  GET  /health                                                       -> HealthResult
- *  POST /api/v1/seller/verify           { close, proof | close_dir }  -> VerifyCloseResult
- *  POST /api/v1/seller/simulate         { demo, price_change_pct... } -> SimulateProfitResult
- *  GET  /api/v1/seller/history          ?shop=...&limit=...           -> CloseHistoryResult
- *  POST /api/v1/seller/tax-reserve      { demo, income_tax_rate_pct } -> TaxCashReserveResult
- *  POST /api/v1/seller/prove            { claim_id, proof | demo }    -> SelectiveDisclosureResult
- *  POST /api/v1/seller/ledger           { demo, currency, format }    -> AccountingLedgerResult
- *  POST /api/v1/seller/diff             { demo | close_a, close_b }   -> CloseDiffResult
- *  POST /api/v1/seller/audit-packet     { demo, format: json | zip }  -> AuditPacketResult | zip
- *  POST /api/v1/seller/fx               { demo, base_currency }       -> FxNormalizeResult
- *  POST /api/v1/seller/sentinel         { demo | close, thresholds }  -> MarginSentinelResult
- *  POST /api/v1/seller/notify           { demo | close, channel }     -> NotifyPayloadResult
- *  POST /api/v1/seller/fee-audit        { demo | folder | close }     -> FeeAuditResult
- *  POST /api/v1/seller/portfolio        { demo | shops | closes }     -> PortfolioConsolidationResult
- *  POST /api/v1/seller/runway           { demo | close, horizon_days } -> CashRunwayResult
- *  POST /api/v1/seller/cohorts          { demo | events | folder }    -> CohortLtvResult
- *  POST /api/v1/seller/tax-season       { demo | closes | close }     -> TaxSeasonResult
- *  POST /api/v1/seller/pricing          { demo | close | folder }     -> PricingOptimizerResult
- *  POST /api/v1/seller/landed-cost      { demo | items | shipment }   -> LandedCostResult
- *  POST /api/v1/seller/dead-stock       { demo | close | folder }     -> DeadStockResult
- *  POST /api/v1/seller/ad-roas          { demo | campaigns | close }  -> AdRoasResult
- *  POST /api/v1/seller/cfo              { demo | close | folder }     -> CfoBriefResult
- *  POST /api/v1/seller/subscriptions    { demo | events | folder }    -> SubscriptionMetricsReport
- *  POST /api/v1/seller/nexus            { demo | orders | folder }    -> NexusAuditReport
- *  POST /api/v1/seller/payouts          { demo | payouts | deposits } -> PayoutReconcileReport
- *  POST /api/v1/seller/chargebacks      { demo | orders | disputes }  -> ChargebackShieldReport
- *  POST /api/v1/seller/statements       { demo | close | balances }   -> FinancialStatementsReport
- *  POST /api/v1/seller/rebalance        { demo | warehouses | lanes } -> WarehouseRebalanceReport
- *  POST /api/v1/seller/ar-aging         { demo | invoices | accounts } -> ArAgingReport
- *  POST /api/v1/seller/promo-audit      { demo | orders | promo_rules } -> PromoAuditReport
- *  POST /api/v1/seller/budget-variance  { demo | plan_data | lines }  -> BudgetVarianceReport
- *  POST /api/v1/seller/suppliers        { demo | pos | folder }       -> SupplierScorecardReport
- *  POST /api/v1/seller/payroll          { demo | employees | folder } -> PayrollBurdenReport
- *  POST /api/v1/seller/shipping-audit   { demo | shipments | folder } -> ShippingAuditReport
- *  POST /api/v1/seller/cap-table        { demo | cap_table_payload }  -> CapTableResponse
- *  POST /api/v1/seller/intercompany     { demo | consolidation_payload } -> IntercompanyResponse
- *  POST /api/v1/seller/debt-covenants   { demo | debt_payload, sofr_shock_bps } -> DebtCovenantsResponse
- *  POST /api/v1/seller/rev-rec          { demo | rev_rec_payload, report_period } -> RevRecResponse
+ * ENDPOINT MAP (v3.9 parity — 45 endpoints)
+ *  POST /api/v1/seller/briefing           { demo, folder?, seed }       -> BriefingBundle
+ *  POST /api/v1/seller/scenarios/run      { demo, folder?, seed }       -> ScenariosResult
+ *  POST /api/v1/seller/operations         { demo, seed }                -> OperationsResult
+ *  POST /api/v1/seller/close              { demo, folder?, seed, shop } -> CloseBundle
+ *  POST /api/v1/analyze                   { records }                   -> AnalyzeResult
+ *  GET  /health                                                         -> HealthResult
+ *  POST /api/v1/seller/verify             { close, proof | close_dir }  -> VerifyCloseResult
+ *  POST /api/v1/seller/simulate           { demo, price_change_pct... } -> SimulateProfitResult
+ *  GET  /api/v1/seller/history            ?shop=...&limit=...           -> CloseHistoryResult
+ *  POST /api/v1/seller/tax-reserve        { demo, income_tax_rate_pct } -> TaxCashReserveResult
+ *  POST /api/v1/seller/prove              { claim_id, proof | demo }    -> SelectiveDisclosureResult
+ *  POST /api/v1/seller/ledger             { demo, currency, format }    -> AccountingLedgerResult
+ *  POST /api/v1/seller/diff               { demo | close_a, close_b }   -> CloseDiffResult
+ *  POST /api/v1/seller/audit-packet       { demo, format: json | zip }  -> AuditPacketResult | zip
+ *  POST /api/v1/seller/fx                 { demo, base_currency }       -> FxNormalizeResult
+ *  POST /api/v1/seller/sentinel           { demo | close, thresholds }  -> MarginSentinelResult
+ *  POST /api/v1/seller/notify             { demo | close, channel }     -> NotifyPayloadResult
+ *  POST /api/v1/seller/fee-audit          { demo | folder | close }     -> FeeAuditResult
+ *  POST /api/v1/seller/portfolio          { demo | shops | closes }     -> PortfolioConsolidationResult
+ *  POST /api/v1/seller/runway             { demo | close, horizon_days } -> CashRunwayResult
+ *  POST /api/v1/seller/cohorts            { demo | events | folder }    -> CohortLtvResult
+ *  POST /api/v1/seller/tax-season         { demo | closes | close }     -> TaxSeasonResult
+ *  POST /api/v1/seller/pricing            { demo | close | folder }     -> PricingOptimizerResult
+ *  POST /api/v1/seller/landed-cost        { demo | items | shipment }   -> LandedCostResult
+ *  POST /api/v1/seller/dead-stock         { demo | close | folder }     -> DeadStockResult
+ *  POST /api/v1/seller/ad-roas            { demo | campaigns | close }  -> AdRoasResult
+ *  POST /api/v1/seller/cfo                { demo | close | folder }     -> CfoBriefResult
+ *  POST /api/v1/seller/subscriptions      { demo | events | folder }    -> SubscriptionMetricsReport
+ *  POST /api/v1/seller/nexus              { demo | orders | folder }    -> NexusAuditReport
+ *  POST /api/v1/seller/payouts            { demo | payouts | deposits } -> PayoutReconcileReport
+ *  POST /api/v1/seller/chargebacks        { demo | orders | disputes }  -> ChargebackShieldReport
+ *  POST /api/v1/seller/statements         { demo | close | balances }   -> FinancialStatementsReport
+ *  POST /api/v1/seller/rebalance          { demo | warehouses | lanes } -> WarehouseRebalanceReport
+ *  POST /api/v1/seller/ar-aging           { demo | invoices | accounts } -> ArAgingReport
+ *  POST /api/v1/seller/promo-audit        { demo | orders | promo_rules } -> PromoAuditReport
+ *  POST /api/v1/seller/budget-variance    { demo | plan_data | lines }  -> BudgetVarianceReport
+ *  POST /api/v1/seller/suppliers          { demo | pos | folder }       -> SupplierScorecardReport
+ *  POST /api/v1/seller/payroll            { demo | employees | folder } -> PayrollBurdenReport
+ *  POST /api/v1/seller/shipping-audit     { demo | shipments | folder } -> ShippingAuditReport
+ *  POST /api/v1/seller/cap-table          { demo | cap_table_payload }  -> CapTableResponse
+ *  POST /api/v1/seller/intercompany       { demo | consolidation_payload } -> IntercompanyResponse
+ *  POST /api/v1/seller/debt-covenants     { demo | debt_payload, sofr_shock_bps } -> DebtCovenantsResponse
+ *  POST /api/v1/seller/rev-rec            { demo | rev_rec_payload, report_period } -> RevRecResponse
+ *  POST /api/v1/seller/treasury-sweep     { demo | treasury_payload, as_of_date } -> TreasurySweepResponse
+ *  POST /api/v1/seller/inventory-costing  { demo | costing_payload, reporting_method } -> InventoryCostingResponse
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -7621,6 +8097,8 @@ export const ENDPOINTS = {
   sellerIntercompany: "/api/v1/seller/intercompany",
   sellerDebtCovenants: "/api/v1/seller/debt-covenants",
   sellerRevRec: "/api/v1/seller/rev-rec",
+  sellerTreasurySweep: "/api/v1/seller/treasury-sweep",
+  sellerInventoryCosting: "/api/v1/seller/inventory-costing",
 } as const;
 
 /** Endpoint path union type. */

@@ -1,5 +1,5 @@
 /**
- * Omni-One v3.8 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
+ * Omni-One v3.9 — Structured Knowledge Base for Showcase, Quickstart & Living Docs
  * ============================================================================
  * Zero external JSON fetches needed: works seamlessly over https://, localhost,
  * and offline file:// with instant search and zero layout shift.
@@ -89,19 +89,19 @@
       id: "unix",
       label: "macOS / Linux",
       time: "~60 seconds",
-      summary: "Install once in a clean virtualenv, run Debt Schedule & Bank Covenant Audits plus ASC 606 Deferred Revenue Waterfalls alongside Startup Cap Table, Intercompany Consolidation, GAAP 3-Statements & the 10-engine CFO Brief, and verify the whole repo with make verify.",
+      summary: "Install once in a clean virtualenv, run Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimization plus ASC 330 Perpetual Inventory Costing (FIFO/LIFO/WAVG & LCNRV) alongside Debt Covenants, ASC 606, Cap Table, GAAP 3-Statements & the 10-engine CFO Brief, and verify the whole repo with make verify.",
       steps: [
         {
           num: "01",
           title: "Clone & install offline core ($0 dependencies)",
           cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
-          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, root ARCHITECTURE.md codebase map, Quad-Facade modular architecture (ADR-0008..0019 · 6.0 ms SDK / 6.6 ms CLI import), 4,124+ property proofs & make verify."
+          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, root ARCHITECTURE.md codebase map, Quad-Facade modular architecture (ADR-0008..0020 · 20-ADR Milestone · 6.0 ms SDK / 6.6 ms CLI import), 4,404+ property proofs & make verify."
         },
         {
           num: "02",
-          title: "Run Debt Covenant Stress Audit & ASC 606 Deferred Revenue Waterfall",
-          cmd: "omni-one debt-covenants --demo && omni-one rev-rec --demo",
-          note: "Exact amortization ($1.18M debt · 40.62% RBF APR · DSCR 0.99x COVENANT_BREACH · -$127.9k EBITDA cushion · SOFR +0..+300 bps · $52.8k GL 0c) + ASC 606 25-mo waterfall ($112k Net TCV · $80.4k Deferred = $60.4k ST + $20k LT · 8% breakage · $31.1k GL 0c)."
+          title: "Run Corporate Treasury FDIC Sweep & ASC 330 Perpetual Inventory Costing Audit",
+          cmd: "omni-one treasury-sweep --demo && omni-one inventory-costing --demo",
+          note: "Exact FDIC sweep ($1.45M cash · $800k -> $0 uninsured · APY 0.37% -> 4.03% / 4.45% TEY · +$53,114.92/yr gross · $5,421.90/yr CA tax saved · $1.25M GL 0c) + ASC 330 costing ($40,060 GAFS · FIFO $23,700 / LIFO $25,595 / WAVG $24,607.37 · $1,895 LIFO reserve · $1,200 LCNRV · $24.9k GL 0c)."
         },
         {
           num: "03",
@@ -115,7 +115,7 @@
       id: "mcp",
       label: "Claude / Cursor MCP",
       time: "~30 seconds",
-      summary: "Connect modular MCP v3.8: attach all 56 tools, 35 live resource URIs (33 concrete + 2 URI templates), and 4 zero-math prompts from src/omni_one/mcp/ (v3.8.0) with atomic config backups.",
+      summary: "Connect modular MCP v3.9: attach all 58 tools, 37 live resource URIs (35 concrete + 2 URI templates), and 4 zero-math prompts from src/omni_one/mcp/ (v3.9.0) with atomic config backups.",
       steps: [
         {
           num: "01",
@@ -125,15 +125,15 @@
         },
         {
           num: "02",
-          title: "Verify all stdio protocol invariants (MCP v3.8 · 56 Tools · 35 URIs)",
+          title: "Verify all stdio protocol invariants (MCP v3.9 · 58 Tools · 37 URIs)",
           cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 56/56 tool schemas (incl. debt_covenants, rev_rec, cap_table, intercompany, payroll, shipping_audit, budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus & cfo_brief), 35 resource URIs (incl. omni://shop/debt-covenants & omni://shop/rev-rec), and 4 prompts."
+          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 58/58 tool schemas (incl. treasury_sweep, inventory_costing, debt_covenants, rev_rec, cap_table, intercompany, payroll, shipping_audit, budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus & cfo_brief), 37 resource URIs (incl. omni://shop/treasury-sweep & omni://shop/inventory-costing), and 4 prompts."
         },
         {
           num: "03",
           title: "Ask Claude grounded executive questions (zero LLM math)",
-          cmd: "\"Read omni://shop/debt-covenants and omni://shop/rev-rec — quote exact DSCR (0.99x COVENANT_BREACH), RBF true effective APR (40.62%), and ASC 606 Ending Deferred Revenue ($80,400.00 = $60,400 ST + $20,000 LT) verbatim.\"",
-          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single amortization cent, covenant ratio, RBF APR, ASC 606 SSP dollar, or Merkle root."
+          cmd: "\"Read omni://shop/treasury-sweep and omni://shop/inventory-costing — quote exact FDIC uninsured cash ($800,000.00 -> $0.00), CA state tax saved ($5,421.90/yr), LIFO Reserve ($1,895.00), and LCNRV write-down ($1,200.00) verbatim.\"",
+          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single FDIC sweep cent, T-bill ACT/360 price, LIFO inventory layer, LCNRV impairment, or Merkle root."
         }
       ]
     },
@@ -141,7 +141,7 @@
       id: "browser",
       label: "Zero-Install Browser PWA",
       time: "Instant (0s)",
-      summary: "No Python, no terminal, no cloud account. Open our 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio) plus ALL 6 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio & #debt-studio) in Showcase Edition 3.8 directly over file:// with WiFi off.",
+      summary: "No Python, no terminal, no cloud account. Open our 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio) plus ALL 7 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio & #treasury-studio) in Showcase Edition 3.9 directly over file:// with WiFi off.",
       steps: [
         {
           num: "01",
@@ -161,11 +161,11 @@
         },
         {
           num: "03",
-          title: "Stress-test Debt Covenants (#debt-studio), Cap Tables (#captable-studio), VCP, Nexus, POAS & Runway offline",
-          cmd: "#debt-studio",
-          actionHref: "#debt-studio",
-          actionLabel: "Jump to #debt-studio Simulator ↓",
-          note: "6 live zero-CDN SVG studios right on this page (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio) plus our 3-minute visual export guide for Shopify, Etsy, Amazon, TikTok Shop, Square, and Stripe."
+          title: "Optimize FDIC Sweeps (#treasury-studio), Debt (#debt-studio), Cap Tables (#captable-studio), VCP, Nexus, POAS & Runway offline",
+          cmd: "#treasury-studio",
+          actionHref: "#treasury-studio",
+          actionLabel: "Jump to #treasury-studio Simulator ↓",
+          note: "7 live zero-CDN SVG studios right on this page (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio) plus our 3-minute visual export guide for Shopify, Etsy, Amazon, TikTok Shop, Square, and Stripe."
         }
       ]
     },
@@ -173,13 +173,13 @@
       id: "docker",
       label: "Docker & Self-Host",
       time: "~90 seconds",
-      summary: "Spin up the full FastAPI REST server (Quad-Facade api/routes/ per ADR-0009..ADR-0019), OpenAPI docs, and all offline PWAs including both Executive Studios (/close/#cfoStudio & /accountant/#statementsStudio) in a single verified container.",
+      summary: "Spin up the full FastAPI REST server (Quad-Facade api/routes/ per ADR-0009..ADR-0020), OpenAPI docs, and all offline PWAs including both Executive Studios (/close/#cfoStudio & /accountant/#statementsStudio) in a single verified container.",
       steps: [
         {
           num: "01",
           title: "Start the complete Omni-One container stack",
           cmd: "docker compose up -d",
-          note: "Serves Showcase Edition 3.8 (with #runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio & #debt-studio) at /showcase/, Daily Close PWA + CFO Studio at /close/, Accountant Verifier + 3-Statement Studio at /accountant/, and OpenAPI at /api/docs."
+          note: "Serves Showcase Edition 3.9 (with #runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio & #treasury-studio) at /showcase/, Daily Close PWA + CFO Studio at /close/, Accountant Verifier + 3-Statement Studio at /accountant/, and OpenAPI at /api/docs."
         },
         {
           num: "02",
@@ -189,9 +189,9 @@
         },
         {
           num: "03",
-          title: "Call Debt Covenants or ASC 606 Deferred Revenue REST APIs",
-          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/debt-covenants -H 'Content-Type: application/json' -d '{\"demo\": true}'",
-          note: "1-to-1 parity with Quad-Facade Python OmniOneClient (client.py -> sdk/) and @omni-one/sdk-ts v3.8.0 (334/334 offline checks · 86/86 contract PASS · REGEN PASS · 43 typed endpoints)."
+          title: "Call Corporate Treasury FDIC Sweep or ASC 330 Inventory Costing REST APIs",
+          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/treasury-sweep -H 'Content-Type: application/json' -d '{\"demo\": true}'",
+          note: "1-to-1 parity with Quad-Facade Python OmniOneClient (client.py -> sdk/) and @omni-one/sdk-ts v3.9.0 (364/364 offline checks · 86/86 contract PASS · REGEN PASS · 45 typed endpoints)."
         }
       ]
     },
@@ -199,7 +199,7 @@
       id: "windows",
       label: "Windows PowerShell",
       time: "~60 seconds",
-      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP v3.8 (56 tools · 35 URIs) support.",
+      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP v3.9 (58 tools · 37 URIs) support.",
       steps: [
         {
           num: "01",
@@ -209,21 +209,21 @@
         },
         {
           num: "02",
-          title: "Run Debt Covenant Stress Audit, ASC 606 Rev-Rec & GAAP Lender Pack",
-          cmd: "omni-one debt-covenants --demo; omni-one rev-rec --demo; omni-one statements --demo --html-out .\\omni-financial-statements.html",
-          note: "Exact debt covenants ($1.18M debt · 40.62% RBF APR · DSCR 0.99x BREACH), ASC 606 25-mo deferred-revenue waterfall ($80.4k Deferred = $60.4k ST + $20k LT · 0c), and 4-way exact 0c GAAP tie-out."
+          title: "Run Corporate Treasury FDIC Sweep, ASC 330 Costing & GAAP Lender Pack",
+          cmd: "omni-one treasury-sweep --demo; omni-one inventory-costing --demo; omni-one statements --demo --html-out .\\omni-financial-statements.html",
+          note: "Exact FDIC sweep ($800k -> $0 uninsured · +$53,114.92/yr gross · $5,421.90/yr CA tax saved), ASC 330 FIFO/LIFO/WAVG costing ($1,895 LIFO reserve · $1,200 LCNRV), and 4-way exact 0c GAAP tie-out."
         },
         {
           num: "03",
           title: "Connect Cursor or Claude Desktop on Windows",
           cmd: "omni-one mcp install --client cursor",
-          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 56 tools & 35 URIs)."
+          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 58 tools & 37 URIs)."
         }
       ]
     }
   };
 
-  /** 25 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
+  /** 26 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
   var DOCS_CHAPTERS = [
     {
       id: "quickstart",
@@ -238,10 +238,10 @@
       sections: [
         {
           heading: "Why sellers close the day instead of staring at dashboards",
-          body: "Small omnichannel shops and venture-backed brands drown in fragmented tabs: Shopify says one revenue number, 1.13x RBF advances hide a 40.62% effective APR that trips bank DSCR covenants, annual prepayments distort cash vs. ASC 606 GAAP revenue, circular Series A pool shuffles hide founder dilution, multi-entity trial balances double-count intercompany sales, payroll sheets miss FICA/FUTA wage caps, and parcel carriers overbill DIM air. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs concrete morning & boardroom decisions in under a second."
+          body: "Small omnichannel shops and venture-backed brands drown in fragmented tabs: idle bank balances sit above the $250k FDIC cap earning 0.37% instead of 4.03% state-tax-exempt US T-Bills, unverified FIFO/LIFO/WAVG layers hide LCNRV inventory write-downs, 1.13x RBF advances mask a 40.62% effective APR that trips bank DSCR covenants, annual prepayments distort cash vs. ASC 606 GAAP revenue, circular Series A pool shuffles hide founder dilution, and parcel carriers overbill DIM air. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs concrete morning & boardroom decisions in under a second."
         },
         {
-          heading: "The 8-file Morning Bundle (+ 2 Executive Browser PWA Studios, 6 Live SVG Studios & 13-File Audit Packet)",
+          heading: "The 8-file Morning Bundle (+ 2 Executive Browser PWA Studios, 7 Live SVG Studios & 13-File Audit Packet)",
           bullets: [
             "morning_brief.html — 26.9 KB zero-CDN printable executive card with 3 inline SVG charts and 1-click mailto: POs",
             "cfo_brief.html & /close/#cfoStudio — 19.8 KB strict-CSP 10-engine Autonomous CFO Decision Brief sealed with RFC-6962 cfo_brief_merkle_root plus live Browser CFO Studio",
@@ -249,13 +249,13 @@
             "close.json & close.csv — Complete cited P&L, KPIs, SKU unit economics, and payout reconciliation",
             "reorder.csv & po.txt — Stockout urgency ranked by profit-at-risk plus ready-to-send supplier purchase orders",
             "replies.txt — Prioritized P0/P1 customer reply drafts citing exact [file:line] order evidence",
-            "proof.json — RFC-6962 SHA-256 Merkle receipt sealing every raw input byte and every extracted claim (tamper-testable live in #vcp-studio; Series A modeled in #captable-studio; bank covenants & SOFR stress live in #debt-studio)"
+            "proof.json — RFC-6962 SHA-256 Merkle receipt sealing every raw input byte and every extracted claim (tamper-testable live in #vcp-studio; Series A modeled in #captable-studio; bank covenants in #debt-studio; FDIC T-bill sweep live in #treasury-studio)"
           ]
         }
       ],
-      codeTitle: "Run your first verified close (+ v3.8 Debt Covenants & ASC 606 Deferred Revenue Waterfall)",
+      codeTitle: "Run your first verified close (+ v3.9 Treasury FDIC Sweep & ASC 330 Inventory Costing)",
       codeLang: "bash",
-      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Audit Debt Covenants ($1.18M · 40.62% RBF APR · DSCR 0.99x) & ASC 606 Deferred Revenue ($80.4k):\nomni-one debt-covenants --demo && omni-one rev-rec --demo\nomni-one statements --demo --html-out ./omni-financial-statements.html"
+      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Eliminate $800k uninsured FDIC risk (+$53,114.92/yr gross · $5,421.90/yr CA tax saved) & audit ASC 330 FIFO/LIFO/LCNRV:\nomni-one treasury-sweep --demo && omni-one inventory-costing --demo\nomni-one statements --demo --html-out ./omni-financial-statements.html"
     },
     {
       id: "tax-vault",
@@ -341,82 +341,82 @@
       id: "mcp-copilot",
       num: "Doc 05",
       track: "Developer & AI",
-      title: "Modular MCP v3.8 Copilot Guide — 56 Tools · 35 URIs (Claude · Cursor · Windsurf)",
+      title: "Modular MCP v3.9 Copilot Guide — 58 Tools · 37 URIs (Claude · Cursor · Windsurf)",
       readTime: "4 min read",
       sourcePath: "docs/wiki/05-mcp-ai-copilot-guide.md · src/omni_one/mcp/",
-      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules delivering MCP v3.8: 56 schema-complete tools, 35 resource URIs (33 concrete + 2 URI templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
+      summary: "Decomposed monolithic 1,796-LOC mcp_server.py into 6 cohesive modules delivering MCP v3.9: 58 schema-complete tools, 37 resource URIs (35 concrete + 2 URI templates), and 4 grounded Zero-LLM-Arithmetic Prompts over strictly isolated stdio.",
       diagram: "./assets/diagrams/03-mcp-architecture.svg",
-      diagramCaption: "Modular MCP v3.8 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
+      diagramCaption: "Modular MCP v3.9 separation of concerns: AI copilots converse naturally while all arithmetic stays strictly inside deterministic Python.",
       sections: [
         {
-          heading: "Modular src/omni_one/mcp/ Architecture (Quad-Facade · ADR-0008..ADR-0019)",
-          body: "Omni-One v3.8 (SERVER_INFO.version == '3.8.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a thin backward-compatible src/omni_one/mcp_server.py facade (mapped in root ARCHITECTURE.md alongside cli_commands/, api/routes/, and sdk/ in ADR-0011..ADR-0019). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
+          heading: "Modular src/omni_one/mcp/ Architecture (Quad-Facade · ADR-0008..ADR-0020)",
+          body: "Omni-One v3.9 (SERVER_INFO.version == '3.9.0') runs 6 cohesive modules — common.py, tools.py, resources.py, prompts.py, protocol.py, and __init__.py — behind a thin backward-compatible src/omni_one/mcp_server.py facade (mapped in root ARCHITECTURE.md alongside cli_commands/, api/routes/, and sdk/ in ADR-0011..ADR-0020). Tool dispatch redirects stdout to stderr so JSON-RPC framing is never corrupted, and prompts enforce verbatim quoting of deterministic outputs."
         },
         {
-          heading: "Protocol Negotiation & Live Resources (56 Tools · 35 URIs · 4 Prompts)",
+          heading: "Protocol Negotiation & Live Resources (58 Tools · 37 URIs · 4 Prompts)",
           bullets: [
             "Negotiates both MCP 2024-11-05 (default backward compatibility) and 2025-03-26",
-            "56 Tools: adds debt_covenants (Debt Schedule, Bank Covenants, RBF 40.62% True Effective APR, 4-Scenario SOFR Rate-Shock Stress & Balanced CPA Journal with 0c drift) and rev_rec (ASC 606 Revenue Recognition, Hamilton SSP Allocation, 25-mo Deferred Revenue Waterfall, Short-Term/Long-Term Split, Gift Card Breakage & Balanced CPA Journal with 0c drift) alongside cap_table, intercompany, payroll, shipping_audit, budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus, cfo_brief, ad_roas, landed_cost, dead_stock, tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
-            "33 Concrete Resources: omni://shop/debt-covenants, omni://shop/rev-rec, omni://shop/cap-table, omni://shop/intercompany, omni://shop/payroll, omni://shop/shipping-audit, omni://shop/budget-variance, omni://shop/suppliers, omni://shop/ar-aging, omni://shop/promo-audit, omni://shop/statements, omni://shop/rebalance, omni://shop/payouts, omni://shop/chargebacks, omni://shop/subscriptions, omni://shop/nexus, omni://shop/cfo-brief, omni://shop/ad-roas, omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/checklist, omni://vcp/spec",
+            "58 Tools: adds treasury_sweep (Corporate Treasury FDIC Sweep & US T-Bill Ladder Optimizer eliminating $800k uninsured cash, lifting APY 0.37% -> 4.03% / 4.45% TEY, +$53,114.92/yr gross, $5,421.90/yr CA state tax saved & $1.25M balanced GL with 0c drift) and inventory_costing (ASC 330 Perpetual FIFO/LIFO/WAVG Costing, $1,895.00 exact LIFO Reserve Duality, $1,200.00 LCNRV write-down & $24,900.00 balanced GL with 0c drift) alongside debt_covenants, rev_rec, cap_table, intercompany, payroll, shipping_audit, budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus, cfo_brief, ad_roas, landed_cost, dead_stock, tax_season, pricing_optimizer, cash_runway, cohort_ltv, fee_audit, portfolio_consolidate, margin_sentinel, notify_payload, audit_packet, fx_normalize, accounting_ledger, and diff_closes",
+            "35 Concrete Resources: omni://shop/treasury-sweep, omni://shop/inventory-costing, omni://shop/debt-covenants, omni://shop/rev-rec, omni://shop/cap-table, omni://shop/intercompany, omni://shop/payroll, omni://shop/shipping-audit, omni://shop/budget-variance, omni://shop/suppliers, omni://shop/ar-aging, omni://shop/promo-audit, omni://shop/statements, omni://shop/rebalance, omni://shop/payouts, omni://shop/chargebacks, omni://shop/subscriptions, omni://shop/nexus, omni://shop/cfo-brief, omni://shop/ad-roas, omni://shop/latest, omni://shop/tax-reserve, omni://shop/ledger, omni://shop/audit-manifest, omni://shop/sentinel, omni://shop/fee-audit, omni://portfolio/consolidated, omni://shop/runway, omni://shop/cohorts, omni://shop/tax-season, omni://shop/pricing, omni://shop/landed-cost, omni://shop/dead-stock, omni://shop/checklist, omni://vcp/spec",
             "2 URI Templates: omni://shop/{shop}/history and omni://shop/{shop}/claim/{claim_id}",
             "4 Grounded Prompts: morning_close_briefing, draft_customer_replies, draft_supplier_po, audit_and_prove_claim"
           ]
         }
       ],
-      codeTitle: "Install, inspect, and serve Modular MCP v3.8 (56 Tools · 35 URIs)",
+      codeTitle: "Install, inspect, and serve Modular MCP v3.9 (58 Tools · 37 URIs)",
       codeLang: "bash",
-      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (3.8.0), tools/list (56), resources/list (33), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
+      code: "# 1. Safe atomic client configuration (with .bak backup + sys.executable)\nomni-one mcp install --client claude      # or cursor | windsurf | claude-code | print\n\n# 2. Run the live JSON-RPC protocol inspector\nomni-one mcp inspect\n# -> PASS: initialize (3.9.0), tools/list (58), resources/list (35), templates (2), prompts (4)\n\n# 3. Clean removal anytime\nomni-one mcp uninstall --client claude"
     },
     {
       id: "architecture",
       num: "Doc 06",
       track: "Developer & AI",
-      title: "4-Layer Architecture, 39 Pure Sidecars, ARCHITECTURE.md & Quad-Facade Parity (ADR-0011..ADR-0019)",
+      title: "4-Layer Architecture, 41 Pure Sidecars, ARCHITECTURE.md & Quad-Facade Parity (ADR-0011..ADR-0020)",
       readTime: "5 min read",
-      sourcePath: "ARCHITECTURE.md · docs/wiki/06-architecture-and-sidecars.md · ADR-0008..0019",
-      summary: "How 167+ typed Python modules (PEP 561 py.typed) maintain 4,000+ passing offline tests, 4,124+ full-platform algebraic property proofs (2,544 in v3 across 20 engines), root ARCHITECTURE.md & make verify, ALL 7/7 Core Wiki Handbooks, 6 Live Zero-CDN Browser Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio) + 2 Executive PWA Studios, Quad-Facade modularization across MCP/CLI/REST/SDK (ADR-0011..ADR-0019), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
+      sourcePath: "ARCHITECTURE.md · docs/wiki/06-architecture-and-sidecars.md · ADR-0008..0020",
+      summary: "How 169+ typed Python modules (PEP 561 py.typed) maintain 4,400+ passing offline tests, 4,404+ full-platform algebraic property proofs (2,824 in v3 across 22 engines), root ARCHITECTURE.md & make verify, ALL 7/7 Core Wiki Handbooks, 20 Accepted ADRs (ADR-0020 Milestone), 40-Engine Benchmarks Milestone, 7 Live Zero-CDN Browser Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio) + 2 Executive PWA Studios, Quad-Facade modularization across MCP/CLI/REST/SDK (ADR-0011..ADR-0020), exact Hamilton apportionment (ADR-0010), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, and CI link gating.",
       sections: [
         {
-          heading: "The Pure-Sidecar Rule, Root ARCHITECTURE.md & Quad-Facade Modular Architecture (ADR-0002..ADR-0019)",
-          body: "Every v2.1–v3.8 capability (39 pure sidecars & orchestrators — adding Debt Schedule, Bank Covenants & SOFR Rate-Shock Stress Engine and ASC 606 Revenue Recognition & Deferred Revenue Waterfall Engine alongside Startup Cap Table, Multi-Entity Intercompany Consolidation, Employer Payroll Burden, Parcel Shipping Carrier DIM/GSR Auditor, FP&A Budget-vs-Actuals, Supplier OTIF Scorecard, B2B Wholesale AR Aging & CECL Shield, Promo Margin Auditor, GAAP 3-Statement Package, Multi-Warehouse Inventory Rebalancer, Multi-Processor Payout Reconciler, Visa/Mastercard Chargeback Shield, Subscription MRR Waterfall, 51-Jurisdiction US Nexus Monitor, Autonomous CFO Brief Orchestrator, Ad-Spend POAS Engine, Landed-Cost Tariff Shield, Dead-Stock Liquidation Planner, IRS 1099-K Tax Season Engine, SKU Pricing Optimizer, Cash Runway Planner, Privacy-Safe Cohorts, 8-Channel Fee Auditor, Portfolio Consolidator, Shell Completions, Margin Sentinel, Zero-Network Digests, Self-Verifying Audit Packets, 12-Currency FX, Double-Entry Ledger, Close Diff, Tax Vault, Morning Brief HTML, Proof Cards, Action Checklists, Folder Watcher, and MCP Installer) is documented in our matklad-inspired root ARCHITECTURE.md and runs behind thin backward-compatible facades across ALL FOUR user-facing surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/), REST API (api/ops.py -> api/routes/), and Python SDK (client.py -> sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py)."
+          heading: "The Pure-Sidecar Rule, Root ARCHITECTURE.md & Quad-Facade Modular Architecture (ADR-0002..ADR-0020)",
+          body: "Every v2.1–v3.9 capability (41 pure sidecars & orchestrators — adding Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimizer and ASC 330 Perpetual Inventory Costing [FIFO/LIFO/WAVG] & LCNRV Valuation Auditor alongside Debt Covenants, ASC 606 Revenue Recognition, Startup Cap Table, Multi-Entity Intercompany Consolidation, Employer Payroll Burden, Parcel Shipping Carrier DIM/GSR Auditor, FP&A Budget-vs-Actuals, Supplier OTIF Scorecard, B2B Wholesale AR Aging & CECL Shield, Promo Margin Auditor, GAAP 3-Statement Package, Multi-Warehouse Inventory Rebalancer, Multi-Processor Payout Reconciler, Visa/Mastercard Chargeback Shield, Subscription MRR Waterfall, 51-Jurisdiction US Nexus Monitor, Autonomous CFO Brief Orchestrator, Ad-Spend POAS Engine, Landed-Cost Tariff Shield, Dead-Stock Liquidation Planner, IRS 1099-K Tax Season Engine, SKU Pricing Optimizer, Cash Runway Planner, Privacy-Safe Cohorts, 8-Channel Fee Auditor, Portfolio Consolidator, Shell Completions, Margin Sentinel, Zero-Network Digests, Self-Verifying Audit Packets, 12-Currency FX, Double-Entry Ledger, Close Diff, Tax Vault, Morning Brief HTML, Proof Cards, Action Checklists, Folder Watcher, and MCP Installer) is documented in our matklad-inspired root ARCHITECTURE.md and runs behind thin backward-compatible facades across ALL FOUR user-facing surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/), REST API (api/ops.py -> api/routes/), and Python SDK (client.py -> sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py)."
         },
         {
-          heading: "4,124+ Full-Platform Algebraic Property Proofs, OSS Governance & Docs Link Gate",
+          heading: "4,404+ Full-Platform Algebraic Property Proofs, 20-ADR Milestone & Docs Link Gate",
           bullets: [
-            "ADR-0019 codifies exact integer-cent Debt Schedule Amortization, Rational-Bisection RBF Effective APR (40.62% APR / 49.10% EAR), 5 Bank Covenant Gates & SOFR Rate-Shock Stress (amortization_conservation_verified, debt_service_conservation_verified, journal_balanced: True, 0c drift; $1,180,000.00 Total Debt, DSCR 0.99x BREACH, -$127,947.35 EBITDA Cushion, $52,804.83 GL) and 5-way exact integer-cent ASC 606 Revenue Recognition & Deferred Revenue Waterfall (ssp_conservation_verified, recognition_conservation_verified, rollforward_conservation_verified, liability_split_verified, journal_balanced: True, 0c drift; Net TCV $112,000.00, Ending Deferred $80,400.00 = $60,400 ST + $20,000 LT, $31,100.00 GL)",
-            "ADR-0018 codifies exact rational Startup Cap Table fixed-point Series A + SAFE/Note + pool-shuffle dilution, Hamilton 10,000 bps exact ownership & iterative exit waterfall conservation (17,014,513 FD shares, Founders 49.96%, $20M Exit $11,101,633.37) and 5-way exact integer-cent Multi-Entity Intercompany Consolidation with ASC 830 FX CTA (+$7,400) & 1190 suspense isolation ($762,800 BS, 0c drift)",
-            "ADR-0017, ADR-0016 & ADR-0015 codify exact statutory wage-cap Payroll Burden ($168.6k SS / $7k FUTA), ROUND_CEILING Shipping DIM/GSR Audits, 3-way FP&A Price/Volume + Supplier Cost-Creep conservation, 5-bucket CECL AR aging, and signed-exact rational Hamilton promo stacking conservation",
-            "tests/unit/test_property_invariants.py + _v2.py + _v3.py run 4,124+ deterministic randomized algebraic proofs (2,544 in v3 across 20 engines — crossing 4,000+ proofs) covering VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio, Cash Runway, Cohort Zero-PII, Tax Season, Pricing, Landed-Cost, Dead-Stock, Ad-Spend, CFO Brief, MRR Waterfall, 51-State Nexus, Payouts, Chargebacks, GAAP 3-Statement Tie-Out, Multi-Warehouse Rebalancer, B2B AR Aging (CECL), Promo Discount-Stacking, FP&A Budget Variance, Supplier Scorecard, Employer Payroll Burden, Parcel Shipping DIM/GSR, Startup Cap Table, Multi-Entity Intercompany Consolidation, Debt Covenants & ASC 606 Revenue Recognition",
-            "Root OSS Governance: ARCHITECTURE.md, modernized CONTRIBUTING.md & SECURITY.md, unified Makefile (make verify), .github/PULL_REQUEST_TEMPLATE.md, ALL 7/7 Core Wiki Handbooks, 6 Live Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio) + 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio), Zero DeprecationWarnings & scripts/check_docs_links.py (0 broken links)"
+            "ADR-0020 (20-ADR Milestone!) codifies exact integer-cent Corporate Treasury FDIC Sweep & US T-Bill Ladder Optimization (sweep_conservation_verified, transfer_conservation_verified, fdic_compliance_verified, liquidity_floor_verified, journal_balanced: True, 0c drift; $1,450,000 cash, $800,000 -> $0 uninsured, APY 0.37% -> 4.03% / 4.45% CA TEY, +$53,114.92/yr gross, +$40,849.54/yr after-tax, $5,421.90/yr CA tax saved, $1,250,000 GL) and ASC 330 Perpetual Inventory Costing & LCNRV Audit (gafs_conservation_verified, unit_conservation_verified, lifo_reserve_verified, lcnrv_conservation_verified, journal_balanced: True, 0c drift; $40,060 GAFS, FIFO $23,700 / LIFO $25,595 / WAVG $24,607.37, $1,895.00 exact LIFO Reserve Duality, $1,200.00 LCNRV write-down, $24,900.00 GL)",
+            "ADR-0019 codifies exact integer-cent Debt Schedule Amortization, Rational-Bisection RBF Effective APR (40.62% APR / 49.10% EAR), 5 Bank Covenant Gates & SOFR Rate-Shock Stress ($1,180,000 Total Debt, DSCR 0.99x BREACH, $52,804.83 GL) and 5-way exact integer-cent ASC 606 Revenue Recognition & Deferred Revenue Waterfall (Net TCV $112,000, Ending Deferred $80,400 = $60,400 ST + $20,000 LT, $31,100 GL)",
+            "ADR-0018, ADR-0017, ADR-0016 & ADR-0015 codify exact rational Startup Cap Table dilution & ASC 830 Intercompany Consolidation, statutory wage-cap Payroll Burden & ROUND_CEILING Shipping DIM/GSR Audits, 3-way FP&A Price/Volume + Supplier Cost-Creep conservation, 5-bucket CECL AR aging, and signed-exact rational Hamilton promo stacking conservation",
+            "tests/unit/test_property_invariants.py + _v2.py + _v3.py run 4,404+ deterministic randomized algebraic proofs (2,824 in v3 across 22 engines) covering VCP Merkle, JCS, Ledger, Diff, FX, Fee Auditor, Portfolio, Cash Runway, Cohort Zero-PII, Tax Season, Pricing, Landed-Cost, Dead-Stock, Ad-Spend, CFO Brief, MRR Waterfall, 51-State Nexus, Payouts, Chargebacks, GAAP 3-Statement Tie-Out, Multi-Warehouse Rebalancer, B2B AR Aging (CECL), Promo Discount-Stacking, FP&A Budget Variance, Supplier Scorecard, Employer Payroll Burden, Parcel Shipping DIM/GSR, Startup Cap Table, Multi-Entity Intercompany Consolidation, Debt Covenants, ASC 606 Revenue Recognition, Treasury FDIC Sweep & ASC 330 Inventory Costing",
+            "Root OSS Governance: ARCHITECTURE.md, modernized CONTRIBUTING.md & SECURITY.md, unified Makefile (make verify), .github/PULL_REQUEST_TEMPLATE.md, ALL 7/7 Core Wiki Handbooks, 7 Live Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio) + 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio), Zero DeprecationWarnings & scripts/check_docs_links.py (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Verify the entire v3.8 architecture, 4,124+ property proofs & docs gates",
+      codeTitle: "Verify the entire v3.9 architecture, 4,404+ property proofs & docs gates",
       codeLang: "bash",
-      code: "make verify                                    # 1-command full OSS gate (ruff + mypy + docs + pytest + TS SDK)\nnode sdks/ts/tests/run.mjs                     # -> 334/334 @omni-one/sdk-ts v3.8 checks PASS (86/86 contract · REGEN PASS)\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
+      code: "make verify                                    # 1-command full OSS gate (ruff + mypy + docs + pytest + TS SDK)\nnode sdks/ts/tests/run.mjs                     # -> 364/364 @omni-one/sdk-ts v3.9 checks PASS (86/86 contract · REGEN PASS)\npython3 evals/run.py --corpus evals/corpus     # -> 6/6 shops PASS (golden $169.09, 0 warnings)"
     },
     {
       id: "cli-api-sdk",
       num: "Doc 07",
       track: "Developer & AI",
-      title: "CLI, REST OpenAPI & Quad-Facade Python / TypeScript SDK v3.8 Reference",
+      title: "CLI, REST OpenAPI & Quad-Facade Python / TypeScript SDK v3.9 Reference",
       readTime: "4 min read",
       sourcePath: "docs/wiki/07-cli-api-sdk-reference.md · docs/API.md · sdks/ts/",
-      summary: "One consistent contract across 36 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Quad-Facade FastAPI close & sidecar routes (including /debt-covenants, /rev-rec, /cap-table, /intercompany, /payroll, /shipping-audit, /budget-variance, /suppliers, /ar-aging, /promo-audit, /statements, /rebalance, /payouts, /chargebacks, /subscriptions, /nexus, /cfo, /ad-roas, /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed Quad-Facade Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v3.8.0.",
+      summary: "One consistent contract across 38 modular CLI commands (plus bash/zsh/fish completions & JSON diagnostics), Quad-Facade FastAPI close & sidecar routes (including /treasury-sweep, /inventory-costing, /debt-covenants, /rev-rec, /cap-table, /intercompany, /payroll, /shipping-audit, /budget-variance, /suppliers, /ar-aging, /promo-audit, /statements, /rebalance, /payouts, /chargebacks, /subscriptions, /nexus, /cfo, /ad-roas, /landed-cost, /dead-stock, /tax-season, /pricing, /runway, /cohorts, /fee-audit, /portfolio, /sentinel, /notify, /audit-packet and /fx), typed Quad-Facade Python SDK (PEP 561 py.typed), and zero-dependency @omni-one/sdk-ts v3.9.0.",
       sections: [
         {
-          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v3.8)",
+          heading: "Core Endpoints & Full Python / TypeScript SDK Parity (v3.9)",
           bullets: [
             "12 Autonomous Close Routes: /api/v1/{seller,cashflow,returns,forecast,revops,ops,reputation,rollup,pipeline,micro,vision,auto}/close",
-            "36 v2.1–v3.8 Pure-Sidecar & Orchestration Routes: POST /api/v1/seller/{debt-covenants,rev-rec,cap-table,intercompany,payroll,shipping-audit,budget-variance,suppliers,ar-aging,promo-audit,statements,rebalance,payouts,chargebacks,subscriptions,nexus,cfo,ad-roas,landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
-            "Quad-Facade Python SDK (src/omni_one/client.py -> src/omni_one/sdk/, 0 # type: ignore, 6.0 ms cold import): transparent local vs. HTTP parity incl. .audit_debt_covenants(), .run_rev_rec_waterfall(), .simulate_cap_table(), .consolidate_intercompany(), .audit_payroll_burden(), .audit_shipping_invoices(), .analyze_budget_variance(), .audit_suppliers(), .audit_ar_aging(), .audit_promo_margins(), .build_financial_statements(), .plan_warehouse_rebalance(), .reconcile_payouts(), .audit_chargebacks(), .analyze_subscriptions(), .audit_nexus(), .cfo_brief(), .analyze_ad_roas(), .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
-            "TypeScript SDK (@omni-one/sdk-ts v3.8.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 334/334 offline checks passing, 86/86 contract checks passing, and REGEN PASS across 43 typed endpoints (adding auditDebtCovenants and runRevRecWaterfall)"
+            "38 v2.1–v3.9 Pure-Sidecar & Orchestration Routes: POST /api/v1/seller/{treasury-sweep,inventory-costing,debt-covenants,rev-rec,cap-table,intercompany,payroll,shipping-audit,budget-variance,suppliers,ar-aging,promo-audit,statements,rebalance,payouts,chargebacks,subscriptions,nexus,cfo,ad-roas,landed-cost,dead-stock,tax-season,pricing,runway,cohorts,fee-audit,portfolio,sentinel,notify,audit-packet,fx,ledger,diff,prove,tax-reserve}, GET|POST /api/v1/seller/{digest.html,checklist}",
+            "Quad-Facade Python SDK (src/omni_one/client.py -> src/omni_one/sdk/, 0 # type: ignore, 6.0 ms cold import): transparent local vs. HTTP parity incl. .optimize_treasury_sweep(), .audit_inventory_costing(), .audit_debt_covenants(), .run_rev_rec_waterfall(), .simulate_cap_table(), .consolidate_intercompany(), .audit_payroll_burden(), .audit_shipping_invoices(), .analyze_budget_variance(), .audit_suppliers(), .audit_ar_aging(), .audit_promo_margins(), .build_financial_statements(), .plan_warehouse_rebalance(), .reconcile_payouts(), .audit_chargebacks(), .analyze_subscriptions(), .audit_nexus(), .cfo_brief(), .analyze_ad_roas(), .compute_landed_costs(), .analyze_dead_stock(), .reconcile_tax_season(), .optimize_pricing(), .simulate_cash_runway(), .analyze_cohorts(), .fee_audit(), .consolidate_portfolio(), .margin_sentinel(), .notify_payload(), .audit_packet(), and .fx_normalize()",
+            "TypeScript SDK (@omni-one/sdk-ts v3.9.0 in sdks/ts/): zero-dependency Fetch client for Node 18+ & browsers with 364/364 offline checks passing, 86/86 contract checks passing, and REGEN PASS across 45 typed endpoints (adding optimizeTreasurySweep and auditInventoryCosting)"
           ]
         }
       ],
-      codeTitle: "Quad-Facade Python SDK & @omni-one/sdk-ts v3.8 parity",
+      codeTitle: "Quad-Facade Python SDK & @omni-one/sdk-ts v3.9 parity",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Quad-Facade Python SDK (client.py -> sdk/, 0 # type: ignore)\nlocal = OmniOneClient.local()\ndebt = local.audit_debt_covenants(demo=True)\nrevrec = local.run_rev_rec_waterfall(demo=True)\nassert debt[\"amortization_conservation_verified\"] and debt[\"debt_service_conservation_verified\"] and debt[\"journal_balanced\"]\nassert revrec[\"ssp_conservation_verified\"] and revrec[\"rollforward_conservation_verified\"] and revrec[\"liability_split_verified\"]\n\n# TypeScript SDK (@omni-one/sdk-ts v3.8.0) mirrors every method 1-to-1:\n# const debt = await client.auditDebtCovenants({ demo: true });\n# const revrec = await client.runRevRecWaterfall({ demo: true });"
+      code: "from omni_one.client import OmniOneClient\n\n# In-process offline Quad-Facade Python SDK (client.py -> sdk/, 0 # type: ignore)\nlocal = OmniOneClient.local()\nsweep = local.optimize_treasury_sweep(demo=True)\ncost = local.audit_inventory_costing(demo=True)\nassert sweep[\"sweep_conservation_verified\"] and sweep[\"fdic_compliance_verified\"] and sweep[\"journal_balanced\"]\nassert cost[\"gafs_conservation_verified\"] and cost[\"lifo_reserve_verified\"] and cost[\"lcnrv_conservation_verified\"]\n\n# TypeScript SDK (@omni-one/sdk-ts v3.9.0) mirrors every method 1-to-1:\n# const sweep = await client.optimizeTreasurySweep({ demo: true });\n# const cost = await client.auditInventoryCosting({ demo: true });"
     },
     {
       id: "omnichannel",
@@ -475,13 +475,13 @@
       id: "benchmarks-adrs",
       num: "Doc 10",
       track: "Developer & AI",
-      title: "Reproducible 38-Engine Benchmarks, 19 Accepted ADRs & Root ARCHITECTURE.md",
+      title: "Reproducible 40-Engine Benchmarks (Milestone), 20 Accepted ADRs & Root ARCHITECTURE.md",
       readTime: "5 min read",
       sourcePath: "ARCHITECTURE.md · docs/BENCHMARKS.md · docs/adr/README.md",
-      summary: "Verified offline wall-clock telemetry across all 38 deterministic engine workloads captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend), root ARCHITECTURE.md codebase map + make verify OSS governance, and nineteen Accepted ADRs governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, Margin Sentinel, Portfolio Merkle Consolidation, Quad-Facade Modular Architecture, Exact Hamilton Apportionment, Recurring Revenue & Nexus, Payouts & Chargebacks, GAAP 3-Statements & Multi-Warehouse Rebalancing (ADR-0014), B2B Wholesale AR Aging (CECL) & Promo Margin Auditor (ADR-0015), FP&A Budget-vs-Actuals & Supplier OTIF Scorecard (ADR-0016), Employer Payroll Burden & Parcel Shipping DIM/GSR Auditor (ADR-0017), Startup Cap Table & Multi-Entity Intercompany Consolidation (ADR-0018), and Debt Schedule, Bank Covenants & ASC 606 Deferred Revenue Waterfall (ADR-0019).",
+      summary: "Verified offline wall-clock telemetry across all 40 deterministic engine workloads (40-Engine Benchmarks Milestone!) captured on a 2-vCPU reference VM (Linux 6.18.65, Intel Xeon @ 2.30GHz, CPython 3.12.16, SELLER_LLM=mock, $0.0 spend), root ARCHITECTURE.md codebase map + make verify OSS governance, and twenty Accepted ADRs (20-ADR Milestone!) governing determinism, sidecar stability, VCP parity, lock-free concurrency, audit packets, Margin Sentinel, Portfolio Merkle Consolidation, Quad-Facade Modular Architecture, Exact Hamilton Apportionment, Recurring Revenue & Nexus, Payouts & Chargebacks, GAAP 3-Statements & Multi-Warehouse Rebalancing (ADR-0014), B2B Wholesale AR Aging (CECL) & Promo Margin Auditor (ADR-0015), FP&A Budget-vs-Actuals & Supplier OTIF Scorecard (ADR-0016), Employer Payroll Burden & Parcel Shipping DIM/GSR Auditor (ADR-0017), Startup Cap Table & Multi-Entity Intercompany Consolidation (ADR-0018), Debt Schedule, Bank Covenants & ASC 606 Deferred Revenue Waterfall (ADR-0019), and Corporate Treasury FDIC Sweep & ASC 330 Perpetual Inventory Costing (ADR-0020).",
       sections: [
         {
-          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 38 Engines)",
+          heading: "Measured Reference VM Benchmarks (benchmarks/bench_suite.py · 40 Engines — 40-Engine Milestone!)",
           bullets: [
             "cold_import_ms: 16.19 ms median (6.0 ms Quad-Facade SDK · 6.6 ms modular CLI facade · 61.8 imports/sec) — isolated subprocess import omni_one via PEP 562 lazy exports",
             "omnichannel_ingest_rows_per_sec: 9,312 rows/sec (161.1 ms median) — 1,500 mixed Shopify + Etsy + Stripe CSV rows",
@@ -491,11 +491,11 @@
             "morning_brief_html_ms: 0.636 ms median (1,574 renders/sec) — single-file 26,885-byte strict-CSP zero-CDN HTML with 3 inline SVGs",
             "payout_reconciler: 1.13 ms median (886.8 reconciliations/sec) & chargeback_shield: 1.95 ms median (512.5 audits/sec)",
             "financial_statements: 1.65 ms median (606.6 packages/sec) & warehouse_rebalancer: 1.92 ms median (521.0 plans/sec)",
-            "cap_table & intercompany_consolidation joined in v3.8 by debt_covenants & rev_rec across 38 deterministic engine workloads"
+            "debt_covenants & rev_rec joined in v3.9 by treasury_sweep & inventory_costing — crossing the 40-Engine Benchmarks Milestone across 40 deterministic workloads"
           ]
         },
         {
-          heading: "Nineteen Accepted ADRs (docs/adr/), Root ARCHITECTURE.md & OSS Governance",
+          heading: "Twenty Accepted ADRs (docs/adr/ — 20-ADR Milestone!), Root ARCHITECTURE.md & OSS Governance",
           bullets: [
             "Root OSS Governance: matklad-inspired ARCHITECTURE.md codebase map, modernized CONTRIBUTING.md & SECURITY.md, unified Makefile (make verify 1-command gate), and .github/PULL_REQUEST_TEMPLATE.md",
             "ADR-0001 — Zero-LLM Arithmetic & $0.0 Default Budget Gate (docs/adr/0001-zero-llm-arithmetic.md)",
@@ -517,13 +517,14 @@
             "ADR-0017 — Employer Payroll Burden (Wage-Cap & Marginal Commissions) & Parcel Shipping Carrier DIM-Weight / GSR Auditor Architecture (docs/adr/0017-payroll-burden-and-shipping-dim-auditor.md)",
             "ADR-0018 — Startup Cap Table (Exact Rational SAFE/Note/Pool-Shuffle & Exit Waterfall) & Multi-Entity Intercompany Consolidation (ASC 830 FX CTA & Eliminations) (docs/adr/0018-cap-table-and-intercompany-consolidation.md)",
             "ADR-0019 — Debt Schedule, Bank Covenants & SOFR Rate-Shock Stress + ASC 606 Revenue Recognition & Deferred Revenue Waterfall (docs/adr/0019-debt-covenants-and-asc606-rev-rec.md)",
-            "Static Gates: make verify · 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 4,124+ full-platform property proofs (2,544 in v3 across 20 engines) · make check-docs (0 broken links)"
+            "ADR-0020 — Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder + ASC 330 Perpetual Inventory Costing (FIFO/LIFO/WAVG) & LCNRV Audit (docs/adr/0020-treasury-sweep-and-inventory-costing.md)",
+            "Static Gates: make verify · 0 ruff · 0 mypy --check-untyped-defs · 0 DeprecationWarnings · PEP 561 py.typed · 4,404+ full-platform property proofs (2,824 in v3 across 22 engines) · make check-docs (0 broken links)"
           ]
         }
       ],
-      codeTitle: "Reproduce 38-engine benchmarks, make verify & 4,124+ property proofs locally",
+      codeTitle: "Reproduce 40-engine benchmarks, make verify & 4,404+ property proofs locally",
       codeLang: "bash",
-      code: "# Run full 38-engine offline benchmark suite or fast CI smoke\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Run 1-command full OSS verification gate + 4,124+ property proofs\nmake verify\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py tests/unit/test_property_invariants_v3.py -q"
+      code: "# Run full 40-engine offline benchmark suite or fast CI smoke (40-Engine Milestone!)\nPYTHONPATH=src python3 benchmarks/bench_suite.py\nPYTHONPATH=src python3 benchmarks/bench_suite.py --quick\n\n# Run 1-command full OSS verification gate + 4,404+ property proofs\nmake verify\nPYTHONPATH=src python3 -m pytest tests/unit/test_benchmarks_smoke.py tests/unit/test_property_invariants.py tests/unit/test_property_invariants_v2.py tests/unit/test_property_invariants_v3.py -q"
     },
     {
       id: "audit-packet-fx",
@@ -929,6 +930,32 @@
       codeTitle: "Run Debt Covenant Stress Audit & ASC 606 Deferred Revenue Waterfall",
       codeLang: "bash",
       code: "# 1. Debt Schedule, Bank Covenants & SOFR Rate-Shock Stress (debt-1.0 · 0c drift)\nomni-one debt-covenants --demo\n# -> Total Debt $1,180,000.00 · Wtd APR 12.28% · RBF-01 40.62% APR (49.10% EAR) · NTM DS $486,357.88\n# -> DSCR 0.99x & FCCR 0.83x BREACH (EBITDA Cushion -$127,947.35) · SOFR +300bps +$9,300 · GL $52,804.83 DR==CR\n\n# 2. ASC 606 Revenue Recognition & 25-Mo Deferred Revenue Waterfall (revrec-1.0 · 0c drift)\nomni-one rev-rec --demo\n# -> 4 contracts · Net TCV $112,000.00 · 2026-12 End Deferred $80,400.00 ($60,400 ST + $20,000 LT)\n# -> Gift Card Breakage $400.00 (Cum $600.00) · Book-to-Bill 1.49x · CPA GL $31,100.00 DR==CR (AUDIT_READY)"
+    },
+    {
+      id: "treasury-sweep-inventory-costing-treasury-studio",
+      num: "Doc 26",
+      track: "Treasury & ASC 330",
+      title: "26 · Corporate Treasury FDIC Sweep, ASC 330 Costing & Live #treasury-studio",
+      readTime: "6 min read",
+      sourcePath: "packs/treasury_sweep.py · inventory_costing.py · #treasury-studio · ADR-0020",
+      summary: "Eliminate SVB-style uninsured FDIC bank risk ($1,450,000.00 cash -> $800,000.00 [55.17%] uninsured -> $0.00 [0.00%] post-sweep), build a Hamilton-apportioned 4W/13W/26W US T-Bill ladder lifting blended APY from 0.37% -> 4.03% (+366 bps · 4.45% CA TEY · +$53,114.92/yr gross · +$40,849.54/yr after-tax · $5,421.90/yr CA state tax saved · $1,250,000.00 balanced GL 0c drift); audit ASC 330 perpetual inventory costing across FIFO ($23,700), LIFO ($25,595) & Weighted-Average ($24,607.37) with exact $1,895.00 LIFO Reserve Duality, $1,200.00 LCNRV write-down & $24,900.00 balanced GL (0c drift); hit the 20-ADR & 40-Engine Benchmarks Milestones; and simulate FDIC sweeps live in #treasury-studio.",
+      sections: [
+        {
+          heading: "Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimizer (treasury-1.0 · ADR-0020)",
+          body: "Implemented as a pure stdlib-only exact integer-cent sidecar in src/omni_one/packs/treasury_sweep.py, Omni-One audits multi-charter bank balances against the $250,000.00 FDIC cap, preserves an instant T+0 operating liquidity floor, sweeps excess idle cash into a state-tax-exempt US Government Money Market Fund and Hamilton-apportioned 4W/13W/26W US Treasury Bill ladder with ACT/360 discount-basis pricing, and asserts 5-way algebraic conservation (sweep_conservation_verified, transfer_conservation_verified, fdic_compliance_verified, liquidity_floor_verified, journal_balanced all True, 0c drift) anchored to RFC-6962 Merkle root 6b4cfa0b616804d8f7b6a6939fe8fcc16939569dabb02df7e829cca4541298ad. On the seed=42 demo (FDIC_RISK_CRITICAL, Total Cash $1,450,000.00 across CHK-01 $920k, SAV-01 $380k & CHK-02 $150k): Pre-Sweep Uninsured $800,000.00 (55.17%) drops to $0.00 (0.00%) post-sweep across Checking $200,000.00 (CHK-01 $50k + CHK-02 $150k), MMF-GOV $250,000.00 (4.45% / 4.91% TEY · T+0 Liquid $450,000.00 / 31.03%), TBILL-4W $328,621.91 (4.65%), TBILL-13W $339,222.61 (4.80%) & TBILL-26W $332,155.48 (4.70%), lifting Blended APY from 0.37% -> 4.03% (+366 bps · 4.45% CA TEY @ 9.30% state), delivering +$53,114.92/yr gross yield (+$40,849.54/yr after-tax · $5,421.90/yr CA state tax saved), and emitting 5 transfers == Balanced CPA GL $1,250,000.00 DR == CR (0c drift)."
+        },
+        {
+          heading: "ASC 330 Perpetual Inventory Costing & LCNRV Auditor (invcost-1.0 · ADR-0020) + #treasury-studio",
+          bullets: [
+            "Simultaneous Perpetual FIFO / LIFO / Weighted-Average & 5-Way Exact Invariants (gafs_conservation_verified, unit_conservation_verified, lifo_reserve_verified, lcnrv_conservation_verified, journal_balanced all True, 0c drift, Merkle root 04bed628198616c979236c6ace8c77a799fd9f4cdecb83c17d41e8798d8d1179): audits 3 SKUs (940 GAFS units -> 540 sold -> 400 ending, GAFS $40,060.00 = $11,040 open + $29,020 purchases, WRITEDOWN_ACTION_REQUIRED) — FIFO (default) COGS $23,700.00 / Gross End $16,360.00 / LCNRV Write-Down $1,200.00 (SKU-CERAMIC-MUG) / Net End $15,160.00; LIFO COGS $25,595.00 / Gross End $14,465.00 / LCNRV $800.00 / Net End $13,665.00; WEIGHTED_AVERAGE COGS $24,607.37 / Gross End $15,452.63 / LCNRV $1,008.00 / Net End $14,444.63; Exact LIFO Reserve Duality $1,895.00 (FIFO_End - LIFO_End == LIFO_COGS - FIFO_COGS) with $473.75 LIFO Tax Shield (@ 25%) and Balanced FIFO CPA Journal $24,900.00 DR == CR (0c drift)",
+            "7th Live Zero-CDN Interactive Browser Studio (#treasury-studio): pure-JS exact integer-cent FDIC Exposure & US T-Bill Sweep Yield Optimizer mirroring packs/treasury_sweep.py bit-for-bit, with 3 instant presets (svb_risk $1.45M / CA 9.3% -> zero_tax_tx $2.0M / 0.0% -> high_tax_nyc $3.0M / 13.3% @ 5.77% 13W TEY), 4 sliders (Total Corporate Cash, Operating Cash Floor, US Treasury 13W Yield, State Income Tax Rate), and responsive inline SVG (#treasury-svg) rendering Before vs After FDIC Protection Stacked Bars + 5-Bucket Post-Sweep Treasury Ladder right below #runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio & #debt-studio",
+            "Full v3.9 8-Surface Parity & Double Milestone: CLI (omni-one treasury-sweep / inventory-costing · 38 CLI tabs), REST (POST /api/v1/seller/treasury-sweep & /inventory-costing), MCP v3.9 (58 tools · 37 URIs [35 concrete incl. omni://shop/treasury-sweep & omni://shop/inventory-costing + 2 templates] · 4 prompts), Python SDK (optimize_treasury_sweep / audit_inventory_costing), @omni-one/sdk-ts v3.9.0 (45 endpoints · 364/364 checks · 86/86 contract PASS · REGEN PASS), 40-Engine Benchmarks Milestone, 20 Accepted ADRs Milestone (ADR-0001–0020), 41 pure sidecars & 4,404+ property proofs (2,824 in v3 across 22 engines)"
+          ]
+        }
+      ],
+      codeTitle: "Run Corporate Treasury FDIC Sweep & ASC 330 Perpetual Inventory Costing Audit",
+      codeLang: "bash",
+      code: "# 1. Corporate Treasury FDIC Sweep & US T-Bill Ladder Optimizer (treasury-1.0 · 0c drift)\nomni-one treasury-sweep --demo\n# -> Total Cash $1,450,000.00 · Uninsured $800,000.00 (55.17%) -> $0.00 (0.00%) · APY 0.37% -> 4.03% (4.45% TEY)\n# -> Gross +$53,114.92/yr · After-Tax +$40,849.54/yr · CA State Tax Saved $5,421.90/yr · GL $1,250,000.00 DR==CR\n\n# 2. ASC 330 Perpetual Inventory Costing (FIFO / LIFO / WAVG) & LCNRV Audit (invcost-1.0 · 0c drift)\nomni-one inventory-costing --demo\n# -> GAFS $40,060.00 (940u -> 540 sold -> 400 end) · FIFO COGS $23,700.00 · LIFO $25,595.00 · WAVG $24,607.37\n# -> LIFO Reserve $1,895.00 (Tax Shield $473.75) · LCNRV Write-Down $1,200.00 · CPA GL $24,900.00 DR==CR"
     }
   ];
 
@@ -964,11 +991,11 @@
     {
       id: "mcp",
       file: "src/omni_one/mcp/ · cli_commands/ · api/routes/ · sdk/",
-      lines: "Quad-Facade v3.8",
-      badge: "56 Tools · 35 URIs · ADR-0019",
-      title: "Quad-Facade Architecture & MCP v3.8 (56 Tools · 35 URIs)",
-      why: "Omni-One's Quad-Facade Modular Architecture (mapped in root ARCHITECTURE.md) spans all 4 surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms), REST API (api/ops.py -> api/routes/, ADR-0009), and Python SDK (client.py -> sdk/, 6.0 ms, 0 # type: ignore, ADR-0011..0019). Redirects stdout to stderr during tool dispatch and serves 33 concrete MCP URIs (+ 2 URI templates = 35 URIs) including omni://shop/debt-covenants, omni://shop/rev-rec, omni://shop/cap-table, and omni://shop/intercompany.",
-      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v3.8 Resource URI Dispatcher (33 concrete + 2 templates = 35 URIs · 56 Tools)\nRESOURCES = [\n    {\"uri\": \"omni://shop/debt-covenants\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/rev-rec\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cap-table\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/intercompany\",     \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/payroll\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/shipping-audit\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/budget-variance\",  \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/suppliers\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ar-aging\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/promo-audit\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/statements\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/rebalance\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/payouts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/chargebacks\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/subscriptions\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/nexus\",            \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cfo-brief\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ad-roas\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/latest\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",              \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute DSCR covenants, RBF APRs, ASC 606 rollforwards, or GAAP tie-outs inside the LLM."
+      lines: "Quad-Facade v3.9",
+      badge: "58 Tools · 37 URIs · ADR-0020",
+      title: "Quad-Facade Architecture & MCP v3.9 (58 Tools · 37 URIs)",
+      why: "Omni-One's Quad-Facade Modular Architecture (mapped in root ARCHITECTURE.md) spans all 4 surfaces: MCP (mcp_server.py -> mcp/), CLI (cli.py -> cli_commands/, 6.6 ms), REST API (api/ops.py -> api/routes/, ADR-0009), and Python SDK (client.py -> sdk/, 6.0 ms, 0 # type: ignore, ADR-0011..0020). Redirects stdout to stderr during tool dispatch and serves 35 concrete MCP URIs (+ 2 URI templates = 37 URIs) including omni://shop/treasury-sweep, omni://shop/inventory-costing, omni://shop/debt-covenants, and omni://shop/rev-rec.",
+      code: "with contextlib.redirect_stdout(sys.stderr):\n    result = handler(arguments)\n\n# Modular MCP v3.9 Resource URI Dispatcher (35 concrete + 2 templates = 37 URIs · 58 Tools)\nRESOURCES = [\n    {\"uri\": \"omni://shop/treasury-sweep\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/inventory-costing\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/debt-covenants\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/rev-rec\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cap-table\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/intercompany\",      \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/payroll\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/shipping-audit\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/budget-variance\",   \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/suppliers\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ar-aging\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/promo-audit\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/statements\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/rebalance\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/payouts\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/chargebacks\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/subscriptions\",     \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/nexus\",             \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cfo-brief\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ad-roas\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/latest\",            \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-reserve\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/ledger\",            \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/audit-manifest\",    \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/sentinel\",          \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/fee-audit\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://portfolio/consolidated\", \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/runway\",            \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/cohorts\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/tax-season\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/pricing\",           \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/landed-cost\",       \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/dead-stock\",        \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://shop/checklist\",         \"mimeType\": \"application/json\"},\n    {\"uri\": \"omni://vcp/spec\",               \"mimeType\": \"text/markdown\"},\n]\n# Prompt contract: quote deterministic tool/resource outputs verbatim;\n# never recompute FDIC sweeps, T-bill ACT/360 yields, ASC 330 LIFO layers, or GAAP tie-outs inside the LLM."
     }
   ];
 
@@ -1015,6 +1042,8 @@
     { name: "intercompany", cat: "sidecar", desc: "Multi-Entity Intercompany Consolidation, ASC 830 FX CTA (+$7,400), 6 Balanced Eliminations ($129,550 DR == CR) & 1190 Suspense Isolation ($762,800 BS · 0c drift)" },
     { name: "debt_covenants", cat: "sidecar", desc: "Debt Schedule, Bank Covenants & SOFR Rate-Shock Stress Engine ($1.18M debt, RBF 40.62% true APR, DSCR 0.99x COVENANT_BREACH, -$127.9k cushion, $52,804.83 GL · 0c drift)" },
     { name: "rev_rec", cat: "sidecar", desc: "ASC 606 Revenue Recognition & 25-Mo Deferred Revenue Waterfall (Net TCV $112k, End Deferred $80.4k = $60.4k ST + $20k LT, 8% breakage, $31,100.00 GL · 0c drift)" },
+    { name: "treasury_sweep", cat: "sidecar", desc: "Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder Optimizer ($1.45M cash, $800k -> $0 uninsured, APY 0.37% -> 4.03% / 4.45% TEY, +$53,114.92/yr gross, $5,421.90/yr CA tax saved, $1.25M GL · 0c drift)" },
+    { name: "inventory_costing", cat: "sidecar", desc: "ASC 330 Perpetual Inventory Costing (FIFO/LIFO/WAVG) & LCNRV Valuation Auditor ($40,060 GAFS, FIFO $23,700 / LIFO $25,595 / WAVG $24,607.37, $1,895 LIFO reserve, $1,200 LCNRV, $24,900 GL · 0c drift)" },
     { name: "morning_digest", cat: "sidecar", desc: "Render printable zero-CDN morning_brief.html" },
     { name: "action_checklist", cat: "sidecar", desc: "List, sync & mark persistent Done-List actions" },
     { name: "cashflow_close", cat: "domain", desc: "13-week cash runway & payout lag audit" },

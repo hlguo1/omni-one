@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_56_tools_and_explicit_schemas():
-    """All 56 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 56
+def test_mcp_58_tools_and_explicit_schemas():
+    """All 58 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 58
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 56
+    assert len(tools) == 58
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -72,6 +72,8 @@ def test_mcp_56_tools_and_explicit_schemas():
         "intercompany",
         "debt_covenants",
         "rev_rec",
+        "treasury_sweep",
+        "inventory_costing",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -90,7 +92,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.8.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "3.9.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -321,11 +323,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (33), resources/templates/list (2), resources/read for all 35 + -32002 unknown URI."""
+    """resources/list (35), resources/templates/list (2), resources/read for all 37 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 33
+    assert len(resources) == 35
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -360,6 +362,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/intercompany",
         "omni://shop/debt-covenants",
         "omni://shop/rev-rec",
+        "omni://shop/treasury-sweep",
+        "omni://shop/inventory-costing",
         "omni://vcp/spec",
     ]
 
@@ -367,13 +371,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 35
+    assert len(resources) + len(templates) == 37
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 33 concrete resources
+    # Read all 35 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -829,6 +833,44 @@ def test_mcp_resources_list_templates_and_read():
     assert rr_obj["journal_balanced"] is True
     assert rr_obj["period_summary"]["ending_deferred_usd"] == 80_400.0
     assert len(rr_obj["revrec_merkle_root"]) == 64
+
+    # Read omni://shop/treasury-sweep (Corporate Treasury FDIC Sweep & US T-Bill Yield Ladder)
+    r_tr = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 370, "method": "resources/read", "params": {"uri": "omni://shop/treasury-sweep"}}
+    )
+    assert r_tr is not None
+    tr_content = r_tr["result"]["contents"][0]
+    assert tr_content["mimeType"] == "application/json"
+    tr_obj = json.loads(tr_content["text"])
+    assert tr_obj["schema_version"] == "treasury-1.0"
+    assert tr_obj["status"] == "FDIC_RISK_CRITICAL"
+    assert tr_obj["sweep_conservation_verified"] is True
+    assert tr_obj["transfer_conservation_verified"] is True
+    assert tr_obj["fdic_compliance_verified"] is True
+    assert tr_obj["liquidity_floor_verified"] is True
+    assert tr_obj["journal_balanced"] is True
+    assert tr_obj["pre_sweep_summary"]["total_cash_usd"] == 1_450_000.0
+    assert tr_obj["post_sweep_summary"]["uninsured_exposure_usd"] == 0.0
+    assert len(tr_obj["treasury_merkle_root"]) == 64
+
+    # Read omni://shop/inventory-costing (ASC 330 Perpetual Inventory Costing & LCNRV Audit)
+    r_iv = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 371, "method": "resources/read", "params": {"uri": "omni://shop/inventory-costing"}}
+    )
+    assert r_iv is not None
+    iv_content = r_iv["result"]["contents"][0]
+    assert iv_content["mimeType"] == "application/json"
+    iv_obj = json.loads(iv_content["text"])
+    assert iv_obj["schema_version"] == "invcost-1.0"
+    assert iv_obj["status"] == "WRITEDOWN_ACTION_REQUIRED"
+    assert iv_obj["gafs_conservation_verified"] is True
+    assert iv_obj["unit_conservation_verified"] is True
+    assert iv_obj["lifo_reserve_verified"] is True
+    assert iv_obj["lcnrv_conservation_verified"] is True
+    assert iv_obj["journal_balanced"] is True
+    assert iv_obj["reporting_summary"]["gafs_usd"] == 40_060.0
+    assert iv_obj["lifo_reserve_usd"] == 1_895.0
+    assert len(iv_obj["invcost_merkle_root"]) == 64
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1335,7 +1377,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.8.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.9.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1373,6 +1415,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_intercompany is mcp_tools.tool_intercompany
     assert mcp.tool_debt_covenants is mcp_tools.tool_debt_covenants
     assert mcp.tool_rev_rec is mcp_tools.tool_rev_rec
+    assert mcp.tool_treasury_sweep is mcp_tools.tool_treasury_sweep
+    assert mcp.tool_inventory_costing is mcp_tools.tool_inventory_costing
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1401,13 +1445,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_intercompany is mcp_tools.tool_intercompany
     assert mcp_pkg.tool_debt_covenants is mcp_tools.tool_debt_covenants
     assert mcp_pkg.tool_rev_rec is mcp_tools.tool_rev_rec
-    assert len(mcp_tools.list_mcp_tools()) == 56
+    assert mcp_pkg.tool_treasury_sweep is mcp_tools.tool_treasury_sweep
+    assert mcp_pkg.tool_inventory_costing is mcp_tools.tool_inventory_costing
+    assert len(mcp_tools.list_mcp_tools()) == 58
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 33
+    assert len(mcp_resources.list_mcp_resources()) == 35
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -4804,6 +4850,265 @@ def test_mcp_v38_rev_rec_tool():
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v39_treasury_sweep_tool():
+    """treasury_sweep MCP tool optimizes 0c FDIC $250k sweeps, T+0 liquidity floors, TEY & ACT/360 T-Bill ladders."""
+    from omni_one.packs.treasury_sweep import demo_treasury_sweep_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 710,
+            "method": "tools/call",
+            "params": {
+                "name": "treasury_sweep",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP Treasury Co",
+                    "as_of_date": "2026-12-07",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    tr = r_demo["result"]["structuredContent"]
+    assert tr["schema_version"] == "treasury-1.0"
+    assert tr["shop_name"] == "MCP Treasury Co"
+    assert tr["as_of_date"] == "2026-12-07"
+    assert tr["status"] == "FDIC_RISK_CRITICAL"
+    assert tr["sweep_conservation_verified"] is True
+    assert tr["transfer_conservation_verified"] is True
+    assert tr["fdic_compliance_verified"] is True
+    assert tr["liquidity_floor_verified"] is True
+    assert tr["journal_balanced"] is True
+    assert tr["pre_sweep_summary"]["total_cash_usd"] == 1_450_000.0
+    assert tr["post_sweep_summary"]["uninsured_exposure_usd"] == 0.0
+    assert tr["post_sweep_summary"]["incremental_gross_yield_usd"] == 53_114.92
+    assert len(tr["treasury_merkle_root"]) == 64
+
+    # 2) Explicit custom treasury_payload enforces demo=False (even if demo=True passed)
+    custom = demo_treasury_sweep_payload()
+    custom["shop_name"] = "Custom MCP Treasury"
+    custom["as_of_date"] = "2027-01-15"
+    custom["accounts"] = [custom["accounts"][2]]
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 711,
+            "method": "tools/call",
+            "params": {
+                "name": "treasury_sweep",
+                "arguments": {"treasury_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP Treasury"
+    assert rc["as_of_date"] == "2027-01-15"
+    assert rc["pre_sweep_summary"]["total_cash_usd"] == 150_000.0
+    assert rc["sweep_conservation_verified"] is True
+    assert rc["fdic_compliance_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) Top-level accounts shorthand enforces demo=False
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 712,
+            "method": "tools/call",
+            "params": {
+                "name": "treasury_sweep",
+                "arguments": {
+                    "shop_name": "Shorthand Treasury Co",
+                    "as_of_date": "2027-01-15",
+                    "policy": custom["policy"],
+                    "accounts": custom["accounts"],
+                    "destinations": custom["destinations"],
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["shop_name"] == "Shorthand Treasury Co"
+    assert rs["pre_sweep_summary"]["total_cash_usd"] == 150_000.0
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder"),
+        ("terminal", "OMNI-ONE CORPORATE TREASURY, FDIC SWEEP & T-BILL LADDER"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 713,
+                "method": "tools/call",
+                "params": {"name": "treasury_sweep", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (714, {"demo": False}),
+        (715, {"demo": "yes"}),
+        (716, {"treasury_payload": "not-a-dict"}),
+        (717, {"treasury_payload": {"accounts": "not-a-list"}}),
+        (718, {"demo": True, "shop_name": 123}),
+        (719, {"demo": True, "as_of_date": "2026-13-45"}),
+        (720, {"demo": True, "state_tax_rate_pct": True}),
+        (721, {"demo": True, "federal_tax_rate_pct": 99.0}),
+        (722, {"demo": True, "seed": True}),
+        (723, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "treasury_sweep", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v39_inventory_costing_tool():
+    """inventory_costing MCP tool runs ASC 330 FIFO/LIFO/WAC valuation, LIFO Reserve & LCNRV 5-way 0c proofs."""
+    from omni_one.packs.inventory_costing import demo_inventory_costing_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 730,
+            "method": "tools/call",
+            "params": {
+                "name": "inventory_costing",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP Coffee Co",
+                    "period": "2026-Q4",
+                    "reporting_method": "FIFO",
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    iv = r_demo["result"]["structuredContent"]
+    assert iv["schema_version"] == "invcost-1.0"
+    assert iv["shop_name"] == "MCP Coffee Co"
+    assert iv["period"] == "2026-Q4"
+    assert iv["reporting_method"] == "FIFO"
+    assert iv["status"] == "WRITEDOWN_ACTION_REQUIRED"
+    assert iv["gafs_conservation_verified"] is True
+    assert iv["unit_conservation_verified"] is True
+    assert iv["lifo_reserve_verified"] is True
+    assert iv["lcnrv_conservation_verified"] is True
+    assert iv["journal_balanced"] is True
+    assert iv["reporting_summary"]["gafs_usd"] == 40_060.0
+    assert iv["reporting_summary"]["cogs_usd"] == 23_700.0
+    assert iv["reporting_summary"]["lcnrv_writedown_usd"] == 1_200.0
+    assert iv["lifo_reserve_usd"] == 1_895.0
+    assert len(iv["invcost_merkle_root"]) == 64
+
+    # 2) Explicit custom costing_payload enforces demo=False (even if demo=True passed)
+    custom = demo_inventory_costing_payload()
+    custom["shop_name"] = "Custom MCP Costing"
+    custom["period"] = "2027-Q1"
+    custom["skus"] = [custom["skus"][0]]
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 731,
+            "method": "tools/call",
+            "params": {
+                "name": "inventory_costing",
+                "arguments": {"costing_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP Costing"
+    assert rc["period"] == "2027-Q1"
+    assert rc["status"] == "AUDIT_READY"
+    assert rc["reporting_summary"]["sku_count"] == 1
+    assert rc["gafs_conservation_verified"] is True
+    assert rc["unit_conservation_verified"] is True
+    assert rc["lifo_reserve_verified"] is True
+    assert rc["lcnrv_conservation_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) Top-level skus shorthand enforces demo=False
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 732,
+            "method": "tools/call",
+            "params": {
+                "name": "inventory_costing",
+                "arguments": {
+                    "shop_name": "Shorthand Costing Co",
+                    "period": "2027-Q1",
+                    "reporting_method": "LIFO",
+                    "skus": custom["skus"],
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["shop_name"] == "Shorthand Costing Co"
+    assert rs["reporting_method"] == "LIFO"
+    assert rs["reporting_summary"]["sku_count"] == 1
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 330 Inventory Valuation & COGS Cost-Flow Audit"),
+        ("terminal", "OMNI-ONE ASC 330 INVENTORY VALUATION & COGS AUDIT"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 733,
+                "method": "tools/call",
+                "params": {"name": "inventory_costing", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (734, {"demo": False}),
+        (735, {"demo": "yes"}),
+        (736, {"costing_payload": "not-a-dict"}),
+        (737, {"costing_payload": {"skus": "not-a-list"}}),
+        (738, {"demo": True, "shop_name": 123}),
+        (739, {"demo": True, "reporting_method": "BOGUS"}),
+        (740, {"demo": True, "marginal_tax_rate_pct": True}),
+        (741, {"demo": True, "marginal_tax_rate_pct": 150.0}),
+        (742, {"demo": True, "seed": True}),
+        (743, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "inventory_costing", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
 
 
 

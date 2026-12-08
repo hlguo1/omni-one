@@ -2628,6 +2628,206 @@ class OpsSidecarsMixin(OmniOneTransportBase):
             payload["rev_rec_payload"] = rev_rec_payload
         return self._post("/api/v1/seller/rev-rec", payload)
 
+    # ---- v3.9 Corporate Treasury FDIC Sweep & ASC 330 Inventory Costing (Local + HTTP Parity) ----
+
+    def optimize_treasury_sweep(
+        self,
+        *,
+        treasury_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop_name: str = "our shop",
+        as_of_date: str = "2026-12-07",
+        state_tax_rate_pct: float | None = None,
+        federal_tax_rate_pct: float | None = None,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Optimize corporate cash FDIC sweep, T+0 liquidity floor & US T-Bill yield ladder. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(shop_name, str):
+            raise ValueError("shop_name must be a string")
+        if not isinstance(as_of_date, str):
+            raise ValueError("as_of_date must be a string")
+        if state_tax_rate_pct is not None:
+            if isinstance(state_tax_rate_pct, bool) or not isinstance(
+                state_tax_rate_pct, (int, float)
+            ):
+                raise ValueError("state_tax_rate_pct must be a finite number")
+            if not math.isfinite(float(state_tax_rate_pct)):
+                raise ValueError("state_tax_rate_pct must be finite")
+        if federal_tax_rate_pct is not None:
+            if isinstance(federal_tax_rate_pct, bool) or not isinstance(
+                federal_tax_rate_pct, (int, float)
+            ):
+                raise ValueError("federal_tax_rate_pct must be a finite number")
+            if not math.isfinite(float(federal_tax_rate_pct)):
+                raise ValueError("federal_tax_rate_pct must be finite")
+        if treasury_payload is not None and not isinstance(treasury_payload, dict):
+            raise ValueError("treasury_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported treasury-sweep format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.treasury_sweep import (
+                format_treasury_sweep_markdown,
+            )
+            from omni_one.packs.treasury_sweep import (
+                optimize_treasury_sweep as _optimize_treasury_sweep,
+            )
+
+            if treasury_payload is not None:
+                res = _optimize_treasury_sweep(
+                    treasury_payload,
+                    demo=False,
+                    shop_name=shop_name,
+                    as_of_date=as_of_date,
+                    state_tax_rate_pct=state_tax_rate_pct,
+                    federal_tax_rate_pct=federal_tax_rate_pct,
+                )
+            elif demo:
+                res = _optimize_treasury_sweep(
+                    None,
+                    demo=True,
+                    shop_name=shop_name,
+                    as_of_date=as_of_date,
+                    state_tax_rate_pct=state_tax_rate_pct,
+                    federal_tax_rate_pct=federal_tax_rate_pct,
+                )
+            else:
+                raise ValueError("Provide treasury_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_treasury_sweep_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_treasury_sweep_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if treasury_payload is None else False,
+            "seed": seed,
+            "shop_name": shop_name,
+            "as_of_date": as_of_date,
+            "format": fmt,
+        }
+        if state_tax_rate_pct is not None:
+            payload["state_tax_rate_pct"] = float(state_tax_rate_pct)
+        if federal_tax_rate_pct is not None:
+            payload["federal_tax_rate_pct"] = float(federal_tax_rate_pct)
+        if treasury_payload is not None:
+            payload["treasury_payload"] = treasury_payload
+        return self._post("/api/v1/seller/treasury-sweep", payload)
+
+    def audit_inventory_costing(
+        self,
+        *,
+        costing_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop_name: str = "our shop",
+        period: str = "2026-Q4",
+        reporting_method: str = "FIFO",
+        marginal_tax_rate_pct: float | None = None,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Audit ASC 330 perpetual FIFO/LIFO/WAC inventory valuation, LIFO Reserve & LCNRV write-downs. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(shop_name, str):
+            raise ValueError("shop_name must be a string")
+        if not isinstance(period, str):
+            raise ValueError("period must be a string")
+        if not isinstance(reporting_method, str):
+            raise ValueError("reporting_method must be a string")
+        if marginal_tax_rate_pct is not None:
+            if isinstance(marginal_tax_rate_pct, bool) or not isinstance(
+                marginal_tax_rate_pct, (int, float)
+            ):
+                raise ValueError("marginal_tax_rate_pct must be a finite number")
+            if not math.isfinite(float(marginal_tax_rate_pct)):
+                raise ValueError("marginal_tax_rate_pct must be finite")
+        if costing_payload is not None and not isinstance(costing_payload, dict):
+            raise ValueError("costing_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported inventory-costing format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.inventory_costing import (
+                audit_inventory_costing as _audit_inventory_costing,
+            )
+            from omni_one.packs.inventory_costing import (
+                format_inventory_costing_markdown,
+            )
+
+            if costing_payload is not None:
+                res = _audit_inventory_costing(
+                    costing_payload,
+                    demo=False,
+                    shop_name=shop_name,
+                    period=period,
+                    reporting_method=reporting_method,
+                    marginal_tax_rate_pct=marginal_tax_rate_pct,
+                )
+            elif demo:
+                res = _audit_inventory_costing(
+                    None,
+                    demo=True,
+                    shop_name=shop_name,
+                    period=period,
+                    reporting_method=reporting_method,
+                    marginal_tax_rate_pct=marginal_tax_rate_pct,
+                )
+            else:
+                raise ValueError("Provide costing_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_inventory_costing_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_inventory_costing_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if costing_payload is None else False,
+            "seed": seed,
+            "shop_name": shop_name,
+            "period": period,
+            "reporting_method": reporting_method,
+            "format": fmt,
+        }
+        if marginal_tax_rate_pct is not None:
+            payload["marginal_tax_rate_pct"] = float(marginal_tax_rate_pct)
+        if costing_payload is not None:
+            payload["costing_payload"] = costing_payload
+        return self._post("/api/v1/seller/inventory-costing", payload)
+
 
 def _fmt_money_usd(amount: Any, *, signed: bool = False) -> str:
     val = float(amount or 0.0)
@@ -3032,10 +3232,191 @@ def _render_rev_rec_terminal(result: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _render_treasury_sweep_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for a `treasury-1.0` result."""
+    shop = str(result.get("shop_name") or "our shop")
+    as_of = str(result.get("as_of_date") or "2026-12-07")
+    status = str(result.get("status") or "OPTIMIZED")
+    schema = str(result.get("schema_version") or "treasury-1.0")
+    merkle = str(result.get("treasury_merkle_root") or "")
+
+    pol = _dict_or_empty(result.get("policy"))
+    pre = _dict_or_empty(result.get("pre_sweep_summary"))
+    post = _dict_or_empty(result.get("post_sweep_summary"))
+    allocs = [a for a in (result.get("post_sweep_allocations") or []) if isinstance(a, dict)]
+    transfers = [t for t in (result.get("transfers") or []) if isinstance(t, dict)]
+    journal = [j for j in (result.get("journal_entries") or []) if isinstance(j, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    raw_bps = post.get("yield_pickup_bps", 0)
+    pickup_bps = int(raw_bps) if isinstance(raw_bps, int) and not isinstance(raw_bps, bool) else 0
+    bps_str = f"{'+' if pickup_bps >= 0 else '-'}{abs(pickup_bps)} bps"
+
+    def _b(flag: Any) -> str:
+        return "VERIFIED" if bool(flag) else "FAILED"
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE CORPORATE TREASURY, FDIC SWEEP & T-BILL LADDER — {shop} ({as_of})",
+        "==============================================================================",
+        (
+            f"Status: {status} | As-Of: {as_of} | Total Cash: {_fmt_money_usd(pre.get('total_cash_usd'))} | "
+            f"FDIC Cap/Charter: {_fmt_money_usd(pol.get('fdic_cap_per_charter_usd'))} | Schema: {schema}"
+        ),
+        (
+            f"FDIC Exposure: Uninsured {_fmt_money_usd(pre.get('uninsured_exposure_usd'))} "
+            f"({_fmt_pct_opt(pre.get('uninsured_pct'))}) -> "
+            f"{_fmt_money_usd(post.get('uninsured_exposure_usd'))} "
+            f"({_fmt_pct_opt(post.get('uninsured_pct'))}) | "
+            f"T+0 Liquid {_fmt_money_usd(post.get('t0_liquid_cash_usd'))} "
+            f"(Floor {_fmt_money_usd(pol.get('effective_liquidity_floor_usd'))})"
+        ),
+        (
+            f"Yield & Tax (Fed {_fmt_pct_opt(pol.get('federal_tax_rate_pct'))} / "
+            f"State {_fmt_pct_opt(pol.get('state_tax_rate_pct'))}): "
+            f"APY {_fmt_pct_opt(pre.get('blended_apy_pct'))} -> {_fmt_pct_opt(post.get('blended_apy_pct'))} "
+            f"({bps_str}) | State TEY {_fmt_pct_opt(post.get('tax_equivalent_apy_pct'))}"
+        ),
+        (
+            f"Annual Yield Lift: {_fmt_money_usd(post.get('incremental_gross_yield_usd'), signed=True)}/yr gross "
+            f"({_fmt_money_usd(post.get('incremental_after_tax_yield_usd'), signed=True)}/yr after-tax) | "
+            f"State Tax Saved {_fmt_money_usd(post.get('state_tax_saved_usd'))}/yr | "
+            f"WAM {float(post.get('weighted_avg_maturity_days') or 0.0):.2f}d"
+        ),
+        (
+            f"5-Way 0c Proofs: Sweep={_b(result.get('sweep_conservation_verified'))} | "
+            f"Transfers={_b(result.get('transfer_conservation_verified'))} | "
+            f"FDIC={_b(result.get('fdic_compliance_verified'))} | "
+            f"Liquidity={_b(result.get('liquidity_floor_verified'))} | "
+            f"Journal={_b(result.get('journal_balanced'))} "
+            f"({len(journal)} entries, DR {_fmt_money_usd(result.get('total_debits_usd'))} == CR {_fmt_money_usd(result.get('total_credits_usd'))})"
+        ),
+        "",
+        f"Post-Sweep Allocations ({len(allocs)}):",
+    ]
+    for alloc in allocs:
+        bal = float(alloc.get("balance_usd") or 0.0)
+        if bal <= 0.0 and float(alloc.get("pre_balance_usd") or 0.0) <= 0.0:
+            continue
+        lines.append(
+            f"  - {alloc.get('account_id')} {alloc.get('name')} [{alloc.get('account_type')}]: "
+            f"Post {_fmt_money_usd(alloc.get('balance_usd'))} "
+            f"(Delta {_fmt_money_usd(alloc.get('net_change_usd'), signed=True)}) | "
+            f"APY {_fmt_pct_opt(alloc.get('apy_pct'))} | TEY {_fmt_pct_opt(alloc.get('tax_equivalent_apy_pct'))} | "
+            f"Uninsured {_fmt_money_usd(alloc.get('uninsured_usd'))}"
+        )
+    if transfers:
+        lines.append("")
+        lines.append(
+            f"Sweep Transfers ({len(transfers)}, Total {_fmt_money_usd(post.get('total_transferred_usd'))}):"
+        )
+        for xf in transfers:
+            lines.append(
+                f"  - {xf.get('transfer_id')}: {xf.get('from_account_id')} -> {xf.get('to_account_id')} "
+                f"{_fmt_money_usd(xf.get('amount_usd'))} [{xf.get('settlement_rail')}, {xf.get('settlement_timing')}]"
+            )
+    if alerts:
+        lines.append("")
+        lines.append(f"Treasury Risk & Tax Alerts ({len(alerts)}):")
+        for a in alerts:
+            lines.append(
+                f"  - [{str(a.get('severity') or '').upper()}] {a.get('code')} ({a.get('scope') or 'PORTFOLIO'}): {a.get('title')}"
+            )
+    lines.append("")
+    lines.append(f"Treasury Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
+def _render_inventory_costing_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for an `invcost-1.0` result."""
+    shop = str(result.get("shop_name") or "our shop")
+    period = str(result.get("period") or "2026-Q4")
+    method = str(result.get("reporting_method") or "FIFO")
+    status = str(result.get("status") or "AUDIT_READY")
+    schema = str(result.get("schema_version") or "invcost-1.0")
+    merkle = str(result.get("invcost_merkle_root") or "")
+
+    rs = _dict_or_empty(result.get("reporting_summary"))
+    comp = _dict_or_empty(result.get("method_comparison"))
+    skus = [s for s in (result.get("skus") or []) if isinstance(s, dict)]
+    journal = [j for j in (result.get("journal_entries") or []) if isinstance(j, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    def _b(flag: Any) -> str:
+        return "VERIFIED" if bool(flag) else "FAILED"
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE ASC 330 INVENTORY VALUATION & COGS AUDIT — {shop} ({period})",
+        "==============================================================================",
+        (
+            f"Status: {status} | Period: {period} | Active Method: {method} | "
+            f"SKUs: {len(skus)} | Tax Rate: {_fmt_pct_opt(result.get('marginal_tax_rate_pct'))} | Schema: {schema}"
+        ),
+        (
+            f"GAFS Rollforward ({method}): Open {_fmt_money_usd(rs.get('opening_inventory_usd'))} + "
+            f"Purch {_fmt_money_usd(rs.get('purchases_usd'))} = GAFS {_fmt_money_usd(rs.get('gafs_usd'))} "
+            f"({int(rs.get('gafs_units') or 0)} units) -> COGS {_fmt_money_usd(rs.get('cogs_usd'))} + "
+            f"Gross End {_fmt_money_usd(rs.get('gross_ending_inventory_usd'))}"
+        ),
+        (
+            f"LCNRV & LIFO Reserve: Write-Down {_fmt_money_usd(rs.get('lcnrv_writedown_usd'))} -> "
+            f"Net Ending {_fmt_money_usd(rs.get('net_ending_inventory_usd'))} | "
+            f"LIFO Reserve {_fmt_money_usd(result.get('lifo_reserve_usd'), signed=True)} | "
+            f"LIFO Tax Shield {_fmt_money_usd(result.get('lifo_tax_shield_usd'), signed=True)}"
+        ),
+        (
+            f"5-Way 0c Proofs: GAFS={_b(result.get('gafs_conservation_verified'))} | "
+            f"Units={_b(result.get('unit_conservation_verified'))} | "
+            f"LIFO Duality={_b(result.get('lifo_reserve_verified'))} | "
+            f"LCNRV={_b(result.get('lcnrv_conservation_verified'))} | "
+            f"Journal={_b(result.get('journal_balanced'))} "
+            f"({len(journal)} entries, DR {_fmt_money_usd(result.get('total_debits_usd'))} == CR {_fmt_money_usd(result.get('total_credits_usd'))})"
+        ),
+        "",
+        "3-Method Cost-Flow Comparison (FIFO vs LIFO vs WEIGHTED_AVERAGE):",
+    ]
+    for m_name in ("FIFO", "LIFO", "WEIGHTED_AVERAGE"):
+        mrow = _dict_or_empty(comp.get(m_name))
+        if not mrow:
+            continue
+        active_tag = " [ACTIVE]" if m_name == method else ""
+        lines.append(
+            f"  - {m_name}{active_tag}: COGS {_fmt_money_usd(mrow.get('cogs_usd'))} | "
+            f"Gross End {_fmt_money_usd(mrow.get('gross_ending_inventory_usd'))} | "
+            f"LCNRV Write-Down {_fmt_money_usd(mrow.get('lcnrv_writedown_usd'))} | "
+            f"Net End {_fmt_money_usd(mrow.get('net_ending_inventory_usd'))}"
+        )
+    lines.append("")
+    lines.append(f"Per-SKU Valuation ({len(skus)} SKU(s)):")
+    for s in skus:
+        lines.append(
+            f"  - {s.get('sku')} ({s.get('name')}): End {int(s.get('ending_units') or 0)}u | "
+            f"GAFS {_fmt_money_usd(s.get('gafs_usd'))} | "
+            f"Gross End {_fmt_money_usd(s.get('gross_ending_inventory_usd'))} | "
+            f"Write-Down {_fmt_money_usd(s.get('lcnrv_writedown_usd'))} | "
+            f"Net End {_fmt_money_usd(s.get('net_ending_inventory_usd'))} | "
+            f"LIFO Res {_fmt_money_usd(s.get('lifo_reserve_usd'), signed=True)}"
+        )
+    if alerts:
+        lines.append("")
+        lines.append(f"ASC 330 Audit Alerts ({len(alerts)}):")
+        for a in alerts:
+            scope = a.get("sku") or "PORTFOLIO"
+            lines.append(
+                f"  - [{str(a.get('severity') or '').upper()}] {a.get('code')} ({scope}): {a.get('title')}"
+            )
+    lines.append("")
+    lines.append(f"InvCost Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
 __all__ = [
     "OpsSidecarsMixin",
     "_render_cap_table_terminal",
     "_render_debt_covenants_terminal",
     "_render_intercompany_terminal",
+    "_render_inventory_costing_terminal",
     "_render_rev_rec_terminal",
+    "_render_treasury_sweep_terminal",
 ]

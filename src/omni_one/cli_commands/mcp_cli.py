@@ -103,7 +103,7 @@ def mcp_inspect() -> None:
             "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
-            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "3.8.0"}},
+            "params": {"protocolVersion": MCP_PROTOCOL_VERSION, "clientInfo": {"name": "omni-inspect", "version": "3.9.0"}},
         }
     )
     init_res = (init or {}).get("result") or {}
@@ -112,7 +112,7 @@ def mcp_inspect() -> None:
             "initialize",
             init_res.get("protocolVersion") == MCP_PROTOCOL_VERSION
             and (init_res.get("serverInfo") or {}).get("name") == "omni-one"
-            and (init_res.get("serverInfo") or {}).get("version") == "3.8.0",
+            and (init_res.get("serverInfo") or {}).get("version") == "3.9.0",
             f"protocol={init_res.get('protocolVersion')} server={(init_res.get('serverInfo') or {}).get('version')}",
         )
     )
@@ -122,11 +122,11 @@ def mcp_inspect() -> None:
 
     tl = handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tools = ((tl or {}).get("result") or {}).get("tools") or []
-    checks.append(("tools/list", len(tools) == len(TOOLS) == 56, f"{len(tools)} tools"))
+    checks.append(("tools/list", len(tools) == len(TOOLS) == 58, f"{len(tools)} tools"))
 
     rl = handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     resources = ((rl or {}).get("result") or {}).get("resources") or []
-    checks.append(("resources/list", len(resources) == 33, f"{len(resources)} concrete resources"))
+    checks.append(("resources/list", len(resources) == 35, f"{len(resources)} concrete resources"))
 
     rt = handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/templates/list"})
     templates = ((rt or {}).get("result") or {}).get("resourceTemplates") or []

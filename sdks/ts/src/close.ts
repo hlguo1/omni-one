@@ -1,5 +1,5 @@
 /**
- * Omni-One TS SDK — close submodule (`@omni-one/sdk-ts/close`, v3.8.0 / 43 endpoints).
+ * Omni-One TS SDK — close submodule (`@omni-one/sdk-ts/close`, v3.9.0 / 45 endpoints).
  * =====================================================================
  * Re-exports the close helpers + sidecar types for consumers who only need the
  * daily-close ritual or typed sidecar contracts (smaller import surface, same
@@ -29,7 +29,7 @@ export type {
   BriefingBundle,
   ScenarioDecision,
   ScenariosResult,
-  // v2.0–v3.8 sidecar response types
+  // v2.0–v3.9 sidecar response types
   VerifyCheckItem,
   VerifyCloseResult,
   SimulateProfitSnapshot,
@@ -192,6 +192,16 @@ export type {
   RevRecRollforwardRow,
   RevRecJournalEntry,
   RevRecResponse,
+  TreasuryPreSweepSummary,
+  TreasuryPostSweepSummary,
+  TreasuryAccountRow,
+  TreasuryTransferRow,
+  TreasuryJournalEntry,
+  TreasurySweepResponse,
+  InventoryMethodTotals,
+  InventorySkuBreakdown,
+  InventoryJournalEntry,
+  InventoryCostingResponse,
   // Request & client option types
   ClientOptions,
   RequestOptions,
@@ -233,6 +243,8 @@ export type {
   IntercompanyRequest,
   DebtCovenantsRequest,
   RevRecRequest,
+  TreasurySweepRequest,
+  InventoryCostingRequest,
   EndpointPath,
 } from "./index.js";
 

@@ -1,8 +1,8 @@
-# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.8)
+# @omni-one/sdk-ts — Omni-One TypeScript SDK (v3.9)
 
-Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.8.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
+Fetch-based, zero-dependency client for the Omni-One Seller OS API (`v3.9.0`). Works on **node18+** and **browsers**. $0, offline-friendly, citation-preserving.
 
-Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.8 sidecars (43 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
+Mirrors the Python SDK (`src/omni_one/client.py`) and FastAPI v2.0–v3.9 sidecars (45 endpoints): same methods, same close shape, same golden KPIs, same verbatim `[file:line]` citations.
 
 Repository: <https://github.com/hlguo1/omni-one>
 
@@ -47,7 +47,7 @@ const authed = new OmniOneClient({ baseUrl, apiKey: process.env.OMNI_ONE_API_KEY
 // sends `X-API-Key: ...` on every request
 ```
 
-## v2.0–v3.8 Sidecar Examples
+## v2.0–v3.9 Sidecar Examples
 
 ### VCP Verification & Selective-Disclosure Proof (`verifyClose`, `proveClaim`)
 
@@ -633,7 +633,53 @@ console.log(
 );
 ```
 
-## API Surface (43 Endpoints)
+### Treasury FDIC Sweep & US T-Bill Optimizer + ASC 330 Inventory Costing & LCNRV Auditor (`optimizeTreasurySweep`, `auditInventoryCosting`)
+
+```ts
+// Eliminate post-SVB uninsured FDIC exposure ($800,000.00 -> $0.00 across $250k per-charter caps),
+// protect T+0 operating liquidity ($450,000.00 >= $200,000.00 floor), build a 4W/13W/26W
+// state-tax-exempt US Treasury T-Bill ladder ($1,000,000.00, 4.45% TEY, +$40,849.54/yr after-tax),
+// and emit balanced $1,250,000.00 CPA treasury GL entries sealed under RFC-6962 treasury_merkle_root
+const treasury = await client.optimizeTreasurySweep({
+  demo: true,
+  shop_name: "our shop",
+  as_of_date: "2026-12-07",
+  state_tax_rate_pct: 9.3,
+  federal_tax_rate_pct: 24.0,
+});
+console.log(
+  treasury.sweep_conservation_verified, // true ($1,450,000.00 pre === $1,450,000.00 post, 0c drift)
+  treasury.transfer_conservation_verified, // true (5 transfers: $1,250,000.00, pre + in - out === post)
+  treasury.fdic_compliance_verified, // true ($800,000.00 uninsured -> $0.00 across all charters)
+  treasury.liquidity_floor_verified, // true ($450,000.00 T+0 >= $200,000.00 floor)
+  treasury.journal_balanced, // true ($1,250,000.00 DR === $1,250,000.00 CR across 4 GL lines)
+  treasury.post_sweep_summary.incremental_after_tax_yield_usd, // 40849.54 (+$5,421.90/yr state tax saved)
+  treasury.treasury_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment
+);
+
+// Audit ASC 330 perpetual FIFO / LIFO / Weighted-Average Cost (WAC) valuation ($40,060.00 GAFS across
+// 3 SKUs / 940 units) & ASC 330-10-35 LCNRV write-downs ($1,200.00 on SKU-CERAMIC-MUG), exact LIFO
+// Reserve duality (+$1,895.00 -> +$473.75 tax shield @ 25%) & balanced $24,900.00 CPA GL entries
+const invCost = await client.auditInventoryCosting({
+  demo: true,
+  shop_name: "our shop",
+  period: "2026-Q4",
+  reporting_method: "FIFO",
+  marginal_tax_rate_pct: 25.0,
+});
+console.log(
+  invCost.gafs_conservation_verified, // true ($11,040 + $29,020 === $40,060 === COGS + Gross Ending across FIFO/LIFO/WAC)
+  invCost.unit_conservation_verified, // true (320 + 620 - 540 === 400 ending units across 3 SKUs)
+  invCost.lifo_reserve_verified, // true ($16,360 - $14,465 === $25,595 - $23,700 === $1,895.00, 0c)
+  invCost.lcnrv_conservation_verified, // true ($16,360 - $1,200 === $15,160 net FIFO carrying, 0c)
+  invCost.journal_balanced, // true ($24,900.00 DR === $24,900.00 CR across 4 CPA GL lines)
+  invCost.lifo_reserve_usd, // 1895.0
+  invCost.lifo_tax_shield_usd, // 473.75
+  invCost.invcost_merkle_root, // 64-hex-char RFC-6962 SHA-256 commitment
+);
+```
+
+## API Surface (45 Endpoints)
 
 ### Core Seller OS (6 Endpoints + Local CSV Helpers)
 
@@ -649,7 +695,7 @@ console.log(
 | `exportCSV({demo, folder, seed})` | briefing + local CSV render | `string` (CSV) |
 | `closeCSV({demo, folder, seed, shop})` | close + local renders | `CloseCSVBundle` |
 
-### v2.0–v3.8 Sidecars (37 Endpoints)
+### v2.0–v3.9 Sidecars (39 Endpoints)
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -691,8 +737,10 @@ console.log(
 | `consolidateIntercompany(req)` | `POST /api/v1/seller/intercompany` | `IntercompanyResponse` |
 | `auditDebtCovenants(req)` | `POST /api/v1/seller/debt-covenants` | `DebtCovenantsResponse` |
 | `runRevRecWaterfall(req)` | `POST /api/v1/seller/rev-rec` | `RevRecResponse` |
+| `optimizeTreasurySweep(req)` | `POST /api/v1/seller/treasury-sweep` | `TreasurySweepResponse` |
+| `auditInventoryCosting(req)` | `POST /api/v1/seller/inventory-costing` | `InventoryCostingResponse` |
 
-Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse`, `DebtCovenantsRequest`, `DebtPortfolioSummary`, `DebtFacilityRow`, `DebtCovenantResult`, `DebtRateShockScenario`, `DebtJournalEntry`, `DebtCovenantsResponse`, `RevRecRequest`, `RevRecPeriodSummary`, `RevRecContractRow`, `RevRecRollforwardRow`, `RevRecJournalEntry`, `RevRecResponse` (plus typed request option interfaces and supporting sub-types for every method).
+Typed interfaces: `CloseBundle`, `KPIs`, `ReorderLine`, `ReplyItem`, `MoneyLeak`, `BriefingBundle`, `ScenariosResult`, `OperationsResult`, `AnalyzeResult`, `HealthResult`, `VerifyCloseResult`, `SimulateProfitResult`, `CloseHistoryResult`, `TaxCashReserveResult`, `SelectiveDisclosureResult`, `AccountingLedgerResult`, `CloseDiffResult`, `AuditPacketResult`, `AuditPacketZipResult`, `FxNormalizeResult`, `MarginSentinelResult`, `NotifyPayloadResult`, `FeeAuditRequest`, `FeeAuditResult`, `PortfolioConsolidationRequest`, `PortfolioConsolidationResult`, `CashRunwayRequest`, `CashRunwayResult`, `CohortLtvRequest`, `CohortLtvResult`, `TaxSeasonRequest`, `TaxSeasonResult`, `PricingOptimizerRequest`, `PricingOptimizerResult`, `LandedCostRequest`, `LandedCostResult`, `DeadStockRequest`, `DeadStockResult`, `AdRoasRequest`, `AdRoasResult`, `CfoBriefRequest`, `CfoBriefResult`, `SubscriptionMetricsRequest`, `DunningRecoveryItem`, `SubscriptionPlanBreakdown`, `SubscriptionMetricsReport`, `NexusAuditRequest`, `StateNexusRow`, `NexusRegistrationItem`, `NexusAuditReport`, `PayoutReconcileRequest`, `PayoutBatchResult`, `PayoutExceptionItem`, `PayoutProcessorSummary`, `PayoutReconcileReport`, `ChargebackAuditRequest`, `ChargebackRepresentmentItem`, `SkuDefectRow`, `CustomerRiskRow`, `ChargebackShieldReport`, `FinancialStatementsRequest`, `IncomeStatement`, `BalanceSheet`, `CashFlowStatement`, `FinancialRatios`, `FinancialStatementsReport`, `WarehouseRebalanceRequest`, `WarehouseTransferOrder`, `WarehouseNodeSummary`, `WarehouseRebalanceReport`, `ArAgingRequest`, `ArAgingBucket`, `ArAccountRiskRow`, `ArCollectionAction`, `ArAgingReport`, `PromoAuditRequest`, `PromoCodeAuditRow`, `PromoActionItem`, `PromoAuditReport`, `BudgetVarianceRequest`, `BudgetLineVariance`, `SkuPriceVolumeRow`, `BudgetVarianceReport`, `SupplierScorecardRequest`, `SupplierScoreRow`, `SupplierActionItem`, `SupplierScorecardReport`, `PayrollBurdenRequest`, `EmployeePayrollRow`, `PayrollBurdenReport`, `ShippingAuditRequest`, `ShippingClaimTicket`, `ShippingCarrierSummary`, `ShippingAuditReport`, `CapTableRequest`, `CapTableRoundTerms`, `CapTableHolderRow`, `CapTableConversionItem`, `CapTableExitPayoutRow`, `CapTableExitScenario`, `CapTableResponse`, `IntercompanyRequest`, `IntercompanyEntityRow`, `IntercompanyEliminationItem`, `IntercompanyMismatchItem`, `IntercompanyIncomeStatement`, `IntercompanyBalanceSheet`, `IntercompanyResponse`, `DebtCovenantsRequest`, `DebtPortfolioSummary`, `DebtFacilityRow`, `DebtCovenantResult`, `DebtRateShockScenario`, `DebtJournalEntry`, `DebtCovenantsResponse`, `RevRecRequest`, `RevRecPeriodSummary`, `RevRecContractRow`, `RevRecRollforwardRow`, `RevRecJournalEntry`, `RevRecResponse`, `TreasurySweepRequest`, `TreasuryPreSweepSummary`, `TreasuryPostSweepSummary`, `TreasuryAccountRow`, `TreasuryTransferRow`, `TreasuryJournalEntry`, `TreasurySweepResponse`, `InventoryCostingRequest`, `InventoryMethodTotals`, `InventorySkuBreakdown`, `InventoryJournalEntry`, `InventoryCostingResponse` (plus typed request option interfaces and supporting sub-types for every method).
 
 Close & sidecar types subpath:
 
@@ -700,10 +748,10 @@ Close & sidecar types subpath:
 import { ENDPOINTS, closeToCsv, repliesToTxt } from "@omni-one/sdk-ts/close";
 import type {
   CloseBundle,
-  DebtCovenantsRequest,
-  DebtCovenantsResponse,
-  RevRecRequest,
-  RevRecResponse,
+  TreasurySweepRequest,
+  TreasurySweepResponse,
+  InventoryCostingRequest,
+  InventoryCostingResponse,
 } from "@omni-one/sdk-ts/close";
 ```
 
@@ -726,12 +774,12 @@ Dual `exports` (`import` → `dist/esm`, `require` → `dist/cjs`). Build with `
 
 ```bash
 node tests/run.mjs
-# 330+ offline checks (no network): asserts method shapes, all 43 v3.8 endpoints,
-# sidecar mock-HTTP roundtrips, penny-exact 0c final-payment debt amortization /
-# 5-covenant DSCR-FCCR-Leverage-Liquidity-Current Ratio headroom / +0..+300 bps SOFR
-# rate-shock stress / balanced CPA debt GL, ASC 606 Step 4 Hamilton SSP allocation /
-# 0c ratable-PIT-milestone-breakage schedules / Beg+Bill-CM-Rec===End rollforward /
-# exact ST+LT deferred liability split / balanced CPA rev-rec GL, RFC-6962 Merkle roots,
+# 360+ offline checks (no network): asserts method shapes, all 45 v3.9 endpoints,
+# sidecar mock-HTTP roundtrips, exact 0c treasury sweep & transfer conservation /
+# FDIC $250k per-charter compliance / T+0 liquidity floor / state-tax-exempt T-Bill
+# TEY optimization / balanced CPA treasury GL, exact 0c ASC 330 FIFO/LIFO/WAC GAFS
+# conservation / exact LIFO Reserve duality & tax shield / ASC 330-10-35 LCNRV
+# write-down conservation / balanced CPA inventory GL, RFC-6962 Merkle roots,
 # verbatim citations, and retry/error logic
 ```
 

@@ -72,9 +72,9 @@ jobs:
               rr = client.post(path, json=payloads.get(path, {}))
               assert rr.status_code == 200, (path, rr.status_code, rr.text[:300])
           t = client.get('/api/v1/openapi-tags').json()
-          assert t['mcp']['version'] == '3.8.0', t['mcp']
-          assert t['mcp']['tools'] == len(mcp.TOOLS) == 56, t['mcp']
-          assert t['mcp']['resources'] == 35 and t['mcp']['prompts'] == 4, t['mcp']
+          assert t['mcp']['version'] == '3.9.0', t['mcp']
+          assert t['mcp']['tools'] == len(mcp.TOOLS) == 58, t['mcp']
+          assert t['mcp']['resources'] == 37 and t['mcp']['prompts'] == 4, t['mcp']
           assert len(t['closes']) == 12, t['closes']
           assert len(COUNTERS) == 20, dict(COUNTERS)
           sim = client.post('/api/v1/seller/simulate', json={'price_change_pct': 5, 'cogs_reduction_pct': 10})
@@ -154,7 +154,11 @@ jobs:
           assert dc.status_code == 200 and dc.json()['amortization_conservation_verified'] is True and dc.json()['debt_service_conservation_verified'] is True and dc.json()['journal_balanced'] is True and dc.json()['portfolio_summary']['total_debt_usd'] == 1180000.0 and len(dc.json()['debt_merkle_root']) == 64, dc.text[:300]
           rr = client.post('/api/v1/seller/rev-rec', json={'demo': True})
           assert rr.status_code == 200 and rr.json()['ssp_conservation_verified'] is True and rr.json()['recognition_conservation_verified'] is True and rr.json()['rollforward_conservation_verified'] is True and rr.json()['liability_split_verified'] is True and rr.json()['journal_balanced'] is True and rr.json()['period_summary']['ending_deferred_usd'] == 80400.0 and len(rr.json()['revrec_merkle_root']) == 64, rr.text[:300]
-          print('API probe PASS: /status 200, 12 closes 200, v3.8 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock/ad-roas/cfo/subscriptions/nexus/payouts/chargebacks/statements/rebalance/ar-aging/promo-audit/budget-variance/suppliers/payroll/shipping-audit/cap-table/intercompany/debt-covenants/rev-rec 200, tools 56, resources 35, counters 20')
+          tr = client.post('/api/v1/seller/treasury-sweep', json={'demo': True})
+          assert tr.status_code == 200 and tr.json()['sweep_conservation_verified'] is True and tr.json()['transfer_conservation_verified'] is True and tr.json()['fdic_compliance_verified'] is True and tr.json()['liquidity_floor_verified'] is True and tr.json()['journal_balanced'] is True and tr.json()['pre_sweep_summary']['total_cash_usd'] == 1450000.0 and tr.json()['post_sweep_summary']['uninsured_exposure_usd'] == 0.0 and len(tr.json()['treasury_merkle_root']) == 64, tr.text[:300]
+          iv = client.post('/api/v1/seller/inventory-costing', json={'demo': True})
+          assert iv.status_code == 200 and iv.json()['gafs_conservation_verified'] is True and iv.json()['unit_conservation_verified'] is True and iv.json()['lifo_reserve_verified'] is True and iv.json()['lcnrv_conservation_verified'] is True and iv.json()['journal_balanced'] is True and iv.json()['reporting_summary']['gafs_usd'] == 40060.0 and iv.json()['lifo_reserve_usd'] == 1895.0 and len(iv.json()['invcost_merkle_root']) == 64, iv.text[:300]
+          print('API probe PASS: /status 200, 12 closes 200, v3.9 verify/simulate/history/tax-reserve/prove/ledger/diff/audit-packet/fx/sentinel/notify/fee-audit/portfolio/runway/cohorts/tax-season/pricing/landed-cost/dead-stock/ad-roas/cfo/subscriptions/nexus/payouts/chargebacks/statements/rebalance/ar-aging/promo-audit/budget-variance/suppliers/payroll/shipping-audit/cap-table/intercompany/debt-covenants/rev-rec/treasury-sweep/inventory-costing 200, tools 58, resources 37, counters 20')
           "
       - name: Corpus + evals (80 shops + golden set)
         run: |
@@ -163,8 +167,8 @@ jobs:
       - name: CLI smoke
         run: |
           PYTHONPATH=src python3 -m omni_one.cli doctor
-          PYTHONPATH=src python3 -m omni_one.cli doctor --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['edition']=='3.8.0', d; print('doctor --json edition:', d['edition'])"
-          PYTHONPATH=src python3 -m omni_one.cli version --json | python3 -c "import json,sys; v=json.load(sys.stdin); assert v['edition']=='3.8.0' and v['mcp_tools']==56 and v['mcp_resources']==35, v; print('version --json OK:', v['edition'], v['mcp_tools'], v['mcp_resources'])"
+          PYTHONPATH=src python3 -m omni_one.cli doctor --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['edition']=='3.9.0', d; print('doctor --json edition:', d['edition'])"
+          PYTHONPATH=src python3 -m omni_one.cli version --json | python3 -c "import json,sys; v=json.load(sys.stdin); assert v['edition']=='3.9.0' and v['mcp_tools']==58 and v['mcp_resources']==37, v; print('version --json OK:', v['edition'], v['mcp_tools'], v['mcp_resources'])"
           PYTHONPATH=src python3 -m omni_one.cli briefing --demo --json /tmp/briefing.json
           PYTHONPATH=src python3 -m omni_one.cli scenarios --demo | head -n 20
           PYTHONPATH=src python3 -m omni_one.cli close --demo --out /tmp/close_today
@@ -207,6 +211,8 @@ jobs:
           PYTHONPATH=src python3 -m omni_one.cli intercompany --demo
           PYTHONPATH=src python3 -m omni_one.cli debt-covenants --demo
           PYTHONPATH=src python3 -m omni_one.cli rev-rec --demo
+          PYTHONPATH=src python3 -m omni_one.cli treasury-sweep --demo
+          PYTHONPATH=src python3 -m omni_one.cli inventory-costing --demo
           PYTHONPATH=src python3 -m omni_one.cli completion bash | head -n 5
           PYTHONPATH=src python3 -m omni_one.cli digest --demo --out /tmp/ci_brief.html
           PYTHONPATH=src python3 -m omni_one.cli simulate --demo --price-lift 5 --cogs-cut 10

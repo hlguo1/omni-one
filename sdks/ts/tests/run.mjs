@@ -360,24 +360,24 @@ await ok("no real network performed (all fetch calls mocked)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. v2.4–v3.8 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
+// 4. v2.4–v3.9 Parity: SDK_VERSION, ENDPOINTS, interfaces, close.ts & sidecars
 // ---------------------------------------------------------------------------
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
 
-await ok("package.json bumped to 3.8.0 with hlguo1/omni-one repo URL, v3.8 keywords and zero runtime deps", async () => {
-  assert.equal(pkg.version, "3.8.0");
+await ok("package.json bumped to 3.9.0 with hlguo1/omni-one repo URL, v3.9 keywords and zero runtime deps", async () => {
+  assert.equal(pkg.version, "3.9.0");
   assert.equal(pkg.repository?.url, "https://github.com/hlguo1/omni-one");
   assert.ok(!JSON.stringify(pkg).includes("garyguo123456789"), "stale repo owner in package.json");
   assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, "runtime dependencies must stay empty");
-  assert.ok(String(pkg.description).includes("43 endpoints"), "package.json description missing 43 endpoints");
-  for (const kw of ["debt-covenants", "dscr", "asc-606", "deferred-revenue"]) {
+  assert.ok(String(pkg.description).includes("45 endpoints"), "package.json description missing 45 endpoints");
+  for (const kw of ["treasury", "fdic-sweep", "t-bills", "fifo-lifo", "asc-330", "lcnrv"]) {
     assert.ok((pkg.keywords ?? []).includes(kw), `package.json missing keyword ${kw}`);
   }
 });
 
-await ok('index.ts sets SDK_VERSION = "3.8.0" with zero external imports', async () => {
-  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.8\.0"/);
+await ok('index.ts sets SDK_VERSION = "3.9.0" with zero external imports', async () => {
+  assert.match(src, /export const SDK_VERSION\s*=\s*"3\.9\.0"/);
   assert.ok(!/^\s*import\s+.*from\s+["'][^.]/m.test(src), "index.ts must have zero external imports");
 });
 
@@ -469,6 +469,11 @@ const V38_ENDPOINTS = {
   sellerRevRec: "/api/v1/seller/rev-rec",
 };
 
+const V39_ENDPOINTS = {
+  sellerTreasurySweep: "/api/v1/seller/treasury-sweep",
+  sellerInventoryCosting: "/api/v1/seller/inventory-costing",
+};
+
 const ALL_ENDPOINTS = {
   ...EXISTING_ENDPOINTS,
   ...V24_ENDPOINTS,
@@ -485,6 +490,7 @@ const ALL_ENDPOINTS = {
   ...V36_ENDPOINTS,
   ...V37_ENDPOINTS,
   ...V38_ENDPOINTS,
+  ...V39_ENDPOINTS,
 };
 
 for (const [key, path] of Object.entries(ALL_ENDPOINTS)) {
@@ -638,6 +644,26 @@ await ok("close.ts re-exports all 13 v3.8 debt covenants & ASC 606 rev-rec types
   }
 });
 
+await ok("close.ts re-exports all 12 v3.9 treasury FDIC sweep & ASC 330 inventory costing types", async () => {
+  for (const sym of [
+    "TreasurySweepRequest",
+    "TreasuryPreSweepSummary",
+    "TreasuryPostSweepSummary",
+    "TreasuryAccountRow",
+    "TreasuryTransferRow",
+    "TreasuryJournalEntry",
+    "TreasurySweepResponse",
+    "InventoryCostingRequest",
+    "InventoryMethodTotals",
+    "InventorySkuBreakdown",
+    "InventoryJournalEntry",
+    "InventoryCostingResponse",
+  ]) {
+    assert.match(src, new RegExp(`export interface ${sym}\\b`), `index.ts missing ${sym}`);
+    assert.match(closeSrc, new RegExp(`\\b${sym}\\b`), `close.ts missing ${sym}`);
+  }
+});
+
 const V24_INTERFACES = [
   "VerifyCloseResult",
   "SimulateProfitResult",
@@ -742,6 +768,13 @@ const V38_INTERFACES = [
   "DebtCovenantsResponse",
   "RevRecRequest",
   "RevRecResponse",
+];
+
+const V39_INTERFACES = [
+  "TreasurySweepRequest",
+  "TreasurySweepResponse",
+  "InventoryCostingRequest",
+  "InventoryCostingResponse",
 ];
 
 const V27_SUB_INTERFACES = {
@@ -904,6 +937,21 @@ const V38_SUB_INTERFACES = {
   ],
 };
 
+const V39_SUB_INTERFACES = {
+  TreasurySweepResponse: [
+    "TreasuryPreSweepSummary",
+    "TreasuryPostSweepSummary",
+    "TreasuryAccountRow",
+    "TreasuryTransferRow",
+    "TreasuryJournalEntry",
+  ],
+  InventoryCostingResponse: [
+    "InventoryMethodTotals",
+    "InventorySkuBreakdown",
+    "InventoryJournalEntry",
+  ],
+};
+
 const SUB_INTERFACES = {
   ...V27_SUB_INTERFACES,
   ...V28_SUB_INTERFACES,
@@ -916,6 +964,7 @@ const SUB_INTERFACES = {
   ...V36_SUB_INTERFACES,
   ...V37_SUB_INTERFACES,
   ...V38_SUB_INTERFACES,
+  ...V39_SUB_INTERFACES,
 };
 
 for (const iface of [
@@ -933,6 +982,7 @@ for (const iface of [
   ...V36_INTERFACES,
   ...V37_INTERFACES,
   ...V38_INTERFACES,
+  ...V39_INTERFACES,
 ]) {
   await ok(`index.ts defines interface ${iface} and close.ts re-exports it`, async () => {
     assert.match(src, new RegExp(`export interface ${iface}\\b`), `index.ts missing ${iface}`);
@@ -1024,6 +1074,11 @@ const V38_METHODS = [
   "runRevRecWaterfall",
 ];
 
+const V39_METHODS = [
+  "optimizeTreasurySweep",
+  "auditInventoryCosting",
+];
+
 for (const method of [
   ...V24_METHODS,
   ...V25_METHODS,
@@ -1039,6 +1094,7 @@ for (const method of [
   ...V36_METHODS,
   ...V37_METHODS,
   ...V38_METHODS,
+  ...V39_METHODS,
 ]) {
   await ok(`OmniOneClient defines async ${method}() in index.ts`, async () => {
     assert.match(src, new RegExp(`async\\s+${method}\\s*\\(`), `index.ts missing async ${method}()`);
@@ -1289,21 +1345,29 @@ async function loadSdkRuntime() {
       const { req, payload: body } = splitOpts(payload);
       return this._json("POST", MIRRORED_ENDPOINTS.sellerRevRec, body, req);
     }
+    optimizeTreasurySweep(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerTreasurySweep, body, req);
+    }
+    auditInventoryCosting(payload = { demo: true }) {
+      const { req, payload: body } = splitOpts(payload);
+      return this._json("POST", MIRRORED_ENDPOINTS.sellerInventoryCosting, body, req);
+    }
   }
 
   return {
     mode: "mirrored-js",
     OmniOneClient: MirroredOmniOneClient,
     ENDPOINTS: MIRRORED_ENDPOINTS,
-    SDK_VERSION: "3.8.0",
+    SDK_VERSION: "3.9.0",
   };
 }
 
 const sdk = await loadSdkRuntime();
 
-await ok(`runtime SDK_VERSION === "3.8.0" and all 43 ENDPOINTS match (${sdk.mode})`, async () => {
-  assert.equal(sdk.SDK_VERSION, "3.8.0");
-  assert.equal(Object.keys(sdk.ENDPOINTS).length, 43);
+await ok(`runtime SDK_VERSION === "3.9.0" and all 45 ENDPOINTS match (${sdk.mode})`, async () => {
+  assert.equal(sdk.SDK_VERSION, "3.9.0");
+  assert.equal(Object.keys(sdk.ENDPOINTS).length, 45);
   assert.equal(sdk.ENDPOINTS.sellerFeeAudit, "/api/v1/seller/fee-audit");
   assert.equal(sdk.ENDPOINTS.sellerPortfolio, "/api/v1/seller/portfolio");
   assert.equal(sdk.ENDPOINTS.sellerRunway, "/api/v1/seller/runway");
@@ -1330,6 +1394,8 @@ await ok(`runtime SDK_VERSION === "3.8.0" and all 43 ENDPOINTS match (${sdk.mode
   assert.equal(sdk.ENDPOINTS.sellerIntercompany, "/api/v1/seller/intercompany");
   assert.equal(sdk.ENDPOINTS.sellerDebtCovenants, "/api/v1/seller/debt-covenants");
   assert.equal(sdk.ENDPOINTS.sellerRevRec, "/api/v1/seller/rev-rec");
+  assert.equal(sdk.ENDPOINTS.sellerTreasurySweep, "/api/v1/seller/treasury-sweep");
+  assert.equal(sdk.ENDPOINTS.sellerInventoryCosting, "/api/v1/seller/inventory-costing");
   for (const [k, v] of Object.entries(ALL_ENDPOINTS)) {
     assert.equal(sdk.ENDPOINTS[k], v, `ENDPOINTS.${k} mismatch`);
   }
@@ -1392,6 +1458,15 @@ await ok(`runtime OmniOneClient (${sdk.mode}) exposes simulateCapTable() and con
 await ok(`runtime OmniOneClient (${sdk.mode}) exposes auditDebtCovenants() and runRevRecWaterfall()`, async () => {
   assert.equal(typeof sdk.OmniOneClient.prototype.auditDebtCovenants, "function");
   assert.equal(typeof sdk.OmniOneClient.prototype.runRevRecWaterfall, "function");
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 18)) {
+    assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
+  }
+});
+
+await ok(`runtime OmniOneClient (${sdk.mode}) exposes optimizeTreasurySweep() and auditInventoryCosting()`, async () => {
+  assert.equal(typeof sdk.OmniOneClient.prototype.optimizeTreasurySweep, "function");
+  assert.equal(typeof sdk.OmniOneClient.prototype.auditInventoryCosting, "function");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major > 22 || (major === 22 && minor >= 18)) {
     assert.equal(sdk.mode, "native-ts", "expected native TypeScript runtime import on Node >= 22.18");
@@ -17435,6 +17510,1938 @@ await ok("sidecar roundtrip: runRevRecWaterfall fails fast on 400 (1 attempt)", 
   );
   await assert.rejects(client.runRevRecWaterfall({ demo: false }), /400/);
   assert.equal(requests.length, 1, "400 on runRevRecWaterfall must not retry");
+});
+
+// ---------------------------------------------------------------------------
+// v3.9 Sidecar Roundtrips: Treasury FDIC Sweep & ASC 330 Inventory Costing
+// (Exact golden demo payloads mirroring treasury_sweep.py & inventory_costing.py)
+// ---------------------------------------------------------------------------
+
+function goldenTreasurySweepPayload() {
+  return (
+    {
+      "schema_version": "treasury-1.0",
+      "shop_name": "our shop",
+      "as_of_date": "2026-12-07",
+      "generated_at": "2026-12-08T00:09:27.097612+00:00",
+      "status": "FDIC_RISK_CRITICAL",
+      "summary": "our shop Treasury Sweep (2026-12-07) [FDIC_RISK_CRITICAL]: Total Cash $1,450,000.00 | Uninsured $800,000.00 (55.17%) -> $0.00 (0.00%) | Blended APY 0.37% -> 4.03% (TEY 4.45%) | Incremental Yield +$53,114.92/yr gross (+$40,849.54/yr after-tax)",
+      "summary_text": "our shop Treasury Sweep (2026-12-07) [FDIC_RISK_CRITICAL]: Total Cash $1,450,000.00 | Uninsured $800,000.00 (55.17%) -> $0.00 (0.00%) | Blended APY 0.37% -> 4.03% (TEY 4.45%) | Incremental Yield +$53,114.92/yr gross (+$40,849.54/yr after-tax). State tax saved (9.30%): $5,421.90/yr | T+0 Liquid Cash: $450,000.00 (floor $200,000.00) | Transfers: 5 ($1,250,000.00) | CPA Journal DR == CR: $1,250,000.00 | Alerts: 4.",
+      "policy": {
+        "operating_cash_floor_cents": 20000000,
+        "operating_cash_floor_usd": 200000.0,
+        "upcoming_30d_obligations_cents": 12000000,
+        "upcoming_30d_obligations_usd": 120000.0,
+        "required_liquid_cash_cents": 20000000,
+        "required_liquid_cash_usd": 200000.0,
+        "effective_liquidity_floor_cents": 20000000,
+        "effective_liquidity_floor_usd": 200000.0,
+        "state_tax_rate_pct": 9.3,
+        "federal_tax_rate_pct": 24.0,
+        "combined_taxable_rate_pct": 33.3,
+        "fdic_cap_per_charter_cents": 25000000,
+        "fdic_cap_per_charter_usd": 250000.0,
+        "liquidity_tranche_pct": 20.0
+      },
+      "pre_sweep_summary": {
+        "total_cash_cents": 145000000,
+        "total_cash_usd": 1450000.0,
+        "fdic_insured_cents": 65000000,
+        "fdic_insured_usd": 650000.0,
+        "protected_cash_cents": 65000000,
+        "protected_cash_usd": 650000.0,
+        "uninsured_exposure_cents": 80000000,
+        "uninsured_exposure_usd": 800000.0,
+        "uninsured_pct": 55.17,
+        "blended_apy_pct": 0.37,
+        "tax_equivalent_apy_pct": 0.37,
+        "annual_gross_yield_cents": 536000,
+        "annual_gross_yield_usd": 5360.0,
+        "annual_federal_tax_cents": 128640,
+        "annual_federal_tax_usd": 1286.4,
+        "annual_state_tax_cents": 49848,
+        "annual_state_tax_usd": 498.48,
+        "annual_after_tax_yield_cents": 357512,
+        "annual_after_tax_yield_usd": 3575.12,
+        "t0_liquid_cash_cents": 145000000,
+        "t0_liquid_cash_usd": 1450000.0,
+        "max_single_bank_charter": "Choice Financial Group",
+        "max_single_bank_cents": 92000000,
+        "max_single_bank_usd": 920000.0,
+        "max_single_bank_pct": 63.45,
+        "account_count": 3
+      },
+      "post_sweep_summary": {
+        "total_cash_cents": 145000000,
+        "total_cash_usd": 1450000.0,
+        "fdic_insured_cents": 20000000,
+        "fdic_insured_usd": 200000.0,
+        "treasury_backed_cents": 125000000,
+        "treasury_backed_usd": 1250000.0,
+        "protected_cash_cents": 145000000,
+        "protected_cash_usd": 1450000.0,
+        "uninsured_exposure_cents": 0,
+        "uninsured_exposure_usd": 0.0,
+        "uninsured_pct": 0.0,
+        "uninsured_reduction_cents": 80000000,
+        "uninsured_reduction_usd": 800000.0,
+        "blended_apy_pct": 4.03,
+        "yield_pickup_bps": 366,
+        "tax_equivalent_apy_pct": 4.45,
+        "annual_gross_yield_cents": 5847492,
+        "annual_gross_yield_usd": 58474.92,
+        "annual_federal_tax_cents": 1403398,
+        "annual_federal_tax_usd": 14033.98,
+        "annual_state_tax_cents": 1628,
+        "annual_state_tax_usd": 16.28,
+        "annual_after_tax_yield_cents": 4442466,
+        "annual_after_tax_yield_usd": 44424.66,
+        "incremental_gross_yield_cents": 5311492,
+        "incremental_gross_yield_usd": 53114.92,
+        "incremental_after_tax_yield_cents": 4084954,
+        "incremental_after_tax_yield_usd": 40849.54,
+        "state_tax_saved_cents": 542190,
+        "state_tax_saved_usd": 5421.9,
+        "t0_liquid_cash_cents": 45000000,
+        "t0_liquid_cash_usd": 450000.0,
+        "t0_liquid_pct": 31.03,
+        "tbill_ladder_total_cents": 100000000,
+        "tbill_ladder_total_usd": 1000000.0,
+        "weighted_avg_maturity_days": 69.33,
+        "total_transferred_cents": 125000000,
+        "total_transferred_usd": 1250000.0,
+        "transfer_count": 5
+      },
+      "pre_sweep_accounts": [
+        {
+          "account_id": "CHK-01",
+          "name": "Primary Operating Checking",
+          "institution": "Mercury / Choice Financial",
+          "bank_charter": "Choice Financial Group",
+          "account_type": "DEPOSITORY_CHECKING",
+          "gl_account_code": "1010",
+          "gl_account_name": "Operating Checking Cash",
+          "balance_cents": 92000000,
+          "balance_usd": 920000.0,
+          "share_pct": 63.45,
+          "apy_pct": 0.05,
+          "tax_equivalent_apy_pct": 0.05,
+          "after_tax_apy_pct": 0.03,
+          "fdic_insured": true,
+          "fdic_cap_cents": 25000000,
+          "fdic_cap_usd": 250000.0,
+          "insured_cents": 25000000,
+          "insured_usd": 250000.0,
+          "uninsured_cents": 67000000,
+          "uninsured_usd": 670000.0,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "annual_gross_yield_cents": 46000,
+          "annual_gross_yield_usd": 460.0,
+          "annual_federal_tax_cents": 11040,
+          "annual_federal_tax_usd": 110.4,
+          "annual_state_tax_cents": 4278,
+          "annual_state_tax_usd": 42.78,
+          "annual_after_tax_yield_cents": 30682,
+          "annual_after_tax_yield_usd": 306.82,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0
+        },
+        {
+          "account_id": "CHK-02",
+          "name": "Payroll Clearing",
+          "institution": "First Citizens NA",
+          "bank_charter": "First Citizens NA",
+          "account_type": "DEPOSITORY_CHECKING",
+          "gl_account_code": "1015",
+          "gl_account_name": "Payroll Clearing Cash",
+          "balance_cents": 15000000,
+          "balance_usd": 150000.0,
+          "share_pct": 10.34,
+          "apy_pct": 0.1,
+          "tax_equivalent_apy_pct": 0.1,
+          "after_tax_apy_pct": 0.07,
+          "fdic_insured": true,
+          "fdic_cap_cents": 25000000,
+          "fdic_cap_usd": 250000.0,
+          "insured_cents": 15000000,
+          "insured_usd": 150000.0,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "annual_gross_yield_cents": 15000,
+          "annual_gross_yield_usd": 150.0,
+          "annual_federal_tax_cents": 3600,
+          "annual_federal_tax_usd": 36.0,
+          "annual_state_tax_cents": 1395,
+          "annual_state_tax_usd": 13.95,
+          "annual_after_tax_yield_cents": 10005,
+          "annual_after_tax_yield_usd": 100.05,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0
+        },
+        {
+          "account_id": "SAV-01",
+          "name": "Reserve Savings",
+          "institution": "Regional Bank NA",
+          "bank_charter": "Regional Bank NA",
+          "account_type": "DEPOSITORY_SAVINGS",
+          "gl_account_code": "1020",
+          "gl_account_name": "Bank Reserve Savings",
+          "balance_cents": 38000000,
+          "balance_usd": 380000.0,
+          "share_pct": 26.21,
+          "apy_pct": 1.25,
+          "tax_equivalent_apy_pct": 1.25,
+          "after_tax_apy_pct": 0.83,
+          "fdic_insured": true,
+          "fdic_cap_cents": 25000000,
+          "fdic_cap_usd": 250000.0,
+          "insured_cents": 25000000,
+          "insured_usd": 250000.0,
+          "uninsured_cents": 13000000,
+          "uninsured_usd": 130000.0,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "annual_gross_yield_cents": 475000,
+          "annual_gross_yield_usd": 4750.0,
+          "annual_federal_tax_cents": 114000,
+          "annual_federal_tax_usd": 1140.0,
+          "annual_state_tax_cents": 44175,
+          "annual_state_tax_usd": 441.75,
+          "annual_after_tax_yield_cents": 316825,
+          "annual_after_tax_yield_usd": 3168.25,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0
+        }
+      ],
+      "post_sweep_allocations": [
+        {
+          "account_id": "CHK-01",
+          "name": "Primary Operating Checking",
+          "institution": "Mercury / Choice Financial",
+          "bank_charter": "Choice Financial Group",
+          "account_type": "DEPOSITORY_CHECKING",
+          "role": "OPERATING_DEPOSITORY",
+          "gl_account_code": "1010",
+          "gl_account_name": "Operating Checking Cash",
+          "pre_balance_cents": 92000000,
+          "pre_balance_usd": 920000.0,
+          "balance_cents": 5000000,
+          "balance_usd": 50000.0,
+          "net_change_cents": -87000000,
+          "net_change_usd": -870000.0,
+          "share_pct": 3.45,
+          "apy_pct": 0.05,
+          "tax_equivalent_apy_pct": 0.05,
+          "after_tax_apy_pct": 0.03,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "fdic_insured": true,
+          "fdic_cap_cents": 25000000,
+          "fdic_cap_usd": 250000.0,
+          "insured_cents": 5000000,
+          "insured_usd": 50000.0,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 2500,
+          "annual_gross_yield_usd": 25.0,
+          "annual_federal_tax_cents": 600,
+          "annual_federal_tax_usd": 6.0,
+          "annual_state_tax_cents": 233,
+          "annual_state_tax_usd": 2.33,
+          "annual_after_tax_yield_cents": 1667,
+          "annual_after_tax_yield_usd": 16.67,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0,
+          "maturity_days": 0,
+          "maturity_date": null,
+          "day_count_convention": "ACT/365",
+          "tbill_discount_price_per_100": null,
+          "tbill_bond_equivalent_yield_pct": null,
+          "tbill_maturity_face_value_cents": null,
+          "tbill_maturity_face_value_usd": null,
+          "tbill_maturity_discount_cents": null,
+          "tbill_maturity_discount_usd": null
+        },
+        {
+          "account_id": "CHK-02",
+          "name": "Payroll Clearing",
+          "institution": "First Citizens NA",
+          "bank_charter": "First Citizens NA",
+          "account_type": "DEPOSITORY_CHECKING",
+          "role": "OPERATING_DEPOSITORY",
+          "gl_account_code": "1015",
+          "gl_account_name": "Payroll Clearing Cash",
+          "pre_balance_cents": 15000000,
+          "pre_balance_usd": 150000.0,
+          "balance_cents": 15000000,
+          "balance_usd": 150000.0,
+          "net_change_cents": 0,
+          "net_change_usd": 0.0,
+          "share_pct": 10.34,
+          "apy_pct": 0.1,
+          "tax_equivalent_apy_pct": 0.1,
+          "after_tax_apy_pct": 0.07,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "fdic_insured": true,
+          "fdic_cap_cents": 25000000,
+          "fdic_cap_usd": 250000.0,
+          "insured_cents": 15000000,
+          "insured_usd": 150000.0,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 15000,
+          "annual_gross_yield_usd": 150.0,
+          "annual_federal_tax_cents": 3600,
+          "annual_federal_tax_usd": 36.0,
+          "annual_state_tax_cents": 1395,
+          "annual_state_tax_usd": 13.95,
+          "annual_after_tax_yield_cents": 10005,
+          "annual_after_tax_yield_usd": 100.05,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0,
+          "maturity_days": 0,
+          "maturity_date": null,
+          "day_count_convention": "ACT/365",
+          "tbill_discount_price_per_100": null,
+          "tbill_bond_equivalent_yield_pct": null,
+          "tbill_maturity_face_value_cents": null,
+          "tbill_maturity_face_value_usd": null,
+          "tbill_maturity_discount_cents": null,
+          "tbill_maturity_discount_usd": null
+        },
+        {
+          "account_id": "SAV-01",
+          "name": "Reserve Savings",
+          "institution": "Regional Bank NA",
+          "bank_charter": "Regional Bank NA",
+          "account_type": "DEPOSITORY_SAVINGS",
+          "role": "AVAILABLE_UNUSED",
+          "gl_account_code": "1020",
+          "gl_account_name": "Bank Reserve Savings",
+          "pre_balance_cents": 38000000,
+          "pre_balance_usd": 380000.0,
+          "balance_cents": 0,
+          "balance_usd": 0.0,
+          "net_change_cents": -38000000,
+          "net_change_usd": -380000.0,
+          "share_pct": 0.0,
+          "apy_pct": 1.25,
+          "tax_equivalent_apy_pct": 1.25,
+          "after_tax_apy_pct": 0.83,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "fdic_insured": true,
+          "fdic_cap_cents": 25000000,
+          "fdic_cap_usd": 250000.0,
+          "insured_cents": 0,
+          "insured_usd": 0.0,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 0,
+          "annual_gross_yield_usd": 0.0,
+          "annual_federal_tax_cents": 0,
+          "annual_federal_tax_usd": 0.0,
+          "annual_state_tax_cents": 0,
+          "annual_state_tax_usd": 0.0,
+          "annual_after_tax_yield_cents": 0,
+          "annual_after_tax_yield_usd": 0.0,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0,
+          "maturity_days": 0,
+          "maturity_date": null,
+          "day_count_convention": "ACT/365",
+          "tbill_discount_price_per_100": null,
+          "tbill_bond_equivalent_yield_pct": null,
+          "tbill_maturity_face_value_cents": null,
+          "tbill_maturity_face_value_usd": null,
+          "tbill_maturity_discount_cents": null,
+          "tbill_maturity_discount_usd": null
+        },
+        {
+          "account_id": "SWEEP-ICS",
+          "name": "Insured Bank Sweep Network",
+          "institution": "IntraFi ICS Network (4 Partner Charters)",
+          "bank_charter": "IntraFi ICS Network (4 Partner Charters)",
+          "account_type": "FDIC_SWEEP_NETWORK",
+          "role": "AVAILABLE_UNUSED",
+          "gl_account_code": "1030",
+          "gl_account_name": "FDIC Insured Cash Sweep Network",
+          "pre_balance_cents": 0,
+          "pre_balance_usd": 0.0,
+          "balance_cents": 0,
+          "balance_usd": 0.0,
+          "net_change_cents": 0,
+          "net_change_usd": 0.0,
+          "share_pct": 0.0,
+          "apy_pct": 4.1,
+          "tax_equivalent_apy_pct": 4.1,
+          "after_tax_apy_pct": 2.73,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": false,
+          "fdic_insured": true,
+          "fdic_cap_cents": 100000000,
+          "fdic_cap_usd": 1000000.0,
+          "insured_cents": 0,
+          "insured_usd": 0.0,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 0,
+          "annual_gross_yield_usd": 0.0,
+          "annual_federal_tax_cents": 0,
+          "annual_federal_tax_usd": 0.0,
+          "annual_state_tax_cents": 0,
+          "annual_state_tax_usd": 0.0,
+          "annual_after_tax_yield_cents": 0,
+          "annual_after_tax_yield_usd": 0.0,
+          "state_tax_saved_cents": 0,
+          "state_tax_saved_usd": 0.0,
+          "maturity_days": 0,
+          "maturity_date": null,
+          "day_count_convention": "ACT/365",
+          "tbill_discount_price_per_100": null,
+          "tbill_bond_equivalent_yield_pct": null,
+          "tbill_maturity_face_value_cents": null,
+          "tbill_maturity_face_value_usd": null,
+          "tbill_maturity_discount_cents": null,
+          "tbill_maturity_discount_usd": null
+        },
+        {
+          "account_id": "MMF-GOV",
+          "name": "US Government Money Market Fund",
+          "institution": "100% US Treasury Money Market Custody",
+          "bank_charter": "100% US Treasury Money Market Custody",
+          "account_type": "GOV_MMF",
+          "role": "SWEEP_LIQUIDITY",
+          "gl_account_code": "1040",
+          "gl_account_name": "US Government Money Market Fund (T+0)",
+          "pre_balance_cents": 0,
+          "pre_balance_usd": 0.0,
+          "balance_cents": 25000000,
+          "balance_usd": 250000.0,
+          "net_change_cents": 25000000,
+          "net_change_usd": 250000.0,
+          "share_pct": 17.24,
+          "apy_pct": 4.45,
+          "tax_equivalent_apy_pct": 4.91,
+          "after_tax_apy_pct": 3.38,
+          "liquidity": "T+0",
+          "is_t0_liquid": true,
+          "state_tax_exempt": true,
+          "fdic_insured": false,
+          "fdic_cap_cents": null,
+          "fdic_cap_usd": null,
+          "insured_cents": 25000000,
+          "insured_usd": 250000.0,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 1112500,
+          "annual_gross_yield_usd": 11125.0,
+          "annual_federal_tax_cents": 267000,
+          "annual_federal_tax_usd": 2670.0,
+          "annual_state_tax_cents": 0,
+          "annual_state_tax_usd": 0.0,
+          "annual_after_tax_yield_cents": 845500,
+          "annual_after_tax_yield_usd": 8455.0,
+          "state_tax_saved_cents": 103463,
+          "state_tax_saved_usd": 1034.63,
+          "maturity_days": 0,
+          "maturity_date": null,
+          "day_count_convention": "ACT/365",
+          "tbill_discount_price_per_100": null,
+          "tbill_bond_equivalent_yield_pct": null,
+          "tbill_maturity_face_value_cents": null,
+          "tbill_maturity_face_value_usd": null,
+          "tbill_maturity_discount_cents": null,
+          "tbill_maturity_discount_usd": null
+        },
+        {
+          "account_id": "TBILL-4W",
+          "name": "4-Week US Treasury Bill",
+          "institution": "US Department of the Treasury",
+          "bank_charter": "US Department of the Treasury",
+          "account_type": "US_TBILL",
+          "role": "TREASURY_LADDER",
+          "gl_account_code": "1050",
+          "gl_account_name": "Short-Term US Treasury Bills (4W / 13W / 26W)",
+          "pre_balance_cents": 0,
+          "pre_balance_usd": 0.0,
+          "balance_cents": 32862191,
+          "balance_usd": 328621.91,
+          "net_change_cents": 32862191,
+          "net_change_usd": 328621.91,
+          "share_pct": 22.66,
+          "apy_pct": 4.65,
+          "tax_equivalent_apy_pct": 5.13,
+          "after_tax_apy_pct": 3.53,
+          "liquidity": "28D",
+          "is_t0_liquid": false,
+          "state_tax_exempt": true,
+          "fdic_insured": false,
+          "fdic_cap_cents": null,
+          "fdic_cap_usd": null,
+          "insured_cents": 32862191,
+          "insured_usd": 328621.91,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 1528092,
+          "annual_gross_yield_usd": 15280.92,
+          "annual_federal_tax_cents": 366742,
+          "annual_federal_tax_usd": 3667.42,
+          "annual_state_tax_cents": 0,
+          "annual_state_tax_usd": 0.0,
+          "annual_after_tax_yield_cents": 1161350,
+          "annual_after_tax_yield_usd": 11613.5,
+          "state_tax_saved_cents": 142113,
+          "state_tax_saved_usd": 1421.13,
+          "maturity_days": 28,
+          "maturity_date": "2027-01-04",
+          "day_count_convention": "ACT/360",
+          "tbill_discount_price_per_100": 99.638333,
+          "tbill_bond_equivalent_yield_pct": 4.73,
+          "tbill_maturity_face_value_cents": 32981474,
+          "tbill_maturity_face_value_usd": 329814.74,
+          "tbill_maturity_discount_cents": 119283,
+          "tbill_maturity_discount_usd": 1192.83
+        },
+        {
+          "account_id": "TBILL-13W",
+          "name": "13-Week US Treasury Bill",
+          "institution": "US Department of the Treasury",
+          "bank_charter": "US Department of the Treasury",
+          "account_type": "US_TBILL",
+          "role": "TREASURY_LADDER",
+          "gl_account_code": "1050",
+          "gl_account_name": "Short-Term US Treasury Bills (4W / 13W / 26W)",
+          "pre_balance_cents": 0,
+          "pre_balance_usd": 0.0,
+          "balance_cents": 33922261,
+          "balance_usd": 339222.61,
+          "net_change_cents": 33922261,
+          "net_change_usd": 339222.61,
+          "share_pct": 23.39,
+          "apy_pct": 4.8,
+          "tax_equivalent_apy_pct": 5.29,
+          "after_tax_apy_pct": 3.65,
+          "liquidity": "91D",
+          "is_t0_liquid": false,
+          "state_tax_exempt": true,
+          "fdic_insured": false,
+          "fdic_cap_cents": null,
+          "fdic_cap_usd": null,
+          "insured_cents": 33922261,
+          "insured_usd": 339222.61,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 1628269,
+          "annual_gross_yield_usd": 16282.69,
+          "annual_federal_tax_cents": 390785,
+          "annual_federal_tax_usd": 3907.85,
+          "annual_state_tax_cents": 0,
+          "annual_state_tax_usd": 0.0,
+          "annual_after_tax_yield_cents": 1237484,
+          "annual_after_tax_yield_usd": 12374.84,
+          "state_tax_saved_cents": 151429,
+          "state_tax_saved_usd": 1514.29,
+          "maturity_days": 91,
+          "maturity_date": "2027-03-08",
+          "day_count_convention": "ACT/360",
+          "tbill_discount_price_per_100": 98.786667,
+          "tbill_bond_equivalent_yield_pct": 4.93,
+          "tbill_maturity_face_value_cents": 34338906,
+          "tbill_maturity_face_value_usd": 343389.06,
+          "tbill_maturity_discount_cents": 416645,
+          "tbill_maturity_discount_usd": 4166.45
+        },
+        {
+          "account_id": "TBILL-26W",
+          "name": "26-Week US Treasury Bill",
+          "institution": "US Department of the Treasury",
+          "bank_charter": "US Department of the Treasury",
+          "account_type": "US_TBILL",
+          "role": "TREASURY_LADDER",
+          "gl_account_code": "1050",
+          "gl_account_name": "Short-Term US Treasury Bills (4W / 13W / 26W)",
+          "pre_balance_cents": 0,
+          "pre_balance_usd": 0.0,
+          "balance_cents": 33215548,
+          "balance_usd": 332155.48,
+          "net_change_cents": 33215548,
+          "net_change_usd": 332155.48,
+          "share_pct": 22.91,
+          "apy_pct": 4.7,
+          "tax_equivalent_apy_pct": 5.18,
+          "after_tax_apy_pct": 3.57,
+          "liquidity": "182D",
+          "is_t0_liquid": false,
+          "state_tax_exempt": true,
+          "fdic_insured": false,
+          "fdic_cap_cents": null,
+          "fdic_cap_usd": null,
+          "insured_cents": 33215548,
+          "insured_usd": 332155.48,
+          "uninsured_cents": 0,
+          "uninsured_usd": 0.0,
+          "annual_gross_yield_cents": 1561131,
+          "annual_gross_yield_usd": 15611.31,
+          "annual_federal_tax_cents": 374671,
+          "annual_federal_tax_usd": 3746.71,
+          "annual_state_tax_cents": 0,
+          "annual_state_tax_usd": 0.0,
+          "annual_after_tax_yield_cents": 1186460,
+          "annual_after_tax_yield_usd": 11864.6,
+          "state_tax_saved_cents": 145185,
+          "state_tax_saved_usd": 1451.85,
+          "maturity_days": 182,
+          "maturity_date": "2027-06-07",
+          "day_count_convention": "ACT/360",
+          "tbill_discount_price_per_100": 97.623889,
+          "tbill_bond_equivalent_yield_pct": 4.88,
+          "tbill_maturity_face_value_cents": 34023996,
+          "tbill_maturity_face_value_usd": 340239.96,
+          "tbill_maturity_discount_cents": 808448,
+          "tbill_maturity_discount_usd": 8084.48
+        }
+      ],
+      "transfers": [
+        {
+          "transfer_id": "XFER-001",
+          "from_account_id": "CHK-01",
+          "from_account_name": "Primary Operating Checking",
+          "from_institution": "Mercury / Choice Financial",
+          "from_account_type": "DEPOSITORY_CHECKING",
+          "from_gl_account_code": "1010",
+          "to_account_id": "MMF-GOV",
+          "to_account_name": "US Government Money Market Fund",
+          "to_institution": "100% US Treasury Money Market Custody",
+          "to_account_type": "GOV_MMF",
+          "to_gl_account_code": "1040",
+          "amount_cents": 25000000,
+          "amount_usd": 250000.0,
+          "settlement_rail": "FEDWIRE / SAME_DAY_SWEEP",
+          "settlement_timing": "T+0",
+          "purpose": "Sweep excess cash into T+0 US Government Money Market Fund (100% Treasury custody)"
+        },
+        {
+          "transfer_id": "XFER-002",
+          "from_account_id": "CHK-01",
+          "from_account_name": "Primary Operating Checking",
+          "from_institution": "Mercury / Choice Financial",
+          "from_account_type": "DEPOSITORY_CHECKING",
+          "from_gl_account_code": "1010",
+          "to_account_id": "TBILL-13W",
+          "to_account_name": "13-Week US Treasury Bill",
+          "to_institution": "US Department of the Treasury",
+          "to_account_type": "US_TBILL",
+          "to_gl_account_code": "1050",
+          "amount_cents": 33922261,
+          "amount_usd": 339222.61,
+          "settlement_rail": "FEDWIRE / TREASURY_CUSTODY",
+          "settlement_timing": "91D",
+          "purpose": "Deploy excess corporate cash into 13-Week US Treasury Bill (state-tax-exempt yield ladder)"
+        },
+        {
+          "transfer_id": "XFER-003",
+          "from_account_id": "CHK-01",
+          "from_account_name": "Primary Operating Checking",
+          "from_institution": "Mercury / Choice Financial",
+          "from_account_type": "DEPOSITORY_CHECKING",
+          "from_gl_account_code": "1010",
+          "to_account_id": "TBILL-26W",
+          "to_account_name": "26-Week US Treasury Bill",
+          "to_institution": "US Department of the Treasury",
+          "to_account_type": "US_TBILL",
+          "to_gl_account_code": "1050",
+          "amount_cents": 28077739,
+          "amount_usd": 280777.39,
+          "settlement_rail": "FEDWIRE / TREASURY_CUSTODY",
+          "settlement_timing": "182D",
+          "purpose": "Deploy excess corporate cash into 26-Week US Treasury Bill (state-tax-exempt yield ladder)"
+        },
+        {
+          "transfer_id": "XFER-004",
+          "from_account_id": "SAV-01",
+          "from_account_name": "Reserve Savings",
+          "from_institution": "Regional Bank NA",
+          "from_account_type": "DEPOSITORY_SAVINGS",
+          "from_gl_account_code": "1020",
+          "to_account_id": "TBILL-26W",
+          "to_account_name": "26-Week US Treasury Bill",
+          "to_institution": "US Department of the Treasury",
+          "to_account_type": "US_TBILL",
+          "to_gl_account_code": "1050",
+          "amount_cents": 5137809,
+          "amount_usd": 51378.09,
+          "settlement_rail": "FEDWIRE / TREASURY_CUSTODY",
+          "settlement_timing": "182D",
+          "purpose": "Deploy excess corporate cash into 26-Week US Treasury Bill (state-tax-exempt yield ladder)"
+        },
+        {
+          "transfer_id": "XFER-005",
+          "from_account_id": "SAV-01",
+          "from_account_name": "Reserve Savings",
+          "from_institution": "Regional Bank NA",
+          "from_account_type": "DEPOSITORY_SAVINGS",
+          "from_gl_account_code": "1020",
+          "to_account_id": "TBILL-4W",
+          "to_account_name": "4-Week US Treasury Bill",
+          "to_institution": "US Department of the Treasury",
+          "to_account_type": "US_TBILL",
+          "to_gl_account_code": "1050",
+          "amount_cents": 32862191,
+          "amount_usd": 328621.91,
+          "settlement_rail": "FEDWIRE / TREASURY_CUSTODY",
+          "settlement_timing": "28D",
+          "purpose": "Deploy excess corporate cash into 4-Week US Treasury Bill (state-tax-exempt yield ladder)"
+        }
+      ],
+      "journal_entries": [
+        {
+          "entry_date": "2026-12-07",
+          "account_code": "1040",
+          "account_name": "US Government Money Market Fund (T+0)",
+          "account_type": "ASSET",
+          "debit_cents": 25000000,
+          "debit_usd": 250000.0,
+          "credit_cents": 0,
+          "credit_usd": 0.0,
+          "memo": "Treasury sweep transfer into US Government Money Market Fund (T+0) (MMF-GOV) as of 2026-12-07",
+          "citation": "[treasury:sweep_dr:1040]"
+        },
+        {
+          "entry_date": "2026-12-07",
+          "account_code": "1050",
+          "account_name": "Short-Term US Treasury Bills (4W / 13W / 26W)",
+          "account_type": "ASSET",
+          "debit_cents": 100000000,
+          "debit_usd": 1000000.0,
+          "credit_cents": 0,
+          "credit_usd": 0.0,
+          "memo": "Treasury sweep transfer into Short-Term US Treasury Bills (4W / 13W / 26W) (TBILL-13W, TBILL-26W, TBILL-4W) as of 2026-12-07",
+          "citation": "[treasury:sweep_dr:1050]"
+        },
+        {
+          "entry_date": "2026-12-07",
+          "account_code": "1010",
+          "account_name": "Operating Checking Cash",
+          "account_type": "ASSET",
+          "debit_cents": 0,
+          "debit_usd": 0.0,
+          "credit_cents": 87000000,
+          "credit_usd": 870000.0,
+          "memo": "Treasury sweep transfer out of Operating Checking Cash (CHK-01) as of 2026-12-07",
+          "citation": "[treasury:sweep_cr:1010]"
+        },
+        {
+          "entry_date": "2026-12-07",
+          "account_code": "1020",
+          "account_name": "Bank Reserve Savings",
+          "account_type": "ASSET",
+          "debit_cents": 0,
+          "debit_usd": 0.0,
+          "credit_cents": 38000000,
+          "credit_usd": 380000.0,
+          "memo": "Treasury sweep transfer out of Bank Reserve Savings (SAV-01) as of 2026-12-07",
+          "citation": "[treasury:sweep_cr:1020]"
+        }
+      ],
+      "total_debits_cents": 125000000,
+      "total_credits_cents": 125000000,
+      "total_debits_usd": 1250000.0,
+      "total_credits_usd": 1250000.0,
+      "alerts": [
+        {
+          "code": "UNINSURED_DEPOSIT_RISK",
+          "severity": "CRITICAL",
+          "scope": "CHK-01, SAV-01",
+          "amount_cents": 80000000,
+          "amount_usd": 800000.0,
+          "title": "Uninsured Bank Deposit Exposure ($800,000.00 / 55.17%)",
+          "message": "$800,000.00 (55.17% of total cash) exceeds the $250,000.00 per-charter FDIC insurance cap across CHK-01, SAV-01. Recommended sweep eliminates 100% of uninsured exposure to $0.00."
+        },
+        {
+          "code": "CONCENTRATION_SINGLE_BANK",
+          "severity": "HIGH",
+          "scope": "Choice Financial Group",
+          "amount_cents": 92000000,
+          "amount_usd": 920000.0,
+          "title": "Single-Bank Counterparty Concentration (Choice Financial Group: 63.45%)",
+          "message": "$920,000.00 (63.45% of corporate cash) is concentrated at a single depository charter (Choice Financial Group), exceeding the $250,000.00 FDIC limit. Diversify across Treasury custody and insured sweep charters."
+        },
+        {
+          "code": "IDLE_CASH_YIELD_DRAG",
+          "severity": "HIGH",
+          "scope": "PORTFOLIO",
+          "amount_cents": 5311492,
+          "amount_usd": 53114.92,
+          "title": "Idle Cash Yield Drag (+$53,114.92/yr Gross Opportunity)",
+          "message": "Pre-sweep blended APY is 0.37% ($5,360.00/yr). Executing the Treasury sweep & T-Bill ladder lifts blended APY to 4.03% (+366 bps), capturing +$53,114.92/yr gross (+$40,849.54/yr after-tax)."
+        },
+        {
+          "code": "STATE_TAX_EXEMPT_TREASURY_UPSIDE",
+          "severity": "INFO",
+          "scope": "US_TREASURY",
+          "amount_cents": 542190,
+          "amount_usd": 5421.9,
+          "title": "US Treasury State-Tax Exemption Saves $5,421.90/yr",
+          "message": "At a 9.30% state tax rate, allocating excess cash into state-tax-exempt US Treasury Bills & 100%-Treasury Gov MMF eliminates $5,421.90/yr in state income tax and lifts State-Tax-Equivalent APY to 4.45%."
+        }
+      ],
+      "sweep_conservation_verified": true,
+      "transfer_conservation_verified": true,
+      "fdic_compliance_verified": true,
+      "liquidity_floor_verified": true,
+      "journal_balanced": true,
+      "merkle_leaf_count": 19,
+      "treasury_merkle_root": "6b4cfa0b616804d8f7b6a6939fe8fcc16939569dabb02df7e829cca4541298ad",
+      "deterministic": true,
+      "offline": true,
+      "free": true,
+      "rendered_markdown": "## Omni-One Corporate Treasury, FDIC Sweep & T-Bill Yield Ladder: our shop\n\n> **our shop Treasury Sweep (2026-12-07) [FDIC_RISK_CRITICAL]: Total Cash $1,450,000.00 | Uninsured $800,000.00 (55.17%) -> $0.00 (0.00%) | Blended APY 0.37% -> 4.03% (TEY 4.45%) | Incremental Yield +$53,114.92/yr gross (+$40,849.54/yr after-tax)**\n\n- **Status**: `FDIC_RISK_CRITICAL` | **As-Of Date**: `2026-12-07` | **Total Cash**: **`$1,450,000.00`** | **FDIC Cap / Charter**: `$250,000.00` | **Schema**: `treasury-1.0`\n- **FDIC Risk Elimination**: Uninsured Exposure **`$800,000.00`** (`55.17%`) -> **`$0.00`** (`0.00%`) | Post-Sweep T+0 Liquid Cash **`$450,000.00`** (Floor `$200,000.00`)\n- **Yield & State-Tax Optimization** (Fed `24.00%` / State `9.30%`): Blended APY **`0.37%`** -> **`4.03%`** (`+366 bps`) | State-Tax-Equivalent APY (TEY) **`4.45%`** | Gross Yield `$5,360.00` -> `$58,474.92/yr` (**`+$53,114.92/yr`** gross / **`+$40,849.54/yr`** after-tax; State Tax Saved **`$5,421.90/yr`**)\n- **5-Way Exact-Cent Treasury Proofs**: Sweep Conservation PASS (`0c`) | Transfer Conservation PASS (`0c`) | FDIC Compliance PASS | Liquidity Floor PASS | CPA Journal PASS (`0c`)\n- **RFC-6962 Treasury Merkle Root**: `6b4cfa0b616804d8f7b6a6939fe8fcc16939569dabb02df7e829cca4541298ad`\n\n### 1. Pre-Sweep Bank Cash & FDIC Charter Exposure Audit (`3`)\n\n| Account | Institution / Charter | Type | Balance | Share | APY | FDIC Cap | Insured | Uninsured | Gross Yield / Yr | After-Tax / Yr |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `CHK-01` Primary Operating Checking | Mercury / Choice Financial | `DEPOSITORY_CHECKING` | **$920,000.00** | 63.45% | 0.05% | $250,000.00 | $250,000.00 | **$670,000.00** | $460.00 | $306.82 |\n| `CHK-02` Payroll Clearing | First Citizens NA | `DEPOSITORY_CHECKING` | **$150,000.00** | 10.34% | 0.10% | $250,000.00 | $150,000.00 | $0.00 | $150.00 | $100.05 |\n| `SAV-01` Reserve Savings | Regional Bank NA | `DEPOSITORY_SAVINGS` | **$380,000.00** | 26.21% | 1.25% | $250,000.00 | $250,000.00 | **$130,000.00** | $4,750.00 | $3,168.25 |\n\n### 2. Post-Sweep Optimal Allocation & T-Bill Yield Ladder (`8`)\n\n| Account / Tranche | Type | Role | Post Balance | Delta | Share | APY | State TEY | Liquidity | ACT/360 Price | Uninsured | Gross / Yr | After-Tax / Yr |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |\n| `CHK-01` Primary Operating Checking | `DEPOSITORY_CHECKING` | `OPERATING_DEPOSITORY` | **$50,000.00** | -$870,000.00 | 3.45% | 0.05% | **0.05%** | `T+0` | - | $0.00 | $25.00 | $16.67 |\n| `CHK-02` Payroll Clearing | `DEPOSITORY_CHECKING` | `OPERATING_DEPOSITORY` | **$150,000.00** | +$0.00 | 10.34% | 0.10% | **0.10%** | `T+0` | - | $0.00 | $150.00 | $100.05 |\n| `SAV-01` Reserve Savings | `DEPOSITORY_SAVINGS` | `AVAILABLE_UNUSED` | **$0.00** | -$380,000.00 | 0.00% | 1.25% | **1.25%** | `T+0` | - | $0.00 | $0.00 | $0.00 |\n| `SWEEP-ICS` Insured Bank Sweep Network | `FDIC_SWEEP_NETWORK` | `AVAILABLE_UNUSED` | **$0.00** | +$0.00 | 0.00% | 4.10% | **4.10%** | `T+0` | - | $0.00 | $0.00 | $0.00 |\n| `MMF-GOV` US Government Money Market Fund | `GOV_MMF` | `SWEEP_LIQUIDITY` | **$250,000.00** | +$250,000.00 | 17.24% | 4.45% | **4.91%** | `T+0` | - | $0.00 | $11,125.00 | $8,455.00 |\n| `TBILL-4W` 4-Week US Treasury Bill | `US_TBILL` | `TREASURY_LADDER` | **$328,621.91** | +$328,621.91 | 22.66% | 4.65% | **5.13%** | `28D` | 99.638333 | $0.00 | $15,280.92 | $11,613.50 |\n| `TBILL-13W` 13-Week US Treasury Bill | `US_TBILL` | `TREASURY_LADDER` | **$339,222.61** | +$339,222.61 | 23.39% | 4.80% | **5.29%** | `91D` | 98.786667 | $0.00 | $16,282.69 | $12,374.84 |\n| `TBILL-26W` 26-Week US Treasury Bill | `US_TBILL` | `TREASURY_LADDER` | **$332,155.48** | +$332,155.48 | 22.91% | 4.70% | **5.18%** | `182D` | 97.623889 | $0.00 | $15,611.31 | $11,864.60 |\n\n### 3. Deterministic Treasury Transfer Instructions (`5`)\n\n| Transfer ID | From Account | To Destination | Rail | Timing | Amount | Purpose |\n| --- | --- | --- | --- | --- | ---: | --- |\n| `XFER-001` | `CHK-01` Primary Operating Checking | `MMF-GOV` US Government Money Market Fund | `FEDWIRE / SAME_DAY_SWEEP` | `T+0` | **$250,000.00** | Sweep excess cash into T+0 US Government Money Market Fund (100% Treasury custody) |\n| `XFER-002` | `CHK-01` Primary Operating Checking | `TBILL-13W` 13-Week US Treasury Bill | `FEDWIRE / TREASURY_CUSTODY` | `91D` | **$339,222.61** | Deploy excess corporate cash into 13-Week US Treasury Bill (state-tax-exempt yield ladder) |\n| `XFER-003` | `CHK-01` Primary Operating Checking | `TBILL-26W` 26-Week US Treasury Bill | `FEDWIRE / TREASURY_CUSTODY` | `182D` | **$280,777.39** | Deploy excess corporate cash into 26-Week US Treasury Bill (state-tax-exempt yield ladder) |\n| `XFER-004` | `SAV-01` Reserve Savings | `TBILL-26W` 26-Week US Treasury Bill | `FEDWIRE / TREASURY_CUSTODY` | `182D` | **$51,378.09** | Deploy excess corporate cash into 26-Week US Treasury Bill (state-tax-exempt yield ladder) |\n| `XFER-005` | `SAV-01` Reserve Savings | `TBILL-4W` 4-Week US Treasury Bill | `FEDWIRE / TREASURY_CUSTODY` | `28D` | **$328,621.91** | Deploy excess corporate cash into 4-Week US Treasury Bill (state-tax-exempt yield ladder) |\n| **TOTAL** | | **Exact Transfer Conservation (`0c` drift)** | | | **$1,250,000.00** | |\n\n### 4. Balanced CPA Treasury Transfer Journal (`2026-12-07`)\n\n| GL Account | Account Name | Type | Debit | Credit | Memo |\n| --- | --- | --- | ---: | ---: | --- |\n| `1040` | US Government Money Market Fund (T+0) | `ASSET` | $250,000.00 |  | Treasury sweep transfer into US Government Money Market Fund (T+0) (MMF-GOV) as of 2026-12-07 |\n| `1050` | Short-Term US Treasury Bills (4W / 13W / 26W) | `ASSET` | $1,000,000.00 |  | Treasury sweep transfer into Short-Term US Treasury Bills (4W / 13W / 26W) (TBILL-13W, TBILL-26W, TBILL-4W) as of 2026-12-07 |\n| `1010` | Operating Checking Cash | `ASSET` |  | $870,000.00 | Treasury sweep transfer out of Operating Checking Cash (CHK-01) as of 2026-12-07 |\n| `1020` | Bank Reserve Savings | `ASSET` |  | $380,000.00 | Treasury sweep transfer out of Bank Reserve Savings (SAV-01) as of 2026-12-07 |\n| **TOTAL** | **Balanced Double-Entry Tie-Out (`0c` drift)** | | **$1,250,000.00** | **$1,250,000.00** | |\n\n### 5. Treasury Risk, Concentration & Tax Alerts (`4`)\n\n| Severity | Code | Scope | Amount | Title | Detail |\n| --- | --- | --- | ---: | --- | --- |\n| `CRITICAL` | `UNINSURED_DEPOSIT_RISK` | `CHK-01, SAV-01` | $800,000.00 | **Uninsured Bank Deposit Exposure ($800,000.00 / 55.17%)** | $800,000.00 (55.17% of total cash) exceeds the $250,000.00 per-charter FDIC insurance cap across CHK-01, SAV-01. Recommended sweep eliminates 100% of uninsured exposure to $0.00. |\n| `HIGH` | `CONCENTRATION_SINGLE_BANK` | `Choice Financial Group` | $920,000.00 | **Single-Bank Counterparty Concentration (Choice Financial Group: 63.45%)** | $920,000.00 (63.45% of corporate cash) is concentrated at a single depository charter (Choice Financial Group), exceeding the $250,000.00 FDIC limit. Diversify across Treasury custody and insured sweep charters. |\n| `HIGH` | `IDLE_CASH_YIELD_DRAG` | `PORTFOLIO` | $53,114.92 | **Idle Cash Yield Drag (+$53,114.92/yr Gross Opportunity)** | Pre-sweep blended APY is 0.37% ($5,360.00/yr). Executing the Treasury sweep & T-Bill ladder lifts blended APY to 4.03% (+366 bps), capturing +$53,114.92/yr gross (+$40,849.54/yr after-tax). |\n| `INFO` | `STATE_TAX_EXEMPT_TREASURY_UPSIDE` | `US_TREASURY` | $5,421.90 | **US Treasury State-Tax Exemption Saves $5,421.90/yr** | At a 9.30% state tax rate, allocating excess cash into state-tax-exempt US Treasury Bills & 100%-Treasury Gov MMF eliminates $5,421.90/yr in state income tax and lifts State-Tax-Equivalent APY to 4.45%. |\n\n### 6. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **Treasury Merkle Root**: `6b4cfa0b616804d8f7b6a6939fe8fcc16939569dabb02df7e829cca4541298ad`\n- **Invariants**: Sweep PASS (`0c`) | Transfers PASS (`0c`) | FDIC PASS | Liquidity PASS | CPA Journal PASS (`0c`)\n"
+    }
+  );
+}
+
+function goldenInventoryCostingPayload() {
+  return (
+    {
+      "schema_version": "invcost-1.0",
+      "shop_name": "our shop",
+      "period": "2026-Q4",
+      "reporting_method": "FIFO",
+      "marginal_tax_rate_pct": 25.0,
+      "generated_at": "2026-12-08T00:09:27.105281+00:00",
+      "status": "WRITEDOWN_ACTION_REQUIRED",
+      "summary": "our shop ASC 330 Inventory Audit (2026-Q4, FIFO) [WRITEDOWN_ACTION_REQUIRED]: 3 SKU(s) | GAFS $40,060.00 (940 units) | COGS $23,700.00 | Gross Ending $16,360.00 | LCNRV Write-Down $1,200.00 | Net Ending $15,160.00 | LIFO Reserve +$1,895.00 (Tax Shield +$473.75 @ 25.00%)",
+      "summary_text": "our shop ASC 330 Inventory Audit (2026-Q4, FIFO) [WRITEDOWN_ACTION_REQUIRED]: 3 SKU(s) | GAFS $40,060.00 (940 units) | COGS $23,700.00 | Gross Ending $16,360.00 | LCNRV Write-Down $1,200.00 | Net Ending $15,160.00 | LIFO Reserve +$1,895.00 (Tax Shield +$473.75 @ 25.00%). Side-by-side COGS: FIFO $23,700.00 vs LIFO $25,595.00 vs WAC $24,607.37; CPA Journal balanced at DR $24,900.00 == CR $24,900.00; 3 audit alert(s) raised.",
+      "method_comparison": {
+        "FIFO": {
+          "method": "FIFO",
+          "opening_units": 320,
+          "purchased_units": 620,
+          "gafs_units": 940,
+          "sold_units": 540,
+          "ending_units": 400,
+          "opening_inventory_cents": 1104000,
+          "opening_inventory_usd": 11040.0,
+          "purchases_cents": 2902000,
+          "purchases_usd": 29020.0,
+          "gafs_cents": 4006000,
+          "gafs_usd": 40060.0,
+          "cogs_cents": 2370000,
+          "cogs_usd": 23700.0,
+          "gross_ending_inventory_cents": 1636000,
+          "gross_ending_inventory_usd": 16360.0,
+          "lcnrv_writedown_cents": 120000,
+          "lcnrv_writedown_usd": 1200.0,
+          "net_ending_inventory_cents": 1516000,
+          "net_ending_inventory_usd": 15160.0,
+          "gafs_conservation_verified": true,
+          "lcnrv_conservation_verified": true
+        },
+        "LIFO": {
+          "method": "LIFO",
+          "opening_units": 320,
+          "purchased_units": 620,
+          "gafs_units": 940,
+          "sold_units": 540,
+          "ending_units": 400,
+          "opening_inventory_cents": 1104000,
+          "opening_inventory_usd": 11040.0,
+          "purchases_cents": 2902000,
+          "purchases_usd": 29020.0,
+          "gafs_cents": 4006000,
+          "gafs_usd": 40060.0,
+          "cogs_cents": 2559500,
+          "cogs_usd": 25595.0,
+          "gross_ending_inventory_cents": 1446500,
+          "gross_ending_inventory_usd": 14465.0,
+          "lcnrv_writedown_cents": 80000,
+          "lcnrv_writedown_usd": 800.0,
+          "net_ending_inventory_cents": 1366500,
+          "net_ending_inventory_usd": 13665.0,
+          "gafs_conservation_verified": true,
+          "lcnrv_conservation_verified": true
+        },
+        "WEIGHTED_AVERAGE": {
+          "method": "WEIGHTED_AVERAGE",
+          "opening_units": 320,
+          "purchased_units": 620,
+          "gafs_units": 940,
+          "sold_units": 540,
+          "ending_units": 400,
+          "opening_inventory_cents": 1104000,
+          "opening_inventory_usd": 11040.0,
+          "purchases_cents": 2902000,
+          "purchases_usd": 29020.0,
+          "gafs_cents": 4006000,
+          "gafs_usd": 40060.0,
+          "cogs_cents": 2460737,
+          "cogs_usd": 24607.37,
+          "gross_ending_inventory_cents": 1545263,
+          "gross_ending_inventory_usd": 15452.63,
+          "lcnrv_writedown_cents": 100800,
+          "lcnrv_writedown_usd": 1008.0,
+          "net_ending_inventory_cents": 1444463,
+          "net_ending_inventory_usd": 14444.63,
+          "gafs_conservation_verified": true,
+          "lcnrv_conservation_verified": true
+        }
+      },
+      "lifo_reserve_usd": 1895.0,
+      "lifo_reserve_cents": 189500,
+      "lifo_tax_shield_usd": 473.75,
+      "lifo_tax_shield_cents": 47375,
+      "reporting_summary": {
+        "method": "FIFO",
+        "opening_units": 320,
+        "purchased_units": 620,
+        "gafs_units": 940,
+        "sold_units": 540,
+        "ending_units": 400,
+        "opening_inventory_cents": 1104000,
+        "opening_inventory_usd": 11040.0,
+        "purchases_cents": 2902000,
+        "purchases_usd": 29020.0,
+        "gafs_cents": 4006000,
+        "gafs_usd": 40060.0,
+        "cogs_cents": 2370000,
+        "cogs_usd": 23700.0,
+        "gross_ending_inventory_cents": 1636000,
+        "gross_ending_inventory_usd": 16360.0,
+        "lcnrv_writedown_cents": 120000,
+        "lcnrv_writedown_usd": 1200.0,
+        "net_ending_inventory_cents": 1516000,
+        "net_ending_inventory_usd": 15160.0,
+        "gafs_conservation_verified": true,
+        "lcnrv_conservation_verified": true,
+        "sku_count": 3,
+        "writedown_sku_count": 1,
+        "stockout_sku_count": 0,
+        "lifo_reserve_cents": 189500,
+        "lifo_reserve_usd": 1895.0,
+        "lifo_tax_shield_cents": 47375,
+        "lifo_tax_shield_usd": 473.75,
+        "marginal_tax_rate_pct": 25.0
+      },
+      "skus": [
+        {
+          "sku": "SKU-ESPRESSO-PRO",
+          "name": "Prosumer Dual-Boiler Espresso Machine",
+          "category": "Flagship Hardware",
+          "reporting_method": "FIFO",
+          "transaction_count": 5,
+          "opening_units": 40,
+          "purchased_units": 110,
+          "gafs_units": 150,
+          "sold_units": 100,
+          "ending_units": 50,
+          "opening_inventory_cents": 440000,
+          "opening_inventory_usd": 4400.0,
+          "purchases_cents": 1450000,
+          "purchases_usd": 14500.0,
+          "gafs_cents": 1890000,
+          "gafs_usd": 18900.0,
+          "nrv_provided": true,
+          "est_selling_price_cents": 22000,
+          "est_selling_price_usd": 220.0,
+          "selling_disposal_cost_cents": 2000,
+          "selling_disposal_cost_usd": 20.0,
+          "nrv_per_unit_cents": 20000,
+          "nrv_per_unit_usd": 200.0,
+          "total_nrv_cents": 1000000,
+          "total_nrv_usd": 10000.0,
+          "first_lot_unit_cost_cents": 11000,
+          "first_lot_unit_cost_usd": 110.0,
+          "latest_lot_unit_cost_cents": 14000,
+          "latest_lot_unit_cost_usd": 140.0,
+          "unit_cost_inflation_pct": 27.27,
+          "lifo_reserve_cents": 127500,
+          "lifo_reserve_usd": 1275.0,
+          "cogs_cents": 1190000,
+          "cogs_usd": 11900.0,
+          "gross_ending_inventory_cents": 700000,
+          "gross_ending_inventory_usd": 7000.0,
+          "lcnrv_writedown_cents": 0,
+          "lcnrv_writedown_usd": 0.0,
+          "net_ending_inventory_cents": 700000,
+          "net_ending_inventory_usd": 7000.0,
+          "ending_unit_cost_usd": 140.0,
+          "ending_layers": [
+            {
+              "lot_id": "LOT-ESP-P2",
+              "date": "2026-11-20",
+              "source_type": "PURCHASE",
+              "remaining_units": 50,
+              "unit_cost_cents": 14000,
+              "unit_cost_usd": 140.0,
+              "remaining_value_cents": 700000,
+              "remaining_value_usd": 7000.0
+            }
+          ],
+          "methods": {
+            "FIFO": {
+              "method": "FIFO",
+              "cogs_cents": 1190000,
+              "cogs_usd": 11900.0,
+              "gross_ending_inventory_cents": 700000,
+              "gross_ending_inventory_usd": 7000.0,
+              "lcnrv_writedown_cents": 0,
+              "lcnrv_writedown_usd": 0.0,
+              "net_ending_inventory_cents": 700000,
+              "net_ending_inventory_usd": 7000.0,
+              "ending_unit_cost_usd": 140.0,
+              "ending_layer_count": 1,
+              "ending_layers": [
+                {
+                  "lot_id": "LOT-ESP-P2",
+                  "date": "2026-11-20",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 50,
+                  "unit_cost_cents": 14000,
+                  "unit_cost_usd": 140.0,
+                  "remaining_value_cents": 700000,
+                  "remaining_value_usd": 7000.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            },
+            "LIFO": {
+              "method": "LIFO",
+              "cogs_cents": 1317500,
+              "cogs_usd": 13175.0,
+              "gross_ending_inventory_cents": 572500,
+              "gross_ending_inventory_usd": 5725.0,
+              "lcnrv_writedown_cents": 0,
+              "lcnrv_writedown_usd": 0.0,
+              "net_ending_inventory_cents": 572500,
+              "net_ending_inventory_usd": 5725.0,
+              "ending_unit_cost_usd": 114.5,
+              "ending_layer_count": 3,
+              "ending_layers": [
+                {
+                  "lot_id": "LOT-ESP-OPEN",
+                  "date": "2026-10-01",
+                  "source_type": "OPENING",
+                  "remaining_units": 40,
+                  "unit_cost_cents": 11000,
+                  "unit_cost_usd": 110.0,
+                  "remaining_value_cents": 440000,
+                  "remaining_value_usd": 4400.0
+                },
+                {
+                  "lot_id": "LOT-ESP-P1",
+                  "date": "2026-10-18",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 5,
+                  "unit_cost_cents": 12500,
+                  "unit_cost_usd": 125.0,
+                  "remaining_value_cents": 62500,
+                  "remaining_value_usd": 625.0
+                },
+                {
+                  "lot_id": "LOT-ESP-P2",
+                  "date": "2026-11-20",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 5,
+                  "unit_cost_cents": 14000,
+                  "unit_cost_usd": 140.0,
+                  "remaining_value_cents": 70000,
+                  "remaining_value_usd": 700.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            },
+            "WEIGHTED_AVERAGE": {
+              "method": "WEIGHTED_AVERAGE",
+              "cogs_cents": 1239737,
+              "cogs_usd": 12397.37,
+              "gross_ending_inventory_cents": 650263,
+              "gross_ending_inventory_usd": 6502.63,
+              "lcnrv_writedown_cents": 0,
+              "lcnrv_writedown_usd": 0.0,
+              "net_ending_inventory_cents": 650263,
+              "net_ending_inventory_usd": 6502.63,
+              "ending_unit_cost_usd": 130.05,
+              "ending_layer_count": 1,
+              "ending_layers": [
+                {
+                  "lot_id": "SKU-ESPRESSO-PRO-WAC-POOL",
+                  "date": "2026-12-10",
+                  "source_type": "WEIGHTED_AVERAGE_POOL",
+                  "remaining_units": 50,
+                  "unit_cost_cents": 13005,
+                  "unit_cost_usd": 130.05,
+                  "remaining_value_cents": 650263,
+                  "remaining_value_usd": 6502.63
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            }
+          },
+          "gafs_conservation_verified": true,
+          "unit_conservation_verified": true,
+          "lifo_reserve_verified": true,
+          "lcnrv_conservation_verified": true
+        },
+        {
+          "sku": "SKU-CERAMIC-MUG",
+          "name": "Holiday Glazed Ceramic Mug (Seasonal Edition)",
+          "category": "Seasonal Drinkware",
+          "reporting_method": "FIFO",
+          "transaction_count": 3,
+          "opening_units": 200,
+          "purchased_units": 300,
+          "gafs_units": 500,
+          "sold_units": 260,
+          "ending_units": 240,
+          "opening_inventory_cents": 280000,
+          "opening_inventory_usd": 2800.0,
+          "purchases_cents": 480000,
+          "purchases_usd": 4800.0,
+          "gafs_cents": 760000,
+          "gafs_usd": 7600.0,
+          "nrv_provided": true,
+          "est_selling_price_cents": 1350,
+          "est_selling_price_usd": 13.5,
+          "selling_disposal_cost_cents": 250,
+          "selling_disposal_cost_usd": 2.5,
+          "nrv_per_unit_cents": 1100,
+          "nrv_per_unit_usd": 11.0,
+          "total_nrv_cents": 264000,
+          "total_nrv_usd": 2640.0,
+          "first_lot_unit_cost_cents": 1400,
+          "first_lot_unit_cost_usd": 14.0,
+          "latest_lot_unit_cost_cents": 1600,
+          "latest_lot_unit_cost_usd": 16.0,
+          "unit_cost_inflation_pct": 14.29,
+          "lifo_reserve_cents": 40000,
+          "lifo_reserve_usd": 400.0,
+          "cogs_cents": 376000,
+          "cogs_usd": 3760.0,
+          "gross_ending_inventory_cents": 384000,
+          "gross_ending_inventory_usd": 3840.0,
+          "lcnrv_writedown_cents": 120000,
+          "lcnrv_writedown_usd": 1200.0,
+          "net_ending_inventory_cents": 264000,
+          "net_ending_inventory_usd": 2640.0,
+          "ending_unit_cost_usd": 16.0,
+          "ending_layers": [
+            {
+              "lot_id": "LOT-MUG-P1",
+              "date": "2026-11-05",
+              "source_type": "PURCHASE",
+              "remaining_units": 240,
+              "unit_cost_cents": 1600,
+              "unit_cost_usd": 16.0,
+              "remaining_value_cents": 384000,
+              "remaining_value_usd": 3840.0
+            }
+          ],
+          "methods": {
+            "FIFO": {
+              "method": "FIFO",
+              "cogs_cents": 376000,
+              "cogs_usd": 3760.0,
+              "gross_ending_inventory_cents": 384000,
+              "gross_ending_inventory_usd": 3840.0,
+              "lcnrv_writedown_cents": 120000,
+              "lcnrv_writedown_usd": 1200.0,
+              "net_ending_inventory_cents": 264000,
+              "net_ending_inventory_usd": 2640.0,
+              "ending_unit_cost_usd": 16.0,
+              "ending_layer_count": 1,
+              "ending_layers": [
+                {
+                  "lot_id": "LOT-MUG-P1",
+                  "date": "2026-11-05",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 240,
+                  "unit_cost_cents": 1600,
+                  "unit_cost_usd": 16.0,
+                  "remaining_value_cents": 384000,
+                  "remaining_value_usd": 3840.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            },
+            "LIFO": {
+              "method": "LIFO",
+              "cogs_cents": 416000,
+              "cogs_usd": 4160.0,
+              "gross_ending_inventory_cents": 344000,
+              "gross_ending_inventory_usd": 3440.0,
+              "lcnrv_writedown_cents": 80000,
+              "lcnrv_writedown_usd": 800.0,
+              "net_ending_inventory_cents": 264000,
+              "net_ending_inventory_usd": 2640.0,
+              "ending_unit_cost_usd": 14.33,
+              "ending_layer_count": 2,
+              "ending_layers": [
+                {
+                  "lot_id": "LOT-MUG-OPEN",
+                  "date": "2026-10-01",
+                  "source_type": "OPENING",
+                  "remaining_units": 200,
+                  "unit_cost_cents": 1400,
+                  "unit_cost_usd": 14.0,
+                  "remaining_value_cents": 280000,
+                  "remaining_value_usd": 2800.0
+                },
+                {
+                  "lot_id": "LOT-MUG-P1",
+                  "date": "2026-11-05",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 40,
+                  "unit_cost_cents": 1600,
+                  "unit_cost_usd": 16.0,
+                  "remaining_value_cents": 64000,
+                  "remaining_value_usd": 640.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            },
+            "WEIGHTED_AVERAGE": {
+              "method": "WEIGHTED_AVERAGE",
+              "cogs_cents": 395200,
+              "cogs_usd": 3952.0,
+              "gross_ending_inventory_cents": 364800,
+              "gross_ending_inventory_usd": 3648.0,
+              "lcnrv_writedown_cents": 100800,
+              "lcnrv_writedown_usd": 1008.0,
+              "net_ending_inventory_cents": 264000,
+              "net_ending_inventory_usd": 2640.0,
+              "ending_unit_cost_usd": 15.2,
+              "ending_layer_count": 1,
+              "ending_layers": [
+                {
+                  "lot_id": "SKU-CERAMIC-MUG-WAC-POOL",
+                  "date": "2026-12-01",
+                  "source_type": "WEIGHTED_AVERAGE_POOL",
+                  "remaining_units": 240,
+                  "unit_cost_cents": 1520,
+                  "unit_cost_usd": 15.2,
+                  "remaining_value_cents": 364800,
+                  "remaining_value_usd": 3648.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            }
+          },
+          "gafs_conservation_verified": true,
+          "unit_conservation_verified": true,
+          "lifo_reserve_verified": true,
+          "lcnrv_conservation_verified": true
+        },
+        {
+          "sku": "SKU-GRINDER-MINI",
+          "name": "Precision Burr Grinder Mini",
+          "category": "Accessories",
+          "reporting_method": "FIFO",
+          "transaction_count": 5,
+          "opening_units": 80,
+          "purchased_units": 210,
+          "gafs_units": 290,
+          "sold_units": 180,
+          "ending_units": 110,
+          "opening_inventory_cents": 384000,
+          "opening_inventory_usd": 3840.0,
+          "purchases_cents": 972000,
+          "purchases_usd": 9720.0,
+          "gafs_cents": 1356000,
+          "gafs_usd": 13560.0,
+          "nrv_provided": true,
+          "est_selling_price_cents": 8500,
+          "est_selling_price_usd": 85.0,
+          "selling_disposal_cost_cents": 1000,
+          "selling_disposal_cost_usd": 10.0,
+          "nrv_per_unit_cents": 7500,
+          "nrv_per_unit_usd": 75.0,
+          "total_nrv_cents": 825000,
+          "total_nrv_usd": 8250.0,
+          "first_lot_unit_cost_cents": 4800,
+          "first_lot_unit_cost_usd": 48.0,
+          "latest_lot_unit_cost_cents": 5200,
+          "latest_lot_unit_cost_usd": 52.0,
+          "unit_cost_inflation_pct": 8.33,
+          "lifo_reserve_cents": 22000,
+          "lifo_reserve_usd": 220.0,
+          "cogs_cents": 804000,
+          "cogs_usd": 8040.0,
+          "gross_ending_inventory_cents": 552000,
+          "gross_ending_inventory_usd": 5520.0,
+          "lcnrv_writedown_cents": 0,
+          "lcnrv_writedown_usd": 0.0,
+          "net_ending_inventory_cents": 552000,
+          "net_ending_inventory_usd": 5520.0,
+          "ending_unit_cost_usd": 50.18,
+          "ending_layers": [
+            {
+              "lot_id": "LOT-GRD-P1",
+              "date": "2026-10-25",
+              "source_type": "PURCHASE",
+              "remaining_units": 20,
+              "unit_cost_cents": 4200,
+              "unit_cost_usd": 42.0,
+              "remaining_value_cents": 84000,
+              "remaining_value_usd": 840.0
+            },
+            {
+              "lot_id": "LOT-GRD-P2",
+              "date": "2026-12-01",
+              "source_type": "PURCHASE",
+              "remaining_units": 90,
+              "unit_cost_cents": 5200,
+              "unit_cost_usd": 52.0,
+              "remaining_value_cents": 468000,
+              "remaining_value_usd": 4680.0
+            }
+          ],
+          "methods": {
+            "FIFO": {
+              "method": "FIFO",
+              "cogs_cents": 804000,
+              "cogs_usd": 8040.0,
+              "gross_ending_inventory_cents": 552000,
+              "gross_ending_inventory_usd": 5520.0,
+              "lcnrv_writedown_cents": 0,
+              "lcnrv_writedown_usd": 0.0,
+              "net_ending_inventory_cents": 552000,
+              "net_ending_inventory_usd": 5520.0,
+              "ending_unit_cost_usd": 50.18,
+              "ending_layer_count": 2,
+              "ending_layers": [
+                {
+                  "lot_id": "LOT-GRD-P1",
+                  "date": "2026-10-25",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 20,
+                  "unit_cost_cents": 4200,
+                  "unit_cost_usd": 42.0,
+                  "remaining_value_cents": 84000,
+                  "remaining_value_usd": 840.0
+                },
+                {
+                  "lot_id": "LOT-GRD-P2",
+                  "date": "2026-12-01",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 90,
+                  "unit_cost_cents": 5200,
+                  "unit_cost_usd": 52.0,
+                  "remaining_value_cents": 468000,
+                  "remaining_value_usd": 4680.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            },
+            "LIFO": {
+              "method": "LIFO",
+              "cogs_cents": 826000,
+              "cogs_usd": 8260.0,
+              "gross_ending_inventory_cents": 530000,
+              "gross_ending_inventory_usd": 5300.0,
+              "lcnrv_writedown_cents": 0,
+              "lcnrv_writedown_usd": 0.0,
+              "net_ending_inventory_cents": 530000,
+              "net_ending_inventory_usd": 5300.0,
+              "ending_unit_cost_usd": 48.18,
+              "ending_layer_count": 3,
+              "ending_layers": [
+                {
+                  "lot_id": "LOT-GRD-OPEN",
+                  "date": "2026-10-01",
+                  "source_type": "OPENING",
+                  "remaining_units": 80,
+                  "unit_cost_cents": 4800,
+                  "unit_cost_usd": 48.0,
+                  "remaining_value_cents": 384000,
+                  "remaining_value_usd": 3840.0
+                },
+                {
+                  "lot_id": "LOT-GRD-P1",
+                  "date": "2026-10-25",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 10,
+                  "unit_cost_cents": 4200,
+                  "unit_cost_usd": 42.0,
+                  "remaining_value_cents": 42000,
+                  "remaining_value_usd": 420.0
+                },
+                {
+                  "lot_id": "LOT-GRD-P2",
+                  "date": "2026-12-01",
+                  "source_type": "PURCHASE",
+                  "remaining_units": 20,
+                  "unit_cost_cents": 5200,
+                  "unit_cost_usd": 52.0,
+                  "remaining_value_cents": 104000,
+                  "remaining_value_usd": 1040.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            },
+            "WEIGHTED_AVERAGE": {
+              "method": "WEIGHTED_AVERAGE",
+              "cogs_cents": 825800,
+              "cogs_usd": 8258.0,
+              "gross_ending_inventory_cents": 530200,
+              "gross_ending_inventory_usd": 5302.0,
+              "lcnrv_writedown_cents": 0,
+              "lcnrv_writedown_usd": 0.0,
+              "net_ending_inventory_cents": 530200,
+              "net_ending_inventory_usd": 5302.0,
+              "ending_unit_cost_usd": 48.2,
+              "ending_layer_count": 1,
+              "ending_layers": [
+                {
+                  "lot_id": "SKU-GRINDER-MINI-WAC-POOL",
+                  "date": "2026-12-18",
+                  "source_type": "WEIGHTED_AVERAGE_POOL",
+                  "remaining_units": 110,
+                  "unit_cost_cents": 4820,
+                  "unit_cost_usd": 48.2,
+                  "remaining_value_cents": 530200,
+                  "remaining_value_usd": 5302.0
+                }
+              ],
+              "gafs_conservation_verified": true,
+              "lcnrv_conservation_verified": true
+            }
+          },
+          "gafs_conservation_verified": true,
+          "unit_conservation_verified": true,
+          "lifo_reserve_verified": true,
+          "lcnrv_conservation_verified": true
+        }
+      ],
+      "journal_entries": [
+        {
+          "entry_type": "COGS_RECOGNITION",
+          "account_code": "5000",
+          "account_name": "Cost of Goods Sold",
+          "account_type": "EXPENSE",
+          "debit_cents": 2370000,
+          "credit_cents": 0,
+          "debit_usd": 23700.0,
+          "credit_usd": 0.0,
+          "memo": "Recognize 2026-Q4 Cost of Goods Sold under perpetual FIFO",
+          "citation": "[invcost:cogs:fifo]"
+        },
+        {
+          "entry_type": "COGS_RECOGNITION",
+          "account_code": "1200",
+          "account_name": "Merchandise Inventory",
+          "account_type": "ASSET",
+          "debit_cents": 0,
+          "credit_cents": 2370000,
+          "debit_usd": 0.0,
+          "credit_usd": 23700.0,
+          "memo": "Relieve Merchandise Inventory for 2026-Q4 units sold (FIFO)",
+          "citation": "[invcost:inventory_relief:fifo]"
+        },
+        {
+          "entry_type": "LCNRV_WRITEDOWN",
+          "account_code": "5150",
+          "account_name": "Loss on Inventory Write-Down (LCNRV)",
+          "account_type": "EXPENSE",
+          "debit_cents": 120000,
+          "credit_cents": 0,
+          "debit_usd": 1200.0,
+          "credit_usd": 0.0,
+          "memo": "ASC 330-10-35 Lower of Cost or NRV inventory write-down (2026-Q4, FIFO)",
+          "citation": "[invcost:lcnrv_loss:fifo]"
+        },
+        {
+          "entry_type": "LCNRV_WRITEDOWN",
+          "account_code": "1210",
+          "account_name": "Allowance to Reduce Inventory to NRV",
+          "account_type": "CONTRA_ASSET",
+          "debit_cents": 0,
+          "credit_cents": 120000,
+          "debit_usd": 0.0,
+          "credit_usd": 1200.0,
+          "memo": "Establish contra-asset allowance to reduce ending inventory to NRV (2026-Q4)",
+          "citation": "[invcost:lcnrv_allowance:fifo]"
+        }
+      ],
+      "total_debits_cents": 2490000,
+      "total_credits_cents": 2490000,
+      "total_debits_usd": 24900.0,
+      "total_credits_usd": 24900.0,
+      "alerts": [
+        {
+          "code": "UNIT_COST_INFLATION_SPIKE",
+          "severity": "HIGH",
+          "sku": "SKU-ESPRESSO-PRO",
+          "amount_cents": 3000,
+          "amount_usd": 30.0,
+          "title": "SKU-ESPRESSO-PRO Supplier Unit Cost Inflation (+27.27%)",
+          "message": "Prosumer Dual-Boiler Espresso Machine supplier lot cost rose from $110.00 to $140.00 (+27.27%), widening the FIFO-vs-LIFO valuation gap by +$1,275.00."
+        },
+        {
+          "code": "LCNRV_WRITEDOWN_REQUIRED",
+          "severity": "CRITICAL",
+          "sku": "SKU-CERAMIC-MUG",
+          "amount_cents": 120000,
+          "amount_usd": 1200.0,
+          "title": "SKU-CERAMIC-MUG ASC 330-10-35 LCNRV Write-Down ($1,200.00)",
+          "message": "Holiday Glazed Ceramic Mug (Seasonal Edition) (FIFO) carrying cost $3,840.00 exceeds total NRV $2,640.00 (240 units @ $11.00 NRV/unit). Record $1,200.00 LCNRV write-down (31.25% impairment)."
+        },
+        {
+          "code": "LIFO_RESERVE_MATERIAL",
+          "severity": "MEDIUM",
+          "sku": null,
+          "amount_cents": 189500,
+          "amount_usd": 1895.0,
+          "title": "Material LIFO Reserve (+$1,895.00)",
+          "message": "Portfolio exhibits an inflationary LIFO reserve of +$1,895.00 (11.58% of FIFO gross ending inventory), implying a +$473.75 tax shield at 25.00% marginal tax rate (ASC 330 footnote disclosure)."
+        }
+      ],
+      "gafs_conservation_verified": true,
+      "unit_conservation_verified": true,
+      "lifo_reserve_verified": true,
+      "lcnrv_conservation_verified": true,
+      "journal_balanced": true,
+      "merkle_leaf_count": 6,
+      "invcost_merkle_root": "04bed628198616c979236c6ace8c77a799fd9f4cdecb83c17d41e8798d8d1179",
+      "deterministic": true,
+      "offline": true,
+      "free": true,
+      "rendered_markdown": "## Omni-One ASC 330 Inventory Valuation & COGS Cost-Flow Audit: our shop\n\n> **our shop ASC 330 Inventory Audit (2026-Q4, FIFO) [WRITEDOWN_ACTION_REQUIRED]: 3 SKU(s) | GAFS $40,060.00 (940 units) | COGS $23,700.00 | Gross Ending $16,360.00 | LCNRV Write-Down $1,200.00 | Net Ending $15,160.00 | LIFO Reserve +$1,895.00 (Tax Shield +$473.75 @ 25.00%)**\n\n- **Status**: `WRITEDOWN_ACTION_REQUIRED` | **Period**: `2026-Q4` | **Reporting Method**: `FIFO` | **SKUs**: `3` | **Tax Rate**: `25.00%` | **Schema**: `invcost-1.0`\n- **GAFS Rollforward (`FIFO`)**: Opening **`$11,040.00`** + Purchases **`$29,020.00`** = GAFS **`$40,060.00`** -> COGS **`$23,700.00`** + Gross Ending **`$16,360.00`**\n- **ASC 330-10-35 LCNRV & LIFO Reserve**: LCNRV Write-Down **`$1,200.00`** -> Net Ending Inventory **`$15,160.00`** | LIFO Reserve **`+$1,895.00`** | LIFO Tax Shield **`+$473.75`**\n- **5-Way Exact-Cent ASC 330 Proofs**: GAFS PASS (`0c`) | Units PASS (`0`) | LIFO Duality PASS (`0c`) | LCNRV PASS (`0c`) | CPA Journal PASS (`0c`)\n- **RFC-6962 InvCost Merkle Root**: `04bed628198616c979236c6ace8c77a799fd9f4cdecb83c17d41e8798d8d1179`\n\n### 1. Side-by-Side 3-Method Cost-Flow Comparison (`FIFO` vs `LIFO` vs `WEIGHTED_AVERAGE`)\n\n| Cost-Flow Method | Opening | Purchases | GAFS | Period COGS | Gross Ending | LCNRV Write-Down | Net Ending | GAFS Tie-Out |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n| **`FIFO`** *(active)* | $11,040.00 | $29,020.00 | $40,060.00 | **$23,700.00** | $16,360.00 | $1,200.00 | **$15,160.00** | PASS (`0c`) |\n| `LIFO` | $11,040.00 | $29,020.00 | $40,060.00 | **$25,595.00** | $14,465.00 | $800.00 | **$13,665.00** | PASS (`0c`) |\n| `WEIGHTED_AVERAGE` | $11,040.00 | $29,020.00 | $40,060.00 | **$24,607.37** | $15,452.63 | $1,008.00 | **$14,444.63** | PASS (`0c`) |\n\n### 2. Per-SKU Inventory Valuation & ASC 330-10-35 LCNRV Schedule (`3` SKU(s))\n\n| SKU | Name | Units (O/P/S/E) | GAFS | FIFO COGS | LIFO COGS | WAC COGS | NRV/Unit | Active Gross End | Active Write-Down | Active Net End | LIFO Reserve |\n| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| `SKU-ESPRESSO-PRO` | Prosumer Dual-Boiler Espresso Machine | 40/110/100/**50** | $18,900.00 | $11,900.00 | $13,175.00 | $12,397.37 | $200.00 | $7,000.00 | $0.00 | **$7,000.00** | +$1,275.00 |\n| `SKU-CERAMIC-MUG` | Holiday Glazed Ceramic Mug (Seasonal Edition) | 200/300/260/**240** | $7,600.00 | $3,760.00 | $4,160.00 | $3,952.00 | $11.00 | $3,840.00 | $1,200.00 | **$2,640.00** | +$400.00 |\n| `SKU-GRINDER-MINI` | Precision Burr Grinder Mini | 80/210/180/**110** | $13,560.00 | $8,040.00 | $8,260.00 | $8,258.00 | $75.00 | $5,520.00 | $0.00 | **$5,520.00** | +$220.00 |\n\n### 3. Ending Inventory Lot Layers (`FIFO`)\n\n| SKU | Lot ID | Date | Source | Remaining Units | Unit Cost | Carrying Value |\n| --- | --- | --- | --- | ---: | ---: | ---: |\n| `SKU-ESPRESSO-PRO` | `LOT-ESP-P2` | `2026-11-20` | `PURCHASE` | 50 | $140.00 | **$7,000.00** |\n| `SKU-CERAMIC-MUG` | `LOT-MUG-P1` | `2026-11-05` | `PURCHASE` | 240 | $16.00 | **$3,840.00** |\n| `SKU-GRINDER-MINI` | `LOT-GRD-P1` | `2026-10-25` | `PURCHASE` | 20 | $42.00 | **$840.00** |\n| `SKU-GRINDER-MINI` | `LOT-GRD-P2` | `2026-12-01` | `PURCHASE` | 90 | $52.00 | **$4,680.00** |\n\n### 4. Balanced Period CPA Journal Entry (`2026-Q4`, `FIFO`)\n\n| Entry Type | Account | Account Name | Type | Debit | Credit | Memo |\n| --- | --- | --- | --- | ---: | ---: | --- |\n| `COGS_RECOGNITION` | `5000` | Cost of Goods Sold | `EXPENSE` | $23,700.00 |  | Recognize 2026-Q4 Cost of Goods Sold under perpetual FIFO |\n| `COGS_RECOGNITION` | `1200` | Merchandise Inventory | `ASSET` |  | $23,700.00 | Relieve Merchandise Inventory for 2026-Q4 units sold (FIFO) |\n| `LCNRV_WRITEDOWN` | `5150` | Loss on Inventory Write-Down (LCNRV) | `EXPENSE` | $1,200.00 |  | ASC 330-10-35 Lower of Cost or NRV inventory write-down (2026-Q4, FIFO) |\n| `LCNRV_WRITEDOWN` | `1210` | Allowance to Reduce Inventory to NRV | `CONTRA_ASSET` |  | $1,200.00 | Establish contra-asset allowance to reduce ending inventory to NRV (2026-Q4) |\n| **TOTAL** | | **Balanced ASC 330 Period Journal (`0c` drift)** | | **$24,900.00** | **$24,900.00** | |\n\n### 5. ASC 330 Audit Alerts & Disclosures (`3`)\n\n| Severity | Code | SKU | Impact | Title | Detail |\n| --- | --- | --- | ---: | --- | --- |\n| `HIGH` | `UNIT_COST_INFLATION_SPIKE` | `SKU-ESPRESSO-PRO` | $30.00 | **SKU-ESPRESSO-PRO Supplier Unit Cost Inflation (+27.27%)** | Prosumer Dual-Boiler Espresso Machine supplier lot cost rose from $110.00 to $140.00 (+27.27%), widening the FIFO-vs-LIFO valuation gap by +$1,275.00. |\n| `CRITICAL` | `LCNRV_WRITEDOWN_REQUIRED` | `SKU-CERAMIC-MUG` | $1,200.00 | **SKU-CERAMIC-MUG ASC 330-10-35 LCNRV Write-Down ($1,200.00)** | Holiday Glazed Ceramic Mug (Seasonal Edition) (FIFO) carrying cost $3,840.00 exceeds total NRV $2,640.00 (240 units @ $11.00 NRV/unit). Record $1,200.00 LCNRV write-down (31.25% impairment). |\n| `MEDIUM` | `LIFO_RESERVE_MATERIAL` | `PORTFOLIO` | $1,895.00 | **Material LIFO Reserve (+$1,895.00)** | Portfolio exhibits an inflationary LIFO reserve of +$1,895.00 (11.58% of FIFO gross ending inventory), implying a +$473.75 tax shield at 25.00% marginal tax rate (ASC 330 footnote disclosure). |\n\n### 6. Cryptographic Integrity Anchor (RFC-6962 SHA-256)\n\n- **InvCost Merkle Root**: `04bed628198616c979236c6ace8c77a799fd9f4cdecb83c17d41e8798d8d1179`\n- **Conservation Proofs**: GAFS PASS (`0c`) | Units PASS (`0`) | LIFO Duality PASS (`0c`) | LCNRV PASS (`0c`) | Journal PASS (`0c`)\n"
+    }
+  );
+}
+
+await ok("sidecar roundtrip: optimizeTreasurySweep default arg sends { demo: true } to POST /api/v1/seller/treasury-sweep", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/treasury-sweep");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "treasury-1.0");
+  assert.equal(res.sweep_conservation_verified, true);
+  assert.equal(res.transfer_conservation_verified, true);
+  assert.equal(res.fdic_compliance_verified, true);
+  assert.equal(res.liquidity_floor_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep forwards custom treasury_payload, tax rates & as_of_date + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const customTreasuryPayload = {
+    accounts: [{ account_id: "CHK-1", balance_usd: 500000, apy_pct: 0.05, bank_charter: "Choice Financial Group" }],
+  };
+  const res = await client.optimizeTreasurySweep({
+    demo: false,
+    treasury_payload: customTreasuryPayload,
+    shop_name: "our shop",
+    as_of_date: "2026-12-07",
+    state_tax_rate_pct: 9.3,
+    federal_tax_rate_pct: 24.0,
+    timeoutMs: 8500,
+    apiKey: "treasury-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/treasury-sweep");
+  assert.equal(requests[0].headers["X-API-Key"], "treasury-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into treasury-sweep JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into treasury-sweep JSON body");
+  assert.deepEqual(requests[0].body.treasury_payload, customTreasuryPayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.as_of_date, "2026-12-07");
+  assert.equal(requests[0].body.state_tax_rate_pct, 9.3);
+  assert.equal(requests[0].body.federal_tax_rate_pct, 24.0);
+  assert.equal(res.shop_name, "our shop");
+  assert.equal(res.as_of_date, "2026-12-07");
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep verifies exact 0c total-cash sweep conservation (pre === post === $1,450,000.00)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  assert.equal(res.sweep_conservation_verified, true);
+  const preSum = res.pre_sweep_accounts.reduce((acc, a) => acc + a.balance_cents, 0);
+  const postSum = res.post_sweep_allocations.reduce((acc, a) => acc + a.balance_cents, 0);
+  assert.equal(preSum, res.pre_sweep_summary.total_cash_cents);
+  assert.equal(postSum, res.post_sweep_summary.total_cash_cents);
+  assert.equal(preSum, postSum, "total cash conservation violated across treasury sweep");
+  assert.equal(res.post_sweep_summary.total_cash_usd, 1450000.0);
+  assert.equal(
+    res.post_sweep_summary.fdic_insured_cents + res.post_sweep_summary.treasury_backed_cents,
+    res.post_sweep_summary.protected_cash_cents,
+  );
+  assert.equal(res.post_sweep_summary.protected_cash_cents, res.post_sweep_summary.total_cash_cents);
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep verifies exact 0c per-account transfer conservation (pre + in - out === post)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  assert.equal(res.transfer_conservation_verified, true);
+  const preMap = new Map(res.pre_sweep_accounts.map((a) => [a.account_id, a.balance_cents]));
+  const netDeltaByAcct = new Map();
+  let sumTransfers = 0;
+  for (const t of res.transfers) {
+    assert.ok(t.amount_cents > 0, `${t.transfer_id} amount must be positive`);
+    sumTransfers += t.amount_cents;
+    netDeltaByAcct.set(t.from_account_id, (netDeltaByAcct.get(t.from_account_id) ?? 0) - t.amount_cents);
+    netDeltaByAcct.set(t.to_account_id, (netDeltaByAcct.get(t.to_account_id) ?? 0) + t.amount_cents);
+  }
+  assert.equal(sumTransfers, res.post_sweep_summary.total_transferred_cents);
+  assert.equal(res.transfers.length, res.post_sweep_summary.transfer_count);
+  for (const post of res.post_sweep_allocations) {
+    const preBal = preMap.get(post.account_id) ?? 0;
+    const delta = netDeltaByAcct.get(post.account_id) ?? 0;
+    assert.equal(preBal, post.pre_balance_cents, `${post.account_id} pre_balance_cents drift`);
+    assert.equal(delta, post.net_change_cents, `${post.account_id} net_change_cents drift`);
+    assert.equal(preBal + delta, post.balance_cents, `${post.account_id} transfer conservation drift`);
+  }
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep verifies FDIC $250k per-charter compliance ($800k -> $0 uninsured)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  assert.equal(res.fdic_compliance_verified, true);
+  assert.equal(res.status, "FDIC_RISK_CRITICAL");
+  assert.equal(res.pre_sweep_summary.uninsured_exposure_usd, 800000.0);
+  assert.equal(res.post_sweep_summary.uninsured_exposure_cents, 0);
+  assert.equal(res.post_sweep_summary.uninsured_exposure_usd, 0.0);
+  assert.equal(res.post_sweep_summary.uninsured_pct, 0.0);
+  assert.equal(res.post_sweep_summary.uninsured_reduction_usd, 800000.0);
+
+  const charterBalances = new Map();
+  for (const acct of res.post_sweep_allocations) {
+    assert.equal(acct.uninsured_cents, 0, `${acct.account_id} retains uninsured cash post-sweep`);
+    if (acct.fdic_insured && acct.account_type !== "FDIC_SWEEP_NETWORK") {
+      charterBalances.set(acct.bank_charter, (charterBalances.get(acct.bank_charter) ?? 0) + acct.balance_cents);
+    }
+  }
+  for (const [charter, bal] of charterBalances.entries()) {
+    assert.ok(bal <= 25000000, `charter ${charter} exceeds $250k FDIC cap: ${bal}`);
+  }
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep verifies T+0 operating liquidity floor & 4W/13W/26W US T-Bill ladder conservation", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  assert.equal(res.liquidity_floor_verified, true);
+  const t0Sum = res.post_sweep_allocations
+    .filter((a) => a.is_t0_liquid)
+    .reduce((acc, a) => acc + a.balance_cents, 0);
+  assert.equal(t0Sum, res.post_sweep_summary.t0_liquid_cash_cents);
+  assert.equal(res.post_sweep_summary.t0_liquid_cash_usd, 450000.0);
+  assert.ok(
+    t0Sum >= res.policy.effective_liquidity_floor_cents,
+    "post-sweep T+0 liquidity fell below effective operating liquidity floor",
+  );
+  const tbills = res.post_sweep_allocations.filter((a) => a.account_type === "US_TBILL");
+  assert.equal(tbills.length, 3);
+  const tbillSum = tbills.reduce((acc, a) => acc + a.balance_cents, 0);
+  assert.equal(tbillSum, res.post_sweep_summary.tbill_ladder_total_cents);
+  assert.equal(res.post_sweep_summary.tbill_ladder_total_usd, 1000000.0);
+  for (const tb of tbills) {
+    assert.equal(tb.day_count_convention, "ACT/360");
+    assert.ok(tb.tbill_discount_price_per_100 > 95 && tb.tbill_discount_price_per_100 < 100);
+    assert.ok(tb.tbill_bond_equivalent_yield_pct > tb.apy_pct);
+  }
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep verifies state-tax-exempt US Treasury TEY advantage & +$40,849.54/yr after-tax uplift", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  const tbill13 = res.post_sweep_allocations.find((a) => a.account_id === "TBILL-13W");
+  const mmfGov = res.post_sweep_allocations.find((a) => a.account_id === "MMF-GOV");
+  assert.ok(tbill13 && tbill13.state_tax_exempt && tbill13.tax_equivalent_apy_pct > tbill13.apy_pct);
+  assert.ok(mmfGov && mmfGov.state_tax_exempt && mmfGov.tax_equivalent_apy_pct > mmfGov.apy_pct);
+  const sumPostGross = res.post_sweep_allocations.reduce((acc, a) => acc + a.annual_gross_yield_cents, 0);
+  const sumPostAfterTax = res.post_sweep_allocations.reduce((acc, a) => acc + a.annual_after_tax_yield_cents, 0);
+  const sumStateSaved = res.post_sweep_allocations.reduce((acc, a) => acc + a.state_tax_saved_cents, 0);
+  assert.equal(sumPostGross, res.post_sweep_summary.annual_gross_yield_cents);
+  assert.equal(sumPostAfterTax, res.post_sweep_summary.annual_after_tax_yield_cents);
+  assert.equal(sumStateSaved, res.post_sweep_summary.state_tax_saved_cents);
+  assert.equal(
+    res.post_sweep_summary.annual_gross_yield_cents - res.pre_sweep_summary.annual_gross_yield_cents,
+    res.post_sweep_summary.incremental_gross_yield_cents,
+  );
+  assert.equal(
+    res.post_sweep_summary.annual_after_tax_yield_cents - res.pre_sweep_summary.annual_after_tax_yield_cents,
+    res.post_sweep_summary.incremental_after_tax_yield_cents,
+  );
+  assert.equal(res.post_sweep_summary.incremental_gross_yield_usd, 53114.92);
+  assert.equal(res.post_sweep_summary.incremental_after_tax_yield_usd, 40849.54);
+  assert.equal(res.post_sweep_summary.state_tax_saved_usd, 5421.9);
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep verifies balanced CPA GL ($1,250,000.00 DR === CR), RFC-6962 treasury_merkle_root, alerts & citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenTreasurySweepPayload()));
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.journal_entries.length, 4);
+  const sumDr = res.journal_entries.reduce((acc, j) => acc + j.debit_cents, 0);
+  const sumCr = res.journal_entries.reduce((acc, j) => acc + j.credit_cents, 0);
+  assert.equal(sumDr, sumCr, "treasury GL debits !== credits");
+  assert.equal(sumDr, res.total_debits_cents);
+  assert.equal(sumCr, res.total_credits_cents);
+  assert.equal(res.total_debits_usd, 1250000.0);
+  assert.equal(res.total_credits_usd, 1250000.0);
+  assert.equal(sumDr, res.post_sweep_summary.total_transferred_cents);
+  assert.match(res.treasury_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 treasury_merkle_root");
+  assert.ok(res.rendered_markdown.includes("treasury-1.0"));
+  assert.equal(res.journal_entries[0].citation, "[treasury:sweep_dr:1040]");
+  assert.ok(res.alerts.some((a) => a.code === "UNINSURED_DEPOSIT_RISK"));
+  assert.ok(res.alerts.some((a) => a.code === "STATE_TAX_EXEMPT_TREASURY_UPSIDE"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenTreasurySweepPayload());
+  });
+  const res = await client.optimizeTreasurySweep({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on optimizeTreasurySweep");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/treasury-sweep");
+  assert.equal(res.sweep_conservation_verified, true);
+  assert.equal(res.fdic_compliance_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: optimizeTreasurySweep fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide treasury_payload or set demo=true." }),
+  );
+  await assert.rejects(client.optimizeTreasurySweep({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on optimizeTreasurySweep must not retry");
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting default arg sends { demo: true } to POST /api/v1/seller/inventory-costing", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/inventory-costing");
+  assert.deepEqual(requests[0].body, { demo: true });
+  assert.equal(res.schema_version, "invcost-1.0");
+  assert.equal(res.gafs_conservation_verified, true);
+  assert.equal(res.unit_conservation_verified, true);
+  assert.equal(res.lifo_reserve_verified, true);
+  assert.equal(res.lcnrv_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting forwards custom costing_payload, reporting_method & tax rate + transport isolation", async () => {
+  const { client, requests } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const customCostingPayload = {
+    skus: [{ sku: "SKU-CUSTOM", opening_units: 50, opening_unit_cost_usd: 10.0, transactions: [] }],
+  };
+  const res = await client.auditInventoryCosting({
+    demo: false,
+    costing_payload: customCostingPayload,
+    shop_name: "our shop",
+    period: "2026-Q4",
+    reporting_method: "LIFO",
+    marginal_tax_rate_pct: 25.0,
+    timeoutMs: 9000,
+    apiKey: "invcost-secret-key",
+  });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "http://mock.omni.local/api/v1/seller/inventory-costing");
+  assert.equal(requests[0].headers["X-API-Key"], "invcost-secret-key");
+  assert.equal("timeoutMs" in requests[0].body, false, "timeoutMs leaked into inventory-costing JSON body");
+  assert.equal("apiKey" in requests[0].body, false, "apiKey leaked into inventory-costing JSON body");
+  assert.deepEqual(requests[0].body.costing_payload, customCostingPayload);
+  assert.equal(requests[0].body.shop_name, "our shop");
+  assert.equal(requests[0].body.period, "2026-Q4");
+  assert.equal(requests[0].body.reporting_method, "LIFO");
+  assert.equal(requests[0].body.marginal_tax_rate_pct, 25.0);
+  assert.equal(res.shop_name, "our shop");
+  assert.equal(res.period, "2026-Q4");
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting verifies 0c GAFS conservation (Opening + Purchases === COGS + Ending === $40,060.00) across FIFO, LIFO & WAC", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting({ demo: true });
+  assert.equal(res.gafs_conservation_verified, true);
+  for (const method of ["FIFO", "LIFO", "WEIGHTED_AVERAGE"]) {
+    const m = res.method_comparison[method];
+    assert.ok(m, `missing method_comparison.${method}`);
+    assert.equal(m.gafs_conservation_verified, true);
+    assert.equal(
+      m.opening_inventory_cents + m.purchases_cents,
+      m.gafs_cents,
+      `${method} Opening + Purchases !== GAFS`,
+    );
+    assert.equal(
+      m.cogs_cents + m.gross_ending_inventory_cents,
+      m.gafs_cents,
+      `${method} COGS + Gross Ending !== GAFS`,
+    );
+    assert.equal(m.gafs_usd, 40060.0);
+  }
+  for (const sku of res.skus) {
+    assert.equal(sku.gafs_conservation_verified, true);
+    assert.equal(sku.opening_inventory_cents + sku.purchases_cents, sku.gafs_cents);
+    for (const method of ["FIFO", "LIFO", "WEIGHTED_AVERAGE"]) {
+      const sm = sku.methods[method];
+      assert.equal(sm.gafs_conservation_verified, true);
+      assert.equal(sm.cogs_cents + sm.gross_ending_inventory_cents, sku.gafs_cents);
+    }
+  }
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting verifies exact per-SKU unit conservation (opening + purchased - sold === ending)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting({ demo: true });
+  assert.equal(res.unit_conservation_verified, true);
+  let sumEndingUnits = 0;
+  let sumGafsUnits = 0;
+  for (const sku of res.skus) {
+    assert.equal(sku.unit_conservation_verified, true, `${sku.sku} unit conservation failed`);
+    assert.equal(sku.opening_units + sku.purchased_units, sku.gafs_units);
+    assert.equal(sku.gafs_units - sku.sold_units, sku.ending_units, `${sku.sku} unit rollforward drift`);
+    sumEndingUnits += sku.ending_units;
+    sumGafsUnits += sku.gafs_units;
+  }
+  assert.equal(sumGafsUnits, res.reporting_summary.gafs_units);
+  assert.equal(sumEndingUnits, res.reporting_summary.ending_units);
+  assert.equal(sumGafsUnits, 940);
+  assert.equal(sumEndingUnits, 400);
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting verifies exact LIFO Reserve duality (+$1,895.00) & tax shield (+$473.75)", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting({ demo: true });
+  assert.equal(res.lifo_reserve_verified, true);
+  const fifo = res.method_comparison.FIFO;
+  const lifo = res.method_comparison.LIFO;
+  const endDiff = fifo.gross_ending_inventory_cents - lifo.gross_ending_inventory_cents;
+  const cogsDiff = lifo.cogs_cents - fifo.cogs_cents;
+  assert.equal(endDiff, cogsDiff, "LIFO Reserve duality violated");
+  assert.equal(endDiff, res.lifo_reserve_cents);
+  assert.equal(res.lifo_reserve_usd, 1895.0);
+  assert.equal(res.lifo_tax_shield_usd, 473.75);
+  const skuLifoSum = res.skus.reduce((acc, s) => acc + s.lifo_reserve_cents, 0);
+  assert.equal(skuLifoSum, res.lifo_reserve_cents);
+  for (const sku of res.skus) {
+    assert.equal(sku.lifo_reserve_verified, true);
+    const sf = sku.methods.FIFO;
+    const sl = sku.methods.LIFO;
+    assert.equal(
+      sf.gross_ending_inventory_cents - sl.gross_ending_inventory_cents,
+      sl.cogs_cents - sf.cogs_cents,
+      `${sku.sku} LIFO reserve duality violated`,
+    );
+  }
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting verifies ASC 330-10-35 LCNRV write-down ($1,200.00 on SKU-CERAMIC-MUG) & carrying conservation", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting({ demo: true });
+  assert.equal(res.lcnrv_conservation_verified, true);
+  assert.equal(res.status, "WRITEDOWN_ACTION_REQUIRED");
+  for (const method of ["FIFO", "LIFO", "WEIGHTED_AVERAGE"]) {
+    const m = res.method_comparison[method];
+    assert.equal(m.lcnrv_conservation_verified, true);
+    assert.equal(
+      m.gross_ending_inventory_cents - m.lcnrv_writedown_cents,
+      m.net_ending_inventory_cents,
+      `${method} LCNRV net ending conservation drift`,
+    );
+  }
+  for (const sku of res.skus) {
+    assert.equal(sku.lcnrv_conservation_verified, true);
+    assert.equal(sku.ending_units * sku.nrv_per_unit_cents, sku.total_nrv_cents);
+    for (const method of ["FIFO", "LIFO", "WEIGHTED_AVERAGE"]) {
+      const sm = sku.methods[method];
+      assert.equal(sm.lcnrv_conservation_verified, true);
+      assert.equal(sm.gross_ending_inventory_cents - sm.lcnrv_writedown_cents, sm.net_ending_inventory_cents);
+      assert.ok(sm.net_ending_inventory_cents <= sku.total_nrv_cents);
+    }
+  }
+  const mug = res.skus.find((s) => s.sku === "SKU-CERAMIC-MUG");
+  assert.ok(mug && mug.lcnrv_writedown_usd === 1200.0 && mug.net_ending_inventory_usd === 2640.0);
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting verifies inflationary FIFO/WAC/LIFO ordering & reporting_summary tie-out", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting({ demo: true });
+  const fifo = res.method_comparison.FIFO;
+  const wac = res.method_comparison.WEIGHTED_AVERAGE;
+  const lifo = res.method_comparison.LIFO;
+  assert.ok(fifo.cogs_cents < wac.cogs_cents && wac.cogs_cents < lifo.cogs_cents);
+  assert.ok(fifo.gross_ending_inventory_cents > wac.gross_ending_inventory_cents);
+  assert.ok(wac.gross_ending_inventory_cents > lifo.gross_ending_inventory_cents);
+  assert.equal(res.reporting_summary.method, res.reporting_method);
+  assert.equal(res.reporting_summary.cogs_cents, fifo.cogs_cents);
+  assert.equal(res.reporting_summary.net_ending_inventory_cents, fifo.net_ending_inventory_cents);
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting verifies balanced CPA GL ($24,900.00 DR === CR), RFC-6962 invcost_merkle_root, alerts & citations", async () => {
+  const { client } = makeMockClient(() => mockResponse(200, goldenInventoryCostingPayload()));
+  const res = await client.auditInventoryCosting({ demo: true });
+  assert.equal(res.journal_balanced, true);
+  assert.equal(res.journal_entries.length, 4);
+  const sumDr = res.journal_entries.reduce((acc, j) => acc + j.debit_cents, 0);
+  const sumCr = res.journal_entries.reduce((acc, j) => acc + j.credit_cents, 0);
+  assert.equal(sumDr, sumCr, "inventory costing GL debits !== credits");
+  assert.equal(sumDr, res.total_debits_cents);
+  assert.equal(sumCr, res.total_credits_cents);
+  assert.equal(res.total_debits_usd, 24900.0);
+  assert.equal(res.total_credits_usd, 24900.0);
+  assert.equal(
+    res.reporting_summary.cogs_cents + res.reporting_summary.lcnrv_writedown_cents,
+    sumDr,
+  );
+  assert.match(res.invcost_merkle_root, /^[0-9a-f]{64}$/, "invalid RFC-6962 invcost_merkle_root");
+  assert.ok(res.rendered_markdown.includes("invcost-1.0"));
+  assert.equal(res.journal_entries[0].citation, "[invcost:cogs:fifo]");
+  assert.equal(res.journal_entries[2].citation, "[invcost:lcnrv_loss:fifo]");
+  assert.ok(res.alerts.some((a) => a.code === "LCNRV_WRITEDOWN_REQUIRED"));
+  assert.ok(res.alerts.some((a) => a.code === "LIFO_RESERVE_MATERIAL"));
+  assert.equal(res.deterministic, true);
+  assert.equal(res.offline, true);
+  assert.equal(res.free, true);
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting retries 429 then succeeds", async () => {
+  const { client, requests } = makeMockClient((_rec, callCount) => {
+    if (callCount === 1) return mockResponse(429, { error: "rate limited" });
+    return mockResponse(200, goldenInventoryCostingPayload());
+  });
+  const res = await client.auditInventoryCosting({ demo: true });
+  assert.equal(requests.length, 2, "expected 429 retry on auditInventoryCosting");
+  assert.equal(requests[1].url, "http://mock.omni.local/api/v1/seller/inventory-costing");
+  assert.equal(res.gafs_conservation_verified, true);
+  assert.equal(res.lifo_reserve_verified, true);
+  assert.equal(res.lcnrv_conservation_verified, true);
+  assert.equal(res.journal_balanced, true);
+});
+
+await ok("sidecar roundtrip: auditInventoryCosting fails fast on 400 (1 attempt)", async () => {
+  const { client, requests } = makeMockClient(() =>
+    mockResponse(400, { detail: "Provide costing_payload or set demo=true." }),
+  );
+  await assert.rejects(client.auditInventoryCosting({ demo: false }), /400/);
+  assert.equal(requests.length, 1, "400 on auditInventoryCosting must not retry");
 });
 
 // ---------------------------------------------------------------------------
