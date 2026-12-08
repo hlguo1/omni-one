@@ -243,6 +243,12 @@ def mount_meta_routes(app: FastAPI) -> None:
                 "accountant_pwa_v3_9_live_treasury_fdic_sweep_and_tbill_ladder_studio",
                 "mcp_58_tools_and_typescript_sdk_v3_9_parity",
             ],
+            "v4_0_capabilities": [
+                "asc740_corporate_tax_provision_irc41_rd_credit_and_irc6655_safe_harbor",
+                "eight_engine_board_pack_orchestrator_and_merkle_of_merkles_governance",
+                "accountant_pwa_v4_0_live_board_pack_and_merkle_of_merkles_studio",
+                "mcp_60_tools_milestone_and_typescript_sdk_v4_0_parity",
+            ],
             "mcp": {
                 "server": "src/omni_one/mcp_server.py",
                 "version": str(_mcp.SERVER_INFO["version"]),

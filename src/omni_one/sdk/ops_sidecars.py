@@ -2828,6 +2828,206 @@ class OpsSidecarsMixin(OmniOneTransportBase):
             payload["costing_payload"] = costing_payload
         return self._post("/api/v1/seller/inventory-costing", payload)
 
+    # ---- v4.0 ASC 740 Tax Provision & 8-Engine Board Pack Orchestrator (Local + HTTP Parity) ----
+
+    def compute_tax_provision(
+        self,
+        *,
+        tax_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        shop_name: str = "our shop",
+        tax_year: int = 2026,
+        federal_rate_pct: float | None = None,
+        state_rate_pct: float | None = None,
+        format: str = "json",
+    ) -> dict[str, Any]:
+        """Compute ASC 740 corporate tax provision, IRC §41 R&D credit & IRC §6655 safe harbor. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(shop_name, str):
+            raise ValueError("shop_name must be a string")
+        if isinstance(tax_year, bool) or not isinstance(tax_year, int):
+            raise ValueError("tax_year must be an integer")
+        if federal_rate_pct is not None:
+            if isinstance(federal_rate_pct, bool) or not isinstance(
+                federal_rate_pct, (int, float)
+            ):
+                raise ValueError("federal_rate_pct must be a finite number")
+            if not math.isfinite(float(federal_rate_pct)):
+                raise ValueError("federal_rate_pct must be finite")
+        if state_rate_pct is not None:
+            if isinstance(state_rate_pct, bool) or not isinstance(
+                state_rate_pct, (int, float)
+            ):
+                raise ValueError("state_rate_pct must be a finite number")
+            if not math.isfinite(float(state_rate_pct)):
+                raise ValueError("state_rate_pct must be finite")
+        if tax_payload is not None and not isinstance(tax_payload, dict):
+            raise ValueError("tax_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal"}:
+            raise ValueError(
+                f"Unsupported tax-provision format {fmt!r}. Use json|markdown|terminal."
+            )
+
+        if self.is_local:
+            from omni_one.packs.tax_provision import (
+                compute_tax_provision as _compute_tax_provision,
+            )
+            from omni_one.packs.tax_provision import (
+                format_tax_provision_markdown,
+            )
+
+            if tax_payload is not None:
+                res = _compute_tax_provision(
+                    tax_payload,
+                    demo=False,
+                    shop_name=shop_name,
+                    tax_year=tax_year,
+                    federal_rate_pct=federal_rate_pct,
+                    state_rate_pct=state_rate_pct,
+                )
+            elif demo:
+                res = _compute_tax_provision(
+                    None,
+                    demo=True,
+                    shop_name=shop_name,
+                    tax_year=tax_year,
+                    federal_rate_pct=federal_rate_pct,
+                    state_rate_pct=state_rate_pct,
+                )
+            else:
+                raise ValueError("Provide tax_payload or set demo=True.")
+
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_tax_provision_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_tax_provision_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if tax_payload is None else False,
+            "seed": seed,
+            "shop_name": shop_name,
+            "tax_year": tax_year,
+            "format": fmt,
+        }
+        if federal_rate_pct is not None:
+            payload["federal_rate_pct"] = float(federal_rate_pct)
+        if state_rate_pct is not None:
+            payload["state_rate_pct"] = float(state_rate_pct)
+        if tax_payload is not None:
+            payload["tax_payload"] = tax_payload
+        return self._post("/api/v1/seller/tax-provision", payload)
+
+    def generate_board_pack(
+        self,
+        *,
+        board_payload: dict[str, Any] | None = None,
+        demo: bool = True,
+        seed: int = 42,
+        company_name: str = "Omni-One Holdings Inc.",
+        quarter: str = "2026-Q4",
+        prepared_for: str = "Board of Directors & Institutional Investors",
+        include_html: bool = True,
+        format: str = "json",
+    ) -> dict[str, Any] | str:
+        """Orchestrate 8 deterministic engines into a Merkle-of-Merkles Board Pack. Local or HTTP."""
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed must be an integer")
+        if not isinstance(demo, bool):
+            raise ValueError("demo must be a boolean")
+        if not isinstance(company_name, str):
+            raise ValueError("company_name must be a string")
+        if not isinstance(quarter, str):
+            raise ValueError("quarter must be a string")
+        if not isinstance(prepared_for, str):
+            raise ValueError("prepared_for must be a string")
+        if not isinstance(include_html, bool):
+            raise ValueError("include_html must be a boolean")
+        if board_payload is not None and not isinstance(board_payload, dict):
+            raise ValueError("board_payload must be a dict")
+
+        fmt = (format or "json").strip().lower()
+        if fmt not in {"json", "markdown", "terminal", "html"}:
+            raise ValueError(
+                f"Unsupported board-pack format {fmt!r}. Use json|markdown|terminal|html."
+            )
+
+        if self.is_local:
+            from omni_one.packs.board_pack import (
+                format_board_pack_markdown,
+                render_board_pack_html,
+            )
+            from omni_one.packs.board_pack import (
+                generate_board_pack as _generate_board_pack,
+            )
+
+            eff_include_html = include_html or (fmt == "html")
+            if board_payload is not None:
+                res = _generate_board_pack(
+                    board_payload,
+                    demo=False,
+                    company_name=company_name,
+                    quarter=quarter,
+                    prepared_for=prepared_for,
+                    include_html=eff_include_html,
+                )
+            elif demo:
+                res = _generate_board_pack(
+                    None,
+                    demo=True,
+                    company_name=company_name,
+                    quarter=quarter,
+                    prepared_for=prepared_for,
+                    include_html=eff_include_html,
+                )
+            else:
+                raise ValueError("Provide board_payload or set demo=True.")
+
+            if fmt == "html":
+                return str(res.get("rendered_html") or render_board_pack_html(res))
+            if fmt == "markdown":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = str(
+                    res.get("rendered_markdown") or format_board_pack_markdown(res)
+                )
+                return out
+            if fmt == "terminal":
+                out = dict(res)
+                out["format"] = fmt
+                out["rendered"] = _render_board_pack_terminal(res)
+                return out
+            return res
+
+        payload: dict[str, Any] = {
+            "demo": demo if board_payload is None else False,
+            "seed": seed,
+            "company_name": company_name,
+            "quarter": quarter,
+            "prepared_for": prepared_for,
+            "include_html": include_html,
+            "format": fmt,
+        }
+        if board_payload is not None:
+            payload["board_payload"] = board_payload
+        if fmt == "html":
+            return self._post_text("/api/v1/seller/board-pack", payload)
+        return self._post("/api/v1/seller/board-pack", payload)
+
 
 def _fmt_money_usd(amount: Any, *, signed: bool = False) -> str:
     val = float(amount or 0.0)
@@ -3411,12 +3611,193 @@ def _render_inventory_costing_terminal(result: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _render_tax_provision_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for a `taxprov-1.0` result."""
+    shop = str(result.get("shop_name") or "our shop")
+    tax_year = int(result.get("tax_year") or 2026)
+    status = str(result.get("status") or "PROVISION_READY")
+    schema = str(result.get("schema_version") or "taxprov-1.0")
+    merkle = str(result.get("taxprov_merkle_root") or "")
+
+    ps = _dict_or_empty(result.get("provision_summary"))
+    rd = _dict_or_empty(result.get("rd_credit_detail"))
+    est = _dict_or_empty(result.get("estimated_tax_summary"))
+    q_sched = [q for q in (result.get("quarterly_schedule") or []) if isinstance(q, dict)]
+    journal = [j for j in (result.get("journal_entries") or []) if isinstance(j, dict)]
+    alerts = [a for a in (result.get("alerts") or []) if isinstance(a, dict)]
+
+    def _b(flag: Any) -> str:
+        return "VERIFIED" if bool(flag) else "FAILED"
+
+    raw_comb_bps = ps.get("etr_vs_combined_bps")
+    bps_str = (
+        f"{'+' if int(raw_comb_bps) >= 0 else '-'}{abs(int(raw_comb_bps))} bps"
+        if isinstance(raw_comb_bps, int) and not isinstance(raw_comb_bps, bool)
+        else "N/A"
+    )
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE ASC 740 CORPORATE TAX PROVISION & R&D CREDIT — {shop} (TY {tax_year})",
+        "==============================================================================",
+        (
+            f"Status: {status} | Tax Year: {tax_year} | "
+            f"Rates: Fed {_fmt_pct_opt(ps.get('federal_statutory_rate_pct'))} + "
+            f"State {_fmt_pct_opt(ps.get('blended_state_rate_pct'))} "
+            f"(Combined {float(ps.get('combined_statutory_rate_pct') or 0.0):.3f}%) | Schema: {schema}"
+        ),
+        (
+            f"Schedule M-1 Bridge: Pre-Tax Book {_fmt_money_usd(ps.get('pre_tax_book_income_usd'))} | "
+            f"Perm {_fmt_money_usd(ps.get('net_permanent_diff_usd'), signed=True)} | "
+            f"Temp {_fmt_money_usd(ps.get('net_temporary_diff_usd'), signed=True)} -> "
+            f"Taxable {_fmt_money_usd(ps.get('taxable_income_usd'))} "
+            f"(Fed Taxable {_fmt_money_usd(ps.get('federal_taxable_income_usd'))})"
+        ),
+        (
+            f"ASC 740 Provision: Current {_fmt_money_usd(ps.get('current_tax_net_usd'))} "
+            f"(Gross {_fmt_money_usd(ps.get('current_tax_gross_usd'))}) + "
+            f"Deferred {_fmt_money_usd(ps.get('net_deferred_tax_expense_usd'), signed=True)} = "
+            f"Total {_fmt_money_usd(ps.get('total_tax_provision_usd'))} | "
+            f"ETR {_fmt_pct_opt(ps.get('effective_tax_rate_pct'))} ({bps_str} vs combined) | "
+            f"Net Income {_fmt_money_usd(ps.get('net_income_after_tax_usd'))}"
+        ),
+        (
+            f"DTA/DTL & IRC §41 R&D: DTA {_fmt_money_usd(ps.get('total_dta_usd'))} / "
+            f"DTL {_fmt_money_usd(ps.get('total_dtl_usd'))} | "
+            f"R&D Credit {_fmt_money_usd(rd.get('gross_credit_usd'))} ({rd.get('method') or 'NONE'}, "
+            f"Applied {_fmt_money_usd(rd.get('income_tax_credit_applied_current_usd'))}, "
+            f"QSB Payroll {_fmt_money_usd(rd.get('qsb_payroll_offset_applied_usd'))})"
+        ),
+        (
+            f"IRC §6655 Safe Harbor ({est.get('safe_harbor_method') or 'NONE'}): "
+            f"Required {_fmt_money_usd(est.get('required_annual_safe_harbor_usd'))} | "
+            f"Paid YTD {_fmt_money_usd(est.get('total_payments_made_ytd_usd'))} | "
+            f"Q4 Cash Due {_fmt_money_usd(est.get('q4_cash_due_usd'))} | "
+            f"Extension True-Up {_fmt_money_usd(est.get('extension_true_up_due_usd'))}"
+        ),
+        (
+            f"5-Way 0c Proofs: M1={_b(result.get('m1_bridge_verified'))} | "
+            f"Provision={_b(result.get('provision_conservation_verified'))} | "
+            f"ETR={_b(result.get('etr_reconciliation_verified'))} | "
+            f"Quarterly={_b(result.get('quarterly_schedule_verified'))} | "
+            f"Journal={_b(result.get('journal_balanced'))} "
+            f"({len(journal)} entries, DR {_fmt_money_usd(result.get('total_debits_usd'))} == CR {_fmt_money_usd(result.get('total_credits_usd'))})"
+        ),
+    ]
+    if q_sched:
+        lines.append("")
+        lines.append(f"IRC §6655 Quarterly Installment Schedule ({len(q_sched)} quarters):")
+        for q in q_sched:
+            lines.append(
+                f"  - {q.get('quarter')} ({q.get('due_date')}): "
+                f"Req {_fmt_money_usd(q.get('required_usd'))} | "
+                f"Paid {_fmt_money_usd(q.get('paid_usd'))} | "
+                f"Rem Due {_fmt_money_usd(q.get('remaining_due_usd'))} [{q.get('status')}]"
+            )
+    if alerts:
+        lines.append("")
+        lines.append(f"ASC 740 Tax Alerts ({len(alerts)}):")
+        for a in alerts:
+            lines.append(
+                f"  - [{str(a.get('severity') or '').upper()}] {a.get('code')} "
+                f"({a.get('scope') or 'TAX_PROVISION'}): {a.get('title')}"
+            )
+    lines.append("")
+    lines.append(f"TaxProv Merkle Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
+def _render_board_pack_terminal(result: dict[str, Any]) -> str:
+    """Render a deterministic plain-text executive terminal summary for a `boardpack-1.0` result."""
+    company = str(result.get("company_name") or "Omni-One Holdings Inc.")
+    quarter = str(result.get("quarter") or "2026-Q4")
+    prepared_for = str(result.get("prepared_for") or "Board of Directors & Institutional Investors")
+    status = str(result.get("status") or "BOARD_READY")
+    schema = str(result.get("schema_version") or "boardpack-1.0")
+    score = int(result.get("governance_score") or 0)
+    grade = str(result.get("governance_grade") or "F")
+    merkle = str(result.get("board_pack_merkle_root") or "")
+
+    kpis = _dict_or_empty(result.get("executive_kpis"))
+    pillars = [p for p in (result.get("pillars") or []) if isinstance(p, dict)]
+    resolutions = [r for r in (result.get("board_resolutions") or []) if isinstance(r, dict)]
+    merkle_chain = _dict_or_empty(result.get("merkle_chain"))
+
+    def _b(flag: Any) -> str:
+        return "VERIFIED" if bool(flag) else "FAILED"
+
+    csp_label = (
+        "VERIFIED"
+        if bool(result.get("strict_csp_html_verified"))
+        else ("OMITTED" if not result.get("rendered_html") else "FAILED")
+    )
+
+    lines: list[str] = [
+        "==============================================================================",
+        f"OMNI-ONE 8-ENGINE BOARD PACK & MERKLE-OF-MERKLES GOVERNANCE — {company} ({quarter})",
+        "==============================================================================",
+        (
+            f"Status: {status} | Grade: {grade} ({score}/100) | Quarter: {quarter} | "
+            f"Prepared For: {prepared_for} | Schema: {schema}"
+        ),
+        (
+            f"Executive KPIs: GAAP Net Rev {_fmt_money_usd(kpis.get('gaap_net_revenue_usd'))} "
+            f"(EBITDA {_fmt_money_usd(kpis.get('gaap_ebitda_usd'))}) | "
+            f"Consolidated Rev {_fmt_money_usd(kpis.get('consolidated_revenue_usd'))} | "
+            f"ARR {_fmt_money_usd(kpis.get('arr_usd'))} (NRR {_fmt_pct_opt(kpis.get('nrr_pct'))})"
+        ),
+        (
+            f"Capital & Risk: Treasury Cash {_fmt_money_usd(kpis.get('treasury_total_cash_usd'))} "
+            f"(Pre-Sweep Uninsured {_fmt_money_usd(kpis.get('pre_sweep_uninsured_usd'))}) | "
+            f"Total Debt {_fmt_money_usd(kpis.get('total_debt_usd'))} "
+            f"(DSCR {_fmt_ratio_opt(kpis.get('dscr'))}) | "
+            f"ASC 606 Deferred {_fmt_money_usd(kpis.get('deferred_revenue_ending_usd'))}"
+        ),
+        (
+            f"Master Governance Proofs: SubEngines({len(pillars)}/8)={_b(result.get('all_subengines_verified'))} | "
+            f"Rubric(100pt)={_b(result.get('governance_score_valid'))} | "
+            f"MerkleChain(depth={int(merkle_chain.get('tree_depth') or 3)})={_b(result.get('merkle_chain_verified'))} | "
+            f"StrictCSP-HTML={csp_label}"
+        ),
+        "",
+        f"8-Pillar Governance Scorecard ({score}/100, Grade {grade}):",
+    ]
+    for p in pillars:
+        ep = int(p.get("earned_points") or 0)
+        mp = int(p.get("max_points") or 0)
+        ac = int(p.get("alert_count") or 0)
+        p_root = str(p.get("merkle_root") or "")[:12]
+        lines.append(
+            f"  - {p.get('pillar_name')} ({p.get('pillar_id')}): "
+            f"{ep}/{mp} pts | {p.get('status')} | "
+            f"{'PASS' if p.get('verified') else 'FAIL'} | {ac} alert(s) | root {p_root}"
+        )
+    if resolutions:
+        lines.append("")
+        lines.append(
+            f"Prioritized Board Resolutions ({len(resolutions)}, "
+            f"Exposure {_fmt_money_usd(kpis.get('total_resolution_exposure_usd'))}):"
+        )
+        for idx, res_item in enumerate(resolutions, 1):
+            lines.append(
+                f"  - #{int(res_item.get('rank') or idx)} [{str(res_item.get('severity') or '').upper()}] "
+                f"{res_item.get('resolution_id')} ({res_item.get('pillar_id')}): "
+                f"{_fmt_money_usd(res_item.get('impact_usd'))} — {res_item.get('title')} "
+                f"{res_item.get('citation') or ''}"
+            )
+    lines.append("")
+    lines.append(f"Board Pack Merkle-of-Merkles Root (RFC-6962): {merkle}")
+    return "\n".join(lines) + "\n"
+
+
 __all__ = [
     "OpsSidecarsMixin",
+    "_render_board_pack_terminal",
     "_render_cap_table_terminal",
     "_render_debt_covenants_terminal",
     "_render_intercompany_terminal",
     "_render_inventory_costing_terminal",
     "_render_rev_rec_terminal",
+    "_render_tax_provision_terminal",
     "_render_treasury_sweep_terminal",
 ]

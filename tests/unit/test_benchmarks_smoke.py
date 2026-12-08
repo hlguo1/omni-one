@@ -52,6 +52,8 @@ EXPECTED_BENCHMARKS = [
     "rev_rec",
     "treasury_sweep",
     "inventory_costing",
+    "tax_provision",
+    "board_pack",
 ]
 
 
@@ -76,10 +78,10 @@ def quick_report(bench_mod: ModuleType):
     return bench_mod.run_benchmarks(quick=True)
 
 
-def test_run_benchmarks_quick_all_forty_workloads(bench_mod: ModuleType, quick_report) -> None:
-    """All 40 genuine Omni-One v2.0-v3.9 workloads (40-Engine Benchmark Milestone) execute cleanly."""
+def test_run_benchmarks_quick_all_forty_two_workloads(bench_mod: ModuleType, quick_report) -> None:
+    """All 42 genuine Omni-One v2.0-v4.0 workloads (Omni-One v4.0.0 42-Engine Suite) execute cleanly."""
     assert list(bench_mod.BENCHMARK_IDS) == EXPECTED_BENCHMARKS
-    assert len(EXPECTED_BENCHMARKS) == 40
+    assert len(EXPECTED_BENCHMARKS) == 42
     assert quick_report.suite == "omni-one-core-benchmarks"
     assert quick_report.mode == "quick"
     assert quick_report.total_elapsed_s > 0.0
@@ -112,6 +114,8 @@ def test_run_benchmarks_quick_all_forty_workloads(bench_mod: ModuleType, quick_r
     assert by_name["rev_rec"].throughput_unit == "waterfalls/sec"
     assert by_name["treasury_sweep"].throughput_unit == "sweeps/sec"
     assert by_name["inventory_costing"].throughput_unit == "audits/sec"
+    assert by_name["tax_provision"].throughput_unit == "provisions/sec"
+    assert by_name["board_pack"].throughput_unit == "packs/sec"
 
     for res in quick_report.results:
         assert res.min_ms > 0.0, f"{res.name} min_ms must be > 0"
@@ -127,10 +131,10 @@ def test_run_benchmarks_quick_all_forty_workloads(bench_mod: ModuleType, quick_r
 
 
 def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) -> None:
-    """ASCII table, JSON payload, and Markdown document are well-formed and include all 40 benchmarks."""
+    """ASCII table, JSON payload, and Markdown document are well-formed and include all 42 benchmarks."""
     ascii_table = bench_mod.format_ascii_table(quick_report)
     assert "Omni-One Benchmark Suite" in ascii_table
-    assert "Completed 40 workloads" in ascii_table
+    assert "Completed 42 workloads" in ascii_table
     for col in ("Benchmark", "Median", "p95", "Min", "Throughput"):
         assert col in ascii_table
     for name in EXPECTED_BENCHMARKS:
@@ -139,13 +143,13 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     raw_json = bench_mod.render_json(quick_report)
     parsed = json.loads(raw_json)
     assert parsed["mode"] == "quick"
-    assert len(parsed["results"]) == 40
+    assert len(parsed["results"]) == 42
     assert [r["name"] for r in parsed["results"]] == EXPECTED_BENCHMARKS
     assert parsed["environment"]["cpu_count"] >= 1
 
     md = bench_mod.render_markdown(quick_report)
     assert md.startswith("# Omni-One Performance Benchmarks")
-    assert "40-Engine Benchmark Milestone" in md
+    assert "Omni-One v4.0.0 — 42-Engine Platform Benchmarks" in md
     assert "## Summary Results" in md
     assert "## Reference Environment" in md
     assert "## Methodology" in md
@@ -163,6 +167,7 @@ def test_ascii_json_and_markdown_renderers(bench_mod: ModuleType, quick_report) 
     assert "./adr/0018-cap-table-and-intercompany-consolidation.md" in md
     assert "./adr/0019-debt-covenants-and-asc606-rev-rec.md" in md
     assert "./adr/0020-treasury-sweep-and-inventory-costing.md" in md
+    assert "./adr/0021-v40-tax-provision-and-board-pack-orchestrator.md" in md
     assert ".jpg" not in md.lower()
     for name in EXPECTED_BENCHMARKS:
         assert f"`{name}`" in md
@@ -213,15 +218,17 @@ def test_cli_main_writes_json_and_markdown(
     assert "rev_rec" in captured.out
     assert "treasury_sweep" in captured.out
     assert "inventory_costing" in captured.out
+    assert "tax_provision" in captured.out
+    assert "board_pack" in captured.out
 
     assert json_out.exists()
     loaded = json.loads(json_out.read_text(encoding="utf-8"))
-    assert len(loaded["results"]) == 40
+    assert len(loaded["results"]) == 42
 
     assert md_out.exists()
     md_text = md_out.read_text(encoding="utf-8")
     assert "## Summary Results" in md_text
-    assert "40-Engine Benchmark Milestone" in md_text
+    assert "Omni-One v4.0.0 — 42-Engine Platform Benchmarks" in md_text
     assert "morning_brief_html_ms" in md_text
     assert "portfolio_consolidator" in md_text
     assert "cash_runway" in md_text
@@ -250,6 +257,8 @@ def test_cli_main_writes_json_and_markdown(
     assert "rev_rec" in md_text
     assert "treasury_sweep" in md_text
     assert "inventory_costing" in md_text
+    assert "tax_provision" in md_text
+    assert "board_pack" in md_text
     assert "./adr/0009-triple-facade-api-modularization.md" in md_text
     assert "./adr/0010-exact-apportionment-and-zero-penny-drift.md" in md_text
     assert "./adr/0011-quad-facade-sdk-and-cfo-orchestration.md" in md_text
@@ -262,6 +271,7 @@ def test_cli_main_writes_json_and_markdown(
     assert "./adr/0018-cap-table-and-intercompany-consolidation.md" in md_text
     assert "./adr/0019-debt-covenants-and-asc606-rev-rec.md" in md_text
     assert "./adr/0020-treasury-sweep-and-inventory-costing.md" in md_text
+    assert "./adr/0021-v40-tax-provision-and-board-pack-orchestrator.md" in md_text
 
 
 def test_cli_filter_and_list_flags(
@@ -274,10 +284,10 @@ def test_cli_filter_and_list_flags(
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_BENCHMARKS
 
-    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="treasury_sweep,inventory_costing")
-    assert [r.name for r in filtered.results] == ["treasury_sweep", "inventory_costing"]
-    assert filtered.results[0].throughput_unit == "sweeps/sec"
-    assert filtered.results[1].throughput_unit == "audits/sec"
+    filtered = bench_mod.run_benchmarks(quick=True, filter_pattern="tax_provision,board_pack")
+    assert [r.name for r in filtered.results] == ["tax_provision", "board_pack"]
+    assert filtered.results[0].throughput_unit == "provisions/sec"
+    assert filtered.results[1].throughput_unit == "packs/sec"
     for res in filtered.results:
         assert res.min_ms > 0.0
         assert res.throughput > 0.0

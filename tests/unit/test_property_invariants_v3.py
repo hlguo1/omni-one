@@ -1,7 +1,7 @@
-"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v3.9).
+"""Full-Platform Deterministic Algebraic Property & Fuzz Invariant Suite (v2.8–v4.0).
 
 Stdlib-only, seedable (`random.Random(seed)`) property-based fuzz suite proving
-2,824 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
+3,104 deterministic randomized algebraic, cryptographic, working-capital, recurring-revenue,
 multi-state tax compliance, multi-processor payout reconciliation, chargeback-defense,
 GAAP 3-statement financial tie-out, multi-warehouse inventory rebalancing, B2B AR aging & CECL,
 promo/discount-stacking margin-erosion, FP&A budget-vs-actuals & price/volume variance,
@@ -9,10 +9,11 @@ supplier OTIF scorecard & unit cost-creep, employer payroll burden & marginal-br
 parcel carrier DIM-weight & GSR recovery, startup cap table SAFE/note dilution & exit waterfall,
 multi-entity intercompany elimination & ASC 830 FX consolidation, multi-facility debt schedule
 & bank covenant SOFR rate-shock, ASC 606 deferred revenue waterfall & multi-element SSP
-recognition, corporate treasury FDIC sweep & ACT/360 T-Bill yield ladder, and ASC 330
-inventory valuation & 3-method COGS cost-flow (FIFO/LIFO/WAC + LCNRV) invariants across ALL 22
-Omni-One v2.8–v3.9 engines in < 30s (pushing Omni-One's combined platform mathematical proof
-suite past 4,404+ trials):
+recognition, corporate treasury FDIC sweep & ACT/360 T-Bill yield ladder, ASC 330 inventory
+valuation & 3-method COGS cost-flow (FIFO/LIFO/WAC + LCNRV), ASC 740 corporate tax provision
+(Schedule M-1 / IRC §41 R&D credit / IRC §6655 safe-harbor), and 8-engine Board Deck & Investor
+Governance Merkle-of-Merkles orchestrator invariants across ALL 24 Omni-One v2.8–v4.0 engines
+(pushing Omni-One's combined platform mathematical proof suite past 4,684+ trials):
 
 1. **Landed-Cost Apportionment & Tariff Monotonicity** (100 trials):
    - Exact rational Hamilton Largest-Remainder cent conservation (`0`-cent residual across
@@ -329,6 +330,42 @@ suite past 4,404+ trials):
       - Deterministic 64-hex RFC-6962 `invcost_merkle_root` invariant to repeated calls AND
         arbitrary SKU-order permutations.
       - Strict `copy.deepcopy` non-mutation of inputs.
+23. **ASC 740 Corporate Tax Provision, IRC §41 R&D Tax Credit & IRC §6655 Safe-Harbor** (140 trials):
+    - Across 140 randomized corporate tax periods (profitable & NOL loss pre-tax book incomes
+      `-$400k` to `+$4M` plus `$0` edge cases, federal rates `15%–28%`, state rates `0%–12%`,
+      0–4 permanent differences & 0–4 temporary DTA/DTL differences, current & 3-year prior
+      QREs spanning `NONE`, 6% startup ASC, and 14% standard ASC + QSB payroll offset elections
+      up to/above the `$500k` statutory cap, optional valuation allowances, small-corp vs
+      large-corp IRC §6655 safe-harbor rules, and randomized prior-year tax / YTD payments):
+      - Exact 5-way `0c` ASC 740 & IRC §6655 proofs: `m1_bridge_verified is True`
+        (`pre_tax_book_income + net_permanent + net_temporary == taxable_income`),
+        `provision_conservation_verified is True` (`total_tax_provision == current_tax_net +
+        net_deferred_tax_expense`), `etr_reconciliation_verified is True` (exact `0c` ETR
+        dollar bridge tie-out), `quarterly_schedule_verified is True` (`sum(required_cents)
+        == required_annual_safe_harbor_cents` & `<= 1c` Hamilton spread across Q1–Q4), and
+        `journal_balanced is True` (`total_debits_cents == total_credits_cents`).
+      - Deterministic 64-hex RFC-6962 `taxprov_merkle_root` invariant to repeated calls AND
+        arbitrary permanent/temporary difference permutations.
+      - Strict `copy.deepcopy` non-mutation of inputs.
+24. **8-Engine Board Deck & Investor Governance Merkle-of-Merkles Orchestrator** (140 trials):
+    - Across 140 randomized multi-engine governance packets (varying subset & full overrides
+      across all 8 orchestrated engines — `financial_statements`, `subscription_metrics`,
+      `cash_runway`, `cap_table`, `debt_covenants`, `treasury_sweep`, `rev_rec`,
+      `intercompany_consolidation` — plus `company_name`, `quarter`, and `include_html`
+      `True`/`False` with >= 40 full Strict-CSP HTML trials):
+      - Exact `pillar_count == 8` and `all_subengines_verified is True` across all 140/140 trials.
+      - Cryptographic RFC-6962 Merkle-of-Merkles verification (`merkle_chain_verified is True`
+        AND independent `verify_board_pack_merkle_chain(res)["verified"] is True`), plus
+        dedicated 1-cent child-engine input tamper probes proving every pillar mutation
+        mutates both its `child_merkle_root` AND master `board_pack_merkle_root` while
+        leaving the other 7 pillars unchanged.
+      - Exact 100-point governance rubric (`governance_score_valid is True`, `0 <= score <= 100`,
+        `sum(max_points) == 100`, `sum(earned_points) == governance_score`, exact `A/B/C/D/F`
+        grade mapping).
+      - Strict-CSP Zero-CDN HTML verification (`strict_csp_html_verified is True`, zero
+        `http://`/`https://` URLs, zero `.jpg`/`.jpeg` references) on every `include_html=True`
+        trial.
+      - Repeat-call determinism and strict `copy.deepcopy` non-mutation of inputs.
 """
 from __future__ import annotations
 
@@ -336,6 +373,7 @@ import copy
 import json
 import math
 import random
+import re
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -360,6 +398,18 @@ from omni_one.packs.ar_aging import (
     COLLECTION_STAGES,
     REPORT_STATUSES,
     audit_ar_aging,
+)
+from omni_one.packs.board_pack import (
+    BOARD_PACK_HTML_CSP,
+    BOARD_PACK_SCHEMA_VERSION,
+    BOARD_PACK_STATUSES,
+    GOVERNANCE_GRADES,
+    PILLAR_ENGINE_IDS,
+    PILLAR_WEIGHTS,
+    RESOLUTION_SEVERITIES,
+    demo_board_pack_payload,
+    generate_board_pack,
+    verify_board_pack_merkle_chain,
 )
 from omni_one.packs.budget_variance import (
     BUDGET_SCHEMA_VERSION,
@@ -495,6 +545,21 @@ from omni_one.packs.supplier_scorecard import (
     SUPPLIER_SCHEMA_VERSION,
     SUPPLIER_VERDICTS,
     audit_supplier_scorecards,
+)
+from omni_one.packs.tax_provision import (
+    ALERT_CODES as TAX_PROVISION_ALERT_CODES,
+)
+from omni_one.packs.tax_provision import (
+    ALERT_SEVERITIES as TAX_PROVISION_ALERT_SEVERITIES,
+)
+from omni_one.packs.tax_provision import (
+    QSB_PAYROLL_OFFSET_CAP_CENTS,
+    RD_ASC_STANDARD_RATE_PCT,
+    RD_ASC_STARTUP_RATE_PCT,
+    TAX_CHART_OF_ACCOUNTS,
+    TAX_PROVISION_SCHEMA_VERSION,
+    TAX_PROVISION_STATUSES,
+    compute_tax_provision,
 )
 from omni_one.packs.treasury_sweep import (
     ALERT_CODES as TREASURY_ALERT_CODES,
@@ -12607,3 +12672,1203 @@ def test_inventory_costing_asc330_invariants_140_trials() -> None:
     assert zero_tax_trials >= 12
     assert zero_sales_skus >= 1
     assert permutation_invariance_verified >= 90
+
+
+# ===========================================================================
+# 23. ASC 740 Corporate Tax Provision, IRC §41 R&D Credit & IRC §6655 Safe-Harbor (140 trials)
+# ===========================================================================
+
+_TAXPROV_PERM_CATALOG: tuple[tuple[str, str, str, int], ...] = (
+    ("PERM-MEALS-50", "50% Disallowed Business Meals", "IRC_274_MEALS", 1),
+    ("PERM-PENALTIES", "Non-Deductible Regulatory Penalties", "IRC_162F_PENALTIES", 1),
+    ("PERM-EXEC-162M", "IRC §162(m) Executive Comp Cap", "IRC_162M_COMP", 1),
+    ("PERM-KEYMAN-INS", "Officer Key-Man Life Insurance Premium", "IRC_264_INSURANCE", 1),
+    ("PERM-MUNI-INT", "Tax-Exempt Municipal Bond Interest", "IRC_103_EXEMPT_INCOME", -1),
+    ("PERM-DRD-243", "Dividends Received Deduction (IRC §243)", "IRC_243_DRD", -1),
+)
+
+_TAXPROV_TEMP_CATALOG: tuple[tuple[str, str, str, int], ...] = (
+    ("TEMP-MACRS-DEPR", "MACRS Accelerated Depreciation vs GAAP SL", "IRC_168_DEPRECIATION", -1),
+    ("TEMP-PREPAID-INS", "Prepaid Insurance Current Tax Deduction", "IRC_461_PREPAID", -1),
+    ("TEMP-INSTALLMENT", "Installment Sale Gain Deferral", "IRC_453_INSTALLMENT", -1),
+    ("TEMP-ASC606-DEFREV", "ASC 606 Deferred Revenue Tax Acceleration", "IRC_451C_DEFERRED_REV", 1),
+    ("TEMP-SEC461-BONUS", "Accrued Bonus & Warranty Reserves (Sec. 461)", "IRC_461H_ACCRUALS", 1),
+    ("TEMP-ASC326-CECL", "ASC 326 CECL Bad Debt Allowance", "IRC_166_BAD_DEBT", 1),
+)
+
+
+def _round_half_up_fraction_v4(frac: Fraction) -> int:
+    if frac < 0:
+        return -_round_half_up_fraction_v4(-frac)
+    quotient, remainder = divmod(frac.numerator, frac.denominator)
+    if 2 * remainder >= frac.denominator:
+        return quotient + 1
+    return quotient
+
+
+def _round_cents_from_usd_v4(amount_usd: float) -> int:
+    return int(Decimal(str(amount_usd)).quantize(_CENT, rounding=ROUND_HALF_UP) * _HUNDRED)
+
+
+def _build_taxprov_diffs(
+    rng: random.Random,
+    catalog: tuple[tuple[str, str, str, int], ...],
+    count: int,
+    *,
+    max_abs_usd: int,
+    allow_zero: bool = True,
+) -> list[dict[str, Any]]:
+    chosen = rng.sample(catalog, k=count)
+    items: list[dict[str, Any]] = []
+    for idx, (base_id, name, category, default_sign) in enumerate(chosen):
+        if allow_zero and idx == count - 1 and rng.random() < 0.08:
+            amt_usd = 0.0
+        else:
+            sign = default_sign if rng.random() < 0.85 else -default_sign
+            mag_cents = rng.randint(50_000, max_abs_usd * 100)
+            amt_usd = float(Decimal(sign * mag_cents) / _HUNDRED)
+        items.append(
+            {
+                "id": base_id,
+                "name": name,
+                "category": category,
+                "amount_usd": amt_usd,
+            }
+        )
+    return items
+
+
+def test_tax_provision_asc740_invariants_140_trials() -> None:
+    """Prove 5-way exact-cent ASC 740, IRC §41 R&D credit & IRC §6655 invariants across 140 trials."""
+    rng = random.Random(20260924)
+
+    seen_statuses: set[str] = set()
+    seen_alerts: set[str] = set()
+    seen_rd_methods: set[str] = set()
+    seen_safe_harbor_methods: set[str] = set()
+    seen_gl_codes: set[str] = set()
+
+    profitable_ptbi_trials = 0
+    nol_loss_trials = 0
+    zero_ptbi_trials = 0
+    zero_state_rate_trials = 0
+    qsb_cap_hit_trials = 0
+    qsb_partial_offset_trials = 0
+    valuation_allowance_trials = 0
+    hamilton_non_div4_trials = 0
+    large_corp_trials = 0
+    permutation_invariance_verified = 0
+
+    for trial in range(140):
+        bucket = trial % 7
+        tax_year = 2025 + (trial % 4)
+
+        # Rates: federal 15%–28%, state 0%–12%
+        fed_rate_pct = 21.0 if trial % 5 == 0 else round(rng.uniform(15.0, 28.0), 2)
+        state_rate_pct = (
+            0.0 if (bucket == 4 or rng.random() < 0.10) else round(rng.uniform(0.5, 12.0), 2)
+        )
+
+        # Pre-tax book income (-$400k to +$4M, plus $0 edge trials)
+        if bucket == 1:
+            ptbi_usd = round(-rng.uniform(15_000.0, 400_000.0), 2)
+        elif bucket == 5 and trial in (5, 40, 75, 110):
+            ptbi_usd = 0.0
+        elif bucket == 5:
+            ptbi_usd = round(rng.uniform(-120_000.0, 250_000.0), 2)
+        elif bucket == 0:
+            ptbi_usd = round(rng.uniform(400_000.0, 4_000_000.0), 2)
+        elif bucket == 2:
+            ptbi_usd = round(rng.uniform(500_000.0, 4_000_000.0), 2)
+        elif bucket == 3:
+            ptbi_usd = round(rng.uniform(250_000.0, 2_500_000.0), 2)
+        else:
+            if rng.random() < 0.25:
+                ptbi_usd = round(-rng.uniform(10_000.0, 400_000.0), 2)
+            else:
+                ptbi_usd = round(rng.uniform(50_000.0, 4_000_000.0), 2)
+
+        # 0–4 permanent & 0–4 temporary differences (DTA positive & DTL negative)
+        if bucket == 3:
+            n_perm = rng.randint(1, 4)
+            n_temp = rng.randint(1, 4)
+        elif bucket == 4:
+            n_perm = rng.randint(0, 3)
+            n_temp = rng.randint(0, 3)
+        else:
+            n_perm = rng.randint(0, 4)
+            n_temp = rng.randint(0, 4)
+
+        perm_diffs = _build_taxprov_diffs(rng, _TAXPROV_PERM_CATALOG, n_perm, max_abs_usd=95_000)
+        temp_diffs = _build_taxprov_diffs(rng, _TAXPROV_TEMP_CATALOG, n_temp, max_abs_usd=220_000)
+
+        # Ensure bucket 0 and 2 regularly include both DTA and DTL items
+        if bucket in (0, 2) and len(temp_diffs) >= 2:
+            temp_diffs[0]["amount_usd"] = -round(rng.uniform(25_000.0, 250_000.0), 2)
+            temp_diffs[1]["amount_usd"] = round(rng.uniform(15_000.0, 140_000.0), 2)
+
+        # IRC §41 R&D Credit inputs (NONE, 6% startup ASC, 14% standard ASC, QSB cap tests)
+        if bucket == 0:
+            # High QRE 14% standard ASC credit + QSB cap stress (above $500k cap on half)
+            hit_qsb_cap = (trial // 7) % 2 == 0
+            if hit_qsb_cap:
+                prior_3yr = [
+                    round(rng.uniform(150_000.0, 400_000.0), 2),
+                    round(rng.uniform(180_000.0, 450_000.0), 2),
+                    round(rng.uniform(200_000.0, 500_000.0), 2),
+                ]
+                curr_qre = round(rng.uniform(4_500_000.0, 7_500_000.0), 2)
+                is_qsb = True
+                qsb_elec = round(rng.uniform(550_000.0, 750_000.0), 2)
+            else:
+                prior_3yr = [
+                    round(rng.uniform(120_000.0, 350_000.0), 2),
+                    round(rng.uniform(150_000.0, 400_000.0), 2),
+                    round(rng.uniform(180_000.0, 450_000.0), 2),
+                ]
+                curr_qre = round(rng.uniform(350_000.0, 1_400_000.0), 2)
+                is_qsb = rng.random() < 0.70
+                qsb_elec = round(rng.uniform(5_000.0, 80_000.0), 2) if is_qsb else 0.0
+        elif bucket == 1:
+            # Startup 6% ASC credit (0/1/2 prior years or a zero entry in prior_3yr)
+            curr_qre = round(rng.uniform(120_000.0, 1_200_000.0), 2)
+            prior_mode = rng.choice(["empty", "one", "two", "zero_in_three"])
+            if prior_mode == "empty":
+                prior_3yr = []
+            elif prior_mode == "one":
+                prior_3yr = [round(rng.uniform(50_000.0, 200_000.0), 2)]
+            elif prior_mode == "two":
+                prior_3yr = [
+                    round(rng.uniform(50_000.0, 200_000.0), 2),
+                    round(rng.uniform(80_000.0, 250_000.0), 2),
+                ]
+            else:
+                prior_3yr = [
+                    0.0,
+                    round(rng.uniform(60_000.0, 250_000.0), 2),
+                    round(rng.uniform(80_000.0, 300_000.0), 2),
+                ]
+            is_qsb = rng.random() < 0.75
+            qsb_elec = round(rng.uniform(10_000.0, 250_000.0), 2) if is_qsb else 0.0
+        elif bucket == 4:
+            # Zero QRE (NONE method)
+            curr_qre = 0.0
+            prior_3yr = [100_000.0, 120_000.0, 140_000.0] if rng.random() < 0.5 else []
+            is_qsb = False
+            qsb_elec = 0.0
+        else:
+            rd_choice = rng.choice(["none", "startup6", "standard14", "below_base14"])
+            if rd_choice == "none":
+                curr_qre = 0.0
+                prior_3yr = []
+                is_qsb = False
+                qsb_elec = 0.0
+            elif rd_choice == "startup6":
+                curr_qre = round(rng.uniform(80_000.0, 950_000.0), 2)
+                prior_3yr = [0.0, 0.0, 0.0] if rng.random() < 0.5 else []
+                is_qsb = rng.random() < 0.5
+                qsb_elec = round(rng.uniform(0.0, 120_000.0), 2) if is_qsb else 0.0
+            elif rd_choice == "below_base14":
+                # Current QRE <= 50% of prior 3-year average -> 0 excess credit
+                prior_3yr = [600_000.0, 700_000.0, 800_000.0]
+                curr_qre = round(rng.uniform(100_000.0, 320_000.0), 2)
+                is_qsb = rng.random() < 0.5
+                qsb_elec = round(rng.uniform(0.0, 25_000.0), 2)
+            else:
+                prior_3yr = [
+                    round(rng.uniform(100_000.0, 400_000.0), 2),
+                    round(rng.uniform(120_000.0, 450_000.0), 2),
+                    round(rng.uniform(150_000.0, 500_000.0), 2),
+                ]
+                curr_qre = round(rng.uniform(350_000.0, 1_500_000.0), 2)
+                is_qsb = rng.random() < 0.5
+                qsb_elec = round(rng.uniform(0.0, 600_000.0), 2) if rng.random() < 0.5 else 0.0
+
+        # IRC §6655 Estimated Payments & Small vs Large Corp Safe Harbor
+        if bucket == 2:
+            is_large_corp = True
+            prior_tax_usd = round(rng.uniform(10_000.0, 120_000.0), 2)
+        elif bucket == 3:
+            is_large_corp = False
+            # Odd-cent prior tax smaller than current tax -> triggers PRIOR_YEAR_100PCT_SAFE_HARBOR & non-div-4 Hamilton
+            odd_cents = rng.randint(1, 3)
+            prior_tax_usd = float(Decimal(rng.randint(8_000, 40_000) * 100 + odd_cents) / _HUNDRED)
+        else:
+            is_large_corp = rng.random() < 0.35
+            prior_tax_usd = 0.0 if rng.random() < 0.25 else round(rng.uniform(5_000.0, 1_200_000.0), 2)
+
+        pay_mode = rng.choice(["q1_q3_paid", "fully_paid", "underpaid", "overpaid", "none_paid"])
+        if bucket == 3 and (trial // 7) % 2 == 0:
+            pay_mode = "fully_paid"
+        if pay_mode == "none_paid":
+            payments_ytd = [0.0, 0.0, 0.0, 0.0]
+        elif pay_mode == "fully_paid":
+            q_amt = round(rng.uniform(250_000.0, 450_000.0), 2)
+            payments_ytd = [q_amt, q_amt, q_amt, q_amt]
+        elif pay_mode == "overpaid":
+            q_amt = round(rng.uniform(300_000.0, 600_000.0), 2)
+            payments_ytd = [q_amt, q_amt, q_amt, q_amt]
+        elif pay_mode == "q1_q3_paid":
+            q_amt = round(rng.uniform(5_000.0, 80_000.0), 2)
+            payments_ytd = [q_amt, q_amt, q_amt, 0.0]
+        else:
+            payments_ytd = [round(rng.uniform(0.0, 35_000.0), 2) for _ in range(4)]
+
+        payload: dict[str, Any] = {
+            "shop_name": f"ASC740 C-Corp #{trial}",
+            "tax_year": tax_year,
+            "pre_tax_book_income_usd": ptbi_usd,
+            "federal_statutory_rate_pct": fed_rate_pct,
+            "blended_state_rate_pct": state_rate_pct,
+            "permanent_differences": perm_diffs,
+            "temporary_differences": temp_diffs,
+            "rd_credit": {
+                "current_year_qre_usd": curr_qre,
+                "prior_3yr_qre_usd": prior_3yr,
+                "is_qualified_small_business": is_qsb,
+                "qsb_payroll_offset_election_usd": qsb_elec,
+            },
+            "estimated_payments": {
+                "prior_year_tax_liability_usd": prior_tax_usd,
+                "payments_made_ytd_usd": payments_ytd,
+                "is_large_corp": is_large_corp,
+            },
+        }
+
+        # Optional ASC 740-10-30-5 Valuation Allowance on a subset of trials
+        if bucket == 1 and (trial // 7) % 2 == 0:
+            payload["valuation_allowance_pct"] = round(rng.uniform(10.0, 100.0), 2)
+        elif bucket == 4 and (trial // 7) % 2 == 0:
+            payload["valuation_allowance_usd"] = round(rng.uniform(1_000.0, 40_000.0), 2)
+
+        payload_snap = copy.deepcopy(payload)
+        res = compute_tax_provision(payload)
+
+        # 1) Zero input mutation & finite numeric hygiene
+        assert payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == TAX_PROVISION_SCHEMA_VERSION
+        assert res["status"] in TAX_PROVISION_STATUSES
+        assert res["tax_year"] == tax_year
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        if ptbi_usd > 0.0:
+            profitable_ptbi_trials += 1
+        elif ptbi_usd == 0.0:
+            zero_ptbi_trials += 1
+        if state_rate_pct == 0.0:
+            zero_state_rate_trials += 1
+        if is_large_corp:
+            large_corp_trials += 1
+
+        # 2) All 5 top-level exact-cent verification flags
+        assert res["m1_bridge_verified"] is True
+        assert res["provision_conservation_verified"] is True
+        assert res["etr_reconciliation_verified"] is True
+        assert res["quarterly_schedule_verified"] is True
+        assert res["journal_balanced"] is True
+
+        m1 = res["m1_bridge"]
+        ps = res["provision_summary"]
+        etr = res["etr_reconciliation"]
+        rd = res["rd_credit_detail"]
+        est = res["estimated_tax_summary"]
+        q_sched = res["quarterly_schedule"]
+        journal_entries = res["journal_entries"]
+        alerts_out = res["alerts"]
+
+        # 3) Exact 0c Schedule M-1 Book-to-Tax Bridge proof
+        assert m1["m1_bridge_verified"] is True
+        ptbi_c = int(m1["pre_tax_book_income_cents"])
+        net_perm_c = int(m1["net_permanent_diff_cents"])
+        net_temp_c = int(m1["net_temporary_diff_cents"])
+        taxable_c = int(m1["taxable_income_cents"])
+        assert ptbi_c == _round_cents_from_usd_v4(ptbi_usd)
+        assert net_perm_c == sum(int(p["amount_cents"]) for p in m1["permanent_differences"])
+        assert net_temp_c == sum(int(t["amount_cents"]) for t in m1["temporary_differences"])
+        assert ptbi_c + net_perm_c + net_temp_c == taxable_c == int(ps["taxable_income_cents"])
+
+        if taxable_c > 0:
+            assert int(ps["nol_generated_cents"]) == 0
+            assert int(ps["federal_taxable_income_cents"]) == max(
+                0, taxable_c - int(ps["current_state_tax_cents"])
+            )
+        else:
+            nol_loss_trials += 1
+            assert int(ps["nol_generated_cents"]) == -taxable_c
+            assert int(ps["current_state_tax_cents"]) == 0
+            assert int(ps["current_federal_tax_gross_cents"]) == 0
+            assert int(ps["current_tax_net_cents"]) == 0
+
+        # 4) Exact 0c ASC 740 Provision Conservation proof
+        curr_net_c = int(ps["current_tax_net_cents"])
+        net_def_exp_c = int(ps["net_deferred_tax_expense_cents"])
+        total_prov_c = int(ps["total_tax_provision_cents"])
+        assert total_prov_c == curr_net_c + net_def_exp_c
+        assert int(ps["current_tax_gross_cents"]) == (
+            int(ps["current_federal_tax_gross_cents"]) + int(ps["current_state_tax_cents"])
+        )
+        assert curr_net_c == (
+            int(ps["current_federal_tax_net_cents"]) + int(ps["current_state_tax_cents"])
+        )
+        assert int(ps["current_federal_tax_net_cents"]) == (
+            int(ps["current_federal_tax_gross_cents"]) - int(ps["rd_credit_applied_current_cents"])
+        )
+        assert int(ps["gross_dta_cents"]) == (
+            int(ps["temp_dta_cents"])
+            + int(ps["nol_dta_cents"])
+            + int(ps["rd_credit_carryforward_dta_cents"])
+        )
+        va_c = int(ps["valuation_allowance_cents"])
+        assert 0 <= va_c <= int(ps["gross_dta_cents"])
+        if va_c > 0:
+            valuation_allowance_trials += 1
+        assert int(ps["total_dta_cents"]) == int(ps["gross_dta_cents"]) - va_c
+        assert net_def_exp_c == int(ps["total_dtl_cents"]) - int(ps["total_dta_cents"])
+        assert int(ps["net_deferred_tax_position_cents"]) == -net_def_exp_c
+        assert int(ps["net_income_after_tax_cents"]) == ptbi_c - total_prov_c
+
+        # 5) Exact IRC §41 R&D Credit (6% startup vs 14% standard ASC) & $500k QSB Payroll Cap proof
+        rd_method = str(rd["method"])
+        seen_rd_methods.add(rd_method)
+        curr_qre_c = _round_cents_from_usd_v4(curr_qre)
+        prior_c = [_round_cents_from_usd_v4(x) for x in prior_3yr]
+        has_3_pos = len(prior_c) == 3 and all(q > 0 for q in prior_c)
+        if curr_qre_c == 0:
+            assert rd_method == "NONE"
+            assert int(rd["gross_credit_cents"]) == 0
+        elif has_3_pos:
+            assert rd_method == "ASC_STANDARD_14PCT"
+            exp_base_c = _round_half_up_fraction_v4(Fraction(sum(prior_c), 6))
+            exp_excess_c = max(0, curr_qre_c - exp_base_c)
+            exp_gross_c = int(
+                ((Decimal(exp_excess_c) * RD_ASC_STANDARD_RATE_PCT) / _HUNDRED).quantize(
+                    _ONE, rounding=ROUND_HALF_UP
+                )
+            )
+            assert int(rd["base_amount_cents"]) == exp_base_c
+            assert int(rd["excess_qre_cents"]) == exp_excess_c
+            assert int(rd["gross_credit_cents"]) == exp_gross_c
+        else:
+            assert rd_method == "ASC_STARTUP_6PCT"
+            exp_gross_c = int(
+                ((Decimal(curr_qre_c) * RD_ASC_STARTUP_RATE_PCT) / _HUNDRED).quantize(
+                    _ONE, rounding=ROUND_HALF_UP
+                )
+            )
+            assert int(rd["base_amount_cents"]) == 0
+            assert int(rd["excess_qre_cents"]) == curr_qre_c
+            assert int(rd["gross_credit_cents"]) == exp_gross_c
+
+        gross_rd_c = int(rd["gross_credit_cents"])
+        qsb_req_c = int(rd["qsb_payroll_offset_requested_cents"])
+        qsb_app_c = int(rd["qsb_payroll_offset_applied_cents"])
+        assert 0 <= qsb_app_c <= QSB_PAYROLL_OFFSET_CAP_CENTS
+        assert qsb_app_c <= gross_rd_c
+        if not is_qsb:
+            assert qsb_app_c == 0
+        elif qsb_req_c > 0 and gross_rd_c > 0:
+            assert qsb_app_c == min(qsb_req_c, gross_rd_c, QSB_PAYROLL_OFFSET_CAP_CENTS)
+            if qsb_app_c == QSB_PAYROLL_OFFSET_CAP_CENTS and qsb_req_c > QSB_PAYROLL_OFFSET_CAP_CENTS:
+                assert rd["qsb_payroll_offset_capped"] is True
+                qsb_cap_hit_trials += 1
+            elif qsb_app_c > 0:
+                qsb_partial_offset_trials += 1
+        assert int(rd["income_tax_credit_available_cents"]) == gross_rd_c - qsb_app_c
+        assert (
+            int(rd["income_tax_credit_applied_current_cents"])
+            + int(rd["income_tax_credit_carryforward_cents"])
+            == int(rd["income_tax_credit_available_cents"])
+        )
+        assert int(rd["income_tax_credit_applied_current_cents"]) <= max(
+            0, int(ps["current_federal_tax_gross_cents"])
+        )
+
+        # 6) Exact 0c ASC 740 ETR Reconciliation Bridge proof
+        assert etr["etr_reconciliation_verified"] is True
+        bridge_sum_c = sum(int(b["tax_effect_cents"]) for b in etr["bridge_items"])
+        assert bridge_sum_c == int(etr["bridge_items_sum_cents"])
+        assert (
+            int(etr["expected_tax_at_fed_statutory_cents"]) + bridge_sum_c
+            == total_prov_c
+            == int(etr["total_tax_provision_cents"])
+        )
+        if ptbi_c == 0:
+            assert etr["effective_tax_rate_pct"] is None
+            assert ps["effective_tax_rate_pct"] is None
+        else:
+            assert etr["effective_tax_rate_pct"] is not None
+            assert math.isfinite(float(etr["effective_tax_rate_pct"]))
+
+        # 7) Exact 0c IRC §6655 Safe-Harbor & <= 1c Hamilton Spread across Q1–Q4 proof
+        assert len(q_sched) == 4
+        assert [q["quarter"] for q in q_sched] == ["Q1", "Q2", "Q3", "Q4"]
+        req_sh_c = int(est["required_annual_safe_harbor_cents"])
+        prior_tax_c = int(est["prior_year_tax_liability_cents"])
+        sh_method = str(est["safe_harbor_method"])
+        seen_safe_harbor_methods.add(sh_method)
+        if curr_net_c <= 0:
+            assert req_sh_c == 0
+            assert sh_method == "ZERO_CURRENT_TAX_LIABILITY"
+        elif is_large_corp:
+            assert req_sh_c == curr_net_c
+            assert sh_method == "LARGE_CORP_100PCT_CURRENT_YEAR"
+        elif 0 < prior_tax_c <= curr_net_c:
+            assert req_sh_c == prior_tax_c
+            assert sh_method == "PRIOR_YEAR_100PCT_SAFE_HARBOR"
+        else:
+            assert req_sh_c == curr_net_c
+            assert sh_method == "CURRENT_YEAR_100PCT_SAFE_HARBOR"
+
+        q_reqs = [int(q["required_cents"]) for q in q_sched]
+        assert sum(q_reqs) == req_sh_c
+        assert max(q_reqs) - min(q_reqs) <= 1
+        if req_sh_c % 4 != 0:
+            assert max(q_reqs) - min(q_reqs) == 1
+            hamilton_non_div4_trials += 1
+        assert int(q_sched[-1]["cumulative_required_cents"]) == req_sh_c
+        assert int(q_sched[-1]["cumulative_paid_cents"]) == int(est["total_payments_made_ytd_cents"])
+        assert (
+            int(q_sched[-1]["remaining_due_cents"])
+            == int(est["q4_cash_due_cents"])
+            == int(est["remaining_safe_harbor_due_cents"])
+            == max(0, req_sh_c - int(est["total_payments_made_ytd_cents"]))
+        )
+
+        # 8) Exact 0c Balanced CPA ASC 740 Journal Entry proof
+        sum_dr = sum(int(e["debit_cents"]) for e in journal_entries)
+        sum_cr = sum(int(e["credit_cents"]) for e in journal_entries)
+        assert sum_dr == sum_cr == int(res["total_debits_cents"]) == int(res["total_credits_cents"])
+        for je in journal_entries:
+            code = str(je["account_code"])
+            assert code in TAX_CHART_OF_ACCOUNTS
+            seen_gl_codes.add(code)
+            dr_c = int(je["debit_cents"])
+            cr_c = int(je["credit_cents"])
+            assert dr_c >= 0
+            assert cr_c >= 0
+            assert (dr_c == 0) ^ (cr_c == 0)
+
+        for alert in alerts_out:
+            assert alert["code"] in TAX_PROVISION_ALERT_CODES
+            assert alert["severity"] in TAX_PROVISION_ALERT_SEVERITIES
+            seen_alerts.add(str(alert["code"]))
+
+        # 9) 64-hex RFC-6962 taxprov_merkle_root, repeat determinism & perm/temp permutation invariance
+        merkle_root = res["taxprov_merkle_root"]
+        assert isinstance(merkle_root, str)
+        assert len(merkle_root) == 64
+        assert set(merkle_root) <= _HEX_CHARS
+
+        res_repeat = compute_tax_provision(payload)
+        assert payload == payload_snap
+        assert res_repeat["taxprov_merkle_root"] == merkle_root
+        assert res_repeat["provision_summary"] == ps
+        assert res_repeat["etr_reconciliation"] == etr
+        assert res_repeat["rd_credit_detail"] == rd
+        assert res_repeat["estimated_tax_summary"] == est
+        assert res_repeat["quarterly_schedule"] == q_sched
+        assert res_repeat["journal_entries"] == journal_entries
+        assert res_repeat["alerts"] == alerts_out
+
+        if len(perm_diffs) >= 2 or len(temp_diffs) >= 2:
+            perm_payload = copy.deepcopy(payload)
+            if len(perm_diffs) >= 2:
+                p_list = list(perm_payload["permanent_differences"])
+                rng.shuffle(p_list)
+                if p_list == perm_payload["permanent_differences"]:
+                    p_list.reverse()
+                perm_payload["permanent_differences"] = p_list
+            if len(temp_diffs) >= 2:
+                t_list = list(perm_payload["temporary_differences"])
+                rng.shuffle(t_list)
+                if t_list == perm_payload["temporary_differences"]:
+                    t_list.reverse()
+                perm_payload["temporary_differences"] = t_list
+            perm_snap = copy.deepcopy(perm_payload)
+            res_perm = compute_tax_provision(perm_payload)
+            assert perm_payload == perm_snap
+            assert res_perm["taxprov_merkle_root"] == merkle_root
+            assert res_perm["provision_summary"] == ps
+            assert res_perm["etr_reconciliation"] == etr
+            assert res_perm["rd_credit_detail"] == rd
+            assert res_perm["estimated_tax_summary"] == est
+            assert res_perm["quarterly_schedule"] == q_sched
+            assert res_perm["journal_entries"] == journal_entries
+            assert res_perm["alerts"] == alerts_out
+            permutation_invariance_verified += 1
+
+    assert seen_statuses == set(TAX_PROVISION_STATUSES)
+    assert seen_alerts == set(TAX_PROVISION_ALERT_CODES)
+    assert seen_rd_methods == {"NONE", "ASC_STARTUP_6PCT", "ASC_STANDARD_14PCT"}
+    assert seen_safe_harbor_methods == {
+        "ZERO_CURRENT_TAX_LIABILITY",
+        "LARGE_CORP_100PCT_CURRENT_YEAR",
+        "PRIOR_YEAR_100PCT_SAFE_HARBOR",
+        "CURRENT_YEAR_100PCT_SAFE_HARBOR",
+    }
+    assert seen_gl_codes == set(TAX_CHART_OF_ACCOUNTS.keys())
+    assert profitable_ptbi_trials >= 80
+    assert nol_loss_trials >= 25
+    assert zero_ptbi_trials >= 4
+    assert zero_state_rate_trials >= 18
+    assert qsb_cap_hit_trials >= 8
+    assert qsb_partial_offset_trials >= 10
+    assert valuation_allowance_trials >= 10
+    assert hamilton_non_div4_trials >= 40
+    assert large_corp_trials >= 30
+    assert permutation_invariance_verified >= 100
+
+
+# ===========================================================================
+# 24. 8-Engine Board Deck & Investor Governance Merkle Orchestrator (140 trials)
+# ===========================================================================
+
+_BP_EXTERNAL_URL_RE = re.compile(r"(?:https?:)?//", re.IGNORECASE)
+_BP_JPEG_REF_RE = re.compile(r"\.jpe?g\b", re.IGNORECASE)
+_BP_DISALLOWED_HTML_TAG_RE = re.compile(r"<\s*(?:script|link|iframe|object|embed)\b", re.IGNORECASE)
+
+_BP_COMPANY_PREFIXES: tuple[str, ...] = (
+    "Northstar Commerce",
+    "Harbor & Pine",
+    "Apex Foundry",
+    "Redwood Cloud",
+    "Summit Retail",
+    "Cedar's Craft",
+    "Vanguard Digital",
+    "Meridian Ventures",
+)
+
+_BP_QUARTERS: tuple[str, ...] = (
+    "2026-Q1",
+    "2026-Q2",
+    "2026-Q3",
+    "2026-Q4",
+    "2027-Q1",
+    "2027-Q2",
+)
+
+_BP_REVREC_PERIODS: tuple[str, ...] = (
+    "2026-10",
+    "2026-11",
+    "2026-12",
+    "2027-01",
+    "2027-02",
+    "2027-03",
+)
+
+
+def _expected_board_grade(score: int) -> str:
+    if score >= 90:
+        return "A"
+    if score >= 80:
+        return "B"
+    if score >= 70:
+        return "C"
+    if score >= 60:
+        return "D"
+    return "F"
+
+
+def _flip_hex_nibble(hex_str: str) -> str:
+    return ("0" if hex_str[0] != "0" else "1") + hex_str[1:]
+
+
+def _build_board_pack_override_for_engine(
+    rng: random.Random,
+    base_ei: dict[str, Any],
+    engine_id: str,
+    *,
+    posture: str,
+    trial: int,
+) -> Any:
+    """Build a fast, schema-valid randomized override for one of the 8 board-pack sub-engines."""
+    if engine_id == "financial_statements":
+        fs = copy.deepcopy(base_ei["financial_statements"])
+        if posture == "clean":
+            fs["income_activity"]["gross_revenue_usd"] = round(rng.uniform(220_000.0, 420_000.0), 2)
+            fs["income_activity"]["payroll_and_ops_usd"] = round(rng.uniform(20_000.0, 38_000.0), 2)
+        elif posture == "stressed":
+            fs["income_activity"]["gross_revenue_usd"] = round(rng.uniform(20_000.0, 45_000.0), 2)
+            fs["income_activity"]["payroll_and_ops_usd"] = round(rng.uniform(75_000.0, 125_000.0), 2)
+            fs["working_capital_ending"]["accounts_payable_usd"] = round(
+                rng.uniform(165_000.0, 230_000.0), 2
+            )
+            fs["working_capital_ending"]["accounts_receivable_usd"] = round(
+                rng.uniform(4_000.0, 12_000.0), 2
+            )
+        else:
+            fs["income_activity"]["gross_revenue_usd"] = round(rng.uniform(110_000.0, 290_000.0), 2)
+            fs["income_activity"]["marketing_ads_usd"] = round(rng.uniform(14_000.0, 48_000.0), 2)
+        return fs
+
+    if engine_id == "subscription_metrics":
+        subs = copy.deepcopy(base_ei["subscription_metrics"])
+        if posture == "clean":
+            for row in subs:
+                if row.get("status") == "DUNNING":
+                    row["status"] = "ACTIVE"
+                    row["failed_payment_attempts"] = 0
+                    row["days_past_due"] = 0
+                if row.get("status") == "ACTIVE":
+                    row["curr_mrr_usd"] = round(
+                        float(row["curr_mrr_usd"]) + rng.uniform(0.0, 25.0), 2
+                    )
+        elif posture == "stressed":
+            for row in subs[:6]:
+                row["status"] = "CHURNED"
+                row["curr_mrr_usd"] = 0.0
+            for row in subs[6:10]:
+                row["status"] = "DUNNING"
+                row["failed_payment_attempts"] = rng.randint(2, 4)
+                row["days_past_due"] = rng.randint(15, 35)
+        else:
+            for row in subs:
+                if row.get("status") == "ACTIVE":
+                    row["curr_mrr_usd"] = round(
+                        max(19.0, float(row["curr_mrr_usd"]) + rng.uniform(-10.0, 30.0)), 2
+                    )
+        return subs
+
+    if engine_id == "cash_runway":
+        rw = copy.deepcopy(base_ei["cash_runway"])
+        if posture == "clean":
+            rw["opening_cash_usd"] = round(rng.uniform(8_000.0, 22_000.0), 2)
+            rw["supplier_terms"] = rng.choice(["NET15", "NET30"])
+            rw["safety_buffer_usd"] = round(rng.uniform(300.0, 750.0), 2)
+        elif posture == "stressed":
+            rw["opening_cash_usd"] = round(rng.uniform(50.0, 450.0), 2)
+            rw["supplier_terms"] = "NET0"
+            rw["fixed_bills"][0]["amount_usd"] = round(rng.uniform(900.0, 2_200.0), 2)
+            rw["safety_buffer_usd"] = round(rng.uniform(800.0, 1_500.0), 2)
+        else:
+            rw["opening_cash_usd"] = round(rng.uniform(650.0, 6_500.0), 2)
+            rw["supplier_terms"] = rng.choice(["NET0", "NET15", "NET30", "SPLIT_50_50"])
+            rw["fixed_bills"][0]["amount_usd"] = round(rng.uniform(80.0, 450.0), 2)
+        return rw
+
+    if engine_id == "cap_table":
+        ct = copy.deepcopy(base_ei["cap_table"])
+        if posture == "clean":
+            pre_val = round(rng.uniform(22_000_000.0, 38_000_000.0), 2)
+            new_money = round(rng.uniform(1_500_000.0, 3_000_000.0), 2)
+            ct["safes"] = []
+            ct["convertible_notes"] = []
+            ct["round_terms"]["pre_money_valuation_usd"] = pre_val
+            ct["round_terms"]["new_money_usd"] = new_money
+            ct["round_terms"]["target_option_pool_pct"] = round(rng.uniform(6.0, 10.0), 2)
+            ct["round_terms"]["liquidation_preference_multiple"] = 1.0
+            ct["round_terms"]["participating_preferred"] = False
+            ct["new_investors"] = [
+                {"holder_id": "INV-1", "name": "Lead VC", "investment_usd": new_money}
+            ]
+            ct["exit_valuations_usd"] = [round(pre_val * 1.5, 2), round(pre_val * 3.0, 2)]
+        elif posture == "stressed":
+            pre_val = round(rng.uniform(5_000_000.0, 8_500_000.0), 2)
+            new_money = round(rng.uniform(6_000_000.0, 9_500_000.0), 2)
+            ct["round_terms"]["pre_money_valuation_usd"] = pre_val
+            ct["round_terms"]["new_money_usd"] = new_money
+            ct["round_terms"]["target_option_pool_pct"] = round(rng.uniform(14.0, 20.0), 2)
+            ct["round_terms"]["liquidation_preference_multiple"] = 2.0
+            ct["round_terms"]["participating_preferred"] = True
+            ct["new_investors"] = [
+                {"holder_id": "INV-1", "name": "Growth Equity", "investment_usd": new_money}
+            ]
+            ct["exit_valuations_usd"] = [round(new_money * 1.1, 2), round(pre_val * 3.0, 2)]
+        else:
+            pre_val = round(rng.uniform(10_000_000.0, 22_000_000.0), 2)
+            new_money = round(rng.uniform(2_500_000.0, 5_500_000.0), 2)
+            lead_amt = round(new_money * 0.70, 2)
+            co_amt = round(new_money - lead_amt, 2)
+            ct["round_terms"]["pre_money_valuation_usd"] = pre_val
+            ct["round_terms"]["new_money_usd"] = new_money
+            ct["round_terms"]["target_option_pool_pct"] = round(rng.uniform(10.0, 15.0), 2)
+            ct["round_terms"]["liquidation_preference_multiple"] = rng.choice([1.0, 1.5])
+            ct["round_terms"]["participating_preferred"] = rng.random() < 0.30
+            ct["new_investors"] = [
+                {"holder_id": "INV-1", "name": "Lead VC", "investment_usd": lead_amt},
+                {"holder_id": "INV-2", "name": "Co-Investor", "investment_usd": co_amt},
+            ]
+            ct["exit_valuations_usd"] = [
+                round(pre_val * 0.8, 2),
+                round(pre_val * 2.5, 2),
+            ]
+        return ct
+
+    if engine_id == "debt_covenants":
+        dc = copy.deepcopy(base_ei["debt_covenants"])
+        term_only = [f for f in dc["facilities"] if f["facility_type"] == "TERM_LOAN"]
+        non_rbf = [f for f in dc["facilities"] if f["facility_type"] != "RBF"]
+        if posture == "clean":
+            dc["financial_metrics"]["ebitda_usd"] = round(rng.uniform(1_800_000.0, 3_200_000.0), 2)
+            dc["financial_metrics"]["cash_usd"] = round(rng.uniform(600_000.0, 1_200_000.0), 2)
+            dc["sofr_shock_bps"] = 0
+            fac = copy.deepcopy(term_only[0])
+            fac["remaining_months"] = rng.choice([12, 18, 24])
+            dc["facilities"] = [fac]
+        elif posture == "stressed":
+            dc["financial_metrics"]["ebitda_usd"] = round(rng.uniform(140_000.0, 280_000.0), 2)
+            dc["financial_metrics"]["cash_usd"] = round(rng.uniform(40_000.0, 160_000.0), 2)
+            dc["sofr_shock_bps"] = rng.choice([200, 300, 400])
+            # Keep RBF + floating revolver + term loan with concise remaining terms for speed
+            short_facs = []
+            for fac in dc["facilities"][:3]:
+                f_copy = copy.deepcopy(fac)
+                if "remaining_months" in f_copy:
+                    f_copy["remaining_months"] = min(int(f_copy["remaining_months"]), 18)
+                short_facs.append(f_copy)
+            dc["facilities"] = short_facs
+        else:
+            dc["financial_metrics"]["ebitda_usd"] = round(rng.uniform(420_000.0, 1_300_000.0), 2)
+            dc["financial_metrics"]["cash_usd"] = round(rng.uniform(180_000.0, 550_000.0), 2)
+            dc["sofr_shock_bps"] = rng.choice([0, 100, 200])
+            use_rbf = rng.random() < 0.40
+            chosen_facs = dc["facilities"][:3] if use_rbf else non_rbf[:2]
+            short_facs = []
+            for fac in chosen_facs:
+                f_copy = copy.deepcopy(fac)
+                if "remaining_months" in f_copy:
+                    f_copy["remaining_months"] = min(int(f_copy["remaining_months"]), 24)
+                short_facs.append(f_copy)
+            dc["facilities"] = short_facs
+        return dc
+
+    if engine_id == "treasury_sweep":
+        ts = copy.deepcopy(base_ei["treasury_sweep"])
+        ts["policy"]["state_tax_rate_pct"] = (
+            0.0 if trial % 6 == 0 else round(rng.uniform(3.5, 13.3), 2)
+        )
+        if posture == "clean":
+            bal = round(rng.uniform(80_000.0, 120_000.0), 2)
+            ts["accounts"] = [
+                {
+                    "account_id": "CHK-01",
+                    "name": "Operating Checking A",
+                    "institution": "Bank A",
+                    "bank_charter": "Bank Charter A",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": bal,
+                    "apy_pct": 4.85,
+                },
+                {
+                    "account_id": "CHK-02",
+                    "name": "Payroll Checking B",
+                    "institution": "Bank B",
+                    "bank_charter": "Bank Charter B",
+                    "account_type": "DEPOSITORY_CHECKING",
+                    "balance_usd": bal,
+                    "apy_pct": 4.85,
+                },
+            ]
+        elif posture == "stressed":
+            ts["accounts"][0]["balance_usd"] = round(rng.uniform(1_100_000.0, 2_400_000.0), 2)
+            ts["accounts"][0]["apy_pct"] = 0.01
+            ts["accounts"][1]["balance_usd"] = round(rng.uniform(350_000.0, 750_000.0), 2)
+        else:
+            ts["accounts"][0]["balance_usd"] = round(rng.uniform(180_000.0, 950_000.0), 2)
+            ts["accounts"][1]["balance_usd"] = round(rng.uniform(100_000.0, 450_000.0), 2)
+        return ts
+
+    if engine_id == "rev_rec":
+        rr = copy.deepcopy(base_ei["rev_rec"])
+        if posture == "clean":
+            rr["report_period"] = "2026-12"
+            c_val = round(rng.uniform(10_000.0, 24_000.0), 2)
+            rr["contracts"] = [
+                {
+                    "contract_id": f"CTR-CLEAN-{i}",
+                    "customer_name": f"Enterprise Client {i}",
+                    "description": "6-Month SaaS Subscription",
+                    "billing_period": "2026-12",
+                    "contract_value_usd": c_val,
+                    "credit_memos": [],
+                    "obligations": [
+                        {
+                            "obligation_id": f"POB-{i}",
+                            "name": "Cloud SaaS",
+                            "ssp_usd": c_val,
+                            "recognition_method": "RATABLE_MONTHLY",
+                            "start_period": "2026-12",
+                            "term_months": 6,
+                        }
+                    ],
+                }
+                for i in range(1, 4)
+            ]
+        else:
+            rr["report_period"] = rng.choice(_BP_REVREC_PERIODS)
+            # Keep 2–3 contracts for snappy runtime while exercising SSP + breakage + deferrals
+            rr["contracts"] = rr["contracts"][: rng.choice([2, 3])]
+            rr["contracts"][0]["contract_value_usd"] = round(rng.uniform(24_000.0, 60_000.0), 2)
+        return rr
+
+    # intercompany_consolidation
+    ic = copy.deepcopy(base_ei["intercompany_consolidation"])
+    ic["reporting_currency"] = rng.choice(["USD", "EUR", "GBP"])
+    if posture == "clean":
+        # Align IC-03 AR/AP so mismatch == 0 while keeping US-OPCO balance sheet balanced at 0c
+        ic["entities"][0]["balance_sheet"]["interco_receivable"] = 12_000.0
+        ic["entities"][0]["balance_sheet"]["cash"] = round(
+            float(ic["entities"][0]["balance_sheet"]["cash"]) + 350.0, 2
+        )
+        for pair in ic["intercompany_pairs"]:
+            if pair["pair_id"] == "IC-03":
+                pair["seller_amount_local"] = 12_000.0
+    else:
+        delta = round(rng.uniform(250.0, 4_500.0), 2)
+        ic["entities"][0]["balance_sheet"]["interco_receivable"] = round(12_000.0 + delta, 2)
+        ic["entities"][0]["balance_sheet"]["cash"] = round(
+            float(ic["entities"][0]["balance_sheet"]["cash"]) + 350.0 - delta, 2
+        )
+        for pair in ic["intercompany_pairs"]:
+            if pair["pair_id"] == "IC-03":
+                pair["seller_amount_local"] = round(12_000.0 + delta, 2)
+    return ic
+
+
+def _mutate_board_pack_child_by_one_cent(payload: dict[str, Any], engine_id: str) -> None:
+    """Mutate a single monetary input field in `engine_id` by exactly +$0.01 (keeping BS balanced)."""
+    ei = payload["engine_inputs"]
+    if engine_id == "financial_statements":
+        ei["financial_statements"]["income_activity"]["gross_revenue_usd"] = round(
+            float(ei["financial_statements"]["income_activity"]["gross_revenue_usd"]) + 0.01, 2
+        )
+    elif engine_id == "subscription_metrics":
+        ei["subscription_metrics"][0]["curr_mrr_usd"] = round(
+            float(ei["subscription_metrics"][0]["curr_mrr_usd"]) + 0.01, 2
+        )
+    elif engine_id == "cash_runway":
+        ei["cash_runway"]["opening_cash_usd"] = round(
+            float(ei["cash_runway"]["opening_cash_usd"]) + 0.01, 2
+        )
+    elif engine_id == "cap_table":
+        ei["cap_table"]["round_terms"]["pre_money_valuation_usd"] = round(
+            float(ei["cap_table"]["round_terms"]["pre_money_valuation_usd"]) + 0.01, 2
+        )
+    elif engine_id == "debt_covenants":
+        ei["debt_covenants"]["financial_metrics"]["ebitda_usd"] = round(
+            float(ei["debt_covenants"]["financial_metrics"]["ebitda_usd"]) + 0.01, 2
+        )
+    elif engine_id == "treasury_sweep":
+        ei["treasury_sweep"]["accounts"][0]["balance_usd"] = round(
+            float(ei["treasury_sweep"]["accounts"][0]["balance_usd"]) + 0.01, 2
+        )
+    elif engine_id == "rev_rec":
+        ei["rev_rec"]["contracts"][0]["contract_value_usd"] = round(
+            float(ei["rev_rec"]["contracts"][0]["contract_value_usd"]) + 0.01, 2
+        )
+    elif engine_id == "intercompany_consolidation":
+        ei["intercompany_consolidation"]["entities"][0]["income_statement"]["revenue"] = round(
+            float(ei["intercompany_consolidation"]["entities"][0]["income_statement"]["revenue"])
+            + 0.01,
+            2,
+        )
+    else:
+        raise ValueError(f"Unexpected engine_id: {engine_id}")
+
+
+def test_board_pack_merkle_orchestrator_invariants_140_trials() -> None:
+    """Prove 8-pillar Merkle-of-Merkles, 100-pt rubric, Strict-CSP HTML & tamper proofs across 140 trials."""
+    rng = random.Random(20260925)
+    base_demo = demo_board_pack_payload()
+    base_ei = base_demo["engine_inputs"]
+
+    seen_statuses: set[str] = set()
+    seen_grades: set[str] = set()
+    seen_override_true: set[str] = set()
+    seen_override_false: set[str] = set()
+
+    html_true_trials = 0
+    html_false_trials = 0
+    partial_override_trials = 0
+    repeat_determinism_checked = 0
+
+    for trial in range(140):
+        company_name = f"{rng.choice(_BP_COMPANY_PREFIXES)} Holdings #{trial}"
+        quarter = rng.choice(_BP_QUARTERS)
+        include_html = trial % 3 == 0  # 47 trials True (>= 40), 93 trials False
+
+        regime = trial % 5
+        is_partial_subset = trial in (4, 14, 24, 34, 44, 54, 64, 74, 84, 94, 104, 114, 124, 134)
+
+        engine_inputs: dict[str, Any] = {}
+        if is_partial_subset:
+            partial_override_trials += 1
+            subset_k = rng.randint(2, 5)
+            chosen_engines = rng.sample(PILLAR_ENGINE_IDS, k=subset_k)
+            for eid in chosen_engines:
+                engine_inputs[eid] = _build_board_pack_override_for_engine(
+                    rng,
+                    base_ei,
+                    eid,
+                    posture=rng.choice(["clean", "mixed", "stressed"]),
+                    trial=trial,
+                )
+        elif regime == 0:
+            # Clean Grade A / BOARD_READY regime (all 8 clean, occasionally 1 mild watch)
+            mild_watch_eid = None if (trial // 5) % 2 == 0 else rng.choice(
+                ("intercompany_consolidation", "rev_rec")
+            )
+            for eid in PILLAR_ENGINE_IDS:
+                posture = "mixed" if eid == mild_watch_eid else "clean"
+                engine_inputs[eid] = _build_board_pack_override_for_engine(
+                    rng, base_ei, eid, posture=posture, trial=trial
+                )
+        elif regime == 1:
+            # Grade B / ACTION_ITEMS_REQUIRED regime (6 clean, 2 mixed)
+            mixed_set = set(
+                rng.sample(
+                    (
+                        "cash_runway",
+                        "cap_table",
+                        "debt_covenants",
+                        "treasury_sweep",
+                        "intercompany_consolidation",
+                    ),
+                    k=2,
+                )
+            )
+            for eid in PILLAR_ENGINE_IDS:
+                posture = "mixed" if eid in mixed_set else "clean"
+                engine_inputs[eid] = _build_board_pack_override_for_engine(
+                    rng, base_ei, eid, posture=posture, trial=trial
+                )
+        elif regime == 2:
+            # Grade C / mixed governance regime
+            stressed_set = set(
+                rng.sample(("cash_runway", "debt_covenants", "treasury_sweep", "cap_table"), k=2)
+            )
+            for eid in PILLAR_ENGINE_IDS:
+                if eid in stressed_set:
+                    posture = "stressed"
+                elif eid in ("financial_statements", "subscription_metrics"):
+                    posture = "clean"
+                else:
+                    posture = "mixed"
+                engine_inputs[eid] = _build_board_pack_override_for_engine(
+                    rng, base_ei, eid, posture=posture, trial=trial
+                )
+        elif regime == 3:
+            # Grade D / elevated risk regime (4–5 stressed pillars)
+            stressed_set = {"cash_runway", "cap_table", "debt_covenants", "treasury_sweep"}
+            if rng.random() < 0.5:
+                stressed_set.add("subscription_metrics")
+            for eid in PILLAR_ENGINE_IDS:
+                posture = "stressed" if eid in stressed_set else rng.choice(["clean", "mixed"])
+                engine_inputs[eid] = _build_board_pack_override_for_engine(
+                    rng, base_ei, eid, posture=posture, trial=trial
+                )
+        else:
+            # Grade F / CRITICAL_GOVERNANCE_ALERT regime (6–8 stressed pillars)
+            for eid in PILLAR_ENGINE_IDS:
+                posture = "stressed" if eid != "rev_rec" else "mixed"
+                engine_inputs[eid] = _build_board_pack_override_for_engine(
+                    rng, base_ei, eid, posture=posture, trial=trial
+                )
+
+        board_payload: dict[str, Any] = {
+            "company_name": company_name,
+            "quarter": quarter,
+            "engine_inputs": engine_inputs,
+        }
+        payload_snap = copy.deepcopy(board_payload)
+        res = generate_board_pack(board_payload, include_html=include_html)
+
+        # 1) Zero input mutation & finite numeric hygiene
+        assert board_payload == payload_snap
+        _assert_all_finite_numbers(res)
+
+        assert res["schema_version"] == BOARD_PACK_SCHEMA_VERSION
+        assert res["status"] in BOARD_PACK_STATUSES
+        assert res["company_name"] == company_name
+        assert res["quarter"] == quarter
+        assert res["deterministic"] is True
+        assert res["offline"] is True
+        assert res["free"] is True
+        seen_statuses.add(str(res["status"]))
+
+        # 2) All 8 orchestrated pillars present & 100% verified
+        assert res["pillar_count"] == 8
+        pillars = res["pillars"]
+        assert len(pillars) == 8
+        assert tuple(p["pillar_id"] for p in pillars) == PILLAR_ENGINE_IDS
+        assert res["all_subengines_verified"] is True
+
+        for pillar in pillars:
+            pid = str(pillar["pillar_id"])
+            assert pillar["verified"] is True
+            assert all(bool(v) for v in pillar["verification_checks"].values())
+            assert int(pillar["max_points"]) == PILLAR_WEIGHTS[pid]
+            assert 0 <= int(pillar["earned_points"]) <= int(pillar["max_points"])
+            assert len(str(pillar["merkle_root"])) == 64
+            assert set(str(pillar["merkle_root"])) <= _HEX_CHARS
+            assert len(str(pillar["merkle_leaf_hash"])) == 64
+            assert set(str(pillar["merkle_leaf_hash"])) <= _HEX_CHARS
+            if pillar["used_custom_override"]:
+                seen_override_true.add(pid)
+            else:
+                seen_override_false.add(pid)
+
+        # 3) RFC-6962 Merkle-of-Merkles chain self-check + independent verifier
+        master_root = str(res["board_pack_merkle_root"])
+        assert len(master_root) == 64
+        assert set(master_root) <= _HEX_CHARS
+        assert res["merkle_chain_verified"] is True
+        merkle_chain = res["merkle_chain"]
+        assert merkle_chain["verified"] is True
+        assert int(merkle_chain["leaf_count"]) == 8
+        assert int(merkle_chain["tree_depth"]) == 3
+        assert int(merkle_chain["native_root_count"]) == 5
+        assert int(merkle_chain["derived_root_count"]) == 3
+
+        ver = verify_board_pack_merkle_chain(res)
+        assert ver["verified"] is True
+        assert ver["failed_checks"] == []
+        assert int(ver["leaf_count"]) == 8
+        assert ver["board_pack_merkle_root"] == ver["recomputed_root"] == master_root
+
+        # 4) 100-Point Governance Score, Rubric & Exact Grade Mapping
+        assert res["governance_score_valid"] is True
+        score = int(res["governance_score"])
+        grade = str(res["governance_grade"])
+        assert 0 <= score <= 100
+        assert grade in GOVERNANCE_GRADES
+        assert grade == _expected_board_grade(score)
+        seen_grades.add(grade)
+
+        rubric = res["governance_rubric"]
+        assert len(rubric) == 8
+        assert sum(int(r["max_points"]) for r in rubric) == 100
+        assert sum(int(r["earned_points"]) for r in rubric) == score
+        assert sum(int(p["earned_points"]) for p in pillars) == score
+        for r_row in rubric:
+            r_max = int(r_row["max_points"])
+            r_earned = int(r_row["earned_points"])
+            assert 0 <= r_earned <= r_max
+            assert int(r_row["deducted_points"]) == r_max - r_earned
+            assert sum(int(b["max"]) for b in r_row["breakdown"]) == r_max
+            assert sum(int(b["earned"]) for b in r_row["breakdown"]) == r_earned
+
+        # Deterministic Board Resolutions ranking check
+        resolutions = res["board_resolutions"]
+        prev_sort_key: tuple[int, int, str] | None = None
+        for idx, res_item in enumerate(resolutions, 1):
+            assert int(res_item["rank"]) == idx
+            assert res_item["severity"] in RESOLUTION_SEVERITIES
+            assert res_item["pillar_id"] in PILLAR_ENGINE_IDS
+            assert int(res_item["impact_usd_cents"]) >= 0
+            cur_sort_key = (
+                int(res_item["severity_rank"]),
+                -int(res_item["impact_usd_cents"]),
+                str(res_item["resolution_id"]),
+            )
+            if prev_sort_key is not None:
+                assert cur_sort_key >= prev_sort_key
+            prev_sort_key = cur_sort_key
+
+        # 5) Strict-CSP Zero-CDN Printable HTML Verification
+        if include_html:
+            html_true_trials += 1
+            assert res["strict_csp_html_verified"] is True
+            html_doc = res["rendered_html"]
+            assert isinstance(html_doc, str) and len(html_doc) > 500
+            assert f'<meta http-equiv="Content-Security-Policy" content="{BOARD_PACK_HTML_CSP}">' in html_doc
+            assert "http://" not in html_doc.lower()
+            assert "https://" not in html_doc.lower()
+            assert not _BP_EXTERNAL_URL_RE.search(html_doc)
+            assert not _BP_JPEG_REF_RE.search(html_doc)
+            assert not _BP_DISALLOWED_HTML_TAG_RE.search(html_doc)
+            assert "<svg" in html_doc and "</svg>" in html_doc
+            assert master_root in html_doc
+        else:
+            html_false_trials += 1
+            assert res["strict_csp_html_verified"] is False
+            assert res["rendered_html"] == ""
+
+        # 6) Repeat-call determinism (20 trials spanning both include_html=True and False)
+        if trial % 7 == 0:
+            res_repeat = generate_board_pack(board_payload, include_html=include_html)
+            assert board_payload == payload_snap
+            assert res_repeat["board_pack_merkle_root"] == master_root
+            assert res_repeat["merkle_chain"] == merkle_chain
+            assert res_repeat["governance_score"] == score
+            assert res_repeat["governance_grade"] == grade
+            assert res_repeat["status"] == res["status"]
+            assert res_repeat["pillars"] == pillars
+            assert res_repeat["governance_rubric"] == rubric
+            assert res_repeat["board_resolutions"] == resolutions
+            assert res_repeat["rendered_markdown"] == res["rendered_markdown"]
+            assert res_repeat["rendered_html"] == res["rendered_html"]
+            repeat_determinism_checked += 1
+
+    # 7) Dedicated 1-Cent Child-Engine Tamper Probes across ALL 8 Orchestrated Pillars
+    tamper_base_payload = copy.deepcopy(base_demo)
+    tamper_base_snap = copy.deepcopy(tamper_base_payload)
+    tamper_base_res = generate_board_pack(tamper_base_payload, include_html=False)
+    assert tamper_base_payload == tamper_base_snap
+    assert tamper_base_res["all_subengines_verified"] is True
+    assert tamper_base_res["merkle_chain_verified"] is True
+    assert verify_board_pack_merkle_chain(tamper_base_res)["verified"] is True
+
+    base_master_root = str(tamper_base_res["board_pack_merkle_root"])
+    base_child_roots = {
+        str(c["pillar_id"]): str(c["child_merkle_root"])
+        for c in tamper_base_res["merkle_chain"]["pillar_commitments"]
+    }
+
+    tamper_probes_verified = 0
+    for target_eid in PILLAR_ENGINE_IDS:
+        mutated_payload = copy.deepcopy(base_demo)
+        _mutate_board_pack_child_by_one_cent(mutated_payload, target_eid)
+        mutated_snap = copy.deepcopy(mutated_payload)
+        mutated_res = generate_board_pack(mutated_payload, include_html=False)
+        assert mutated_payload == mutated_snap
+        assert mutated_res["all_subengines_verified"] is True
+        assert mutated_res["merkle_chain_verified"] is True
+        assert verify_board_pack_merkle_chain(mutated_res)["verified"] is True
+
+        new_master_root = str(mutated_res["board_pack_merkle_root"])
+        new_child_roots = {
+            str(c["pillar_id"]): str(c["child_merkle_root"])
+            for c in mutated_res["merkle_chain"]["pillar_commitments"]
+        }
+        assert new_child_roots[target_eid] != base_child_roots[target_eid]
+        assert new_master_root != base_master_root
+        for other_eid in PILLAR_ENGINE_IDS:
+            if other_eid != target_eid:
+                assert new_child_roots[other_eid] == base_child_roots[other_eid]
+        tamper_probes_verified += 1
+
+    # 8) Post-seal cryptographic tamper detection probes on verify_board_pack_merkle_chain()
+    for tamper_mode in ("child_root", "leaf_hash", "master_root"):
+        forged = copy.deepcopy(tamper_base_res)
+        if tamper_mode == "child_root":
+            forged["merkle_chain"]["pillar_commitments"][0]["child_merkle_root"] = _flip_hex_nibble(
+                forged["merkle_chain"]["pillar_commitments"][0]["child_merkle_root"]
+            )
+        elif tamper_mode == "leaf_hash":
+            forged["merkle_chain"]["pillar_commitments"][3]["leaf_hash"] = _flip_hex_nibble(
+                forged["merkle_chain"]["pillar_commitments"][3]["leaf_hash"]
+            )
+        else:
+            forged["board_pack_merkle_root"] = _flip_hex_nibble(forged["board_pack_merkle_root"])
+        forged_ver = verify_board_pack_merkle_chain(forged)
+        assert forged_ver["verified"] is False
+        assert len(forged_ver["failed_checks"]) >= 1
+    assert verify_board_pack_merkle_chain(tamper_base_res)["verified"] is True
+
+    # 9) Full-spectrum coverage assertions
+    assert seen_statuses == set(BOARD_PACK_STATUSES)
+    assert seen_grades == set(GOVERNANCE_GRADES)
+    assert seen_override_true == set(PILLAR_ENGINE_IDS)
+    assert seen_override_false == set(PILLAR_ENGINE_IDS)
+    assert html_true_trials >= 40
+    assert html_false_trials >= 90
+    assert partial_override_trials >= 10
+    assert repeat_determinism_checked >= 20
+    assert tamper_probes_verified == 8
+

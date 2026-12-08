@@ -1,5 +1,5 @@
 /**
- * Omni-One v3.6 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
+ * Omni-One v4.0 — State-of-the-Art Showcase, Quickstart & Living Docs Controller
  * ============================================================================
  * Consumes window.OmniVCP (crypto-vcp.js) and window.OmniDocsData (docs-data.js).
  * Zero external frameworks · Graceful offline execution · Accessible keyboard UX.
@@ -140,6 +140,7 @@
   function toggleTheme() {
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     applyTheme(next);
+    if (typeof renderBoardStudio === "function") renderBoardStudio();
     try { localStorage.setItem("omni_showcase_theme", next); } catch (e) {}
     showToast(next === "dark" ? "Obsidian Vault theme active" : "Archival Ivory theme active");
   }
@@ -3819,7 +3820,490 @@
   renderTreasuryStudio();
 
   /* ------------------------------------------------------------------------
-     8. Chapter IV — Full 26-Chapter Living Documentation Reader
+     7H. Live 8-Pillar Boardroom Governance & Merkle-of-Merkles Studio (#board-studio · v4.0)
+         Pure-JS RFC-6962 depth-3 Merkle-of-Merkles matching packs/board_pack.py bit-for-bit.
+     ------------------------------------------------------------------------ */
+  var BOARD_COMPANY = "Omni-One Holdings Inc.";
+  var BOARD_QUARTER = "2026-Q4";
+  var BOARD_BASELINE_ROOT = "cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb";
+
+  var BOARD_BASE_PILLARS = [
+    {
+      pillar: "financial_statements",
+      label: "GAAP 3-Stmt",
+      schema_version: "statements-1.0",
+      status: "TIED_OUT_CLEAN",
+      earned_points: 15,
+      max_points: 15,
+      alert_count: 0,
+      child_merkle_root: "ed766dd73d7981cf554ebc917c4dd750df9d3730cddc1d5b72da1f7d55acd1bc",
+      merkle_root_source: "derived:rfc6962_canonical_sha256"
+    },
+    {
+      pillar: "subscription_metrics",
+      label: "SaaS ARR",
+      schema_version: "subscriptions-1.0",
+      status: "HYPERGROWTH",
+      earned_points: 10,
+      max_points: 12,
+      alert_count: 3,
+      child_merkle_root: "ea10a27512665a1a1048378b65b0a6b5c5f455ce17018261d918f7ecf2a5be68",
+      merkle_root_source: "derived:rfc6962_canonical_sha256"
+    },
+    {
+      pillar: "cash_runway",
+      label: "Cash Runway",
+      schema_version: "runway-1.0",
+      status: "SQUEEZE_RISK",
+      earned_points: 4,
+      max_points: 13,
+      alert_count: 4,
+      child_merkle_root: "7e6505d53a7c6539f500f0f2d21940516d9b16f3c49efd17fe9f1244c07a3540",
+      merkle_root_source: "derived:rfc6962_canonical_sha256",
+      remedyKey: "net15_terms",
+      remediedStatus: "COMFORTABLE",
+      remediedPoints: 13,
+      remediedAlerts: 0
+    },
+    {
+      pillar: "cap_table",
+      label: "Cap Table",
+      schema_version: "captable-1.0",
+      status: "CONTROL_ALERT",
+      earned_points: 8,
+      max_points: 12,
+      alert_count: 4,
+      child_merkle_root: "2adfece75de525050a4f9afcffd412b3fe76e27e80617ae2e5bdebcf28310f7b",
+      merkle_root_source: "native:cap_table_merkle_root",
+      remedyKey: "founder_guard",
+      remediedStatus: "GOVERNANCE_PROTECTED",
+      remediedPoints: 12,
+      remediedAlerts: 0
+    },
+    {
+      pillar: "debt_covenants",
+      label: "Debt Covenants",
+      schema_version: "debt-1.0",
+      status: "COVENANT_BREACH",
+      earned_points: 4,
+      max_points: 15,
+      alert_count: 4,
+      child_merkle_root: "ed0e5c6858013a97c6bb7bc5c341604de1e94e5b958aecab15bff44e5d228345",
+      merkle_root_source: "native:debt_merkle_root",
+      remedyKey: "cure_debt",
+      remediedStatus: "COMPLIANT",
+      remediedPoints: 15,
+      remediedAlerts: 0
+    },
+    {
+      pillar: "treasury_sweep",
+      label: "Treasury FDIC",
+      schema_version: "treasury-1.0",
+      status: "FDIC_RISK_CRITICAL",
+      earned_points: 4,
+      max_points: 11,
+      alert_count: 4,
+      child_merkle_root: "4402e96b6ee51bb63682192b662780e9dc835139af1b88803449e86754201d25",
+      merkle_root_source: "native:treasury_merkle_root",
+      remedyKey: "fdic_sweep",
+      remediedStatus: "OPTIMIZED",
+      remediedPoints: 11,
+      remediedAlerts: 0
+    },
+    {
+      pillar: "rev_rec",
+      label: "ASC 606 Rev-Rec",
+      schema_version: "revrec-1.0",
+      status: "AUDIT_READY",
+      earned_points: 10,
+      max_points: 11,
+      alert_count: 4,
+      child_merkle_root: "809ff05210fb7c9888e29029e4de14b25d2bf8af987c0e8d5241e17ca0c8ffab",
+      merkle_root_source: "native:revrec_merkle_root"
+    },
+    {
+      pillar: "intercompany_consolidation",
+      label: "Interco Consol",
+      schema_version: "interco-1.0",
+      status: "RECONCILIATION_ACTION_NEEDED",
+      earned_points: 8,
+      max_points: 11,
+      alert_count: 3,
+      child_merkle_root: "eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c",
+      merkle_root_source: "native:consolidation_merkle_root",
+      remedyKey: "clear_interco",
+      remediedStatus: "CONSOLIDATED_CLEAN",
+      remediedPoints: 11,
+      remediedAlerts: 0
+    }
+  ];
+
+  var BOARD_RESOLUTIONS = [
+    { id: 1, sev: "CRITICAL", pillar: "debt_covenants", clearedBy: "cure_debt", title: "Cure DSCR 0.99x / FCCR 0.83x breach ($1.18M)" },
+    { id: 2, sev: "CRITICAL", pillar: "treasury_sweep", clearedBy: "fdic_sweep", title: "Eliminate $800k FDIC uninsured cash (+$53.1k/yr)" },
+    { id: 3, sev: "CRITICAL", pillar: "cash_runway", clearedBy: "net15_terms", title: "Prevent Day-3 cash squeeze (-$173.40) via NET15" },
+    { id: 4, sev: "HIGH", pillar: "cap_table", clearedBy: "founder_guard", title: "Review Founder 49.96% control governance" },
+    { id: 5, sev: "HIGH", pillar: "debt_covenants", clearedBy: "cure_debt", title: "Refinance 40.62% APR RBF advance ($150k)" },
+    { id: 6, sev: "HIGH", pillar: "subscription_metrics", clearedBy: null, title: "Recover 3 past-due dunning accounts ($2,844 ARR)" },
+    { id: 7, sev: "MEDIUM", pillar: "cap_table", clearedBy: "founder_guard", title: "Govern $4.515M preferred liquidation stack" },
+    { id: 8, sev: "MEDIUM", pillar: "rev_rec", clearedBy: null, title: "Approve ASC 606 backlog disclosures ($44k)" },
+    { id: 9, sev: "MEDIUM", pillar: "intercompany_consolidation", clearedBy: "clear_interco", title: "Clear $350 IC-03 interco AR/AP suspense" }
+  ];
+
+  var BOARD_PRESETS = {
+    baseline_alert: { cure_debt: false, fdic_sweep: false, net15_terms: false, clear_interco: false, founder_guard: false },
+    post_remediation: { cure_debt: true, fdic_sweep: true, net15_terms: true, clear_interco: false, founder_guard: false },
+    series_b_ready: { cure_debt: true, fdic_sweep: true, net15_terms: true, clear_interco: true, founder_guard: true }
+  };
+
+  var boardToggles = {
+    cure_debt: false,
+    fdic_sweep: false,
+    net15_terms: false,
+    clear_interco: false,
+    founder_guard: false
+  };
+  var activeBoardPreset = "baseline_alert";
+
+  function computeBoardStudio(toggles) {
+    var pillars = [];
+    var leaves = [];
+    var totalEarned = 0;
+    var totalMax = 0;
+    for (var i = 0; i < BOARD_BASE_PILLARS.length; i++) {
+      var bp = BOARD_BASE_PILLARS[i];
+      var isRemedied = Boolean(bp.remedyKey && toggles[bp.remedyKey]);
+      var earned = isRemedied ? bp.remediedPoints : bp.earned_points;
+      var status = isRemedied ? bp.remediedStatus : bp.status;
+      var alerts = isRemedied ? bp.remediedAlerts : bp.alert_count;
+      totalEarned += earned;
+      totalMax += bp.max_points;
+
+      var leafObj = {
+        alert_count: alerts,
+        child_merkle_root: bp.child_merkle_root,
+        company_name: BOARD_COMPANY,
+        earned_points: earned,
+        max_points: bp.max_points,
+        merkle_root_source: bp.merkle_root_source,
+        pillar_id: bp.pillar,
+        quarter: BOARD_QUARTER,
+        schema_version: bp.schema_version,
+        status: status,
+        verified: true
+      };
+      var leafHash = vcpHashLeaf(vcpCanonicalJson(leafObj));
+      leaves.push(leafHash);
+      pillars.push({
+        pillar: bp.pillar,
+        label: bp.label,
+        schema_version: bp.schema_version,
+        status: status,
+        earned: earned,
+        max: bp.max_points,
+        ratio: earned / bp.max_points,
+        alerts: alerts,
+        remedied: isRemedied,
+        leafHash: leafHash
+      });
+    }
+
+    // Depth-3 RFC-6962 binary Merkle-of-Merkles reduction over 8 leaves
+    var lvl1 = [
+      vcpHashNode(leaves[0], leaves[1]),
+      vcpHashNode(leaves[2], leaves[3]),
+      vcpHashNode(leaves[4], leaves[5]),
+      vcpHashNode(leaves[6], leaves[7])
+    ];
+    var lvl2 = [
+      vcpHashNode(lvl1[0], lvl1[1]),
+      vcpHashNode(lvl1[2], lvl1[3])
+    ];
+    var masterRoot = vcpHashNode(lvl2[0], lvl2[1]);
+
+    var openResolutions = [];
+    var criticalOpen = 0;
+    for (var r = 0; r < BOARD_RESOLUTIONS.length; r++) {
+      var res = BOARD_RESOLUTIONS[r];
+      var cleared = Boolean(res.clearedBy && toggles[res.clearedBy]);
+      if (!cleared) {
+        openResolutions.push(res);
+        if (res.sev === "CRITICAL") criticalOpen += 1;
+      }
+    }
+    var clearedCount = BOARD_RESOLUTIONS.length - openResolutions.length;
+    var activeToggleCount =
+      (toggles.cure_debt ? 1 : 0) +
+      (toggles.fdic_sweep ? 1 : 0) +
+      (toggles.net15_terms ? 1 : 0) +
+      (toggles.clear_interco ? 1 : 0) +
+      (toggles.founder_guard ? 1 : 0);
+
+    var grade = "F";
+    if (totalEarned >= 90) grade = "A";
+    else if (totalEarned >= 80) grade = "B";
+    else if (totalEarned >= 70) grade = "C";
+    else if (totalEarned >= 60) grade = "D";
+
+    var overallStatus = "ACTION_ITEMS_REQUIRED";
+    if (criticalOpen > 0 || totalEarned < 60) overallStatus = "CRITICAL_GOVERNANCE_ALERT";
+    else if (totalEarned >= 90 && criticalOpen === 0) overallStatus = "BOARD_READY";
+
+    var hammingFromBaseline = vcpHammingBits(masterRoot, BOARD_BASELINE_ROOT);
+
+    return {
+      pillars: pillars,
+      score: totalEarned,
+      maxScore: totalMax,
+      grade: grade,
+      status: overallStatus,
+      openResolutions: openResolutions,
+      openCount: openResolutions.length,
+      criticalOpen: criticalOpen,
+      clearedCount: clearedCount,
+      activeToggleCount: activeToggleCount,
+      masterRoot: masterRoot,
+      isBaselineExact: masterRoot === BOARD_BASELINE_ROOT,
+      hammingFromBaseline: hammingFromBaseline,
+      scoreValid: totalMax === 100
+    };
+  }
+
+  function detectBoardPreset(toggles) {
+    var keys = Object.keys(BOARD_PRESETS);
+    for (var i = 0; i < keys.length; i++) {
+      var p = BOARD_PRESETS[keys[i]];
+      if (
+        Boolean(toggles.cure_debt) === p.cure_debt &&
+        Boolean(toggles.fdic_sweep) === p.fdic_sweep &&
+        Boolean(toggles.net15_terms) === p.net15_terms &&
+        Boolean(toggles.clear_interco) === p.clear_interco &&
+        Boolean(toggles.founder_guard) === p.founder_guard
+      ) {
+        return keys[i];
+      }
+    }
+    return "";
+  }
+
+  var boardSvgEl = document.getElementById("board-svg");
+  var boardPresetBtnsEl = document.getElementById("boardPresetBtns");
+  var boardToggleBtnsEl = document.getElementById("boardToggleBtns");
+  var boardBannerEl = document.getElementById("boardBanner");
+  var boardStatusPillEl = document.getElementById("boardStatusPill");
+  var boardDirectiveTextEl = document.getElementById("boardDirectiveText");
+  var boardConservationBadgeEl = document.getElementById("boardConservationBadge");
+  var boardMerkleRootOutEl = document.getElementById("boardMerkleRootOut");
+  var boardRootDeltaEl = document.getElementById("boardRootDelta");
+  var boardMetricScoreEl = document.getElementById("boardMetricScore");
+  var boardMetricScoreSubEl = document.getElementById("boardMetricScoreSub");
+  var boardMetricGradeEl = document.getElementById("boardMetricGrade");
+  var boardMetricGradeSubEl = document.getElementById("boardMetricGradeSub");
+  var boardMetricResolutionsEl = document.getElementById("boardMetricResolutions");
+  var boardMetricResolutionsSubEl = document.getElementById("boardMetricResolutionsSub");
+  var boardMetricRootShortEl = document.getElementById("boardMetricRootShort");
+
+  function drawBoardStudioSvg(m) {
+    if (!boardSvgEl) return;
+    var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    var ink = isDark ? "#f2ece0" : "#151916";
+    var muted = isDark ? "#a7a295" : "#666b64";
+    var track = isDark ? "rgba(242,236,224,0.10)" : "rgba(21,25,22,0.08)";
+    var panelBg = isDark ? "rgba(242,236,224,0.035)" : "rgba(21,25,22,0.025)";
+    var border = isDark ? "rgba(242,236,224,0.12)" : "rgba(21,25,22,0.11)";
+    var emerald = isDark ? "#28b882" : "#0a6847";
+    var brass = isDark ? "#d9a959" : "#926d35";
+    var crimson = isDark ? "#eb6d60" : "#b83b2e";
+
+    var gaugeColor = m.status === "BOARD_READY" ? emerald : (m.status === "CRITICAL_GOVERNANCE_ALERT" ? crimson : brass);
+
+    // Left Radial Gauge Card (x=10..192, y=14..274)
+    var cx = 101;
+    var cy = 122;
+    var r = 64;
+    var circ = 2 * Math.PI * r;
+    var arcFrac = 0.75; // 270-deg sweep
+    var trackLen = circ * arcFrac;
+    var fillLen = trackLen * (m.score / 100);
+    var statusLabel = m.status === "BOARD_READY" ? "BOARD READY" : (m.status === "CRITICAL_GOVERNANCE_ALERT" ? "CRITICAL ALERT" : "ACTION ITEMS");
+
+    var svg = [];
+    // Left gauge card background
+    svg.push(
+      '<rect x="10" y="14" width="182" height="260" rx="8" fill="' + panelBg + '" stroke="' + border + '" stroke-width="1"/>' +
+      '<text x="' + cx + '" y="36" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + muted + '">GOVERNANCE SCORE</text>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + track + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + trackLen.toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(135 ' + cx + ' ' + cy + ')"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + gaugeColor + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + fillLen.toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(135 ' + cx + ' ' + cy + ')"/>' +
+      '<text x="' + cx + '" y="119" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="28" font-weight="700" fill="' + ink + '">' + m.score + '</text>' +
+      '<text x="' + cx + '" y="138" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10.5" fill="' + muted + '">of 100 · Grade ' + m.grade + '</text>' +
+      '<rect x="34" y="192" width="134" height="22" rx="4" fill="' + gaugeColor + '" fill-opacity="0.16" stroke="' + gaugeColor + '" stroke-opacity="0.45" stroke-width="1"/>' +
+      '<text x="' + cx + '" y="206.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + gaugeColor + '">' + statusLabel + '</text>' +
+      '<text x="' + cx + '" y="234" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" fill="' + ink + '">' + m.openCount + ' Open · ' + m.criticalOpen + ' Critical</text>' +
+      '<text x="' + cx + '" y="251" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.8" fill="' + muted + '">Merkle Depth 3 · 8 Leaves</text>' +
+      '<text x="' + cx + '" y="264" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.8" font-weight="700" fill="' + emerald + '">' + m.masterRoot.slice(0, 14) + '…</text>'
+    );
+
+    // Right 8-Pillar Horizontal Governance Scorecard (x=204..630, y=14..274)
+    svg.push(
+      '<rect x="204" y="14" width="426" height="260" rx="8" fill="' + panelBg + '" stroke="' + border + '" stroke-width="1"/>' +
+      '<text x="218" y="36" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + muted + '">8 LIVE PILLARS (CONSERVED 100-PT WEIGHTS)</text>' +
+      '<text x="616" y="36" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + emerald + '">Σ ' + m.score + '/100</text>'
+    );
+
+    var barX = 330;
+    var barMaxW = 224;
+    var rowStartY = 50;
+    var rowStep = 27.5;
+    for (var i = 0; i < m.pillars.length; i++) {
+      var p = m.pillars[i];
+      var y = rowStartY + i * rowStep;
+      var fillW = Math.max(4, Math.round(barMaxW * p.ratio));
+      var barColor = p.ratio >= 0.80 ? emerald : (p.ratio >= 0.60 ? brass : crimson);
+      var pctText = p.earned + "/" + p.max;
+      svg.push(
+        '<text x="218" y="' + (y + 11.5).toFixed(1) + '" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="600" fill="' + ink + '">' + escHtml(p.label) + '</text>' +
+        '<rect x="' + barX + '" y="' + y.toFixed(1) + '" width="' + barMaxW + '" height="15" rx="3" fill="' + track + '"/>' +
+        '<rect x="' + barX + '" y="' + y.toFixed(1) + '" width="' + fillW + '" height="15" rx="3" fill="' + barColor + '"/>' +
+        '<text x="' + (barX + barMaxW + 62) + '" y="' + (y + 11.5).toFixed(1) + '" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="' + barColor + '">' + pctText + '</text>'
+      );
+    }
+
+    // Bottom Merkle-of-Merkles Integrity Footer Strip
+    var footerMsg = m.isBaselineExact
+      ? "RFC-6962 Master Root: " + m.masterRoot.slice(0, 16) + "… (bit-exact Python boardpack-1.0) · 8/8 verified"
+      : "RFC-6962 Rehashed Root: " + m.masterRoot.slice(0, 16) + "… (" + m.hammingFromBaseline + " bits flipped) · 8/8 verified";
+    svg.push(
+      '<rect x="10" y="284" width="620" height="26" rx="5" fill="' + track + '"/>' +
+      '<text x="320" y="300.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="600" fill="' + ink + '">' + escHtml(footerMsg) + '</text>'
+    );
+
+    boardSvgEl.innerHTML = svg.join("");
+  }
+
+  function renderBoardStudio() {
+    var m = computeBoardStudio(boardToggles);
+    drawBoardStudioSvg(m);
+
+    if (boardConservationBadgeEl) {
+      boardConservationBadgeEl.textContent = "governance_score_valid: true · " + m.score + "/100 · 8/8 pillars · depth 3";
+    }
+    if (boardMerkleRootOutEl) {
+      boardMerkleRootOutEl.textContent = m.masterRoot;
+    }
+    if (boardRootDeltaEl) {
+      if (m.isBaselineExact) {
+        boardRootDeltaEl.textContent = "PYTHON DEMO BIT-EXACT";
+        boardRootDeltaEl.style.color = "var(--emerald)";
+      } else {
+        boardRootDeltaEl.textContent = "REHASHED LIVE · " + m.hammingFromBaseline + " BITS FLIPPED";
+        boardRootDeltaEl.style.color = "var(--brass)";
+      }
+    }
+
+    if (boardBannerEl) {
+      boardBannerEl.classList.remove("deficit", "tight", "safe");
+      boardBannerEl.classList.add(m.status === "BOARD_READY" ? "safe" : (m.status === "CRITICAL_GOVERNANCE_ALERT" ? "deficit" : "tight"));
+    }
+    if (boardStatusPillEl) {
+      boardStatusPillEl.textContent = m.status;
+      boardStatusPillEl.className = "board-status-pill " + (m.status === "BOARD_READY" ? "ready" : (m.status === "CRITICAL_GOVERNANCE_ALERT" ? "critical" : "action"));
+    }
+    if (boardDirectiveTextEl) {
+      if (m.status === "BOARD_READY") {
+        boardDirectiveTextEl.textContent =
+          "Score " + m.score + "/100 (Grade " + m.grade + ") · 0 CRITICAL alerts · " + m.clearedCount + "/9 resolutions approved · Ready for Series B / Investor Boardroom distribution.";
+      } else if (m.criticalOpen > 0) {
+        var critNames = m.openResolutions
+          .filter(function (x) { return x.sev === "CRITICAL"; })
+          .map(function (x) { return x.title; })
+          .join("; ");
+        boardDirectiveTextEl.textContent =
+          "Score " + m.score + "/100 (Grade " + m.grade + ") · " + m.criticalOpen + " CRITICAL resolution(s) open: " + critNames + ".";
+      } else {
+        boardDirectiveTextEl.textContent =
+          "Score " + m.score + "/100 (Grade " + m.grade + ") · All critical risks cured; " + m.openCount + " routine governance item(s) remain for full Board Readiness.";
+      }
+    }
+
+    if (boardMetricScoreEl) {
+      boardMetricScoreEl.textContent = m.score + " / 100";
+      boardMetricScoreEl.className = "vmetric-v tabular " + (m.score >= 90 ? "safe" : (m.score >= 70 ? "warn" : "bad"));
+    }
+    if (boardMetricScoreSubEl) {
+      boardMetricScoreSubEl.textContent = m.activeToggleCount + "/5 remediations · conserved";
+    }
+    if (boardMetricGradeEl) {
+      boardMetricGradeEl.textContent = "Grade " + m.grade;
+      boardMetricGradeEl.className = "vmetric-v tabular " + (m.grade === "A" ? "safe" : (m.grade === "B" || m.grade === "C" ? "warn" : "bad"));
+    }
+    if (boardMetricGradeSubEl) {
+      boardMetricGradeSubEl.textContent = m.status;
+    }
+    if (boardMetricResolutionsEl) {
+      boardMetricResolutionsEl.textContent = m.openCount + " Open (" + m.criticalOpen + " Crit)";
+      boardMetricResolutionsEl.className = "vmetric-v tabular " + (m.criticalOpen === 0 ? "safe" : "bad");
+    }
+    if (boardMetricResolutionsSubEl) {
+      boardMetricResolutionsSubEl.textContent = m.clearedCount + "/9 cleared · strict-CSP 28 KB";
+    }
+    if (boardMetricRootShortEl) {
+      boardMetricRootShortEl.textContent = m.masterRoot.slice(0, 12) + "…";
+    }
+
+    if (boardPresetBtnsEl) {
+      var pBtns = boardPresetBtnsEl.querySelectorAll("[data-board-preset]");
+      for (var i = 0; i < pBtns.length; i++) {
+        var isActive = pBtns[i].getAttribute("data-board-preset") === activeBoardPreset;
+        pBtns[i].classList.toggle("active", isActive);
+        pBtns[i].setAttribute("aria-pressed", isActive ? "true" : "false");
+      }
+    }
+    if (boardToggleBtnsEl) {
+      var tBtns = boardToggleBtnsEl.querySelectorAll("[data-board-toggle]");
+      for (var j = 0; j < tBtns.length; j++) {
+        var key = tBtns[j].getAttribute("data-board-toggle");
+        var on = Boolean(boardToggles[key]);
+        tBtns[j].classList.toggle("active", on);
+        tBtns[j].setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
+  }
+
+  if (boardPresetBtnsEl) {
+    boardPresetBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-board-preset]");
+      if (!btn) return;
+      var k = btn.getAttribute("data-board-preset");
+      var pr = BOARD_PRESETS[k];
+      if (!pr) return;
+      activeBoardPreset = k;
+      boardToggles = {
+        cure_debt: pr.cure_debt,
+        fdic_sweep: pr.fdic_sweep,
+        net15_terms: pr.net15_terms,
+        clear_interco: pr.clear_interco,
+        founder_guard: pr.founder_guard
+      };
+      renderBoardStudio();
+    });
+  }
+
+  if (boardToggleBtnsEl) {
+    boardToggleBtnsEl.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-board-toggle]");
+      if (!btn) return;
+      var key = btn.getAttribute("data-board-toggle");
+      if (!Object.prototype.hasOwnProperty.call(boardToggles, key)) return;
+      boardToggles[key] = !boardToggles[key];
+      activeBoardPreset = detectBoardPreset(boardToggles);
+      renderBoardStudio();
+    });
+  }
+
+  renderBoardStudio();
+
+  /* ------------------------------------------------------------------------
+     8. Chapter IV — Full 27-Chapter Living Documentation Reader
      ------------------------------------------------------------------------ */
   var docsNavEl = document.getElementById("docsNavList");
   var docsArticleEl = document.getElementById("docsArticle");
@@ -3944,7 +4428,7 @@
   renderCodeGallery("proof");
 
   /* ------------------------------------------------------------------------
-     10. Chapter VI — MCP v3.9 (58 Tools · 37 URIs) & CLI Command Theater (38 Interactive Sessions)
+     10. Chapter VI — MCP v4.0 (60 Tools · 39 URIs) & CLI Command Theater (40 Interactive Sessions)
      ------------------------------------------------------------------------ */
   var SESSIONS = {
     onboard: {
@@ -3961,13 +4445,13 @@
     mcp: {
       cmd: "omni-one mcp install --client claude",
       output:
-        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v3.9.0 stdio handshake (58 Tools · 37 URIs)</span>\n' +
+        '<span class="hl-dim"># Atomic config install (.bak backup) + modular src/omni_one/mcp/ v4.0.0 stdio handshake (60 Tools · 39 URIs)</span>\n' +
         '<span class="hl-ok">✓</span> Installed server <span class="hl-key">omni-one</span> into Claude Desktop config\n' +
         '<span class="hl-dim">$ omni-one mcp inspect</span>\n' +
-        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 58 tools · 37 URIs (incl. <span class="hl-key">omni://shop/treasury-sweep</span> &amp; <span class="hl-key">omni://shop/inventory-costing</span>) · 4 prompts\n\n' +
-        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/treasury-sweep</span>"}\n' +
-        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">treasury-1.0</span>", "status": "<span class="hl-key">FDIC_RISK_CRITICAL</span>", "total_cash_usd": <span class="hl-ok">1450000.0</span>, "pre_uninsured_usd": <span class="hl-key">800000.0</span>,\n' +
-        '   "post_uninsured_usd": <span class="hl-ok">0.0</span>, "sweep_conservation_verified": <span class="hl-ok">true</span>, "fdic_compliance_verified": <span class="hl-ok">true</span>, "journal_balanced": <span class="hl-ok">true</span>}'
+        '<span class="hl-ok">✓</span> Inspector: <span class="hl-ok">PASS</span> · 60 tools · 39 URIs (incl. <span class="hl-key">omni://shop/tax-provision</span> &amp; <span class="hl-key">omni://shop/board-pack</span>) · 4 prompts\n\n' +
+        '<span class="hl-dim">→ resources/read</span> {"uri": "<span class="hl-key">omni://shop/board-pack</span>"}\n' +
+        '<span class="hl-dim">←</span> {"schema_version": "<span class="hl-ok">boardpack-1.0</span>", "status": "<span class="hl-key">CRITICAL_GOVERNANCE_ALERT</span>", "governance_score": <span class="hl-key">63</span>, "grade": "<span class="hl-key">D</span>",\n' +
+        '   "master_merkle_root": "<span class="hl-ok">cb9b0106d58c…0ca704eb</span>", "all_subengines_verified": <span class="hl-ok">true</span>, "merkle_chain_verified": <span class="hl-ok">true</span>}'
     },
     prove: {
       cmd: "omni-one prove ./close_today --claim kpi:true_profit --out lender_cert",
@@ -4391,6 +4875,33 @@
         '<span class="hl-ok">✓</span> Exact LIFO Reserve Duality: <span class="hl-ok">$1,895.00</span> (FIFO_End − LIFO_End == LIFO_COGS − FIFO_COGS) · LIFO Tax Shield (25%): <span class="hl-ok">$473.75</span>\n' +
         '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">gafs_conservation_verified</span> · <span class="hl-ok">unit_conservation_verified</span> · <span class="hl-ok">lifo_reserve_verified</span> · <span class="hl-ok">lcnrv_conservation_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
         '<span class="hl-ok">✓</span> Balanced FIFO CPA GL <span class="hl-ok">$24,900.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root 04bed628198616c979236c6ace8c77a7…798d8d1179 · omni://shop/inventory-costing</span>'
+    },
+    "tax-provision": {
+      cmd: "omni-one tax-provision --demo",
+      output:
+        '<span class="hl-dim"># ASC 740 Corporate Income Tax Provision, Schedule M-1 Bridge &amp; IRC §41 R&amp;D Credit (taxprov-1.0 · seed=42 · ADR-0021 · 0c drift)</span>\n' +
+        '<span class="hl-key">!</span> Status: <span class="hl-key">ESTIMATED_PAYMENT_DUE</span> · Tax Year <span class="hl-ok">2026</span> · Enacted Rates: Fed <span class="hl-ok">21.00%</span> · State <span class="hl-ok">6.50%</span> (net 5.135%) · Combined <span class="hl-ok">26.135%</span>\n' +
+        '<span class="hl-ok">✓</span> Schedule M-1 Bridge: Pre-Tax Book <span class="hl-ok">$850,000.00</span> + Perm <span class="hl-key">+$15,000.00</span> + Temp <span class="hl-ok">-$25,000.00</span> = <span class="hl-ok">$840,000.00</span> M-1 Taxable\n' +
+        '  IRC §164 State Deduction: <span class="hl-ok">-$54,600.00</span> → Federal Taxable Income <span class="hl-ok">$785,400.00</span>\n' +
+        '<span class="hl-ok">✓</span> Current Tax: Gross <span class="hl-ok">$219,534.00</span> − IRC §41 ASC 14% R&amp;D Credit <span class="hl-ok">$37,800.00</span> = Net Current <span class="hl-ok">$181,734.00</span>\n' +
+        '<span class="hl-ok">✓</span> ASC 740 Deferred: DTA <span class="hl-ok">$24,828.25</span> vs DTL <span class="hl-key">$31,362.00</span> → Net Deferred Expense <span class="hl-key">+$6,533.75</span>\n' +
+        '<span class="hl-ok">✓</span> Total Tax Provision: <span class="hl-ok">$188,267.75</span> (<span class="hl-ok">ETR 22.15%</span> · -399 bps vs statutory · 0c bridge residual) · Net Income After Tax <span class="hl-ok">$661,732.25</span>\n' +
+        '<span class="hl-key">!</span> IRC §6655 Safe Harbor: <span class="hl-ok">$160,000.00</span> (4 × $40,000) · Paid YTD $120,000.00 → <span class="hl-key">Q4 Cash Due $40,000.00</span> (2026-12-15)\n' +
+        '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">m1_bridge_verified</span> · <span class="hl-ok">provision_conservation_verified</span> · <span class="hl-ok">etr_reconciliation_verified</span> · <span class="hl-ok">quarterly_schedule_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
+        '<span class="hl-ok">✓</span> Balanced 7-line CPA GL <span class="hl-ok">$213,096.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root 81fb19a92aa68e3595a91b8afb4871eb…64935f7 · omni://shop/tax-provision</span>'
+    },
+    "board-pack": {
+      cmd: "omni-one board-pack --demo --html-out ./omni-board-pack.html",
+      output:
+        '<span class="hl-dim"># 8-Engine Boardroom Governance &amp; Merkle-of-Merkles Orchestrator (boardpack-1.0 · seed=42 · ADR-0021 · 40 CLI Tabs Milestone!)</span>\n' +
+        '<span class="hl-key">!</span> Status: <span class="hl-key">CRITICAL_GOVERNANCE_ALERT</span> · Board Readiness Score: <span class="hl-key">63 / 100 (Grade D)</span> · 8/8 Live Engines Composed\n' +
+        '  Pillars: GAAP 3-Stmt <span class="hl-ok">15/15</span> · SaaS ARR <span class="hl-ok">10/12</span> · Cash Runway <span class="hl-key">4/13</span> · Cap Table <span class="hl-key">8/12</span>\n' +
+        '           Debt Cov <span class="hl-key">4/15</span> · Treasury FDIC <span class="hl-key">4/11</span> · ASC 606 Rev-Rec <span class="hl-ok">10/11</span> · Interco Consol <span class="hl-key">8/11</span>\n' +
+        '<span class="hl-key">!</span> 9 Ranked Board Resolutions: <span class="hl-key">#1</span> Cure DSCR 0.99x/FCCR 0.83x breach ($1.18M) · <span class="hl-key">#2</span> Eliminate $800k FDIC exposure (+$53.1k/yr)\n' +
+        '  <span class="hl-key">#3</span> Prevent Day-3 cash squeeze via NET15 · <span class="hl-key">#4</span> Review Founder 49.96% control governance\n' +
+        '<span class="hl-ok">✓</span> 4 Master Invariants: <span class="hl-ok">all_subengines_verified</span> · <span class="hl-ok">governance_score_valid</span> · <span class="hl-ok">merkle_chain_verified</span> · <span class="hl-ok">strict_csp_html_verified</span>\n' +
+        '<span class="hl-ok">✓</span> Strict-CSP Zero-CDN HTML Packet: <span class="hl-ok">28,093 bytes</span> (default-src \'none\') → <span class="hl-key">./omni-board-pack.html</span>\n' +
+        '<span class="hl-ok">✓</span> Merkle-of-Merkles Master Root (8 leaves, depth 3): <span class="hl-dim">cb9b0106d58c57649b55912dc191fbca…0ca704eb · live in #board-studio</span>'
     }
   };
 
@@ -4450,6 +4961,18 @@
   var filteredItems = [];
 
   var PALETTE_ITEMS = [
+    { title: "Live 8-Pillar Boardroom Governance & Merkle-of-Merkles Studio (#board-studio)", sub: "Interactive 8-engine boardroom simulator: 63/100 (D) → 90/100 (A) → 97/100 (A) with live pure-JS RFC-6962 depth-3 Master Root rehashing", cat: "Action", run: function () {
+      var el = document.getElementById("board-studio");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect ASC 740 Corporate Tax Provision & IRC §41 R&D Credit (39 · tax-provision)", sub: "M-1 $850k → $840k · R&D Credit $37,800 · DTA $24.8k/DTL $31.4k · Provision $188,267.75 (22.15% ETR) · Q4 Due $40k · $213,096 GL (0c)", cat: "Action", run: function () {
+      renderSession("tax-provision");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
+    { title: "Inspect 8-Engine Board Pack & Merkle-of-Merkles Orchestrator (40 · board-pack)", sub: "Score 63/100 Grade D · 8/8 engines · 9 ranked Board Resolutions · depth-3 Master Root cb9b0106d58c… · 28,093B strict-CSP HTML", cat: "Action", run: function () {
+      renderSession("board-pack");
+      document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
+    }},
     { title: "Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio)", sub: "Exact integer-cent FDIC sweep simulator: $800k → $0 uninsured, APY 0.37% → 4.03% (4.45% CA TEY), +$53,115/yr gross & $5,422/yr CA tax saved", cat: "Action", run: function () {
       var el = document.getElementById("treasury-studio");
       if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -4634,7 +5157,7 @@
     }}
   ];
 
-  // Index all 26 Living Docs chapters
+  // Index all 27 Living Docs chapters
   DATA.DOCS_CHAPTERS.forEach(function (ch) {
     PALETTE_ITEMS.push({
       title: ch.num + " · " + ch.title,
@@ -4647,7 +5170,7 @@
     });
   });
 
-  // Index all 58 MCP tools (v3.9)
+  // Index all 60 MCP tools (v4.0 Milestone)
   var MCP_TOOL_SESSION_MAP = {
     accounting_ledger: "ledger",
     diff_closes: "diff",
@@ -4682,7 +5205,9 @@
     debt_covenants: "debt-covenants",
     rev_rec: "rev-rec",
     treasury_sweep: "treasury-sweep",
-    inventory_costing: "inventory-costing"
+    inventory_costing: "inventory-costing",
+    tax_provision: "tax-provision",
+    board_pack: "board-pack"
   };
   DATA.MCP_TOOLS.forEach(function (t) {
     PALETTE_ITEMS.push({

@@ -174,9 +174,9 @@ def test_cli_mcp_inspect_and_install_dry_run(tmp_path: Path):
     p_insp = _run_cli(["mcp", "inspect"], env)
     assert p_insp.returncode == 0, p_insp.stderr + p_insp.stdout
     assert "MCP INSPECT PASS (8/8 checks)" in p_insp.stdout
-    assert "server=3.9.0" in p_insp.stdout
-    assert "58 tools" in p_insp.stdout
-    assert "35 concrete resources" in p_insp.stdout
+    assert "server=4.0.0" in p_insp.stdout
+    assert "60 tools" in p_insp.stdout
+    assert "37 concrete resources" in p_insp.stdout
 
     p_print = _run_cli(["mcp", "install", "--client", "print"], env)
     assert p_print.returncode == 0, p_print.stderr + p_print.stdout
@@ -612,7 +612,7 @@ def test_cli_completion_shells_install_hint_and_errors(tmp_path: Path):
 
 
 def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
-    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v3.9 metadata."""
+    """omni-one version (plain + --json) and omni-one doctor (rich table + --json) emit accurate v4.0 metadata."""
     env = _cli_env(tmp_path)
 
     # 1) version plain 1-line summary
@@ -620,17 +620,17 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     assert p_ver.returncode == 0, p_ver.stderr + p_ver.stdout
     lines = [ln for ln in p_ver.stdout.strip().splitlines() if ln.strip()]
     assert len(lines) == 1
-    assert "3.9.0" in lines[0]
-    assert "58 tools" in lines[0]
+    assert "4.0.0" in lines[0]
+    assert "60 tools" in lines[0]
 
     # 2) version --json
     p_ver_json = _run_cli(["version", "--json"], env)
     assert p_ver_json.returncode == 0, p_ver_json.stderr + p_ver_json.stdout
     v = json.loads(p_ver_json.stdout)
-    assert v["edition"] == "3.9.0"
-    assert v["mcp_version"] == "3.9.0"
-    assert v["mcp_tools"] == 58
-    assert v["mcp_resources"] == 37
+    assert v["edition"] == "4.0.0"
+    assert v["mcp_version"] == "4.0.0"
+    assert v["mcp_tools"] == 60
+    assert v["mcp_resources"] == 39
     assert v["vcp_version"] == "vcp-1.0"
     assert v["closes"] == 12
     assert isinstance(v["package_version"], str) and v["package_version"]
@@ -647,7 +647,7 @@ def test_cli_version_plain_and_json_and_doctor_json(tmp_path: Path):
     p_doc_json = _run_cli(["doctor", "--json"], env)
     assert p_doc_json.returncode == 0, p_doc_json.stderr + p_doc_json.stdout
     d = json.loads(p_doc_json.stdout)
-    assert d["edition"] == "3.9.0"
+    assert d["edition"] == "4.0.0"
     assert isinstance(d["python"], str) and d["python"]
     assert isinstance(d["dependencies"], dict) and "fastapi" in d["dependencies"]
     assert d["pipeline_smoke"]["ok"] is True
@@ -2932,6 +2932,227 @@ def test_cli_inventory_costing_demo_input_flags_markdown_json_out_and_errors(tmp
     bad_json.write_text(json.dumps({"skus": "not-a-list"}), encoding="utf-8")
     assert _run_cli(["inventory-costing", "--input", str(bad_json)], env).returncode == 1
     assert _run_cli(["inventory-costing", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_tax_provision_demo_input_flags_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one tax-provision supports --demo, --input JSON, --shop-name, --tax-year, --federal-rate-pct, --state-rate-pct, --markdown, --json, --out, completion, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.tax_provision import demo_tax_provision_payload
+
+    assert cli_facade.tax_provision_command is cli_cmds.tax_provision_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output
+    p_term = _run_cli(["tax-provision", "--demo", "--shop-name", "CLI Tax Corp"], env)
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE ASC 740 CORPORATE TAX PROVISION & R&D CREDIT" in p_term.stdout
+    assert "CLI Tax Corp" in p_term.stdout
+    assert "ESTIMATED_PAYMENT_DUE" in p_term.stdout
+    assert "VERIFIED" in p_term.stdout
+
+    # 2) Demo --json with --shop-name, --tax-year, --federal-rate-pct, --state-rate-pct, --out
+    json_out_path = tmp_path / "tax_provision_out.json"
+    p_json = _run_cli(
+        [
+            "tax-provision",
+            "--demo",
+            "--shop-name",
+            "JSON Tax Corp",
+            "--tax-year",
+            "2026",
+            "--federal-rate-pct",
+            "21.0",
+            "--state-rate-pct",
+            "6.5",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "taxprov-1.0"
+    assert obj["shop_name"] == "JSON Tax Corp"
+    assert obj["tax_year"] == 2026
+    assert obj["status"] == "ESTIMATED_PAYMENT_DUE"
+    assert obj["m1_bridge_verified"] is True
+    assert obj["provision_conservation_verified"] is True
+    assert obj["etr_reconciliation_verified"] is True
+    assert obj["quarterly_schedule_verified"] is True
+    assert obj["journal_balanced"] is True
+    assert obj["provision_summary"]["total_tax_provision_usd"] == 188_267.75
+    assert obj["provision_summary"]["effective_tax_rate_pct"] == 22.15
+    assert len(obj["taxprov_merkle_root"]) == 64
+
+    # 3) Demo --markdown + --out
+    md_out_path = tmp_path / "tax_provision_report.md"
+    p_md_out = _run_cli(["tax-provision", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One ASC 740 Corporate Tax Provision" in md_out_path.read_text(encoding="utf-8")
+
+    p_md = _run_cli(["tax-provision", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One ASC 740 Corporate Tax Provision" in p_md.stdout
+
+    # 4) Custom --input JSON file
+    custom_payload = demo_tax_provision_payload()
+    custom_payload["shop_name"] = "File Tax Corp"
+    custom_payload["tax_year"] = 2027
+    custom_payload["pre_tax_book_income_usd"] = 600_000.0
+    tp_json = tmp_path / "tax_provision_input.json"
+    tp_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["tax-provision", "--input", str(tp_json), "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["shop_name"] == "File Tax Corp"
+    assert fobj["tax_year"] == 2027
+    assert fobj["provision_summary"]["pre_tax_book_income_usd"] == 600_000.0
+    assert fobj["m1_bridge_verified"] is True
+    assert fobj["provision_conservation_verified"] is True
+    assert fobj["etr_reconciliation_verified"] is True
+    assert fobj["quarterly_schedule_verified"] is True
+    assert fobj["journal_balanced"] is True
+
+    # 5) Dynamic completion scripts include both v4.0 commands
+    for sh in ("bash", "zsh", "fish"):
+        p_comp = _run_cli(["completion", sh], env)
+        assert p_comp.returncode == 0, p_comp.stderr + p_comp.stdout
+        assert "tax-provision" in p_comp.stdout
+        assert "board-pack" in p_comp.stdout
+
+    # 6) Friendly exit 1 on errors
+    assert _run_cli(["tax-provision", "--no-demo"], env).returncode == 1
+    assert _run_cli(["tax-provision", "--demo", "--tax-year", "1800"], env).returncode == 1
+    assert _run_cli(["tax-provision", "--demo", "--federal-rate-pct", "150"], env).returncode == 1
+    assert _run_cli(["tax-provision", "--demo", "--state-rate-pct", "-5"], env).returncode == 1
+    bad_json = tmp_path / "bad_tax.json"
+    bad_json.write_text(json.dumps({"pre_tax_book_income_usd": "bad"}), encoding="utf-8")
+    assert _run_cli(["tax-provision", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["tax-provision", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
+
+def test_cli_board_pack_demo_input_flags_html_markdown_json_out_and_errors(tmp_path: Path):
+    """omni-one board-pack supports --demo, --input JSON, --company-name, --quarter, --prepared-for, --include-html/--no-html, --html-out, --markdown, --json, --out, facade parity & error exits."""
+    import omni_one.cli as cli_facade
+    import omni_one.cli_commands as cli_cmds
+    from omni_one.packs.board_pack import (
+        demo_board_pack_payload,
+        verify_board_pack_merkle_chain,
+    )
+
+    assert cli_facade.board_pack_command is cli_cmds.board_pack_command
+    env = _cli_env(tmp_path)
+
+    # 1) Demo terminal output + --html-out
+    html_out_path = tmp_path / "cli_board_pack.html"
+    p_term = _run_cli(
+        [
+            "board-pack",
+            "--demo",
+            "--company-name",
+            "CLI Board Holdings",
+            "--quarter",
+            "2026-Q4",
+            "--html-out",
+            str(html_out_path),
+        ],
+        env,
+    )
+    assert p_term.returncode == 0, p_term.stderr + p_term.stdout
+    assert "OMNI-ONE 8-ENGINE BOARD PACK & MERKLE-OF-MERKLES GOVERNANCE" in p_term.stdout
+    assert "CLI Board Holdings" in p_term.stdout
+    assert "Grade: D (63/100)" in p_term.stdout
+    assert html_out_path.is_file()
+    html_text = html_out_path.read_text(encoding="utf-8")
+    assert "default-src 'none'" in html_text
+    assert "CLI Board Holdings" in html_text
+
+    # 2) Demo --json with --company-name, --quarter, --prepared-for, --include-html, --out
+    json_out_path = tmp_path / "board_pack_out.json"
+    p_json = _run_cli(
+        [
+            "board-pack",
+            "--demo",
+            "--company-name",
+            "JSON Board Corp",
+            "--quarter",
+            "2026-Q4",
+            "--prepared-for",
+            "Audit Committee",
+            "--include-html",
+            "--json",
+            "--out",
+            str(json_out_path),
+        ],
+        env,
+    )
+    assert p_json.returncode == 0, p_json.stderr + p_json.stdout
+    obj = json.loads(p_json.stdout)
+    assert json_out_path.is_file()
+    assert json.loads(json_out_path.read_text(encoding="utf-8")) == obj
+    assert obj["schema_version"] == "boardpack-1.0"
+    assert obj["company_name"] == "JSON Board Corp"
+    assert obj["quarter"] == "2026-Q4"
+    assert obj["prepared_for"] == "Audit Committee"
+    assert obj["pillar_count"] == 8
+    assert obj["governance_score"] == 63
+    assert obj["governance_grade"] == "D"
+    assert obj["all_subengines_verified"] is True
+    assert obj["merkle_chain_verified"] is True
+    assert obj["governance_score_valid"] is True
+    assert obj["strict_csp_html_verified"] is True
+    assert len(obj["board_pack_merkle_root"]) == 64
+    assert verify_board_pack_merkle_chain(obj)["verified"] is True
+
+    # 3) --no-html omits rendered_html
+    p_nohtml = _run_cli(["board-pack", "--demo", "--no-html", "--json"], env)
+    assert p_nohtml.returncode == 0, p_nohtml.stderr + p_nohtml.stdout
+    nh = json.loads(p_nohtml.stdout)
+    assert nh["rendered_html"] == ""
+    assert nh["merkle_chain_verified"] is True
+
+    # 4) Demo --markdown + --out
+    md_out_path = tmp_path / "board_pack_report.md"
+    p_md_out = _run_cli(["board-pack", "--demo", "--markdown", "--out", str(md_out_path)], env)
+    assert p_md_out.returncode == 0, p_md_out.stderr + p_md_out.stdout
+    assert md_out_path.is_file()
+    assert "## Omni-One Executive Board Pack" in md_out_path.read_text(encoding="utf-8")
+
+    p_md = _run_cli(["board-pack", "--demo", "--markdown"], env)
+    assert p_md.returncode == 0, p_md.stderr + p_md.stdout
+    assert "## Omni-One Executive Board Pack" in p_md.stdout
+
+    # 5) Custom --input JSON file
+    custom_payload = demo_board_pack_payload()
+    custom_payload["company_name"] = "File Board Corp"
+    custom_payload["quarter"] = "2027-Q1"
+    custom_payload["engine_inputs"]["treasury_sweep"]["accounts"] = [
+        custom_payload["engine_inputs"]["treasury_sweep"]["accounts"][2]
+    ]
+    bp_json = tmp_path / "board_pack_input.json"
+    bp_json.write_text(json.dumps(custom_payload), encoding="utf-8")
+    p_file = _run_cli(["board-pack", "--input", str(bp_json), "--no-html", "--json"], env)
+    assert p_file.returncode == 0, p_file.stderr + p_file.stdout
+    fobj = json.loads(p_file.stdout)
+    assert fobj["company_name"] == "File Board Corp"
+    assert fobj["quarter"] == "2027-Q1"
+    assert fobj["executive_kpis"]["treasury_total_cash_usd"] == 150_000.0
+    assert fobj["all_subengines_verified"] is True
+    assert fobj["merkle_chain_verified"] is True
+
+    # 6) Friendly exit 1 on errors
+    assert _run_cli(["board-pack", "--no-demo"], env).returncode == 1
+    assert _run_cli(["board-pack", "--demo", "--quarter", "   "], env).returncode == 1
+    bad_json = tmp_path / "bad_board.json"
+    bad_json.write_text(json.dumps({"engine_inputs": {"bogus_engine": {}}}), encoding="utf-8")
+    assert _run_cli(["board-pack", "--input", str(bad_json)], env).returncode == 1
+    assert _run_cli(["board-pack", "--input", str(tmp_path / "missing.json")], env).returncode == 1
+
 
 
 

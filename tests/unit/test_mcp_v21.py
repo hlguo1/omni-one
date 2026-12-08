@@ -26,15 +26,15 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store_mod._global_store = None
 
 
-def test_mcp_58_tools_and_explicit_schemas():
-    """All 58 tools are registered and every single one has an explicit valid inputSchema."""
-    assert len(mcp.TOOLS) == 58
+def test_mcp_60_tools_and_explicit_schemas():
+    """All 60 tools are registered and every single one has an explicit valid inputSchema."""
+    assert len(mcp.TOOLS) == 60
     assert set(mcp.TOOLS) == set(mcp.TOOL_SCHEMAS)
 
     resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert resp is not None
     tools = resp["result"]["tools"]
-    assert len(tools) == 58
+    assert len(tools) == 60
     expected_new = {
         "prove_claim",
         "tax_cash_reserve",
@@ -74,6 +74,8 @@ def test_mcp_58_tools_and_explicit_schemas():
         "rev_rec",
         "treasury_sweep",
         "inventory_costing",
+        "tax_provision",
+        "board_pack",
     }
     assert expected_new <= {t["name"] for t in tools}
 
@@ -92,7 +94,7 @@ def test_mcp_initialize_protocol_version_negotiation():
     assert r_default is not None
     res = r_default["result"]
     assert res["protocolVersion"] == "2024-11-05"
-    assert res["serverInfo"] == {"name": "omni-one", "version": "3.9.0"}
+    assert res["serverInfo"] == {"name": "omni-one", "version": "4.0.0"}
     assert res["capabilities"] == {
         "tools": {"listChanged": False},
         "resources": {"subscribe": False, "listChanged": False},
@@ -323,11 +325,11 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
 
 
 def test_mcp_resources_list_templates_and_read():
-    """resources/list (35), resources/templates/list (2), resources/read for all 37 + -32002 unknown URI."""
+    """resources/list (37), resources/templates/list (2), resources/read for all 39 + -32002 unknown URI."""
     rl = mcp.handle_message({"jsonrpc": "2.0", "id": 30, "method": "resources/list"})
     assert rl is not None
     resources = rl["result"]["resources"]
-    assert len(resources) == 35
+    assert len(resources) == 37
     uris = [r["uri"] for r in resources]
     assert uris == [
         "omni://shop/latest",
@@ -364,6 +366,8 @@ def test_mcp_resources_list_templates_and_read():
         "omni://shop/rev-rec",
         "omni://shop/treasury-sweep",
         "omni://shop/inventory-costing",
+        "omni://shop/tax-provision",
+        "omni://shop/board-pack",
         "omni://vcp/spec",
     ]
 
@@ -371,13 +375,13 @@ def test_mcp_resources_list_templates_and_read():
     assert rt is not None
     templates = rt["result"]["resourceTemplates"]
     assert len(templates) == 2
-    assert len(resources) + len(templates) == 37
+    assert len(resources) + len(templates) == 39
     assert {t["uriTemplate"] for t in templates} == {
         "omni://shop/{shop}/history",
         "omni://shop/{shop}/claim/{claim_id}",
     }
 
-    # Read all 35 concrete resources
+    # Read all 37 concrete resources
     r_latest = mcp.handle_message(
         {"jsonrpc": "2.0", "id": 32, "method": "resources/read", "params": {"uri": "omni://shop/latest"}}
     )
@@ -871,6 +875,42 @@ def test_mcp_resources_list_templates_and_read():
     assert iv_obj["reporting_summary"]["gafs_usd"] == 40_060.0
     assert iv_obj["lifo_reserve_usd"] == 1_895.0
     assert len(iv_obj["invcost_merkle_root"]) == 64
+
+    # Read omni://shop/tax-provision (ASC 740 Corporate Tax Provision & IRC §41 R&D Credit)
+    r_tp = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 372, "method": "resources/read", "params": {"uri": "omni://shop/tax-provision"}}
+    )
+    assert r_tp is not None
+    tp_content = r_tp["result"]["contents"][0]
+    assert tp_content["mimeType"] == "application/json"
+    tp_obj = json.loads(tp_content["text"])
+    assert tp_obj["schema_version"] == "taxprov-1.0"
+    assert tp_obj["status"] == "ESTIMATED_PAYMENT_DUE"
+    assert tp_obj["m1_bridge_verified"] is True
+    assert tp_obj["provision_conservation_verified"] is True
+    assert tp_obj["etr_reconciliation_verified"] is True
+    assert tp_obj["quarterly_schedule_verified"] is True
+    assert tp_obj["journal_balanced"] is True
+    assert tp_obj["provision_summary"]["total_tax_provision_usd"] == 188_267.75
+    assert len(tp_obj["taxprov_merkle_root"]) == 64
+
+    # Read omni://shop/board-pack (8-Engine Board Pack & Merkle-of-Merkles Governance)
+    r_bp = mcp.handle_message(
+        {"jsonrpc": "2.0", "id": 373, "method": "resources/read", "params": {"uri": "omni://shop/board-pack"}}
+    )
+    assert r_bp is not None
+    bp_content = r_bp["result"]["contents"][0]
+    assert bp_content["mimeType"] == "application/json"
+    bp_obj = json.loads(bp_content["text"])
+    assert bp_obj["schema_version"] == "boardpack-1.0"
+    assert bp_obj["pillar_count"] == 8
+    assert bp_obj["governance_score"] == 63
+    assert bp_obj["governance_grade"] == "D"
+    assert bp_obj["all_subengines_verified"] is True
+    assert bp_obj["merkle_chain_verified"] is True
+    assert bp_obj["governance_score_valid"] is True
+    assert bp_obj["strict_csp_html_verified"] is True
+    assert len(bp_obj["board_pack_merkle_root"]) == 64
 
     # Persist a snapshot and confirm omni://shop/ledger reads from local_store
     snap_close = {
@@ -1377,7 +1417,7 @@ def test_mcp_modular_package_and_facade_parity():
     from omni_one.mcp import resources as mcp_resources
     from omni_one.mcp import tools as mcp_tools
 
-    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "3.9.0"}
+    assert mcp_common.SERVER_INFO == {"name": "omni-one", "version": "4.0.0"}
     assert mcp.SERVER_INFO is mcp_common.SERVER_INFO
     assert mcp.MCP_PROTOCOL_VERSION == mcp_common.MCP_PROTOCOL_VERSION
     assert mcp.SUPPORTED_PROTOCOL_VERSIONS == mcp_common.SUPPORTED_PROTOCOL_VERSIONS
@@ -1417,6 +1457,8 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp.tool_rev_rec is mcp_tools.tool_rev_rec
     assert mcp.tool_treasury_sweep is mcp_tools.tool_treasury_sweep
     assert mcp.tool_inventory_costing is mcp_tools.tool_inventory_costing
+    assert mcp.tool_tax_provision is mcp_tools.tool_tax_provision
+    assert mcp.tool_board_pack is mcp_tools.tool_board_pack
     assert mcp_pkg.tool_margin_sentinel is mcp_tools.tool_margin_sentinel
     assert mcp_pkg.tool_notify_payload is mcp_tools.tool_notify_payload
     assert mcp_pkg.tool_fee_audit is mcp_tools.tool_fee_audit
@@ -1447,13 +1489,15 @@ def test_mcp_modular_package_and_facade_parity():
     assert mcp_pkg.tool_rev_rec is mcp_tools.tool_rev_rec
     assert mcp_pkg.tool_treasury_sweep is mcp_tools.tool_treasury_sweep
     assert mcp_pkg.tool_inventory_costing is mcp_tools.tool_inventory_costing
-    assert len(mcp_tools.list_mcp_tools()) == 58
+    assert mcp_pkg.tool_tax_provision is mcp_tools.tool_tax_provision
+    assert mcp_pkg.tool_board_pack is mcp_tools.tool_board_pack
+    assert len(mcp_tools.list_mcp_tools()) == 60
 
     assert mcp.MCP_RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.RESOURCES is mcp_resources.MCP_RESOURCES
     assert mcp.MCP_RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
     assert mcp.RESOURCE_TEMPLATES is mcp_resources.MCP_RESOURCE_TEMPLATES
-    assert len(mcp_resources.list_mcp_resources()) == 35
+    assert len(mcp_resources.list_mcp_resources()) == 37
     assert len(mcp_resources.list_mcp_resource_templates()) == 2
 
     assert mcp.MCP_PROMPTS is mcp_prompts.MCP_PROMPTS
@@ -5108,6 +5152,316 @@ def test_mcp_v39_inventory_costing_tool():
             }
         )
         assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v40_tax_provision_tool():
+    """tax_provision MCP tool computes ASC 740 Schedule M-1, DTA/DTL, ETR bridge, IRC §41 R&D credit & IRC §6655 safe harbor."""
+    from omni_one.packs.tax_provision import demo_tax_provision_payload
+
+    # 1) Default demo
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 750,
+            "method": "tools/call",
+            "params": {
+                "name": "tax_provision",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "shop_name": "MCP Tax Corp",
+                    "tax_year": 2026,
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    tp = r_demo["result"]["structuredContent"]
+    assert tp["schema_version"] == "taxprov-1.0"
+    assert tp["shop_name"] == "MCP Tax Corp"
+    assert tp["tax_year"] == 2026
+    assert tp["status"] == "ESTIMATED_PAYMENT_DUE"
+    assert tp["m1_bridge_verified"] is True
+    assert tp["provision_conservation_verified"] is True
+    assert tp["etr_reconciliation_verified"] is True
+    assert tp["quarterly_schedule_verified"] is True
+    assert tp["journal_balanced"] is True
+    assert tp["provision_summary"]["pre_tax_book_income_usd"] == 850_000.0
+    assert tp["provision_summary"]["taxable_income_usd"] == 840_000.0
+    assert tp["provision_summary"]["total_tax_provision_usd"] == 188_267.75
+    assert tp["provision_summary"]["effective_tax_rate_pct"] == 22.15
+    assert tp["rd_credit_detail"]["gross_credit_usd"] == 37_800.0
+    assert len(tp["taxprov_merkle_root"]) == 64
+
+    # 2) Explicit custom tax_payload enforces demo=False (even if demo=True passed)
+    custom = demo_tax_provision_payload()
+    custom["shop_name"] = "Custom MCP Tax Co"
+    custom["tax_year"] = 2027
+    custom["pre_tax_book_income_usd"] = 500_000.0
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 751,
+            "method": "tools/call",
+            "params": {
+                "name": "tax_provision",
+                "arguments": {"tax_payload": custom, "demo": True},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["shop_name"] == "Custom MCP Tax Co"
+    assert rc["tax_year"] == 2027
+    assert rc["provision_summary"]["pre_tax_book_income_usd"] == 500_000.0
+    assert rc["m1_bridge_verified"] is True
+    assert rc["provision_conservation_verified"] is True
+    assert rc["etr_reconciliation_verified"] is True
+    assert rc["quarterly_schedule_verified"] is True
+    assert rc["journal_balanced"] is True
+
+    # 3) Top-level pre_tax_book_income_usd shorthand enforces demo=False (even if demo=True passed)
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 752,
+            "method": "tools/call",
+            "params": {
+                "name": "tax_provision",
+                "arguments": {
+                    "demo": True,
+                    "shop_name": "Shorthand Tax Corp",
+                    "tax_year": 2027,
+                    "pre_tax_book_income_usd": 400_000.0,
+                    "federal_rate_pct": 21.0,
+                    "state_rate_pct": 5.0,
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["shop_name"] == "Shorthand Tax Corp"
+    assert rs["tax_year"] == 2027
+    assert rs["provision_summary"]["pre_tax_book_income_usd"] == 400_000.0
+    assert rs["provision_summary"]["blended_state_rate_pct"] == 5.0
+    assert rs["m1_bridge_verified"] is True
+    assert rs["etr_reconciliation_verified"] is True
+    assert rs["journal_balanced"] is True
+
+    # 4) Markdown & terminal formats
+    for fmt, marker in (
+        ("markdown", "## Omni-One ASC 740 Corporate Tax Provision"),
+        ("terminal", "OMNI-ONE ASC 740 CORPORATE TAX PROVISION & R&D CREDIT"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 753,
+                "method": "tools/call",
+                "params": {"name": "tax_provision", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 5) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (754, {"demo": False}),
+        (755, {"demo": "yes"}),
+        (756, {"tax_payload": "not-a-dict"}),
+        (757, {"tax_payload": {"pre_tax_book_income_usd": "bad"}}),
+        (758, {"demo": True, "shop_name": 123}),
+        (759, {"demo": True, "tax_year": True}),
+        (760, {"demo": True, "tax_year": 1800}),
+        (761, {"demo": True, "federal_rate_pct": True}),
+        (762, {"demo": True, "federal_rate_pct": 120.0}),
+        (763, {"demo": True, "state_rate_pct": -2.0}),
+        (764, {"demo": True, "seed": True}),
+        (765, {"demo": True, "format": "xml"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "tax_provision", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
+
+def test_mcp_v40_board_pack_tool(tmp_path: Path):
+    """board_pack MCP tool orchestrates 8 engines with 100-pt rubric, Merkle-of-Merkles & strict-CSP HTML."""
+    from omni_one.packs.board_pack import (
+        demo_board_pack_payload,
+        verify_board_pack_merkle_chain,
+    )
+
+    # 1) Default demo with include_html=True
+    r_demo = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 770,
+            "method": "tools/call",
+            "params": {
+                "name": "board_pack",
+                "arguments": {
+                    "demo": True,
+                    "seed": 42,
+                    "company_name": "MCP Holdings Inc.",
+                    "quarter": "2026-Q4",
+                    "prepared_for": "Audit Committee",
+                    "include_html": True,
+                },
+            },
+        }
+    )
+    assert r_demo is not None and r_demo["result"]["isError"] is False
+    bp = r_demo["result"]["structuredContent"]
+    assert bp["schema_version"] == "boardpack-1.0"
+    assert bp["company_name"] == "MCP Holdings Inc."
+    assert bp["quarter"] == "2026-Q4"
+    assert bp["prepared_for"] == "Audit Committee"
+    assert bp["pillar_count"] == 8
+    assert bp["governance_score"] == 63
+    assert bp["governance_grade"] == "D"
+    assert bp["all_subengines_verified"] is True
+    assert bp["merkle_chain_verified"] is True
+    assert bp["governance_score_valid"] is True
+    assert bp["strict_csp_html_verified"] is True
+    assert "default-src 'none'" in bp["rendered_html"]
+    assert len(bp["board_pack_merkle_root"]) == 64
+    assert verify_board_pack_merkle_chain(bp)["verified"] is True
+
+    # 2) include_html=False omits rendered_html while keeping Merkle & rubric verified
+    r_nohtml = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 771,
+            "method": "tools/call",
+            "params": {
+                "name": "board_pack",
+                "arguments": {"demo": True, "include_html": False},
+            },
+        }
+    )
+    assert r_nohtml is not None and r_nohtml["result"]["isError"] is False
+    nh = r_nohtml["result"]["structuredContent"]
+    assert nh["rendered_html"] == ""
+    assert nh["merkle_chain_verified"] is True
+    assert nh["all_subengines_verified"] is True
+
+    # 3) Explicit custom board_payload enforces demo=False (even if demo=True passed)
+    custom = demo_board_pack_payload()
+    custom["company_name"] = "Custom MCP Board Corp"
+    custom["quarter"] = "2027-Q1"
+    custom["engine_inputs"]["treasury_sweep"]["accounts"] = [
+        custom["engine_inputs"]["treasury_sweep"]["accounts"][2]
+    ]
+    r_custom = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 772,
+            "method": "tools/call",
+            "params": {
+                "name": "board_pack",
+                "arguments": {"board_payload": custom, "demo": True, "include_html": False},
+            },
+        }
+    )
+    assert r_custom is not None and r_custom["result"]["isError"] is False
+    rc = r_custom["result"]["structuredContent"]
+    assert rc["company_name"] == "Custom MCP Board Corp"
+    assert rc["quarter"] == "2027-Q1"
+    assert rc["board_pack_merkle_root"] != bp["board_pack_merkle_root"]
+    assert rc["all_subengines_verified"] is True
+    assert rc["merkle_chain_verified"] is True
+
+    # 4) Top-level engine_inputs shorthand enforces demo=False
+    r_short = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 773,
+            "method": "tools/call",
+            "params": {
+                "name": "board_pack",
+                "arguments": {
+                    "demo": True,
+                    "company_name": "Shorthand Board Corp",
+                    "quarter": "2027-Q2",
+                    "engine_inputs": {"treasury_sweep": custom["engine_inputs"]["treasury_sweep"]},
+                    "include_html": False,
+                },
+            },
+        }
+    )
+    assert r_short is not None and r_short["result"]["isError"] is False
+    rs = r_short["result"]["structuredContent"]
+    assert rs["company_name"] == "Shorthand Board Corp"
+    assert rs["quarter"] == "2027-Q2"
+    assert rs["executive_kpis"]["treasury_total_cash_usd"] == 150_000.0
+    assert rs["merkle_chain_verified"] is True
+
+    # 5) Markdown, terminal & html formats + html_out file write
+    html_file = tmp_path / "mcp_board_pack.html"
+    r_html_out = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 774,
+            "method": "tools/call",
+            "params": {
+                "name": "board_pack",
+                "arguments": {"demo": True, "html_out": str(html_file)},
+            },
+        }
+    )
+    assert r_html_out is not None and r_html_out["result"]["isError"] is False
+    ho = r_html_out["result"]["structuredContent"]
+    assert html_file.is_file() and ho["html_bytes"] > 1000 and len(ho["html_sha256"]) == 64
+
+    for fmt, marker in (
+        ("markdown", "## Omni-One Executive Board Pack"),
+        ("terminal", "OMNI-ONE 8-ENGINE BOARD PACK & MERKLE-OF-MERKLES GOVERNANCE"),
+        ("html", "default-src 'none'"),
+    ):
+        r_fmt = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 775,
+                "method": "tools/call",
+                "params": {"name": "board_pack", "arguments": {"demo": True, "format": fmt}},
+            }
+        )
+        assert r_fmt is not None and r_fmt["result"]["isError"] is False
+        sc = r_fmt["result"]["structuredContent"]
+        assert sc["format"] == fmt and marker in sc["content"] and marker in sc["rendered"]
+
+    # 6) Invalid arguments -> isError=True
+    for bad_id, bad_args in (
+        (776, {"demo": False}),
+        (777, {"demo": "yes"}),
+        (778, {"board_payload": "not-a-dict"}),
+        (779, {"engine_inputs": "not-a-dict"}),
+        (780, {"engine_inputs": {"unknown_engine": {}}}),
+        (781, {"demo": True, "company_name": 123}),
+        (782, {"demo": True, "quarter": ""}),
+        (783, {"demo": True, "include_html": "yes"}),
+        (784, {"demo": True, "seed": True}),
+        (785, {"demo": True, "format": "xml"}),
+        (786, {"demo": True, "html_out": "/etc/evil_board_pack.html"}),
+    ):
+        r_bad = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": bad_id,
+                "method": "tools/call",
+                "params": {"name": "board_pack", "arguments": bad_args},
+            }
+        )
+        assert r_bad is not None and r_bad["result"]["isError"] is True, bad_args
+
 
 
 

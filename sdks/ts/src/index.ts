@@ -46,7 +46,7 @@
 // ---------------------------------------------------------------------------
 
 /** SDK version (mirrors package.json). */
-export const SDK_VERSION = "3.9.0";
+export const SDK_VERSION = "4.0.0";
 
 /** Default request timeout in milliseconds (30s, mirrors Python SDK). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -385,7 +385,7 @@ export interface CloseCSVBundle {
 }
 
 // ---------------------------------------------------------------------------
-// v2.0–v3.9 Sidecar Response Interfaces
+// v2.0–v4.0 Sidecar Response Interfaces
 // (All citation / evidence fields pass through verbatim — never stripped.)
 // ---------------------------------------------------------------------------
 
@@ -5991,6 +5991,337 @@ export interface InventoryCostingResponse {
   [extra: string]: unknown;
 }
 
+/**
+ * Book-to-Tax Schedule M-1 reconciliation bridge inside `TaxProvisionResponse.m1_bridge`
+ * (`taxprov-1.0`). Enforces exact `0c` conservation:
+ * `pre_tax_book_income + net_permanent_diff + net_temporary_diff === taxable_income`,
+ * and IRC §164 federal deductibility of current state income tax:
+ * `federal_taxable_income === max(0, taxable_income - current_state_tax)`.
+ */
+export interface TaxProvisionM1Bridge {
+  pre_tax_book_income_cents: number;
+  pre_tax_book_income_usd: number;
+  permanent_differences: Array<Record<string, unknown>>;
+  net_permanent_diff_cents: number;
+  net_permanent_diff_usd: number;
+  temporary_differences: Array<Record<string, unknown>>;
+  net_temporary_diff_cents: number;
+  net_temporary_diff_usd: number;
+  taxable_income_cents: number;
+  taxable_income_usd: number;
+  federal_taxable_income_cents: number;
+  federal_taxable_income_usd: number;
+  nol_generated_cents: number;
+  nol_generated_usd: number;
+  /** True iff Schedule M-1 bridge reconciles pre-tax book income to taxable income to exact `0c`. */
+  m1_bridge_verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 740 current, deferred, and total income tax provision summary inside
+ * `TaxProvisionResponse.provision_summary` (`taxprov-1.0`). Enforces exact `0c` conservation:
+ * `current_tax_net_cents + net_deferred_tax_expense_cents === total_tax_provision_cents`.
+ */
+export interface TaxProvisionSummary {
+  federal_statutory_rate_pct: number;
+  blended_state_rate_pct: number;
+  net_state_rate_pct: number;
+  combined_statutory_rate_pct: number;
+  pre_tax_book_income_cents: number;
+  pre_tax_book_income_usd: number;
+  net_permanent_diff_cents: number;
+  net_permanent_diff_usd: number;
+  net_temporary_diff_cents: number;
+  net_temporary_diff_usd: number;
+  taxable_income_cents: number;
+  taxable_income_usd: number;
+  federal_taxable_income_cents: number;
+  federal_taxable_income_usd: number;
+  nol_generated_cents: number;
+  nol_generated_usd: number;
+  current_federal_tax_gross_cents: number;
+  current_federal_tax_gross_usd: number;
+  rd_credit_gross_cents: number;
+  rd_credit_gross_usd: number;
+  rd_credit_applied_current_cents: number;
+  rd_credit_applied_current_usd: number;
+  current_federal_tax_net_cents: number;
+  current_federal_tax_net_usd: number;
+  current_state_tax_cents: number;
+  current_state_tax_usd: number;
+  current_tax_gross_cents: number;
+  current_tax_gross_usd: number;
+  current_tax_net_cents: number;
+  current_tax_net_usd: number;
+  temp_dta_cents: number;
+  temp_dta_usd: number;
+  nol_dta_cents: number;
+  nol_dta_usd: number;
+  rd_credit_carryforward_dta_cents: number;
+  rd_credit_carryforward_dta_usd: number;
+  gross_dta_cents: number;
+  gross_dta_usd: number;
+  valuation_allowance_cents: number;
+  valuation_allowance_usd: number;
+  total_dta_cents: number;
+  total_dta_usd: number;
+  total_dtl_cents: number;
+  total_dtl_usd: number;
+  net_deferred_tax_position_cents: number;
+  net_deferred_tax_position_usd: number;
+  net_deferred_tax_expense_cents: number;
+  net_deferred_tax_expense_usd: number;
+  total_tax_provision_cents: number;
+  total_tax_provision_usd: number;
+  effective_tax_rate_pct: number;
+  etr_vs_federal_bps: number;
+  etr_vs_combined_bps: number;
+  net_income_after_tax_cents: number;
+  net_income_after_tax_usd: number;
+  required_annual_safe_harbor_cents: number;
+  required_annual_safe_harbor_usd: number;
+  total_estimated_payments_ytd_cents: number;
+  total_estimated_payments_ytd_usd: number;
+  q4_cash_due_cents: number;
+  q4_cash_due_usd: number;
+  remaining_safe_harbor_due_cents: number;
+  remaining_safe_harbor_due_usd: number;
+  extension_true_up_due_cents: number;
+  extension_true_up_due_usd: number;
+  overpayment_refund_cents: number;
+  overpayment_refund_usd: number;
+  safe_harbor_method: string;
+  is_large_corp: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * Single IRC §6655 quarterly estimated corporate tax safe-harbor installment row
+ * inside `TaxProvisionResponse.quarterly_schedule` (`taxprov-1.0`). Apportioned via
+ * Hamilton Largest-Remainder with exact `0c` residual across Q1–Q4.
+ */
+export interface TaxProvisionQuarterlyRow {
+  quarter: "Q1" | "Q2" | "Q3" | "Q4" | string;
+  quarter_number: number;
+  due_date: string;
+  required_cents: number;
+  required_usd: number;
+  paid_cents: number;
+  paid_usd: number;
+  quarter_variance_cents: number;
+  quarter_variance_usd: number;
+  cumulative_required_cents: number;
+  cumulative_required_usd: number;
+  cumulative_paid_cents: number;
+  cumulative_paid_usd: number;
+  cumulative_shortfall_cents: number;
+  cumulative_shortfall_usd: number;
+  cumulative_overpayment_cents: number;
+  cumulative_overpayment_usd: number;
+  remaining_due_cents: number;
+  remaining_due_usd: number;
+  status: "PAID" | "DUE" | "SHORTFALL" | "OVERPAID" | string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Balanced double-entry CPA ASC 740 income tax provision & DTA/DTL journal line
+ * inside `TaxProvisionResponse.journal_entries` (`taxprov-1.0`).
+ */
+export interface TaxProvisionJournalEntry {
+  entry_date?: string;
+  entry_type:
+    | "CURRENT_TAX_FEDERAL"
+    | "CURRENT_TAX_STATE"
+    | "DEFERRED_TAX"
+    | "VALUATION_ALLOWANCE"
+    | string;
+  account_code: string;
+  account_name: string;
+  account_type: "ASSET" | "CONTRA_ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE" | string;
+  debit_cents: number;
+  credit_cents: number;
+  debit_usd: number;
+  credit_usd: number;
+  memo: string;
+  /** Verbatim [taxprov:...] / [file:line] citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * ASC 740 Corporate Tax Provision, Schedule M-1, DTA/DTL & IRC §41 R&D Tax Credit
+ * response (`taxprov-1.0`, POST /api/v1/seller/tax-provision).
+ * Enforces exact `0c` Book-to-Tax M-1 conservation (`m1_bridge_verified`), exact `0c`
+ * current + deferred provision conservation (`provision_conservation_verified`), exact
+ * ASC 740-10-50-12 ETR bridge (`etr_reconciliation_verified`), IRC §41 ASC 14%/6%
+ * & QSB `$500k` payroll-offset capping (`rd_credit_detail`), exact IRC §6655 Hamilton
+ * quarterly safe-harbor conservation (`quarterly_schedule_verified`), balanced CPA GL
+ * entries (`journal_balanced`), and an RFC-6962 `taxprov_merkle_root`.
+ */
+export interface TaxProvisionResponse {
+  schema_version: string;
+  shop_name: string;
+  tax_year: number;
+  generated_at?: string;
+  status: "PROVISION_READY" | "ESTIMATED_PAYMENT_DUE" | "NOL_BENEFIT_POSITION" | string;
+  summary: string;
+  summary_text: string;
+  m1_bridge: TaxProvisionM1Bridge;
+  provision_summary: TaxProvisionSummary;
+  etr_reconciliation: Record<string, unknown>;
+  rd_credit_detail: Record<string, unknown>;
+  quarterly_schedule: TaxProvisionQuarterlyRow[];
+  journal_entries: TaxProvisionJournalEntry[];
+  total_debits_cents: number;
+  total_credits_cents: number;
+  total_debits_usd: number;
+  total_credits_usd: number;
+  alerts: Array<Record<string, unknown>>;
+  /** True iff Schedule M-1 book-to-tax bridge reconciles to exact `0c`. */
+  m1_bridge_verified: boolean;
+  /** True iff current + deferred tax provision equals total ASC 740 provision to exact `0c`. */
+  provision_conservation_verified: boolean;
+  /** True iff ASC 740-10-50-12 statutory-to-effective tax rate bridge reconciles to `0c`. */
+  etr_reconciliation_verified: boolean;
+  /** True iff IRC §6655 Hamilton quarterly installments sum to annual required safe harbor (`0c`). */
+  quarterly_schedule_verified: boolean;
+  /** True iff CPA ASC 740 tax provision journal debits equal credits to exact `0c`. */
+  journal_balanced: boolean;
+  merkle_leaf_count: number;
+  /** 64-hex-char RFC-6962 SHA-256 Merkle root sealing M-1 bridge, DTA/DTL, ETR, R&D credit & GL entries. */
+  taxprov_merkle_root: string;
+  rendered_markdown: string;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * One live-composed corporate-finance pillar card inside `BoardPackResponse.pillars`
+ * (`boardpack-1.0`), carrying the child engine's status, rubric points, KPIs, and
+ * 64-hex RFC-6962 Merkle root & leaf hash.
+ */
+export interface BoardPackPillarCard {
+  pillar_id: string;
+  engine_id: string;
+  pillar_name: string;
+  category: string;
+  schema_version: string;
+  status: string;
+  verified: boolean;
+  verification_checks: Record<string, boolean>;
+  earned_points: number;
+  max_points: number;
+  score_pct: number;
+  alert_count: number;
+  critical_alert_count: number;
+  high_alert_count: number;
+  /** 64-hex-char RFC-6962 SHA-256 root emitted (or canonically derived) by this child engine. */
+  merkle_root: string;
+  merkle_root_source: string;
+  kpis: Record<string, unknown>;
+  summary: string;
+  used_custom_override?: boolean;
+  /** Domain-separated RFC-6962 leaf hash (`SHA-256(0x00 || JCS(pillar_commitment))`). */
+  merkle_leaf_hash: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Ranked boardroom resolution / governance motion inside `BoardPackResponse.board_resolutions`
+ * (`boardpack-1.0`) with verbatim evidence citations preserved untouched.
+ */
+export interface BoardPackResolution {
+  rank: number;
+  resolution_id: string;
+  pillar_id: string;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | string;
+  severity_rank: number;
+  title: string;
+  impact_usd_cents: number;
+  impact_usd: number;
+  recommended_motion: string;
+  owner: string;
+  target_timeline: string;
+  /** Verbatim `[engine:code]` evidence citation — never stripped. */
+  citation: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Merkle-of-Merkles RFC-6962 cryptographic provenance chain inside
+ * `BoardPackResponse.merkle_chain` (`boardpack-1.0`), binding all 8 child engine
+ * 64-hex Merkle roots (5 native + 3 derived canonical SHA-256) with `O(log 8) = 3`-step
+ * inclusion proofs (`merkle_proof`) into a single boardroom master root.
+ */
+export interface BoardPackMerkleChain {
+  algorithm: string;
+  domain_separation: {
+    leaf_prefix_hex: string;
+    node_prefix_hex: string;
+  };
+  leaf_count: number;
+  tree_depth: number;
+  /** 64-hex-char RFC-6962 master Merkle root committing over all 8 child engine roots. */
+  board_pack_merkle_root: string;
+  native_root_count: number;
+  derived_root_count: number;
+  pillar_commitments: Array<Record<string, unknown>>;
+  /** True iff all 8 child roots & O(log 8) inclusion proofs recompute identically to `board_pack_merkle_root`. */
+  verified: boolean;
+  [extra: string]: unknown;
+}
+
+/**
+ * 8-Engine Board Pack Orchestrator & Merkle-of-Merkles Governance Packet response
+ * (`boardpack-1.0`, POST /api/v1/seller/board-pack).
+ * Composes 8 deterministic Omni-One corporate-finance engines live
+ * (`financial_statements`, `subscription_metrics`, `cash_runway`, `cap_table`,
+ * `debt_covenants`, `treasury_sweep`, `rev_rec`, `intercompany_consolidation`)
+ * into a transparent 100-point Board Readiness rubric (`governance_score`,
+ * `governance_grade`, `governance_rubric`), ranked `board_resolutions`, an 8-leaf
+ * RFC-6962 Merkle-of-Merkles provenance chain (`merkle_chain`, `board_pack_merkle_root`),
+ * and an optional zero-CDN strict-CSP printable HTML packet (`rendered_html`,
+ * `strict_csp_html_verified`).
+ */
+export interface BoardPackResponse {
+  schema_version: string;
+  company_name: string;
+  quarter: string;
+  prepared_for: string;
+  generated_at?: string;
+  status: "BOARD_READY" | "ACTION_ITEMS_REQUIRED" | "CRITICAL_GOVERNANCE_ALERT" | string;
+  governance_score: number;
+  governance_grade: "A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "D" | "F" | string;
+  summary: string;
+  summary_text: string;
+  pillar_count: number;
+  pillars: BoardPackPillarCard[];
+  governance_rubric: Array<Record<string, unknown>>;
+  board_resolutions: BoardPackResolution[];
+  executive_kpis: Record<string, unknown>;
+  merkle_chain: BoardPackMerkleChain;
+  /** 64-hex-char RFC-6962 Merkle-of-Merkles master root sealing all 8 child engines. */
+  board_pack_merkle_root: string;
+  /** True iff all 8 live-composed sub-engines passed every internal conservation & GL invariant. */
+  all_subengines_verified: boolean;
+  /** True iff the 8-leaf RFC-6962 Merkle-of-Merkles chain & all O(log 8) proofs verify identically. */
+  merkle_chain_verified: boolean;
+  /** True iff `governance_score` matches the exact sum of transparent 100-point rubric pillars (`0..100`). */
+  governance_score_valid: boolean;
+  /** True iff `rendered_html` enforces zero-CDN strict-CSP (`default-src 'none'`) or HTML was omitted. */
+  strict_csp_html_verified: boolean;
+  rendered_markdown: string;
+  rendered_html?: string | null;
+  deterministic?: boolean;
+  offline?: boolean;
+  free?: boolean;
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Client options + fetch injection (testability)
 // ---------------------------------------------------------------------------
@@ -6775,6 +7106,36 @@ export interface InventoryCostingRequest extends RequestOptions {
   [extra: string]: unknown;
 }
 
+/**
+ * Request options for computeTaxProvision (POST /api/v1/seller/tax-provision).
+ */
+export interface TaxProvisionRequest extends RequestOptions {
+  demo?: boolean;
+  tax_payload?: Record<string, unknown>;
+  shop_name?: string;
+  tax_year?: number;
+  federal_rate_pct?: number;
+  state_rate_pct?: number;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal";
+  [extra: string]: unknown;
+}
+
+/**
+ * Request options for generateBoardPack (POST /api/v1/seller/board-pack).
+ */
+export interface BoardPackRequest extends RequestOptions {
+  demo?: boolean;
+  board_payload?: Record<string, unknown>;
+  company_name?: string;
+  quarter?: string;
+  prepared_for?: string;
+  include_html?: boolean;
+  seed?: number;
+  format?: "json" | "markdown" | "terminal" | "html";
+  [extra: string]: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers (retry, timeout, headers, CSV)
 // ---------------------------------------------------------------------------
@@ -7077,10 +7438,10 @@ export function repliesToTxt(close: CloseBundle): string {
 /**
  * Omni-One TypeScript client (fetch-based, node18+ & browser).
  *
- * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v3.9):
+ * Methods (stable surface, mirrors Python OmniOneClient + FastAPI v4.0):
  *  Core: briefingDemo, briefingFolder, scenariosRun, operations, close,
  *        analyze, health, exportCSV, closeCSV.
- *  v2.0–v3.9 Sidecars: verifyClose, simulateProfit, closeHistory,
+ *  v2.0–v4.0 Sidecars: verifyClose, simulateProfit, closeHistory,
  *        taxCashReserve, proveClaim, accountingLedger, diffCloses,
  *        auditPacket, auditPacketZip, fxNormalize, marginSentinel,
  *        notifyPayload, auditFees, consolidatePortfolio,
@@ -7096,7 +7457,8 @@ export function repliesToTxt(close: CloseBundle): string {
  *        auditPayrollBurden, auditShippingInvoices,
  *        simulateCapTable, consolidateIntercompany,
  *        auditDebtCovenants, runRevRecWaterfall,
- *        optimizeTreasurySweep, auditInventoryCosting.
+ *        optimizeTreasurySweep, auditInventoryCosting,
+ *        computeTaxProvision, generateBoardPack.
  *
  * All network calls retry 3 tries on 429/5xx with backoff, enforce a
  * timeout via AbortController, and send `X-API-Key` when configured.
@@ -7979,6 +8341,46 @@ export class OmniOneClient {
     const { req: transportOpts, payload: body } = splitRequestOptions(req);
     return this.post<InventoryCostingResponse>(ENDPOINTS.sellerInventoryCosting, body, transportOpts);
   }
+
+  // -- v4.0 Major Release Engines (ASC 740 Tax Provision & 8-Engine Board Pack) -
+
+  /**
+   * Compute ASC 740 corporate income tax provision, Book-to-Tax Schedule M-1 bridge,
+   * deferred tax assets/liabilities (DTA/DTL) with valuation allowance testing,
+   * ASC 740 statutory-to-effective tax rate reconciliation, IRC §41 Alternative
+   * Simplified Credit (14%/6% ASC + `$500k` QSB payroll-tax offset cap), and
+   * IRC §6655 Hamilton Largest-Remainder quarterly safe-harbor installments
+   * (`taxprov-1.0`), enforcing exact `0c` conservation (`m1_bridge_verified`,
+   * `provision_conservation_verified`, `etr_reconciliation_verified`,
+   * `quarterly_schedule_verified`), balanced CPA GL entries (`journal_balanced`),
+   * and an RFC-6962 `taxprov_merkle_root`.
+   * POST /api/v1/seller/tax-provision.
+   */
+  async computeTaxProvision(
+    req: TaxProvisionRequest = { demo: true },
+  ): Promise<TaxProvisionResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<TaxProvisionResponse>(ENDPOINTS.sellerTaxProvision, body, transportOpts);
+  }
+
+  /**
+   * Orchestrate 8 deterministic Omni-One corporate-finance engines live into an
+   * auditable Board Pack & Merkle-of-Merkles governance packet (`boardpack-1.0`),
+   * computing a transparent 100-point Board Readiness rubric (`governance_score`,
+   * `governance_grade`), formal `board_resolutions` with verbatim citations, an
+   * 8-leaf RFC-6962 Merkle-of-Merkles provenance chain (`merkle_chain`,
+   * `board_pack_merkle_root`), and an optional zero-CDN strict-CSP printable HTML
+   * packet (`rendered_html`, `strict_csp_html_verified`), enforcing
+   * `all_subengines_verified`, `merkle_chain_verified`, `governance_score_valid`,
+   * and `strict_csp_html_verified`.
+   * POST /api/v1/seller/board-pack.
+   */
+  async generateBoardPack(
+    req: BoardPackRequest = { demo: true },
+  ): Promise<BoardPackResponse> {
+    const { req: transportOpts, payload: body } = splitRequestOptions(req);
+    return this.post<BoardPackResponse>(ENDPOINTS.sellerBoardPack, body, transportOpts);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -7999,7 +8401,7 @@ export default OmniOneClient;
 // Appendix: endpoint map (for server implementers + Go SDK parity)
 // ---------------------------------------------------------------------------
 /**
- * ENDPOINT MAP (v3.9 parity — 45 endpoints)
+ * ENDPOINT MAP (v4.0 parity — 47 endpoints)
  *  POST /api/v1/seller/briefing           { demo, folder?, seed }       -> BriefingBundle
  *  POST /api/v1/seller/scenarios/run      { demo, folder?, seed }       -> ScenariosResult
  *  POST /api/v1/seller/operations         { demo, seed }                -> OperationsResult
@@ -8045,6 +8447,8 @@ export default OmniOneClient;
  *  POST /api/v1/seller/rev-rec            { demo | rev_rec_payload, report_period } -> RevRecResponse
  *  POST /api/v1/seller/treasury-sweep     { demo | treasury_payload, as_of_date } -> TreasurySweepResponse
  *  POST /api/v1/seller/inventory-costing  { demo | costing_payload, reporting_method } -> InventoryCostingResponse
+ *  POST /api/v1/seller/tax-provision      { demo | tax_payload, tax_year } -> TaxProvisionResponse
+ *  POST /api/v1/seller/board-pack         { demo | board_payload, quarter, include_html } -> BoardPackResponse
  *
  * AUTH: X-API-Key header when apiKey configured (server enforces iff set).
  * RETRY: 3 tries on 429/5xx/408 + network errors; backoff 400/800ms+jitter.
@@ -8099,6 +8503,8 @@ export const ENDPOINTS = {
   sellerRevRec: "/api/v1/seller/rev-rec",
   sellerTreasurySweep: "/api/v1/seller/treasury-sweep",
   sellerInventoryCosting: "/api/v1/seller/inventory-costing",
+  sellerTaxProvision: "/api/v1/seller/tax-provision",
+  sellerBoardPack: "/api/v1/seller/board-pack",
 } as const;
 
 /** Endpoint path union type. */
