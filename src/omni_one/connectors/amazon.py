@@ -1,4 +1,4 @@
-"""Amazon connector: Amazon seller/settlement export -> canonical events."""
+"""Amazon connector: Amazon order & Date Range transaction reports -> canonical events."""
 from __future__ import annotations
 
 import contextlib
@@ -14,6 +14,7 @@ try:
         norm_header,
         parse_date,
         parse_money_abs,
+        parse_money_signed,
         parse_qty,
     )
 except Exception:
@@ -26,6 +27,7 @@ except Exception:
         norm_header,
         parse_date,
         parse_money_abs,
+        parse_money_signed,
         parse_qty,
     )
 
@@ -36,12 +38,15 @@ FBA_GUESS = 3.99
 HEADER_ALIASES: dict[str, str] = {
     "order-id": "order_id",
     "Order ID": "order_id",
+    "order id": "order_id",
     "OrderID": "order_id",
     "Amazon Order ID": "order_id",
     "Order Number": "order_id",
     "Receipt": "order_id",
     "Sale ID": "order_id",
     "Order": "order_id",
+    "date/time": "date",
+    "Date/Time": "date",
     "purchase-date": "date",
     "Purchase Date": "date",
     "Order Date": "date",
@@ -54,9 +59,12 @@ HEADER_ALIASES: dict[str, str] = {
     "Product": "product",
     "Title": "product",
     "Description": "product",
+    "description": "product",
     "Item": "product",
-    "SKU": "product",
-    "ASIN": "product",
+    "SKU": "sku",
+    "sku": "sku",
+    "ASIN": "asin",
+    "asin": "asin",
     "Listing": "product",
     "quantity": "qty",
     "Quantity": "qty",
@@ -65,26 +73,47 @@ HEADER_ALIASES: dict[str, str] = {
     "item-price": "gmv",
     "Item Price": "gmv",
     "Order Total": "gmv",
-    "Total": "gmv",
+    "Total": "total_col",
+    "total": "total_col",
     "Gross": "gmv",
     "Amount": "gmv",
     "Sales": "gmv",
     "Unit Price": "gmv_unit",
     "Price": "gmv_unit",
+    "product sales": "product_sales",
+    "Product Sales": "product_sales",
+    "product sales tax": "product_sales_tax",
+    "shipping credits": "shipping_credits",
+    "Shipping Credits": "shipping_credits",
+    "shipping credits tax": "shipping_credits_tax",
+    "gift wrap credits": "gift_wrap_credits",
+    "Gift Wrap Credits": "gift_wrap_credits",
+    "promotional rebates": "promotional_rebates",
+    "Promotional Rebates": "promotional_rebates",
     "Amazon Fee": "fees",
     "Referral Fee": "fees",
     "Fees": "fees",
     "Fee": "fees",
     "Commission": "fees",
     "FBA Fee": "fees",
+    "selling fees": "selling_fees",
+    "Selling Fees": "selling_fees",
+    "fba fees": "fba_fees",
+    "FBA Fees": "fba_fees",
+    "other transaction fees": "other_transaction_fees",
+    "Other Transaction Fees": "other_transaction_fees",
+    "regulatory fee": "regulatory_fee",
+    "other": "other",
+    "Other": "other",
     "shipping-price": "shipping",
     "Shipping Price": "shipping",
     "Shipping": "shipping",
     "Postage": "shipping",
     "Delivery": "shipping",
-    "Fulfillment Channel": "shipping",
-    "fulfillment-channel": "type",
-    "Fulfilment": "type",
+    "Fulfillment Channel": "fulfillment_channel",
+    "fulfillment-channel": "fulfillment_channel",
+    "fulfillment": "fulfillment_channel",
+    "Fulfilment": "fulfillment_channel",
     "Buyer": "customer",
     "Recipient": "customer",
     "Customer": "customer",
@@ -94,10 +123,30 @@ HEADER_ALIASES: dict[str, str] = {
     "Status": "status",
     "State": "status",
     "Type": "type",
-    "Sales Channel": "type",
+    "type": "type",
+    "Sales Channel": "sales_channel",
+    "sales-channel": "sales_channel",
     "Currency": "currency",
     "currency": "currency",
+    "settlement id": "settlement_id",
 }
+
+_SKIP_DATE_RANGE_TYPES = {
+    "transfer",
+    "payable to amazon",
+    "debt",
+    "chargeback recovery",
+}
+_FEE_DATE_RANGE_TYPES = (
+    "service fee",
+    "fba inventory fee",
+    "fba liquidation",
+    "subscription",
+    "advertising",
+    "deal fee",
+    "lightning deal",
+    "coupon redemption",
+)
 
 
 def _estimate_fee(gmv_abs: float) -> float:
@@ -106,15 +155,189 @@ def _estimate_fee(gmv_abs: float) -> float:
     return round(gmv_abs * FEE_RATE + FBA_GUESS, 2)
 
 
+def is_date_range_report(fieldnames: list[str]) -> bool:
+    """Detect Amazon Seller Central Date Range / Unified Transaction report."""
+    low = {str(h).strip().lower() for h in (fieldnames or [])}
+    return "product sales" in low and bool(
+        low & {"selling fees", "fba fees", "settlement id", "other transaction fees"}
+    )
+
+
+def _canon_row(row: dict[str, Any], fmap: dict[str, str]) -> dict[str, str]:
+    norm: dict[str, str] = {}
+    for raw, val in row.items():
+        canon = fmap.get(str(raw), norm_header(str(raw)))
+        s = "" if val is None else str(val).strip()
+        if canon not in norm or not norm[canon]:
+            norm[canon] = s
+    return norm
+
+
+def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[str, str]) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    seen_completed_orders: set[str] = set()
+
+    for idx, row in enumerate(rows, 2):
+        try:
+            n = _canon_row(row, fmap)
+            rtype = (n.get("type") or "").strip().lower()
+            order_id = (n.get("order_id") or "").strip()
+            date_raw = n.get("date") or ""
+            sku = (n.get("sku") or n.get("asin") or "").strip()
+            product = (n.get("product") or sku or "").strip()
+            qty_raw = n.get("qty") or ""
+            customer = (n.get("customer") or "").strip()
+            currency_raw = n.get("currency") or ""
+            row_text = " ".join(str(v or "") for v in row.values())
+            currency = detect_currency_code(
+                n.get("product_sales") or "",
+                n.get("total_col") or "",
+                currency_raw,
+                row_text,
+            )
+            ts = parse_date(date_raw)
+
+            if not rtype or rtype in _SKIP_DATE_RANGE_TYPES:
+                continue
+
+            if rtype == "order":
+                gmv = round(
+                    parse_money_signed(n.get("product_sales"))
+                    + parse_money_signed(n.get("shipping_credits"))
+                    + parse_money_signed(n.get("gift_wrap_credits"))
+                    + parse_money_signed(n.get("promotional_rebates")),
+                    2,
+                )
+                fee_cash = (
+                    parse_money_signed(n.get("selling_fees"))
+                    + parse_money_signed(n.get("fba_fees"))
+                    + parse_money_signed(n.get("other_transaction_fees"))
+                    + parse_money_signed(n.get("regulatory_fee"))
+                )
+                fees = round(-fee_cash, 2)
+                if abs(gmv) < 0.005 and abs(fees) < 0.005:
+                    continue
+                qty = abs(parse_qty(qty_raw, default=1))
+                completed = bool(gmv > 0 and (not order_id or order_id not in seen_completed_orders))
+                if completed and order_id:
+                    seen_completed_orders.add(order_id)
+                if not product:
+                    product = f"order:{order_id or idx}"
+                events.append(build_event(
+                    CHANNEL, source_file, idx, ts, order_id,
+                    product, qty, gmv, fees, 0.0,
+                    customer, n.get("type") or "Order", "order_gmv", currency,
+                    fees_estimated=False,
+                    is_completed_sale=completed,
+                    sku=sku,
+                ))
+                continue
+
+            if rtype in ("refund", "a-to-z guarantee claim", "chargeback") or "refund" in rtype:
+                gmv = round(
+                    parse_money_signed(n.get("product_sales"))
+                    + parse_money_signed(n.get("shipping_credits"))
+                    + parse_money_signed(n.get("gift_wrap_credits"))
+                    + parse_money_signed(n.get("promotional_rebates")),
+                    2,
+                )
+                if gmv > 0:
+                    gmv = -gmv
+                fee_cash = (
+                    parse_money_signed(n.get("selling_fees"))
+                    + parse_money_signed(n.get("fba_fees"))
+                    + parse_money_signed(n.get("other_transaction_fees"))
+                    + parse_money_signed(n.get("regulatory_fee"))
+                )
+                # Positive selling fee return on refund offsets prior fee expense cleanly (net = gmv - fees)
+                fees = round(-fee_cash, 2)
+                qty = -abs(parse_qty(qty_raw, default=1))
+                if not product:
+                    product = f"refund:{order_id or idx}"
+                events.append(build_event(
+                    CHANNEL, source_file, idx, ts, order_id,
+                    product, qty, gmv, fees, 0.0,
+                    customer, n.get("type") or "Refund", "order_refund", currency,
+                    fees_estimated=False,
+                    is_completed_sale=False,
+                    sku=sku,
+                ))
+                continue
+
+            if "shipping services" in rtype or "delivery services" in rtype:
+                cash = parse_money_signed(n.get("total_col"))
+                if cash == 0.0:
+                    cash = parse_money_signed(n.get("other"))
+                if abs(cash) < 0.005:
+                    continue
+                ship_expense = round(-cash, 2)
+                events.append(build_event(
+                    CHANNEL, source_file, idx, ts, order_id or f"ship-{idx}",
+                    product or "Amazon Shipping Services", 0, 0.0, 0.0, ship_expense,
+                    customer, n.get("type") or "Shipping Services", "shipping_cost", currency,
+                    fees_estimated=False,
+                    is_completed_sale=False,
+                    sku=sku,
+                ))
+                continue
+
+            if any(tok in rtype for tok in _FEE_DATE_RANGE_TYPES) or rtype == "adjustment":
+                # Service Fees / FBA Inventory Fees / Fee adjustments
+                cash = parse_money_signed(n.get("total_col"))
+                if cash == 0.0:
+                    cash = (
+                        parse_money_signed(n.get("selling_fees"))
+                        + parse_money_signed(n.get("fba_fees"))
+                        + parse_money_signed(n.get("other_transaction_fees"))
+                        + parse_money_signed(n.get("other"))
+                    )
+                if abs(cash) < 0.005:
+                    continue
+                # If positive inventory reimbursement Adjustment, keep as adjustment credit rather than negative fee
+                if rtype == "adjustment" and cash > 0:
+                    events.append(build_event(
+                        CHANNEL, source_file, idx, ts, order_id or f"adj-{idx}",
+                        product or "Amazon Inventory Adjustment", 0, round(cash, 2), 0.0, 0.0,
+                        customer, n.get("type") or "Adjustment", "amazon_adjustment", currency,
+                        fees_estimated=False,
+                        is_completed_sale=False,
+                        sku=sku,
+                    ))
+                else:
+                    fee_amt = round(-cash, 2)
+                    events.append(build_event(
+                        CHANNEL, source_file, idx, ts, order_id or f"fee-{idx}",
+                        product or n.get("type") or "Amazon Fee", 0, 0.0, fee_amt, 0.0,
+                        customer, n.get("type") or "Service Fee", "platform_fee", currency,
+                        fees_estimated=False,
+                        is_completed_sale=False,
+                        sku=sku,
+                    ))
+                continue
+        except Exception:
+            continue
+
+    return events
+
+
 def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> list[dict[str, Any]]:
     try:
         if not rows:
             return []
         fieldnames = list(rows[0].keys())
         fmap = canonicalize_headers(fieldnames, HEADER_ALIASES)
+
+        if is_date_range_report(fieldnames):
+            return _parse_date_range(rows, source_file, fmap)
+
         if not has_known_fields(fmap):
-            return []
+            vals = set(fmap.values())
+            if not (vals & {"total_col", "asin", "sku", "gmv", "order_id"}):
+                return []
+
         events: list[dict[str, Any]] = []
+        seen_completed_orders: set[str] = set()
+
         for idx, row in enumerate(rows, 2):
             try:
                 norm: dict[str, str] = {}
@@ -131,9 +354,10 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> l
                         norm[canon] = s
                 order_id = (norm.get("order_id") or "").strip()
                 date_raw = norm.get("date") or ""
-                product = (norm.get("product") or norm.get("item") or norm.get("sku") or "").strip()
+                sku = (norm.get("sku") or norm.get("asin") or "").strip()
+                product = (norm.get("product") or norm.get("item") or sku or "").strip()
                 qty_raw = norm.get("qty") or ""
-                gmv_raw = (norm.get("gmv") or norm.get("amount") or norm.get("total")
+                gmv_raw = (norm.get("gmv") or norm.get("total_col") or norm.get("amount")
                            or norm.get("gross") or "")
                 unit_raw = norm.get("gmv_unit") or norm.get("price") or ""
                 fees_raw = norm.get("fees") or ""
@@ -151,8 +375,10 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> l
                     continue
                 refund = is_refund(type_raw, status_raw, qty_raw, gmv_raw, qty)
                 fees_abs = parse_money_abs(fees_raw)
+                fees_est = False
                 if fees_abs == 0:
                     fees_abs = _estimate_fee(gmv_abs)
+                    fees_est = fees_abs > 0
                 ship_abs = parse_money_abs(ship_raw)
                 currency = detect_currency_code(gmv_raw, fees_raw, ship_raw, currency_raw,
                                                 " ".join(str(v or "") for v in row.values()))
@@ -163,13 +389,22 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> l
                     qty = -abs(qty if qty != 0 else 1)
                     gmv = -abs(gmv_abs)
                     signal = "order_refund"
+                    completed = False
                 else:
                     qty = abs(qty if qty != 0 else 1)
                     gmv = abs(gmv_abs)
                     signal = "order_gmv"
-                events.append(build_event(CHANNEL, source_file, idx, ts, order_id,
-                                          product, qty, gmv, fees_abs, ship_abs,
-                                          customer, status_raw, signal, currency))
+                    completed = not (order_id and order_id in seen_completed_orders)
+                    if order_id:
+                        seen_completed_orders.add(order_id)
+                events.append(build_event(
+                    CHANNEL, source_file, idx, ts, order_id,
+                    product, qty, gmv, fees_abs, ship_abs,
+                    customer, status_raw, signal, currency,
+                    fees_estimated=fees_est,
+                    is_completed_sale=completed,
+                    sku=sku,
+                ))
             except Exception:
                 continue
         return events

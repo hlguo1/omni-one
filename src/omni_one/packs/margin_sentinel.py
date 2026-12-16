@@ -226,6 +226,14 @@ def _normalize_observation(raw: dict[str, Any], idx: int) -> dict[str, Any]:
     inputs_root = str(
         proof.get("inputs_root") or data.get("inputs_root") or raw.get("inputs_root") or ""
     ).strip()
+    raw_cc = proof.get("claim_count") if "claim_count" in proof else data.get("claim_count", raw.get("claim_count"))
+    raw_fc = (
+        proof.get("input_files_count")
+        if "input_files_count" in proof
+        else data.get("input_files_count", raw.get("input_files_count"))
+    )
+    claim_count = raw_cc if isinstance(raw_cc, int) and not isinstance(raw_cc, bool) else None
+    input_files_count = raw_fc if isinstance(raw_fc, int) and not isinstance(raw_fc, bool) else None
 
     return {
         "index": idx,
@@ -247,6 +255,8 @@ def _normalize_observation(raw: dict[str, Any], idx: int) -> dict[str, Any]:
         "close_digest": close_digest,
         "evidence_root": evidence_root,
         "inputs_root": inputs_root,
+        "claim_count": claim_count,
+        "input_files_count": input_files_count,
     }
 
 
@@ -459,6 +469,8 @@ def _audit_series_vcp_chain(obs: list[dict[str, Any]]) -> dict[str, Any]:
                 entry["inputs_root"],
                 entry["shop"],
                 entry["date"],
+                claim_count=entry.get("claim_count"),
+                input_files_count=entry.get("input_files_count"),
             )
             if recomputed != entry["chain_hash"]:
                 broken.add(i)

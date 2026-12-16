@@ -550,7 +550,7 @@
     var ref = VCP.traceMerkleProof(entry.claim, entry.merkle_path, VCP.ANCHORED_ROOT);
 
     if (claimMetricLabel) claimMetricLabel.textContent = entry.label + " (" + entry.claim.claim_id + ")";
-    if (claimLeafIdxLabel) claimLeafIdxLabel.textContent = "Leaf #" + entry.leaf_index + " of 42 · Depth 6";
+    if (claimLeafIdxLabel) claimLeafIdxLabel.textContent = "Leaf #" + entry.leaf_index + " of 44 · Depth 6";
     if (presetAuthenticBtn) presetAuthenticBtn.textContent = "Authentic (" + entry.unitPrefix + entry.claim.value + entry.unitSuffix + ")";
     if (presetSmallTamperBtn) presetSmallTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaSmall + entry.unitSuffix;
     if (presetLargeTamperBtn) presetLargeTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaLarge + entry.unitSuffix;
@@ -1795,16 +1795,16 @@
   }
 
   // Authentic Golden VCP v1 proof extracted verbatim from Python tool_prove_claim('kpi:true_profit', demo=True)
-  var VCP_STUDIO_SEALED_ROOT = "f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d";
+  var VCP_STUDIO_SEALED_ROOT = "17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2";
   var VCP_STUDIO_GOLDEN_VALUE = 169.09;
-  var VCP_STUDIO_LEAF_INDEX = 10;
+  var VCP_STUDIO_LEAF_INDEX = 12;
   var VCP_STUDIO_PATH = [
     { side: "right", hash: "8ee2f5fca487bbee6ac7aa733ef4af82db1d335fd690056357d70cbcac0e59cb" },
-    { side: "left",  hash: "ed6dce481393be362159deca3f317b9b6ed07b22a1be22d4ea93e4d243e80bd7" },
-    { side: "right", hash: "868a3d053e62e7be872cbe1505b4c244f30933e0904409c62d729994ccee284f" },
-    { side: "left",  hash: "1dc3ccdfc391d82ffe6f62eaaa2cfd9ebbb83e40809117a60d3eb90d3c7c1138" },
-    { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-    { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
+    { side: "right", hash: "9145f03cfb3ab86f32cc22ee4b811a3803f9ccddbdfb2274760d9038cd175dd2" },
+    { side: "left",  hash: "69dd4a477993b0e5560d2350bdc117173eb215024395c791f2eb1fed86d7cfca" },
+    { side: "left",  hash: "6018951986543e00aef696c935c769e7dfcca4cf1b5b481b5ca69439d98caa29" },
+    { side: "right", hash: "dc0723b609487b4c620f04b7c310bf5f3d4ad7d71ed3983aa10774d40d4c73cd" },
+    { side: "right", hash: "e3d832edef0c9bbca430a08c9dc699d2b9c735d480af565f1df83847e72ac235" }
   ];
   var VCP_STUDIO_PRESETS = {
     golden:        169.09,
@@ -1824,7 +1824,7 @@
     };
     var canonical = vcpCanonicalJson(claim);
     var leafHash = vcpHashLeaf(canonical);
-    var steps = [{ hop: 0, label: "LEAF #10", domain: "0x00", hash: leafHash, siblingSide: null, siblingHash: null }];
+    var steps = [{ hop: 0, label: "LEAF #" + VCP_STUDIO_LEAF_INDEX, domain: "0x00", hash: leafHash, siblingSide: null, siblingHash: null }];
     var cur = leafHash;
     for (var i = 0; i < VCP_STUDIO_PATH.length; i++) {
       var st = VCP_STUDIO_PATH[i];
@@ -1918,7 +1918,7 @@
         parts.push('<text x="426" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="8.9" font-weight="700" fill="var(--brass)">' + sideTag + ':</text>');
         parts.push('<text x="444" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="8.9" fill="var(--ink-secondary)">' + st.siblingHash.slice(0, 12) + "…" + st.siblingHash.slice(-6) + "</text>");
       } else {
-        // Right-hand Sealed Anchor Summary pill beside Leaf #10
+        // Right-hand Sealed Anchor Summary pill beside Leaf #12
         parts.push('<rect x="416" y="' + y + '" width="210" height="' + h + '" rx="5" fill="currentColor" fill-opacity="0.045" stroke="currentColor" stroke-opacity="0.18" stroke-width="1"/>');
         parts.push('<text x="426" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.3" font-weight="700" fill="var(--ink-muted)">SEALED ANCHOR (seed=42)</text>');
         parts.push('<text x="426" y="' + (y + 30) + '" font-family="var(--mono)" font-size="8.9" font-weight="700" fill="var(--ink)">' + VCP_STUDIO_SEALED_ROOT.slice(0, 12) + "…" + VCP_STUDIO_SEALED_ROOT.slice(-8) + "</text>");
@@ -3830,7 +3830,7 @@
      ------------------------------------------------------------------------ */
   var BOARD_COMPANY = "Omni-One Holdings Inc.";
   var BOARD_QUARTER = "2026-Q4";
-  var BOARD_BASELINE_ROOT = "cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb";
+  var BOARD_BASELINE_ROOT = "88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c";
 
   var BOARD_BASE_PILLARS = [
     {
@@ -3878,7 +3878,7 @@
       earned_points: 8,
       max_points: 12,
       alert_count: 4,
-      child_merkle_root: "2adfece75de525050a4f9afcffd412b3fe76e27e80617ae2e5bdebcf28310f7b",
+      child_merkle_root: "de3e67b2aeaf157f37e69a0a378b72d748300a9f038513694bb9e2c28944af2e",
       merkle_root_source: "native:cap_table_merkle_root",
       remedyKey: "founder_guard",
       remediedStatus: "GOVERNANCE_PROTECTED",
@@ -3908,7 +3908,7 @@
       earned_points: 4,
       max_points: 11,
       alert_count: 4,
-      child_merkle_root: "4402e96b6ee51bb63682192b662780e9dc835139af1b88803449e86754201d25",
+      child_merkle_root: "c83dfbb4ae9d8a9b1521994ebe205f1f41ef7d9bd461512dad3d8c6d2899c781",
       merkle_root_source: "native:treasury_merkle_root",
       remedyKey: "fdic_sweep",
       remediedStatus: "OPTIMIZED",
@@ -3923,7 +3923,7 @@
       earned_points: 10,
       max_points: 11,
       alert_count: 4,
-      child_merkle_root: "809ff05210fb7c9888e29029e4de14b25d2bf8af987c0e8d5241e17ca0c8ffab",
+      child_merkle_root: "4796f64860f76b65c1d78d6b11e88d63551a6522ab300528187a0949bac438b6",
       merkle_root_source: "native:revrec_merkle_root"
     },
     {
@@ -3934,7 +3934,7 @@
       earned_points: 8,
       max_points: 11,
       alert_count: 3,
-      child_merkle_root: "eb7fc51640ae3d61592a23efeafcfa477a8900f8cc79009649be22e8e42b1f7c",
+      child_merkle_root: "8410adb7c5b910fb59dd2ec357a3889a028aa5571a468f93d83e6b2ffda388c8",
       merkle_root_source: "native:consolidation_merkle_root",
       remedyKey: "clear_interco",
       remediedStatus: "CONSOLIDATED_CLEAN",
@@ -5304,7 +5304,7 @@
         '<span class="hl-ok">✓</span> Golden close verified · GMV <span class="hl-ok">$274.00</span> · True Profit <span class="hl-ok">$169.09 (61.7%)</span>\n' +
         '<span class="hl-ok">✓</span> Tax Vault (25%): <span class="hl-key">Move $42.27 to Tax Sub-Account today</span>\n' +
         '<span class="hl-ok">✓</span> Urgent Restock: <span class="hl-key">Tote Bag Handmade ×10 ($40.00)</span> → Safe to Spend: <span class="hl-ok">$86.82</span>\n' +
-        '<span class="hl-ok">✓</span> VCP v1 Proof sealed · root <span class="hl-dim">f4d24d2d637b…049e6d</span> (42 claims)\n' +
+        '<span class="hl-ok">✓</span> VCP v1 Proof sealed · root <span class="hl-dim">17a06db4ea1f…9f4eb2</span> (44 claims)\n' +
         '<span class="hl-ok">✓</span> Wrote 8 artifacts including <span class="hl-key">morning_brief.html</span> (26.9 KB · 0.636ms)'
     },
     mcp: {
@@ -5324,7 +5324,7 @@
         '<span class="hl-dim"># O(log N) selective-disclosure proof — PII &amp; supplier costs redacted</span>\n' +
         '<span class="hl-ok">PROOF ISSUED</span> claim=<span class="hl-key">kpi:true_profit</span> · value=<span class="hl-ok">169.09</span> · merkle_depth=<span class="hl-ok">6</span>\n' +
         '  leaf_hash:     <span class="hl-dim">32d9823516903b3109cef33ca9b304bc…2cbca1c</span>\n' +
-        '  evidence_root: <span class="hl-ok">f4d24d2d637b04f731327ec81b631349…b049e6d</span>\n' +
+        '  evidence_root: <span class="hl-ok">17a06db4ea1faa22e337092876047181…f9f4eb2</span>\n' +
         '  redacted:      <span class="hl-dim">[customer_names, customer_dms, reviews, supplier_pricing]</span>\n' +
         '<span class="hl-ok">✓</span> Wrote <span class="hl-key">lender_cert.json</span> + offline <span class="hl-key">lender_cert.html</span>'
     },
@@ -5341,8 +5341,8 @@
       cmd: "omni-one ledger --demo --format beancount",
       output:
         '<span class="hl-dim">; Balanced Double-Entry GL · --format qbo | xero | beancount (Decimal exact)</span>\n' +
-        '<span class="hl-ok">✓</span> Journal <span class="hl-key">JE-20261207-21fba89c</span> · Balanced: <span class="hl-ok">TRUE</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span>\n' +
-        '<span class="hl-dim">  evidence_root: "f4d24d2d637b04f731327ec81b631349…b049e6d"</span>\n' +
+        '<span class="hl-ok">✓</span> Journal <span class="hl-key">JE-20261207-d9b5321d</span> · Balanced: <span class="hl-ok">TRUE</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span>\n' +
+        '<span class="hl-dim">  evidence_root: "17a06db4ea1faa22e337092876047181…f9f4eb2"</span>\n' +
         '  Assets:MarketplaceClearing           <span class="hl-ok">233.29 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
         '  Expenses:PlatformAndPaymentFees       <span class="hl-key">16.71 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
         '  Expenses:OutboundShipping             <span class="hl-key">24.00 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
@@ -5361,7 +5361,7 @@
         '  = Ending True Profit:   <span class="hl-ok">$253.75</span>   (<span class="hl-ok">+$84.66</span>, <span class="hl-key">-172 bps</span> · bridge residual <span class="hl-ok">$0.00</span>)\n' +
         '  SKU Movers:  <span class="hl-ok">+Ceramic Mug +$64.21</span> · <span class="hl-ok">+Tote Bag +$36.08</span> · <span class="hl-key">-Knitted Scarf -$15.63</span>\n' +
         '  Reorders:    +Urgent <span class="hl-key">Ceramic Mug</span> · -Resolved <span class="hl-ok">Tote Bag Handmade</span> · Replies <span class="hl-ok">-1</span>\n' +
-        '<span class="hl-ok">✓</span> VCP Chain: <span class="hl-ok">CHAIN_INTACT</span> (roots <span class="hl-dim">f4d24d2d637b04f7 → 331a4f732c8be2a0</span>)'
+        '<span class="hl-ok">✓</span> VCP Chain: <span class="hl-ok">CHAIN_INTACT</span> (roots <span class="hl-dim">17a06db4ea1faa22 → 331a4f732c8be2a0</span>)'
     },
     "audit-packet": {
       cmd: "omni-one audit-packet --demo --out ./audit_packet --zip ./audit_packet.zip",
@@ -5396,7 +5396,7 @@
         '  [CRITICAL] <span class="hl-key">cogs_drift</span>       <span class="hl-dim">26.09% → 30.49% (+4.40 pts · Mod-Z +16.34 · slope +0.278/cl)</span> → <span class="hl-key">$678.46/30d</span>\n' +
         '  [CRITICAL] <span class="hl-key">fee_rate_creep</span>   <span class="hl-dim"> 6.85% →  9.12% (+2.27 pts · Mod-Z +10.68 · slope +0.140/cl)</span> → <span class="hl-key">$349.95/30d</span>\n' +
         '  Non-Overlapping 30d Drag: <span class="hl-key">$1,050.33/30d</span> · <span class="hl-dim">6 detectors · 50% MAD breakdown point</span>\n' +
-        '<span class="hl-ok">✓</span> VCP Chain Audit: <span class="hl-ok">CHAIN INTACT</span> (<span class="hl-dim">13 links · 0 broken · [sentinel:close_14]</span>)'
+        '<span class="hl-ok">✓</span> VCP Chain Audit: <span class="hl-ok">CHAIN_INTACT</span> (<span class="hl-dim">13 links · 0 broken · [sentinel:close_14]</span>)'
     },
     notify: {
       cmd: "omni-one notify --demo --channel slack",
@@ -5407,7 +5407,7 @@
         '  Fallback text:    <span class="hl-dim">Daily Close · our shop | GMV $274.00 | Profit $169.09 (61.7%) | Safe $86.82</span>\n' +
         '  Discord / Teams:  <span class="hl-dim">Color Embed (8 fields) · MS Teams AdaptiveCard v1.4 (FactSet KPIs)</span>\n' +
         '  Email Digest:     <span class="hl-dim">inline-CSS HTML (7.3 KB, 0 external assets, XSS escaped) + plain text</span>\n' +
-        '<span class="hl-ok">✓</span> VCP Footer: <span class="hl-dim">close_digest: 21fba89c124c4e32 · evidence_root: f4d24d2d637b04f7 · [file:line] verbatim</span>'
+        '<span class="hl-ok">✓</span> VCP Footer: <span class="hl-dim">close_digest: d9b5321d43c9456a · evidence_root: 17a06db4ea1faa22 · [file:line] verbatim</span>'
     },
     "fee-audit": {
       cmd: "omni-one fee-audit --demo --tickets",
@@ -5677,7 +5677,7 @@
         '  Issuances:   +901,451 Pool Top-Up (10.00%) · +2,334,423 SAFEs (<span class="hl-key">SAFE-001</span> 1,271,016 7.47% CAP · <span class="hl-key">SAFE-002</span> 1,063,407 6.25% DISC) · +375,737 Note · +3,402,902 Ser A (20.00%)\n' +
         '  Founders:    <span class="hl-dim">85.00% pre</span> → <span class="hl-key">49.96% post</span> (<span class="hl-key">-35.04 pp</span>; CEO 30.56% · CTO 19.40%) · Liq Pref Stack <span class="hl-key">$4,515,000.00</span> (1.0x Non-Part)\n' +
         '  Exits (0c):  <span class="hl-key">$8M TAKE_PREFERENCE</span> (Pref $4,515,000 · Founders <span class="hl-key">$3,219,836.96</span> 40.25%) · <span class="hl-ok">$20M CONVERT_TO_COMMON</span> (Founders <span class="hl-ok">$11,101,633.37</span> 55.51% · SAFE-001 <span class="hl-ok">3.32x</span>)\n' +
-        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">$50M Founders $27,754,083.41 (8.30x) · $100M $55,508,166.82 (16.60x) · root 8cb0ac8b93e8d127…e37c921c</span>'
+        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">$50M Founders $27,754,083.41 (8.30x) · $100M $55,508,166.82 (16.60x) · root f24b01404bcfd940…8540d289</span>'
     },
     intercompany: {
       cmd: "omni-one intercompany --demo",
@@ -5688,7 +5688,7 @@
         '  P&amp;L Roll-Up: Combined Rev <span class="hl-dim">$566,800.00</span> → Consol Rev <span class="hl-ok">$503,800.00</span> (<span class="hl-key">-$63,000.00</span> elim) · Combined NI <span class="hl-dim">$133,560.00</span> → Consol NI <span class="hl-ok">$129,360.00</span> (<span class="hl-key">-$4,200.00 UIP</span> · GM 68.21% · NM 25.68%)\n' +
         '  Elims &amp; CTA: Total Eliminations <span class="hl-ok">$129,550.00</span> (6 balanced DR == CR entries) · ASC 830 FX CTA <span class="hl-ok">+$7,400.00</span>\n' +
         '  Consol BS:   Assets <span class="hl-ok">$762,800.00</span> == Liabilities <span class="hl-key">$166,000.00</span> + Equity <span class="hl-ok">$596,800.00</span> (0c drift) · <span class="hl-key">IC-03 $350.00 mismatch</span> ($12,350 AR vs $12,000 AP → <span class="hl-key">1190 Suspense</span>)\n' +
-        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">merkle_root eb7fc51640ae3d61592a23efeafcfa47…42b1f7c · live in #captable-studio &amp; omni://shop/intercompany</span>'
+        '<span class="hl-ok">✓</span> RFC-6962 Sealed: <span class="hl-dim">merkle_root 8410adb7c5b910fb59dd2ec357a3889a…da388c8 · live in #captable-studio &amp; omni://shop/intercompany</span>'
     },
     "debt-covenants": {
       cmd: "omni-one debt-covenants --demo",
@@ -5714,7 +5714,7 @@
         '<span class="hl-ok">✓</span> Liability Split: Short-Term (&lt;=12m) <span class="hl-ok">$60,400.00</span> (75.12%) + Long-Term (&gt;12m) <span class="hl-ok">$20,000.00</span> (24.88%) == <span class="hl-ok">$80,400.00</span>\n' +
         '<span class="hl-ok">✓</span> Gift Card Breakage (CTR-004 · 8.0%): 2026-12 <span class="hl-ok">$400.00</span> (Cumulative <span class="hl-ok">$600.00</span>)\n' +
         '<span class="hl-ok">✓</span> 4-Way Proof: <span class="hl-ok">ssp_conservation_verified</span> · <span class="hl-ok">recognition_conservation_verified</span> · <span class="hl-ok">rollforward_conservation_verified</span> · <span class="hl-ok">liability_split_verified</span>\n' +
-        '<span class="hl-ok">✓</span> Balanced CPA Journal (2026-12) <span class="hl-ok">$31,100.00</span> DR == CR · <span class="hl-dim">merkle_root 8c5806e9d1c6df0de5e62e920f0a1f2b…84156498 · omni://shop/rev-rec</span>'
+        '<span class="hl-ok">✓</span> Balanced CPA Journal (2026-12) <span class="hl-ok">$31,100.00</span> DR == CR · <span class="hl-dim">merkle_root 2c167e28de6f3895d32b3c82e018d9ef…7f24969 · omni://shop/rev-rec</span>'
     },
     "treasury-sweep": {
       cmd: "omni-one treasury-sweep --demo",
@@ -5727,7 +5727,7 @@
         '<span class="hl-ok">✓</span> Yield Lift: Blended APY <span class="hl-dim">0.37%</span> → <span class="hl-ok">4.03% (+366 bps)</span> · CA State-Tax-Equivalent APY (9.30%): <span class="hl-ok">4.45%</span>\n' +
         '<span class="hl-ok">✓</span> Annual Income: Gross <span class="hl-ok">+$53,114.92/yr</span> ($5,360 → $58,474.92) · After-Tax <span class="hl-ok">+$40,849.54/yr</span> · CA State Tax Saved <span class="hl-ok">$5,421.90/yr</span>\n' +
         '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">sweep_conservation_verified</span> · <span class="hl-ok">transfer_conservation_verified</span> · <span class="hl-ok">fdic_compliance_verified</span> · <span class="hl-ok">liquidity_floor_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
-        '<span class="hl-ok">✓</span> 5 Transfers == Balanced CPA GL <span class="hl-ok">$1,250,000.00</span> DR == CR · <span class="hl-dim">merkle_root 6b4cfa0b616804d8f7b6a6939fe8fcc1…4541298ad · #treasury-studio</span>'
+        '<span class="hl-ok">✓</span> 5 Transfers == Balanced CPA GL <span class="hl-ok">$1,250,000.00</span> DR == CR · <span class="hl-dim">merkle_root 4ea8830cb358fda66333eb1a379336a5…ead26e287 · #treasury-studio</span>'
     },
     "inventory-costing": {
       cmd: "omni-one inventory-costing --demo",
@@ -5739,7 +5739,7 @@
         '  WEIGHTED_AVG:   COGS <span class="hl-ok">$24,607.37</span> · Gross End <span class="hl-dim">$15,452.63</span> · LCNRV Write-Down <span class="hl-key">$1,008.00</span> · Net End <span class="hl-ok">$14,444.63</span>\n' +
         '<span class="hl-ok">✓</span> Exact LIFO Reserve Duality: <span class="hl-ok">$1,895.00</span> (FIFO_End − LIFO_End == LIFO_COGS − FIFO_COGS) · LIFO Tax Shield (25%): <span class="hl-ok">$473.75</span>\n' +
         '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">gafs_conservation_verified</span> · <span class="hl-ok">unit_conservation_verified</span> · <span class="hl-ok">lifo_reserve_verified</span> · <span class="hl-ok">lcnrv_conservation_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
-        '<span class="hl-ok">✓</span> Balanced FIFO CPA GL <span class="hl-ok">$24,900.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root 04bed628198616c979236c6ace8c77a7…798d8d1179 · omni://shop/inventory-costing</span>'
+        '<span class="hl-ok">✓</span> Balanced FIFO CPA GL <span class="hl-ok">$24,900.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root 4c6bbbdd3352dba4ef108dea2e764b61…b2fe7c32 · omni://shop/inventory-costing</span>'
     },
     "tax-provision": {
       cmd: "omni-one tax-provision --demo",
@@ -5753,7 +5753,7 @@
         '<span class="hl-ok">✓</span> Total Tax Provision: <span class="hl-ok">$188,267.75</span> (<span class="hl-ok">ETR 22.15%</span> · -399 bps vs statutory · 0c bridge residual) · Net Income After Tax <span class="hl-ok">$661,732.25</span>\n' +
         '<span class="hl-key">!</span> IRC §6655 Safe Harbor: <span class="hl-ok">$160,000.00</span> (4 × $40,000) · Paid YTD $120,000.00 → <span class="hl-key">Q4 Cash Due $40,000.00</span> (2026-12-15)\n' +
         '<span class="hl-ok">✓</span> 5-Way Proof: <span class="hl-ok">m1_bridge_verified</span> · <span class="hl-ok">provision_conservation_verified</span> · <span class="hl-ok">etr_reconciliation_verified</span> · <span class="hl-ok">quarterly_schedule_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
-        '<span class="hl-ok">✓</span> Balanced 7-line CPA GL <span class="hl-ok">$213,096.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root 81fb19a92aa68e3595a91b8afb4871eb…64935f7 · omni://shop/tax-provision</span>'
+        '<span class="hl-ok">✓</span> Balanced 7-line CPA GL <span class="hl-ok">$213,096.00</span> DR == CR (0c) · <span class="hl-dim">merkle_root dac3f7d730d7fffe59a6c5f1ddea4ab7…74d4cc1 · omni://shop/tax-provision</span>'
     },
     "board-pack": {
       cmd: "omni-one board-pack --demo --html-out ./omni-board-pack.html",
@@ -5766,7 +5766,7 @@
         '  <span class="hl-key">#3</span> Prevent Day-3 cash squeeze via NET15 · <span class="hl-key">#4</span> Review Founder 49.96% control governance\n' +
         '<span class="hl-ok">✓</span> 4 Master Invariants: <span class="hl-ok">all_subengines_verified</span> · <span class="hl-ok">governance_score_valid</span> · <span class="hl-ok">merkle_chain_verified</span> · <span class="hl-ok">strict_csp_html_verified</span>\n' +
         '<span class="hl-ok">✓</span> Strict-CSP Zero-CDN HTML Packet: <span class="hl-ok">28,093 bytes</span> (default-src \'none\') → <span class="hl-key">./omni-board-pack.html</span>\n' +
-        '<span class="hl-ok">✓</span> Merkle-of-Merkles Master Root (8 leaves, depth 3): <span class="hl-dim">cb9b0106d58c57649b55912dc191fbca…0ca704eb · live in #board-studio</span>'
+        '<span class="hl-ok">✓</span> Merkle-of-Merkles Master Root (8 leaves, depth 3): <span class="hl-dim">88a5c4d13a600255bf5d1b409c7701db…bf1351d5c · live in #board-studio</span>'
     },
     "lease-accounting": {
       cmd: "omni-one lease-accounting --demo",
@@ -5778,7 +5778,7 @@
         '  Weighted-Avg Remaining Term: <span class="hl-ok">32.58 mo</span> (2.72 yr) · Weighted-Avg IBR: <span class="hl-ok">6.52%</span>\n' +
         '<span class="hl-ok">✓</span> Period-1 Expense: <span class="hl-ok">$23,826.10</span> vs Cash <span class="hl-dim">$11,700.00</span> (LSE-WH-01 free-rent liability accretion <span class="hl-key">+$2,081.58</span> M1 / <span class="hl-key">+$2,093.03</span> M2)\n' +
         '<span class="hl-ok">✓</span> 6-Way Proof: <span class="hl-ok">liability_conservation_verified</span> · <span class="hl-ok">rou_conservation_verified</span> · <span class="hl-ok">straight_line_verified</span> · <span class="hl-ok">maturity_tieout_verified</span> · <span class="hl-ok">liability_split_verified</span> · <span class="hl-ok">journal_balanced</span>\n' +
-        '<span class="hl-ok">✓</span> Balanced 14-line CPA GL <span class="hl-ok">$709,449.81</span> DR == CR (0c) · <span class="hl-dim">merkle_root 024b1da38e8b88ff7ef756e5ef6b133b…5f77707 · omni://shop/lease-accounting</span>'
+        '<span class="hl-ok">✓</span> Balanced 14-line CPA GL <span class="hl-ok">$709,449.81</span> DR == CR (0c) · <span class="hl-dim">merkle_root 2cc5a181ee60dab60ad7f891263abd07…f59bb31 · omni://shop/lease-accounting</span>'
     },
     valuation: {
       cmd: "omni-one valuation --demo",
@@ -5790,7 +5790,7 @@
         '<span class="hl-ok">✓</span> Blended Equity Value: <span class="hl-ok">$24,847,437.81</span> · Implied Share Price: <span class="hl-ok">$1.4604/sh</span> (17,014,513 FD) · Rule-of-40: <span class="hl-ok">50.00%</span> (RULE_OF_40_OUTPERFORMER)\n' +
         '<span class="hl-ok">✓</span> Composite 60/40 Football Field EV: <span class="hl-ok">$16.58M – $19.68M – $23.50M</span> (5-Method Span $5.40M – $30.51M)\n' +
         '<span class="hl-ok">✓</span> 4-Way Proof: <span class="hl-ok">ufcf_conservation_verified</span> · <span class="hl-ok">dcf_conservation_verified</span> · <span class="hl-ok">ev_bridge_verified</span> · <span class="hl-ok">sensitivity_monotonicity_verified</span>\n' +
-        '<span class="hl-ok">✓</span> Merkle Root (13 leaves): <span class="hl-dim">50241a2b768467154e9667af693b409d…54b3f514 · live in #valuation-studio · omni://shop/valuation</span>'
+        '<span class="hl-ok">✓</span> Merkle Root (13 leaves): <span class="hl-dim">a8bdace96e4ef0c3961a35cdf46a4112…60cd200 · live in #valuation-studio · omni://shop/valuation</span>'
     }
   };
 
@@ -5868,7 +5868,7 @@
       renderSession("tax-provision");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
-    { title: "Inspect 8-Engine Board Pack & Merkle-of-Merkles Orchestrator (40 · board-pack)", sub: "Score 63/100 Grade D · 8/8 engines · 9 ranked Board Resolutions · depth-3 Master Root cb9b0106d58c… · 28,093B strict-CSP HTML", cat: "Action", run: function () {
+    { title: "Inspect 8-Engine Board Pack & Merkle-of-Merkles Orchestrator (40 · board-pack)", sub: "Score 63/100 Grade D · 8/8 engines · 9 ranked Board Resolutions · depth-3 Master Root 88a5c4d13a60… · 28,093B strict-CSP HTML", cat: "Action", run: function () {
       renderSession("board-pack");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},

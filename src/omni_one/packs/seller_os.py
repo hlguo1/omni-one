@@ -139,21 +139,36 @@ except ImportError:
             return "USD"
 
 # ---------- parsers ----------
+def _sniff_csv_dialect_safe(sample: str) -> csv.Dialect | type[csv.Dialect]:
+    try:
+        return csv.Sniffer().sniff(sample, delimiters=",;\t|")
+    except Exception:
+        first_lines = [ln for ln in sample.splitlines() if ln.strip()][:5]
+        best = ","
+        best_n = 0
+        for d in (",", ";", "\t", "|"):
+            n = sum(ln.count(d) for ln in first_lines)
+            if n > best_n:
+                best_n = n
+                best = d
+        class _SafeDialect(csv.excel):
+            delimiter = best
+        return _SafeDialect
+
+
 def parse_orders_csv(path: Path) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     try:
-        with open(path, newline="", encoding="utf-8", errors="ignore") as f:
-            sample = f.read(2048)
+        with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
+            sample = f.read(4096)
             f.seek(0)
-            try:
-                dialect: type[csv.Dialect] = csv.Sniffer().sniff(sample)
-            except Exception:
-                dialect = csv.excel
+            dialect = _sniff_csv_dialect_safe(sample)
             reader = csv.DictReader(f, dialect=dialect)
             if not reader.fieldnames:
                 return events
             # normalize headers
             field_map = {orig: _norm_header(orig) for orig in reader.fieldnames}
+            seen_oids: set[str] = set()
             for idx, row in enumerate(reader, 2):
                 # Handle duplicate norm keys (e.g., Lineitem price + Total both -> gmv): prefer Total
                 # Build norm manually to avoid silent overwrite
@@ -190,7 +205,9 @@ def parse_orders_csv(path: Path) -> list[dict[str, Any]]:
                 if not product or product.strip().lower() in ("", "unknown", "none"):
                     product = f"order:{norm.get('order_id') or idx}"
                 # If fees missing, estimate: Etsy 6.5% + $0.20, Shopify 2.9%+30c, Amazon 15% — heuristic
+                fees_est = False
                 if fees == 0 and gmv > 0:
+                    fees_est = True
                     src = path.name.lower()
                     if "etsy" in src:
                         fees = round(gmv * 0.065 + 0.20, 2)
@@ -210,21 +227,31 @@ def parse_orders_csv(path: Path) -> list[dict[str, Any]]:
                         break
                     except Exception:
                         continue
+                oid = (norm.get("order_id") or "").strip()
+                st_low = (norm.get("status") or norm.get("financial_status") or "").strip().lower()
+                is_bad_st = st_low in {"pending", "voided", "cancelled", "canceled", "refunded", "failed", "denied"} or "refund" in st_low
+                completed = not is_bad_st and (not oid or oid not in seen_oids)
+                if oid and completed:
+                    seen_oids.add(oid)
                 # One event per order (rich metadata)
                 md_order: dict[str, Any] = {
                     "source_file": path.name, "line": idx, "signal": "order_gmv",
                     "product": product, "qty": qty, "gmv": gmv, "fees": fees, "shipping": ship, "net": round(net, 2),
                     "customer": norm.get("customer", ""), "status": norm.get("status", ""),
+                    "fees_estimated": fees_est,
+                    "is_completed_sale": completed,
                     "citation": f"[{path.name}:{idx}] {product} qty{qty} gmv${gmv} fees${fees} net${net:.2f}",
                 }
-                if norm.get("order_id"):
-                    md_order["order_id"] = norm["order_id"]
+                if oid:
+                    md_order["order_id"] = oid
+                if norm.get("sku") or norm.get("lineitem_sku"):
+                    md_order["sku"] = norm.get("sku") or norm.get("lineitem_sku")
                 if norm.get("channel"):
                     md_order["channel"] = norm["channel"].strip().lower()
                 events.append({
                     "timestamp": ts,
                     "source": "orders",
-                    "entity_id": f"order:{path.stem}:{norm.get('order_id') or idx}",
+                    "entity_id": f"order:{path.stem}:{oid or idx}",
                     "value": gmv,  # pipeline will see GVM as value for anomaly, but we store net in metadata for briefing
                     "metadata": md_order,
                 })
@@ -235,8 +262,11 @@ def parse_orders_csv(path: Path) -> list[dict[str, Any]]:
 def parse_inventory_csv(path: Path) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     try:
-        with open(path, newline="", encoding="utf-8", errors="ignore") as f:
-            reader = csv.DictReader(f)
+        with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
+            sample = f.read(4096)
+            f.seek(0)
+            dialect = _sniff_csv_dialect_safe(sample)
+            reader = csv.DictReader(f, dialect=dialect)
             if not reader.fieldnames:
                 return events
             field_map = {orig: _norm_header(orig) for orig in reader.fieldnames}
@@ -269,8 +299,11 @@ def parse_inventory_csv(path: Path) -> list[dict[str, Any]]:
 def parse_reviews_csv(path: Path) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     try:
-        with open(path, newline="", encoding="utf-8", errors="ignore") as f:
-            reader = csv.DictReader(f)
+        with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
+            sample = f.read(4096)
+            f.seek(0)
+            dialect = _sniff_csv_dialect_safe(sample)
+            reader = csv.DictReader(f, dialect=dialect)
             if not reader.fieldnames:
                 return events
             for idx, row in enumerate(reader, 2):
@@ -287,6 +320,76 @@ def parse_reviews_csv(path: Path) -> list[dict[str, Any]]:
                 })
     except Exception:
         pass
+    return events
+
+
+def is_supplier_cost_csv(path: Path) -> bool:
+    """Detect structured CSV/TSV unit-cost/COGS catalogs (by filename or headers)."""
+    try:
+        if path.suffix.lower() not in (".csv", ".tsv"):
+            return False
+        nl = path.name.lower()
+        from omni_one.connectors._common import read_csv_rows
+        fns, _ = read_csv_rows(path)
+        low = {str(h).strip().lower().replace(" ", "_") for h in (fns or [])}
+        if not low:
+            return False
+        has_cost_col = bool(low & {"unit_cost", "cogs", "cogs_usd", "unit_cogs", "landed_cost", "wholesale_cost", "cost_usd"})
+        has_id_col = bool(low & {"sku", "product", "product_name", "item", "title", "lineitem_name"})
+        is_order_csv = bool(low & {"order_id", "order_name", "gross", "total", "gmv", "financial_status", "balance_transaction_id"})
+        if has_cost_col and has_id_col and not is_order_csv:
+            return True
+        if any(k in nl for k in ("supplier_cost", "unit_cost", "product_cost", "cogs")) and ("cost" in " ".join(low) or "cogs" in " ".join(low)):
+            return not is_order_csv
+        return False
+    except Exception:
+        return False
+
+
+def parse_supplier_csv(path: Path) -> list[dict[str, Any]]:
+    """Parse structured supplier/COGS CSV (sku, product, unit_cost, supplier) into `source='supplier'` events."""
+    events: list[dict[str, Any]] = []
+    try:
+        from omni_one.connectors._common import parse_money_abs, read_csv_rows
+        _, rows = read_csv_rows(path)
+        for idx, row in enumerate(rows, 2):
+            lm = {str(k).strip().lower().replace(" ", "_"): ("" if v is None else str(v).strip()) for k, v in row.items()}
+            sku = lm.get("sku") or lm.get("item_sku") or ""
+            prod = lm.get("product") or lm.get("product_name") or lm.get("item") or lm.get("title") or sku
+            cost_raw = (
+                lm.get("unit_cost")
+                or lm.get("cogs")
+                or lm.get("cogs_usd")
+                or lm.get("unit_cogs")
+                or lm.get("landed_cost")
+                or lm.get("wholesale_cost")
+                or lm.get("cost_usd")
+                or lm.get("cost")
+                or ""
+            )
+            uc = parse_money_abs(cost_raw)
+            if uc <= 0 or (not prod and not sku):
+                continue
+            supplier = lm.get("supplier") or lm.get("vendor") or ""
+            events.append({
+                "timestamp": datetime.now(),
+                "source": "supplier",
+                "entity_id": f"supplier:{path.stem}:{idx}",
+                "value": uc,
+                "metadata": {
+                    "source_file": path.name,
+                    "line": idx,
+                    "signal": "unit_cost_catalog",
+                    "product": prod,
+                    "sku": sku,
+                    "unit_cost": round(uc, 4),
+                    "supplier": supplier,
+                    "catalog_source": "supplier_csv",
+                    "citation": f"[{path.name}:{idx}] {prod or sku} unit_cost=${uc:.2f}",
+                },
+            })
+    except Exception:
+        return []
     return events
 
 def parse_dm_file(path: Path) -> list[dict[str, Any]]:
@@ -358,6 +461,29 @@ def parse_supplier_image(path: Path) -> list[dict[str, Any]]:
         return []
 
 # ---------- main ingest ----------
+def _connector_filtered_all_rows(path: Path, det_ch: str) -> bool:
+    """True when connector recognized monetary + row-classifier columns and intentionally filtered all rows."""
+    try:
+        if det_ch not in {"shopify", "etsy", "amazon", "paypal", "stripe"}:
+            return False
+        from omni_one.connectors import CHANNELS
+        from omni_one.connectors._common import canonicalize_headers, read_csv_rows
+        mod = CHANNELS.get(det_ch)
+        if mod is None:
+            return False
+        fns, rows = read_csv_rows(path)
+        if not rows:
+            return True
+        aliases = getattr(mod, "HEADER_ALIASES", {})
+        fmap = canonicalize_headers(fns, aliases)
+        vals = set(fmap.values())
+        has_money = bool(vals & {"gmv", "total", "subtotal", "order_total", "item_total", "product_sales", "total_col", "gmv_unit", "amount"})
+        has_classifier = bool(vals & {"type", "status", "financial_status", "reporting_category", "balance_impact"})
+        return has_money and has_classifier
+    except Exception:
+        return False
+
+
 def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     folder = Path(folder)
     if not folder.exists():
@@ -373,14 +499,21 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
     }
     seen_content_hashes: set[str] = set()
     all_files = sorted((p for p in folder.rglob("*") if p.is_file()), key=lambda x: x.as_posix())
+    ORDER_CHANNELS: set[str] = set()
     EXTENDED_ORDER_CHANNELS: set[str] = set()
     PROCESSOR_CHANNELS: set[str] = set()
     detect_connector_channel: Any = None
     parse_with_connector: Any = None
     parse_multichannel_dm: Any = None
+    is_shopify_payments_file: Any = None
+    parse_shopify_payments_payout: Any = None
+    reconcile_processor_fees: Any = None
     with contextlib.suppress(Exception):
         from .omnichannel import (
             EXTENDED_ORDER_CHANNELS as _EXT_CH,
+        )
+        from .omnichannel import (
+            ORDER_CHANNELS as _ORD_CH,
         )
         from .omnichannel import (
             PROCESSOR_CHANNELS as _PROC_CH,
@@ -389,44 +522,105 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
             detect_connector_channel as _detect_ch,
         )
         from .omnichannel import (
+            is_shopify_payments_file as _is_sp,
+        )
+        from .omnichannel import (
             parse_multichannel_dm as _parse_mc_dm,
+        )
+        from .omnichannel import (
+            parse_shopify_payments_payout as _parse_sp,
         )
         from .omnichannel import (
             parse_with_connector as _parse_conn,
         )
+        from .omnichannel import (
+            reconcile_processor_fees as _rec_fees,
+        )
 
+        ORDER_CHANNELS = set(_ORD_CH)
         EXTENDED_ORDER_CHANNELS = set(_EXT_CH)
         PROCESSOR_CHANNELS = set(_PROC_CH)
         detect_connector_channel = _detect_ch
         parse_with_connector = _parse_conn
         parse_multichannel_dm = _parse_mc_dm
+        is_shopify_payments_file = _is_sp
+        parse_shopify_payments_payout = _parse_sp
+        reconcile_processor_fees = _rec_fees
 
-    # Pre-detect if folder already contains marketplace orders so payment-processor
-    # exports (Stripe/PayPal/Square/*payout*) reconcile instead of double-counting GMV.
+    # Pre-detect file roles, Etsy Orders+Items pairs, Shopify Payments files, and marketplace presence
     has_marketplace_orders = False
     detected_channels_by_path: dict[Path, str] = {}
+    shopify_payments_paths: set[Path] = set()
+    supplier_csv_paths: set[Path] = set()
+    etsy_orders_files: list[Path] = []
+    etsy_items_files: list[Path] = []
+
     for fp in all_files:
         if fp.suffix.lower() not in (".csv", ".tsv"):
             continue
         nl = fp.name.lower()
         if any(k in nl for k in ("inventory", "stock", "review")):
             continue
+        if is_supplier_cost_csv(fp):
+            supplier_csv_paths.add(fp)
+            continue
+        if is_shopify_payments_file is not None and is_shopify_payments_file(fp):
+            shopify_payments_paths.add(fp)
+            detected_channels_by_path[fp] = "shopify"
+            continue
         ch = detect_connector_channel(fp) if detect_connector_channel is not None else "unknown"
         detected_channels_by_path[fp] = ch
+        if ch == "etsy":
+            with contextlib.suppress(Exception):
+                from omni_one.connectors import etsy as _etsy_mod
+                from omni_one.connectors._common import read_csv_rows as _read_csv
+                efns, _ = _read_csv(fp)
+                if _etsy_mod.is_etsy_orders_headers(efns):
+                    etsy_orders_files.append(fp)
+                elif _etsy_mod.is_etsy_items_headers(efns):
+                    etsy_items_files.append(fp)
         if (
-            ch in ("shopify", "etsy", "amazon")
+            ch in ORDER_CHANNELS
             or ch in EXTENDED_ORDER_CHANNELS
             or any(k in nl for k in ("shopify", "etsy", "amazon", "order", "settlement"))
         ) and ch not in PROCESSOR_CHANNELS and "payout" not in nl:
             has_marketplace_orders = True
 
     channels_seen: set[str] = set()
+    consumed_etsy_paths: set[Path] = set()
+
+    # Pair EtsySoldOrders + EtsySoldOrderItems in the same folder so items serve as line details without double counting
+    if etsy_orders_files and etsy_items_files:
+        with contextlib.suppress(Exception):
+            from omni_one.connectors import etsy as _etsy_mod
+            from omni_one.connectors._common import read_csv_rows as _read_csv
+            all_ord_rows: list[dict[str, Any]] = []
+            all_itm_rows: list[dict[str, Any]] = []
+            for eo in etsy_orders_files:
+                _, r_o = _read_csv(eo)
+                all_ord_rows.extend(r_o)
+            for ei in etsy_items_files:
+                _, r_i = _read_csv(ei)
+                all_itm_rows.extend(r_i)
+            paired_events = _etsy_mod.parse_orders_and_items(
+                all_ord_rows,
+                all_itm_rows,
+                orders_file=etsy_orders_files[0].name,
+                items_file=etsy_items_files[0].name,
+            )
+            if paired_events:
+                events.extend(paired_events)
+                for e in paired_events:
+                    report["by_source"][e["source"]] += 1
+                channels_seen.add("etsy")
+                consumed_etsy_paths.update(etsy_orders_files)
+                consumed_etsy_paths.update(etsy_items_files)
+                report["files_ingested"] += len(consumed_etsy_paths)
+
     for p in all_files:  # sorted for determinism
         if p.is_dir():
             continue
         h: str | None = None
-        # Skip sidecar .jpg.txt when .txt already covers it (avoids double COGS)
-        # e.g., supplier_invoice.jpg.txt + supplier_invoice.txt with same content
         if p.name.endswith(".jpg.txt") or p.name.endswith(".png.txt"):
             report["files_seen"] += 1
             try:
@@ -438,11 +632,12 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
                 pass
         else:
             report["files_seen"] += 1
+        if p in consumed_etsy_paths:
+            continue
         rel = str(p.relative_to(folder))
         suffix = p.suffix.lower()
         name_low = p.name.lower()
         try:
-            # Content-hash dedup for .txt supplier invoices (free, robust)
             if suffix == ".txt":
                 try:
                     h = hashlib.md5(p.read_bytes()).hexdigest()
@@ -456,24 +651,36 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
             file_events: list[dict[str, Any]] = []
             det_ch = detected_channels_by_path.get(p, "unknown")
 
-            if suffix in [".csv", ".tsv"] and not any(k in name_low for k in ("inventory", "stock", "review")):
-                if det_ch in EXTENDED_ORDER_CHANNELS and parse_with_connector is not None:
+            if p in supplier_csv_paths:
+                file_events = parse_supplier_csv(p)
+            elif p in shopify_payments_paths and parse_shopify_payments_payout is not None:
+                file_events = parse_shopify_payments_payout(p)
+                if not has_marketplace_orders:
+                    for ev in file_events:
+                        ev["source"] = "orders"
+                        md = ev.setdefault("metadata", {})
+                        sig = str(md.get("signal") or "")
+                        md["is_completed_sale"] = sig != "order_refund"
+                channels_seen.add("shopify")
+            elif suffix in [".csv", ".tsv"] and not any(k in name_low for k in ("inventory", "stock", "review")):
+                if det_ch in ORDER_CHANNELS and parse_with_connector is not None:
                     file_events = parse_with_connector(p, channel=det_ch, as_payout=False)
-                    if not file_events:
+                    if not file_events and not _connector_filtered_all_rows(p, det_ch):
                         file_events = parse_orders_csv(p)
                         for ev in file_events:
                             ev.setdefault("metadata", {}).setdefault("channel", det_ch)
                     channels_seen.add(det_ch)
-                elif (det_ch in PROCESSOR_CHANNELS or ("payout" in name_low and has_marketplace_orders)):
+                elif det_ch in PROCESSOR_CHANNELS or ("payout" in name_low and has_marketplace_orders):
                     as_payout = bool(has_marketplace_orders)
                     if parse_with_connector is not None and det_ch in PROCESSOR_CHANNELS:
                         file_events = parse_with_connector(p, channel=det_ch, as_payout=as_payout)
                         channels_seen.add(det_ch)
-                    if not file_events:
+                    if not file_events and not (det_ch in PROCESSOR_CHANNELS and _connector_filtered_all_rows(p, det_ch)):
                         file_events = parse_orders_csv(p)
                         if as_payout:
                             for ev in file_events:
                                 ev["source"] = "payout"
+                                ev.setdefault("metadata", {})["is_completed_sale"] = False
                 elif any(k in name_low for k in ("order", "shopify", "etsy", "amazon", "payout", "settlement")):
                     file_events = parse_orders_csv(p)
                     if det_ch != "unknown":
@@ -496,14 +703,11 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
             elif "dm" in name_low or "insta" in name_low or "tiktok" in name_low or "message" in name_low:
                 file_events = parse_dm_file(p)
             elif suffix in [".jpg", ".jpeg", ".png", ".pdf", ".webp"] or "supplier" in name_low or "invoice" in name_low:
-                # Skip unreadable tiny fake jpgs (3 bytes) gracefully
                 try:
                     if suffix in [".jpg", ".jpeg", ".png"] and p.stat().st_size < 100:
-                        # Likely placeholder — try sidecar .txt instead
                         sidecar = Path(str(p) + ".txt")
                         if sidecar.exists():
                             file_events = parse_supplier_image(sidecar)
-                            # Mark sidecar as seen to avoid double when loop reaches it
                             with contextlib.suppress(Exception):
                                 seen_content_hashes.add(hashlib.md5(sidecar.read_bytes()).hexdigest())
                         else:
@@ -521,12 +725,16 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
                     report["by_source"][e["source"]] += 1
                 if h:
                     seen_content_hashes.add(h)
-                # Also hash supplier image content for dedup
                 if suffix in [".jpg", ".jpeg", ".png"] and file_events:
                     with contextlib.suppress(Exception):
                         seen_content_hashes.add(hashlib.md5(p.read_bytes()).hexdigest())
         except Exception as e:
             report["errors"].append(f"{rel}: {e}")
+
+    if reconcile_processor_fees is not None and any(e.get("source") == "payout" for e in events):
+        with contextlib.suppress(Exception):
+            report["fee_reconciliation"] = reconcile_processor_fees(events)
+
     report["by_source"] = dict(report["by_source"])
     report["channels_detected"] = sorted(channels_seen)
     report["events"] = len(events)
@@ -631,11 +839,32 @@ def build_seller_briefing(
 
     # deterministic KPIs
     orders = [e for e in events if e["source"] == "orders"]
+    completed_order_keys: set[str] = set()
+    for idx_ord, e in enumerate(orders):
+        md = e.get("metadata") or {}
+        sig = str(md.get("signal") or "")
+        if sig in ("order_refund", "platform_fee", "shipping_cost", "amazon_adjustment", "order_pending"):
+            continue
+        comp_flag = md.get("is_completed_sale")
+        if comp_flag is False:
+            continue
+        if comp_flag is None:
+            q_val = md.get("qty")
+            q_num = 1 if q_val is None else float(q_val)
+            g_num = float(md.get("gmv", 0) or 0)
+            if q_num <= 0 or g_num <= 0:
+                continue
+        oid_s = str(md.get("order_id") or "").strip()
+        completed_order_keys.add(f"id:{oid_s}" if oid_s else f"row:{md.get('source_file', '')}:{md.get('line', idx_ord)}:{idx_ord}")
+    completed_orders_count = len(completed_order_keys)
+    fees_estimated_count = sum(1 for e in orders if bool((e.get("metadata") or {}).get("fees_estimated")))
+    fees_estimated_flag = fees_estimated_count > 0
+
     gmv = sum(e["metadata"].get("gmv", e["value"]) for e in orders if isinstance(e["metadata"].get("gmv",0), (int,float)))
     fees = sum(e["metadata"].get("fees",0) for e in orders)
     ship = sum(e["metadata"].get("shipping",0) for e in orders)
     net = gmv - fees - ship
-    # COGS: universal per-unit catalog from supplier invoices + optional persisted Cost Memory
+    # COGS: universal per-unit catalog from supplier invoices/CSVs + optional persisted Cost Memory
     try:
         from .unit_economics import _match_catalog_entry, extract_supplier_catalog
         rich_catalog, _cost_drifts = extract_supplier_catalog(events, persisted_catalog=persisted_catalog)
@@ -643,20 +872,45 @@ def build_seller_briefing(
         rich_catalog, _cost_drifts = {}, []
         _match_catalog_entry = None  # type: ignore
 
-    # compute COGS per order via universal catalog (invoice_today -> cost_memory -> 30% heuristic)
+    # compute COGS per SKU/product via universal catalog (invoice_today -> cost_memory -> 30% heuristic), clamped to net positive units
     cogs = 0.0
-    for e in orders:
-        prod_raw = str(e["metadata"].get("product") or "")
-        qty = e["metadata"].get("qty", 1)
+    cogs_acc: dict[str, dict[str, Any]] = {}
+    for idx_c, e in enumerate(orders):
+        md = e.get("metadata") or {}
+        sig = str(md.get("signal") or "")
+        raw_qty = md.get("qty")
+        qty = (0 if sig in ("platform_fee", "shipping_cost", "amazon_adjustment") else 1) if raw_qty is None else int(float(raw_qty))
+        if qty == 0 or sig in ("platform_fee", "shipping_cost", "amazon_adjustment"):
+            continue
+        prod_raw = str(md.get("product") or "")
+        sku_raw = str(md.get("sku") or "")
+        key_c = _norm_product(sku_raw) or _norm_product(prod_raw) or f"__row_{idx_c}"
+        bucket = cogs_acc.setdefault(key_c, {
+            "product": prod_raw,
+            "sku": sku_raw,
+            "net_qty": 0,
+            "pos_qty": 0,
+            "pos_gmv": 0.0,
+        })
+        bucket["net_qty"] += qty
+        gmv_ev = float(md.get("gmv") or 0)
+        if qty > 0 and gmv_ev > 0:
+            bucket["pos_qty"] += qty
+            bucket["pos_gmv"] += gmv_ev
+
+    for bucket in cogs_acc.values():
+        net_units = max(0, int(bucket["net_qty"]))
+        if net_units <= 0:
+            continue
         unit_cost = 0.0
         if rich_catalog and _match_catalog_entry is not None:
-            hit = _match_catalog_entry(prod_raw, rich_catalog)
+            hit = _match_catalog_entry(bucket["product"], rich_catalog, sku=bucket["sku"])
             if hit is not None:
                 unit_cost = float(hit.get("unit_cost", 0) or 0)
-        # default COGS heuristic if no catalog match: 30% of gmv per unit
-        if unit_cost == 0 and e["metadata"].get("gmv"):
-            unit_cost = float(e["metadata"]["gmv"]) / max(qty,1) * 0.30
-        cogs += unit_cost * qty
+        if unit_cost == 0 and bucket["pos_qty"] > 0 and bucket["pos_gmv"] > 0:
+            unit_cost = (bucket["pos_gmv"] / bucket["pos_qty"]) * 0.30
+        cogs += unit_cost * net_units
+
     # fallback if no catalog at all and no orders: sum supplier totals as before (but avoid double)
     if cogs == 0 and any(e["source"]=="supplier" for e in events):
         # use smallest supplier total as cogs estimate
@@ -664,23 +918,28 @@ def build_seller_briefing(
         if supplier_totals:
             cogs = min(supplier_totals) * 0.25  # heuristic: 25% of invoice is for this period
     true_profit = net - cogs
-    margin = (true_profit / gmv * 100) if gmv else 0
+    margin = (true_profit / gmv * 100) if gmv > 0 else 0.0
 
     # best/worst by qty — aggregate by normalized product (fixes "Tote Bag" vs "tote bag" split)
     product_qty_norm: Counter[str] = Counter()
     product_gmv_norm: dict[str, float] = defaultdict(float)
     product_display: dict[str, str] = {}
     for e in orders:
-        raw_prod = (e["metadata"].get("product") or "unknown").strip() or "unknown"
+        md = e.get("metadata") or {}
+        sig = str(md.get("signal") or "")
+        if sig in ("platform_fee", "shipping_cost", "amazon_adjustment"):
+            continue
+        raw_prod = (md.get("product") or "unknown").strip() or "unknown"
         np_ = _norm_product(raw_prod)
         if np_ not in product_display:
             product_display[np_] = raw_prod  # first display wins
         try:
-            qty = int(float(e["metadata"].get("qty", 1) or 1))
+            raw_qty = md.get("qty")
+            qty = 1 if raw_qty is None else int(float(raw_qty))
         except Exception:
             qty = 1
         try:
-            g = float(e["metadata"].get("gmv", 0) or 0)
+            g = float(md.get("gmv", 0) or 0)
         except Exception:
             g = 0.0
         product_qty_norm[np_] += qty
@@ -823,7 +1082,10 @@ def build_seller_briefing(
         "kpis": {
             "gmv": round(gmv,2), "fees": round(fees,2), "shipping": round(ship,2), "net": round(net,2),
             "cogs": round(cogs,2), "true_profit": round(true_profit,2), "margin_pct": round(margin,1),
-            "orders": len(orders), "aov": round(gmv/len(orders),2) if orders else 0,
+            "orders": completed_orders_count,
+            "aov": round(gmv/completed_orders_count,2) if completed_orders_count else 0,
+            "fees_estimated": fees_estimated_flag,
+            "fees_estimated_count": fees_estimated_count,
             "best_seller": {"product": best[0], "qty": best[1], "gmv": round(product_gmv[best[0]],2) if best[0] in product_gmv else 0},
             "worst_seller": {"product": worst[0], "qty": worst[1]},
             "at_risk": len(at_risk), "happy": len(happy), "stockout_risk": len(risk),

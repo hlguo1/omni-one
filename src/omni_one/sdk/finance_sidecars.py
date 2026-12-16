@@ -19,6 +19,7 @@ class FinanceSidecarsMixin(OmniOneTransportBase):
         folder: str | Path | None = None,
         expected_prev_chain: str | None = None,
         recompute: bool = False,
+        expected_chain_hash: str | None = None,
     ) -> dict[str, Any]:
         """Cryptographically verify a VCP close+proof bundle. Local or HTTP."""
         if self.is_local:
@@ -30,6 +31,7 @@ class FinanceSidecarsMixin(OmniOneTransportBase):
                     source_folder=folder,
                     expected_prev_chain=expected_prev_chain,
                     recompute=recompute,
+                    expected_chain_hash=expected_chain_hash,
                 )
             if close is not None and proof is not None:
                 return verify_close_proof(
@@ -38,12 +40,15 @@ class FinanceSidecarsMixin(OmniOneTransportBase):
                     source_folder=folder,
                     expected_prev_chain=expected_prev_chain,
                     recompute=recompute,
+                    expected_chain_hash=expected_chain_hash,
                 )
             raise ValueError("Provide either close_dir or (close, proof)")
         payload: dict[str, Any] = {
             "expected_prev_chain": expected_prev_chain,
             "recompute": recompute,
         }
+        if expected_chain_hash is not None:
+            payload["expected_chain_hash"] = expected_chain_hash
         if close_dir is not None:
             payload["close_dir"] = str(close_dir)
         if folder is not None:

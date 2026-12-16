@@ -38,9 +38,9 @@ Rotation repeats 4×: `shop_01=healthy`, `shop_02=stockout`, … `shop_10=semico
 ## manifest.csv
 
 Columns: `shop,archetype,orders,gmv`.
-`orders` = rows written, `gmv` = sum of line totals (Shopify `Total` + Etsy `price`
-which already holds line total). Verified: parsed GMV via `ingest_seller_folder`
-matches manifest to < $0.02 for all 40 shops.
+`orders` = completed orders (`0` for `refundstorm` shops whose rows are all `refunded`/`chargeback`),
+`gmv` = signed net GMV (Shopify `Total` + Etsy `price`, negated for `refunded`/`chargeback` rows).
+Verified: parsed GMV via `ingest_seller_folder` matches manifest to < \$0.02 across all 80 shops.
 
 ## Determinism
 

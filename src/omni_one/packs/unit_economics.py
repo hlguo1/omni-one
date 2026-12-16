@@ -79,41 +79,80 @@ def _extract_invoice_product_name(raw_line: str) -> str:
     return prefix[:80]
 
 
+_PROC_DESC_PREFIX_RE = re.compile(
+    r"^\s*(?:payment\s+for|charge\s+for|order\s*#?[A-Za-z0-9\-_]+(?:\s*[-:|]\s*|\s+)|invoice\s*#?[A-Za-z0-9\-_]+(?:\s*[-:|]\s*|\s+)|#?[A-Za-z0-9\-_]{3,}\s*[-:]\s*|\d{1,4}\s*[x×]\s+)",
+    re.I,
+)
+_PROC_DESC_SUFFIX_RE = re.compile(r"\s*\(?\s*(?:qty[:\s]*|x\s*)\d{1,4}\s*\)?\s*$", re.I)
+
+
+def _strip_processor_desc(name: str) -> str:
+    s = (name or "").strip()
+    for _ in range(2):
+        s2 = _PROC_DESC_PREFIX_RE.sub("", s).strip()
+        s2 = _PROC_DESC_SUFFIX_RE.sub("", s2).strip()
+        if s2 == s:
+            break
+        s = s2
+    return s
+
+
 def _match_catalog_entry(
     product_name: str,
     catalog: dict[str, dict[str, Any]],
+    sku: str = "",
 ) -> dict[str, Any] | None:
-    """Match an order product against supplier catalog (exact -> token -> fuzzy)."""
-    np_ = _norm_product(product_name)
-    if not np_:
-        return None
-    if np_ in catalog:
-        return catalog[np_]
-    # Substring or strong meaningful token overlap (e.g. "tote bag handmade" <-> "tote bag canvas")
-    prod_tokens = set(np_.split())
-    meaningful_prod = prod_tokens - _STOP_TOKENS
+    """Match an order product/SKU against supplier catalog (SKU -> exact -> cleaned desc -> token -> fuzzy)."""
+    sku_clean = (sku or "").strip().lower()
+    if sku_clean:
+        sku_norm = _norm_product(sku_clean)
+        for cand_sku in (f"sku:{sku_clean}", f"sku:{sku_norm}", sku_norm, sku_clean):
+            if cand_sku and cand_sku in catalog:
+                return catalog[cand_sku]
+        for entry in catalog.values():
+            e_sku = str(entry.get("sku") or "").strip().lower()
+            if e_sku and (e_sku == sku_clean or _norm_product(e_sku) == sku_norm):
+                return entry
+
+    cleaned = _strip_processor_desc(product_name)
+    candidates = [product_name]
+    if cleaned and cleaned != product_name:
+        candidates.append(cleaned)
+
+    for cand in candidates:
+        np_ = _norm_product(cand)
+        if not np_:
+            continue
+        if np_ in catalog:
+            return catalog[np_]
+
     best_entry: dict[str, Any] | None = None
     best_score = 0.0
-    for cat_key, entry in catalog.items():
-        if not cat_key:
+    for cand in candidates:
+        np_ = _norm_product(cand)
+        if not np_:
             continue
-        if cat_key in np_ or np_ in cat_key:
-            score = 0.92
-        else:
-            cat_tokens = set(cat_key.split())
-            meaningful_cat = cat_tokens - _STOP_TOKENS
-            shared = meaningful_prod & meaningful_cat
-            if shared:
-                # Overlap coefficient over meaningful tokens
-                denom = max(1, min(len(meaningful_prod), len(meaningful_cat)))
-                score = 0.55 + 0.35 * (len(shared) / denom)
-            elif _product_match(product_name, entry.get("product", cat_key), threshold=0.72):
-                score = 0.72
+        prod_tokens = set(np_.split())
+        meaningful_prod = prod_tokens - _STOP_TOKENS
+        for cat_key, entry in catalog.items():
+            if not cat_key or cat_key.startswith("sku:"):
+                continue
+            if cat_key in np_ or np_ in cat_key:
+                score = 0.92
             else:
-                score = 0.0
-        if score > best_score:
-            best_score = score
-            best_entry = entry
+                cat_tokens = set(cat_key.split())
+                meaningful_cat = cat_tokens - _STOP_TOKENS
+                shared = meaningful_prod & meaningful_cat
+                if shared:
+                    denom = max(1, min(len(meaningful_prod), len(meaningful_cat)))
+                    score = 0.55 + 0.35 * (len(shared) / denom)
+                elif _product_match(cand, entry.get("product", cat_key), threshold=0.72):
+                    score = 0.72
+                else:
+                    score = 0.0
+            if score > best_score:
+                best_score = score
+                best_entry = entry
     return best_entry if best_score >= 0.65 else None
 
 
@@ -121,16 +160,16 @@ def extract_supplier_catalog(
     events: list[dict[str, Any]],
     persisted_catalog: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Extract universal product->unit_cost catalog from supplier events + memory.
+    """Extract universal product->unit_cost catalog from supplier events (prose or CSV) + memory.
 
     Returns `(catalog, cost_drifts)` where:
-      - `catalog`: `{norm_key: {product, unit_cost, supplier, citation, source}}`
+      - `catalog`: `{norm_key: {product, unit_cost, supplier, citation, source, sku?}}`
       - `cost_drifts`: list of >=5% supplier unit-cost changes vs persisted memory.
     """
     catalog: dict[str, dict[str, Any]] = {}
     drifts: list[dict[str, Any]] = []
 
-    # Seed from historical cost memory first (overridden by today's invoices)
+    # Seed from historical cost memory first (overridden by today's invoices/CSVs)
     for k, entry in (persisted_catalog or {}).items():
         nk = _norm_product(k) or _norm_product(str(entry.get("product", "")))
         if not nk:
@@ -140,40 +179,54 @@ def extract_supplier_catalog(
         except (TypeError, ValueError):
             continue
         if uc > 0:
-            catalog[nk] = {
+            sku_val = str(entry.get("sku") or "").strip()
+            item = {
                 "product": str(entry.get("product") or k),
                 "unit_cost": round(uc, 4),
                 "supplier": str(entry.get("supplier") or ""),
                 "citation": str(entry.get("citation") or "[cost_memory]"),
                 "source": "cost_memory",
+                "sku": sku_val,
             }
+            catalog[nk] = item
+            if sku_val:
+                catalog[f"sku:{sku_val.lower()}"] = item
 
-    # Parse today's supplier invoices
+    # Parse today's supplier invoices & structured CSV cost tables
     for e in events:
         if e.get("source") != "supplier":
             continue
         md = e.get("metadata") or {}
-        raw = str(md.get("raw", "") or "")
-        parsed = extract_unit_qty(raw)
-        if not parsed:
+        sku_str = str(md.get("sku") or "").strip()
+
+        if md.get("unit_cost") is not None and (md.get("product") or sku_str):
+            try:
+                unit = float(md.get("unit_cost") or 0)
+            except (TypeError, ValueError):
+                unit = 0.0
+            prod_name = str(md.get("product") or sku_str).strip()
+        else:
+            raw = str(md.get("raw", "") or "")
+            parsed = extract_unit_qty(raw)
+            if not parsed:
+                continue
+            _qty, unit, _total = parsed
+            prod_name = _extract_invoice_product_name(raw)
+
+        if unit <= 0 or (not prod_name and not sku_str):
             continue
-        _qty, unit, _total = parsed
-        if unit <= 0:
-            continue
-        prod_name = _extract_invoice_product_name(raw)
-        if not prod_name:
-            continue
-        nk = _norm_product(prod_name)
-        if not nk or nk in ("total", "subtotal", "shipping", "tax", "discount"):
+        nk = _norm_product(prod_name) if prod_name else ""
+        if nk in ("total", "subtotal", "shipping", "tax", "discount"):
             continue
         cite = str(md.get("citation") or f"[{md.get('source_file', 'invoice')}:{md.get('line', 1)}]")
         supplier = str(md.get("supplier") or "")
+        src_kind = str(md.get("catalog_source") or "invoice_today")
 
         # Detect cost drift vs persisted catalog
         if persisted_catalog:
             prior = _match_catalog_entry(prod_name, {
                 _norm_product(pk): pv for pk, pv in persisted_catalog.items() if _norm_product(pk)
-            })
+            }, sku=sku_str)
             if prior and float(prior.get("unit_cost", 0) or 0) > 0:
                 old_u = float(prior["unit_cost"])
                 delta_pct = (unit - old_u) / old_u * 100.0
@@ -188,13 +241,21 @@ def extract_supplier_catalog(
                         "prior_citation": str(prior.get("citation", "[cost_memory]")),
                     })
 
-        catalog[nk] = {
-            "product": prod_name,
+        cat_entry = {
+            "product": prod_name or sku_str,
             "unit_cost": round(float(unit), 4),
             "supplier": supplier,
             "citation": cite,
-            "source": "invoice_today",
+            "source": src_kind,
+            "sku": sku_str,
         }
+        if nk:
+            catalog[nk] = cat_entry
+        if sku_str:
+            catalog[f"sku:{sku_str.lower()}"] = cat_entry
+            sku_nk = _norm_product(sku_str)
+            if sku_nk and sku_nk not in catalog:
+                catalog[sku_nk] = cat_entry
 
     return catalog, drifts
 
@@ -231,18 +292,28 @@ def build_sku_pnl(
     acc: dict[str, dict[str, Any]] = {}
     for e in orders:
         md = e.get("metadata") or {}
+        sig = str(md.get("signal") or "")
         raw_prod = str(md.get("product") or "unknown").strip() or "unknown"
-        np_ = _norm_product(raw_prod) or "unknown"
-        qty = max(1, int(float(md.get("qty", 1) or 1)))
+        sku_str = str(md.get("sku") or "").strip()
+        np_ = _norm_product(raw_prod) or (_norm_product(sku_str) if sku_str else "") or "unknown"
+        raw_qty = md.get("qty")
+        if raw_qty is None:
+            qty = 0 if sig in ("platform_fee", "shipping_cost", "amazon_adjustment") else 1
+        else:
+            qty = int(float(raw_qty))
         gmv = float(md.get("gmv", 0) or 0)
         fees = float(md.get("fees", 0) or 0)
         ship = float(md.get("shipping", 0) or 0)
         ch = _channel_of(e)
         cite = str(md.get("citation") or "")
+        is_completed = md.get("is_completed_sale")
+        if is_completed is None:
+            is_completed = (sig not in ("order_refund", "platform_fee", "shipping_cost", "amazon_adjustment")) and qty > 0
 
         row = acc.setdefault(np_, {
             "sku_norm": np_,
             "product": raw_prod,
+            "sku": sku_str,
             "units_sold": 0,
             "orders_count": 0,
             "gmv": 0.0,
@@ -251,8 +322,11 @@ def build_sku_pnl(
             "channels": defaultdict(lambda: {"units": 0, "gmv": 0.0, "fees": 0.0}),
             "citation": cite,
         })
+        if sku_str and not row.get("sku"):
+            row["sku"] = sku_str
         row["units_sold"] += qty
-        row["orders_count"] += 1
+        if is_completed:
+            row["orders_count"] += 1
         row["gmv"] += gmv
         row["fees"] += fees
         row["shipping"] += ship
@@ -271,6 +345,7 @@ def build_sku_pnl(
                 acc[np_] = {
                     "sku_norm": np_,
                     "product": inv_item["product"],
+                    "sku": inv_item.get("sku", ""),
                     "units_sold": 0,
                     "orders_count": 0,
                     "gmv": 0.0,
@@ -288,21 +363,21 @@ def build_sku_pnl(
         gmv = round(float(r["gmv"]), 2)
         fees = round(float(r["fees"]), 2)
         ship = round(float(r["shipping"]), 2)
-        avg_price = round(gmv / units, 2) if units > 0 else 0.0
+        avg_price = round(gmv / units, 2) if units != 0 else 0.0
 
         # Resolve COGS per unit (invoice_today -> cost_memory -> 30% heuristic)
-        cat_hit = _match_catalog_entry(r["product"], catalog)
+        cat_hit = _match_catalog_entry(r["product"], catalog, sku=str(r.get("sku") or ""))
         if cat_hit is not None:
             unit_cogs = float(cat_hit["unit_cost"])
             cogs_source = str(cat_hit["source"])
             cogs_cite = str(cat_hit["citation"])
         else:
-            unit_cogs = round(avg_price * 0.30, 4) if avg_price > 0 else 0.0
+            unit_cogs = round(max(avg_price, 0.0) * 0.30, 4) if avg_price > 0 else 0.0
             cogs_source = "heuristic_30pct"
             cogs_cite = "[cogs:30pct_heuristic]"
 
         cogs_sources_count[cogs_source] += 1
-        total_cogs = round(unit_cogs * units, 2)
+        total_cogs = round(unit_cogs * max(units, 0), 2)
         true_profit = round(gmv - fees - ship - total_cogs, 2)
         margin_pct = round((true_profit / gmv) * 100.0, 1) if gmv > 0 else 0.0
         profit_per_unit = round(true_profit / units, 2) if units > 0 else 0.0

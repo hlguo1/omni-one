@@ -1,0 +1,15 @@
+Includes Amazon Marketplace transactions for North America.
+Custom date range: Nov 15, 2025 - Nov 18, 2025
+All amounts in USD unless otherwise noted.
+Definitions: product sales, shipping credits, promotional rebates.
+Tax columns include Marketplace Facilitator Tax collected & remitted by Amazon.
+Generated at Nov 19, 2025 08:00:00 AM PST.
+
+date/time,settlement id,type,order id,sku,description,quantity,marketplace,fulfillment,order city,order state,order postal,tax collection model,product sales,product sales tax,shipping credits,shipping credits tax,gift wrap credits,giftwrap credits tax,promotional rebates,promotional rebates tax,marketplace withheld tax,selling fees,fba fees,other transaction fees,other,total
+"Nov 15, 2025 10:12:34 AM PST",SET-1,Order,111-1001,CM-01,Ceramic Mug,2,amazon.com,Amazon,Seattle,WA,98101,MarketplaceFacilitator,70.00,5.60,0.00,0.00,0.00,0.00,0.00,0.00,-5.60,-10.50,-6.40,0.00,0.00,53.10
+"Nov 16, 2025 02:20:00 PM PST",SET-1,Order,111-1002,LA-02,Linen Apron,1,amazon.com,Merchant,Portland,OR,97201,MarketplaceFacilitator,50.00,0.00,6.00,0.00,0.00,0.00,0.00,0.00,0.00,-7.50,0.00,0.00,0.00,48.50
+"Nov 16, 2025 03:00:00 PM PST",SET-1,Shipping Services,111-1002,,Shipping Label Purchase,,amazon.com,Merchant,,,,,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,-5.80,-5.80
+"Nov 16, 2025 04:00:00 PM PST",SET-1,Refund,111-1003,BC-03,Beeswax Candle,1,amazon.com,Merchant,Austin,TX,78701,MarketplaceFacilitator,-20.00,-1.60,0.00,0.00,0.00,0.00,0.00,0.00,1.60,3.00,0.00,0.00,0.00,-17.00
+"Nov 17, 2025 09:00:00 AM PST",SET-1,Service Fee,,,Monthly Subscription Fee,,amazon.com,,,,,,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,-39.99,0.00,-39.99
+"Nov 17, 2025 10:00:00 AM PST",SET-1,FBA Inventory Fee,,,FBA Monthly Storage Fee,,amazon.com,,,,,,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,-12.50,0.00,-12.50
+"Nov 18, 2025 08:00:00 AM PST",SET-1,Transfer,,,To Bank Ending 1234,,amazon.com,,,,,,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,-26.31,-26.31

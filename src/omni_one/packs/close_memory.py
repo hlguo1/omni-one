@@ -97,8 +97,19 @@ class CloseMemory:
             ev_root = str(data.get("evidence_root", ""))
             in_root = str(data.get("inputs_root", ""))
             digest = str(entry.get("close_digest", ""))
+            raw_cc = data.get("claim_count")
+            raw_fc = data.get("input_files_count")
+            cc = raw_cc if isinstance(raw_cc, int) and not isinstance(raw_cc, bool) else None
+            fc = raw_fc if isinstance(raw_fc, int) and not isinstance(raw_fc, bool) else None
             recomputed = compute_chain_hash(
-                actual_prev, digest, ev_root, in_root, shop, str(entry.get("date", ""))
+                actual_prev,
+                digest,
+                ev_root,
+                in_root,
+                shop,
+                str(entry.get("date", "")),
+                claim_count=cc,
+                input_files_count=fc,
             )
             if actual_prev != expected_prev or (ev_root and in_root and recomputed != actual_hash):
                 broken.append(seq)
@@ -190,7 +201,20 @@ class CloseMemory:
         close_digest = str(p_info.get("close_digest") or compute_close_digest(close))
         ev_root = str(p_info.get("evidence_root") or "")
         in_root = str(p_info.get("inputs_root") or "")
-        chain_hash = compute_chain_hash(prev_head, close_digest, ev_root, in_root, shop_key, date_str)
+        raw_cc = p_info.get("claim_count")
+        raw_fc = p_info.get("input_files_count")
+        claim_count = raw_cc if isinstance(raw_cc, int) and not isinstance(raw_cc, bool) else None
+        input_files_count = raw_fc if isinstance(raw_fc, int) and not isinstance(raw_fc, bool) else None
+        chain_hash = compute_chain_hash(
+            prev_head,
+            close_digest,
+            ev_root,
+            in_root,
+            shop_key,
+            date_str,
+            claim_count=claim_count,
+            input_files_count=input_files_count,
+        )
 
         # Capture SKU velocities for EWMA learning
         sku_vels: dict[str, float] = {}
@@ -228,6 +252,10 @@ class CloseMemory:
             "evidence_root": ev_root,
             "inputs_root": in_root,
         }
+        if claim_count is not None:
+            record["claim_count"] = claim_count
+        if input_files_count is not None:
+            record["input_files_count"] = input_files_count
 
         seq = self.store.close_history_append(
             shop=shop_key,

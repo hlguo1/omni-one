@@ -114,6 +114,7 @@
   function canonicalJson(val) {
     if (val === null || typeof val === "boolean") return JSON.stringify(val);
     if (typeof val === "number") {
+      if (!isFinite(val)) { throw new RangeError("RFC 8785 JCS forbids non-finite number: " + String(val)); }
       if (Object.is(val, -0) || val === 0) return "0";
       return String(val);
     }
@@ -194,8 +195,8 @@
   }
 
   /** Authentic Golden Close VCP v1 evidence root & close digest (seed 42). */
-  var ANCHORED_ROOT = "f4d24d2d637b04f731327ec81b6313491a271765ddc25095430c6d8dfb049e6d";
-  var CLOSE_DIGEST  = "21fba89c124c4e32b3772124fdbf1eda9781699fe81caf6cd52b02208bec58c6";
+  var ANCHORED_ROOT = "17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2";
+  var CLOSE_DIGEST  = "d9b5321d43c9456ab5d7bea5be1b1af1647a13b8893241e67c14112d9785ee51";
   var REDACTED_FIELDS = [
     "customer_names",
     "customer_dms",
@@ -212,7 +213,7 @@
       unitSuffix: "",
       tamperDeltaSmall: 1,
       tamperDeltaLarge: 50,
-      leaf_index: 10,
+      leaf_index: 12,
       claim: {
         claim_id: "kpi:true_profit",
         kind: "kpi",
@@ -224,11 +225,11 @@
       },
       merkle_path: [
         { side: "right", hash: "8ee2f5fca487bbee6ac7aa733ef4af82db1d335fd690056357d70cbcac0e59cb" },
-        { side: "left",  hash: "ed6dce481393be362159deca3f317b9b6ed07b22a1be22d4ea93e4d243e80bd7" },
-        { side: "right", hash: "868a3d053e62e7be872cbe1505b4c244f30933e0904409c62d729994ccee284f" },
-        { side: "left",  hash: "1dc3ccdfc391d82ffe6f62eaaa2cfd9ebbb83e40809117a60d3eb90d3c7c1138" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
+        { side: "right", hash: "9145f03cfb3ab86f32cc22ee4b811a3803f9ccddbdfb2274760d9038cd175dd2" },
+        { side: "left",  hash: "69dd4a477993b0e5560d2350bdc117173eb215024395c791f2eb1fed86d7cfca" },
+        { side: "left",  hash: "6018951986543e00aef696c935c769e7dfcca4cf1b5b481b5ca69439d98caa29" },
+        { side: "right", hash: "dc0723b609487b4c620f04b7c310bf5f3d4ad7d71ed3983aa10774d40d4c73cd" },
+        { side: "right", hash: "e3d832edef0c9bbca430a08c9dc699d2b9c735d480af565f1df83847e72ac235" }
       ]
     },
     "kpi:gmv": {
@@ -237,7 +238,7 @@
       unitSuffix: "",
       tamperDeltaSmall: 1,
       tamperDeltaLarge: 100,
-      leaf_index: 4,
+      leaf_index: 6,
       claim: {
         claim_id: "kpi:gmv",
         kind: "kpi",
@@ -249,11 +250,11 @@
       },
       merkle_path: [
         { side: "right", hash: "0b6b5c61b72c37938caf2aa965513ffd2ba044ffebee84b2e02e5b961b498b35" },
-        { side: "right", hash: "4146aab1bd26d070359d844ceb85afe4dd2d5b80a91b70b8de4eacba0deca55f" },
+        { side: "left",  hash: "ecc90fa4853b0806fe4707507a03a84b96d3afff89663efa93e68d530630c974" },
         { side: "left",  hash: "3f390c5f73909c9b01337a27f9ce0154442ef6f6e4b153a0c5d528ef1aae2a2b" },
-        { side: "right", hash: "9a896f3f95dd724e92941217d00bace271dd45b0b370626fe3a1b325cc5fd3af" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
+        { side: "right", hash: "59e93aaca23580e7f136fc1437db2dacc168e7152b2318e0c3b4f084b9b822ea" },
+        { side: "right", hash: "dc0723b609487b4c620f04b7c310bf5f3d4ad7d71ed3983aa10774d40d4c73cd" },
+        { side: "right", hash: "e3d832edef0c9bbca430a08c9dc699d2b9c735d480af565f1df83847e72ac235" }
       ]
     },
     "kpi:margin_pct": {
@@ -262,7 +263,7 @@
       unitSuffix: "%",
       tamperDeltaSmall: 0.5,
       tamperDeltaLarge: 10,
-      leaf_index: 5,
+      leaf_index: 7,
       claim: {
         claim_id: "kpi:margin_pct",
         kind: "kpi",
@@ -274,11 +275,11 @@
       },
       merkle_path: [
         { side: "left",  hash: "bacf6ef5786fd9a073d885940f76610d7bb50fbb3f9918adcef3d87b1c166516" },
-        { side: "right", hash: "4146aab1bd26d070359d844ceb85afe4dd2d5b80a91b70b8de4eacba0deca55f" },
+        { side: "left",  hash: "ecc90fa4853b0806fe4707507a03a84b96d3afff89663efa93e68d530630c974" },
         { side: "left",  hash: "3f390c5f73909c9b01337a27f9ce0154442ef6f6e4b153a0c5d528ef1aae2a2b" },
-        { side: "right", hash: "9a896f3f95dd724e92941217d00bace271dd45b0b370626fe3a1b325cc5fd3af" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
+        { side: "right", hash: "59e93aaca23580e7f136fc1437db2dacc168e7152b2318e0c3b4f084b9b822ea" },
+        { side: "right", hash: "dc0723b609487b4c620f04b7c310bf5f3d4ad7d71ed3983aa10774d40d4c73cd" },
+        { side: "right", hash: "e3d832edef0c9bbca430a08c9dc699d2b9c735d480af565f1df83847e72ac235" }
       ]
     },
     "kpi:orders": {
@@ -287,7 +288,7 @@
       unitSuffix: " orders",
       tamperDeltaSmall: 1,
       tamperDeltaLarge: 12,
-      leaf_index: 8,
+      leaf_index: 10,
       claim: {
         claim_id: "kpi:orders",
         kind: "kpi",
@@ -299,11 +300,11 @@
       },
       merkle_path: [
         { side: "right", hash: "756fb78043803984ed0912ce775b11176de61a028fa7f8cdb1786a446d191cd5" },
-        { side: "right", hash: "d77f1f1bd30907dcb46d99d6b4e8ad8f81d17b51a4c54408a64ce88bee29f11c" },
-        { side: "right", hash: "868a3d053e62e7be872cbe1505b4c244f30933e0904409c62d729994ccee284f" },
-        { side: "left",  hash: "1dc3ccdfc391d82ffe6f62eaaa2cfd9ebbb83e40809117a60d3eb90d3c7c1138" },
-        { side: "right", hash: "675c96f1c724eb8e8397ffd200604983b9f2c4deeb8fd72c12456203824dcfcf" },
-        { side: "right", hash: "30d4b21f95ebef10883889582a50b347a25521d76716b59e7fe830c835b16ff5" }
+        { side: "left",  hash: "4146aab1bd26d070359d844ceb85afe4dd2d5b80a91b70b8de4eacba0deca55f" },
+        { side: "right", hash: "e606b08541c239543ba1dae0f767b804fc3a31d27c80125eae4504138dafb947" },
+        { side: "left",  hash: "6018951986543e00aef696c935c769e7dfcca4cf1b5b481b5ca69439d98caa29" },
+        { side: "right", hash: "dc0723b609487b4c620f04b7c310bf5f3d4ad7d71ed3983aa10774d40d4c73cd" },
+        { side: "right", hash: "e3d832edef0c9bbca430a08c9dc699d2b9c735d480af565f1df83847e72ac235" }
       ]
     }
   };
@@ -336,7 +337,7 @@
       close_digest: CLOSE_DIGEST,
       shop: "Maya's Handmade Shop (Golden Demo)",
       verified: trace.verified,
-      total_claims_in_close: 42,
+      total_claims_in_close: 44,
       redacted_fields: REDACTED_FIELDS
     };
   }

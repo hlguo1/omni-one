@@ -131,7 +131,7 @@ class OmniOneAPIFactory:
             return {
                 "status": "alive",
                 "service": "omni-one",
-                "version": "1.0.0",
+                "version": "4.1.0",
             }
 
         @app.get("/readiness", tags=["Health"])

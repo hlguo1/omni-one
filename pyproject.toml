@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omni-one"
-version = "1.1.0"
+version = "4.1.0"
 description = "Deterministic-first local intelligence platform: 4-layer pipeline + ontology twin + grounded AI. Seller OS included."
 readme = "README.md"
 license = { text = "Apache-2.0" }

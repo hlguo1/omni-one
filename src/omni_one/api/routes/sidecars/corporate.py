@@ -31,19 +31,31 @@ def mount_corporate_sidecar_routes(app: FastAPI) -> None:
         close_dir = payload.get("close_dir")
         source_folder = payload.get("folder")
         expected_prev = payload.get("expected_prev_chain")
+        expected_chain = payload.get("expected_chain_hash")
         recompute = bool(payload.get("recompute", False))
 
         if close_dir:
             cdir = _resolve_folder_or_400(str(close_dir))
             sdir = _resolve_folder_or_400(str(source_folder)) if source_folder else None
-            res = verify_close_bundle(cdir, source_folder=sdir, expected_prev_chain=expected_prev, recompute=recompute)
+            res = verify_close_bundle(
+                cdir,
+                source_folder=sdir,
+                expected_prev_chain=expected_prev,
+                recompute=recompute,
+                expected_chain_hash=expected_chain,
+            )
             bump("close_verifies_total")
             return res
 
         close_obj = payload.get("close")
         proof_obj = payload.get("proof")
         if isinstance(close_obj, dict) and isinstance(proof_obj, dict):
-            res = verify_close_proof(close_obj, proof_obj, expected_prev_chain=expected_prev)
+            res = verify_close_proof(
+                close_obj,
+                proof_obj,
+                expected_prev_chain=expected_prev,
+                expected_chain_hash=expected_chain,
+            )
             bump("close_verifies_total")
             return res
 

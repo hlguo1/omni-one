@@ -35,7 +35,7 @@
   <text x="44" y="274" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#92400e">2. Accounting State → close_digest</text>
   <text x="44" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#334155">Canonical JCS over KPIs, reorders, SKU P&amp;L</text>
   <rect x="44" y="318" width="258" height="28" rx="6" fill="#0f172a"/>
-  <text x="56" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#fbbf24">close_digest: 21fba89c… (±$1 fails)</text>
+  <text x="56" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#fbbf24">close_digest: d9b5321d… (±$1 fails)</text>
 
   <!-- Right Panel: RFC-6962 Evidence Merkle Tree & Selective Disclosure -->
   <rect x="340" y="78" width="752" height="280" rx="14" fill="#ffffff" stroke="#4f46e5" stroke-width="1.8"/>
@@ -45,8 +45,8 @@
 
   <!-- Merkle Root -->
   <rect x="488" y="124" width="320" height="44" rx="9" fill="#0f172a"/>
-  <text x="648" y="143" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#34d399">evidence_root (42 cited claims)</text>
-  <text x="648" y="160" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">f4d24d2d637b04f7… · 0x01 nodes</text>
+  <text x="648" y="143" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#34d399">evidence_root (44 cited claims)</text>
+  <text x="648" y="160" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">17a06db4ea1faa22… · 0x01 nodes</text>
 
   <!-- Tree Edges Level 1 -->
   <line x1="590" y1="168" x2="480" y2="198" stroke="#94a3b8" stroke-width="2"/>

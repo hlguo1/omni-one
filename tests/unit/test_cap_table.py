@@ -1022,12 +1022,12 @@ def test_rfc6962_merkle_domain_separation_independent_verification() -> None:
     ).hexdigest()
     assert cap_table._merkle_root([leaf_a, leaf_b]) == expected_root
 
-    # Odd leaf count duplicates final leaf
+    # RFC-6962 §2.1 3-leaf split (k = 2): H(H(a, b), c) != [a, b, c, c]
     leaf_c = cap_table._hash_leaf("claim-c")
     n0 = hashlib.sha256(b"\x01" + bytes.fromhex(leaf_a) + bytes.fromhex(leaf_b)).hexdigest()
-    n1 = hashlib.sha256(b"\x01" + bytes.fromhex(leaf_c) + bytes.fromhex(leaf_c)).hexdigest()
-    expected_odd = hashlib.sha256(b"\x01" + bytes.fromhex(n0) + bytes.fromhex(n1)).hexdigest()
-    assert cap_table._merkle_root([leaf_a, leaf_b, leaf_c]) == expected_odd
+    expected_three = hashlib.sha256(b"\x01" + bytes.fromhex(n0) + bytes.fromhex(leaf_c)).hexdigest()
+    assert cap_table._merkle_root([leaf_a, leaf_b, leaf_c]) == expected_three
+    assert cap_table._merkle_root([leaf_a, leaf_b, leaf_c, leaf_c]) != expected_three
 
 
 def test_randomized_property_fuzz_25_rounds_zero_conservation_drift() -> None:

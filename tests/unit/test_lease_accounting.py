@@ -571,7 +571,7 @@ def test_17_demo_merkle_root_golden_pinned() -> None:
     res = audit_leases(demo=True)
     assert (
         res["lease842_merkle_root"]
-        == "024b1da38e8b88ff7ef756e5ef6b133ba6023df2801f7e8041e7bacff5f77707"
+        == "2cc5a181ee60dab60ad7f891263abd07094bde4321b961bf3d9ead1f0f59bb31"
     )
 
 

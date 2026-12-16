@@ -54,9 +54,9 @@ Ingests 10 channels out of the box (Shopify, Etsy, Amazon, TikTok Shop, eBay, Wo
 ## Core Guarantees
 
 - **Zero-LLM Arithmetic**: `Decimal` integer minor units (`ROUND_HALF_UP`, 0-decimal `JPY`) + `fractions.Fraction` Hamilton Largest-Remainder apportionment; LLMs never touch math ([`ADR-0001`](docs/adr/0001-zero-llm-arithmetic.md)).
-- **Cryptographically Verifiable Proofs (VCP v1)**: RFC-6962 SHA-256 Merkle trees + RFC-8785 JCS canonical JSON with `O(log N)` selective disclosure and standalone stdlib `verify.py` audit packets ([`ADR-0003`](docs/adr/0003-vcp-v1-rfc6962-rfc8785-parity.md)).
+- **Cryptographically Verifiable Proofs (VCP v1)**: RFC-6962 §2.1 SHA-256 Merkle trees + RFC-8785 JCS canonical JSON with `O(log N)` selective disclosure and standalone stdlib `verify.py` audit packets ([`ADR-0003`](docs/adr/0003-vcp-v1-rfc6962-rfc8785-parity.md)). Standalone bundle checks prove internal consistency (`self_consistent_bundle_only`); pass `--expected-chain-hash` for independent externally anchored verification ([`VERIFIABLE_CLOSE_PROTOCOL.md`](docs/VERIFIABLE_CLOSE_PROTOCOL.md)).
 - **Offline-First & Zero-PII**: Runs 100% locally with `$0` default API spend, zero external telemetry, and salted SHA-256 customer redaction on PII surfaces ([`SECURITY.md`](SECURITY.md)).
-- **Fast Single-Process Runtime**: `~17 ms` cold `import omni_one` via PEP 562 lazy loading across Quad-Facade surfaces — CLI, FastAPI REST, MCP, and Python/TS SDKs ([`ARCHITECTURE.md`](ARCHITECTURE.md)).
+- **Fast Single-Process Runtime**: Sub-50 ms cold `import omni_one` via PEP 562 lazy loading across Quad-Facade surfaces — CLI, FastAPI REST, MCP, and Python/TS SDKs ([`ARCHITECTURE.md`](ARCHITECTURE.md)).
 
 ---
 
@@ -94,12 +94,14 @@ omni-one completion zsh                      # dynamic bash/zsh/fish completions
 ## Verification & Benchmarks
 
 ```bash
-make verify          # ruff, mypy, docs-check, sdk-check, pwa-smoke, mcp-inspect & pytest
-make test-parallel   # 2-shard parallel test runner (5,004+ algebraic property proofs)
-make bench           # 44 deterministic offline latency & throughput workloads
+make verify                                          # ruff, mypy, docs-check, sdk-check, pwa-smoke, mcp-inspect & pytest
+pytest tests/unit/test_property_invariants.py -q     # 5,004+ seeded property-invariant checks
+python3 evals/run.py --corpus evals/corpus           # Golden close & corpus invariant suite
+make test-parallel                                   # 2-shard parallel full test runner
+make bench                                           # 44 deterministic offline latency & throughput workloads
 ```
 
-All `44` deterministic engine workloads, conservation assertions, and cold-import budgets (`~17 ms`) are documented in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All `44` deterministic engine workloads, conservation assertions, and runtime telemetry are documented in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ---
 
