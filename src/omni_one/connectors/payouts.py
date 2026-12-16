@@ -93,8 +93,38 @@ def _payout_id_of(row: dict[str, Any]) -> str:
         return ""
 
 
+def _is_non_order_adjustment(ev: Any) -> bool:
+    if not isinstance(ev, dict):
+        return False
+    md = ev.get("metadata")
+    if isinstance(md, dict):
+        sig = str(md.get("signal") or "").lower()
+        return sig in ("platform_fee", "shipping_cost", "amazon_adjustment")
+    return False
+
+
+def _candidate_ids(ev: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
+    raw_md = ev.get("metadata")
+    md: dict[str, Any] = raw_md if isinstance(raw_md, dict) else {}
+    for raw in (
+        _payout_id_of(ev),
+        str(md.get("referenced_order_id") or "").strip(),
+        str(md.get("paypal_txn_id") or "").strip(),
+    ):
+        if raw:
+            ids.append(raw)
+            stripped = raw.lstrip("#")
+            if stripped and stripped != raw:
+                ids.append(stripped)
+            low = stripped.lower()
+            if low and low not in ids:
+                ids.append(low)
+    return ids
+
+
 def reconcile(orders: list[dict[str, Any]], payouts: list[dict[str, Any]]) -> dict[str, Any]:
-    """Match payout rows to order GMVs.
+    """Match payout rows to order GMVs (grouping multi-line orders by order_id).
 
     orders: canonical order events (with metadata gmv/fees/order_id)
     payouts: canonical events OR raw row dicts (with order ref + amount/net/fees)
@@ -103,55 +133,93 @@ def reconcile(orders: list[dict[str, Any]], payouts: list[dict[str, Any]]) -> di
     try:
         orders = list(orders or [])
         payouts = list(payouts or [])
-        # index payouts by order id
+
+        # Index payouts by all normalized candidate IDs & collect non-adjustment payout amounts
         payout_by_id: dict[str, dict[str, Any]] = {}
         payout_amounts: list[float] = []
-        for p in payouts:
-            try:
-                pid = _payout_id_of(p) if isinstance(p, dict) else ""
-                if pid:
-                    payout_by_id[pid] = p
-                payout_amounts.append(_gmv_of(p) if isinstance(p, dict) else 0.0)
-            except Exception:
-                continue
-        matched: list[str] = []
-        unmatched: list[str] = []
-        order_total = 0.0
-        order_fees = 0.0
-        for o in orders:
-            try:
-                oid = _order_id_of(o) if isinstance(o, dict) else ""
-                gmv = _gmv_of(o) if isinstance(o, dict) else 0.0
-                fees = _fees_of(o) if isinstance(o, dict) else 0.0
-                order_total += gmv
-                order_fees += fees
-                hit = False
-                if oid and oid in payout_by_id:
-                    hit = True
-                else:
-                    # amount match within 1 cent (abs comparison for refunds)
-                    for pa in payout_amounts:
-                        try:
-                            if abs(abs(gmv) - abs(pa)) < 0.011 and abs(gmv) > 0:
-                                hit = True
-                                break
-                        except Exception:
-                            continue
-                # fee/shipping adjustments: emit conceptually via fee_delta (no new events needed)
-                if hit:
-                    matched.append(oid or str(gmv))
-                else:
-                    unmatched.append(oid or str(gmv))
-            except Exception:
-                continue
         payout_total = 0.0
         payout_fees = 0.0
         for p in payouts:
             try:
-                payout_total += _gmv_of(p) if isinstance(p, dict) else 0.0
-                payout_fees += _fees_of(p) if isinstance(p, dict) else 0.0
+                if not isinstance(p, dict):
+                    continue
+                payout_fees += _fees_of(p)
+                if _is_non_order_adjustment(p):
+                    continue
+                g_p = _gmv_of(p)
+                payout_total += g_p
+                payout_amounts.append(g_p)
+                for cid in _candidate_ids(p):
+                    payout_by_id.setdefault(cid, p)
             except Exception:
                 continue
+
+        # Aggregate payout totals per matched group key too (e.g. charge + refund for same ref order)
+        payout_sum_by_id: dict[str, float] = {}
+        for p in payouts:
+            if not isinstance(p, dict) or _is_non_order_adjustment(p):
+                continue
+            g_p = _gmv_of(p)
+            for cid in _candidate_ids(p):
+                payout_sum_by_id[cid] = payout_sum_by_id.get(cid, 0.0) + g_p
+
+        # Group multi-line orders by normalized order_id while preserving unique unkeyed rows
+        order_groups: list[tuple[str, float, float, list[str]]] = []
+        group_index: dict[str, int] = {}
+        non_order_fees = 0.0
+
+        for idx, o in enumerate(orders):
+            try:
+                if not isinstance(o, dict):
+                    continue
+                if _is_non_order_adjustment(o):
+                    non_order_fees += _fees_of(o)
+                    continue
+                oid = _order_id_of(o)
+                gmv = _gmv_of(o)
+                fees = _fees_of(o)
+                cands = _candidate_ids(o)
+                key = oid.lstrip("#").lower() if oid else f"__row_{idx}"
+                if oid and key in group_index:
+                    gi = group_index[key]
+                    disp, g_acc, f_acc, cid_list = order_groups[gi]
+                    for cid in cands:
+                        if cid not in cid_list:
+                            cid_list.append(cid)
+                    order_groups[gi] = (disp, g_acc + gmv, f_acc + fees, cid_list)
+                else:
+                    group_index[key] = len(order_groups)
+                    order_groups.append((oid, gmv, fees, cands))
+            except Exception:
+                continue
+
+        matched: list[str] = []
+        unmatched: list[str] = []
+        order_total = 0.0
+        order_fees = non_order_fees
+        for oid, gmv, fees, cands in order_groups:
+            order_total += gmv
+            order_fees += fees
+            hit = False
+            for cid in cands:
+                if cid in payout_by_id:
+                    hit = True
+                    break
+            if not hit:
+                # amount match within 1 cent (abs comparison for refunds / grouped payout totals)
+                for pa in payout_amounts:
+                    try:
+                        if abs(abs(gmv) - abs(pa)) < 0.011 and abs(gmv) > 0:
+                            hit = True
+                            break
+                    except Exception:
+                        continue
+            label = oid or str(round(gmv, 2))
+            if hit:
+                matched.append(label)
+            else:
+                unmatched.append(label)
+
         fee_delta = round(order_fees - payout_fees, 2)
         return {
             "matched": sorted(matched),

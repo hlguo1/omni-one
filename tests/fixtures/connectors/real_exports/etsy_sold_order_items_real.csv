@@ -1,0 +1,4 @@
+Sale Date,Item Name,Buyer,Quantity,Price,Coupon Code,Coupon Details,Discount Amount,Shipping Discount,Order Shipping,Order Sales Tax,Item Total,Currency,Transaction ID,Order ID,SKU
+11/15/2025,Ceramic Mug,buyer1,2,30.00,SAVE10,10% off,6.00,4.00,9.00,7.00,54.00,USD,TX1,9001,CM-01
+11/15/2025,Beeswax Candle,buyer1,1,40.00,SAVE10,10% off,4.00,4.00,9.00,7.00,36.00,USD,TX2,9001,BC-03
+11/16/2025,Linen Apron,buyer2,1,60.00,,,,0.00,6.00,4.00,60.00,USD,TX3,9002,LA-02

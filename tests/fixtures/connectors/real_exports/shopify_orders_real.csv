@@ -1,0 +1,6 @@
+Name,Email,Financial Status,Paid at,Fulfillment Status,Currency,Subtotal,Shipping,Taxes,Total,Discount Code,Discount Amount,Shipping Method,Created at,Lineitem quantity,Lineitem name,Lineitem price,Lineitem compare at price,Lineitem sku,Billing City,Shipping City,Shipping Country,Payment Method,Refunded Amount,Vendor
+#1001,alice@example.com,paid,2025-11-15 10:05:00 -0800,fulfilled,USD,120.00,12.00,9.60,141.60,FALL10,10.00,Priority Mail,2025-11-15 10:00:00 -0800,2,Ceramic Mug,35.00,45.00,CM-01,Seattle,Seattle,US,Shopify Payments,0.00,Clay Supply Co
+#1001,alice@example.com,paid,2025-11-15 10:05:00 -0800,fulfilled,USD,,,,,,FALL10,,2025-11-15 10:00:00 -0800,1,Linen Apron,50.00,65.00,LA-02,Seattle,Seattle,US,Shopify Payments,,Loom Textiles
+#1002,bob@example.com,paid,2025-11-15 14:20:00 -0800,fulfilled,USD,80.00,8.00,6.40,94.40,,,Ground Advantage,2025-11-15 14:15:00 -0800,2,Beeswax Candle,40.00,50.00,BC-03,Portland,Portland,US,Shopify Payments,0.00,Hive Works
+#1003,carol@example.com,pending,,unfulfilled,USD,60.00,5.00,4.80,69.80,,,Standard,2025-11-16 09:00:00 -0800,1,Ceramic Mug,60.00,70.00,CM-01,Austin,Austin,US,Manual,0.00,Clay Supply Co
+#1004,dave@example.com,refunded,2025-11-16 11:10:00 -0800,fulfilled,USD,35.00,0.00,2.80,37.80,,,Ground Advantage,2025-11-16 11:00:00 -0800,1,Ceramic Mug,35.00,45.00,CM-01,Denver,Denver,US,Shopify Payments,37.80,Clay Supply Co

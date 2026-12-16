@@ -58,7 +58,7 @@ flowchart TD
 1. **Layer 1 — Ingestion & Validation (`<1 ms`, `layer_1_ingestion.py`):** Normalizes 10-channel schemas, filters malformed rows, prevents Stripe/PayPal GMV double-counting, and attaches verbatim `[file:line]` citations.
 2. **Layer 2 — Statistical Anomaly Detection (`<10 ms`, `layer_2_statistical.py`):** Deterministic Z-score, threshold, and distribution checks grounded in exact source lines.
 3. **Layer 3 — ML Features & Ranking (`<100 ms`, `layer_3_ml_features.py`):** Deterministic feature engineering, EWMA demand velocity smoothing (`alpha = 0.35`), and dollar-impact priority ranking.
-4. **Layer 4 — Gated LLM Synthesis (Mock-by-default, `98.8%` bypass):** Invoked only when explicitly opted-in and within `SELLER_MAX_LLM_USD` (`cost_ledger.py`); strictly prohibited from performing arithmetic ([ADR-0001](../adr/0001-zero-llm-arithmetic.md)).
+4. **Layer 4 — Gated LLM Synthesis (Mock-by-default, `$0` budget):** Invoked only when explicitly opted in and within `SELLER_MAX_LLM_USD` (`cost_ledger.py`); strictly prohibited from performing arithmetic ([ADR-0001](../adr/0001-zero-llm-arithmetic.md)).
 
 ---
 

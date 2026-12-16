@@ -51,14 +51,33 @@ _FILENAME_HINTS: dict[str, list[str]] = {
 
 # header fingerprints (lower substrings) per channel
 _HEADER_HINTS: dict[str, list[str]] = {
-    "shopify": ["lineitem", "financial status", "fulfillment status", "order name", "created at"],
-    "etsy": ["listing", "sale date", "receipt", "item total", "ship name", "deposit date"],
-    "amazon": ["asin", "purchase-date", "fulfillment-channel", "sales-channel", "order-id", "ship-service-level"],
+    "shopify": [
+        "lineitem", "financial status", "fulfillment status", "order name",
+        "created at", "refunded amount", "lineitem sku", "shipping method",
+    ],
+    "etsy": [
+        "listing", "sale date", "receipt", "item total", "ship name", "deposit date",
+        "card processing fees", "order value", "adjusted order total", "order net",
+        "order shipping", "variations",
+    ],
+    "amazon": [
+        "asin", "purchase-date", "fulfillment-channel", "sales-channel",
+        "order-id", "ship-service-level", "settlement id", "product sales",
+        "selling fees", "fba fees", "other transaction fees", "marketplace withheld tax",
+    ],
     "tiktok": ["order created time", "seller sku", "order amount", "tiktok"],
     "ebay": ["item title", "sold price", "final value fee", "sale date"],
     "woocommerce": ["order number", "tax total", "shipping total", "fee total", "billing email", "coupon"],
-    "stripe": ["balance transaction", "charge id", "created (utc)", "statement descriptor"],
-    "paypal": ["from email", "time zone", "timezone", "gross", "transaction id"],
+    "stripe": [
+        "balance transaction", "balance_transaction_id", "reporting_category",
+        "charge id", "created (utc)", "created_utc", "available_on_utc",
+        "automatic_payout_id", "statement descriptor", "customer_facing_amount", "source_id",
+    ],
+    "paypal": [
+        "from email", "from email address", "time zone", "timezone",
+        "payment status", "balance impact", "reference txn id",
+        "transaction id", "item title", "transaction event code",
+    ],
     "square": ["gross sales", "net sales", "tender", "total collected"],
     "faire": ["retailer", "wholesale price", "retail price", "brand"],
 }

@@ -130,31 +130,75 @@ _REQUIRED_FILES = (
 )
 
 
-def _jcs_normalize(obj: object) -> object:
-    """RFC-8785 (JCS) compatible numeric & key normalization."""
-    if isinstance(obj, bool) or obj is None:
-        return obj
+def _jcs_float_to_str(value: float) -> str:
+    if value != value or value == float("inf") or value == float("-inf"):
+        raise ValueError(f"RFC 8785 JCS forbids non-finite float: {value!r}")
+    if value == 0.0:
+        return "0"
+    sign = "-" if value < 0.0 else ""
+    abs_val = -value if value < 0.0 else value
+    rep = repr(abs_val)
+    if "e" in rep or "E" in rep:
+        mant, exp_s = rep.lower().split("e", 1)
+        exp = int(exp_s)
+    else:
+        mant = rep
+        exp = 0
+    if "." in mant:
+        dot = mant.index(".")
+        frac_len = len(mant) - dot - 1
+        mant_digits = mant[:dot] + mant[dot + 1:]
+    else:
+        frac_len = 0
+        mant_digits = mant
+    exp_total = exp - frac_len
+    stripped = mant_digits.lstrip("0")
+    if not stripped:
+        return "0"
+    digits = stripped.rstrip("0")
+    trailing = len(stripped) - len(digits)
+    exp_total += trailing
+    k = len(digits)
+    n = exp_total + k
+
+    if k <= n <= 21:
+        core = digits + ("0" * (n - k))
+    elif 0 < n <= 21:
+        core = f"{digits[:n]}.{digits[n:]}"
+    elif -6 < n <= 0:
+        core = f"0.{'0' * (-n)}{digits}"
+    else:
+        exp_out = n - 1
+        exp_sign = "+" if exp_out >= 0 else ""
+        if k == 1:
+            core = f"{digits}e{exp_sign}{exp_out}"
+        else:
+            core = f"{digits[0]}.{digits[1:]}e{exp_sign}{exp_out}"
+    return f"{sign}{core}"
+
+
+def _serialize_jcs(obj: object) -> str:
+    if obj is None:
+        return "null"
+    if isinstance(obj, bool):
+        return "true" if obj else "false"
+    if isinstance(obj, int):
+        return str(obj)
     if isinstance(obj, float):
-        if obj == 0.0:
-            return 0
-        if obj.is_integer() and abs(obj) < 1e15:
-            return int(obj)
-        return obj
+        return _jcs_float_to_str(obj)
+    if isinstance(obj, str):
+        return json.dumps(obj, ensure_ascii=False)
     if isinstance(obj, dict):
-        return {str(k): _jcs_normalize(v) for k, v in obj.items()}
+        items = sorted(((str(k), v) for k, v in obj.items()), key=lambda kv: kv[0].encode("utf-16-be"))
+        parts = [f"{json.dumps(k, ensure_ascii=False)}:{_serialize_jcs(v)}" for k, v in items]
+        return "{" + ",".join(parts) + "}"
     if isinstance(obj, (list, tuple)):
-        return [_jcs_normalize(v) for v in obj]
-    return obj
+        return "[" + ",".join(_serialize_jcs(v) for v in obj) + "]"
+    return json.dumps(str(obj), ensure_ascii=False)
 
 
 def _canonical_json(obj: object) -> str:
-    return json.dumps(
-        _jcs_normalize(obj),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=str,
-    )
+    return _serialize_jcs(obj)
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -177,17 +221,13 @@ def _hash_node(left_hex: str, right_hex: str) -> str:
 
 
 def _merkle_root(leaf_hashes: list[str]) -> str:
-    if not leaf_hashes:
+    n = len(leaf_hashes)
+    if n == 0:
         return _EMPTY_ROOT
-    level = list(leaf_hashes)
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(_hash_node(level[i], level[i + 1]))
-        level = next_level
-    return level[0]
+    if n == 1:
+        return leaf_hashes[0]
+    k = 1 << ((n - 1).bit_length() - 1)
+    return _hash_node(_merkle_root(leaf_hashes[:k]), _merkle_root(leaf_hashes[k:]))
 
 
 def _verify_merkle_proof(
@@ -246,8 +286,10 @@ def _compute_chain_hash(
     inputs_root: str,
     shop: str,
     date_str: str,
+    claim_count: int | None = None,
+    input_files_count: int | None = None,
 ) -> str:
-    body = {
+    body: dict[str, object] = {
         "chain_prev": chain_prev or GENESIS_CHAIN,
         "close_digest": close_digest,
         "evidence_root": evidence_root,
@@ -255,6 +297,10 @@ def _compute_chain_hash(
         "shop": shop,
         "date": date_str,
     }
+    if claim_count is not None:
+        body["claim_count"] = int(claim_count)
+    if input_files_count is not None:
+        body["input_files_count"] = int(input_files_count)
     return _sha256_text(_canonical_json(body))
 
 
@@ -273,7 +319,7 @@ def _is_non_neg_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
-def verify_directory(packet_dir: Path) -> dict[str, object]:
+def verify_directory(packet_dir: Path, expected_chain_hash: str | None = None) -> dict[str, object]:
     root = packet_dir.resolve()
     checks: list[dict[str, object]] = []
     tampered_files: list[str] = []
@@ -552,16 +598,24 @@ def verify_directory(packet_dir: Path) -> dict[str, object]:
             vcp_issues.append("chain_hash != manifest.vcp")
 
         claims_raw = proof_data.get("claims")
+        raw_cc = proof_data.get("claim_count")
+        cc_arg = raw_cc if _is_non_neg_int(raw_cc) else None
         if isinstance(claims_raw, list):
             recomputed_ev = _merkle_root([_hash_leaf(_canonical_json(c)) for c in claims_raw])
             if recomputed_ev != ev_root:
                 vcp_issues.append("recomputed claims evidence_root mismatch")
+            if cc_arg is None or cc_arg != len(claims_raw):
+                vcp_issues.append(f"claim_count ({raw_cc}) != len(claims) ({len(claims_raw)})")
 
         in_manifest_raw = proof_data.get("input_manifest")
+        raw_fc = proof_data.get("input_files_count")
+        fc_arg = raw_fc if _is_non_neg_int(raw_fc) else None
         if isinstance(in_manifest_raw, list):
             recomputed_in = _merkle_root([_hash_leaf(_canonical_json(e)) for e in in_manifest_raw])
             if recomputed_in != in_root:
                 vcp_issues.append("recomputed input_manifest inputs_root mismatch")
+            if fc_arg is None or fc_arg != len(in_manifest_raw):
+                vcp_issues.append(f"input_files_count ({raw_fc}) != len(input_manifest) ({len(in_manifest_raw)})")
 
         recomputed_chain = _compute_chain_hash(
             p_prev,
@@ -570,6 +624,8 @@ def verify_directory(packet_dir: Path) -> dict[str, object]:
             in_root,
             str(proof_data.get("shop", close_data.get("shop", ""))),
             str(proof_data.get("date", close_data.get("date", ""))),
+            claim_count=int(cc_arg) if cc_arg is not None else None,
+            input_files_count=int(fc_arg) if fc_arg is not None else None,
         )
         if not p_chain or recomputed_chain != p_chain:
             vcp_issues.append("chain_hash recomputation mismatch")
@@ -581,6 +637,12 @@ def verify_directory(packet_dir: Path) -> dict[str, object]:
             if not vcp_issues
             else "; ".join(vcp_issues),
         )
+        if expected_chain_hash is not None:
+            _add(
+                "external_anchor",
+                bool(p_chain) and p_chain == expected_chain_hash,
+                f"expected={expected_chain_hash[:16]} actual={p_chain[:16]}",
+            )
 
     # 5. Verify disclosure_proof.json RFC-6962 Merkle inclusion proof
     if disclosure_data is None or proof_data is None:
@@ -703,6 +765,7 @@ def verify_directory(packet_dir: Path) -> dict[str, object]:
             else "; ".join(ledger_issues[:5]),
         )
 
+    trust_scope = "externally_anchored" if expected_chain_hash is not None else "self_consistent_bundle_only"
     verified = all(bool(c["ok"]) for c in checks)
     passed_n = sum(1 for c in checks if c["ok"])
     failed_names = [str(c["name"]) for c in checks if not c["ok"]]
@@ -720,6 +783,7 @@ def verify_directory(packet_dir: Path) -> dict[str, object]:
         "date": close_date,
         "packet_merkle_root": expected_merkle_root,
         "vcp": manifest_vcp,
+        "trust_scope": trust_scope,
         "checks": checks,
         "tampered_files": tampered_files,
         "missing_files": missing_files,
@@ -740,6 +804,7 @@ def _render_human(report: dict[str, object]) -> str:
         f"  Packet Version:     {report.get('packet_version', '')}",
         f"  Shop / Date:        {report.get('shop', '')} ({report.get('date', '')})",
         f"  Packet Merkle Root: {report.get('packet_merkle_root', '')}",
+        f"  Trust Scope:        {report.get('trust_scope', 'self_consistent_bundle_only')}",
         "",
         "VERIFICATION CHECKS",
         sep,
@@ -774,6 +839,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to audit packet directory (default: directory containing verify.py).",
     )
     parser.add_argument(
+        "--expected-chain-hash",
+        dest="expected_chain_hash",
+        default=None,
+        help="Optional external anchor chain_hash for independent tamper verification.",
+    )
+    parser.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
@@ -781,7 +852,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     target = Path(args.packet_dir) if args.packet_dir else Path(__file__).resolve().parent
-    report = verify_directory(target)
+    report = verify_directory(target, expected_chain_hash=args.expected_chain_hash)
     if args.as_json:
         print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False))
     else:
@@ -1251,6 +1322,7 @@ def _verify_blobs(
     target_kind: str,
     blobs: dict[str, bytes],
     pre_checks: list[dict[str, Any]] | None = None,
+    expected_chain_hash: str | None = None,
 ) -> dict[str, Any]:
     """Run all 5 independent verification layers over an in-memory map of packet files."""
     checks: list[dict[str, Any]] = list(pre_checks or [])
@@ -1496,16 +1568,24 @@ def _verify_blobs(
             vcp_issues.append("chain_hash != manifest.vcp")
 
         claims_raw = proof_data.get("claims")
+        raw_cc = proof_data.get("claim_count")
+        cc_arg = raw_cc if _is_non_neg_int(raw_cc) else None
         if isinstance(claims_raw, list):
             recomputed_ev = merkle_root([hash_leaf(canonical_json(c)) for c in claims_raw])
             if recomputed_ev != ev_root:
                 vcp_issues.append("recomputed claims evidence_root mismatch")
+            if cc_arg is None or cc_arg != len(claims_raw):
+                vcp_issues.append(f"claim_count ({raw_cc}) != len(claims) ({len(claims_raw)})")
 
         in_manifest_raw = proof_data.get("input_manifest")
+        raw_fc = proof_data.get("input_files_count")
+        fc_arg = raw_fc if _is_non_neg_int(raw_fc) else None
         if isinstance(in_manifest_raw, list):
             recomputed_in = merkle_root([hash_leaf(canonical_json(e)) for e in in_manifest_raw])
             if recomputed_in != in_root:
                 vcp_issues.append("recomputed input_manifest inputs_root mismatch")
+            if fc_arg is None or fc_arg != len(in_manifest_raw):
+                vcp_issues.append(f"input_files_count ({raw_fc}) != len(input_manifest) ({len(in_manifest_raw)})")
 
         recomputed_chain = compute_chain_hash(
             p_prev,
@@ -1514,6 +1594,8 @@ def _verify_blobs(
             in_root,
             str(proof_data.get("shop", close_data.get("shop", ""))),
             str(proof_data.get("date", close_data.get("date", ""))),
+            claim_count=int(cc_arg) if cc_arg is not None else None,
+            input_files_count=int(fc_arg) if fc_arg is not None else None,
         )
         if not p_chain or recomputed_chain != p_chain:
             vcp_issues.append("chain_hash recomputation mismatch")
@@ -1525,6 +1607,12 @@ def _verify_blobs(
             if not vcp_issues
             else "; ".join(vcp_issues),
         )
+        if expected_chain_hash is not None:
+            _add(
+                "external_anchor",
+                bool(p_chain) and p_chain == expected_chain_hash,
+                f"expected={expected_chain_hash[:16]} actual={p_chain[:16]}",
+            )
 
     # 5. Selective-disclosure Merkle inclusion proof
     if disclosure_data is None or proof_data is None:
@@ -1640,6 +1728,7 @@ def _verify_blobs(
             else "; ".join(ledger_issues[:5]),
         )
 
+    trust_scope = "externally_anchored" if expected_chain_hash is not None else "self_consistent_bundle_only"
     verified = all(bool(c["ok"]) for c in checks)
     passed_n = sum(1 for c in checks if c["ok"])
     failed_names = [str(c["name"]) for c in checks if not c["ok"]]
@@ -1658,6 +1747,7 @@ def _verify_blobs(
         "date": close_date,
         "packet_merkle_root": expected_merkle_root,
         "vcp": manifest_vcp,
+        "trust_scope": trust_scope,
         "checks": checks,
         "tampered_files": tampered_files,
         "missing_files": missing_files,
@@ -1774,7 +1864,10 @@ def _load_zip_blobs(zip_file: Path) -> tuple[dict[str, bytes] | None, list[dict[
     ]
 
 
-def verify_audit_packet(target: str | Path) -> dict[str, Any]:
+def verify_audit_packet(
+    target: str | Path,
+    expected_chain_hash: str | None = None,
+) -> dict[str, Any]:
     """Independently verify an Omni-One audit packet directory or `.zip` archive."""
     p = Path(target)
     target_str = str(target)
@@ -1802,6 +1895,7 @@ def verify_audit_packet(target: str | Path) -> dict[str, Any]:
             target_kind="directory",
             blobs=blobs,
             pre_checks=pre_checks,
+            expected_chain_hash=expected_chain_hash,
         )
 
     if p.is_file() and (p.suffix.lower() == ".zip" or zipfile.is_zipfile(p)):
@@ -1828,6 +1922,7 @@ def verify_audit_packet(target: str | Path) -> dict[str, Any]:
             target_kind="zip",
             blobs=zip_blobs,
             pre_checks=pre_checks,
+            expected_chain_hash=expected_chain_hash,
         )
 
     return {

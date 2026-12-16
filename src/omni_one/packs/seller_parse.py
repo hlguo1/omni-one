@@ -123,28 +123,129 @@ def _product_match(a: str, b: str, threshold: float = 0.72) -> bool:
 
 
 def _norm_header(h: str) -> str:
-    h_low = h.strip().lower()
-    h_norm = h_low.replace(" ", "_")
+    h_low = (h or "").lstrip("\ufeff").strip().lower()
+    h_clean = re.sub(r"[^a-z0-9]+", "_", h_low).strip("_")
+    h_norm = h_clean or h_low.replace(" ", "_")
+
+    # Exact non-colliding fields that must NOT collapse onto monetary/status/id buckets
+    exact_preserve = {
+        "shipping_method", "shipping_city", "shipping_state", "shipping_province",
+        "shipping_province_name", "shipping_zip", "shipping_postal", "shipping_country",
+        "shipping_street", "shipping_address1", "shipping_address2", "shipping_name",
+        "shipping_phone", "shipping_company", "shipping_discount", "shipping_credits",
+        "shipping_credits_tax", "shipping_tax", "shipping_label", "shipping_service",
+        "billing_method", "billing_city", "billing_state", "billing_province",
+        "billing_province_name", "billing_zip", "billing_country", "billing_street",
+        "billing_address1", "billing_address2", "billing_name", "billing_phone",
+        "billing_company",
+        "order_city", "order_state", "order_postal", "order_country", "order_notes",
+        "financial_status", "fulfillment_status", "refunded_amount",
+        "lineitem_compare_at_price", "compare_at_price", "lineitem_sku",
+        "lineitem_requires_shipping", "lineitem_taxable", "lineitem_fulfillment_status",
+        "lineitem_discount", "discount_amount", "discount_code", "coupon_code",
+        "subtotal", "taxes", "tax", "cancelled_at", "paid_at", "fulfilled_at",
+        "listing_id", "variation", "card_processing_fees", "reporting_category",
+    }
+    if h_norm in exact_preserve:
+        return h_norm
+
+    tokens = set(h_clean.split("_")) if h_clean else set()
+
+    # Address / geographic / tax / discount modifiers never turn columns into shipping/gmv/status
+    geo_or_meta_tokens = {
+        "method", "city", "state", "province", "zip", "postal", "country",
+        "street", "address", "address1", "address2", "phone", "company",
+        "discount", "tax", "taxes", "credit", "credits", "compare",
+        "requires", "taxable", "code", "notes", "note", "timezone",
+    }
+
+    exact_map = {
+        "order_id": "order_id",
+        "order_number": "order_id",
+        "order_no": "order_id",
+        "order_name": "order_id",
+        "receipt": "order_id",
+        "receipt_id": "order_id",
+        "sale_id": "order_id",
+        "order_date": "date",
+        "sale_date": "date",
+        "purchase_date": "date",
+        "created_at": "date",
+        "created": "date",
+        "settled": "date",
+        "settled_at": "date",
+        "timestamp": "date",
+        "date": "date",
+        "date_time": "date",
+        "quantity": "qty",
+        "lineitem_quantity": "qty",
+        "qty": "qty",
+        "units": "qty",
+        "lineitem_price": "gmv",
+        "order_total": "gmv",
+        "order_value": "gmv",
+        "item_total": "gmv",
+        "gross": "gmv",
+        "sales": "gmv",
+        "price": "gmv",
+        "total": "gmv",
+        "etsy_fee": "fees",
+        "shopify_fee": "fees",
+        "amazon_fee": "fees",
+        "fees": "fees",
+        "fee": "fees",
+        "commission": "fees",
+        "shipping": "shipping",
+        "shipping_amount": "shipping",
+        "shipping_paid": "shipping",
+        "shipping_cost": "shipping",
+        "postage": "shipping",
+        "delivery": "shipping",
+        "lineitem_name": "product",
+        "product": "product",
+        "listing": "product",
+        "listing_title": "product",
+        "sku": "product",
+        "title": "product",
+        "description": "product",
+        "item": "product",
+        "item_name": "product",
+        "customer": "customer",
+        "customer_name": "customer",
+        "buyer": "customer",
+        "recipient": "customer",
+        "fulfillment": "status",
+        "status": "status",
+        "state": "status",
+    }
+    if h_norm in exact_map:
+        return exact_map[h_norm]
+
+    # Token-guarded fallback for noisy fuzz variants like "Total ($)" or "Shipping Amt"
     mapping_ordered = [
-        ("order_id", ["order_id", "order_number", "receipt", "sale_id"]),
-        ("date", ["order_date", "created", "settled", "timestamp"]),
+        ("order_id", ["order_id", "order_number", "order_name", "receipt", "sale_id"]),
+        ("date", ["order_date", "purchase_date", "sale_date", "created", "settled", "timestamp"]),
         ("qty", ["quantity", "lineitem_quantity", "qty", "units"]),
-        ("gmv", ["lineitem_price", "order_total", "gross", "sales"]),
+        ("gmv", ["lineitem_price", "order_total", "order_value", "item_total", "gross", "sales"]),
         ("fees", ["etsy_fee", "shopify_fee", "amazon_fee", "fees", "fee", "commission"]),
         ("shipping", ["shipping", "postage", "delivery"]),
         ("product", ["lineitem_name", "product", "listing", "sku", "title", "description"]),
         ("customer", ["customer", "buyer", "recipient"]),
-        ("status", ["fulfillment", "status", "state"]),
+        ("status", ["fulfillment", "status"]),
         ("product", ["item"]),
         ("gmv", ["price", "total"]),
         ("date", ["date"]),
         ("order_id", ["order"]),
     ]
     for norm, variants in mapping_ordered:
+        if norm in ("shipping", "gmv", "status", "order_id") and (tokens & geo_or_meta_tokens):
+            continue
+        if norm == "shipping" and ("label" in tokens or "carrier" in tokens or "tracking" in tokens):
+            continue
         for v in variants:
             if v in h_norm or v.replace("_", " ") in h_low:
                 return norm
-    return h_norm
+    return h_norm or h_low.replace(" ", "_")
 
 
 __all__ = [

@@ -1,0 +1,8 @@
+Date,Time,TimeZone,Name,Type,Status,Currency,Gross,Fee,Net,From Email Address,To Email Address,Transaction ID,Reference Txn ID,Balance Impact,Item Title,Item ID,Quantity
+11/15/2025,11:20:00,PST,Jane Doe,Shopping Cart Payment,Completed,USD,90.00,-3.10,86.90,jane@example.com,shop@example.com,PP-101,,Credit,, ,1
+11/15/2025,11:20:00,PST,Jane Doe,Shopping Cart Item,Completed,USD,50.00,0.00,50.00,jane@example.com,shop@example.com,PP-101-A,PP-101,Memo,Linen Apron,LA-02,1
+11/15/2025,11:20:00,PST,Jane Doe,Shopping Cart Item,Completed,USD,40.00,0.00,40.00,jane@example.com,shop@example.com,PP-101-B,PP-101,Memo,Beeswax Candle,BC-03,1
+11/16/2025,09:00:00,PST,John Smith,Website Payment,Completed,USD,70.00,-2.52,67.48,john@example.com,shop@example.com,PP-102,,Credit,Ceramic Mug,CM-01,2
+11/16/2025,12:00:00,PST,Pending Buyer,Website Payment,Pending,USD,45.00,-1.80,43.20,p@example.com,shop@example.com,PP-103,,Memo,Ceramic Mug,CM-01,1
+11/17/2025,14:00:00,PST,Bank Transfer,General Withdrawal,Completed,USD,-154.38,0.00,-154.38,shop@example.com,,PP-W1,,Debit,,,
+11/17/2025,15:00:00,PST,Shipping Vendor,Express Checkout Payment,Completed,USD,-18.00,0.00,-18.00,shop@example.com,ship@vendor.com,PP-D1,,Debit,Postage,,1

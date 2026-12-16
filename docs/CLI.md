@@ -68,7 +68,7 @@ Capitalize commercial warehouse, HQ studio, and equipment leases offline in exac
 #    (Initial ROU Asset $677,584.19 | Initial Lease Liability $673,584.19 [ST $222,291.41 + LT $451,292.78 == $673,584.19])
 #    (ASC 842-20-50-6 Tie-Out: Undiscounted $740,289.60 - Imputed Interest $66,705.41 == $673,584.19 | Wtd Term 32.58 mo | IBR 6.52%)
 #    (Period-1 Expense $23,826.10 vs Cash $11,700.00 [LSE-WH-01 free-rent accretion +$2,081.58 M1 / +$2,093.03 M2])
-#    (Balanced 14-line CPA GL $709,449.81 DR == CR · 0c drift | Merkle Root 024b1da38e8b...5f77707)
+#    (Balanced 14-line CPA GL $709,449.81 DR == CR · 0c drift | Merkle Root 2cc5a181ee60...f59bb31)
 omni-one lease-accounting --demo
 
 # 2. Inspect Period 3 post-abatement or emit CPA Footnote Markdown / JSON with RFC-6962 Merkle root
@@ -87,7 +87,7 @@ Build transparent institutional M&A and fundraising valuations offline in exact 
 #    (CAPM WACC 12.48125% [Ke 13.625%, Kd_at 6.00%, 85/15] | PV Explicit 5-Yr UFCF $5,824,426.34)
 #    (Gordon EV [3.00% g] $22,239,234.44 [$1.3229/sh] | Exit-Mult EV [9.0x] $26,915,641.18 [$1.5978/sh])
 #    (Blended DCF EV $24,577,437.81 [TV 76.30%] + Net Cash +$270k -> Blended Equity $24,847,437.81 [$1.4604/sh · 17,014,513 FD])
-#    (Rule-of-40 50.00% OUTPERFORMER | 60/40 Football Field $16.58M - $19.68M - $23.50M | Merkle Root 50241a2b7684...54b3f514)
+#    (Rule-of-40 50.00% OUTPERFORMER | 60/40 Football Field $16.58M - $19.68M - $23.50M | Merkle Root a8bdace96e4e...60cd200)
 omni-one valuation --demo
 
 # 2. Stress-test strategic buyer WACC / exit multiple or emit Valuation Memo Markdown / JSON
@@ -124,7 +124,7 @@ Compose all **8 canonical corporate-finance engines** live in a single offline `
 # 1. Run built-in 2026-Q4 8-Engine Board Pack demo & write zero-CDN strict-CSP printable HTML packet (28,093 bytes)
 #    (Board Readiness: 63 / 100 [Grade D · CRITICAL_GOVERNANCE_ALERT] | 8/8 Pillars Verified [15, 10, 4, 8, 4, 4, 10, 8])
 #    (9 Ranked Board Resolutions: #1 DSCR 0.99x/FCCR 0.83x breach · #2 $800k FDIC uninsured · #3 Day-3 cash squeeze · #4 Founder 49.96%)
-#    (Merkle-of-Merkles Master Root [8 leaves, depth 3]: cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb)
+#    (Merkle-of-Merkles Master Root [8 leaves, depth 3]: 88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c)
 omni-one board-pack --demo --html-out ./omni-board-pack.html
 
 # 2. Emit Markdown Board Memorandum or machine-readable JSON with all 8 O(log 8) inclusion proofs

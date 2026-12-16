@@ -2248,7 +2248,7 @@ function vcpCanonicalJSON(obj) {
   var t = typeof obj;
   if (t === "boolean") { return obj ? "true" : "false"; }
   if (t === "number") {
-    if (!isFinite(obj)) { return "null"; }
+    if (!isFinite(obj)) { throw new RangeError("RFC 8785 JCS forbids non-finite number: " + String(obj)); }
     return Object.is(obj, -0) ? "0" : JSON.stringify(obj);
   }
   if (t === "string") { return JSON.stringify(obj); }
@@ -2481,21 +2481,20 @@ async function vcpHashNode(leftHex, rightHex) {
 }
 
 async function vcpMerkleRoot(leafHashes) {
-  if (!leafHashes || !leafHashes.length) {
+  var n = leafHashes ? leafHashes.length : 0;
+  if (n === 0) {
     return vcpSha256Hex(_vcpUtf8Bytes("OMNI-ONE:VCP:EMPTY"));
   }
-  var level = leafHashes.slice();
-  while (level.length > 1) {
-    if (level.length % 2 === 1) {
-      level.push(level[level.length - 1]);
-    }
-    var next = [];
-    for (var i = 0; i < level.length; i += 2) {
-      next.push(await vcpHashNode(level[i], level[i + 1]));
-    }
-    level = next;
+  if (n === 1) {
+    return leafHashes[0];
   }
-  return level[0];
+  var k = 1;
+  while (k * 2 < n) {
+    k *= 2;
+  }
+  var leftRoot = await vcpMerkleRoot(leafHashes.slice(0, k));
+  var rightRoot = await vcpMerkleRoot(leafHashes.slice(k));
+  return vcpHashNode(leftRoot, rightRoot);
 }
 
 function vcpAccountingPayload(closeObj) {
@@ -2638,18 +2637,19 @@ async function verifyClaimDisclosureOffline(disclosureObj) {
 }
 
 /**
- * Independently verify a VCP v1 proof.json (+ optional raw close.json) OR a
- * selective-disclosure certificate (disclosure_proof.json) 100% offline.
+ * Independently verify a VCP v1 proof.json (+ optional raw close.json and external anchor)
+ * OR a selective-disclosure certificate (disclosure_proof.json) 100% offline.
  * @param {object} proofObj Parsed proof.json, disclosure_proof.json, or close.json containing full_proof.
  * @param {object|null} [closeObj] Optional raw close.json object.
- * @returns {Promise<object>} { verified, checks, errors, computed }
+ * @param {string|null} [expectedChainHash] Optional external chain-head anchor.
+ * @returns {Promise<object>} { verified, checks, errors, computed, trust_scope }
  */
-async function verifyVcpOffline(proofObj, closeObj) {
+async function verifyVcpOffline(proofObj, closeObj, expectedChainHash) {
   var errors = [];
   var checks = {};
   var computed = {};
   if (!proofObj || typeof proofObj !== "object") {
-    return { verified: false, checks: {}, errors: ["Invalid JSON object"], computed: {} };
+    return { verified: false, checks: {}, errors: ["Invalid JSON object"], computed: {}, trust_scope: "self_consistent_bundle_only" };
   }
   // Auto-detect selective-disclosure certificate (disclosure_proof.json)
   var discCandidate = (proofObj.disclosure && typeof proofObj.disclosure === "object" && !Array.isArray(proofObj.claims))
@@ -2664,7 +2664,7 @@ async function verifyVcpOffline(proofObj, closeObj) {
     proofObj = proofObj.full_proof;
   }
 
-  // 1) evidence_root over claims
+  // 1) evidence_root & claim_count over claims
   if (Array.isArray(proofObj.claims)) {
     var claimLeaves = [];
     for (var i = 0; i < proofObj.claims.length; i++) {
@@ -2676,11 +2676,15 @@ async function verifyVcpOffline(proofObj, closeObj) {
     if (!checks.evidence_root_ok) {
       errors.push("evidence_root mismatch (claims tampered)");
     }
+    checks.claim_count_ok = (typeof proofObj.claim_count === "number" && Number.isInteger(proofObj.claim_count) && proofObj.claim_count === proofObj.claims.length);
+    if (!checks.claim_count_ok) {
+      errors.push("claim_count mismatch (expected " + String(proofObj.claim_count) + ", got " + String(proofObj.claims.length) + ")");
+    }
   } else {
     checks.evidence_root_ok = "skipped_summary_only";
   }
 
-  // 2) inputs_root over input_manifest
+  // 2) inputs_root & input_files_count over input_manifest
   if (Array.isArray(proofObj.input_manifest)) {
     var fileLeaves = [];
     for (var j = 0; j < proofObj.input_manifest.length; j++) {
@@ -2691,6 +2695,10 @@ async function verifyVcpOffline(proofObj, closeObj) {
     checks.inputs_root_ok = (inRoot === proofObj.inputs_root);
     if (!checks.inputs_root_ok) {
       errors.push("inputs_root mismatch (input manifest tampered)");
+    }
+    checks.input_files_count_ok = (typeof proofObj.input_files_count === "number" && Number.isInteger(proofObj.input_files_count) && proofObj.input_files_count === proofObj.input_manifest.length);
+    if (!checks.input_files_count_ok) {
+      errors.push("input_files_count mismatch (expected " + String(proofObj.input_files_count) + ", got " + String(proofObj.input_manifest.length) + ")");
     }
   } else {
     checks.inputs_root_ok = "skipped_summary_only";
@@ -2717,11 +2725,27 @@ async function verifyVcpOffline(proofObj, closeObj) {
     shop: proofObj.shop || "",
     date: proofObj.date || ""
   };
+  if (typeof proofObj.claim_count === "number" && Number.isInteger(proofObj.claim_count)) {
+    chainBody.claim_count = proofObj.claim_count;
+  }
+  if (typeof proofObj.input_files_count === "number" && Number.isInteger(proofObj.input_files_count)) {
+    chainBody.input_files_count = proofObj.input_files_count;
+  }
   var ch = await vcpSha256Hex(_vcpUtf8Bytes(vcpCanonicalJSON(chainBody)));
   computed.chain_hash = ch;
   checks.chain_hash_ok = (ch === proofObj.chain_hash);
   if (!checks.chain_hash_ok) {
     errors.push("chain_hash mismatch (longitudinal chain link altered)");
+  }
+
+  var anchorStr = (typeof expectedChainHash === "string" && expectedChainHash.trim()) ? expectedChainHash.trim() : null;
+  var trustScope = "self_consistent_bundle_only";
+  if (anchorStr) {
+    checks.external_anchor_ok = (proofObj.chain_hash === anchorStr);
+    if (!checks.external_anchor_ok) {
+      errors.push("external_anchor mismatch (expected " + anchorStr.slice(0, 16) + ")");
+    }
+    trustScope = "externally_anchored";
   }
 
   return {
@@ -2730,6 +2754,7 @@ async function verifyVcpOffline(proofObj, closeObj) {
     checks: checks,
     computed: computed,
     errors: errors,
+    trust_scope: trustScope,
     crypto_provider: _vcpLastCryptoProvider,
     vcp_version: proofObj.vcp_version || "vcp-1.0",
     claim_count: Array.isArray(proofObj.claims) ? proofObj.claims.length : (proofObj.claim_count || 0)

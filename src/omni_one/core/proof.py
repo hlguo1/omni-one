@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -39,31 +40,75 @@ _EMPTY_ROOT = hashlib.sha256(b"OMNI-ONE:VCP:EMPTY").hexdigest()
 _CITATION_FILE_LINE_RE = re.compile(r"\[([^\[\]:]+):(\d+)\]")
 
 
-def _jcs_normalize(obj: Any) -> Any:
-    """RFC-8785 (JCS) compatible normalization so Python and JS hash identically.
+def _jcs_float_to_str(value: float) -> str:
+    """Format finite IEEE-754 double per RFC 8785 §3.2.2.3 / ECMAScript Number::toString."""
+    if not math.isfinite(value):
+        raise ValueError(f"RFC 8785 JCS forbids non-finite float: {value!r}")
+    if value == 0.0:
+        return "0"
+    sign = "-" if value < 0.0 else ""
+    abs_val = -value if value < 0.0 else value
+    rep = repr(abs_val)
+    if "e" in rep or "E" in rep:
+        mant, exp_s = rep.lower().split("e", 1)
+        exp = int(exp_s)
+    else:
+        mant = rep
+        exp = 0
+    if "." in mant:
+        dot = mant.index(".")
+        frac_len = len(mant) - dot - 1
+        mant_digits = mant[:dot] + mant[dot + 1:]
+    else:
+        frac_len = 0
+        mant_digits = mant
+    exp_total = exp - frac_len
+    stripped = mant_digits.lstrip("0")
+    if not stripped:
+        return "0"
+    digits = stripped.rstrip("0")
+    trailing = len(stripped) - len(digits)
+    exp_total += trailing
+    k = len(digits)
+    n = exp_total + k  # value = 0.<digits> * 10^n
 
-    In IEEE-754 / ECMAScript / JCS, whole floats like 274.0 serialize as 274
-    (and -0.0 as 0). Normalizing before json.dumps guarantees bit-for-bit
-    SHA-256 parity between Python CLI/API and offline browser Web Crypto.
-    """
-    if isinstance(obj, bool) or obj is None:
-        return obj
+    if k <= n <= 21:
+        core = digits + ("0" * (n - k))
+    elif 0 < n <= 21:
+        core = f"{digits[:n]}.{digits[n:]}"
+    elif -6 < n <= 0:
+        core = f"0.{'0' * (-n)}{digits}"
+    else:
+        exp_out = n - 1
+        exp_sign = "+" if exp_out >= 0 else ""
+        core = f"{digits}e{exp_sign}{exp_out}" if k == 1 else f"{digits[0]}.{digits[1:]}e{exp_sign}{exp_out}"
+    return f"{sign}{core}"
+
+
+def _serialize_jcs(obj: Any) -> str:
+    """Serialize Python value into RFC 8785 JCS canonical JSON string."""
+    if obj is None:
+        return "null"
+    if isinstance(obj, bool):
+        return "true" if obj else "false"
+    if isinstance(obj, int):
+        return str(obj)
     if isinstance(obj, float):
-        if obj == 0.0:
-            return 0
-        if obj.is_integer() and abs(obj) < 1e15:
-            return int(obj)
-        return obj
+        return _jcs_float_to_str(obj)
+    if isinstance(obj, str):
+        return json.dumps(obj, ensure_ascii=False)
     if isinstance(obj, dict):
-        return {str(k): _jcs_normalize(v) for k, v in obj.items()}
+        items = sorted(((str(k), v) for k, v in obj.items()), key=lambda kv: kv[0].encode("utf-16-be"))
+        parts = [f"{json.dumps(k, ensure_ascii=False)}:{_serialize_jcs(v)}" for k, v in items]
+        return "{" + ",".join(parts) + "}"
     if isinstance(obj, (list, tuple)):
-        return [_jcs_normalize(v) for v in obj]
-    return obj
+        return "[" + ",".join(_serialize_jcs(v) for v in obj) + "]"
+    return json.dumps(str(obj), ensure_ascii=False)
 
 
 def canonical_json(obj: Any) -> str:
-    """Canonical deterministic JSON string (RFC-8785 JCS compatible: sorted keys, compact, normalized numbers)."""
-    return json.dumps(_jcs_normalize(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    """Canonical deterministic JSON string compliant with RFC 8785 (JCS)."""
+    return _serialize_jcs(obj)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -88,39 +133,30 @@ def hash_node(left_hex: str, right_hex: str) -> str:
 
 
 def merkle_root(leaf_hashes: list[str]) -> str:
-    """Compute binary Merkle root from an ordered list of hex leaf hashes."""
-    if not leaf_hashes:
+    """Compute binary Merkle root per RFC 6962 §2.1 (largest power-of-two split k < n)."""
+    n = len(leaf_hashes)
+    if n == 0:
         return _EMPTY_ROOT
-    level = list(leaf_hashes)
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(hash_node(level[i], level[i + 1]))
-        level = next_level
-    return level[0]
+    if n == 1:
+        return leaf_hashes[0]
+    k = 1 << ((n - 1).bit_length() - 1)
+    return hash_node(merkle_root(leaf_hashes[:k]), merkle_root(leaf_hashes[k:]))
 
 
 def merkle_proof(leaf_hashes: list[str], index: int) -> list[dict[str, str]]:
-    """Build O(log N) Merkle inclusion proof path for leaf at `index`."""
-    if not leaf_hashes or index < 0 or index >= len(leaf_hashes):
-        raise IndexError(f"leaf index {index} out of range (n={len(leaf_hashes)})")
-    path: list[dict[str, str]] = []
-    level = list(leaf_hashes)
-    idx = index
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        if idx % 2 == 0:
-            path.append({"side": "right", "hash": level[idx + 1]})
-        else:
-            path.append({"side": "left", "hash": level[idx - 1]})
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(hash_node(level[i], level[i + 1]))
-        level = next_level
-        idx //= 2
+    """Build O(log N) bottom-up Merkle inclusion proof path per RFC 6962 §2.1."""
+    n = len(leaf_hashes)
+    if not leaf_hashes or index < 0 or index >= n:
+        raise IndexError(f"leaf index {index} out of range (n={n})")
+    if n == 1:
+        return []
+    k = 1 << ((n - 1).bit_length() - 1)
+    if index < k:
+        path = merkle_proof(leaf_hashes[:k], index)
+        path.append({"side": "right", "hash": merkle_root(leaf_hashes[k:])})
+        return path
+    path = merkle_proof(leaf_hashes[k:], index - k)
+    path.append({"side": "left", "hash": merkle_root(leaf_hashes[:k])})
     return path
 
 
@@ -219,6 +255,8 @@ def _parse_citation_ref(citation: str) -> tuple[str, int | None]:
 def extract_evidence_claims(
     close: dict[str, Any],
     events: list[dict[str, Any]] | None = None,
+    *,
+    max_events: int | None = None,
 ) -> list[dict[str, Any]]:
     """Build deterministic ordered list of verifiable claims from close + events."""
     claims: list[dict[str, Any]] = []
@@ -300,8 +338,29 @@ def extract_evidence_claims(
             "line": ln,
         })
 
+    rec = close.get("payout_reconciliation")
+    if isinstance(rec, dict) and rec:
+        claims.append({
+            "claim_id": "reconciliation:payout",
+            "kind": "reconciliation",
+            "metric": "payout_reconciliation",
+            "value": {
+                "status": rec.get("status"),
+                "orders_total": rec.get("orders_total"),
+                "payouts_total": rec.get("payouts_total"),
+                "net_orders": rec.get("net_orders"),
+                "net_payouts": rec.get("net_payouts"),
+                "delta": rec.get("delta"),
+                "fees_estimated": bool((close.get("kpis") or {}).get("fees_estimated", False)),
+            },
+            "citation": "[close:payout_reconciliation]",
+            "source_file": "",
+            "line": None,
+        })
+
     if events:
-        for i, ev in enumerate(events[:500]):
+        selected_events = events if max_events is None else events[:max_events]
+        for i, ev in enumerate(selected_events):
             md = ev.get("metadata") or {}
             cite = str(md.get("citation", ""))
             sf = str(md.get("source_file", ""))
@@ -328,9 +387,11 @@ def compute_chain_hash(
     inputs_root: str,
     shop: str,
     date_str: str,
+    claim_count: int | None = None,
+    input_files_count: int | None = None,
 ) -> str:
     """Compute longitudinal hash-chain digest linking today's close to `chain_prev`."""
-    body = {
+    body: dict[str, Any] = {
         "chain_prev": chain_prev or GENESIS_CHAIN,
         "close_digest": close_digest,
         "evidence_root": evidence_root,
@@ -338,6 +399,10 @@ def compute_chain_hash(
         "shop": shop,
         "date": date_str,
     }
+    if claim_count is not None:
+        body["claim_count"] = int(claim_count)
+    if input_files_count is not None:
+        body["input_files_count"] = int(input_files_count)
     return sha256_text(canonical_json(body))
 
 
@@ -360,7 +425,23 @@ def build_close_proof(
     shop = str(close.get("shop", ""))
     date_str = str(close.get("date", ""))
     prev = chain_prev or GENESIS_CHAIN
-    chain_hash = compute_chain_hash(prev, close_digest, evidence_root, inputs_root, shop, date_str)
+    chain_hash = compute_chain_hash(
+        prev,
+        close_digest,
+        evidence_root,
+        inputs_root,
+        shop,
+        date_str,
+        claim_count=len(claims),
+        input_files_count=len(manifest),
+    )
+
+    events_total = len(events) if events is not None else 0
+    events_sealed = sum(1 for c in claims if str(c.get("claim_id", "")).startswith("event:"))
+    events_truncated = max(0, events_total - events_sealed)
+    kpis = close.get("kpis") or {}
+    rec = close.get("payout_reconciliation")
+    rec_status = str(rec.get("status", "UNKNOWN")) if isinstance(rec, dict) and rec else "NONE"
 
     return {
         "vcp_version": VCP_VERSION,
@@ -374,6 +455,11 @@ def build_close_proof(
         "chain_hash": chain_hash,
         "input_files_count": len(manifest),
         "claim_count": len(claims),
+        "events_total": events_total,
+        "events_sealed": events_sealed,
+        "events_truncated": events_truncated,
+        "fees_estimated": bool(kpis.get("fees_estimated", False)),
+        "payout_reconciliation_status": rec_status,
         "input_manifest": manifest,
         "claims": claims,
         "leaf_hashes": claim_leaves,
@@ -384,7 +470,7 @@ def build_close_proof(
 
 def proof_summary(proof: dict[str, Any]) -> dict[str, Any]:
     """Compact VCP summary suitable for embedding inside close.json."""
-    return {
+    summary = {
         "vcp_version": proof.get("vcp_version", VCP_VERSION),
         "algorithm": proof.get("algorithm", "SHA-256-Merkle-RFC6962"),
         "inputs_root": proof.get("inputs_root", _EMPTY_ROOT),
@@ -397,6 +483,16 @@ def proof_summary(proof: dict[str, Any]) -> dict[str, Any]:
         "deterministic": True,
         "llm_arithmetic": False,
     }
+    for key in (
+        "events_total",
+        "events_sealed",
+        "events_truncated",
+        "fees_estimated",
+        "payout_reconciliation_status",
+    ):
+        if key in proof:
+            summary[key] = proof[key]
+    return summary
 
 
 def prove_claim(proof: dict[str, Any], claim_id: str) -> dict[str, Any]:
@@ -447,6 +543,7 @@ def verify_close_proof(
     source_folder: str | Path | None = None,
     expected_prev_chain: str | None = None,
     recompute: bool = False,
+    expected_chain_hash: str | None = None,
 ) -> dict[str, Any]:
     """Independently verify a close dict + proof dict (+ optional raw folder).
 
@@ -456,6 +553,8 @@ def verify_close_proof(
         "vcp_version": str,
         "checks": [{"name": str, "ok": bool, "detail": str}, ...],
         "tampered": [str, ...],
+        "trust_scope": "externally_anchored" | "self_consistent_bundle_only",
+        "trust_note": str,
         "summary": str,
       }
     """
@@ -490,9 +589,11 @@ def verify_close_proof(
             "close.proof matches proof.json" if emb_ok else "close.proof disagrees with proof.json",
         )
 
-    # 3. Evidence Merkle root check (when full claims present)
+    # 3. Evidence Merkle root & claim count check (when full claims present)
     claims = proof.get("claims")
     expected_ev_root = str(proof.get("evidence_root", ""))
+    raw_claim_count = proof.get("claim_count")
+    valid_claim_count = isinstance(raw_claim_count, int) and not isinstance(raw_claim_count, bool)
     if isinstance(claims, list):
         recomputed_leaves = [hash_leaf(canonical_json(c)) for c in claims]
         recomputed_ev_root = merkle_root(recomputed_leaves)
@@ -501,6 +602,11 @@ def verify_close_proof(
             recomputed_ev_root == expected_ev_root,
             f"claims={len(claims)} root={recomputed_ev_root[:16]}",
         )
+        _add(
+            "claim_count_match",
+            valid_claim_count and raw_claim_count == len(claims),
+            f"claimed={raw_claim_count} actual={len(claims)}",
+        )
     else:
         _add(
             "evidence_merkle_root",
@@ -508,9 +614,11 @@ def verify_close_proof(
             f"summary-only proof (root={expected_ev_root[:16]})",
         )
 
-    # 4. Input manifest Merkle root check
+    # 4. Input manifest Merkle root & file count check
     manifest = proof.get("input_manifest")
     expected_in_root = str(proof.get("inputs_root", ""))
+    raw_files_count = proof.get("input_files_count")
+    valid_files_count = isinstance(raw_files_count, int) and not isinstance(raw_files_count, bool)
     if isinstance(manifest, list):
         recomputed_in_leaves = [hash_leaf(canonical_json(e)) for e in manifest]
         recomputed_in_root = merkle_root(recomputed_in_leaves)
@@ -519,9 +627,16 @@ def verify_close_proof(
             recomputed_in_root == expected_in_root,
             f"files={len(manifest)} root={recomputed_in_root[:16]}",
         )
+        _add(
+            "input_files_count_match",
+            valid_files_count and raw_files_count == len(manifest),
+            f"claimed={raw_files_count} actual={len(manifest)}",
+        )
 
     # 5. Chain hash integrity
     prev = str(proof.get("chain_prev", GENESIS_CHAIN))
+    claim_count_arg = raw_claim_count if valid_claim_count else None
+    files_count_arg = raw_files_count if valid_files_count else None
     recomputed_chain = compute_chain_hash(
         prev,
         proof_digest,
@@ -529,6 +644,8 @@ def verify_close_proof(
         expected_in_root,
         str(proof.get("shop", close.get("shop", ""))),
         str(proof.get("date", close.get("date", ""))),
+        claim_count=claim_count_arg,
+        input_files_count=files_count_arg,
     )
     proof_chain = str(proof.get("chain_hash", ""))
     _add(
@@ -542,6 +659,13 @@ def verify_close_proof(
             "chain_continuity",
             prev == expected_prev_chain,
             f"expected_prev={expected_prev_chain[:16]} actual_prev={prev[:16]}",
+        )
+
+    if expected_chain_hash is not None:
+        _add(
+            "external_anchor",
+            bool(proof_chain) and proof_chain == expected_chain_hash,
+            f"expected={expected_chain_hash[:16]} actual={proof_chain[:16]}",
         )
 
     # 6. Raw source folder verification (file hashes + [file:line] citations + optional recompute)
@@ -644,6 +768,19 @@ def verify_close_proof(
 
     verified = all(c["ok"] for c in checks)
     passed_n = sum(1 for c in checks if c["ok"])
+    if expected_chain_hash is not None:
+        trust_scope = "externally_anchored"
+        trust_note = (
+            "Chain head matches caller-supplied external anchor; tampering with any historical "
+            "input, claim, or close state is cryptographically detectable."
+        )
+    else:
+        trust_scope = "self_consistent_bundle_only"
+        trust_note = (
+            "Verified internal bundle consistency only (no external chain-head anchor provided). "
+            "An actor controlling both close.json and proof.json can re-sign a fabricated bundle; "
+            "supply expected_chain_hash for independent tamper resistance."
+        )
     summary = (
         f"VERIFIED ({passed_n}/{len(checks)} checks passed · digest {proof_digest[:12]} · root {expected_ev_root[:12]})"
         if verified
@@ -658,6 +795,8 @@ def verify_close_proof(
         "evidence_root": expected_ev_root,
         "inputs_root": expected_in_root,
         "chain_hash": proof_chain,
+        "trust_scope": trust_scope,
+        "trust_note": trust_note,
         "summary": summary,
     }
 
@@ -667,6 +806,7 @@ def verify_close_bundle(
     source_folder: str | Path | None = None,
     expected_prev_chain: str | None = None,
     recompute: bool = False,
+    expected_chain_hash: str | None = None,
 ) -> dict[str, Any]:
     """Load `close.json` + `proof.json` from a close bundle dir and verify them."""
     d = Path(close_dir)
@@ -697,6 +837,7 @@ def verify_close_bundle(
         source_folder=source_folder,
         expected_prev_chain=expected_prev_chain,
         recompute=recompute,
+        expected_chain_hash=expected_chain_hash,
     )
 
 

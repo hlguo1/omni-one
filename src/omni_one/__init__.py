@@ -9,7 +9,7 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-__version__ = "1.0.0"
+__version__ = "4.1.0"
 __author__ = "Omni-One Team"
 __description__ = "Deterministic-first local intelligence platform"
 

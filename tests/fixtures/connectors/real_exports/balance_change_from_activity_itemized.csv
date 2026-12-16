@@ -1,0 +1,5 @@
+balance_transaction_id,created_utc,reporting_category,currency,gross,fee,net,description,metadata[sku]
+txn_1,2025-11-15 10:00:00,charge,usd,70.00,2.33,67.67,2x Ceramic Mug — Order #S101,CM-01
+txn_2,2025-11-16 11:00:00,charge,usd,40.00,1.46,38.54,1x Beeswax Candle — Order #S102,BC-03
+txn_3,2025-11-16 14:00:00,stripe_fee,usd,0.00,1.50,-1.50,Billing usage fee,
+txn_4,2025-11-17 00:00:00,payout,usd,-104.71,0.00,-104.71,STRIPE PAYOUT,

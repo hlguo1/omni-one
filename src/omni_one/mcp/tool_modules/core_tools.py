@@ -176,6 +176,7 @@ def tool_verify_close(args: dict[str, Any]) -> dict[str, Any]:
     source_folder = args.get("folder")
     recompute = bool(args.get("recompute", False))
     expected_prev = args.get("expected_prev_chain")
+    expected_chain = args.get("expected_chain_hash")
     if close_dir:
         from omni_one.infra.security import resolve_seller_folder
 
@@ -187,12 +188,20 @@ def tool_verify_close(args: dict[str, Any]) -> dict[str, Any]:
                 source_folder=sdir,
                 expected_prev_chain=expected_prev,
                 recompute=recompute,
+                expected_chain_hash=expected_chain,
             )
         )
     close_obj = args.get("close")
     proof_obj = args.get("proof")
     if isinstance(close_obj, dict) and isinstance(proof_obj, dict):
-        return _trim(verify_close_proof(close_obj, proof_obj, expected_prev_chain=expected_prev))
+        return _trim(
+            verify_close_proof(
+                close_obj,
+                proof_obj,
+                expected_prev_chain=expected_prev,
+                expected_chain_hash=expected_chain,
+            )
+        )
     # Default demo self-check so callers with `{}` see live VCP verification
     from omni_one.core.proof import build_close_proof
     from omni_one.packs.seller_close import build_daily_close
@@ -899,6 +908,7 @@ CORE_TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "folder": {"type": "string", "description": "Optional raw source folder for SHA-256 file + citation check"},
                 "recompute": {"type": "boolean", "default": False},
                 "expected_prev_chain": {"type": "string"},
+                "expected_chain_hash": {"type": "string", "description": "Optional external anchor chain_hash for independent tamper verification"},
                 "close": {"type": "object", "description": "In-memory close dict (from seller_close)"},
                 "proof": {"type": "object", "description": "In-memory full VCP proof dict (from seller_close include_full_proof=True)"},
                 "seed": {"type": "integer", "default": 42},

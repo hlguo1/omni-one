@@ -35,6 +35,8 @@
     "best_seller",
     "cogs",
     "fees",
+    "fees_estimated",
+    "fees_estimated_count",
     "gmv",
     "margin_pct",
     "money_at_risk_usd",

@@ -419,15 +419,78 @@ def jcs_normalize(obj: Any) -> Any:
     return obj
 
 
+def _jcs_float_to_str(value: float) -> str:
+    """Format finite IEEE-754 double per RFC 8785 §3.2.2.3 / ECMAScript Number::toString."""
+    if not math.isfinite(value):
+        raise ValueError(f"RFC 8785 JCS forbids non-finite float: {value!r}")
+    if value == 0.0:
+        return "0"
+    sign = "-" if value < 0.0 else ""
+    abs_val = -value if value < 0.0 else value
+    rep = repr(abs_val)
+    if "e" in rep or "E" in rep:
+        mant, exp_s = rep.lower().split("e", 1)
+        exp = int(exp_s)
+    else:
+        mant = rep
+        exp = 0
+    if "." in mant:
+        dot = mant.index(".")
+        frac_len = len(mant) - dot - 1
+        mant_digits = mant[:dot] + mant[dot + 1:]
+    else:
+        frac_len = 0
+        mant_digits = mant
+    exp_total = exp - frac_len
+    stripped = mant_digits.lstrip("0")
+    if not stripped:
+        return "0"
+    digits = stripped.rstrip("0")
+    trailing = len(stripped) - len(digits)
+    exp_total += trailing
+    k = len(digits)
+    n = exp_total + k
+
+    if k <= n <= 21:
+        core = digits + ("0" * (n - k))
+    elif 0 < n <= 21:
+        core = f"{digits[:n]}.{digits[n:]}"
+    elif -6 < n <= 0:
+        core = f"0.{'0' * (-n)}{digits}"
+    else:
+        exp_out = n - 1
+        exp_sign = "+" if exp_out >= 0 else ""
+        core = f"{digits}e{exp_sign}{exp_out}" if k == 1 else f"{digits[0]}.{digits[1:]}e{exp_sign}{exp_out}"
+    return f"{sign}{core}"
+
+
+def _serialize_jcs(obj: Any) -> str:
+    if obj is None:
+        return "null"
+    if isinstance(obj, bool):
+        return "true" if obj else "false"
+    if isinstance(obj, Decimal):
+        if not obj.is_finite():
+            raise ValueError(f"RFC 8785 JCS forbids non-finite Decimal: {obj!r}")
+        return _jcs_float_to_str(float(obj))
+    if isinstance(obj, int):
+        return str(obj)
+    if isinstance(obj, float):
+        return _jcs_float_to_str(obj)
+    if isinstance(obj, str):
+        return json.dumps(obj, ensure_ascii=False)
+    if isinstance(obj, dict):
+        items = sorted(((str(k), v) for k, v in obj.items()), key=lambda kv: kv[0].encode("utf-16-be"))
+        parts = [f"{json.dumps(k, ensure_ascii=False)}:{_serialize_jcs(v)}" for k, v in items]
+        return "{" + ",".join(parts) + "}"
+    if isinstance(obj, (list, tuple)):
+        return "[" + ",".join(_serialize_jcs(v) for v in obj) + "]"
+    return json.dumps(str(obj), ensure_ascii=False)
+
+
 def jcs_dumps(obj: Any) -> str:
-    """Canonical deterministic JSON string (RFC-8785 JCS compatible: sorted keys, compact, normalized numbers)."""
-    return json.dumps(
-        jcs_normalize(obj),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=str,
-    )
+    """Canonical deterministic JSON string compliant with RFC-8785 (JCS)."""
+    return _serialize_jcs(obj)
 
 
 def hash_leaf(data: bytes | str) -> str:
@@ -444,39 +507,30 @@ def hash_node(left_hex: str, right_hex: str) -> str:
 
 
 def merkle_root(leaf_hashes: Sequence[str], *, empty_root: str | None = None) -> str:
-    """Compute binary RFC-6962 Merkle root from an ordered sequence of hex leaf hashes."""
-    if not leaf_hashes:
+    """Compute binary RFC-6962 §2.1 Merkle root using largest power-of-two split k < n."""
+    n = len(leaf_hashes)
+    if n == 0:
         return EMPTY_MERKLE_ROOT if empty_root is None else empty_root
-    level = list(leaf_hashes)
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(hash_node(level[i], level[i + 1]))
-        level = next_level
-    return level[0]
+    if n == 1:
+        return leaf_hashes[0]
+    k = 1 << ((n - 1).bit_length() - 1)
+    return hash_node(merkle_root(leaf_hashes[:k], empty_root=empty_root), merkle_root(leaf_hashes[k:], empty_root=empty_root))
 
 
 def merkle_inclusion_proof(leaf_hashes: Sequence[str], index: int) -> list[dict[str, str]]:
-    """Build O(log N) RFC-6962 Merkle inclusion proof path for leaf at `index`."""
-    if not leaf_hashes or index < 0 or index >= len(leaf_hashes):
-        raise IndexError(f"leaf index {index} out of range (n={len(leaf_hashes)})")
-    path: list[dict[str, str]] = []
-    level = list(leaf_hashes)
-    idx = index
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        if idx % 2 == 0:
-            path.append({"side": "right", "hash": level[idx + 1]})
-        else:
-            path.append({"side": "left", "hash": level[idx - 1]})
-        next_level: list[str] = []
-        for i in range(0, len(level), 2):
-            next_level.append(hash_node(level[i], level[i + 1]))
-        level = next_level
-        idx //= 2
+    """Build O(log N) bottom-up RFC-6962 §2.1 Merkle inclusion proof path for leaf at `index`."""
+    n = len(leaf_hashes)
+    if not leaf_hashes or index < 0 or index >= n:
+        raise IndexError(f"leaf index {index} out of range (n={n})")
+    if n == 1:
+        return []
+    k = 1 << ((n - 1).bit_length() - 1)
+    if index < k:
+        path = merkle_inclusion_proof(leaf_hashes[:k], index)
+        path.append({"side": "right", "hash": merkle_root(leaf_hashes[k:])})
+        return path
+    path = merkle_inclusion_proof(leaf_hashes[k:], index - k)
+    path.append({"side": "left", "hash": merkle_root(leaf_hashes[:k])})
     return path
 
 

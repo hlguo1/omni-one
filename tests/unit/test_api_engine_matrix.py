@@ -433,7 +433,7 @@ def test_health_shape(client):
     r = client.get("/health")
     assert r.status_code == 200
     d = r.json()
-    assert d == {"status": "alive", "service": "omni-one", "version": "1.0.0"}
+    assert d == {"status": "alive", "service": "omni-one", "version": "4.1.0"}
 
 def test_readiness_shape(client):
     """GET /readiness MVP shape."""

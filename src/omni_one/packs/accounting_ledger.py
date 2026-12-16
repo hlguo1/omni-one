@@ -230,7 +230,25 @@ def build_double_entry_journal(
     resolved_currency = re.sub(r"[^A-Z0-9._-]", "", str(currency or "USD").strip().upper()) or "USD"
 
     evidence_root = str(proof.get("evidence_root") or "").strip()
-    close_digest = str(proof.get("close_digest") or "").strip() or compute_close_digest(close)
+    close_digest_raw = str(proof.get("close_digest") or "").strip()
+    if close_digest_raw:
+        close_digest = close_digest_raw
+    else:
+        try:
+            close_digest = compute_close_digest(close)
+        except ValueError:
+            def _sanitize_nonfinite(obj: Any) -> Any:
+                if isinstance(obj, float):
+                    return obj if math.isfinite(obj) else 0.0
+                if isinstance(obj, dict):
+                    return {k: _sanitize_nonfinite(v) for k, v in obj.items()}
+                if isinstance(obj, list):
+                    return [_sanitize_nonfinite(v) for v in obj]
+                if isinstance(obj, tuple):
+                    return tuple(_sanitize_nonfinite(v) for v in obj)
+                return obj
+
+            close_digest = compute_close_digest(_sanitize_nonfinite(close))
     compact_date = resolved_date.replace("-", "")
     journal_id = f"JE-{compact_date}-{close_digest[:8]}"
 

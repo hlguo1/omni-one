@@ -448,25 +448,25 @@ def test_all_six_flagship_packs_emit_exact_golden_merkle_roots() -> None:
 
     assert (
         optimize_treasury_sweep(demo=True)["treasury_merkle_root"]
-        == "6b4cfa0b616804d8f7b6a6939fe8fcc16939569dabb02df7e829cca4541298ad"
+        == "4ea8830cb358fda66333eb1a379336a5f07616b9a2d1d5a9432db08ead26e287"
     )
     assert (
         audit_inventory_costing(demo=True)["invcost_merkle_root"]
-        == "04bed628198616c979236c6ace8c77a799fd9f4cdecb83c17d41e8798d8d1179"
+        == "4c6bbbdd3352dba4ef108dea2e764b6142d259911de85a8a6a9eb1b9b2fe7c32"
     )
     assert (
         compute_tax_provision(demo=True)["taxprov_merkle_root"]
-        == "81fb19a92aa68e3595a91b8afb4871ebf722e773c6ae2309c2e4efa1164935f7"
+        == "dac3f7d730d7fffe59a6c5f1ddea4ab7cae79264904bcdc325567ccb574d4cc1"
     )
     assert (
         generate_board_pack(demo=True)["board_pack_merkle_root"]
-        == "cb9b0106d58c57649b55912dc191fbca6ec2ceb69522327e0f4688900ca704eb"
+        == "88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c"
     )
     assert (
         audit_leases(demo=True)["lease842_merkle_root"]
-        == "024b1da38e8b88ff7ef756e5ef6b133ba6023df2801f7e8041e7bacff5f77707"
+        == "2cc5a181ee60dab60ad7f891263abd07094bde4321b961bf3d9ead1f0f59bb31"
     )
     assert (
         run_valuation(demo=True)["valuation_merkle_root"]
-        == "50241a2b768467154e9667af693b409d606e4ea61ede70ff3a7c5e2954b3f514"
+        == "a8bdace96e4ef0c3961a35cdf46a4112e3911973dd506d8c72a15bb1c60cd200"
     )

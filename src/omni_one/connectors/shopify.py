@@ -1,6 +1,7 @@
 """Shopify connector: Shopify orders export -> canonical events."""
 from __future__ import annotations
 
+from collections import OrderedDict
 from typing import Any
 
 try:
@@ -32,21 +33,27 @@ CHANNEL = "shopify"
 FEE_RATE = 0.029
 FEE_FIXED = 0.30
 
+# Priority-ordered exact headers (prevents column-order dependence and cross-column overwrites)
 HEADER_ALIASES: dict[str, str] = {
+    "Name": "order_id",
     "Order Name": "order_id",
     "Order Number": "order_id",
     "Order #": "order_id",
     "Order ID": "order_id",
-    "Name": "order_id",
     "Receipt": "order_id",
     "Sale ID": "order_id",
     "Order": "order_id",
     "Created at": "date",
     "Created At": "date",
+    "Paid at": "paid_at",
+    "Paid At": "paid_at",
     "Order Date": "date",
     "Date": "date",
     "Timestamp": "date",
     "Settled": "date",
+    "Cancelled at": "cancelled_at",
+    "Cancelled At": "cancelled_at",
+    "Canceled at": "cancelled_at",
     "Lineitem name": "product",
     "Line Item Name": "product",
     "Lineitem Name": "product",
@@ -56,7 +63,10 @@ HEADER_ALIASES: dict[str, str] = {
     "Title": "product",
     "Description": "product",
     "Item": "product",
-    "SKU": "product",
+    "Lineitem sku": "sku",
+    "Line Item SKU": "sku",
+    "Lineitem SKU": "sku",
+    "SKU": "sku",
     "Lineitem quantity": "qty",
     "Line Item Quantity": "qty",
     "Quantity": "qty",
@@ -66,12 +76,20 @@ HEADER_ALIASES: dict[str, str] = {
     "Line Item Price": "gmv_unit",
     "Unit Price": "gmv_unit",
     "Price": "gmv_unit",
-    "Total": "gmv",
-    "Order Total": "gmv",
-    "Gross": "gmv",
-    "Sales": "gmv",
-    "Subtotal": "gmv",
-    "Amount": "gmv",
+    "Lineitem compare at price": "compare_at_price",
+    "Lineitem discount": "lineitem_discount",
+    "Line Item Discount": "lineitem_discount",
+    "Total": "total",
+    "Line Total": "total",
+    "Order Total": "total",
+    "Subtotal": "subtotal",
+    "Taxes": "taxes",
+    "Tax": "taxes",
+    "Discount Amount": "discount_amount",
+    "Gross": "gross",
+    "Sales": "sales",
+    "Amount": "amount",
+    "Refunded Amount": "refunded_amount",
     "Fees": "fees",
     "Fee": "fees",
     "Shopify Fee": "fees",
@@ -81,26 +99,71 @@ HEADER_ALIASES: dict[str, str] = {
     "Shipping Cost": "shipping",
     "Postage": "shipping",
     "Delivery": "shipping",
-    "Shipping Method": "shipping",
+    "Shipping Method": "shipping_method",
     "Customer": "customer",
     "Buyer": "customer",
     "Buyer Name": "customer",
     "Recipient": "customer",
-    "Email": "customer",
-    "Financial Status": "status",
-    "Fulfillment Status": "status",
-    "Fulfillment": "status",
+    "Email": "email",
+    "Financial Status": "financial_status",
+    "Fulfillment Status": "fulfillment_status",
+    "Fulfillment": "fulfillment_status",
     "Status": "status",
     "State": "status",
     "Type": "type",
     "Currency": "currency",
 }
 
+_PENDING_STATUSES = {"pending", "authorized", "voided", "expired"}
+
 
 def _estimate_fee(gmv_abs: float) -> float:
     if gmv_abs <= 0:
         return 0.0
     return round(gmv_abs * FEE_RATE + FEE_FIXED, 2)
+
+
+def _allocate_cents(total_amount: float, weights: list[float]) -> list[float]:
+    """Allocate total_amount across items using exact integer-cent arithmetic."""
+    total_cents = int(round(total_amount * 100))
+    n = len(weights)
+    if n <= 0:
+        return []
+    if n == 1:
+        return [round(total_cents / 100.0, 2)]
+    w_sum = sum(max(w, 0.0) for w in weights)
+    if w_sum <= 0.0:
+        weights = [1.0] * n
+        w_sum = float(n)
+    alloc_cents: list[int] = []
+    allocated = 0
+    for i, w in enumerate(weights):
+        if i == n - 1:
+            part = total_cents - allocated
+        else:
+            part = int(round(total_cents * (max(w, 0.0) / w_sum)))
+            allocated += part
+        alloc_cents.append(part)
+    return [round(c / 100.0, 2) for c in alloc_cents]
+
+
+def _pick_first_present(row: dict[str, str], keys: tuple[str, ...]) -> str:
+    for k in keys:
+        val = (row.get(k) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def _is_legacy_settlement_schema(fieldnames: list[str]) -> bool:
+    """Detect synthetic `order_id;order_date;product;qty;price;fees;shipping;buyer` CSV where `price` is row GMV."""
+    low = {str(h).strip().lower() for h in (fieldnames or [])}
+    real_tokens = {
+        "total", "line total", "order total", "subtotal", "lineitem price",
+        "line item price", "unit price", "gross", "sales", "amount",
+        "lineitem name", "lineitem quantity", "financial status", "refunded amount",
+    }
+    return "price" in low and not bool(low & real_tokens)
 
 
 def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> list[dict[str, Any]]:
@@ -110,68 +173,223 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
         fieldnames = list(rows[0].keys())
         fmap = canonicalize_headers(fieldnames, HEADER_ALIASES)
         if not has_known_fields(fmap):
-            return []
-        events: list[dict[str, Any]] = []
+            # also accept when canonical keys include subtotal/total/shipping/qty/sku
+            vals = set(fmap.values())
+            if not (vals & {"total", "subtotal", "gmv_unit", "order_id", "sku"}):
+                return []
+
+        has_refunded_col = any(v == "refunded_amount" for v in fmap.values())
+        legacy_price_is_row_gmv = _is_legacy_settlement_schema(fieldnames)
+
+        # Canonicalize rows strictly without column-order dependence
+        parsed_rows: list[tuple[int, dict[str, Any], dict[str, str]]] = []
         for idx, row in enumerate(rows, 2):
+            norm: dict[str, str] = {}
+            for raw, val in row.items():
+                canon = fmap.get(str(raw), norm_header(str(raw)))
+                s = "" if val is None else str(val).strip()
+                if canon not in norm or not norm[canon]:
+                    norm[canon] = s
+            parsed_rows.append((idx, row, norm))
+
+        # Group line rows by order_id (preserving order of first appearance)
+        groups: OrderedDict[str, list[tuple[int, dict[str, Any], dict[str, str]]]] = OrderedDict()
+        for entry_idx, (line_no, raw_row, norm) in enumerate(parsed_rows):
+            oid = (norm.get("order_id") or "").strip()
+            key = f"id:{oid}" if oid else f"row:{entry_idx}"
+            groups.setdefault(key, []).append((line_no, raw_row, norm))
+
+        events: list[dict[str, Any]] = []
+        for _group_key, items in groups.items():
             try:
-                norm: dict[str, str] = {}
-                for raw, val in row.items():
-                    canon = fmap.get(str(raw), norm_header(str(raw)))
-                    s = "" if val is None else str(val).strip()
-                    if canon == "gmv" and canon in norm and norm[canon]:
-                        try:
-                            prev = parse_money_abs(norm[canon])
-                            cur = parse_money_abs(s)
-                            if cur > prev:
-                                norm[canon] = s
-                        except Exception:
-                            pass
-                    elif canon not in norm or not norm[canon]:
-                        norm[canon] = s
-                order_id = (norm.get("order_id") or "").strip()
-                date_raw = norm.get("date") or ""
-                product = (norm.get("product") or norm.get("item") or norm.get("sku") or "").strip()
-                qty_raw = norm.get("qty") or ""
-                gmv_raw = (norm.get("gmv") or norm.get("amount") or norm.get("total")
-                           or norm.get("gross") or norm.get("price") or "")
-                unit_raw = norm.get("gmv_unit") or ""
-                fees_raw = norm.get("fees") or ""
-                ship_raw = norm.get("shipping") or ""
-                customer = (norm.get("customer") or "").strip()
-                status_raw = norm.get("status") or ""
-                type_raw = norm.get("type") or ""
-                currency_raw = norm.get("currency") or ""
-                qty = parse_qty(qty_raw, default=1)
-                gmv_abs = parse_money_abs(gmv_raw)
-                if gmv_abs == 0 and unit_raw:
-                    try:
-                        unit = parse_money_abs(unit_raw)
-                        gmv_abs = round(unit * abs(qty if qty != 0 else 1), 2)
-                    except Exception:
-                        pass
-                if gmv_abs < 0.005:
+                # Aggregate order-level attributes deterministically regardless of column order
+                first_line, first_raw, first_norm = items[0]
+                order_id = (first_norm.get("order_id") or "").strip()
+
+                date_raw = ""
+                cancelled_raw = ""
+                customer = ""
+                fin_status = ""
+                fallback_status = ""
+                fulfill_status = ""
+                type_raw = ""
+                currency_raw = ""
+                total_raw = ""
+                subtotal_raw = ""
+                fees_raw = ""
+                ship_raw = ""
+                refunded_raw = ""
+
+                for _, _, n in items:
+                    if not date_raw:
+                        date_raw = _pick_first_present(n, ("date", "paid_at"))
+                    if not cancelled_raw:
+                        cancelled_raw = n.get("cancelled_at") or ""
+                    if not customer:
+                        customer = _pick_first_present(n, ("customer", "email"))
+                    if not fin_status:
+                        fin_status = n.get("financial_status") or ""
+                    if not fallback_status:
+                        fallback_status = n.get("status") or ""
+                    if not fulfill_status:
+                        fulfill_status = n.get("fulfillment_status") or ""
+                    if not type_raw:
+                        type_raw = n.get("type") or ""
+                    if not currency_raw:
+                        currency_raw = n.get("currency") or ""
+                    if not total_raw:
+                        total_raw = _pick_first_present(n, ("total", "gmv", "gross", "sales", "amount"))
+                    if not subtotal_raw:
+                        subtotal_raw = n.get("subtotal") or ""
+                    if not fees_raw:
+                        fees_raw = n.get("fees") or ""
+                    if not ship_raw:
+                        ship_raw = n.get("shipping") or ""
+                    if not refunded_raw:
+                        refunded_raw = n.get("refunded_amount") or ""
+
+                status_raw = fin_status or fallback_status or fulfill_status
+                fin_low = (fin_status or fallback_status).strip().lower()
+
+                # Skip unpaid / pending / voided / cancelled-before-capture orders
+                if fin_low in _PENDING_STATUSES:
                     continue
-                refund = is_refund(type_raw, status_raw, qty_raw, gmv_raw, qty)
-                fees_abs = parse_money_abs(fees_raw)
-                if fees_abs == 0:
-                    fees_abs = _estimate_fee(gmv_abs)
+                if cancelled_raw.strip() and fin_low not in ("refunded", "partially_refunded") and not refunded_raw.strip():
+                    continue
+
+                # Line item metrics
+                line_entries: list[dict[str, Any]] = []
+                for line_no, raw_row, n in items:
+                    product = (n.get("product") or n.get("item") or n.get("sku") or "").strip()
+                    sku = (n.get("sku") or "").strip()
+                    if not product or product.lower() in ("unknown", "none", ""):
+                        product = sku or f"order:{order_id or line_no}"
+                    qty_raw = n.get("qty") or ""
+                    qty = parse_qty(qty_raw, default=1)
+                    unit_raw = n.get("gmv_unit") or n.get("price") or ""
+                    line_disc = parse_money_abs(n.get("lineitem_discount") or "")
+                    if unit_raw:
+                        if legacy_price_is_row_gmv:
+                            line_val = round(max(parse_money_abs(unit_raw) - line_disc, 0.0), 2)
+                        else:
+                            line_val = round(max(parse_money_abs(unit_raw) * abs(qty if qty != 0 else 1) - line_disc, 0.0), 2)
+                    else:
+                        line_val = parse_money_abs(_pick_first_present(n, ("total", "gmv", "subtotal", "amount")))
+                    line_entries.append({
+                        "line_no": line_no,
+                        "raw_row": raw_row,
+                        "norm": n,
+                        "product": product,
+                        "sku": sku,
+                        "qty": qty,
+                        "qty_raw": qty_raw,
+                        "line_val": line_val,
+                    })
+
+                order_total_abs = parse_money_abs(total_raw)
+                if order_total_abs < 0.005:
+                    order_total_abs = parse_money_abs(subtotal_raw)
+                if order_total_abs < 0.005:
+                    order_total_abs = round(sum(le["line_val"] for le in line_entries), 2)
+                if order_total_abs < 0.005:
+                    continue
+
                 ship_abs = parse_money_abs(ship_raw)
-                currency = detect_currency_code(gmv_raw, fees_raw, ship_raw, currency_raw,
-                                                " ".join(str(v or "") for v in row.values()))
+                fees_abs = parse_money_abs(fees_raw)
+                fees_est = False
+                if fees_abs == 0:
+                    fees_abs = _estimate_fee(order_total_abs)
+                    fees_est = fees_abs > 0
+
+                refunded_abs = parse_money_abs(refunded_raw)
+                row_text = " ".join(str(v or "") for _, raw_row, _ in items for v in raw_row.values())
+                currency = detect_currency_code(total_raw, subtotal_raw, fees_raw, ship_raw, refunded_raw, currency_raw, row_text)
                 ts = parse_date(date_raw)
-                if not product or product.lower() in ("unknown", "none", ""):
-                    product = f"order:{order_id or idx}"
-                if refund:
-                    qty = -abs(qty if qty != 0 else 1)
-                    gmv = -abs(gmv_abs)
-                    signal = "order_refund"
-                else:
-                    qty = abs(qty if qty != 0 else 1)
-                    gmv = abs(gmv_abs)
-                    signal = "order_gmv"
-                events.append(build_event(CHANNEL, source_file, idx, ts, order_id,
-                                          product, qty, gmv, fees_abs, ship_abs,
-                                          customer, status_raw, signal, currency))
+
+                # Classify full refund vs partial refund vs completed sale
+                weights = [le["line_val"] for le in line_entries]
+                line_gmvs = _allocate_cents(order_total_abs, weights)
+
+                if has_refunded_col:
+                    if fin_low == "refunded" or refunded_abs >= order_total_abs - 0.01:
+                        eff_refund = refunded_abs if refunded_abs >= 0.005 else order_total_abs
+                        # Record gross charge lines (not completed sale) + offsetting refund so net = 0 and reconciliation matches Stripe
+                        for pos, le in enumerate(line_entries):
+                            q = abs(le["qty"] if le["qty"] != 0 else 1)
+                            events.append(build_event(
+                                CHANNEL, source_file, le["line_no"], ts, order_id,
+                                le["product"], q, line_gmvs[pos],
+                                fees_abs if pos == 0 else 0.0,
+                                ship_abs if pos == 0 else 0.0,
+                                customer, status_raw, "order_gmv", currency,
+                                fees_estimated=fees_est if pos == 0 else False,
+                                is_completed_sale=False,
+                                sku=le["sku"],
+                            ))
+                        total_qty_returned = sum(abs(le["qty"] if le["qty"] != 0 else 1) for le in line_entries)
+                        events.append(build_event(
+                            CHANNEL, source_file, first_line, ts, order_id,
+                            line_entries[0]["product"], -total_qty_returned, -round(eff_refund, 2),
+                            0.0, 0.0, customer, status_raw or "refunded", "order_refund", currency,
+                            fees_estimated=False,
+                            is_completed_sale=False,
+                            sku=line_entries[0]["sku"],
+                        ))
+                        continue
+
+                    if fin_low == "partially_refunded" or refunded_abs > 0.005:
+                        for pos, le in enumerate(line_entries):
+                            q = abs(le["qty"] if le["qty"] != 0 else 1)
+                            events.append(build_event(
+                                CHANNEL, source_file, le["line_no"], ts, order_id,
+                                le["product"], q, line_gmvs[pos],
+                                fees_abs if pos == 0 else 0.0,
+                                ship_abs if pos == 0 else 0.0,
+                                customer, status_raw, "order_gmv", currency,
+                                fees_estimated=fees_est if pos == 0 else False,
+                                is_completed_sale=(pos == 0),
+                                sku=le["sku"],
+                            ))
+                        events.append(build_event(
+                            CHANNEL, source_file, first_line, ts, order_id,
+                            line_entries[0]["product"], 0, -round(refunded_abs, 2),
+                            0.0, 0.0, customer, status_raw or "partially_refunded", "order_refund", currency,
+                            fees_estimated=False,
+                            is_completed_sale=False,
+                            sku=line_entries[0]["sku"],
+                        ))
+                        continue
+
+                # Legacy single-row / no-Refunded-Amount-column refund check
+                refund_flag = is_refund(type_raw, fin_low or status_raw, line_entries[0]["qty_raw"], total_raw, line_entries[0]["qty"])
+                if refund_flag:
+                    for pos, le in enumerate(line_entries):
+                        q = -abs(le["qty"] if le["qty"] != 0 else 1)
+                        events.append(build_event(
+                            CHANNEL, source_file, le["line_no"], ts, order_id,
+                            le["product"], q, -line_gmvs[pos],
+                            fees_abs if pos == 0 else 0.0,
+                            ship_abs if pos == 0 else 0.0,
+                            customer, status_raw, "order_refund", currency,
+                            fees_estimated=fees_est if pos == 0 else False,
+                            is_completed_sale=False,
+                            sku=le["sku"],
+                        ))
+                    continue
+
+                # Completed order: emit each line item; order count & shipping/fees attach once (pos == 0)
+                for pos, le in enumerate(line_entries):
+                    q = abs(le["qty"] if le["qty"] != 0 else 1)
+                    events.append(build_event(
+                        CHANNEL, source_file, le["line_no"], ts, order_id,
+                        le["product"], q, line_gmvs[pos],
+                        fees_abs if pos == 0 else 0.0,
+                        ship_abs if pos == 0 else 0.0,
+                        customer, status_raw, "order_gmv", currency,
+                        fees_estimated=fees_est if pos == 0 else False,
+                        is_completed_sale=(pos == 0),
+                        sku=le["sku"],
+                    ))
             except Exception:
                 continue
         return events

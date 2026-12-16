@@ -285,6 +285,14 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
     headline = (f"Profit ${k.get('true_profit',0):.2f} ({k.get('margin_pct',0)}%) · "
                 f"${money_at_risk:.2f} at risk in {len(reply_queue)} angry messages · "
                 f"{must_reorder} reorder(s) TODAY · {len(leaks)} leak(s) to plug")
+    if reconciliation and reconciliation.get("status") and reconciliation.get("status") != "CLEAN":
+        headline = (
+            f"PAYOUT ALERT [{reconciliation['status']}]: "
+            f"{reconciliation.get('unmatched_count', 0)} unmatched "
+            f"(${float(reconciliation.get('unmatched_exposure_usd', 0) or 0):.2f}), "
+            f"fee delta ${float(reconciliation.get('fee_delta_usd', 0) or 0):+.2f} · "
+            + headline
+        )
 
     # ---- 6. PO draft for top supplier ----
     top_supplier = reorder[0]["supplier"] if reorder else ""
@@ -295,6 +303,8 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
         "gmv": k.get("gmv"), "fees": k.get("fees"), "shipping": k.get("shipping"),
         "net": k.get("net"), "cogs": k.get("cogs"), "true_profit": k.get("true_profit"),
         "margin_pct": k.get("margin_pct"), "orders": k.get("orders"), "aov": aov,
+        "fees_estimated": bool(k.get("fees_estimated", False)),
+        "fees_estimated_count": int(k.get("fees_estimated_count", 0) or 0),
         "best_seller": k.get("best_seller"), "money_at_risk_usd": money_at_risk,
     }
     reorder_plan = optimize_reorders(reorder, sku_pack["skus"], cash_budget_usd=cash_budget_usd)

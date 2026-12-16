@@ -119,13 +119,26 @@ def is_negative_amount_raw(s: Any) -> bool:
     if not t:
         return False
     if t.startswith("-") or t.startswith("−"):
-        return True
+        return bool(re.search(r"\d", t))
     if t.startswith("(") and t.endswith(")"):
+        return bool(re.search(r"\d", t))
+    # accounting: "-$20.00", "$-20.00", "USD -20.00", "-€20.00"
+    if re.search(r"\(\s*[£€¥$]?\s*[\d,]+(?:\.\d+)?\s*\)", t):
         return True
-    # accounting: "-$20.00" or "$-20"
-    if re.search(r"\(\s*\$?[\d,]+\.\d+", t):
-        return True
-    return bool(re.match(r"-\s*\$?[\d,]", t))
+    return bool(re.match(r"^(?:[A-Z]{3}\s*)?[£€¥$]?\s*[-−]\s*[£€¥$]?\s*[\d,]", t, re.I))
+
+
+def parse_money_signed(s: Any) -> float:
+    """Parse signed money amount; returns 0.0 if blank or unparseable."""
+    if s is None or isinstance(s, bool):
+        return 0.0
+    if isinstance(s, (int, float)):
+        val = float(s)
+        return 0.0 if val == 0.0 else round(val, 2)
+    abs_val = parse_money_abs(s)
+    if abs_val == 0.0:
+        return 0.0
+    return round(-abs_val if is_negative_amount_raw(s) else abs_val, 2)
 
 
 def parse_qty(s: Any, default: int = 1) -> int:
@@ -151,8 +164,12 @@ def parse_qty(s: Any, default: int = 1) -> int:
         return default
 
 
+_TZ_ABBR_RE = re.compile(r"\s+(?:UTC|GMT|PDT|PST|EDT|EST|CDT|CST|MDT|MST|BST|CET|CEST|IST|JST|AEST|AEDT)$", re.I)
+_TZ_OFFSET_RE = re.compile(r"\s*[+-]\d{2}:?\d{2}$")
+
+
 def parse_date(s: Any) -> datetime:
-    """Deterministic date parse: ISO, MM/DD/YYYY, DD/MM/YYYY, epoch, epoch-ms."""
+    """Deterministic date parse: ISO, MM/DD/YYYY, DD/MM/YYYY, Month DD YYYY (+TZ), epoch, epoch-ms."""
     if s is None:
         return DEFAULT_TS
     t = str(s).strip()
@@ -180,9 +197,11 @@ def parse_date(s: Any) -> datetime:
             return datetime.fromtimestamp(float(v), tz=timezone.utc).replace(tzinfo=None)
         except Exception:
             pass
-    # strip time suffix Z
-    t_iso = t.replace("Z", "").strip()
-    # try ISO formats
+    # strip trailing Z / timezone abbreviation / numeric offset for uniform wall-clock naive datetime
+    t_clean = _TZ_ABBR_RE.sub("", t).strip()
+    t_clean = _TZ_OFFSET_RE.sub("", t_clean).strip()
+    t_iso = t_clean.replace("Z", "").strip()
+    # try ISO & standard numeric formats
     iso_fmts = (
         "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M",
         "%Y-%m-%d %H:%M", "%Y-%m-%d", "%Y/%m/%d",
@@ -194,11 +213,34 @@ def parse_date(s: Any) -> datetime:
     )
     for fmt in iso_fmts:
         try:
-            return datetime.strptime(t_iso[: len("2024-09-10 12:00:00") + 4], fmt)
+            return datetime.strptime(t_iso, fmt)
+        except Exception:
+            try:
+                return datetime.strptime(t_iso[: len("2024-09-10 12:00:00") + 4], fmt)
+            except Exception:
+                continue
+    # month-name formats (Amazon Date Range "Sep 10, 2024 12:34:56 PM PDT", Etsy "Sep 10, 2024", etc.)
+    month_fmts = (
+        "%b %d, %Y %I:%M:%S %p",
+        "%B %d, %Y %I:%M:%S %p",
+        "%b %d, %Y %I:%M %p",
+        "%B %d, %Y %I:%M %p",
+        "%b %d, %Y %H:%M:%S",
+        "%B %d, %Y %H:%M:%S",
+        "%b %d, %Y %H:%M",
+        "%b %d, %Y",
+        "%B %d, %Y",
+        "%d %b %Y %H:%M:%S",
+        "%d %b %Y %I:%M:%S %p",
+        "%d %b %Y",
+    )
+    for fmt in month_fmts:
+        try:
+            return datetime.strptime(t_clean, fmt)
         except Exception:
             continue
     # slash dates with heuristic MM/DD vs DD/MM
-    m = re.match(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$", t.strip())
+    m = re.match(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$", t_clean)
     if m:
         try:
             a, b = int(m.group(1)), int(m.group(2))
@@ -221,7 +263,8 @@ def parse_date(s: Any) -> datetime:
             pass
     # try fromisoformat last
     try:
-        return datetime.fromisoformat(t_iso)
+        dt = datetime.fromisoformat(t.replace("Z", "+00:00"))
+        return dt.replace(tzinfo=None)
     except Exception:
         pass
     return DEFAULT_TS
@@ -229,14 +272,19 @@ def parse_date(s: Any) -> datetime:
 
 def canonicalize_headers(fieldnames: list[str], aliases: dict[str, str]) -> dict[str, str]:
     """Map raw header -> canonical. Aliases keys matched case-insensitively + normalized."""
-    # build normalized alias lookup
+    # build normalized alias lookup; exact keys take precedence over norm_header
     alias_norm: dict[str, str] = {}
+    target_vals = set(aliases.values())
     for k, v in aliases.items():
-        alias_norm[k.strip().lower()] = v
-        alias_norm[k.strip().lower().replace(" ", "_")] = v
-        alias_norm[k.strip().lower().replace("_", " ")] = v
+        kl = k.strip().lower()
+        alias_norm[kl] = v
+        alias_norm[kl.replace(" ", "_")] = v
+        alias_norm[kl.replace("_", " ")] = v
+    for k, v in aliases.items():
         with contextlib.suppress(Exception):
-            alias_norm[norm_header(k)] = v
+            nh = norm_header(k)
+            if nh and nh not in alias_norm and nh not in target_vals and (nh not in KNOWN_CANONICAL or v == nh):
+                alias_norm[nh] = v
     out: dict[str, str] = {}
     for raw in fieldnames or []:
         if raw is None:
@@ -281,7 +329,15 @@ def has_known_fields(field_map: dict[str, str]) -> bool:
     return bool(vals & {"order_id", "date", "qty", "gmv", "fees", "shipping", "product", "customer", "status"})
 
 
-def is_refund(type_raw: str, status_raw: str, qty_raw: Any, gmv_raw: Any, qty_parsed: int) -> bool:
+def is_refund(
+    type_raw: str,
+    status_raw: str,
+    qty_raw: Any,
+    gmv_raw: Any,
+    qty_parsed: int,
+    *,
+    treat_negative_gmv_as_refund: bool = True,
+) -> bool:
     tl = (type_raw or "").lower()
     sl = (status_raw or "").lower()
     for tok in _REFUND_TOKENS:
@@ -291,16 +347,39 @@ def is_refund(type_raw: str, status_raw: str, qty_raw: Any, gmv_raw: Any, qty_pa
         return True
     if is_negative_amount_raw(qty_raw):
         return True
-    return is_negative_amount_raw(gmv_raw)
+    return bool(treat_negative_gmv_as_refund and is_negative_amount_raw(gmv_raw))
+
+
+_PREAMBLE_HEADER_TOKENS = {
+    "date/time", "date time", "settlement id", "order id", "transaction id",
+    "balance_transaction_id", "reporting_category", "sale date",
+    "financial status", "created_utc", "available_on_utc", "sku",
+}
+
+
+def _sniff_csv_delimiter(sample_lines: list[str], forced: str | None = None) -> str:
+    if forced:
+        return forced
+    sample = "\n".join(sample_lines[:20])
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+        return dialect.delimiter
+    except Exception:
+        candidates = [",", ";", "\t", "|"]
+        best = ","
+        best_n = 0
+        for d in candidates:
+            n = sum(ln.count(d) for ln in sample_lines[:20])
+            if n > best_n:
+                best_n = n
+                best = d
+        return best
 
 
 def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
-    """Read CSV with BOM strip + delimiter sniff (comma/semicolon/tab/pipe). Never raises for bad content."""
+    """Read CSV with BOM strip, preamble skip, and delimiter sniff (, ; tab pipe). Never raises for bad content."""
     p = Path(str(path))
-    try:
-        raw = p.read_bytes()
-    except Exception:
-        raise
+    raw = p.read_bytes()
     # decode with BOM handling
     try:
         text = raw.decode("utf-8-sig")
@@ -308,27 +387,54 @@ def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
         text = raw.decode("utf-8", errors="ignore")
     if not text.strip():
         return [], []
-    # sniff delimiter from first non-empty lines
-    sample = text[:4096]
-    delimiter = ","
+
+    all_lines = text.splitlines()
+    ne_indices = [idx for idx, ln in enumerate(all_lines) if ln.strip()]
+    if not ne_indices:
+        return [], []
+
+    forced_delim: str | None = None
+    first_text = all_lines[ne_indices[0]].strip()
+    if len(first_text) == 5 and first_text.lower().startswith("sep=") and first_text[4] in ",;\t|":
+        forced_delim = first_text[4]
+        ne_indices = ne_indices[1:]
+        if not ne_indices:
+            return [], []
+
+    ne_sample_lines = [all_lines[i] for i in ne_indices[:25]]
+    delimiter = _sniff_csv_delimiter(ne_sample_lines, forced=forced_delim)
+
+    header_line_idx = ne_indices[0]
     try:
-        sniffer = csv.Sniffer()
-        dialect = sniffer.sniff(sample, delimiters=",;\t|")
-        delimiter = dialect.delimiter
+        first_cols = next(csv.reader([all_lines[header_line_idx]], delimiter=delimiter), [])
     except Exception:
-        # fallback: count
-        candidates = [",", ";", "\t", "|"]
-        first_lines = [ln for ln in text.splitlines() if ln.strip()][:3]
-        best = ","
-        best_n = -1
-        for d in candidates:
-            n = sum(ln.count(d) for ln in first_lines)
-            if n > best_n:
-                best_n = n
-                best = d
-        delimiter = best if best_n > 0 else ","
+        first_cols = []
+
+    if len(first_cols) < 4 and len(ne_indices) > 1:
+        for pos in range(1, min(len(ne_indices), 25)):
+            cand_line = all_lines[ne_indices[pos]]
+            cand_delim = _sniff_csv_delimiter([all_lines[i] for i in ne_indices[pos : pos + 10]], forced=forced_delim)
+            try:
+                cand_cols = next(csv.reader([cand_line], delimiter=cand_delim), [])
+            except Exception:
+                cand_cols = []
+            if len(cand_cols) >= 5:
+                norm_cells = {str(c).strip().lower() for c in cand_cols}
+                hint_hits = len(norm_cells & _PREAMBLE_HEADER_TOKENS)
+                same_width_next = False
+                if pos + 1 < len(ne_indices):
+                    try:
+                        next_cols = next(csv.reader([all_lines[ne_indices[pos + 1]]], delimiter=cand_delim), [])
+                        same_width_next = len(next_cols) == len(cand_cols)
+                    except Exception:
+                        same_width_next = False
+                if hint_hits >= 2 or same_width_next:
+                    header_line_idx = ne_indices[pos]
+                    delimiter = cand_delim
+                    break
+
     try:
-        lines = text.splitlines()
+        lines = [ln for ln in all_lines[header_line_idx:] if ln.strip()]
         reader = csv.DictReader(lines, delimiter=delimiter)
         if not reader.fieldnames:
             return [], []
@@ -351,32 +457,59 @@ def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
         return [], []
 
 
-def build_event(channel: str, source_file: str, line: int, ts: datetime,
-                order_id: str, product: str, qty: int, gmv: float,
-                fees: float, shipping: float, customer: str, status: str,
-                signal: str, currency: str) -> dict[str, Any]:
+def build_event(
+    channel: str,
+    source_file: str,
+    line: int,
+    ts: datetime,
+    order_id: str,
+    product: str,
+    qty: int,
+    gmv: float,
+    fees: float,
+    shipping: float,
+    customer: str,
+    status: str,
+    signal: str,
+    currency: str,
+    *,
+    fees_estimated: bool = False,
+    is_completed_sale: bool | None = None,
+    sku: str = "",
+    extra_meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     net = round(gmv - fees - shipping, 2)
     oid = order_id or f"line{line}"
+    completed = bool(is_completed_sale) if is_completed_sale is not None else (signal in ("order", "order_gmv") and qty > 0)
+    meta: dict[str, Any] = {
+        "source_file": source_file,
+        "line": line,
+        "signal": signal,
+        "product": product,
+        "qty": qty,
+        "gmv": gmv,
+        "fees": fees,
+        "shipping": shipping,
+        "net": net,
+        "customer": customer,
+        "status": status,
+        "citation": f"[{source_file}:{line}] {product} qty{qty} gmv${gmv} fees${fees} net${net:.2f}",
+        "currency": currency,
+        "channel": channel,
+        "order_id": oid,
+        "fees_estimated": bool(fees_estimated),
+        "is_completed_sale": completed,
+    }
+    if sku:
+        meta["sku"] = sku
+    if extra_meta:
+        for k, v in extra_meta.items():
+            if k not in meta:
+                meta[k] = v
     return {
         "timestamp": ts,
         "source": "orders",
         "entity_id": f"order:{channel}:{oid}:{line}",
         "value": gmv,
-        "metadata": {
-            "source_file": source_file,
-            "line": line,
-            "signal": signal,
-            "product": product,
-            "qty": qty,
-            "gmv": gmv,
-            "fees": fees,
-            "shipping": shipping,
-            "net": net,
-            "customer": customer,
-            "status": status,
-            "citation": f"[{source_file}:{line}] {product} qty{qty} gmv${gmv} fees${fees} net${net:.2f}",
-            "currency": currency,
-            "channel": channel,
-            "order_id": oid,
-        },
+        "metadata": meta,
     }

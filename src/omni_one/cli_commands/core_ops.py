@@ -337,11 +337,18 @@ def verify(
     folder: str | None = typer.Option(None, "--folder", help="Optional raw source folder to verify file hashes + [file:line] citations"),
     recompute: bool = typer.Option(False, "--recompute", help="Re-run deterministic close on --folder and assert bit-for-bit parity"),
     prev_chain: str | None = typer.Option(None, "--prev-chain", help="Expected previous close chain_hash"),
+    expected_chain_hash: str | None = typer.Option(None, "--expected-chain-hash", help="External anchor chain_hash for independent tamper verification"),
 ):
     """VCP VERIFY: cryptographically verify a close bundle against its SHA-256 Merkle proof."""
     from omni_one.core.proof import verify_close_bundle
 
-    res = verify_close_bundle(close_dir, source_folder=folder, expected_prev_chain=prev_chain, recompute=recompute)
+    res = verify_close_bundle(
+        close_dir,
+        source_folder=folder,
+        expected_prev_chain=prev_chain,
+        recompute=recompute,
+        expected_chain_hash=expected_chain_hash,
+    )
     _print_table(
         ("check", "status", "detail"),
         [
@@ -349,6 +356,8 @@ def verify(
             for ch in res.get("checks", [])
         ],
     )
+    if res.get("trust_scope"):
+        console.print(f"  Trust scope: [cyan]{res['trust_scope']}[/cyan]")
     if res["verified"]:
         console.print(f"[bold green]{res['summary']}[/bold green]")
     else:
