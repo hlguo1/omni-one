@@ -8,7 +8,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Optional, Any
 
 import typer
 from rich.panel import Panel
@@ -52,8 +52,8 @@ def doctor(
 
     smoke_ok = False
     smoke_records = 0
-    smoke_bypassed: bool | None = None
-    smoke_error: str | None = None
+    smoke_bypassed: Optional[bool ] = None
+    smoke_error: Optional[str ] = None
     try:
         from omni_one.core.cache import SemanticCache
         from omni_one.core.data_processing_pipeline import MultiLayerDataPipeline
@@ -133,7 +133,7 @@ def version_command(
 def _run_completion(
     shell: str,
     install_hint_flag: bool,
-    target_app: typer.Typer | None = None,
+    target_app: Optional[typer.Typer ] = None,
 ) -> None:
     from omni_one.packs.shell_completion import (
         collect_cli_commands,
@@ -170,10 +170,10 @@ def demo(seed: int = 42):
 
 
 def briefing(
-    folder: str | None = typer.Option(None),
+    folder: Optional[str ] = typer.Option(None),
     demo: bool = typer.Option(False),
     seed: int = 42,
-    json_out: str | None = typer.Option(None, "--json"),
+    json_out: Optional[str ] = typer.Option(None, "--json"),
 ):
     """Build Seller briefing: true profit, stockout, alerts, draft."""
     _, build, _ = _seller_mods()
@@ -198,7 +198,7 @@ def briefing(
         console.print(f"[green]wrote {json_out}[/green]")
 
 
-def scenarios(folder: str | None = typer.Option(None), demo: bool = typer.Option(False), seed: int = 42):
+def scenarios(folder: Optional[str ] = typer.Option(None), demo: bool = typer.Option(False), seed: int = 42):
     """Run 12 Seller scenarios -> ranked Workshop decisions."""
     events, _, _ = _load_events_or_demo(folder, demo, seed)
     from omni_one.packs.seller_scenarios import run_all_scenarios
@@ -266,7 +266,7 @@ def operations(demo: bool = typer.Option(True), seed: int = 42):
 
 
 def export(
-    folder: str | None = typer.Option(None),
+    folder: Optional[str ] = typer.Option(None),
     demo: bool = typer.Option(False),
     seed: int = 42,
     out: str = "briefing.csv",
@@ -282,13 +282,13 @@ def export(
 
 
 def close(
-    folder: str | None = typer.Option(None),
+    folder: Optional[str ] = typer.Option(None),
     demo: bool = typer.Option(False),
     seed: int = 42,
     out: str = typer.Option("./close_today"),
     shop: str = typer.Option("our shop"),
     locale: str = typer.Option("en", help="Reply/PO draft language: en|es|zh|fr|de (numbers never change)"),
-    budget: float | None = typer.Option(None, "--budget", help="Optional cash budget (USD) for optimal reorder allocation"),
+    budget: Optional[float ] = typer.Option(None, "--budget", help="Optional cash budget (USD) for optimal reorder allocation"),
     remember: bool = typer.Option(False, "--remember", help="Record close into longitudinal DuckDB/JSON chain & supplier cost catalog"),
 ):
     """DAILY CLOSE: 5-min ritual — profit, SKU P&L, reorders+PO, replies, leaks, VCP proof -> bundle."""
@@ -334,10 +334,10 @@ def close(
 
 def verify(
     close_dir: str = typer.Argument(..., help="Close bundle directory containing close.json + proof.json"),
-    folder: str | None = typer.Option(None, "--folder", help="Optional raw source folder to verify file hashes + [file:line] citations"),
+    folder: Optional[str ] = typer.Option(None, "--folder", help="Optional raw source folder to verify file hashes + [file:line] citations"),
     recompute: bool = typer.Option(False, "--recompute", help="Re-run deterministic close on --folder and assert bit-for-bit parity"),
-    prev_chain: str | None = typer.Option(None, "--prev-chain", help="Expected previous close chain_hash"),
-    expected_chain_hash: str | None = typer.Option(None, "--expected-chain-hash", help="External anchor chain_hash for independent tamper verification"),
+    prev_chain: Optional[str ] = typer.Option(None, "--prev-chain", help="Expected previous close chain_hash"),
+    expected_chain_hash: Optional[str ] = typer.Option(None, "--expected-chain-hash", help="External anchor chain_hash for independent tamper verification"),
 ):
     """VCP VERIFY: cryptographically verify a close bundle against its SHA-256 Merkle proof."""
     from omni_one.core.proof import verify_close_bundle
@@ -366,7 +366,7 @@ def verify(
 
 
 def simulate(
-    folder: str | None = typer.Option(None),
+    folder: Optional[str ] = typer.Option(None),
     demo: bool = typer.Option(False),
     seed: int = 42,
     shop: str = typer.Option("our shop"),
@@ -375,7 +375,7 @@ def simulate(
     shift_direct: float = typer.Option(30.0, "--shift-direct", help="% marketplace volume shifted to direct checkout"),
     ship_recover: float = typer.Option(50.0, "--ship-recover", help="% shipping subsidy recovered"),
     elasticity: float = typer.Option(-0.5, "--elasticity", help="Price demand elasticity (<= 0)"),
-    budget: float | None = typer.Option(None, "--budget", help="Working-capital cash cap (USD) for reorder optimizer"),
+    budget: Optional[float ] = typer.Option(None, "--budget", help="Working-capital cash cap (USD) for reorder optimizer"),
 ):
     """WHAT-IF SIMULATOR: deterministic counterfactual profit recovery & cash-constrained reorder plan."""
     _, build, _ = _seller_mods()
@@ -450,11 +450,11 @@ def history(shop: str = typer.Option("our shop"), limit: int = typer.Option(14))
 def onboard(
     shop: str = typer.Option("our shop", "--shop", help="Your shop display name"),
     workspace: str = typer.Option("./omni_workspace", "--workspace", help="Workspace directory to initialize"),
-    folder: str | None = typer.Option(None, "--folder", help="Existing folder with shop CSVs/DMs/invoices"),
+    folder: Optional[str ] = typer.Option(None, "--folder", help="Existing folder with shop CSVs/DMs/invoices"),
     demo: bool = typer.Option(False, "--demo", help="Initialize with deterministic sample shop data"),
     locale: str = typer.Option("en", "--locale", help="Draft language: en|es|zh|fr|de"),
     tax_rate: float = typer.Option(25.0, "--tax-rate", help="Estimated income tax reserve % (default 25.0)"),
-    budget: float | None = typer.Option(None, "--budget", help="Optional working-capital cap (USD) for reorders"),
+    budget: Optional[float ] = typer.Option(None, "--budget", help="Optional working-capital cap (USD) for reorders"),
     non_interactive: bool = typer.Option(False, "--non-interactive", help="Skip prompts (CI / scripted safe)"),
     mcp_client: str = typer.Option("none", "--mcp-client", help="Optional MCP client setup: none|print|claude|claude-code|cursor|windsurf"),
 ):
@@ -555,7 +555,7 @@ def watch(
     out: str = typer.Option("./closes", "--out", help="Output directory for verified close bundles"),
     shop: str = typer.Option("our shop", "--shop"),
     locale: str = typer.Option("en", "--locale"),
-    budget: float | None = typer.Option(None, "--budget"),
+    budget: Optional[float ] = typer.Option(None, "--budget"),
     remember: bool = typer.Option(True, "--remember/--no-remember"),
     digest_html: bool = typer.Option(True, "--digest/--no-digest", help="Include morning_brief.html in close bundle"),
     interval: float = typer.Option(2.0, "--interval", help="Polling interval in seconds"),
@@ -623,9 +623,9 @@ def watch(
 def checklist(
     action: str = typer.Argument("list", help="Action: list|sync|done|undo|clear"),
     shop: str = typer.Option("our shop", "--shop"),
-    item: str | None = typer.Option(None, "--item", help="Item ID or prefix (for done|undo)"),
+    item: Optional[str ] = typer.Option(None, "--item", help="Item ID or prefix (for done|undo)"),
     note: str = typer.Option("", "--note", help="Completion note (for done)"),
-    from_close: str | None = typer.Option(None, "--from-close", help="Close directory or close.json path (for sync)"),
+    from_close: Optional[str ] = typer.Option(None, "--from-close", help="Close directory or close.json path (for sync)"),
     demo: bool = typer.Option(False, "--demo", help="Sync from deterministic demo close"),
 ):
     """CHECKLIST: persistent per-shop Action Done-List (list|sync|done|undo|clear)."""
@@ -641,7 +641,7 @@ def checklist(
         return
 
     if act == "sync":
-        close_obj: dict[str, Any] | None = None
+        close_obj: Optional[dict[str, Any] ] = None
         if from_close:
             fp = Path(from_close).expanduser()
             c_file = fp / "close.json" if fp.is_dir() else fp

@@ -32,12 +32,12 @@
   >
   <meta
     name="theme-color"
-    content="#4f46e5"
+    content="#f7f7f8"
     media="(prefers-color-scheme: light)"
   >
   <meta
     name="theme-color"
-    content="#111827"
+    content="#171717"
     media="(prefers-color-scheme: dark)"
   >
   <meta
@@ -77,1474 +77,315 @@
   <!-- No Google Fonts. System stack only. -->
   <style>
     /* ======================================================= */
-    /* 0. Tokens                                               */
+    /* Omni-One Close — OpenAI-inspired calm UI (no purple)    */
     /* ======================================================= */
     :root {
-      --bg: #f8fafc;
-      --bg-soft: #f1f5f9;
+      --bg: #f7f7f8;
+      --bg-soft: #f2f2f3;
       --card: #ffffff;
-      --border: #e5e7eb;
-      --border-strong: #cbd5e1;
-      --ink: #111827;
-      --ink-soft: #374151;
-      --muted: #6b7280;
-      --faint: #9ca3af;
-      --brand: #4f46e5;
-      --brand-dark: #4338ca;
-      --brand-soft: #eef2ff;
-      --green: #059669;
-      --green-dark: #047857;
-      --green-soft: #ecfdf5;
-      --amber: #d97706;
+      --border: #e5e5e5;
+      --border-strong: #d9d9de;
+      --ink: #0d0d0d;
+      --ink-soft: #3d3d3d;
+      --muted: #6e6e80;
+      --faint: #8e8ea0;
+      --brand: #0d0d0d;
+      --brand-dark: #000000;
+      --brand-soft: #f2f2f3;
+      --green: #10a37f;
+      --green-dark: #0d8a6a;
+      --green-soft: #ecfdf7;
+      --amber: #b45309;
       --amber-soft: #fffbeb;
       --red: #dc2626;
       --red-soft: #fef2f2;
-      --radius: 0.75rem;
-      --radius-sm: 0.5rem;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.10);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,0.06);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --max: 76rem;
+      --sans: "Söhne", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --max: 1120px;
       --tap: 2.75rem;
     }
-    /* ======================================================= */
-    /* 1. Dark theme tokens (prefers-color-scheme + override)   */
-    /* ======================================================= */
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0b1220;
-        --bg-soft: #111a2e;
-        --card: #131c33;
-        --border: #24304d;
-        --border-strong: #334155;
-        --ink: #e5e7eb;
-        --ink-soft: #cbd5e1;
-        --muted: #94a3b8;
-        --faint: #64748b;
-        --brand: #818cf8;
-        --brand-dark: #a5b4fc;
-        --brand-soft: #1e1b4b;
+        --bg: #171717;
+        --bg-soft: #1f1f1f;
+        --card: #212121;
+        --border: #2f2f2f;
+        --border-strong: #3f3f3f;
+        --ink: #ececec;
+        --ink-soft: #d1d1d1;
+        --muted: #9b9b9b;
+        --faint: #7a7a7a;
+        --brand: #ececec;
+        --brand-dark: #ffffff;
+        --brand-soft: #2a2a2a;
         --green: #34d399;
         --green-dark: #6ee7b7;
-        --green-soft: #064e3b;
+        --green-soft: #062e24;
         --amber: #fbbf24;
-        --amber-soft: #451a03;
+        --amber-soft: #3a2a05;
         --red: #f87171;
-        --red-soft: #450a0a;
-        --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-        --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+        --red-soft: #3a0d0d;
+        --shadow: 0 1px 2px rgba(0,0,0,0.3);
+        --shadow-lg: 0 8px 24px rgba(0,0,0,0.35);
       }
     }
-    /* Manual override: [data-theme="dark"] forces dark */
     :root[data-theme="dark"] {
-      --bg: #0b1220;
-      --bg-soft: #111a2e;
-      --card: #131c33;
-      --border: #24304d;
-      --border-strong: #334155;
-      --ink: #e5e7eb;
-      --ink-soft: #cbd5e1;
-      --muted: #94a3b8;
-      --faint: #64748b;
-      --brand: #818cf8;
-      --brand-dark: #a5b4fc;
-      --brand-soft: #1e1b4b;
-      --green: #34d399;
-      --green-dark: #6ee7b7;
-      --green-soft: #064e3b;
-      --amber: #fbbf24;
-      --amber-soft: #451a03;
-      --red: #f87171;
-      --red-soft: #450a0a;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+      --bg: #171717; --bg-soft: #1f1f1f; --card: #212121; --border: #2f2f2f; --border-strong: #3f3f3f;
+      --ink: #ececec; --ink-soft: #d1d1d1; --muted: #9b9b9b; --faint: #7a7a7a;
+      --brand: #ececec; --brand-dark: #ffffff; --brand-soft: #2a2a2a;
+      --green: #34d399; --green-dark: #6ee7b7; --green-soft: #062e24;
+      --amber: #fbbf24; --amber-soft: #3a2a05; --red: #f87171; --red-soft: #3a0d0d;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3); --shadow-lg: 0 8px 24px rgba(0,0,0,0.35);
     }
-    /* Manual override: [data-theme="light"] forces light */
     :root[data-theme="light"] {
-      --bg: #f8fafc;
-      --bg-soft: #f1f5f9;
-      --card: #ffffff;
-      --border: #e5e7eb;
-      --border-strong: #cbd5e1;
-      --ink: #111827;
-      --ink-soft: #374151;
-      --muted: #6b7280;
-      --faint: #9ca3af;
-      --brand: #4f46e5;
-      --brand-dark: #4338ca;
-      --brand-soft: #eef2ff;
-      --green: #059669;
-      --green-dark: #047857;
-      --green-soft: #ecfdf5;
-      --amber: #d97706;
-      --amber-soft: #fffbeb;
-      --red: #dc2626;
-      --red-soft: #fef2f2;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.10);
-    }
-    /* ======================================================= */
-    /* 2. Base                                                 */
-    /* ======================================================= */
-    *,
-    *::before,
-    *::after {
-      box-sizing: border-box;
-    }
-    html {
-      -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%;
-    }
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: var(--sans);
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-    a {
-      color: var(--brand);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-    a:hover {
-      color: var(--brand-dark);
-    }
-    a:focus-visible {
-      outline: 3px solid var(--brand);
-      outline-offset: 2px;
-      border-radius: 4px;
-    }
-    button:focus-visible {
-      outline: 3px solid var(--brand);
-      outline-offset: 2px;
-    }
-    input:focus-visible {
-      outline: 3px solid var(--brand);
-      outline-offset: 1px;
-    }
-    select:focus-visible {
-      outline: 3px solid var(--brand);
-      outline-offset: 1px;
-    }
-    code {
-      font-family: var(--mono);
-      font-size: 0.82em;
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      padding: 0.1rem 0.35rem;
-      border-radius: 0.3rem;
-      word-break: break-word;
-    }
-    pre {
-      font-family: var(--mono);
-      font-size: 0.82rem;
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 1rem;
-      overflow-x: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-      line-height: 1.55;
-    }
-    .mono {
-      font-family: var(--mono);
-    }
-    .muted {
-      color: var(--muted);
-    }
-    .tiny {
-      font-size: 0.75rem;
-      line-height: 1.5;
-    }
-    .small {
-      font-size: 0.875rem;
-    }
-    .hidden {
-      display: none !important;
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-    /* ======================================================= */
-    /* 3. Layout shell                                         */
-    /* ======================================================= */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      backdrop-filter: blur(8px);
-    }
-    .wrap {
-      max-width: var(--max);
-      margin: 0 auto;
-      padding-left: 1rem;
-      padding-right: 1rem;
-    }
-    .wrap-narrow {
-      max-width: 60rem;
-      margin: 0 auto;
-      padding-left: 1rem;
-      padding-right: 1rem;
-    }
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding-top: 0.75rem;
-      padding-bottom: 0.75rem;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-    .brand-mark {
-      width: 2.25rem;
-      height: 2.25rem;
-      border-radius: 0.6rem;
-      background: var(--brand);
-      display: grid;
-      place-items: center;
-      flex: none;
-    }
-    .brand-mark img {
-      width: 1.4rem;
-      height: 1.4rem;
-      display: block;
-    }
-    .brand-name {
-      font-weight: 800;
-      font-size: 1.05rem;
-      letter-spacing: -0.01em;
-      line-height: 1.2;
-    }
-    .brand-sub {
-      font-size: 0.72rem;
-      color: var(--muted);
-      line-height: 1.3;
-    }
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-    main {
-      padding-top: 1.25rem;
-      padding-bottom: 4rem;
-    }
-    footer {
-      border-top: 1px solid var(--border);
-      padding-top: 1.5rem;
-      padding-bottom: 2.5rem;
-      color: var(--muted);
-    }
-    /* ======================================================= */
-    /* 4. Headline + KPI cards                                 */
-    /* ======================================================= */
-    .headline-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 1.25rem;
-      margin-bottom: 1rem;
-    }
-    .headline-eyebrow {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin: 0 0 0.35rem 0;
-    }
-    .headline {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      margin: 0 0 0.35rem 0;
-      line-height: 1.4;
-    }
-    .headline-meta {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      align-items: center;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-      margin-top: 1rem;
-    }
-    @media (min-width: 720px) {
-      .kpi-grid {
-        grid-template-columns: repeat(4, 1fr);
-      }
-    }
-    @media (min-width: 1024px) {
-      .kpi-grid {
-        grid-template-columns: repeat(6, 1fr);
-      }
-    }
-    .kpi {
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.7rem 0.8rem;
-      min-width: 0;
-    }
-    .kpi-label {
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin: 0 0 0.2rem 0;
-    }
-    .kpi-value {
-      font-size: 1.05rem;
-      font-weight: 800;
-      margin: 0;
-      line-height: 1.2;
-      overflow-wrap: anywhere;
-    }
-    .kpi-cite {
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      color: var(--muted);
-      margin: 0.25rem 0 0 0;
-      overflow-wrap: anywhere;
-    }
-    .do-today {
-      margin-top: 1rem;
-      border: 1px dashed var(--border-strong);
-      border-radius: var(--radius-sm);
-      padding: 0.8rem 1rem;
-      background: var(--brand-soft);
-    }
-    .do-today h2 {
-      font-size: 0.8rem;
-      margin: 0 0 0.4rem 0;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .do-today ol {
-      margin: 0;
-      padding-left: 1.2rem;
-      font-size: 0.875rem;
-    }
-    .do-today li {
-      margin-bottom: 0.25rem;
-    }
-    /* ======================================================= */
-    /* 5. Controls bar (shop, seed, api, buttons)              */
-    /* ======================================================= */
-    .controls {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 1rem 1.25rem;
-      margin-bottom: 1rem;
-    }
-    .controls-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.75rem;
-    }
-    @media (min-width: 860px) {
-      .controls-grid {
-        grid-template-columns: 1.2fr 0.6fr 1.4fr auto;
-        align-items: end;
-      }
-    }
-    .field label {
-      display: block;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 0.3rem;
-    }
-    .field input[type="text"] {
-      width: 100%;
-      min-height: var(--tap);
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--ink);
-      padding: 0.5rem 0.7rem;
-      font-size: 0.9rem;
-    }
-    .field input[type="number"] {
-      width: 100%;
-      min-height: var(--tap);
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--ink);
-      padding: 0.5rem 0.7rem;
-      font-size: 0.9rem;
-    }
-    .field input::placeholder {
-      color: var(--faint);
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-      min-height: var(--tap);
-      padding: 0.5rem 1rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--card);
-      color: var(--ink);
-      font-size: 0.875rem;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn:hover {
-      border-color: var(--brand);
-      color: var(--brand);
-    }
-    .btn:active {
-      transform: translateY(1px);
-    }
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .btn-primary {
-      background: var(--brand);
-      border-color: var(--brand);
-      color: #fff;
-    }
-    .btn-primary:hover {
-      background: var(--brand-dark);
-      border-color: var(--brand-dark);
-      color: #fff;
-    }
-    .btn-green {
-      background: var(--green);
-      border-color: var(--green);
-      color: #fff;
-    }
-    .btn-green:hover {
-      background: var(--green-dark);
-      border-color: var(--green-dark);
-      color: #fff;
-    }
-    .btn-row {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    .hint {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-top: 0.35rem;
-    }
-    /* ======================================================= */
-    /* 6. Dropzone                                             */
-    /* ======================================================= */
-    .dropzone {
-      border: 2px dashed var(--border-strong);
-      border-radius: var(--radius);
-      padding: 1rem;
-      text-align: center;
-      background: var(--bg-soft);
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .dropzone:hover {
-      border-color: var(--brand);
-    }
-    .dropzone:focus-visible {
-      outline: 3px solid var(--brand);
-      outline-offset: 2px;
-    }
-    .dropzone.drag {
-      border-color: var(--brand);
-      background: var(--brand-soft);
-    }
-    .dropzone-title {
-      font-weight: 800;
-      margin: 0 0 0.2rem 0;
-    }
-    .dropzone-sub {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin: 0;
-    }
-    /* ======================================================= */
-    /* 7. Tabs                                                 */
-    /* ======================================================= */
-    .tabs {
-      display: flex;
-      gap: 0.4rem;
-      overflow-x: auto;
-      padding-bottom: 0.35rem;
-      margin-bottom: 0.9rem;
-      -webkit-overflow-scrolling: touch;
-    }
-    .tab {
-      flex: none;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--ink-soft);
-      border-radius: 999px;
-      padding: 0.5rem 0.95rem;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      min-height: 2.5rem;
-    }
-    .tab:hover {
-      border-color: var(--brand);
-      color: var(--brand);
-    }
-    .tab[aria-selected="true"] {
-      background: var(--ink);
-      border-color: var(--ink);
-      color: var(--bg);
-    }
-    @media (prefers-color-scheme: dark) {
-      .tab[aria-selected="true"] {
-        background: var(--brand-soft);
-        border-color: var(--brand);
-        color: var(--ink);
-      }
-    }
-    :root[data-theme="dark"] .tab[aria-selected="true"] {
-      background: var(--brand-soft);
-      border-color: var(--brand);
-      color: var(--ink);
-    }
-    .tab-count {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 800;
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 0.05rem 0.45rem;
-      margin-left: 0.35rem;
-      vertical-align: middle;
-    }
-    .tab[aria-selected="true"] .tab-count {
-      background: transparent;
-      border-color: currentColor;
-    }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 1.1rem 1.25rem;
-      margin-bottom: 1rem;
-    }
-    .panel h2 {
-      font-size: 1rem;
-      margin: 0 0 0.4rem 0;
-    }
-    .panel-desc {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin: 0 0 0.9rem 0;
-    }
-    /* ======================================================= */
-    /* 8. Tables (reorder)                                     */
-    /* ======================================================= */
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.82rem;
-      min-width: 42rem;
-    }
-    thead th {
-      text-align: left;
-      font-size: 0.7rem;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--muted);
-      background: var(--bg-soft);
-      padding: 0.6rem 0.7rem;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-      cursor: pointer;
-      user-select: none;
-    }
-    thead th:hover {
-      color: var(--brand);
-    }
-    tbody td {
-      padding: 0.6rem 0.7rem;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-    tbody tr:last-child td {
-      border-bottom: 0;
-    }
-    tbody tr:hover td {
-      background: var(--bg-soft);
-    }
-    /* Urgency badges */
-    .badge {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      border-radius: 999px;
-      padding: 0.2rem 0.6rem;
-      border: 1px solid transparent;
-      white-space: nowrap;
-    }
-    .badge-urgent {
-      background: var(--red-soft);
-      color: var(--red);
-      border-color: currentColor;
-    }
-    .badge-week {
-      background: var(--amber-soft);
-      color: var(--amber);
-      border-color: currentColor;
-    }
-    .badge-watch {
-      background: var(--bg-soft);
-      color: var(--muted);
-      border-color: var(--border-strong);
-    }
-    .badge-p0 {
-      background: var(--red-soft);
-      color: var(--red);
-      border-color: currentColor;
-    }
-    .badge-p1 {
-      background: var(--amber-soft);
-      color: var(--amber);
-      border-color: currentColor;
-    }
-    .badge-sev-high {
-      background: var(--red-soft);
-      color: var(--red);
-      border-color: currentColor;
-    }
-    .badge-sev-med {
-      background: var(--amber-soft);
-      color: var(--amber);
-      border-color: currentColor;
-    }
-    .badge-sev-low {
-      background: var(--green-soft);
-      color: var(--green);
-      border-color: currentColor;
-    }
-    .cite {
-      font-family: var(--mono);
-      font-size: 0.7rem;
-      color: var(--muted);
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-      padding: 0.05rem 0.35rem;
-      display: inline-block;
-      max-width: 100%;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    .v2-trust-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.55rem;
-      margin-top: 0.85rem;
-      padding: 0.65rem 0.85rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg-soft);
-      font-size: 0.8rem;
-    }
-    .pill-ok { background: var(--green-soft); color: var(--green); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
-    .pill-warn { background: var(--amber-soft); color: var(--amber); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
-    .pill-bad { background: var(--red-soft); color: var(--red); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
-    .pill-brand { background: var(--brand-soft); color: var(--brand); border: 1px solid currentColor; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 800; font-size: 0.72rem; }
-    .sim-grid { display: grid; grid-template-columns: 1fr; gap: 0.9rem; }
-    @media (min-width: 860px) { .sim-grid { grid-template-columns: 1.1fr 1fr; } }
-    .sim-card { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; background: var(--bg); }
-    .sim-row { margin-bottom: 0.75rem; }
-    .sim-row label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.25rem; }
-    .sim-row input[type="range"] { width: 100%; accent-color: var(--brand); }
-    .vcp-kv { display: grid; grid-template-columns: 10rem 1fr; gap: 0.35rem 0.75rem; font-size: 0.78rem; margin: 0.5rem 0; }
-    .vcp-kv dt { color: var(--muted); font-weight: 700; }
-    .vcp-kv dd { margin: 0; font-family: var(--mono); word-break: break-all; }
-    .spark-wrap { margin-top: 0.75rem; padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
-    /* ======================================================= */
-    /* 9. Cards (replies, leaks, listings)                     */
-    /* ======================================================= */
-    .cards {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.8rem;
-    }
-    @media (min-width: 860px) {
-      .cards-2 {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-    .reply-card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.9rem 1rem;
-      background: var(--bg);
-    }
-    .reply-top {
-      display: flex;
-      justify-content: space-between;
-      gap: 0.6rem;
-      flex-wrap: wrap;
-      align-items: center;
-      margin-bottom: 0.45rem;
-    }
-    .reply-who {
-      font-weight: 800;
-      font-size: 0.88rem;
-    }
-    .reply-summary {
-      font-size: 0.82rem;
-      color: var(--ink-soft);
-      margin: 0 0 0.5rem 0;
-    }
-    .reply-draft {
-      font-size: 0.84rem;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--brand);
-      border-radius: 0.4rem;
-      padding: 0.6rem 0.75rem;
-      margin: 0 0 0.6rem 0;
-      line-height: 1.55;
-    }
-    .reply-meta {
-      display: flex;
-      gap: 0.4rem;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    .leak {
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--amber);
-      border-radius: var(--radius-sm);
-      padding: 0.8rem 1rem;
-      background: var(--bg);
-    }
-    .leak + .leak {
-      margin-top: 0.7rem;
-    }
-    .leak-title {
-      font-weight: 800;
-      margin: 0 0 0.2rem 0;
-      font-size: 0.88rem;
-    }
-    .leak-note {
-      font-size: 0.82rem;
-      color: var(--ink-soft);
-      margin: 0 0 0.4rem 0;
-    }
-    .fix {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.8rem 1rem;
-      background: var(--bg);
-    }
-    .fix + .fix {
-      margin-top: 0.7rem;
-    }
-    .fix-title {
-      font-weight: 700;
-      margin: 0 0 0.25rem 0;
-      font-size: 0.86rem;
-    }
-    /* ======================================================= */
-    /* 10. Filter / search row                                 */
-    /* ======================================================= */
-    .toolbar {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      align-items: center;
-      margin-bottom: 0.9rem;
-    }
-    .toolbar input[type="search"] {
-      flex: 1 1 12rem;
-      min-height: 2.5rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--ink);
-      padding: 0.45rem 0.7rem;
-      font-size: 0.86rem;
-      min-width: 10rem;
-    }
-    .toolbar select {
-      min-height: 2.5rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--ink);
-      padding: 0.45rem 0.6rem;
-      font-size: 0.84rem;
-    }
-    .toolbar .btn {
-      min-height: 2.5rem;
-    }
-    .result-meta {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin: 0 0 0.6rem 0;
-    }
-    /* ======================================================= */
-    /* 11. Status / offline / error                            */
-    /* ======================================================= */
-    .status {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 0.7rem;
-      min-height: 1.4em;
-    }
-    .status.error {
-      color: var(--red);
-      font-weight: 700;
-    }
-    .status.ok {
-      color: var(--green);
-    }
-    .banner {
-      border-radius: var(--radius-sm);
-      padding: 0.7rem 1rem;
-      font-size: 0.84rem;
-      margin-bottom: 0.9rem;
-      border: 1px solid var(--border);
-    }
-    .banner-offline {
-      background: var(--amber-soft);
-      border-color: var(--amber);
-      color: var(--ink);
-    }
-    .banner-error {
-      background: var(--red-soft);
-      border-color: var(--red);
-      color: var(--ink);
-    }
-    .banner-ok {
-      background: var(--green-soft);
-      border-color: var(--green);
-      color: var(--ink);
-    }
-    .spinner {
-      display: inline-block;
-      width: 1rem;
-      height: 1rem;
-      border: 2px solid var(--border-strong);
-      border-top-color: var(--brand);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      vertical-align: -2px;
-      margin-right: 0.4rem;
-    }
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .spinner {
-        animation: none;
-      }
-      * {
-        transition: none !important;
-      }
-    }
-    /* ======================================================= */
-    /* 12. PO + ingest + files                                 */
-    /* ======================================================= */
-    .po-wrap {
-      position: relative;
-    }
-    .po-actions {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.6rem;
-    }
-    .ingest-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.6rem;
-      font-size: 0.82rem;
-    }
-    @media (min-width: 720px) {
-      .ingest-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-    .ingest-box {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.75rem 0.9rem;
-      background: var(--bg);
-      min-width: 0;
-      max-width: 100%;
-      overflow-wrap: anywhere;
-    }
-    .ingest-box h3 {
-      margin: 0 0 0.35rem 0;
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-    }
-    .file-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      font-size: 0.82rem;
-    }
-    .file-list li {
-      padding: 0.45rem 0;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      gap: 0.6rem;
-      flex-wrap: wrap;
-    }
-    .file-list li:last-child {
-      border-bottom: 0;
-    }
-    kbd {
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      background: var(--bg-soft);
-      border: 1px solid var(--border-strong);
-      border-bottom-width: 2px;
-      border-radius: 0.3rem;
-      padding: 0.05rem 0.4rem;
-    }
-    .kbd-table {
-      width: 100%;
-      min-width: 0;
-      font-size: 0.8rem;
-    }
-    .kbd-table td {
-      padding: 0.35rem 0.4rem;
-    }
-    /* ======================================================= */
-    /* 13. Print                                               */
-    /* Printable: hides buttons/nav/tabs; keeps tables/cards.  */
-    /* Flow: open Today tab → Cmd/Ctrl+P → Save as PDF.        */
-    /* ======================================================= */
-    .print-only {
-      display: none;
-    }
+      --bg: #f7f7f8; --bg-soft: #f2f2f3; --card: #ffffff; --border: #e5e5e5; --border-strong: #d9d9de;
+      --ink: #0d0d0d; --ink-soft: #3d3d3d; --muted: #6e6e80; --faint: #8e8ea0;
+      --brand: #0d0d0d; --brand-dark: #000; --brand-soft: #f2f2f3;
+      --green: #10a37f; --green-dark: #0d8a6a; --green-soft: #ecfdf7;
+      --amber: #b45309; --amber-soft: #fffbeb; --red: #dc2626; --red-soft: #fef2f2;
+      --shadow: 0 1px 2px rgba(0,0,0,0.04); --shadow-lg: 0 8px 24px rgba(0,0,0,0.06);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body { margin: 0; padding: 0; font-family: var(--sans); background: var(--bg); color: var(--ink); line-height: 1.5; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+    a:hover { color: var(--muted); }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    code { font-family: var(--mono); font-size: 0.8em; background: var(--bg-soft); border: 1px solid var(--border); padding: 0.1rem 0.35rem; border-radius: 6px; word-break: break-word; }
+    pre { font-family: var(--mono); font-size: 0.8rem; background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; line-height: 1.6; margin: 0; }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .tiny { font-size: 0.75rem; line-height: 1.5; }
+    .small { font-size: 0.875rem; }
+    .hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    /* Layout */
+    .topbar { position: sticky; top: 0; z-index: 40; background: rgba(247,247,248,0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+    :root[data-theme="dark"] .topbar { background: rgba(23,23,23,0.88); }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .topbar { background: rgba(23,23,23,0.88); } }
+    .wrap { max-width: var(--max); margin: 0 auto; padding-left: 1.25rem; padding-right: 1.25rem; }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: 0.85rem; padding-bottom: 0.85rem; }
+    .brand { display: flex; align-items: center; gap: 0.7rem; }
+    .brand-mark { width: 2rem; height: 2rem; border-radius: 8px; background: transparent; display: grid; place-items: center; flex: none; }
+    .brand-mark img { width: 2rem; height: 2rem; display: block; }
+    .brand-name { font-weight: 600; font-size: 1rem; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
+    .brand-sub { font-size: 0.76rem; color: var(--muted); line-height: 1.4; margin-top: 2px; display: block; }
+    .top-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    main { padding-top: 2rem; padding-bottom: 4rem; }
+    footer { border-top: 1px solid var(--border); padding-top: 2rem; padding-bottom: 3rem; color: var(--muted); font-size: 0.85rem; }
+
+    /* Headline / hero */
+    .headline-card { background: transparent; border: none; border-radius: 0; box-shadow: none; padding: 0 0 1.75rem 0; margin-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .headline-eyebrow { font-size: 0.74rem; font-weight: 500; letter-spacing: 0.02em; text-transform: none; color: var(--muted); margin: 0 0 0.6rem 0; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .headline-eyebrow span { color: var(--muted); }
+    .headline { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 600; letter-spacing: -0.03em; margin: 0 0 0.75rem 0; line-height: 1.15; max-width: 900px; }
+    .headline-meta { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; font-size: 0.78rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .headline-meta .mono { color: var(--faint); }
+    body.simple-view .headline-meta .mono,
+    body.simple-view .cfo-merkle-root,
+    body.simple-view .status .mono,
+    body.simple-view .kpi-cite,
+    body.simple-view .cite { display: none !important; }
+    body.simple-view #btnVerifyTop,
+    body.simple-view #btnDownloadProofTop,
+    body.simple-view #btnAuditPacketTop { display: none !important; }
+    body.simple-view #btnAuditPacketTop { display: none; }
+
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-top: 0; }
+    @media (min-width: 720px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1024px) { .kpi-grid { grid-template-columns: repeat(6, 1fr); } }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1rem; min-width: 0; box-shadow: var(--shadow); }
+    .kpi-label { font-size: 0.74rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); margin: 0 0 0.35rem 0; }
+    .kpi-value { font-size: 1.35rem; font-weight: 600; margin: 0; line-height: 1.2; overflow-wrap: anywhere; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-value.small { font-size: 1rem; font-weight: 600; }
+    .kpi-cite { display: none; } /* declutter; citations still in DOM for trust/export */
+    .kpi:hover .kpi-cite { display: block; font-family: var(--mono); font-size: 0.64rem; color: var(--faint); margin: 0.35rem 0 0 0; overflow-wrap: anywhere; }
+
+    .do-today { margin-top: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.1rem; background: var(--card); }
+    .do-today h2 { font-size: 0.8rem; margin: 0 0 0.5rem 0; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--ink); }
+    .do-today ol { margin: 0; padding-left: 1.2rem; font-size: 0.875rem; color: var(--ink-soft); }
+    .do-today li { margin-bottom: 0.3rem; }
+
+    /* Controls */
+    .controls { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.25rem; margin-bottom: 1rem; }
+    .controls-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.1rem; }
+    .controls-title { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+    .controls-sub { margin: 0.25rem 0 0 0; font-size: 0.8rem; color: var(--muted); }
+    .controls-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: end; }
+    @media (min-width: 760px) { .controls-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) auto; } }
+    .controls-grid > .field { min-width: 0; }
+    .controls-actions { display: flex; flex-direction: column; gap: 0.4rem; align-items: stretch; }
+    .controls-actions-label { font-size: 0.74rem; font-weight: 500; color: var(--muted); }
+    .controls-actions .btn-row { gap: 0.6rem; }
+    .controls-actions .btn { min-width: 7.5rem; }
+    .advanced-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: end; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+    @media (min-width: 760px) { .advanced-grid { grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.4fr) auto; } }
+    .advanced-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .secondary-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+    .field label { display: block; font-size: 0.74rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); margin-bottom: 0.35rem; }
+    .field input[type="text"], .field input[type="number"], .field select {
+      width: 100%; min-height: var(--tap); border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg);
+      color: var(--ink); padding: 0.55rem 0.8rem; font-size: 0.9rem; font-family: var(--sans); transition: border-color .15s, box-shadow .15s;
+    }
+    .field input:focus, .field select:focus { border-color: #8e8ea0; box-shadow: 0 0 0 3px rgba(13,13,13,0.04); outline: none; }
+    .field input::placeholder { color: var(--faint); }
+    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 0.35rem; line-height: 1.5; }
+    .hint .mono { display: none; } /* hide internal markers from UI */
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.6rem; padding: 0.55rem 1rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--card); color: var(--ink); font-size: 0.84rem; font-weight: 500; font-family: var(--sans); cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, transform .02s; text-decoration: none; }
+    .btn:hover { background: var(--bg-soft); }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: #0d0d0d; color: #fff; border-color: #0d0d0d; }
+    .btn-primary:hover { background: #2f2f2f; border-color: #2f2f2f; color: #fff; }
+    :root[data-theme="dark"] .btn-primary { background: #ececec; color: #0d0d0d; border-color: #ececec; }
+    :root[data-theme="dark"] .btn-primary:hover { background: #fff; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn-primary { background: #ececec; color: #0d0d0d; border-color: #ececec; } }
+    .btn-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+    /* Dropzone */
+    .dropzone { border: 1px dashed #cfcfd6; border-radius: var(--radius); background: #fcfcfc; padding: 1.5rem 1.25rem; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+    .dropzone:hover, .dropzone.dragover { background: #f7f7f8; border-color: #8e8ea0; }
+    .dropzone-title { margin: 0 0 0.25rem 0; font-size: 0.92rem; font-weight: 500; color: var(--ink); }
+    .dropzone-sub { margin: 0; font-size: 0.78rem; color: var(--muted); max-width: 640px; margin-left: auto; margin-right: auto; line-height: 1.6; }
+    :root[data-theme="dark"] .dropzone { background: #1a1a1a; border-color: #3f3f3f; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; margin: 1.25rem 0 0 0; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+    .tab { appearance: none; border: none; background: transparent; color: var(--muted); padding: 0.75rem 0.9rem; font-size: 0.86rem; font-weight: 500; font-family: var(--sans); cursor: pointer; min-height: auto; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0; }
+    .tab:hover { color: var(--ink); }
+    .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); background: transparent; }
+    .tab-count { display: inline-block; margin-left: 0.35rem; font-size: 0.72rem; font-weight: 500; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--bg-soft); color: var(--muted); min-width: 1.2rem; text-align: center; }
+    .tab[aria-selected="true"] .tab-count { background: #0d0d0d; color: #fff; }
+    :root[data-theme="dark"] .tab[aria-selected="true"] .tab-count { background: #ececec; color: #0d0d0d; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tab[aria-selected="true"] .tab-count { background: #ececec; color: #0d0d0d; } }
+
+    /* Panels / tables */
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); border-top: none; box-shadow: var(--shadow); padding: 1.25rem; }
+    .panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .panel-title { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+    .panel-sub { margin: 0.25rem 0 0 0; font-size: 0.8rem; color: var(--muted); }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 0.75rem 0.85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 0.72rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); background: #fcfcfc; white-space: nowrap; }
+    :root[data-theme="dark"] th { background: #1a1a1a; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #fafafa; }
+    :root[data-theme="dark"] tbody tr:hover { background: #262626; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    th.num { text-align: right; }
+
+    /* Badges / status */
+    .pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 500; white-space: nowrap; border: 1px solid transparent; }
+    .pill-ok { background: var(--green-soft); color: var(--green-dark); border-color: rgba(16,163,127,0.15); }
+    .pill-warn { background: var(--amber-soft); color: var(--amber); border-color: rgba(180,83,9,0.15); }
+    .pill-bad { background: var(--red-soft); color: var(--red); border-color: rgba(220,38,38,0.15); }
+    .pill-muted { background: var(--bg-soft); color: var(--muted); border-color: var(--border); }
+    .pill-brand { background: #f2f2f3; color: #0d0d0d; border-color: #e5e5e5; }
+    :root[data-theme="dark"] .pill-brand { background: #2a2a2a; color: #ececec; border-color: #3f3f3f; }
+
+    .banner { border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; border: 1px solid var(--border); }
+    .banner-offline { background: var(--amber-soft); color: var(--ink); border-color: rgba(180,83,9,0.2); }
+    .banner-error { background: var(--red-soft); color: var(--ink); border-color: rgba(220,38,38,0.2); }
+    .status { margin: 1rem 0 0 0; font-size: 0.8rem; color: var(--muted); min-height: 1.2em; }
+    .status.ok { color: var(--green); }
+    .status.error { color: var(--red); }
+    .spinner { display: inline-block; width: 0.9rem; height: 0.9rem; border: 2px solid var(--border-strong); border-top-color: var(--ink); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -2px; margin-right: 0.35rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* V2 trust bar / CFO / misc components keep functional but calmer */
+    .v2-trust-bar { display: flex; gap: 0.5rem 0.75rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.78rem; }
+    .cite { font-family: var(--mono); font-size: 0.68rem; color: var(--faint); word-break: break-word; }
+    .empty { padding: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.88rem; }
+    .skeleton { background: linear-gradient(90deg, #f0f0f0 25%, #f7f7f7 37%, #f0f0f0 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; border-radius: 6px; min-height: 12px; }
+    @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+    /* CFO studio - toned down */
+    .cfo-studio { margin-top: 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+    .cfo-studio-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .cfo-eyebrow { font-size: 0.72rem; font-weight: 500; color: var(--muted); margin: 0 0 0.35rem 0; letter-spacing: 0; text-transform: none; }
+    .cfo-studio h2 { margin: 0; font-size: 1.1rem; font-weight: 600; letter-spacing: -0.01em; }
+    .cfo-summary-line { margin: 0.35rem 0 0 0; font-size: 0.82rem; color: var(--muted); max-width: 760px; line-height: 1.6; }
+    .cfo-proof-strip { display: flex; gap: 0.5rem 0.75rem; flex-wrap: wrap; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+    .cfo-merkle-root { color: var(--faint); overflow-wrap: anywhere; }
+    .cfo-score-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 900px) { .cfo-score-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); } }
+    .cfo-score-card, .cfo-pillars-card { border: 1px solid var(--border); border-radius: 12px; padding: 1rem; background: #fcfcfc; }
+    :root[data-theme="dark"] .cfo-score-card, :root[data-theme="dark"] .cfo-pillars-card { background: #1a1a1a; }
+    .cfo-pillars-title { margin: 0 0 0.75rem 0; font-size: 0.8rem; font-weight: 600; color: var(--ink); }
+    .cfo-score-top { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .cfo-score-big { font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .cfo-score-denom { font-size: 0.95rem; color: var(--muted); font-weight: 500; }
+    .cfo-grade-pill { display: inline-flex; align-items: center; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .cfo-mini-kpis { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0.6rem; margin-top: 1rem; }
+    .cfo-mini-kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 0.75rem; }
+    .cfo-mini-kpi-lbl { display: block; font-size: 0.68rem; color: var(--muted); margin-bottom: 0.2rem; }
+    .cfo-mini-kpi-val { display: block; font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .cfo-pillar { margin-bottom: 0.75rem; }
+    .cfo-pillar:last-child { margin-bottom: 0; }
+    .cfo-pillar-row { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.76rem; margin-bottom: 0.3rem; }
+    .cfo-pillar-name { color: var(--ink-soft); font-weight: 500; }
+    .cfo-pillar-score { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cfo-pillar-bar { height: 6px; background: #ececec; border-radius: 999px; overflow: hidden; }
+    :root[data-theme="dark"] .cfo-pillar-bar { background: #333; }
+    .cfo-pillar-fill { height: 100%; background: #10a37f; border-radius: 999px; width: 0%; transition: width .25s ease; }
+    .cfo-actions-wrap { margin-top: 1rem; }
+    .cfo-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .cfo-actions-table { width: 100%; border-collapse: collapse; min-width: 860px; font-size: 0.8rem; }
+    .cfo-actions-table th, .cfo-actions-table td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; }
+    .cfo-actions-table th { font-size: 0.7rem; color: var(--muted); font-weight: 500; background: #fcfcfc; }
+    .cfo-actions-table th.num, .cfo-actions-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cfo-action-title { font-weight: 600; color: var(--ink); margin-bottom: 0.15rem; }
+    .cfo-action-rationale { font-size: 0.74rem; color: var(--muted); line-height: 1.5; }
+    .cfo-cite-cell .cite { white-space: normal; display: inline-block; max-width: 14rem; overflow-wrap: anywhere; }
+    .cfo-total-row td { background: #fcfcfc; border-top: 1px solid var(--border-strong); font-weight: 600; }
+
+    /* Simple view: hide CFO-only controls/tabs for a calmer owner flow */
+    body.simple-view .cfo-only { display: none !important; }
+
+    /* Receipts / proof / details */
+    .receipt { border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem 1rem; background: var(--card); margin-bottom: 0.75rem; }
+    .receipt-head { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; align-items: flex-start; margin-bottom: 0.35rem; }
+    .receipt-title { font-weight: 600; font-size: 0.9rem; margin: 0; }
+    details.fold { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 0.25rem 0.75rem; margin-top: 0.75rem; }
+    details.fold summary { cursor: pointer; padding: 0.6rem 0; font-size: 0.84rem; font-weight: 500; color: var(--ink-soft); }
+    details.fold[open] summary { border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; }
+    .verify-box { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; background: #fcfcfc; }
+    :root[data-theme="dark"] .verify-box { background: #1a1a1a; }
+    .verify-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
+    .verify-msg { font-size: 0.82rem; color: var(--muted); }
+    .list-plain { margin: 0; padding-left: 1.1rem; }
+    .list-plain li { margin-bottom: 0.45rem; }
+
+    /* Print */
+    .print-only { display: none; }
     @media print {
-      .no-print {
-        display: none !important;
-      }
-      .print-only {
-        display: block !important;
-      }
-      body {
-        background: #fff !important;
-        color: #000 !important;
-      }
-      .topbar {
-        position: static;
-      }
-      .headline-card {
-        box-shadow: none !important;
-        border: 1px solid #000 !important;
-      }
-      .panel {
-        box-shadow: none !important;
-        border: 1px solid #999 !important;
-        break-inside: avoid;
-      }
-      .reply-card,
-      .cfo-score-card,
-      .cfo-pillars-card {
-        break-inside: avoid;
-      }
-      .cfo-pillar-fill {
-        print-color-adjust: exact;
-        -webkit-print-color-adjust: exact;
-      }
-      .leak {
-        break-inside: avoid;
-      }
-      table {
-        font-size: 10pt;
-      }
-      a {
-        color: #000 !important;
-        text-decoration: none !important;
-      }
-      .tab {
-        display: none !important;
-      }
-      .panel {
-        display: block !important;
-      }
-      main {
-        padding-bottom: 0 !important;
-      }
+      body { background: #fff; color: #000; }
+      .no-print, .topbar, .controls, .dropzone, .btn, .tabs, #folderHint, .cfo-studio-actions { display: none !important; }
+      .print-only { display: block !important; }
+      .panel { border: 1px solid #ddd; box-shadow: none; border-radius: 0; }
+      .headline-card { border-bottom: 1px solid #ddd; }
+      .kpi-cite { display: block !important; }
+      a { text-decoration: none; color: #000; }
+      table { min-width: 0; font-size: 10px; }
+      th, td { padding: 0.35rem; }
     }
-    /* ======================================================= */
-    /* 14. Footer + help details                               */
-    /* ======================================================= */
-    details {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.7rem 1rem;
-      background: var(--card);
-      margin-bottom: 0.6rem;
+
+    @media (max-width: 720px) {
+      .topbar-inner { align-items: flex-start; }
+      .top-actions { width: 100%; justify-content: flex-start; }
+      .headline { font-size: 1.8rem; }
+      .panel { padding: 1rem; }
+      .controls { padding: 1rem; }
     }
-    details summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.86rem;
-    }
-    details summary:focus-visible {
-      outline: 3px solid var(--brand);
-      outline-offset: 2px;
-    }
-    details p {
-      font-size: 0.82rem;
-      color: var(--ink-soft);
-    }
-    .foot-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.4rem;
-      font-size: 0.78rem;
-    }
-    @media (min-width: 720px) {
-      .foot-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-    /* ======================================================= */
-    /* 15. Toast (copy feedback, offline-safe)                 */
-    /* ======================================================= */
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 1.2rem;
-      transform: translateX(-50%);
-      background: var(--ink);
-      color: var(--bg);
-      font-size: 0.82rem;
-      font-weight: 700;
-      padding: 0.6rem 1rem;
-      border-radius: 999px;
-      box-shadow: var(--shadow-lg);
-      z-index: 99;
-      max-width: min(92vw, 32rem);
-      text-align: center;
-    }
-    /* ======================================================= */
-    /* 16. v2.1 Simple/CFO View & Safe-to-Spend Cash Vault     */
-    /* ======================================================= */
-    body.simple-view .cfo-only {
-      display: none !important;
-    }
-    .btn-mode-active {
-      background: var(--brand) !important;
-      color: #fff !important;
-      border-color: var(--brand) !important;
-    }
-    .vault-strip {
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-sm);
-      background: var(--bg-soft);
-      padding: 0.75rem 0.9rem;
-      margin-bottom: 0.75rem;
-    }
-    .vault-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-bottom: 0.55rem;
-    }
-    .vault-head h3 {
-      margin: 0;
-      font-size: 0.9rem;
-    }
-    .vault-tax-ctl {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.78rem;
-      color: var(--ink-soft);
-    }
-    .vault-tax-ctl input {
-      width: 4.1rem;
-      padding: 0.2rem 0.4rem;
-      font-size: 0.8rem;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: var(--card);
-      color: var(--ink);
-      text-align: right;
-    }
-    .vault-steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 0.5rem;
-    }
-    .vault-step {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.45rem 0.6rem;
-    }
-    .vault-step-safe {
-      border-color: var(--ok, #059669);
-      border-width: 2px;
-    }
-    .vault-step-lbl {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--ink-soft);
-    }
-    .vault-step-val {
-      display: block;
-      font-size: 1rem;
-      font-weight: 800;
-      margin-top: 0.1rem;
-    }
-    .vault-bar {
-      display: flex;
-      height: 8px;
-      border-radius: 999px;
-      overflow: hidden;
-      background: var(--border);
-      margin-top: 0.55rem;
-    }
-    .vault-bar-tax { background: #d97706; transition: width 0.2s; }
-    .vault-bar-restock { background: #4f46e5; transition: width 0.2s; }
-    .vault-bar-safe { background: #059669; transition: width 0.2s; }
-    /* ======================================================= */
-    /* 17. v2.3 CPA Accounting Ledger & Audit Packet Exports   */
-    /* ======================================================= */
-    .cpa-export-box {
-      margin-top: 0.75rem;
-      border-left: 4px solid var(--brand);
-    }
-    .cpa-export-status {
-      margin-top: 0.35rem;
-      line-height: 1.5;
-      word-break: break-word;
-    }
-    .cpa-preview {
-      margin: 0.6rem 0 0 0;
-      padding: 0.65rem 0.75rem;
-      max-height: 15rem;
-      overflow: auto;
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      line-height: 1.45;
-      background: var(--bg);
-      color: var(--ink);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      white-space: pre;
-    }
-    /* ======================================================= */
-    /* 18. v3.1 Autonomous CFO Decision Brief Studio           */
-    /* ======================================================= */
-    .cfo-studio {
-      border-top: 3px solid var(--brand);
-      min-width: 0;
-      max-width: 100%;
-    }
-    .cfo-studio-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-bottom: 0.85rem;
-    }
-    .cfo-studio-title-wrap {
-      flex: 1 1 16rem;
-      min-width: 0;
-    }
-    .cfo-eyebrow {
-      font-size: 0.7rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--brand);
-      margin: 0 0 0.25rem 0;
-    }
-    .cfo-studio-head h2 {
-      font-size: 1.08rem;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      margin: 0 0 0.3rem 0;
-    }
-    .cfo-summary-line {
-      font-size: 0.82rem;
-      color: var(--ink-soft);
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
-    .cfo-studio-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      align-items: center;
-      flex: none;
-      max-width: 100%;
-    }
-    .cfo-proof-strip {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.6rem 0.8rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg-soft);
-      margin-bottom: 0.9rem;
-      min-width: 0;
-    }
-    .cfo-merkle-root {
-      color: var(--muted);
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 0.35rem;
-      padding: 0.15rem 0.45rem;
-      overflow-wrap: anywhere;
-      word-break: break-all;
-      max-width: 100%;
-    }
-    .cfo-score-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.85rem;
-      margin-bottom: 0.95rem;
-    }
-    @media (min-width: 860px) {
-      .cfo-score-grid {
-        grid-template-columns: minmax(15rem, 0.85fr) 1.55fr;
-      }
-    }
-    .cfo-score-card,
-    .cfo-pillars-card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--bg);
-      padding: 0.85rem 1rem;
-      min-width: 0;
-    }
-    .cfo-score-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.45rem;
-    }
-    .cfo-score-big {
-      font-size: 2rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
-    }
-    .cfo-score-denom {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--muted);
-      margin-left: 0.1rem;
-    }
-    .cfo-grade-pill {
-      display: inline-block;
-      font-size: 0.78rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      border-radius: 999px;
-      padding: 0.22rem 0.7rem;
-      border: 1px solid transparent;
-    }
-    .cfo-mini-kpis {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.45rem;
-      margin-top: 0.65rem;
-    }
-    .cfo-mini-kpi {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 0.4rem;
-      padding: 0.4rem 0.55rem;
-      min-width: 0;
-    }
-    .cfo-mini-kpi-lbl {
-      display: block;
-      font-size: 0.68rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .cfo-mini-kpi-val {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 800;
-      margin-top: 0.1rem;
-      font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
-    }
-    .cfo-pillars-title {
-      font-size: 0.76rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      margin: 0 0 0.6rem 0;
-    }
-    .cfo-pillar-list {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.55rem;
-    }
-    .cfo-pillar-row {
-      min-width: 0;
-    }
-    .cfo-pillar-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 0.5rem;
-      font-size: 0.8rem;
-      margin-bottom: 0.22rem;
-    }
-    .cfo-pillar-name {
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .cfo-pillar-val {
-      font-family: var(--mono);
-      font-size: 0.76rem;
-      font-weight: 700;
-      color: var(--ink-soft);
-      white-space: nowrap;
-    }
-    .cfo-pillar-track {
-      height: 0.5rem;
-      width: 100%;
-      border-radius: 999px;
-      background: var(--border);
-      overflow: hidden;
-    }
-    .cfo-pillar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: var(--brand);
-      transition: width 0.25s ease;
-    }
-    .cfo-pillar-fill.tone-ok { background: var(--green); }
-    .cfo-pillar-fill.tone-brand { background: var(--brand); }
-    .cfo-pillar-fill.tone-warn { background: var(--amber); }
-    .cfo-pillar-fill.tone-bad { background: var(--red); }
-    .cfo-actions-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-bottom: 0.55rem;
-    }
-    .cfo-actions-head h3 {
-      margin: 0;
-      font-size: 0.88rem;
-      font-weight: 800;
-    }
-    .cfo-table-wrap {
-      max-width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .cfo-actions-table {
-      min-width: 44rem;
-    }
-    .cfo-actions-table th.num,
-    .cfo-actions-table td.num {
-      text-align: right;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
-    .cfo-action-title {
-      font-weight: 800;
-      color: var(--ink);
-      margin-bottom: 0.18rem;
-    }
-    .cfo-action-rationale {
-      font-size: 0.78rem;
-      color: var(--muted);
-      line-height: 1.45;
-    }
-    .cfo-cite-cell .cite {
-      white-space: normal;
-      display: inline-block;
-      max-width: 14rem;
-      overflow-wrap: anywhere;
-    }
-    .cfo-engine-cell code {
-      white-space: nowrap;
-      word-break: normal;
-    }
-    .cfo-total-row td {
-      background: var(--bg-soft);
-      border-top: 2px solid var(--border-strong);
-      font-weight: 800;
-    }
-    /* End inline CSS (dependency-free, no @import, no CDN).    */
   </style>
 </head>
 <body>
@@ -1581,13 +422,13 @@
           <span
             class="brand-name"
           >
-            Omni-One · Daily Close
+            Omni-One
           </span>
           <br>
           <span
             class="brand-sub"
           >
-            5-min morning ritual · profit + reorder + replies + leaks · $0 offline
+            Daily Close
           </span>
         </span>
       </div>
@@ -1622,25 +463,25 @@
           id="btnDemoTop"
           class="btn btn-primary"
           type="button"
-          title="Load demo close (POST /api/v1/seller/close demo:true)"
+          title="Load demo close"
         >
-          ▶ Demo close
+          Run demo
         </button>
         <button
           id="btnCSVTop"
-          class="btn"
+          class="btn cfo-only"
           type="button"
-          title="Download accountant CSV (GET /api/v1/seller/close.csv)"
+          title="Download accountant CSV"
         >
-          ⬇ CSV
+          Download CSV
         </button>
         <button
           id="btnPrintTop"
-          class="btn"
+          class="btn cfo-only"
           type="button"
           title="Print / Save as PDF"
         >
-          🖨 Print
+          Print
         </button>
         <button
           id="btnTheme"
@@ -1670,8 +511,7 @@
         Daily Close — printout
       </h1>
       <p>
-        Generated from web/close PWA · every number cites file:line ·
-        POST /api/v1/seller/close · GET /api/v1/seller/close.csv
+Generated from Omni-One Daily Close.
       </p>
     </div>
     <!-- Offline + error banners (graceful offline/error states) -->
@@ -1683,7 +523,7 @@
     >
       ⚠ You are offline. Showing last cached close (localStorage, 24h).
       Demo still works. API calls will retry when back online.
-      Citations: <span class="mono">[app.js:offline]</span>
+      
     </div>
     <div
       id="errorBanner"
@@ -1702,7 +542,7 @@
       <span
         class="mono tiny"
       >
-        [index.html:error-banner] [app.js:api-client]
+        
       </span>
       <div
         class="btn-row no-print"
@@ -1738,10 +578,10 @@
         id="headlineTitle"
         class="headline"
       >
-        Run a close to see profit, risk &amp; reorders.
+        See your profit, risks, and next steps.
       </h1>
       <div
-        class="headline-meta"
+        class="headline-meta cfo-only"
       >
         <span
           id="ingestLine"
@@ -1768,7 +608,7 @@
         <span
           class="tiny mono"
         >
-          [index.html:headline] [app.js:renderClose]
+          Updated from your latest close
         </span>
       </div>
       <!-- Headline KPI cards: gmv / profit / margin / risk / reorders / leaks -->
@@ -1905,7 +745,7 @@
         </div>
       </div>
       <div
-        class="kpi-grid"
+        class="kpi-grid cfo-only"
         style="margin-top:0.75rem"
         role="list"
         aria-label="More KPIs"
@@ -2033,38 +873,36 @@
           <p
             class="kpi-cite"
           >
-            [app.js:cache] live|cache|demo
+            
           </p>
         </div>
       </div>
-      <div
-        class="do-today"
-        aria-label="Do today"
-      >
-        <h2>
-          ☀ Do today (3 things)
-        </h2>
+      <details class="do-today" aria-label="Do today">
+        <summary style="cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--ink);list-style:none;">
+          Do today <span class="muted" style="font-weight:500;">(3 actions)</span>
+        </summary>
         <ol
           id="doToday"
+          style="margin-top:0.6rem;"
         >
           <li>
             Run demo or drop a folder to generate today's close.
-            <span class="cite">[index.html:do-today]</span>
+            
           </li>
         </ol>
-      </div>
+      </details>
       <div
         id="v2TrustBar"
-        class="v2-trust-bar"
+        class="v2-trust-bar cfo-only"
         aria-label="Operating Health Score and Verifiable Close Protocol status"
       >
         <span id="healthBadge" class="pill-brand">Health: —/100</span>
         <span id="vcpBadge" class="pill-ok">VCP Proof: ready</span>
         <span id="reconBadge" class="tiny muted">Payouts: single-stream</span>
         <span id="topPlayBadge" class="tiny muted">Top lever: run close</span>
-        <button id="btnVerifyTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem;margin-left:auto">🔐 Verify Proof</button>
-        <button id="btnDownloadProofTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem">⬇ proof.json</button>
-        <button id="btnAuditPacketTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem" title="Download self-verifying CPA Audit Packet (.zip)">⬇ Audit Packet (.zip)</button>
+        <button id="btnVerifyTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem;margin-left:auto">Verify proof</button>
+        <button id="btnDownloadProofTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem">Download proof</button>
+        <button id="btnAuditPacketTop" class="btn no-print cfo-only" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem" title="Download audit packet (.zip)">Audit packet</button>
       </div>
       <p
         id="loadStatus"
@@ -2072,7 +910,7 @@
         role="status"
         aria-live="polite"
       >
-        Idle. Press “Demo close” or drop your shop files (CSV/JSON/TXT/photos) to run a real close. [index.html:status]
+        Ready. Run a demo close or drop files.
       </p>
     </section>
     <!-- ============ CONTROLS ============ -->
@@ -2080,6 +918,22 @@
       class="controls no-print"
       aria-label="Close controls"
     >
+      <div
+        class="controls-head"
+      >
+        <div>
+          <h2
+            class="controls-title"
+          >
+            Start with a demo
+          </h2>
+          <p
+            class="controls-sub"
+          >
+            Add a shop name, choose a language, then generate today's close.
+          </p>
+        </div>
+      </div>
       <div
         class="controls-grid"
       >
@@ -2102,11 +956,65 @@
           <div
             class="hint"
           >
-            Used in PO + reply drafts. Stored locally. <span class="mono">[app.js:shop]</span>
+            Used in drafts. Saved only on this device.
           </div>
         </div>
         <div
-          class="field cfo-only"
+          class="field"
+        >
+          <label
+            for="localeInput"
+          >
+            Language
+          </label>
+          <select
+            id="localeInput"
+          >
+            <option value="en" selected>English</option>
+            <option value="es">Español</option>
+            <option value="zh">中文</option>
+            <option value="fr">Français</option>
+            <option value="de">Deutsch</option>
+          </select>
+          <div
+            class="hint"
+          >
+            Changes draft text only.
+          </div>
+        </div>
+        <div
+          class="controls-actions"
+        >
+          <span
+            class="controls-actions-label"
+          >
+            Generate close
+          </span>
+          <div
+            class="btn-row"
+          >
+            <button
+              id="btnDemo"
+              class="btn btn-primary"
+              type="button"
+            >
+              Run demo
+            </button>
+            <button
+              id="btnFetch"
+              class="btn cfo-only"
+              type="button"
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+      </div>
+      <div
+        class="advanced-grid cfo-only"
+      >
+        <div
+          class="field"
         >
           <label
             for="seedInput"
@@ -2124,39 +1032,16 @@
           <div
             class="hint"
           >
-            Same seed → same demo close. <span class="mono">[app.js:seed]</span>
+            Same number, same demo result.
           </div>
         </div>
         <div
           class="field"
         >
           <label
-            for="localeInput"
-          >
-            Draft language
-          </label>
-          <select
-            id="localeInput"
-          >
-            <option value="en" selected>English</option>
-            <option value="es">Español</option>
-            <option value="zh">中文</option>
-            <option value="fr">Français</option>
-            <option value="de">Deutsch</option>
-          </select>
-          <div
-            class="hint"
-          >
-            Reply + PO drafts only — numbers never change. <span class="mono">[app.js:locale]</span>
-          </div>
-        </div>
-        <div
-          class="field cfo-only"
-        >
-          <label
             for="apiInput"
           >
-            API base URL
+            Server URL
           </label>
           <input
             id="apiInput"
@@ -2169,68 +1054,52 @@
           <div
             class="hint"
           >
-            Saved to localStorage <code>close_api_base</code>. ?api= overrides.
-            POST <code>/api/v1/seller/close</code> · GET <code>/api/v1/seller/close.csv</code>
+            Leave empty when using the Omni-One app.
           </div>
         </div>
         <div
-          class="btn-row"
+          class="advanced-actions"
         >
-          <button
-            id="btnDemo"
-            class="btn btn-primary"
-            type="button"
-          >
-            ▶ Demo close
-          </button>
-          <button
-            id="btnFetch"
-            class="btn"
-            type="button"
-          >
-            ↻ Fetch close
-          </button>
           <button
             id="btnCSV"
             class="btn"
             type="button"
           >
-            ⬇ CSV
+            Download CSV
+          </button>
+          <button
+            id="btnFolder"
+            class="btn"
+            type="button"
+            title="CLI folder mode commands (for huge local folders without browser upload)"
+          >
+            CLI Folder Mode
           </button>
         </div>
       </div>
       <div
-        class="btn-row"
-        style="margin-top:0.75rem"
+        class="secondary-actions"
       >
-        <button
-          id="btnFolder"
-          class="btn cfo-only"
-          type="button"
-          title="CLI folder mode commands (for huge local folders without browser upload)"
-        >
-          📁 CLI Folder Mode
-        </button>
         <button
           id="btnCopyPO"
           class="btn"
           type="button"
         >
-          ⧉ Copy PO
+          Copy PO
         </button>
         <button
           id="btnCopyReplies"
           class="btn"
           type="button"
         >
-          ⧉ Copy replies
+          Copy replies
         </button>
         <button
           id="btnClearCache"
-          class="btn"
+          class="btn cfo-only"
           type="button"
         >
-          ✕ Clear cache
+          Clear cache
         </button>
       </div>
       <!-- Folder / multi-file dropzone (real zero-retention upload + offline CLI hint) -->
@@ -2245,15 +1114,12 @@
         <p
           class="dropzone-title"
         >
-          📥 Drop your shop files here — or click to choose files (instant verified close)
+          Drop your sales files here
         </p>
         <p
           class="dropzone-sub"
         >
-          Shopify / Etsy / Amazon / TikTok / eBay / WooCommerce / Faire / Stripe / PayPal / Square CSVs ·
-          inventory.csv · reviews.csv · DMs (.txt) · supplier_invoice.jpg/.png —
-          POSTs directly to <code>/api/v1/seller/close/upload</code> in an ephemeral temp directory wiped before return
-          (zero cloud retention, $0, offline CLI fallback). <span class="mono">[index.html:dropzone]</span>
+          CSV, TXT, or photo exports from your shop. We calculate your close and show what to do next. Files stay on your machine.
         </p>
         <input
           id="fileInput"
@@ -2271,14 +1137,13 @@
         role="status"
         aria-live="polite"
       >
-        Tip: drop any messy shop exports above for a real verified close, or click Demo close. CLI folder mode also available via Folder hint.
-        <span class="mono">[app.js:loadFolderHint]</span>
+        Not sure where to start? Click <b>Run demo</b> to see an example.
       </div>
     </section>
     <!-- ============ AUTONOMOUS CFO DECISION BRIEF STUDIO (v3.1) ============ -->
     <section
       id="cfoStudio"
-      class="panel cfo-studio"
+      class="panel cfo-studio cfo-only"
       aria-labelledby="cfoStudioTitle"
     >
       <div class="cfo-studio-head">
@@ -2291,7 +1156,7 @@
           </h2>
           <p id="cfoSummaryLine" class="cfo-summary-line">
             Orchestrate 10 deterministic financial, treasury, pricing, landed-cost, fee-audit, cohort &amp; dead-stock engines into one RFC-6962 Merkle-sealed executive plan with exact 30-day dollar conservation.
-            <span class="cite">[POST /api/v1/seller/cfo]</span>
+            
           </p>
         </div>
         <div class="cfo-studio-actions no-print">
@@ -2589,8 +1454,8 @@
         class="panel-desc"
       >
         1) Reply (money at risk) · 2) Reorder (stockouts kill tomorrow) · 3) Plug one leak.
-        Every line cites <span class="mono">file:line</span>.
-        <span class="cite">[index.html:panel-today]</span>
+        Start with replies, then restock, then fix one money leak.
+        
       </p>
       <div
         class="toolbar no-print"
@@ -2627,7 +1492,7 @@
         id="todayMeta"
         class="result-meta"
       >
-        No close yet. [index.html:today-meta]
+        No close yet. Run a demo or drop files to get started.
       </p>
       <div
         id="safeToSpendCard"
@@ -2666,7 +1531,7 @@
           <div id="vaultBarSafe" class="vault-bar-safe" style="width:0%"></div>
         </div>
         <div id="vaultNote" class="tiny muted" style="margin-top:0.35rem">
-          Deterministic client-side walk: True Profit − Tax Vault − Urgent Restock = Safe to Spend. <span class="cite">[app.js:safe-to-spend]</span>
+          A simple estimate: profit minus tax set-aside and urgent restock.
         </div>
       </div>
       <div
@@ -2683,7 +1548,7 @@
             class="small muted"
           >
             Run demo — drafts appear here with copy buttons + citations
-            <span class="mono">[instagram_dm.txt:1]</span>.
+            .
           </div>
         </div>
         <div
@@ -2697,7 +1562,7 @@
             class="small muted"
           >
             Run demo — urgency badges appear here
-            <span class="mono">[inventory.csv:2]</span>.
+            .
           </div>
         </div>
       </div>
@@ -2706,14 +1571,13 @@
         style="margin-top:0.6rem"
       >
         <h3>
-          Biggest leak
+          Biggest issue
         </h3>
         <div
           id="todayLeak"
           class="small muted"
         >
-          Run demo — dollar-amount leak appears here
-          <span class="mono">[seller_close.py:money_leaks]</span>.
+          Run a demo to see the biggest issue costing you money.
         </div>
       </div>
       <details
@@ -2723,11 +1587,7 @@
           How to read Today (30 sec)
         </summary>
         <p>
-          Headline = profit + $ at risk + # ORDER TODAY + # leaks.
-          Do the 3 bullets top-down. Copy-paste drafts — each cites
-          <code>file:line</code> like <code>[instagram_dm.txt:3]</code>.
-          API: <code>POST /api/v1/seller/close</code>.
-          <span class="mono">[index.html:help-today]</span>
+          Start with the headline, then do the three actions in order. Copy the reply and supplier drafts when you need them.
         </p>
       </details>
     </section>
@@ -2740,18 +1600,12 @@
       data-panel="reorder"
     >
       <h2>
-        📦 Reorder sheet + supplier PO
+        Restock list
       </h2>
       <p
         class="panel-desc"
       >
-        14-day cover · velocity = sold_7d / 7 · urgency:
-        <span class="badge badge-urgent">ORDER TODAY</span>
-        <span class="badge badge-week">this week</span>
-        <span class="badge badge-watch">watch</span>
-        Click headers to sort. Filter by urgency. Citations per row.
-        <span class="cite">[inventory.csv:2]</span>
-        <span class="cite">[index.html:panel-reorder]</span>
+        See what’s low, what to reorder now, and copy a ready-to-send supplier message.
       </p>
       <div
         class="toolbar no-print"
@@ -2822,9 +1676,9 @@
       </div>
       <p
         id="reorderMeta"
-        class="result-meta"
+        class="result-meta muted"
       >
-        No rows yet. [index.html:reorder-meta]
+        No restock items yet.
       </p>
       <div
         class="table-wrap"
@@ -2894,12 +1748,7 @@
                 colspan="8"
                 class="muted"
               >
-                No close yet — press Demo close.
-                Example row would cite
-                <span class="cite">[inventory.csv:2]</span>
-                with badge
-                <span class="badge badge-urgent">ORDER TODAY</span>.
-                [index.html:reorder-empty]
+                No close yet. Run a demo to see restock suggestions.
               </td>
             </tr>
           </tbody>
@@ -2910,13 +1759,12 @@
         class="small muted"
         style="margin-top:0.6rem"
       >
-        Dead-stock note: — <span class="cite">[seller_close.py:dead_stock]</span>
+        Slow-moving stock note: —
       </div>
       <h3
-        style="margin-top:1rem;font-size:0.9rem"
+        style="margin-top:1rem;font-size:0.95rem"
       >
-        ✉ Supplier PO draft (copy-paste to email)
-        <span class="cite">[index.html:po]</span>
+        Supplier message draft
       </h3>
       <div
         class="po-wrap"
@@ -2942,7 +1790,7 @@
         <pre
           id="poPre"
           aria-label="Purchase order draft"
-        >Stock healthy — no PO needed today. Run demo for a real PO draft citing [inventory.csv:2]. [index.html:po-pre]</pre>
+        >No supplier message needed yet. Run a demo to see an example.</pre>
       </div>
     </section>
     <!-- ============ PANEL: REPLIES ============ -->
@@ -2954,16 +1802,12 @@
       data-panel="replies"
     >
       <h2>
-        💬 Reply queue — who is angry RIGHT NOW
+        Customer replies
       </h2>
       <p
         class="panel-desc"
       >
-        P0-reply-in-2h first. Each card has a copy button + <span class="mono">file:line</span> citation.
-        Money at risk ≈ queue × AOV. Filter P0/P1, search customer text.
-        <span class="cite">[instagram_dm.txt:1]</span>
-        <span class="cite">[reviews.csv:2]</span>
-        <span class="cite">[index.html:panel-replies]</span>
+        See who needs a reply first and copy a ready-to-send message.
       </p>
       <div
         class="toolbar no-print"
@@ -3029,9 +1873,9 @@
       </div>
       <p
         id="repliesMeta"
-        class="result-meta"
+        class="result-meta muted"
       >
-        No replies yet. [index.html:replies-meta]
+        No replies yet.
       </p>
       <div
         id="replyCards"
@@ -3085,7 +1929,7 @@
             class="tiny muted"
           >
             Real cards render here via <code>renderClose</code> in
-            <code>app.js</code>. [index.html:reply-empty]
+            
           </p>
         </article>
       </div>
@@ -3105,9 +1949,9 @@
         class="panel-desc"
       >
         fee_creep · shipping_loss · margin_dip. Each leak shows $ + evidence
-        <span class="mono">file:line</span>. Fix one per day.
-        <span class="cite">[seller_close.py:money_leaks]</span>
-        <span class="cite">[index.html:panel-leaks]</span>
+        Start with the biggest one first.
+        
+        
       </p>
       <div
         class="toolbar no-print"
@@ -3148,7 +1992,7 @@
         id="leaksMeta"
         class="result-meta"
       >
-        No leaks yet. [index.html:leaks-meta]
+        No money leaks found yet.
       </p>
       <div
         id="leaksList"
@@ -3165,12 +2009,12 @@
             class="leak-note"
           >
             Run demo — e.g. “Fees 14.2% of GMV — compare Shopify 2.9%+30c…”
-            with evidence <span class="cite">[orders] fees $.. / GMV $..</span>.
+            .
           </p>
           <span
             class="cite"
           >
-            [index.html:leak-empty]
+            
           </span>
         </div>
       </div>
@@ -3207,7 +2051,7 @@
         id="listingsMeta"
         class="result-meta"
       >
-        No fixes yet. [index.html:listings-meta]
+        No listing fixes yet.
       </p>
       <div
         id="listingFixes"
@@ -3224,12 +2068,12 @@
             class="small muted"
           >
             Run demo — fixes cite like
-            <span class="cite">[reviews.csv:4]</span>.
+            
           </p>
           <span
             class="cite"
           >
-            [index.html:listing-empty]
+            
           </span>
         </div>
       </div>
@@ -3250,8 +2094,8 @@
       >
         What the server saw: files_seen, files_ingested, by_source, errors, events.
         Deterministic + idempotent: same folder → same close (minus timestamp).
-        <span class="cite">[seller_os.py:ingest_seller_folder]</span>
-        <span class="cite">[index.html:panel-files]</span>
+        
+        
       </p>
       <div
         class="ingest-grid"
@@ -3284,7 +2128,7 @@
               <span
                 class="cite"
               >
-                [index.html:files-empty]
+                
               </span>
             </li>
           </ul>
@@ -3468,7 +2312,7 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
       </p>
       <div class="toolbar no-print">
         <button id="btnVerifyProof" class="btn btn-primary" type="button">🔐 Verify Integrity</button>
-        <button id="btnDownloadProof" class="btn" type="button">⬇ proof.json</button>
+        <button id="btnDownloadProof" class="btn" type="button">Download proof</button>
         <select id="disclosureClaimSelect" aria-label="Claim to certify" style="min-height:2.2rem">
           <option value="kpi:true_profit" selected>kpi:true_profit</option>
           <option value="kpi:gmv">kpi:gmv</option>
