@@ -56,6 +56,34 @@ CHANNEL_FEE_SCHEDULE: dict[str, tuple[float, float]] = {
 
 _STOP_TOKENS = {"bag", "item", "pack", "set", "box", "pcs", "pc", "unit", "units", "x", "the", "a", "an", "of", "for"}
 
+_VARIANT_TOKENS = {
+    "red", "blue", "green", "yellow", "black", "white", "gray", "grey", "pink",
+    "purple", "orange", "brown", "beige", "cream", "navy", "sage", "olive", "ivory",
+    "teal", "coral", "gold", "silver", "small", "medium", "large", "xs", "sm", "md",
+    "lg", "xl", "xxl", "mini", "standard", "regular", "classic", "edition", "variant",
+    "color", "size", "pack", "set",
+}
+
+_VARIANT_SUFFIX_RE = re.compile(
+    r"\s*(?:\([^)]{1,40}\)|\[[^\]]{1,40}\]|[-/|–—]\s*[^-/|–—]{1,40})\s*$"
+)
+
+
+def _strip_variant_suffix(name: str) -> str:
+    s = (name or "").strip()
+    for _ in range(3):
+        s2 = _VARIANT_SUFFIX_RE.sub("", s).strip()
+        if not s2 or s2 == s:
+            break
+        s = s2
+    words = s.split()
+    while len(words) > 1 and _norm_product(words[-1]) in _VARIANT_TOKENS:
+        cand_words = words[:-1]
+        if all(_norm_product(w) in _VARIANT_TOKENS for w in cand_words):
+            break
+        words = cand_words
+    return " ".join(words)
+
 
 def _channel_of(event: dict[str, Any]) -> str:
     md = event.get("metadata") or {}
@@ -97,22 +125,22 @@ def _strip_processor_desc(name: str) -> str:
     return s
 
 
-def _match_catalog_entry(
+def _match_catalog_entry_detailed(
     product_name: str,
     catalog: dict[str, dict[str, Any]],
     sku: str = "",
-) -> dict[str, Any] | None:
-    """Match an order product/SKU against supplier catalog (SKU -> exact -> cleaned desc -> token -> fuzzy)."""
+) -> dict[str, Any]:
+    """Match an order product/SKU against supplier catalog with explicit provenance & ambiguity checks."""
     sku_clean = (sku or "").strip().lower()
     if sku_clean:
         sku_norm = _norm_product(sku_clean)
         for cand_sku in (f"sku:{sku_clean}", f"sku:{sku_norm}", sku_norm, sku_clean):
             if cand_sku and cand_sku in catalog:
-                return catalog[cand_sku]
+                return {"entry": catalog[cand_sku], "match_type": "sku_exact", "fuzzy": False, "warning": ""}
         for entry in catalog.values():
             e_sku = str(entry.get("sku") or "").strip().lower()
             if e_sku and (e_sku == sku_clean or _norm_product(e_sku) == sku_norm):
-                return entry
+                return {"entry": entry, "match_type": "sku_exact", "fuzzy": False, "warning": ""}
 
     cleaned = _strip_processor_desc(product_name)
     candidates = [product_name]
@@ -124,36 +152,110 @@ def _match_catalog_entry(
         if not np_:
             continue
         if np_ in catalog:
-            return catalog[np_]
+            return {"entry": catalog[np_], "match_type": "exact", "fuzzy": False, "warning": ""}
 
-    best_entry: dict[str, Any] | None = None
-    best_score = 0.0
+    # Variant-base match (e.g. "Ceramic Mug - Sage" <-> "Ceramic Mug" or "Ceramic Mug - Blue")
+    unique_entries: list[tuple[str, dict[str, Any]]] = []
+    seen_entry_ids: set[int] = set()
+    for cat_key, entry in catalog.items():
+        if not cat_key or cat_key.startswith("sku:"):
+            continue
+        if id(entry) in seen_entry_ids:
+            continue
+        seen_entry_ids.add(id(entry))
+        unique_entries.append((cat_key, entry))
+
+    for cand in candidates:
+        q_base = _norm_product(_strip_variant_suffix(cand))
+        if not q_base:
+            continue
+        var_hits: list[dict[str, Any]] = []
+        for cat_key, entry in unique_entries:
+            e_prod = str(entry.get("product") or cat_key)
+            e_base = _norm_product(_strip_variant_suffix(e_prod))
+            if e_base == q_base or cat_key == q_base:
+                var_hits.append(entry)
+        if var_hits:
+            costs = [float(e.get("unit_cost", 0) or 0) for e in var_hits]
+            if max(costs) - min(costs) <= 0.01:
+                hit = var_hits[0]
+                return {
+                    "entry": hit,
+                    "match_type": "variant_base",
+                    "fuzzy": True,
+                    "warning": f"Variant-base cost match: '{product_name}' -> '{hit.get('product', '')}' (${float(hit.get('unit_cost', 0) or 0):.2f})",
+                }
+            return {
+                "entry": None,
+                "match_type": "ambiguous",
+                "fuzzy": False,
+                "warning": f"Ambiguous variant cost for '{product_name}': catalog variants have conflicting unit costs",
+            }
+
+    # Token / fuzzy fallback with non-variant overlap requirement & conflict rejection
+    scored_hits: list[tuple[float, dict[str, Any]]] = []
     for cand in candidates:
         np_ = _norm_product(cand)
         if not np_:
             continue
         prod_tokens = set(np_.split())
         meaningful_prod = prod_tokens - _STOP_TOKENS
-        for cat_key, entry in catalog.items():
-            if not cat_key or cat_key.startswith("sku:"):
-                continue
-            if cat_key in np_ or np_ in cat_key:
-                score = 0.92
-            else:
-                cat_tokens = set(cat_key.split())
-                meaningful_cat = cat_tokens - _STOP_TOKENS
-                shared = meaningful_prod & meaningful_cat
-                if shared:
+        non_variant_prod = meaningful_prod - _VARIANT_TOKENS
+        for cat_key, entry in unique_entries:
+            cat_tokens = set(cat_key.split())
+            meaningful_cat = cat_tokens - _STOP_TOKENS
+            shared = meaningful_prod & meaningful_cat
+            if shared:
+                if non_variant_prod and not (shared & non_variant_prod):
+                    score = 0.0
+                elif cat_key in np_ or np_ in cat_key:
+                    score = 0.92
+                else:
                     denom = max(1, min(len(meaningful_prod), len(meaningful_cat)))
                     score = 0.55 + 0.35 * (len(shared) / denom)
-                elif _product_match(cand, entry.get("product", cat_key), threshold=0.72):
-                    score = 0.72
-                else:
-                    score = 0.0
-            if score > best_score:
-                best_score = score
-                best_entry = entry
-    return best_entry if best_score >= 0.65 else None
+            elif (cat_key in np_ or np_ in cat_key) and len(min(cat_key, np_, key=len)) >= 4:
+                score = 0.92
+            elif _product_match(cand, entry.get("product", cat_key), threshold=0.72):
+                score = 0.72
+            else:
+                score = 0.0
+            if score >= 0.65:
+                scored_hits.append((score, entry))
+
+    if scored_hits:
+        best_score = max(s for s, _ in scored_hits)
+        top_entries = [e for s, e in scored_hits if best_score - s <= 0.02]
+        costs = [float(e.get("unit_cost", 0) or 0) for e in top_entries]
+        if max(costs) - min(costs) > 0.01:
+            return {
+                "entry": None,
+                "match_type": "ambiguous",
+                "fuzzy": False,
+                "warning": f"Ambiguous fuzzy cost match for '{product_name}': tied candidates have conflicting unit costs",
+            }
+        best_entry = top_entries[0]
+        return {
+            "entry": best_entry,
+            "match_type": "fuzzy",
+            "fuzzy": True,
+            "warning": f"Fuzzy cost match: '{product_name}' -> '{best_entry.get('product', '')}' (${float(best_entry.get('unit_cost', 0) or 0):.2f})",
+        }
+
+    return {
+        "entry": None,
+        "match_type": "unmatched",
+        "fuzzy": False,
+        "warning": "No supplier catalog match; using 30% heuristic COGS",
+    }
+
+
+def _match_catalog_entry(
+    product_name: str,
+    catalog: dict[str, dict[str, Any]],
+    sku: str = "",
+) -> dict[str, Any] | None:
+    """Match an order product/SKU against supplier catalog (SKU -> exact -> variant_base -> fuzzy)."""
+    return _match_catalog_entry_detailed(product_name, catalog, sku=sku)["entry"]
 
 
 def extract_supplier_catalog(
@@ -290,9 +392,9 @@ def build_sku_pnl(
 
     # Aggregate order lines per SKU
     acc: dict[str, dict[str, Any]] = {}
-    for e in orders:
+    for idx_e, e in enumerate(orders):
         md = e.get("metadata") or {}
-        sig = str(md.get("signal") or "")
+        sig = str(md.get("signal") or "").lower()
         raw_prod = str(md.get("product") or "unknown").strip() or "unknown"
         sku_str = str(md.get("sku") or "").strip()
         np_ = _norm_product(raw_prod) or (_norm_product(sku_str) if sku_str else "") or "unknown"
@@ -306,27 +408,41 @@ def build_sku_pnl(
         ship = float(md.get("shipping", 0) or 0)
         ch = _channel_of(e)
         cite = str(md.get("citation") or "")
-        is_completed = md.get("is_completed_sale")
-        if is_completed is None:
-            is_completed = (sig not in ("order_refund", "platform_fee", "shipping_cost", "amazon_adjustment")) and qty > 0
 
         row = acc.setdefault(np_, {
             "sku_norm": np_,
             "product": raw_prod,
             "sku": sku_str,
             "units_sold": 0,
-            "orders_count": 0,
+            "order_groups": {},
             "gmv": 0.0,
             "fees": 0.0,
             "shipping": 0.0,
             "channels": defaultdict(lambda: {"units": 0, "gmv": 0.0, "fees": 0.0}),
             "citation": cite,
+            "event_product_unmatched": False,
+            "event_cogs_warnings": [],
         })
         if sku_str and not row.get("sku"):
             row["sku"] = sku_str
         row["units_sold"] += qty
-        if is_completed:
-            row["orders_count"] += 1
+        if md.get("product_unmatched"):
+            row["event_product_unmatched"] = True
+        w_msg = str(md.get("cogs_warning") or "").strip()
+        if w_msg and w_msg not in row["event_cogs_warnings"]:
+            row["event_cogs_warnings"].append(w_msg)
+
+        if sig not in ("platform_fee", "shipping_cost", "amazon_adjustment", "order_pending"):
+            oid_raw = str(md.get("order_id") or "").strip()
+            oid_norm = oid_raw.lstrip("#").lower()
+            is_synth = bool(re.match(r"^(?:line\d+|row_\d+|item_row_.*|ship-\d+|adj-\d+|fee-\d+)$", oid_raw, re.I))
+            og_key = f"id:{ch}:{oid_norm}" if (oid_norm and not is_synth) else f"row:{idx_e}"
+            og = row["order_groups"].setdefault(og_key, {"net_gmv": 0.0, "has_positive_sale": False})
+            og["net_gmv"] += gmv
+            comp_flag = md.get("is_completed_sale")
+            if sig != "order_refund" and gmv > 0.005 and qty > 0 and (comp_flag is True or comp_flag is None):
+                og["has_positive_sale"] = True
+
         row["gmv"] += gmv
         row["fees"] += fees
         row["shipping"] += ship
@@ -347,12 +463,14 @@ def build_sku_pnl(
                     "product": inv_item["product"],
                     "sku": inv_item.get("sku", ""),
                     "units_sold": 0,
-                    "orders_count": 0,
+                    "order_groups": {},
                     "gmv": 0.0,
                     "fees": 0.0,
                     "shipping": 0.0,
                     "channels": {},
                     "citation": inv_item["citation"],
+                    "event_product_unmatched": False,
+                    "event_cogs_warnings": [],
                 }
 
     sku_rows: list[dict[str, Any]] = []
@@ -364,17 +482,32 @@ def build_sku_pnl(
         fees = round(float(r["fees"]), 2)
         ship = round(float(r["shipping"]), 2)
         avg_price = round(gmv / units, 2) if units != 0 else 0.0
+        orders_count = sum(
+            1 for og in (r.get("order_groups") or {}).values()
+            if og["has_positive_sale"] and og["net_gmv"] > 0.005
+        )
 
-        # Resolve COGS per unit (invoice_today -> cost_memory -> 30% heuristic)
-        cat_hit = _match_catalog_entry(r["product"], catalog, sku=str(r.get("sku") or ""))
+        # Resolve COGS per unit (SKU -> exact -> variant_base -> fuzzy -> 30% heuristic) with explicit provenance
+        match = _match_catalog_entry_detailed(r["product"], catalog, sku=str(r.get("sku") or ""))
+        cat_hit = match["entry"]
+        ev_unmatched = bool(r.get("event_product_unmatched"))
+        ev_warns = list(r.get("event_cogs_warnings") or [])
         if cat_hit is not None:
             unit_cogs = float(cat_hit["unit_cost"])
             cogs_source = str(cat_hit["source"])
             cogs_cite = str(cat_hit["citation"])
+            cogs_match_type = str(match["match_type"])
+            cogs_fuzzy_matched = bool(match["fuzzy"])
+            cogs_unmatched = ev_unmatched
+            cogs_warning = str(match["warning"] or (ev_warns[0] if ev_warns else ""))
         else:
             unit_cogs = round(max(avg_price, 0.0) * 0.30, 4) if avg_price > 0 else 0.0
             cogs_source = "heuristic_30pct"
             cogs_cite = "[cogs:30pct_heuristic]"
+            cogs_match_type = "unmatched_charge" if ev_unmatched else ("ambiguous" if match["match_type"] == "ambiguous" else "unmatched")
+            cogs_fuzzy_matched = False
+            cogs_unmatched = True
+            cogs_warning = str(ev_warns[0] if ev_warns else (match["warning"] or "No supplier catalog match; using 30% heuristic COGS"))
 
         cogs_sources_count[cogs_source] += 1
         total_cogs = round(unit_cogs * max(units, 0), 2)
@@ -436,13 +569,17 @@ def build_sku_pnl(
             "sku_norm": np_,
             "product": r["product"],
             "units_sold": units,
-            "orders_count": int(r["orders_count"]),
+            "orders_count": orders_count,
             "gmv": gmv,
             "fees": fees,
             "shipping": ship,
             "unit_cogs": round(unit_cogs, 2),
             "cogs": total_cogs,
             "cogs_source": cogs_source,
+            "cogs_match_type": cogs_match_type,
+            "cogs_fuzzy_matched": cogs_fuzzy_matched,
+            "cogs_unmatched": cogs_unmatched,
+            "cogs_warning": cogs_warning,
             "cogs_citation": cogs_cite,
             "true_profit": true_profit,
             "margin_pct": margin_pct,
@@ -465,6 +602,16 @@ def build_sku_pnl(
     total_wc = round(sum(x["working_capital_tied_usd"] for x in sku_rows), 2)
     bleeders = [x for x in sku_rows if x["quadrant"] == "MARGIN_BLEEDER"]
     stars = [x for x in sku_rows if x["quadrant"] in ("STAR", "STOCKOUT_EMERGENCY")]
+    cogs_warnings = [
+        {
+            "product": x["product"],
+            "match_type": x["cogs_match_type"],
+            "warning": x["cogs_warning"],
+            "citation": x["citation"],
+        }
+        for x in sku_rows
+        if x["cogs_warning"]
+    ]
 
     return {
         "skus": sku_rows,
@@ -475,6 +622,9 @@ def build_sku_pnl(
             "dead_stock_count": sum(1 for x in sku_rows if x["quadrant"] == "DEAD_STOCK"),
             "working_capital_tied_usd": total_wc,
             "cogs_sources": dict(cogs_sources_count),
+            "cogs_fuzzy_count": sum(1 for x in sku_rows if x["cogs_fuzzy_matched"]),
+            "cogs_unmatched_count": sum(1 for x in sku_rows if x["cogs_unmatched"]),
+            "cogs_warnings": cogs_warnings,
             "cost_drifts": cost_drifts,
         },
         "catalog": catalog,

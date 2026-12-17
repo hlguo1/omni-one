@@ -270,6 +270,75 @@ def parse_date(s: Any) -> datetime:
     return DEFAULT_TS
 
 
+def header_priority_map(fieldnames: list[str], aliases: dict[str, str]) -> dict[str, int]:
+    """Return deterministic priority rank per raw column (smaller rank wins)."""
+    alias_prio: dict[str, int] = {}
+    target_vals = set(aliases.values())
+    for pos, k in enumerate(aliases.keys()):
+        kl = k.strip().lower()
+        rank = pos * 10
+        alias_prio.setdefault(kl, rank)
+        alias_prio.setdefault(kl.replace(" ", "_"), rank)
+        alias_prio.setdefault(kl.replace("_", " "), rank)
+    for pos, (k, v) in enumerate(aliases.items()):
+        with contextlib.suppress(Exception):
+            nh = norm_header(k)
+            if nh and nh not in alias_prio and nh not in target_vals and (nh not in KNOWN_CANONICAL or v == nh):
+                alias_prio[nh] = 50_000 + pos
+
+    out: dict[str, int] = {}
+    for col_idx, raw in enumerate(fieldnames or []):
+        if raw is None:
+            continue
+        key = str(raw)
+        low = key.strip().lower()
+        if low in alias_prio:
+            out[key] = alias_prio[low]
+            continue
+        us = low.replace(" ", "_")
+        if us in alias_prio:
+            out[key] = alias_prio[us]
+            continue
+        sp = low.replace("_", " ")
+        if sp in alias_prio:
+            out[key] = alias_prio[sp]
+            continue
+        try:
+            nh = norm_header(key)
+            out[key] = alias_prio.get(nh, 100_000 + col_idx)
+        except Exception:
+            out[key] = 100_000 + col_idx
+    return out
+
+
+def canon_row_by_priority(
+    row: dict[str, Any],
+    fmap: dict[str, str],
+    aliases: dict[str, str],
+    prio_map: dict[str, int] | None = None,
+) -> dict[str, str]:
+    """Canonicalize a row deterministically by alias priority instead of column order."""
+    if prio_map is None:
+        prio_map = header_priority_map(list(row.keys()), aliases)
+    norm: dict[str, str] = {}
+    best_prio: dict[str, int] = {}
+    for col_idx, (raw, val) in enumerate(row.items()):
+        if raw is None:
+            continue
+        key = str(raw)
+        canon = fmap.get(key, norm_header(key))
+        s = "" if val is None else str(val).strip()
+        p = prio_map.get(key, 100_000 + col_idx)
+        if not s:
+            norm.setdefault(canon, "")
+            continue
+        cur_p = best_prio.get(canon)
+        if cur_p is None or p < cur_p:
+            norm[canon] = s
+            best_prio[canon] = p
+    return norm
+
+
 def canonicalize_headers(fieldnames: list[str], aliases: dict[str, str]) -> dict[str, str]:
     """Map raw header -> canonical. Aliases keys matched case-insensitively + normalized."""
     # build normalized alias lookup; exact keys take precedence over norm_header
@@ -376,11 +445,10 @@ def _sniff_csv_delimiter(sample_lines: list[str], forced: str | None = None) -> 
         return best
 
 
-def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
-    """Read CSV with BOM strip, preamble skip, and delimiter sniff (, ; tab pipe). Never raises for bad content."""
+def read_csv_rows_with_lines(path: Any) -> tuple[list[str], list[tuple[int, dict[str, Any]]]]:
+    """Read CSV preserving 1-indexed physical starting line numbers for every record."""
     p = Path(str(path))
     raw = p.read_bytes()
-    # decode with BOM handling
     try:
         text = raw.decode("utf-8-sig")
     except Exception:
@@ -434,27 +502,40 @@ def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
                     break
 
     try:
-        lines = [ln for ln in all_lines[header_line_idx:] if ln.strip()]
-        reader = csv.DictReader(lines, delimiter=delimiter)
-        if not reader.fieldnames:
+        # Keep line endings so csv.reader handles embedded newlines and reports exact line_num offsets
+        body_iter = (ln + "\n" for ln in all_lines[header_line_idx:])
+        reader = csv.reader(body_iter, delimiter=delimiter)
+        raw_header = next(reader, None)
+        if not raw_header:
             return [], []
-        # strip BOM char from first fieldname if present
-        fns = [str(fn).lstrip("\ufeff").strip() for fn in reader.fieldnames]
-        rows: list[dict[str, Any]] = []
-        for row in reader:
-            if row is None:
+        fns = [str(fn).lstrip("\ufeff").strip() for fn in raw_header]
+        max_line = max(len(all_lines), 1)
+        prev_line_num = reader.line_num
+        out_rows: list[tuple[int, dict[str, Any]]] = []
+        while True:
+            phys_line = min(header_line_idx + prev_line_num + 1, max_line)
+            try:
+                rec = next(reader)
+            except StopIteration:
+                break
+            prev_line_num = reader.line_num
+            if not rec or not any(str(c or "").strip() for c in rec):
                 continue
             nd: dict[str, Any] = {}
-            for k, v in row.items():
-                nk = str(k).lstrip("\ufeff").strip() if k else k
-                nd[nk] = v
-            # skip fully empty rows
+            for col_i, fn in enumerate(fns):
+                nd[fn] = rec[col_i] if col_i < len(rec) else None
             if not any(str(v or "").strip() for v in nd.values()):
                 continue
-            rows.append(nd)
-        return fns, rows
+            out_rows.append((phys_line, nd))
+        return fns, out_rows
     except Exception:
         return [], []
+
+
+def read_csv_rows(path: Any) -> tuple[list[str], list[dict[str, Any]]]:
+    """Read CSV with BOM strip, preamble skip, and delimiter sniff (, ; tab pipe). Never raises for bad content."""
+    fns, line_rows = read_csv_rows_with_lines(path)
+    return fns, [r for _, r in line_rows]
 
 
 def build_event(

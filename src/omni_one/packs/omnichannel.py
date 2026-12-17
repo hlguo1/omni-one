@@ -46,24 +46,25 @@ def is_shopify_payments_file(path: Path) -> bool:
     return has_payout_cols or has_txn_cols
 
 
-def parse_shopify_payments_payout(path: Path) -> list[dict[str, Any]]:
+def parse_shopify_payments_payout(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
     """Parse Shopify Payments payout CSV into canonical `source='payout'` events."""
+    src_label = source_file or path.name
     try:
         from omni_one.connectors._common import (
             is_negative_amount_raw,
             parse_date,
             parse_money_abs,
             parse_money_signed,
-            read_csv_rows,
+            read_csv_rows_with_lines,
         )
-        _, rows = read_csv_rows(path)
+        _, line_rows = read_csv_rows_with_lines(path)
     except Exception:
         return []
-    if not rows:
+    if not line_rows:
         return []
 
     out: list[dict[str, Any]] = []
-    for idx, row in enumerate(rows, 2):
+    for idx, row in line_rows:
         try:
             low_map = {str(k).strip().lower(): ("" if v is None else str(v).strip()) for k, v in row.items()}
             rtype = (low_map.get("type") or low_map.get("transaction type") or "").lower()
@@ -100,7 +101,7 @@ def parse_shopify_payments_payout(path: Path) -> list[dict[str, Any]]:
                 "entity_id": f"payout:shopify_payments:{oid or idx}:{idx}",
                 "value": gmv,
                 "metadata": {
-                    "source_file": path.name,
+                    "source_file": src_label,
                     "line": idx,
                     "signal": sig,
                     "product": f"Shopify Payout {oid or idx}",
@@ -111,7 +112,7 @@ def parse_shopify_payments_payout(path: Path) -> list[dict[str, Any]]:
                     "net": net,
                     "customer": "",
                     "status": rtype or "paid",
-                    "citation": f"[{path.name}:{idx}] Shopify Payout {oid or idx} gmv${gmv:.2f} fees${fees:.2f} net${net:.2f}",
+                    "citation": f"[{src_label}:{idx}] Shopify Payout {oid or idx} gmv${gmv:.2f} fees${fees:.2f} net${net:.2f}",
                     "currency": currency,
                     "channel": "shopify",
                     "order_id": oid,
@@ -173,17 +174,27 @@ def _extract_payout_ref(text: str) -> str:
     m_amz = re.search(r"\b(\d{3}-\d{7}-\d{7})\b", text)
     if m_amz:
         return m_amz.group(1)
-    m_ord = re.search(r"(?:Order\s*#?\s*|Invoice\s*#?\s*|#|\b)((?:ORD|INV)[-_]?[A-Za-z0-9]+|[A-Za-z]?\d{3,})\b", text, re.I)
+    m_ord = re.search(
+        r"(?:(?:Order|Invoice)\s*#?\s*|#)([A-Za-z0-9][-A-Za-z0-9]{1,})|\b((?:ORD|INV)[-_]?[A-Za-z0-9]+)\b",
+        text,
+        re.I,
+    )
     if m_ord:
-        return m_ord.group(1).lstrip("#")
+        return (m_ord.group(1) or m_ord.group(2) or "").lstrip("#")
     return ""
 
 
-def parse_with_connector(path: Path, channel: str | None = None, as_payout: bool = False) -> list[dict[str, Any]]:
+def parse_with_connector(
+    path: Path,
+    channel: str | None = None,
+    as_payout: bool = False,
+    source_file: str | None = None,
+) -> list[dict[str, Any]]:
     """Parse a channel CSV via `omni_one.connectors` into canonical Seller OS events."""
+    src_label = source_file or path.name
     try:
         from omni_one.connectors import parse_file
-        raw_events = parse_file(path)
+        raw_events = parse_file(path, source_file=src_label)
     except Exception:
         return []
     if not raw_events:
@@ -196,7 +207,7 @@ def parse_with_connector(path: Path, channel: str | None = None, as_payout: bool
         md = dict(ev.get("metadata") or {})
         ch = str(md.get("channel") or channel or "other").lower()
         md["channel"] = ch
-        md.setdefault("source_file", path.name)
+        md.setdefault("source_file", src_label)
         md.setdefault("line", idx)
         # Preserve exact numeric sign & 0-qty fee/shipping rows
         gmv = float(md.get("gmv", ev.get("value", 0)) or 0)
@@ -209,7 +220,7 @@ def parse_with_connector(path: Path, channel: str | None = None, as_payout: bool
             qty = 0 if sig in ("platform_fee", "shipping_cost", "amazon_adjustment") else 1
         else:
             qty = int(float(raw_qty))
-        prod = str(md.get("product") or f"order:{md.get('order_id') or idx}")
+        prod = str(md.get("product") or f"order:{md.get('order_id') or md['line']}")
         if as_payout:
             # Extract referenced marketplace order_id from payout description when present (e.g. "Order ORD-1")
             ref_id = str(md.get("referenced_order_id") or "").strip() or _extract_payout_ref(prod)
@@ -234,29 +245,135 @@ def parse_with_connector(path: Path, channel: str | None = None, as_payout: bool
         elif as_payout:
             md["is_completed_sale"] = False
         if not md.get("citation"):
-            md["citation"] = f"[{path.name}:{md['line']}] {prod} qty{qty} gmv${gmv:.2f} fees${fees:.2f} net${net:.2f}"
+            md["citation"] = f"[{md['source_file']}:{md['line']}] {prod} qty{qty} gmv${gmv:.2f} fees${fees:.2f} net${net:.2f}"
         out.append({
             "timestamp": ev.get("timestamp"),
             "source": "payout" if as_payout else "orders",
-            "entity_id": str(ev.get("entity_id") or f"{'payout' if as_payout else 'order'}:{ch}:{idx}"),
+            "entity_id": str(ev.get("entity_id") or f"{'payout' if as_payout else 'order'}:{ch}:{md['line']}"),
             "value": round(gmv, 2),
             "metadata": md,
         })
     return out
 
 
+def _norm_oid(raw: Any) -> str:
+    return str(raw or "").strip().lstrip("#").lower()
+
+
+def classify_processor_events(
+    proc_events: list[dict[str, Any]],
+    marketplace_order_ids: set[str],
+    *,
+    force_payout: bool = False,
+) -> list[dict[str, Any]]:
+    """Classify Stripe/PayPal/Square events as `payout` vs independent `orders`.
+
+    Events are classified as `source='payout'` ONLY when `force_payout=True` (e.g.
+    an explicit `*payout*`/`*settlement*` export alongside marketplace orders) OR when
+    their group explicitly references a marketplace order ID. Independent website sales
+    that do not match any marketplace order remain `source='orders'`.
+    """
+    if not proc_events:
+        return []
+    mkt_ids = {_norm_oid(x) for x in (marketplace_order_ids or set()) if _norm_oid(x)}
+
+    grouped_indices: dict[str, list[int]] = {}
+    for idx, ev in enumerate(proc_events):
+        md = ev.get("metadata") or {}
+        oid_k = _norm_oid(md.get("order_id"))
+        key = f"id:{oid_k}" if oid_k else f"__unkeyed_{idx}"
+        grouped_indices.setdefault(key, []).append(idx)
+
+    group_is_payout: dict[str, bool] = {}
+    for key, idxs in grouped_indices.items():
+        if force_payout:
+            group_is_payout[key] = True
+            continue
+        matched = False
+        for i in idxs:
+            md = proc_events[i].get("metadata") or {}
+            cand_refs = (
+                _norm_oid(md.get("order_id")),
+                _norm_oid(md.get("referenced_order_id")),
+                _norm_oid(_extract_payout_ref(str(md.get("product") or ""))),
+            )
+            if any(ref and ref in mkt_ids for ref in cand_refs):
+                matched = True
+                break
+        group_is_payout[key] = matched
+
+    out: list[dict[str, Any]] = []
+    for idx, ev in enumerate(proc_events):
+        ev_copy = dict(ev)
+        md = dict(ev.get("metadata") or {})
+        ev_copy["metadata"] = md
+        oid_k = _norm_oid(md.get("order_id"))
+        key = f"id:{oid_k}" if oid_k else f"__unkeyed_{idx}"
+        is_payout = group_is_payout.get(key, False)
+        if is_payout:
+            prod = str(md.get("product") or "")
+            ref_id = str(md.get("referenced_order_id") or "").strip() or _extract_payout_ref(prod)
+            if ref_id:
+                md["referenced_order_id"] = ref_id
+                if not md.get("order_id") or str(md.get("order_id")).startswith(("ch_", "txn_", "line")):
+                    md["order_id"] = ref_id
+            elif re_oid := _extract_payout_ref(str(md.get("order_id") or "")):
+                md["referenced_order_id"] = re_oid
+            ev_copy["source"] = "payout"
+            md["is_completed_sale"] = False
+            eid = str(ev_copy.get("entity_id") or "")
+            if eid.startswith("order:"):
+                ev_copy["entity_id"] = "payout:" + eid[len("order:"):]
+        else:
+            ev_copy["source"] = "orders"
+            sig = str(md.get("signal") or "")
+            raw_qty = md.get("qty")
+            qty = 0 if raw_qty is None else int(float(raw_qty))
+            if "is_completed_sale" not in md:
+                md["is_completed_sale"] = (
+                    sig not in ("order_refund", "platform_fee", "shipping_cost", "amazon_adjustment")
+                    and qty > 0
+                )
+        out.append(ev_copy)
+    return out
+
+
+def _scope_orders_for_payouts(
+    orders: list[dict[str, Any]],
+    payouts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    payout_channels = {
+        str((p.get("metadata") or {}).get("channel") or "").lower()
+        for p in payouts
+        if str((p.get("metadata") or {}).get("channel") or "").strip()
+    }
+    if payout_channels == {"shopify"}:
+        scoped = [
+            o for o in orders
+            if str((o.get("metadata") or {}).get("channel") or "").lower() == "shopify"
+        ]
+        return scoped or orders
+    scoped = [
+        o for o in orders
+        if str((o.get("metadata") or {}).get("channel") or "").lower() not in PROCESSOR_CHANNELS
+    ]
+    return scoped or orders
+
+
 def reconcile_processor_fees(events: list[dict[str, Any]]) -> dict[str, Any]:
     """Replace estimated (`fees_estimated=True`) order fees using matching explicit processor payout rows."""
-    orders = [e for e in events if e.get("source") == "orders"]
+    all_orders = [e for e in events if e.get("source") == "orders"]
     payouts = [
         e for e in events
         if e.get("source") == "payout"
         and not bool((e.get("metadata") or {}).get("fees_estimated"))
         and str((e.get("metadata") or {}).get("signal") or "") not in ("platform_fee", "shipping_cost", "amazon_adjustment")
     ]
-    if not orders or not payouts:
-        est_n = sum(1 for o in orders if bool((o.get("metadata") or {}).get("fees_estimated")))
+    if not all_orders or not payouts:
+        est_n = sum(1 for o in all_orders if bool((o.get("metadata") or {}).get("fees_estimated")))
         return {"replaced_count": 0, "still_estimated_count": est_n, "fees_estimated": est_n > 0}
+
+    orders = _scope_orders_for_payouts(all_orders, payouts)
 
     # Index payouts by normalized order keys and collect unique-amount candidates
     by_key: dict[str, list[dict[str, Any]]] = {}
@@ -312,11 +429,11 @@ def reconcile_processor_fees(events: list[dict[str, Any]]) -> dict[str, Any]:
                 md["net"] = round(gmv_v - float(md["fees"]) - ship_v, 2)
         replaced += 1
 
-    still = sum(1 for o in orders if bool((o.get("metadata") or {}).get("fees_estimated")))
+    still = sum(1 for o in all_orders if bool((o.get("metadata") or {}).get("fees_estimated")))
     return {"replaced_count": replaced, "still_estimated_count": still, "fees_estimated": still > 0}
 
 
-def parse_multichannel_dm(path: Path) -> list[dict[str, Any]]:
+def parse_multichannel_dm(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
     """Parse WhatsApp/Email/TikTok/Etsy/Amazon DM files via `omni_one.i18n.channels`."""
     try:
         from omni_one.i18n.channels import normalize_dm
@@ -329,6 +446,7 @@ def parse_multichannel_dm(path: Path) -> list[dict[str, Any]]:
     if not txt.strip():
         return []
 
+    src_label = source_file or path.name
     name_low = path.name.lower()
     if "whatsapp" in name_low or "chat" in name_low:
         channel = "whatsapp"
@@ -343,31 +461,52 @@ def parse_multichannel_dm(path: Path) -> list[dict[str, Any]]:
     else:
         channel = "instagram"
 
+    raw_lines = txt.splitlines()
     events: list[dict[str, Any]] = []
     if channel == "email":
-        # Support single email or mbox split by blank From lines
-        blocks = [b.strip() for b in txt.split("\nFrom ") if b.strip()]
-        for i, block in enumerate(blocks[:50], 1):
+        # Track actual 1-indexed starting line numbers for mbox / multi-email blocks
+        blocks_with_lines: list[tuple[int, str]] = []
+        cur_start: int | None = None
+        cur_lines: list[str] = []
+        for ln_no, ln in enumerate(raw_lines, 1):
+            if ln_no > 1 and ln.startswith("From ") and cur_lines:
+                blk = "\n".join(cur_lines).strip()
+                if blk:
+                    blocks_with_lines.append((cur_start or ln_no, blk))
+                cur_start = ln_no
+                cur_lines = [ln]
+            else:
+                if cur_start is None and ln.strip():
+                    cur_start = ln_no
+                if cur_start is not None:
+                    cur_lines.append(ln)
+        if cur_lines:
+            blk = "\n".join(cur_lines).strip()
+            if blk:
+                blocks_with_lines.append((cur_start or 1, blk))
+
+        for line_no, block in blocks_with_lines[:50]:
             norm = normalize_dm(block, "email")
             sender = norm.get("sender") or "customer"
             body = norm.get("text") or block[:200]
             events.append({
                 "timestamp": norm.get("ts") or "",
                 "source": "dm",
-                "entity_id": f"dm:{path.stem}:{i}",
+                "entity_id": f"dm:{path.stem}:{line_no}",
                 "value": f"{sender}: {body[:260]}",
                 "metadata": {
-                    "source_file": path.name,
-                    "line": i,
+                    "source_file": src_label,
+                    "line": line_no,
                     "sender": sender,
                     "channel": "email",
                     "signal": "dm",
-                    "citation": f"[{path.name}:{i}] {sender}: {body[:50]}",
+                    "citation": f"[{src_label}:{line_no}] {sender}: {body[:50]}",
                 },
             })
         return events
 
-    for idx, line in enumerate([ln.strip() for ln in txt.splitlines() if ln.strip()][:150], 1):
+    line_pairs = [(idx, ln.strip()) for idx, ln in enumerate(raw_lines, 1) if ln.strip()][:150]
+    for idx, line in line_pairs:
         norm = normalize_dm(line, channel)
         sender = norm.get("sender") or "customer"
         body = norm.get("text") or line
@@ -377,12 +516,12 @@ def parse_multichannel_dm(path: Path) -> list[dict[str, Any]]:
             "entity_id": f"dm:{path.stem}:{idx}",
             "value": f"{sender}: {body[:260]}",
             "metadata": {
-                "source_file": path.name,
+                "source_file": src_label,
                 "line": idx,
                 "sender": sender,
                 "channel": channel,
                 "signal": "dm",
-                "citation": f"[{path.name}:{idx}] {sender}: {body[:50]}",
+                "citation": f"[{src_label}:{idx}] {sender}: {body[:50]}",
             },
         })
     return events
@@ -396,10 +535,12 @@ def reconcile_order_payouts(events: list[dict[str, Any]]) -> dict[str, Any] | No
     structured reconciliation audit with unmatched exposure $, fee delta, and
     verbatim [file:line] citations.
     """
-    orders = [e for e in events if e.get("source") == "orders"]
+    all_orders = [e for e in events if e.get("source") == "orders"]
     payouts = [e for e in events if e.get("source") == "payout"]
     if not payouts:
         return None
+
+    orders = _scope_orders_for_payouts(all_orders, payouts)
 
     try:
         from omni_one.connectors.payouts import reconcile
@@ -485,6 +626,7 @@ __all__ = [
     "parse_shopify_payments_payout",
     "detect_connector_channel",
     "parse_with_connector",
+    "classify_processor_events",
     "reconcile_processor_fees",
     "parse_multichannel_dm",
     "reconcile_order_payouts",

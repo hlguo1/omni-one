@@ -156,168 +156,206 @@ def _sniff_csv_dialect_safe(sample: str) -> csv.Dialect | type[csv.Dialect]:
         return _SafeDialect
 
 
-def parse_orders_csv(path: Path) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
+def _rel_source_name(path: Path, folder: Path | None = None) -> str:
+    if folder is None:
+        return path.name
     try:
-        with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
-            sample = f.read(4096)
-            f.seek(0)
-            dialect = _sniff_csv_dialect_safe(sample)
-            reader = csv.DictReader(f, dialect=dialect)
-            if not reader.fieldnames:
-                return events
-            # normalize headers
-            field_map = {orig: _norm_header(orig) for orig in reader.fieldnames}
-            seen_oids: set[str] = set()
-            for idx, row in enumerate(reader, 2):
-                # Handle duplicate norm keys (e.g., Lineitem price + Total both -> gmv): prefer Total
-                # Build norm manually to avoid silent overwrite
-                norm: dict[str, str] = {}
-                for orig, val in row.items():
-                    nk = field_map.get(orig, orig)
-                    v = (val or "").strip()
-                    if nk in norm and nk == "gmv":
-                        # Prefer larger (Total) over unit price when both map to gmv
-                        try:
-                            existing = _money(norm[nk]) or 0
-                            candidate = _money(v) or 0
-                            # Total is usually >= unit price; keep max
-                            norm[nk] = v if candidate >= existing else norm[nk]
-                        except Exception:
-                            pass
-                    elif nk not in norm or not norm[nk]:
-                        norm[nk] = v
-                    # else keep first non-empty
-                # extract (use last money for totals to avoid qty prefix)
-                gmv = _money_last(norm.get("gmv", "")) or 0.0
-                fees = _money(norm.get("fees", "")) or 0.0
-                ship = _money(norm.get("shipping", "")) or 0.0
-                qty = 1
-                try:
-                    qraw = norm.get("qty", "1") or "1"
-                    # qty is integer, take first number, not last
-                    m = re.search(r"(\d+)", qraw)
-                    qty = int(m.group(1)) if m else 1
-                    qty = max(1, qty)
-                except Exception:
-                    qty = 1
-                product = norm.get("product") or norm.get("item") or "unknown"
-                if not product or product.strip().lower() in ("", "unknown", "none"):
-                    product = f"order:{norm.get('order_id') or idx}"
-                # If fees missing, estimate: Etsy 6.5% + $0.20, Shopify 2.9%+30c, Amazon 15% — heuristic
-                fees_est = False
-                if fees == 0 and gmv > 0:
-                    fees_est = True
-                    src = path.name.lower()
-                    if "etsy" in src:
-                        fees = round(gmv * 0.065 + 0.20, 2)
-                    elif "shopify" in src:
-                        fees = round(gmv * 0.029 + 0.30, 2)
-                    elif "amazon" in src:
-                        fees = round(gmv * 0.15, 2)
-                    else:
-                        fees = round(gmv * 0.08, 2)
-                net = gmv - fees - ship
-                # date
-                ts = datetime.now()
-                ds = norm.get("date", "")
-                for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%Y/%m/%d", "%m/%d/%y"):
+        return path.name if path.parent == folder else path.relative_to(folder).as_posix()
+    except Exception:
+        return path.name
+
+
+def _read_csv_with_lines_fallback(path: Path) -> tuple[list[str], list[tuple[int, dict[str, Any]]]]:
+    try:
+        from omni_one.connectors._common import read_csv_rows_with_lines
+        fns, line_rows = read_csv_rows_with_lines(path)
+        if fns and line_rows:
+            return fns, line_rows
+    except Exception:
+        pass
+    with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
+        sample = f.read(4096)
+        f.seek(0)
+        dialect = _sniff_csv_dialect_safe(sample)
+        reader = csv.DictReader(f, dialect=dialect)
+        if not reader.fieldnames:
+            return [], []
+        return list(reader.fieldnames), list(enumerate(reader, 2))
+
+
+def parse_orders_csv(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    src_label = source_file or path.name
+    try:
+        fieldnames, line_rows = _read_csv_with_lines_fallback(path)
+        if not fieldnames or not line_rows:
+            return events
+        # normalize headers
+        field_map = {orig: _norm_header(orig) for orig in fieldnames}
+        seen_oids: set[str] = set()
+        for idx, row in line_rows:
+            # Handle duplicate norm keys (e.g., Lineitem price + Total both -> gmv): prefer Total
+            norm: dict[str, str] = {}
+            raw_total_val = ""
+            raw_tax_val = ""
+            for orig, val in row.items():
+                nk = field_map.get(orig, orig)
+                orig_low = str(orig).strip().lower()
+                v = (val or "").strip()
+                if orig_low in ("total", "gross", "gross sales", "order total", "gross_usd") and not raw_total_val and v:
+                    raw_total_val = v
+                if orig_low in ("tax", "taxes", "sales tax", "sales_tax", "tax amount", "order tax", "total tax", "tax_usd") and not raw_tax_val and v:
+                    raw_tax_val = v
+                if nk in norm and nk == "gmv":
                     try:
-                        ts = datetime.strptime(ds[:10], fmt)
+                        existing = _money(norm[nk]) or 0
+                        candidate = _money(v) or 0
+                        norm[nk] = v if candidate >= existing else norm[nk]
+                    except Exception:
+                        pass
+                elif nk not in norm or not norm[nk]:
+                    norm[nk] = v
+            gmv = _money_last(norm.get("gmv") or norm.get("total") or raw_total_val or "") or 0.0
+            tax_amt = (_money(raw_tax_val) or 0.0) if raw_tax_val else (_money(norm.get("sales_tax") or norm.get("taxes") or "") or 0.0)
+            has_tax_inclusive_source = bool(raw_total_val or norm.get("gmv") or norm.get("total"))
+            if has_tax_inclusive_source and tax_amt >= 0.005 and gmv > tax_amt + 0.005:
+                gmv = round(gmv - tax_amt, 2)
+            fees = _money(norm.get("fees", "")) or 0.0
+            ship = _money(norm.get("shipping", "")) or 0.0
+            qty = 1
+            try:
+                qraw = norm.get("qty", "1") or "1"
+                m = re.search(r"(\d+)", qraw)
+                qty = int(m.group(1)) if m else 1
+                qty = max(1, qty)
+            except Exception:
+                qty = 1
+            product = norm.get("product") or norm.get("item") or "unknown"
+            if not product or product.strip().lower() in ("", "unknown", "none"):
+                product = f"order:{norm.get('order_id') or idx}"
+            # If fees missing, estimate: Etsy 6.5% + $0.20, Shopify 2.9%+30c, Amazon 15% — heuristic
+            fees_est = False
+            if fees == 0 and gmv > 0:
+                fees_est = True
+                src = path.name.lower()
+                if "etsy" in src:
+                    fees = round(gmv * 0.065 + 0.20, 2)
+                elif "shopify" in src:
+                    fees = round(gmv * 0.029 + 0.30, 2)
+                elif "amazon" in src:
+                    fees = round(gmv * 0.15, 2)
+                else:
+                    fees = round(gmv * 0.08, 2)
+            net = gmv - fees - ship
+            # date
+            ts = datetime.now()
+            ds = norm.get("date", "")
+            for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%Y/%m/%d", "%m/%d/%y"):
+                try:
+                    ts = datetime.strptime(ds[:10], fmt)
+                    break
+                except Exception:
+                    continue
+            oid = (norm.get("order_id") or "").strip()
+            st_low = (norm.get("status") or norm.get("financial_status") or "").strip().lower()
+            is_bad_st = st_low in {"pending", "voided", "cancelled", "canceled", "refunded", "failed", "denied"} or "refund" in st_low
+            completed = not is_bad_st and (not oid or oid not in seen_oids)
+            if oid and completed:
+                seen_oids.add(oid)
+            md_order: dict[str, Any] = {
+                "source_file": src_label, "line": idx, "signal": "order_gmv",
+                "product": product, "qty": qty, "gmv": gmv, "fees": fees, "shipping": ship, "net": round(net, 2),
+                "customer": norm.get("customer", ""), "status": norm.get("status", ""),
+                "fees_estimated": fees_est,
+                "is_completed_sale": completed,
+                "citation": f"[{src_label}:{idx}] {product} qty{qty} gmv${gmv} fees${fees} net${net:.2f}",
+            }
+            if oid:
+                md_order["order_id"] = oid
+            if norm.get("sku") or norm.get("lineitem_sku"):
+                md_order["sku"] = norm.get("sku") or norm.get("lineitem_sku")
+            if norm.get("channel"):
+                md_order["channel"] = norm["channel"].strip().lower()
+            events.append({
+                "timestamp": ts,
+                "source": "orders",
+                "entity_id": f"order:{path.stem}:{oid or idx}",
+                "value": gmv,
+                "metadata": md_order,
+            })
+    except Exception:
+        pass
+    return events
+
+
+def parse_inventory_csv(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    src_label = source_file or path.name
+    try:
+        fieldnames, line_rows = _read_csv_with_lines_fallback(path)
+        if not fieldnames or not line_rows:
+            return events
+        field_map = {orig: _norm_header(orig) for orig in fieldnames}
+        for idx, row in line_rows:
+            norm = {field_map.get(k, k): (v or "").strip() for k, v in row.items()}
+            product = norm.get("product") or norm.get("sku") or f"sku:{idx}"
+            supplier = norm.get("supplier") or norm.get("vendor") or ""
+            sku = norm.get("sku") or ""
+            qty_on_hand = None
+            for k in ["qty", "inventory", "stock", "on_hand", "quantity"]:
+                if k in norm and norm[k]:
+                    try:
+                        qty_on_hand = int(float(re.sub(r"[^\d.]", "", norm[k])))
                         break
                     except Exception:
                         continue
-                oid = (norm.get("order_id") or "").strip()
-                st_low = (norm.get("status") or norm.get("financial_status") or "").strip().lower()
-                is_bad_st = st_low in {"pending", "voided", "cancelled", "canceled", "refunded", "failed", "denied"} or "refund" in st_low
-                completed = not is_bad_st and (not oid or oid not in seen_oids)
-                if oid and completed:
-                    seen_oids.add(oid)
-                # One event per order (rich metadata)
-                md_order: dict[str, Any] = {
-                    "source_file": path.name, "line": idx, "signal": "order_gmv",
-                    "product": product, "qty": qty, "gmv": gmv, "fees": fees, "shipping": ship, "net": round(net, 2),
-                    "customer": norm.get("customer", ""), "status": norm.get("status", ""),
-                    "fees_estimated": fees_est,
-                    "is_completed_sale": completed,
-                    "citation": f"[{path.name}:{idx}] {product} qty{qty} gmv${gmv} fees${fees} net${net:.2f}",
-                }
-                if oid:
-                    md_order["order_id"] = oid
-                if norm.get("sku") or norm.get("lineitem_sku"):
-                    md_order["sku"] = norm.get("sku") or norm.get("lineitem_sku")
-                if norm.get("channel"):
-                    md_order["channel"] = norm["channel"].strip().lower()
-                events.append({
-                    "timestamp": ts,
-                    "source": "orders",
-                    "entity_id": f"order:{path.stem}:{oid or idx}",
-                    "value": gmv,  # pipeline will see GVM as value for anomaly, but we store net in metadata for briefing
-                    "metadata": md_order,
-                })
+            if qty_on_hand is None:
+                qty_on_hand = 0
+            events.append({
+                "timestamp": datetime.now(),
+                "source": "inventory",
+                "entity_id": f"inv:{product[:16]}",
+                "value": float(qty_on_hand),
+                "metadata": {
+                    "source_file": src_label,
+                    "line": idx,
+                    "signal": "on_hand",
+                    "product": product,
+                    "qty_on_hand": qty_on_hand,
+                    "supplier": supplier,
+                    "sku": sku,
+                    "citation": f"[{src_label}:{idx}] {product} on_hand={qty_on_hand}",
+                },
+            })
     except Exception:
         pass
     return events
 
-def parse_inventory_csv(path: Path) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    try:
-        with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
-            sample = f.read(4096)
-            f.seek(0)
-            dialect = _sniff_csv_dialect_safe(sample)
-            reader = csv.DictReader(f, dialect=dialect)
-            if not reader.fieldnames:
-                return events
-            field_map = {orig: _norm_header(orig) for orig in reader.fieldnames}
-            for idx, row in enumerate(reader, 2):
-                norm = {field_map.get(k, k): (v or "").strip() for k, v in row.items()}
-                product = norm.get("product") or norm.get("sku") or f"sku:{idx}"
-                supplier = norm.get("supplier") or norm.get("vendor") or ""
-                sku = norm.get("sku") or ""
-                qty_on_hand = None
-                for k in ["qty", "inventory", "stock", "on_hand", "quantity"]:
-                    if k in norm and norm[k]:
-                        try:
-                            qty_on_hand = int(float(re.sub(r"[^\d.]", "", norm[k])))
-                            break
-                        except Exception:
-                            continue
-                if qty_on_hand is None:
-                    qty_on_hand = 0
-                events.append({
-                    "timestamp": datetime.now(),
-                    "source": "inventory",
-                    "entity_id": f"inv:{product[:16]}",
-                    "value": float(qty_on_hand),
-                    "metadata": {"source_file": path.name, "line": idx, "signal": "on_hand", "product": product, "qty_on_hand": qty_on_hand, "supplier": supplier, "sku": sku, "citation": f"[{path.name}:{idx}] {product} on_hand={qty_on_hand}"},
-                })
-    except Exception:
-        pass
-    return events
 
-def parse_reviews_csv(path: Path) -> list[dict[str, Any]]:
+def parse_reviews_csv(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
+    src_label = source_file or path.name
     try:
-        with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
-            sample = f.read(4096)
-            f.seek(0)
-            dialect = _sniff_csv_dialect_safe(sample)
-            reader = csv.DictReader(f, dialect=dialect)
-            if not reader.fieldnames:
-                return events
-            for idx, row in enumerate(reader, 2):
-                text = " ".join([v for v in row.values() if v])[:300]
-                # naive sentiment
-                low = text.lower()
-                score = -1 if any(w in low for w in ["terrible", "awful", "bad", "poor", "disappointed", "angry", "late", "damaged"]) else (1 if any(w in low for w in ["love", "great", "amazing", "perfect", "fast"]) else 0)
-                events.append({
-                    "timestamp": datetime.now(),
-                    "source": "review",
-                    "entity_id": f"review:{path.stem}:{idx}",
-                    "value": text,
-                    "metadata": {"source_file": path.name, "line": idx, "signal": "review", "sentiment": score, "citation": f"[{path.name}:{idx}] {text[:60]}"},
-                })
+        fieldnames, line_rows = _read_csv_with_lines_fallback(path)
+        if not fieldnames or not line_rows:
+            return events
+        for idx, row in line_rows:
+            text = " ".join([str(v) for v in row.values() if v])[:300]
+            low = text.lower()
+            score = -1 if any(w in low for w in ["terrible", "awful", "bad", "poor", "disappointed", "angry", "late", "damaged"]) else (1 if any(w in low for w in ["love", "great", "amazing", "perfect", "fast"]) else 0)
+            events.append({
+                "timestamp": datetime.now(),
+                "source": "review",
+                "entity_id": f"review:{path.stem}:{idx}",
+                "value": text,
+                "metadata": {
+                    "source_file": src_label,
+                    "line": idx,
+                    "signal": "review",
+                    "sentiment": score,
+                    "citation": f"[{src_label}:{idx}] {text[:60]}",
+                },
+            })
     except Exception:
         pass
     return events
@@ -346,13 +384,14 @@ def is_supplier_cost_csv(path: Path) -> bool:
         return False
 
 
-def parse_supplier_csv(path: Path) -> list[dict[str, Any]]:
+def parse_supplier_csv(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
     """Parse structured supplier/COGS CSV (sku, product, unit_cost, supplier) into `source='supplier'` events."""
     events: list[dict[str, Any]] = []
+    src_label = source_file or path.name
     try:
-        from omni_one.connectors._common import parse_money_abs, read_csv_rows
-        _, rows = read_csv_rows(path)
-        for idx, row in enumerate(rows, 2):
+        from omni_one.connectors._common import parse_money_abs, read_csv_rows_with_lines
+        _, line_rows = read_csv_rows_with_lines(path)
+        for idx, row in line_rows:
             lm = {str(k).strip().lower().replace(" ", "_"): ("" if v is None else str(v).strip()) for k, v in row.items()}
             sku = lm.get("sku") or lm.get("item_sku") or ""
             prod = lm.get("product") or lm.get("product_name") or lm.get("item") or lm.get("title") or sku
@@ -377,7 +416,7 @@ def parse_supplier_csv(path: Path) -> list[dict[str, Any]]:
                 "entity_id": f"supplier:{path.stem}:{idx}",
                 "value": uc,
                 "metadata": {
-                    "source_file": path.name,
+                    "source_file": src_label,
                     "line": idx,
                     "signal": "unit_cost_catalog",
                     "product": prod,
@@ -385,53 +424,66 @@ def parse_supplier_csv(path: Path) -> list[dict[str, Any]]:
                     "unit_cost": round(uc, 4),
                     "supplier": supplier,
                     "catalog_source": "supplier_csv",
-                    "citation": f"[{path.name}:{idx}] {prod or sku} unit_cost=${uc:.2f}",
+                    "citation": f"[{src_label}:{idx}] {prod or sku} unit_cost=${uc:.2f}",
                 },
             })
     except Exception:
         return []
     return events
 
-def parse_dm_file(path: Path) -> list[dict[str, Any]]:
+
+def parse_dm_file(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
+    src_label = source_file or path.name
     try:
         txt = path.read_text(encoding="utf-8", errors="ignore")
         events: list[dict[str, Any]] = []
-        # reuse simple split — Instagram/Shopify DM export often JSON, but handle txt
+        max_line = max(1, len(txt.splitlines()))
+        # Instagram/Shopify DM export often JSON, handle txt fallback too
         if path.suffix.lower() == ".json":
             data = json.loads(txt)
             items = data if isinstance(data, list) else data.get("messages", []) if isinstance(data, dict) else []
             for i, item in enumerate(items[:100], 1):
                 body = str(item.get("text") or item.get("message") or item)[:300]
                 sender = str(item.get("from") or item.get("sender") or "customer")
-                events.append({"timestamp": datetime.now(), "source": "dm", "entity_id": f"dm:{path.stem}:{i}", "value": f"{sender}: {body}", "metadata": {"source_file": path.name, "line": i, "sender": sender, "signal": "dm", "citation": f"[{path.name}:{i}] {sender}: {body[:50]}"}})
+                line_no = min(i, max_line)
+                events.append({"timestamp": datetime.now(), "source": "dm", "entity_id": f"dm:{path.stem}:{i}", "value": f"{sender}: {body}", "metadata": {"source_file": src_label, "line": line_no, "sender": sender, "signal": "dm", "citation": f"[{src_label}:{line_no}] {sender}: {body[:50]}"}})
             return events
-        # txt fallback
-        for idx, line in enumerate([ln.strip() for ln in txt.splitlines() if ln.strip()][:100], 1):
-            # try "Sender: message"
+        # txt fallback with physical 1-indexed line numbers
+        for idx, raw_ln in enumerate(txt.splitlines(), 1):
+            line = raw_ln.strip()
+            if not line:
+                continue
             if ":" in line:
                 sender, body = line.split(":", 1)
             else:
                 sender, body = "customer", line
-            events.append({"timestamp": datetime.now(), "source": "dm", "entity_id": f"dm:{path.stem}:{idx}", "value": f"{sender.strip()}: {body.strip()}", "metadata": {"source_file": path.name, "line": idx, "sender": sender.strip(), "signal": "dm", "citation": f"[{path.name}:{idx}] {sender.strip()}: {body.strip()[:50]}"}})
+            events.append({"timestamp": datetime.now(), "source": "dm", "entity_id": f"dm:{path.stem}:{idx}", "value": f"{sender.strip()}: {body.strip()}", "metadata": {"source_file": src_label, "line": idx, "sender": sender.strip(), "signal": "dm", "citation": f"[{src_label}:{idx}] {sender.strip()}: {body.strip()[:50]}"}})
+            if len(events) >= 100:
+                break
         return events
     except Exception:
         return []
 
-def parse_supplier_image(path: Path) -> list[dict[str, Any]]:
+
+def parse_supplier_image(path: Path, source_file: str | None = None) -> list[dict[str, Any]]:
+    src_label = source_file or path.name
     # Handle .txt supplier invoices directly (free, no OCR needed)
     # Use _money_last for line totals (avoids qty prefix "50 x 4.00" -> 50)
     if path.suffix.lower() == ".txt":
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
             events: list[dict[str, Any]] = []
-            for idx, line in enumerate([ln for ln in text.splitlines() if ln.strip()], 1):
+            for idx, raw_ln in enumerate(text.splitlines(), 1):
+                line = raw_ln.strip()
+                if not line:
+                    continue
                 total = _money_last(line)
                 if total and total > 0 and ("total" in line.lower() or "x" in line.lower() or "@" in line or "$" in line):
-                    events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:{idx}", "value": total, "metadata": {"source_file": path.name, "line": idx, "signal": "cogs" if "total" not in line.lower() else "cogs_total", "citation": f"[{path.name}:{idx}] {line[:60]}", "raw": line}})
+                    events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:{idx}", "value": total, "metadata": {"source_file": src_label, "line": idx, "signal": "cogs" if "total" not in line.lower() else "cogs_total", "citation": f"[{src_label}:{idx}] {line[:60]}", "raw": line}})
             if not events:
                 total = _money_last(text)
                 if total:
-                    events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:total", "value": total, "metadata": {"source_file": path.name, "line": 1, "signal": "cogs_total", "citation": f"[{path.name}:1] total ${total}"}})
+                    events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:total", "value": total, "metadata": {"source_file": src_label, "line": 1, "signal": "cogs_total", "citation": f"[{src_label}:1] total ${total}"}})
             return events
         except Exception:
             return []
@@ -445,17 +497,14 @@ def parse_supplier_image(path: Path) -> list[dict[str, Any]]:
         if not text:
             return []
         events = []
-        # Extract line items via numbers (use LAST money = line total, not qty prefix)
         for idx, line in enumerate([ln for ln in text.splitlines() if ln.strip()], 1):
             total = _money_last(line)
             if total and total > 0:
-                # crude COGS per line
-                events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:{idx}", "value": total, "metadata": {"source_file": path.name, "line": idx, "signal": "cogs", "citation": f"[{path.name}:{idx}] {line[:60]}", "raw": line}})
+                events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:{idx}", "value": total, "metadata": {"source_file": src_label, "line": idx, "signal": "cogs", "citation": f"[{src_label}:{idx}] {line[:60]}", "raw": line}})
         if not events:
-            # fallback total
             total = _money_last(text)
             if total:
-                events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:total", "value": total, "metadata": {"source_file": path.name, "line": 1, "signal": "cogs_total", "citation": f"[{path.name}:1] total ${total}"}})
+                events.append({"timestamp": datetime.now(), "source": "supplier", "entity_id": f"supplier:{path.stem}:total", "value": total, "metadata": {"source_file": src_label, "line": 1, "signal": "cogs_total", "citation": f"[{src_label}:1] total ${total}"}})
         return events
     except Exception:
         return []
@@ -484,6 +533,65 @@ def _connector_filtered_all_rows(path: Path, det_ch: str) -> bool:
         return False
 
 
+_SYNTHETIC_ORDER_ID_RE = re.compile(
+    r"^(?:line\d+|row_\d+|item_row_.*|ship-\d+|adj-\d+|fee-\d+)$",
+    re.I,
+)
+
+
+def _is_real_order_id(oid: Any) -> bool:
+    s = str(oid or "").strip()
+    return bool(s) and not bool(_SYNTHETIC_ORDER_ID_RE.match(s))
+
+
+def deduplicate_order_events(events: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Deduplicate overlapping exports across distinct source_files without collapsing multi-line orders."""
+    first_source_by_key: dict[tuple[Any, ...], str] = {}
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+    for ev in events:
+        if not isinstance(ev, dict):
+            kept.append(ev)
+            continue
+        src_kind = ev.get("source")
+        if src_kind not in ("orders", "payout"):
+            kept.append(ev)
+            continue
+        md = ev.get("metadata") or {}
+        sf = str(md.get("source_file") or "")
+        ch = str(md.get("channel") or "other").lower()
+        sig = str(md.get("signal") or "order_gmv").lower()
+        oid = str(md.get("order_id") or "").strip()
+        key: tuple[Any, ...] | None = None
+        if _is_real_order_id(oid):
+            key = (src_kind, ch, oid.lstrip("#").lower(), sig)
+        elif sig in ("platform_fee", "shipping_cost", "amazon_adjustment"):
+            ts = ev.get("timestamp")
+            ts_day = ts.strftime("%Y-%m-%d") if (ts is not None and hasattr(ts, "strftime")) else str(ts or "")[:10]
+            key = (
+                src_kind,
+                ch,
+                sig,
+                ts_day,
+                _norm_product(str(md.get("product") or "")),
+                round(float(md.get("gmv", 0) or 0), 2),
+                round(float(md.get("fees", 0) or 0), 2),
+                round(float(md.get("shipping", 0) or 0), 2),
+            )
+        if key is None:
+            kept.append(ev)
+            continue
+        prev_sf = first_source_by_key.get(key)
+        if prev_sf is None:
+            first_source_by_key[key] = sf
+            kept.append(ev)
+        elif prev_sf == sf:
+            kept.append(ev)
+        else:
+            dropped += 1
+    return kept, dropped
+
+
 def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     folder = Path(folder)
     if not folder.exists():
@@ -502,6 +610,7 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
     ORDER_CHANNELS: set[str] = set()
     EXTENDED_ORDER_CHANNELS: set[str] = set()
     PROCESSOR_CHANNELS: set[str] = set()
+    classify_processor_events: Any = None
     detect_connector_channel: Any = None
     parse_with_connector: Any = None
     parse_multichannel_dm: Any = None
@@ -517,6 +626,9 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
         )
         from .omnichannel import (
             PROCESSOR_CHANNELS as _PROC_CH,
+        )
+        from .omnichannel import (
+            classify_processor_events as _cls_proc,
         )
         from .omnichannel import (
             detect_connector_channel as _detect_ch,
@@ -540,6 +652,7 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
         ORDER_CHANNELS = set(_ORD_CH)
         EXTENDED_ORDER_CHANNELS = set(_EXT_CH)
         PROCESSOR_CHANNELS = set(_PROC_CH)
+        classify_processor_events = _cls_proc
         detect_connector_channel = _detect_ch
         parse_with_connector = _parse_conn
         parse_multichannel_dm = _parse_mc_dm
@@ -589,34 +702,25 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
     channels_seen: set[str] = set()
     consumed_etsy_paths: set[Path] = set()
 
-    # Pair EtsySoldOrders + EtsySoldOrderItems in the same folder so items serve as line details without double counting
+    # Pair EtsySoldOrders + EtsySoldOrderItems in the same folder using exact headers & physical lines
     if etsy_orders_files and etsy_items_files:
         with contextlib.suppress(Exception):
             from omni_one.connectors import etsy as _etsy_mod
-            from omni_one.connectors._common import read_csv_rows as _read_csv
-            all_ord_rows: list[dict[str, Any]] = []
-            all_itm_rows: list[dict[str, Any]] = []
-            for eo in etsy_orders_files:
-                _, r_o = _read_csv(eo)
-                all_ord_rows.extend(r_o)
-            for ei in etsy_items_files:
-                _, r_i = _read_csv(ei)
-                all_itm_rows.extend(r_i)
-            paired_events = _etsy_mod.parse_orders_and_items(
-                all_ord_rows,
-                all_itm_rows,
-                orders_file=etsy_orders_files[0].name,
-                items_file=etsy_items_files[0].name,
+            paired_events = _etsy_mod.parse_orders_and_items_files(
+                etsy_orders_files,
+                etsy_items_files,
+                folder=folder,
             )
             if paired_events:
                 events.extend(paired_events)
-                for e in paired_events:
-                    report["by_source"][e["source"]] += 1
                 channels_seen.add("etsy")
                 consumed_etsy_paths.update(etsy_orders_files)
                 consumed_etsy_paths.update(etsy_items_files)
                 report["files_ingested"] += len(consumed_etsy_paths)
 
+    deferred_processor_files: list[tuple[Path, str, str, str]] = []
+
+    # Pass 1: non-processor orders, inventory, reviews, DMs, supplier invoices
     for p in all_files:  # sorted for determinism
         if p.is_dir():
             continue
@@ -635,6 +739,7 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
         if p in consumed_etsy_paths:
             continue
         rel = str(p.relative_to(folder))
+        src_label = _rel_source_name(p, folder)
         suffix = p.suffix.lower()
         name_low = p.name.lower()
         try:
@@ -652,77 +757,62 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
             det_ch = detected_channels_by_path.get(p, "unknown")
 
             if p in supplier_csv_paths:
-                file_events = parse_supplier_csv(p)
+                file_events = parse_supplier_csv(p, source_file=src_label)
             elif p in shopify_payments_paths and parse_shopify_payments_payout is not None:
-                file_events = parse_shopify_payments_payout(p)
-                if not has_marketplace_orders:
-                    for ev in file_events:
-                        ev["source"] = "orders"
-                        md = ev.setdefault("metadata", {})
-                        sig = str(md.get("signal") or "")
-                        md["is_completed_sale"] = sig != "order_refund"
-                channels_seen.add("shopify")
+                deferred_processor_files.append((p, "shopify_payments", src_label, "shopify"))
+                continue
             elif suffix in [".csv", ".tsv"] and not any(k in name_low for k in ("inventory", "stock", "review")):
                 if det_ch in ORDER_CHANNELS and parse_with_connector is not None:
-                    file_events = parse_with_connector(p, channel=det_ch, as_payout=False)
+                    file_events = parse_with_connector(p, channel=det_ch, as_payout=False, source_file=src_label)
                     if not file_events and not _connector_filtered_all_rows(p, det_ch):
-                        file_events = parse_orders_csv(p)
+                        file_events = parse_orders_csv(p, source_file=src_label)
                         for ev in file_events:
                             ev.setdefault("metadata", {}).setdefault("channel", det_ch)
                     channels_seen.add(det_ch)
                 elif det_ch in PROCESSOR_CHANNELS or ("payout" in name_low and has_marketplace_orders):
-                    as_payout = bool(has_marketplace_orders)
-                    if parse_with_connector is not None and det_ch in PROCESSOR_CHANNELS:
-                        file_events = parse_with_connector(p, channel=det_ch, as_payout=as_payout)
-                        channels_seen.add(det_ch)
-                    if not file_events and not (det_ch in PROCESSOR_CHANNELS and _connector_filtered_all_rows(p, det_ch)):
-                        file_events = parse_orders_csv(p)
-                        if as_payout:
-                            for ev in file_events:
-                                ev["source"] = "payout"
-                                ev.setdefault("metadata", {})["is_completed_sale"] = False
+                    deferred_processor_files.append((p, "processor", src_label, det_ch))
+                    continue
                 elif any(k in name_low for k in ("order", "shopify", "etsy", "amazon", "payout", "settlement")):
-                    file_events = parse_orders_csv(p)
+                    file_events = parse_orders_csv(p, source_file=src_label)
                     if det_ch != "unknown":
                         channels_seen.add(det_ch)
                 else:
-                    file_events = parse_orders_csv(p)
+                    file_events = parse_orders_csv(p, source_file=src_label)
                     if not file_events:
-                        file_events = parse_inventory_csv(p)
+                        file_events = parse_inventory_csv(p, source_file=src_label)
             elif "order" in name_low or "shopify" in name_low or "etsy" in name_low or "amazon" in name_low or "payout" in name_low or "settlement" in name_low:
-                file_events = parse_orders_csv(p)
+                file_events = parse_orders_csv(p, source_file=src_label)
             elif "inventory" in name_low or "stock" in name_low:
-                file_events = parse_inventory_csv(p)
+                file_events = parse_inventory_csv(p, source_file=src_label)
             elif "review" in name_low:
-                file_events = parse_reviews_csv(p)
+                file_events = parse_reviews_csv(p, source_file=src_label)
             elif any(k in name_low for k in ("whatsapp", "chat", "email")) or suffix == ".eml":
                 if parse_multichannel_dm is not None:
-                    file_events = parse_multichannel_dm(p)
+                    file_events = parse_multichannel_dm(p, source_file=src_label)
                 if not file_events:
-                    file_events = parse_dm_file(p)
+                    file_events = parse_dm_file(p, source_file=src_label)
             elif "dm" in name_low or "insta" in name_low or "tiktok" in name_low or "message" in name_low:
-                file_events = parse_dm_file(p)
+                file_events = parse_dm_file(p, source_file=src_label)
             elif suffix in [".jpg", ".jpeg", ".png", ".pdf", ".webp"] or "supplier" in name_low or "invoice" in name_low:
                 try:
                     if suffix in [".jpg", ".jpeg", ".png"] and p.stat().st_size < 100:
                         sidecar = Path(str(p) + ".txt")
                         if sidecar.exists():
-                            file_events = parse_supplier_image(sidecar)
+                            sidecar_label = _rel_source_name(sidecar, folder)
+                            file_events = parse_supplier_image(sidecar, source_file=sidecar_label)
                             with contextlib.suppress(Exception):
                                 seen_content_hashes.add(hashlib.md5(sidecar.read_bytes()).hexdigest())
                         else:
                             file_events = []
                     else:
-                        file_events = parse_supplier_image(p)
+                        file_events = parse_supplier_image(p, source_file=src_label)
                 except Exception:
                     file_events = []
             elif suffix in [".json"]:
-                file_events = parse_dm_file(p)
+                file_events = parse_dm_file(p, source_file=src_label)
             if file_events:
                 events.extend(file_events)
                 report["files_ingested"] += 1
-                for e in file_events:
-                    report["by_source"][e["source"]] += 1
                 if h:
                     seen_content_hashes.add(h)
                 if suffix in [".jpg", ".jpeg", ".png"] and file_events:
@@ -731,11 +821,63 @@ def ingest_seller_folder(folder: Path) -> tuple[list[dict[str, Any]], dict[str, 
         except Exception as e:
             report["errors"].append(f"{rel}: {e}")
 
+    # Collect non-processor marketplace order IDs from Pass 1
+    marketplace_order_ids: set[str] = set()
+    has_non_proc_orders = has_marketplace_orders
+    for ev in events:
+        if ev.get("source") != "orders":
+            continue
+        md = ev.get("metadata") or {}
+        ch_ev = str(md.get("channel") or "").lower()
+        if ch_ev not in PROCESSOR_CHANNELS:
+            has_non_proc_orders = True
+            oid = str(md.get("order_id") or "").strip()
+            if _is_real_order_id(oid):
+                norm_id = oid.lstrip("#").lower()
+                if norm_id:
+                    marketplace_order_ids.add(norm_id)
+
+    # Pass 2: Shopify Payments and Stripe/PayPal/Square files
+    for p, kind, src_label, det_ch in deferred_processor_files:
+        name_low = p.name.lower()
+        try:
+            proc_events: list[dict[str, Any]] = []
+            if kind == "shopify_payments" and parse_shopify_payments_payout is not None:
+                proc_events = parse_shopify_payments_payout(p, source_file=src_label)
+                if not has_non_proc_orders:
+                    for ev in proc_events:
+                        ev["source"] = "orders"
+                        md = ev.setdefault("metadata", {})
+                        sig = str(md.get("signal") or "")
+                        md["is_completed_sale"] = sig != "order_refund"
+                channels_seen.add("shopify")
+            else:
+                if parse_with_connector is not None and det_ch in PROCESSOR_CHANNELS:
+                    proc_events = parse_with_connector(p, channel=det_ch, as_payout=False, source_file=src_label)
+                    channels_seen.add(det_ch)
+                if not proc_events and not (det_ch in PROCESSOR_CHANNELS and _connector_filtered_all_rows(p, det_ch)):
+                    proc_events = parse_orders_csv(p, source_file=src_label)
+                if proc_events and classify_processor_events is not None:
+                    is_payout_name = "payout" in name_low or "settlement" in name_low
+                    proc_events = classify_processor_events(
+                        proc_events,
+                        marketplace_order_ids,
+                        force_payout=bool(has_non_proc_orders and is_payout_name),
+                    )
+            if proc_events:
+                events.extend(proc_events)
+                report["files_ingested"] += 1
+        except Exception as e:
+            report["errors"].append(f"{src_label}: {e}")
+
+    events, dup_dropped = deduplicate_order_events(events)
+    report["skipped_duplicates"] += dup_dropped
+
     if reconcile_processor_fees is not None and any(e.get("source") == "payout" for e in events):
         with contextlib.suppress(Exception):
             report["fee_reconciliation"] = reconcile_processor_fees(events)
 
-    report["by_source"] = dict(report["by_source"])
+    report["by_source"] = dict(Counter(e["source"] for e in events))
     report["channels_detected"] = sorted(channels_seen)
     report["events"] = len(events)
     return events, report
@@ -837,26 +979,33 @@ def build_seller_briefing(
     else:
         results, summary = [], {}
 
-    # deterministic KPIs
+    # deterministic KPIs — unified Item 7 rule: count completed orders with positive net GMV (> $0.005)
     orders = [e for e in events if e["source"] == "orders"]
-    completed_order_keys: set[str] = set()
+    order_groups: dict[str, dict[str, Any]] = {}
     for idx_ord, e in enumerate(orders):
         md = e.get("metadata") or {}
-        sig = str(md.get("signal") or "")
-        if sig in ("order_refund", "platform_fee", "shipping_cost", "amazon_adjustment", "order_pending"):
+        sig = str(md.get("signal") or "").lower()
+        if sig in ("platform_fee", "shipping_cost", "amazon_adjustment", "order_pending"):
             continue
+        ch_ord = str(md.get("channel") or "other").lower()
+        oid_raw = str(md.get("order_id") or "").strip()
+        oid_norm = oid_raw.lstrip("#").lower()
+        if _is_real_order_id(oid_raw) and oid_norm:
+            g_key = f"id:{ch_ord}:{oid_norm}"
+        else:
+            g_key = f"row:{md.get('source_file', '')}:{md.get('line', idx_ord)}:{idx_ord}"
+        grp = order_groups.setdefault(g_key, {"net_gmv": 0.0, "has_positive_sale": False})
+        g_num = float(md.get("gmv", 0) or 0)
+        grp["net_gmv"] += g_num
         comp_flag = md.get("is_completed_sale")
-        if comp_flag is False:
-            continue
-        if comp_flag is None:
-            q_val = md.get("qty")
-            q_num = 1 if q_val is None else float(q_val)
-            g_num = float(md.get("gmv", 0) or 0)
-            if q_num <= 0 or g_num <= 0:
-                continue
-        oid_s = str(md.get("order_id") or "").strip()
-        completed_order_keys.add(f"id:{oid_s}" if oid_s else f"row:{md.get('source_file', '')}:{md.get('line', idx_ord)}:{idx_ord}")
-    completed_orders_count = len(completed_order_keys)
+        q_val = md.get("qty")
+        q_num = 1.0 if q_val is None else float(q_val)
+        if sig != "order_refund" and g_num > 0.005 and q_num > 0 and (comp_flag is True or comp_flag is None):
+            grp["has_positive_sale"] = True
+    completed_orders_count = sum(
+        1 for grp in order_groups.values()
+        if grp["has_positive_sale"] and grp["net_gmv"] > 0.005
+    )
     fees_estimated_count = sum(1 for e in orders if bool((e.get("metadata") or {}).get("fees_estimated")))
     fees_estimated_flag = fees_estimated_count > 0
 

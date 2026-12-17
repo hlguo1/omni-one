@@ -133,18 +133,37 @@ def _norm_header(h: str) -> str:
         "shipping_province_name", "shipping_zip", "shipping_postal", "shipping_country",
         "shipping_street", "shipping_address1", "shipping_address2", "shipping_name",
         "shipping_phone", "shipping_company", "shipping_discount", "shipping_credits",
-        "shipping_credits_tax", "shipping_tax", "shipping_label", "shipping_service",
+        "shipping_credit", "shipping_credits_tax", "shipping_credit_tax", "shipping_tax",
+        "shipping_label", "shipping_service", "shipping_and_handling_amount",
         "billing_method", "billing_city", "billing_state", "billing_province",
-        "billing_province_name", "billing_zip", "billing_country", "billing_street",
-        "billing_address1", "billing_address2", "billing_name", "billing_phone",
-        "billing_company",
+        "billing_province_name", "billing_zip", "billing_postal", "billing_country",
+        "billing_street", "billing_address1", "billing_address2", "billing_name",
+        "billing_phone", "billing_company",
+        "delivery_city", "delivery_state", "delivery_zipcode", "delivery_country",
+        "ship_address1", "ship_address2", "ship_city", "ship_state", "ship_zipcode", "ship_country",
         "order_city", "order_state", "order_postal", "order_country", "order_notes",
+        "order_type", "order_net", "order_value", "adjusted_order_total",
+        "adjusted_card_processing_fees", "adjusted_net_order_amount", "number_of_items",
+        "listings_type", "listing_type", "sales_channel", "payment_type", "payment_method",
+        "date_shipped", "date_posted", "inperson_discount", "inperson_location",
+        "vat_paid_by_buyer", "marketplace", "account_type", "tax_collection_model",
+        "promotional_rebate", "promotional_rebates", "promotional_rebate_tax",
+        "promotional_rebates_tax", "marketplace_withheld_tax", "giftwrap_credits",
+        "gift_wrap_credits", "giftwrap_credits_tax", "gift_wrap_credits_tax",
+        "regulatory_fee", "tax_on_regulatory_fee", "ship_promotion_discount",
+        "item_promotion_discount",
         "financial_status", "fulfillment_status", "refunded_amount",
         "lineitem_compare_at_price", "compare_at_price", "lineitem_sku",
         "lineitem_requires_shipping", "lineitem_taxable", "lineitem_fulfillment_status",
         "lineitem_discount", "discount_amount", "discount_code", "coupon_code",
-        "subtotal", "taxes", "tax", "cancelled_at", "paid_at", "fulfilled_at",
-        "listing_id", "variation", "card_processing_fees", "reporting_category",
+        "subtotal", "taxes", "tax", "sales_tax", "order_sales_tax", "tax_total",
+        "tax_amount", "insurance_amount", "cancelled_at", "paid_at", "fulfilled_at",
+        "listing_id", "variation", "variations", "card_processing_fees",
+        "reporting_category", "balance_impact", "reference_txn_id",
+        "invoice_number", "invoice_id", "custom_number", "subject", "item_id",
+        "automatic_payout_id", "customer_facing_amount", "customer_facing_currency",
+        "balance_transaction_id", "source_id", "payment_intent_id", "charge_id",
+        "transaction_id", "first_name", "last_name", "street_1", "street_2",
     }
     if h_norm in exact_preserve:
         return h_norm
@@ -153,10 +172,11 @@ def _norm_header(h: str) -> str:
 
     # Address / geographic / tax / discount modifiers never turn columns into shipping/gmv/status
     geo_or_meta_tokens = {
-        "method", "city", "state", "province", "zip", "postal", "country",
+        "method", "city", "state", "province", "zip", "zipcode", "postal", "country",
         "street", "address", "address1", "address2", "phone", "company",
         "discount", "tax", "taxes", "credit", "credits", "compare",
         "requires", "taxable", "code", "notes", "note", "timezone",
+        "rebate", "rebates", "withheld", "vat", "collection", "model",
     }
 
     exact_map = {
@@ -237,12 +257,25 @@ def _norm_header(h: str) -> str:
         ("date", ["date"]),
         ("order_id", ["order"]),
     ]
+    _order_block = {"type", "source", "channel", "status", "value", "net", "total", "date", "shipping", "tax", "city", "state", "postal", "country", "notes"}
+    _prod_block = {"type", "id", "number", "count", "weight", "total", "price", "tax", "discount", "sku", "status", "requires", "taxable", "fulfillment", "compare"}
+    _sales_block = {"channel", "tax", "rep", "person", "type"}
+    _date_block = {"shipped", "posted", "paid", "updated", "available"}
+
     for norm, variants in mapping_ordered:
         if norm in ("shipping", "gmv", "status", "order_id") and (tokens & geo_or_meta_tokens):
             continue
         if norm == "shipping" and ("label" in tokens or "carrier" in tokens or "tracking" in tokens):
             continue
         for v in variants:
+            if norm == "order_id" and v == "order" and (tokens & _order_block):
+                continue
+            if norm == "product" and v in ("listing", "item") and (tokens & _prod_block):
+                continue
+            if norm == "gmv" and v == "sales" and (tokens & _sales_block):
+                continue
+            if norm == "date" and v == "date" and (tokens & _date_block):
+                continue
             if v in h_norm or v.replace("_", " ") in h_low:
                 return norm
     return h_norm or h_low.replace(" ", "_")

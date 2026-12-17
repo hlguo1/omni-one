@@ -6,7 +6,7 @@ from typing import Any
 
 try:
     from . import amazon, ebay, etsy, faire, paypal, shopify, square, stripe, tiktok, woocommerce
-    from ._common import read_csv_rows
+    from ._common import read_csv_rows, read_csv_rows_with_lines
 except Exception:
     from omni_one.connectors import (  # type: ignore
         amazon,
@@ -20,7 +20,7 @@ except Exception:
         tiktok,
         woocommerce,
     )
-    from omni_one.connectors._common import read_csv_rows  # type: ignore
+    from omni_one.connectors._common import read_csv_rows, read_csv_rows_with_lines  # type: ignore
 
 CHANNELS: dict[str, Any] = {
     "shopify": shopify,
@@ -56,9 +56,10 @@ _HEADER_HINTS: dict[str, list[str]] = {
         "created at", "refunded amount", "lineitem sku", "shipping method",
     ],
     "etsy": [
-        "listing", "sale date", "receipt", "item total", "ship name", "deposit date",
-        "card processing fees", "order value", "adjusted order total", "order net",
-        "order shipping", "variations",
+        "listing", "sale date", "receipt", "item total", "item name", "ship name",
+        "deposit date", "card processing fees", "order value", "adjusted order total",
+        "order net", "adjusted net order amount", "number of items", "order shipping",
+        "order sales tax", "buyer user id", "variations",
     ],
     "amazon": [
         "asin", "purchase-date", "fulfillment-channel", "sales-channel",
@@ -157,26 +158,52 @@ def detect(path_or_header: Any) -> str:
         return "unknown"
 
 
-def parse_file(path: Any) -> list[dict[str, Any]]:
+def _remap_physical_lines(
+    events: list[dict[str, Any]],
+    line_rows: list[tuple[int, dict[str, Any]]],
+    source_name: str,
+) -> list[dict[str, Any]]:
+    line_map = {pos: phys for pos, (phys, _) in enumerate(line_rows, 2)}
+    if all(k == v for k, v in line_map.items()):
+        return events
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        md = ev.get("metadata")
+        if not isinstance(md, dict):
+            continue
+        orig_ln = md.get("line")
+        if isinstance(orig_ln, int) and orig_ln in line_map:
+            real_ln = line_map[orig_ln]
+            if real_ln != orig_ln:
+                md["line"] = real_ln
+                cite = str(md.get("citation") or "")
+                sf = str(md.get("source_file") or source_name)
+                if f"[{sf}:{orig_ln}]" in cite:
+                    md["citation"] = cite.replace(f"[{sf}:{orig_ln}]", f"[{sf}:{real_ln}]", 1)
+    return events
+
+
+def parse_file(path: Any, source_file: str | None = None) -> list[dict[str, Any]]:
     """Auto-detect channel from filename+headers and parse. Unknown -> []."""
     try:
         p = Path(str(path))
         if not p.exists():
             raise FileNotFoundError(str(path))
-        fns, rows = read_csv_rows(p)
-        if not fns or not rows:
-            # empty or header-only with unknown? return []
-            # if header-only unknown, still []
+        fns, line_rows = read_csv_rows_with_lines(p)
+        if not fns or not line_rows:
             return []
+        rows = [r for _, r in line_rows]
         channel = detect(p)
-        # if filename gave unknown, try headers alone
         if channel == "unknown":
             channel = detect(fns)
         if channel == "unknown" or channel not in CHANNELS:
             return []
         mod = CHANNELS[channel]
+        src_name = source_file or p.name
         try:
-            return list(mod.parse_rows(rows, source_file=p.name))
+            evs = list(mod.parse_rows(rows, source_file=src_name))
+            return _remap_physical_lines(evs, line_rows, src_name)
         except Exception:
             return []
     except FileNotFoundError:

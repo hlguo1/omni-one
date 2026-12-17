@@ -7,26 +7,30 @@ from typing import Any
 try:
     from ._common import (
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_qty,
+        read_csv_rows_with_lines,
     )
 except Exception:
     from omni_one.connectors._common import (  # type: ignore
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_qty,
+        read_csv_rows_with_lines,
     )
 
 CHANNEL = "etsy"
@@ -48,6 +52,8 @@ HEADER_ALIASES: dict[str, str] = {
     "Created": "date",
     "Timestamp": "date",
     "Deposit Date": "date",
+    "Date Shipped": "date_shipped",
+    "Date Posted": "date_posted",
     "Item Name": "product",
     "Listing Title": "product",
     "Listing": "product",
@@ -56,7 +62,12 @@ HEADER_ALIASES: dict[str, str] = {
     "Description": "product",
     "Item": "product",
     "Listing ID": "listing_id",
+    "Listings Type": "listings_type",
+    "Listing Type": "listings_type",
+    "Order Type": "order_type",
+    "Number of Items": "number_of_items",
     "SKU": "sku",
+    "Transaction ID": "transaction_id",
     "Quantity": "qty",
     "Qty": "qty",
     "Units": "qty",
@@ -68,6 +79,8 @@ HEADER_ALIASES: dict[str, str] = {
     "Adjusted Net Order Amount": "adjusted_order_net",
     "Sales Tax": "sales_tax",
     "Order Sales Tax": "sales_tax",
+    "Tax": "sales_tax",
+    "Taxes": "sales_tax",
     "Gross": "gross",
     "Sales": "sales",
     "Total": "total",
@@ -89,6 +102,9 @@ HEADER_ALIASES: dict[str, str] = {
     "Delivery": "shipping",
     "Shipping Discount": "shipping_discount",
     "Discount Amount": "discount_amount",
+    "InPerson Discount": "inperson_discount",
+    "InPerson Location": "inperson_location",
+    "VAT Paid by Buyer": "vat_paid",
     "Coupon Code": "coupon_code",
     "Coupon Details": "coupon_details",
     "Buyer": "customer",
@@ -98,6 +114,20 @@ HEADER_ALIASES: dict[str, str] = {
     "Recipient": "customer",
     "Buyer Name": "customer",
     "Buyer User ID": "buyer_user_id",
+    "First Name": "first_name",
+    "Last Name": "last_name",
+    "Street 1": "street_1",
+    "Street 2": "street_2",
+    "Delivery City": "delivery_city",
+    "Delivery State": "delivery_state",
+    "Delivery Zipcode": "delivery_zipcode",
+    "Delivery Country": "delivery_country",
+    "Ship Address1": "ship_address1",
+    "Ship Address2": "ship_address2",
+    "Ship City": "ship_city",
+    "Ship State": "ship_state",
+    "Ship Zipcode": "ship_zipcode",
+    "Ship Country": "ship_country",
     "Payment Method": "payment_method",
     "Payment Type": "payment_method",
     "Actions": "status",
@@ -155,33 +185,39 @@ def _is_legacy_settlement_schema(fieldnames: list[str]) -> bool:
 def is_etsy_orders_headers(fieldnames: list[str]) -> bool:
     """Return True if headers look like EtsySoldOrders export (not EtsySoldOrderItems)."""
     low = {str(h).strip().lower() for h in (fieldnames or [])}
-    has_id = "order id" in low or "receipt" in low or "receipt id" in low
+    has_id = bool(low & {"order id", "receipt", "receipt id"})
     has_orders_cols = bool(low & {
         "card processing fees", "order value", "adjusted order total",
-        "order net", "adjusted net order amount", "number of items",
+        "order net", "adjusted net order amount", "number of items", "order total",
     })
-    has_items_only_cols = "listing id" in low and ("item name" in low or "listing title" in low)
+    has_items_only_cols = bool(low & {
+        "item name", "listing title", "item total", "listing id", "listings type",
+    })
     return has_id and has_orders_cols and not has_items_only_cols
 
 
 def is_etsy_items_headers(fieldnames: list[str]) -> bool:
     """Return True if headers look like EtsySoldOrderItems line-item export."""
     low = {str(h).strip().lower() for h in (fieldnames or [])}
-    has_id = "order id" in low or "receipt" in low or "receipt id" in low
+    has_id = bool(low & {"order id", "receipt", "receipt id"})
     has_item_name = "item name" in low or "listing title" in low
-    has_item_meta = bool(low & {"listing id", "transaction id", "variations", "order shipping", "order sales tax"})
-    has_orders_cols = bool(low & {"card processing fees", "order value", "adjusted order total"})
+    has_item_meta = bool(low & {
+        "item total", "listing id", "transaction id", "variations",
+        "order shipping", "order sales tax", "listings type", "date shipped", "price",
+    })
+    has_orders_cols = bool(low & {
+        "card processing fees", "order value", "adjusted order total",
+        "order net", "adjusted net order amount", "number of items",
+    })
     return has_id and has_item_name and has_item_meta and not has_orders_cols
 
 
-def _canon_row(row: dict[str, Any], fmap: dict[str, str]) -> dict[str, str]:
-    norm: dict[str, str] = {}
-    for raw, val in row.items():
-        canon = fmap.get(str(raw), norm_header(str(raw)))
-        s = "" if val is None else str(val).strip()
-        if canon not in norm or not norm[canon]:
-            norm[canon] = s
-    return norm
+def _canon_row(
+    row: dict[str, Any],
+    fmap: dict[str, str],
+    prio_map: dict[str, int] | None = None,
+) -> dict[str, str]:
+    return canon_row_by_priority(row, fmap, HEADER_ALIASES, prio_map)
 
 
 def _pick(norm: dict[str, str], keys: tuple[str, ...]) -> str:
@@ -194,45 +230,44 @@ def _pick(norm: dict[str, str], keys: tuple[str, ...]) -> str:
 
 def _parse_group(
     order_id: str,
-    group_rows: list[tuple[int, dict[str, Any], dict[str, str]]],
+    group_rows: list[tuple[str, int, dict[str, Any], dict[str, str]]],
     *,
-    source_file: str,
     legacy_price_is_row_gmv: bool,
-    override_order: tuple[int, dict[str, Any], dict[str, str]] | None = None,
+    override_order: tuple[str, int, dict[str, Any], dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Build canonical event(s) for one Etsy order_id (paired or standalone)."""
-    ord_line, ord_raw, ord_norm = override_order if override_order is not None else group_rows[0]
+    """Build canonical event(s) for one Etsy order_id (paired or standalone) with exact per-row file:line citations."""
+    ord_src, _ord_line, ord_raw, ord_norm = override_order if override_order is not None else group_rows[0]
 
     date_raw = _pick(ord_norm, ("date",))
     if not date_raw:
-        for _, _, n in group_rows:
+        for _, _, _, n in group_rows:
             date_raw = _pick(n, ("date",))
             if date_raw:
                 break
 
     customer = _pick(ord_norm, ("customer", "buyer_user_id"))
     if not customer:
-        for _, _, n in group_rows:
+        for _, _, _, n in group_rows:
             customer = _pick(n, ("customer", "buyer_user_id"))
             if customer:
                 break
 
     status_raw = _pick(ord_norm, ("status",))
     if not status_raw:
-        for _, _, n in group_rows:
+        for _, _, _, n in group_rows:
             status_raw = _pick(n, ("status",))
             if status_raw:
                 break
     type_raw = _pick(ord_norm, ("type",))
-    currency_raw = _pick(ord_norm, ("currency",)) or _pick(group_rows[0][2], ("currency",))
+    currency_raw = _pick(ord_norm, ("currency",)) or _pick(group_rows[0][3], ("currency",))
 
     status_low = status_raw.strip().lower()
     if status_low in _PENDING_STATUSES:
         return []
 
-    # Check Adjusted Order Total for canceled/fully-refunded Etsy orders (where Adjusted Order Total == 0.00)
     adj_tot_raw = (ord_norm.get("adjusted_order_total") or "").strip()
-    ord_tot_raw = _pick(ord_norm, ("order_total", "order_value", "total", "gross", "sales", "amount"))
+    ord_tot_raw = _pick(ord_norm, ("order_total", "total", "gross", "sales", "amount"))
+    ord_val_raw = _pick(ord_norm, ("order_value",))
     item_tot_first_raw = _pick(ord_norm, ("item_total",))
 
     if (
@@ -243,9 +278,9 @@ def _parse_group(
     ):
         return []
 
-    # Extract line items (either from group_rows when items exist, or single order summary)
+    # Extract line items carrying each row's exact (source_file, phys_line_no)
     line_items: list[dict[str, Any]] = []
-    for line_no, raw_row, n in group_rows:
+    for row_src, line_no, raw_row, n in group_rows:
         product = _pick(n, ("product", "item", "sku", "listing_id"))
         sku = (n.get("sku") or "").strip()
         if not product or product.lower() in ("unknown", "none", ""):
@@ -263,6 +298,7 @@ def _parse_group(
         else:
             line_val = 0.0
         line_items.append({
+            "source_file": row_src,
             "line_no": line_no,
             "raw_row": raw_row,
             "norm": n,
@@ -274,12 +310,36 @@ def _parse_group(
             "item_gmv_raw": item_total_raw or unit_raw,
         })
 
-    # Authoritative order GMV
+    # Authoritative shipping (strictly NOT Shipping Discount)
+    ship_raw = _pick(ord_norm, ("shipping",))
+    if not ship_raw:
+        for _, _, _, n in group_rows:
+            ship_raw = _pick(n, ("shipping",))
+            if ship_raw:
+                break
+    ship_abs = parse_money_abs(ship_raw)
+
+    # Authoritative sales tax
+    tax_raw = _pick(ord_norm, ("sales_tax",))
+    if not tax_raw:
+        for _, _, _, n in group_rows:
+            tax_raw = _pick(n, ("sales_tax",))
+            if tax_raw:
+                break
+    tax_abs = parse_money_abs(tax_raw)
+
+    # Authoritative order GMV (excluding sales tax when sourced from tax-inclusive order total)
     order_gmv_abs = 0.0
+    gmv_is_tax_inclusive = False
     if adj_tot_raw and parse_money_abs(adj_tot_raw) >= 0.005:
         order_gmv_abs = parse_money_abs(adj_tot_raw)
+        gmv_is_tax_inclusive = True
     elif ord_tot_raw and parse_money_abs(ord_tot_raw) >= 0.005:
         order_gmv_abs = parse_money_abs(ord_tot_raw)
+        gmv_is_tax_inclusive = True
+    elif ord_val_raw and parse_money_abs(ord_val_raw) >= 0.005:
+        disc_abs = parse_money_abs(ord_norm.get("discount_amount") or "")
+        order_gmv_abs = round(max(parse_money_abs(ord_val_raw) - disc_abs, 0.0) + ship_abs, 2)
     elif item_tot_first_raw and len(line_items) == 1:
         order_gmv_abs = parse_money_abs(item_tot_first_raw)
     if order_gmv_abs < 0.005:
@@ -287,39 +347,31 @@ def _parse_group(
     if order_gmv_abs < 0.005:
         return []
 
-    # Check cancellation / refund
-    gmv_indicator_raw = adj_tot_raw or ord_tot_raw or line_items[0]["item_gmv_raw"]
+    raw_gmv_for_fees = order_gmv_abs
+    if gmv_is_tax_inclusive and tax_abs >= 0.005 and order_gmv_abs > tax_abs:
+        order_gmv_abs = round(order_gmv_abs - tax_abs, 2)
+
+    gmv_indicator_raw = adj_tot_raw or ord_tot_raw or ord_val_raw or line_items[0]["item_gmv_raw"]
     refund_flag = is_refund(type_raw, status_raw, line_items[0]["qty_raw"], gmv_indicator_raw, line_items[0]["qty"])
-    # For EtsySoldOrders Canceled with empty Adjusted Order Total, do not book phantom positive GMV
     if not refund_flag and any(tok in status_low for tok in _CANCEL_STATUS_TOKENS):
         refund_flag = True
 
-    # Authoritative shipping (strictly NOT Shipping Discount)
-    ship_raw = _pick(ord_norm, ("shipping",))
-    if not ship_raw:
-        for _, _, n in group_rows:
-            ship_raw = _pick(n, ("shipping",))
-            if ship_raw:
-                break
-    ship_abs = parse_money_abs(ship_raw)
-
-    # Authoritative fees (Card Processing Fees / Adjusted Card Processing Fees / Transaction Fee)
     fees_raw = _pick(ord_norm, ("adjusted_fees", "fees"))
     if not fees_raw:
-        for _, _, n in group_rows:
+        for _, _, _, n in group_rows:
             fees_raw = _pick(n, ("adjusted_fees", "fees"))
             if fees_raw:
                 break
     fees_abs = parse_money_abs(fees_raw)
     fees_est = False
     if fees_abs == 0:
-        fees_abs = _estimate_fee(order_gmv_abs)
+        fees_abs = _estimate_fee(raw_gmv_for_fees)
         fees_est = fees_abs > 0
 
-    all_text = " ".join(str(v or "") for _, raw_r, _ in group_rows for v in raw_r.values())
+    all_text = " ".join(str(v or "") for _, _, raw_r, _ in group_rows for v in raw_r.values())
     if override_order is not None:
         all_text += " " + " ".join(str(v or "") for v in ord_raw.values())
-    currency = detect_currency_code(ord_tot_raw, fees_raw, ship_raw, currency_raw, all_text)
+    currency = detect_currency_code(ord_tot_raw or ord_val_raw, fees_raw, ship_raw, currency_raw, all_text)
     ts = parse_date(date_raw)
 
     weights = [li["line_val"] for li in line_items]
@@ -333,16 +385,18 @@ def _parse_group(
             gmv_out = -line_gmvs[pos]
             signal = "order_refund"
             completed = False
+            ship_out = 0.0
         else:
             qty_out = q_abs
             gmv_out = line_gmvs[pos]
             signal = "order_gmv"
             completed = (pos == 0)
+            ship_out = ship_abs if pos == 0 else 0.0
         events.append(build_event(
-            CHANNEL, source_file, li["line_no"], ts, order_id,
+            CHANNEL, li["source_file"], li["line_no"], ts, order_id,
             li["product"], qty_out, gmv_out,
             fees_abs if pos == 0 else 0.0,
-            ship_abs if pos == 0 else 0.0,
+            ship_out,
             customer, status_raw, signal, currency,
             fees_estimated=fees_est if pos == 0 else False,
             is_completed_sale=completed,
@@ -363,48 +417,167 @@ def parse_orders_and_items(
     if not items_rows:
         return parse_rows(orders_rows, source_file=orders_file)
 
-    ord_fmap = canonicalize_headers(list(orders_rows[0].keys()), HEADER_ALIASES)
-    itm_fmap = canonicalize_headers(list(items_rows[0].keys()), HEADER_ALIASES)
-    legacy_itm = _is_legacy_settlement_schema(list(items_rows[0].keys()))
+    ord_fns = list(orders_rows[0].keys())
+    itm_fns = list(items_rows[0].keys())
+    ord_fmap = canonicalize_headers(ord_fns, HEADER_ALIASES)
+    itm_fmap = canonicalize_headers(itm_fns, HEADER_ALIASES)
+    ord_prio = header_priority_map(ord_fns, HEADER_ALIASES)
+    itm_prio = header_priority_map(itm_fns, HEADER_ALIASES)
+    legacy_itm = _is_legacy_settlement_schema(itm_fns)
 
-    items_by_oid: OrderedDict[str, list[tuple[int, dict[str, Any], dict[str, str]]]] = OrderedDict()
+    items_by_oid: OrderedDict[str, list[tuple[str, int, dict[str, Any], dict[str, str]]]] = OrderedDict()
     for idx, row in enumerate(items_rows, 2):
-        n = _canon_row(row, itm_fmap)
+        n = _canon_row(row, itm_fmap, itm_prio)
         oid = (n.get("order_id") or "").strip()
         key = oid or f"item_row_{idx}"
-        items_by_oid.setdefault(key, []).append((idx, row, n))
+        items_by_oid.setdefault(key, []).append((items_file, idx, row, n))
 
     events: list[dict[str, Any]] = []
     consumed_oids: set[str] = set()
 
     for idx, row in enumerate(orders_rows, 2):
-        n = _canon_row(row, ord_fmap)
+        n = _canon_row(row, ord_fmap, ord_prio)
         oid = (n.get("order_id") or "").strip()
-        ord_tuple = (idx, row, n)
+        ord_tuple = (orders_file, idx, row, n)
         if oid and oid in items_by_oid:
             consumed_oids.add(oid)
             events.extend(_parse_group(
                 oid, items_by_oid[oid],
-                source_file=orders_file,
                 legacy_price_is_row_gmv=legacy_itm,
                 override_order=ord_tuple,
             ))
         else:
             events.extend(_parse_group(
                 oid, [ord_tuple],
-                source_file=orders_file,
                 legacy_price_is_row_gmv=False,
                 override_order=ord_tuple,
             ))
 
-    # Any orphan items not present in orders file are parsed grouped by Order ID
     for key, grp in items_by_oid.items():
         if key in consumed_oids:
             continue
-        oid = (grp[0][2].get("order_id") or "").strip()
+        oid = (grp[0][3].get("order_id") or "").strip()
         events.extend(_parse_group(
             oid, grp,
-            source_file=items_file,
+            legacy_price_is_row_gmv=legacy_itm,
+        ))
+    return events
+
+
+def parse_orders_and_items_files(
+    orders_paths: list[Any],
+    items_paths: list[Any],
+    folder: Any = None,
+) -> list[dict[str, Any]]:
+    """Join multi-file EtsySoldOrders + EtsySoldOrderItems with physical line numbers and overlap dedup."""
+    from pathlib import Path
+
+    base = Path(str(folder)) if folder is not None else None
+
+    def _rel_name(p_obj: Path) -> str:
+        if base is not None:
+            try:
+                return p_obj.name if p_obj.parent == base else p_obj.relative_to(base).as_posix()
+            except Exception:
+                return p_obj.name
+        return p_obj.name
+
+    # Collect & deduplicate order records across overlapping Etsy order exports by order_id
+    orders_by_oid: OrderedDict[str, tuple[str, int, dict[str, Any], dict[str, str]]] = OrderedDict()
+    unkeyed_orders: list[tuple[str, int, dict[str, Any], dict[str, str]]] = []
+    for raw_p in orders_paths or []:
+        p = Path(str(raw_p))
+        fns, line_rows = read_csv_rows_with_lines(p)
+        if not fns or not line_rows:
+            continue
+        fmap = canonicalize_headers(fns, HEADER_ALIASES)
+        prio = header_priority_map(fns, HEADER_ALIASES)
+        src_label = _rel_name(p)
+        for phys_ln, row in line_rows:
+            n = _canon_row(row, fmap, prio)
+            oid = (n.get("order_id") or "").strip()
+            entry = (src_label, phys_ln, row, n)
+            if oid:
+                if oid not in orders_by_oid:
+                    orders_by_oid[oid] = entry
+                else:
+                    # Prefer canceled/refunded or adjusted snapshot when two overlapping exports differ
+                    _, _, _, prev_n = orders_by_oid[oid]
+                    prev_adj = (prev_n.get("adjusted_order_total") or "").strip()
+                    cur_adj = (n.get("adjusted_order_total") or "").strip()
+                    if cur_adj and not prev_adj:
+                        orders_by_oid[oid] = entry
+            else:
+                unkeyed_orders.append(entry)
+
+    # Collect & deduplicate item records across DIFFERENT item exports (preserving multi-line items within one file)
+    items_by_oid: OrderedDict[str, list[tuple[str, int, dict[str, Any], dict[str, str]]]] = OrderedDict()
+    seen_item_sigs: set[tuple[str, ...]] = set()
+    legacy_itm = False
+    for raw_p in items_paths or []:
+        p = Path(str(raw_p))
+        fns, line_rows = read_csv_rows_with_lines(p)
+        if not fns or not line_rows:
+            continue
+        if _is_legacy_settlement_schema(fns):
+            legacy_itm = True
+        fmap = canonicalize_headers(fns, HEADER_ALIASES)
+        prio = header_priority_map(fns, HEADER_ALIASES)
+        src_label = _rel_name(p)
+        file_item_sigs: list[tuple[str, ...]] = []
+        for phys_ln, row in line_rows:
+            n = _canon_row(row, fmap, prio)
+            oid = (n.get("order_id") or "").strip()
+            txn_id = (n.get("transaction_id") or "").strip()
+            if oid and txn_id:
+                sig: tuple[str, ...] = ("txn", oid, txn_id)
+            elif oid:
+                prod_k = (n.get("listing_id") or n.get("sku") or n.get("product") or "").strip().lower()
+                sig = (
+                    "item",
+                    oid,
+                    prod_k,
+                    (n.get("qty") or "").strip(),
+                    (n.get("item_total") or n.get("gmv_unit") or "").strip(),
+                )
+            else:
+                sig = ("anon", src_label, str(phys_ln))
+            if oid and sig in seen_item_sigs:
+                continue
+            file_item_sigs.append(sig)
+            key = oid or f"item_row_{src_label}_{phys_ln}"
+            items_by_oid.setdefault(key, []).append((src_label, phys_ln, row, n))
+        seen_item_sigs.update(file_item_sigs)
+
+    events: list[dict[str, Any]] = []
+    consumed_oids: set[str] = set()
+    all_order_entries = list(orders_by_oid.values()) + unkeyed_orders
+
+    for ord_tuple in all_order_entries:
+        oid = (ord_tuple[3].get("order_id") or "").strip()
+        if oid and oid in items_by_oid:
+            consumed_oids.add(oid)
+            events.extend(_parse_group(
+                oid,
+                items_by_oid[oid],
+                legacy_price_is_row_gmv=legacy_itm,
+                override_order=ord_tuple,
+            ))
+        else:
+            events.extend(_parse_group(
+                oid,
+                [ord_tuple],
+                legacy_price_is_row_gmv=False,
+                override_order=ord_tuple,
+            ))
+
+    for key, grp in items_by_oid.items():
+        if key in consumed_oids:
+            continue
+        oid = (grp[0][3].get("order_id") or "").strip()
+        events.extend(_parse_group(
+            oid,
+            grp,
             legacy_price_is_row_gmv=legacy_itm,
         ))
     return events
@@ -421,22 +594,22 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "etsy.csv") -> lis
             if not (vals & {"item_total", "order_total", "order_value", "gmv_unit", "order_id"}):
                 return []
 
+        prio_map = header_priority_map(fieldnames, HEADER_ALIASES)
         legacy_mode = _is_legacy_settlement_schema(fieldnames)
 
-        groups: OrderedDict[str, list[tuple[int, dict[str, Any], dict[str, str]]]] = OrderedDict()
+        groups: OrderedDict[str, list[tuple[str, int, dict[str, Any], dict[str, str]]]] = OrderedDict()
         for idx, row in enumerate(rows, 2):
-            n = _canon_row(row, fmap)
+            n = _canon_row(row, fmap, prio_map)
             oid = (n.get("order_id") or "").strip()
             key = f"id:{oid}" if oid else f"row:{idx}"
-            groups.setdefault(key, []).append((idx, row, n))
+            groups.setdefault(key, []).append((source_file, idx, row, n))
 
         events: list[dict[str, Any]] = []
         for _, grp in groups.items():
             try:
-                oid = (grp[0][2].get("order_id") or "").strip()
+                oid = (grp[0][3].get("order_id") or "").strip()
                 events.extend(_parse_group(
                     oid, grp,
-                    source_file=source_file,
                     legacy_price_is_row_gmv=legacy_mode,
                 ))
             except Exception:

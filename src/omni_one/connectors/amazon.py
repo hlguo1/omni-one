@@ -7,11 +7,12 @@ from typing import Any
 try:
     from ._common import (
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_money_signed,
@@ -20,11 +21,12 @@ try:
 except Exception:
     from omni_one.connectors._common import (  # type: ignore
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_money_signed,
@@ -72,7 +74,7 @@ HEADER_ALIASES: dict[str, str] = {
     "Units": "qty",
     "item-price": "gmv",
     "Item Price": "gmv",
-    "Order Total": "gmv",
+    "Order Total": "total_col",
     "Total": "total_col",
     "total": "total_col",
     "Gross": "gmv",
@@ -82,14 +84,45 @@ HEADER_ALIASES: dict[str, str] = {
     "Price": "gmv_unit",
     "product sales": "product_sales",
     "Product Sales": "product_sales",
+    "product sale": "product_sales",
+    "Product Sale": "product_sales",
     "product sales tax": "product_sales_tax",
     "shipping credits": "shipping_credits",
     "Shipping Credits": "shipping_credits",
+    "shipping credit": "shipping_credits",
+    "Shipping Credit": "shipping_credits",
+    "Shipping credit": "shipping_credits",
+    "postage credits": "shipping_credits",
+    "Postage Credits": "shipping_credits",
     "shipping credits tax": "shipping_credits_tax",
+    "shipping credit tax": "shipping_credits_tax",
     "gift wrap credits": "gift_wrap_credits",
     "Gift Wrap Credits": "gift_wrap_credits",
+    "gift wrap credit": "gift_wrap_credits",
+    "Gift Wrap Credit": "gift_wrap_credits",
+    "giftwrap credits": "gift_wrap_credits",
+    "Giftwrap Credits": "gift_wrap_credits",
+    "giftwrap credits tax": "gift_wrap_credits_tax",
+    "gift wrap credits tax": "gift_wrap_credits_tax",
+    "gift wrap credit tax": "gift_wrap_credits_tax",
     "promotional rebates": "promotional_rebates",
     "Promotional Rebates": "promotional_rebates",
+    "promotional rebate": "promotional_rebates",
+    "Promotional Rebate": "promotional_rebates",
+    "Promotional rebate": "promotional_rebates",
+    "item-promotion-discount": "promotional_rebates",
+    "promotion-discount": "promotional_rebates",
+    "ship-promotion-discount": "ship_promotion_discount",
+    "promotional rebates tax": "promotional_rebates_tax",
+    "promotional rebate tax": "promotional_rebates_tax",
+    "marketplace withheld tax": "marketplace_withheld_tax",
+    "Marketplace Withheld Tax": "marketplace_withheld_tax",
+    "item-tax": "sales_tax",
+    "Item Tax": "sales_tax",
+    "Tax": "sales_tax",
+    "Sales Tax": "sales_tax",
+    "shipping-tax": "shipping_tax",
+    "Shipping Tax": "shipping_tax",
     "Amazon Fee": "fees",
     "Referral Fee": "fees",
     "Fees": "fees",
@@ -98,11 +131,18 @@ HEADER_ALIASES: dict[str, str] = {
     "FBA Fee": "fees",
     "selling fees": "selling_fees",
     "Selling Fees": "selling_fees",
+    "selling fee": "selling_fees",
+    "Selling Fee": "selling_fees",
     "fba fees": "fba_fees",
     "FBA Fees": "fba_fees",
+    "fba fee": "fba_fees",
+    "FBA Fee Col": "fba_fees",
     "other transaction fees": "other_transaction_fees",
     "Other Transaction Fees": "other_transaction_fees",
+    "other transaction fee": "other_transaction_fees",
+    "Other Transaction Fee": "other_transaction_fees",
     "regulatory fee": "regulatory_fee",
+    "regulatory fees": "regulatory_fee",
     "other": "other",
     "Other": "other",
     "shipping-price": "shipping",
@@ -158,28 +198,46 @@ def _estimate_fee(gmv_abs: float) -> float:
 def is_date_range_report(fieldnames: list[str]) -> bool:
     """Detect Amazon Seller Central Date Range / Unified Transaction report."""
     low = {str(h).strip().lower() for h in (fieldnames or [])}
-    return "product sales" in low and bool(
-        low & {"selling fees", "fba fees", "settlement id", "other transaction fees"}
+    has_sales = "product sales" in low or "product sale" in low
+    has_dr_cols = bool(
+        low & {
+            "selling fees", "selling fee", "fba fees", "fba fee",
+            "settlement id", "other transaction fees", "other transaction fee",
+            "marketplace withheld tax", "promotional rebates", "promotional rebate",
+        }
     )
+    return has_sales and has_dr_cols
 
 
-def _canon_row(row: dict[str, Any], fmap: dict[str, str]) -> dict[str, str]:
-    norm: dict[str, str] = {}
-    for raw, val in row.items():
-        canon = fmap.get(str(raw), norm_header(str(raw)))
-        s = "" if val is None else str(val).strip()
-        if canon not in norm or not norm[canon]:
-            norm[canon] = s
-    return norm
+def _canon_row(
+    row: dict[str, Any],
+    fmap: dict[str, str],
+    prio_map: dict[str, int] | None = None,
+) -> dict[str, str]:
+    return canon_row_by_priority(row, fmap, HEADER_ALIASES, prio_map)
 
 
-def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[str, str]) -> list[dict[str, Any]]:
+def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[str, str], prio_map: dict[str, int]) -> list[dict[str, Any]]:
+    # First pass: determine whether Shipping Services rows exist (per order or unkeyed) to avoid double-counting shipping
+    canon_rows: list[tuple[int, dict[str, Any], dict[str, str]]] = []
+    orders_with_ship_services: set[str] = set()
+    has_unkeyed_ship_services = False
+    for idx, row in enumerate(rows, 2):
+        n = _canon_row(row, fmap, prio_map)
+        canon_rows.append((idx, row, n))
+        rt = (n.get("type") or "").strip().lower()
+        if "shipping services" in rt or "delivery services" in rt:
+            oid_s = (n.get("order_id") or "").strip()
+            if oid_s:
+                orders_with_ship_services.add(oid_s)
+            else:
+                has_unkeyed_ship_services = True
+
     events: list[dict[str, Any]] = []
     seen_completed_orders: set[str] = set()
 
-    for idx, row in enumerate(rows, 2):
+    for idx, row, n in canon_rows:
         try:
-            n = _canon_row(row, fmap)
             rtype = (n.get("type") or "").strip().lower()
             order_id = (n.get("order_id") or "").strip()
             date_raw = n.get("date") or ""
@@ -200,14 +258,17 @@ def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[s
             if not rtype or rtype in _SKIP_DATE_RANGE_TYPES:
                 continue
 
+            has_label_expense = bool(
+                (order_id and order_id in orders_with_ship_services)
+                or (not orders_with_ship_services and has_unkeyed_ship_services)
+            )
+
             if rtype == "order":
-                gmv = round(
-                    parse_money_signed(n.get("product_sales"))
-                    + parse_money_signed(n.get("shipping_credits"))
-                    + parse_money_signed(n.get("gift_wrap_credits"))
-                    + parse_money_signed(n.get("promotional_rebates")),
-                    2,
-                )
+                prod_sales = parse_money_signed(n.get("product_sales"))
+                ship_credits = parse_money_signed(n.get("shipping_credits"))
+                gift_wrap = parse_money_signed(n.get("gift_wrap_credits"))
+                promo_rebate = parse_money_signed(n.get("promotional_rebates"))
+                gmv = round(prod_sales + ship_credits + gift_wrap - abs(promo_rebate), 2)
                 fee_cash = (
                     parse_money_signed(n.get("selling_fees"))
                     + parse_money_signed(n.get("fba_fees"))
@@ -217,6 +278,7 @@ def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[s
                 fees = round(-fee_cash, 2)
                 if abs(gmv) < 0.005 and abs(fees) < 0.005:
                     continue
+                ship_val = 0.0 if has_label_expense else round(max(ship_credits, 0.0), 2)
                 qty = abs(parse_qty(qty_raw, default=1))
                 completed = bool(gmv > 0 and (not order_id or order_id not in seen_completed_orders))
                 if completed and order_id:
@@ -225,7 +287,7 @@ def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[s
                     product = f"order:{order_id or idx}"
                 events.append(build_event(
                     CHANNEL, source_file, idx, ts, order_id,
-                    product, qty, gmv, fees, 0.0,
+                    product, qty, gmv, fees, ship_val,
                     customer, n.get("type") or "Order", "order_gmv", currency,
                     fees_estimated=False,
                     is_completed_sale=completed,
@@ -234,13 +296,12 @@ def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[s
                 continue
 
             if rtype in ("refund", "a-to-z guarantee claim", "chargeback") or "refund" in rtype:
-                gmv = round(
-                    parse_money_signed(n.get("product_sales"))
-                    + parse_money_signed(n.get("shipping_credits"))
-                    + parse_money_signed(n.get("gift_wrap_credits"))
-                    + parse_money_signed(n.get("promotional_rebates")),
-                    2,
-                )
+                prod_sales = parse_money_signed(n.get("product_sales"))
+                ship_credits = parse_money_signed(n.get("shipping_credits"))
+                gift_wrap = parse_money_signed(n.get("gift_wrap_credits"))
+                promo_rebate = parse_money_signed(n.get("promotional_rebates"))
+                # On refund rows, promotional_rebates is positive while product_sales is negative
+                gmv = round(prod_sales + ship_credits + gift_wrap + abs(promo_rebate), 2)
                 if gmv > 0:
                     gmv = -gmv
                 fee_cash = (
@@ -249,14 +310,14 @@ def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[s
                     + parse_money_signed(n.get("other_transaction_fees"))
                     + parse_money_signed(n.get("regulatory_fee"))
                 )
-                # Positive selling fee return on refund offsets prior fee expense cleanly (net = gmv - fees)
                 fees = round(-fee_cash, 2)
+                ship_val = 0.0 if (has_label_expense or abs(ship_credits) < 0.005) else round(-abs(ship_credits), 2)
                 qty = -abs(parse_qty(qty_raw, default=1))
                 if not product:
                     product = f"refund:{order_id or idx}"
                 events.append(build_event(
                     CHANNEL, source_file, idx, ts, order_id,
-                    product, qty, gmv, fees, 0.0,
+                    product, qty, gmv, fees, ship_val,
                     customer, n.get("type") or "Refund", "order_refund", currency,
                     fees_estimated=False,
                     is_completed_sale=False,
@@ -293,7 +354,6 @@ def _parse_date_range(rows: list[dict[str, Any]], source_file: str, fmap: dict[s
                     )
                 if abs(cash) < 0.005:
                     continue
-                # If positive inventory reimbursement Adjustment, keep as adjustment credit rather than negative fee
                 if rtype == "adjustment" and cash > 0:
                     events.append(build_event(
                         CHANNEL, source_file, idx, ts, order_id or f"adj-{idx}",
@@ -326,9 +386,10 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> l
             return []
         fieldnames = list(rows[0].keys())
         fmap = canonicalize_headers(fieldnames, HEADER_ALIASES)
+        prio_map = header_priority_map(fieldnames, HEADER_ALIASES)
 
         if is_date_range_report(fieldnames):
-            return _parse_date_range(rows, source_file, fmap)
+            return _parse_date_range(rows, source_file, fmap, prio_map)
 
         if not has_known_fields(fmap):
             vals = set(fmap.values())
@@ -340,28 +401,23 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> l
 
         for idx, row in enumerate(rows, 2):
             try:
-                norm: dict[str, str] = {}
-                for raw, val in row.items():
-                    canon = fmap.get(str(raw), norm_header(str(raw)))
-                    s = "" if val is None else str(val).strip()
-                    if canon == "gmv" and canon in norm and norm[canon]:
-                        try:
-                            if parse_money_abs(s) > parse_money_abs(norm[canon]):
-                                norm[canon] = s
-                        except Exception:
-                            pass
-                    elif canon not in norm or not norm[canon]:
-                        norm[canon] = s
+                norm = _canon_row(row, fmap, prio_map)
                 order_id = (norm.get("order_id") or "").strip()
                 date_raw = norm.get("date") or ""
                 sku = (norm.get("sku") or norm.get("asin") or "").strip()
                 product = (norm.get("product") or norm.get("item") or sku or "").strip()
                 qty_raw = norm.get("qty") or ""
-                gmv_raw = (norm.get("gmv") or norm.get("total_col") or norm.get("amount")
-                           or norm.get("gross") or "")
+                from_total_col = False
+                if norm.get("gmv"):
+                    gmv_raw = norm["gmv"]
+                elif norm.get("total_col"):
+                    gmv_raw = norm["total_col"]
+                    from_total_col = True
+                else:
+                    gmv_raw = norm.get("amount") or norm.get("gross") or ""
                 unit_raw = norm.get("gmv_unit") or norm.get("price") or ""
                 fees_raw = norm.get("fees") or ""
-                ship_raw = norm.get("shipping") or ""
+                ship_raw = norm.get("shipping") or norm.get("shipping_credits") or ""
                 customer = (norm.get("customer") or "").strip()
                 status_raw = norm.get("status") or ""
                 type_raw = norm.get("type") or ""
@@ -373,13 +429,22 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "amazon.csv") -> l
                         gmv_abs = round(parse_money_abs(unit_raw) * abs(qty if qty != 0 else 1), 2)
                 if gmv_abs < 0.005:
                     continue
+
+                rebates_abs = abs(parse_money_signed(norm.get("promotional_rebates"))) + abs(parse_money_signed(norm.get("ship_promotion_discount")))
+                if rebates_abs > 0 and gmv_abs > rebates_abs:
+                    gmv_abs = round(gmv_abs - rebates_abs, 2)
+
+                tax_abs = parse_money_abs(norm.get("sales_tax") or "") + parse_money_abs(norm.get("shipping_tax") or "")
+                if from_total_col and tax_abs > 0 and gmv_abs > tax_abs:
+                    gmv_abs = round(gmv_abs - tax_abs, 2)
+
                 refund = is_refund(type_raw, status_raw, qty_raw, gmv_raw, qty)
                 fees_abs = parse_money_abs(fees_raw)
                 fees_est = False
                 if fees_abs == 0:
                     fees_abs = _estimate_fee(gmv_abs)
                     fees_est = fees_abs > 0
-                ship_abs = parse_money_abs(ship_raw)
+                ship_abs = 0.0 if refund else parse_money_abs(ship_raw)
                 currency = detect_currency_code(gmv_raw, fees_raw, ship_raw, currency_raw,
                                                 " ".join(str(v or "") for v in row.values()))
                 ts = parse_date(date_raw)
