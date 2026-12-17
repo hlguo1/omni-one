@@ -5053,7 +5053,7 @@ function _buildOfflineStatementsHtml(rep) {
     "body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;color:#111827;line-height:1.5}" +
     ".wrap{max-width:980px;margin:0 auto}" +
     ".card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:18px;margin-bottom:16px}" +
-    ".hero{border-top:4px solid #4f46e5}" +
+    ".hero{border-top:4px solid #0d0d0d}" +
     "h1{margin:0 0 6px 0;font-size:21px}h2{margin:0 0 10px 0;font-size:15px;color:#1f2937}" +
     ".muted{color:#4b5563;font-size:12.5px}" +
     ".badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}" +

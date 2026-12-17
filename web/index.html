@@ -1335,22 +1335,20 @@
       </a>
 
       <nav id="primaryNavLinks" class="nav-links" aria-label="Primary navigation">
-        <a href="#get-started">Get Started</a>
-        <a href="#proof-lab">Live Proof</a>
-        <a href="#valuation-studio">9 Studios</a>
-        <a href="#diagrams-atlas">Diagrams</a>
+        <a href="#get-started">How it works</a>
+        <a href="#proof-lab">Trust &amp; proof</a>
+        <a href="./close/index.html">Daily Close</a>
+        <a href="./accountant/index.html">Accountant</a>
         <a href="#living-docs">Docs</a>
-        <a href="#code-craft">Code</a>
-        <a href="#mcp-theater">MCP &amp; CLI</a>
       </nav>
 
       <div class="masthead-actions">
         <button id="openPaletteBtn" class="cmd-k-trigger" type="button" aria-label="Open command and documentation search">
-          <span>Search docs &amp; tools</span>
+          <span>Search</span>
           <span class="kbd">⌘K</span>
         </button>
         <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to Obsidian Vault dark mode">☾</button>
-        <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Open Daily Close →</a>
+        <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Try Daily Close</a>
         <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
       </div>
     </div>
@@ -1364,37 +1362,31 @@
       <canvas id="atelierCanvas" class="atelier-canvas" aria-hidden="true"></canvas>
       <div class="wrap hero-grid">
         <div>
-          <div class="editorial-index">Edition 4.1 · HISTORIC 5,004+ Proofs Milestone · 62 MCP Tools · 9 Live Zero-CDN Studios · 42 CLI Tabs</div>
+          <div class="editorial-index">For small shops, operators, and finance teams</div>
           <h1 id="heroHeadline" class="hero-title">
-            Close your shop in five minutes. Prove <em>every dollar</em> offline.
+            Know your real profit.<br>Know what to do next.
           </h1>
           <p class="hero-deck">
-            Drop messy exports from Shopify, Etsy, Amazon, TikTok, Stripe, PayPal, commercial lease schedules,
-            5-year DCF cash-flow forecasts, corporate tax ledgers, multi-bank treasury balances, perpetual SKU
-            ledgers, SBA loan &amp; RBF schedules, ASC 606 contracts, Series A term sheets, multi-entity trial
-            balances, payroll rosters, carrier invoices, and DMs. Omni-One v4.1 runs <strong>FASB ASC 842 / IFRS 16
-            Lease Accounting</strong> (<code>lease842-1.0</code>, ROU <code>$677,584.19</code>, Liability
-            <code>$673,584.19</code> [<code>$222.3k</code> ST + <code>$451.3k</code> LT], Footnote
-            <code>$740.3k − $66.7k</code>, <code>$709.4k</code> GL, 0¢ drift) and our <strong>5-Year CAPM/WACC DCF
-            &amp; Comps Valuation Engine</strong> (<code>valuation-1.0</code>, <code>ADR-0022</code>, WACC
-            <code>12.48125%</code>, Blended EV <code>$24.58M</code>, Equity <code>$24.85M</code> /
-            <code>$1.4604/sh</code>, Rule-of-40 <code>50.0%</code>), crosses the <strong>HISTORIC 5,004+ Algebraic
-            Property Proofs Milestone</strong>, expands to <strong>62 MCP Tools</strong> (<code>41 URIs · 4 prompts</code>)
-            and <strong>42 CLI Tabs</strong>, launches our 9th live zero-CDN browser studio
-            (<strong>#valuation-studio</strong> Live 5-Year DCF &amp; Football Field Simulator) alongside all 8 prior
-            studios (<code>#runway-studio</code> through <code>#board-studio</code>), and seals a 13-file Audit Packet
-            any CPA can verify offline — zero LLM arithmetic, $0 default.
+            Omni-One turns messy sales files into a clear daily close: profit, what to restock,
+            what to reply, and where money is leaking. It runs on your computer, keeps your data private,
+            and gives you numbers you can trust.
           </p>
 
           <div class="hero-actions">
-            <a id="heroPrimaryCta" class="btn btn-primary" href="#get-started">Start in 60 Seconds →</a>
-            <a id="heroProofCta" class="btn btn-ghost" href="#valuation-studio">Open #valuation-studio Simulator ↓</a>
+            <a id="heroPrimaryCta" class="btn btn-primary" href="./close/index.html">Try the Daily Close</a>
+            <a id="heroProofCta" class="btn btn-ghost" href="#get-started">See how it works</a>
           </div>
 
           <div class="hero-cli-bar" aria-label="Quick start command">
             <span class="prompt-sign">$</span>
-            <code id="heroQuickCmd">omni-one lease-accounting --demo &amp;&amp; omni-one valuation --demo</code>
-            <button id="heroCopyCmdBtn" class="copy-mini" type="button" data-copy="omni-one lease-accounting --demo &amp;&amp; omni-one valuation --demo">Copy</button>
+            <code id="heroQuickCmd">omni-one close --demo --out ./close_today</code>
+            <button id="heroCopyCmdBtn" class="copy-mini" type="button" data-copy="omni-one close --demo --out ./close_today">Copy</button>
+          </div>
+
+          <div class="hero-proof-strip" aria-label="Key benefits" style="margin-top:1.25rem; display:flex; gap:.75rem 1.25rem; flex-wrap:wrap; font-size:.84rem; color:var(--ink-secondary);">
+            <span>✓ Works with messy CSVs &amp; exports</span>
+            <span>✓ Private &amp; offline by default</span>
+            <span>✓ Every number is checkable</span>
           </div>
         </div>
 

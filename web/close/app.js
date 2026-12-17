@@ -675,7 +675,7 @@ function clearCache() {
     /* ignore */
   }
   updateCacheLine();
-  toast("Cache cleared. [app.js:cache]");
+  toast("Saved data cleared.");
 }
 
 /**
@@ -738,7 +738,7 @@ function showError(msg) {
   if (b) {
     b.classList.remove("hidden");
   }
-  setStatus("Error: " + state.error + " [app.js:api-client]", "error");
+  setStatus("Something went wrong. " + state.error, "error");
 }
 
 /**
@@ -813,7 +813,7 @@ function setLoading(on, label) {
     }
   }
   if (on) {
-    setStatus("⏳ " + (label || "Loading…") + " [app.js:api-client]");
+    setStatus("⏳ " + (label || "Loading…"));
     var st = byId("loadStatus");
     if (st) {
       st.innerHTML = "";
@@ -897,11 +897,11 @@ function postClose(opts) {
       state.close = stale.close;
       state.source = "cache";
       renderClose(state.close);
-      showError(msg + " — showing cached close instead. [app.js:cache]");
+      showError("Couldn’t reach the server. Showing your last saved close.");
       updateCacheLine();
       return state.close;
     }
-    showError(msg + " — is the server running at " + (getApiBase() || location.origin) + "? [app.js:api-client]");
+    showError("Couldn’t reach the server. Run the demo or start Omni-One locally.");
     updateOfflineBanner();
     return null;
   });
@@ -990,7 +990,7 @@ function loadFolderHint(filesOrMsg) {
   if (el) {
     el.textContent = hint.split("\n")[0] + " — drop files above for zero-retention upload, or see Files tab for CLI/curl. [app.js:loadFolderHint]";
   }
-  toast("CLI folder commands shown — see Files tab. [app.js:loadFolderHint]");
+  toast("Folder mode instructions shown in Files.");
   // Also surface in Files tab curl hint area (keep original + dropped names).
   try {
     var curl = byId("curlHint");
@@ -1040,7 +1040,7 @@ function uploadCloseFiles(fileList) {
   fd.append("locale", locale);
   fd.append("include_full_proof", "true");
   hideError();
-  setLoading(true, "Uploading " + names.length + " file(s) → ephemeral verified close…");
+  setLoading(true, "Reading your files…");
   var url = apiURL(API_CLOSE_UPLOAD);
   return fetch(url, { method: "POST", body: fd }).then(function (r) {
     if (!r.ok) {
@@ -1062,16 +1062,16 @@ function uploadCloseFiles(fileList) {
     renderClose(state.close);
     var fh = byId("folderHint");
     if (fh) {
-      fh.textContent = "✓ Verified close from " + names.length + " uploaded file(s) (ephemeral temp wiped, zero cloud retention). [app.js:uploadCloseFiles]";
+      fh.textContent = "Close ready from " + names.length + " file(s).";
     }
-    setStatus("Closed " + shop + " from " + names.length + " uploaded file(s) · zero-retention [app.js:uploadCloseFiles]", "ok");
-    toast("Verified close ready from " + names.length + " file(s) ✓");
+    setStatus("Close ready.", "ok");
+    toast("Close ready.");
     switchTab("today");
     return state.close;
   }).catch(function (e) {
     setLoading(false);
     var msg = (e && e.message) ? e.message : String(e);
-    showError(msg + " — showing local CLI folder hint instead. [app.js:uploadCloseFiles]");
+    showError(msg + " Showing local folder instructions instead.");
     loadFolderHint(fileList);
     return null;
   });
@@ -1086,18 +1086,19 @@ function uploadCloseFiles(fileList) {
 function downloadCSV() {
   var shop = getShop();
   var seed = getSeed();
-  setStatus("Downloading close.csv (GET " + API_CLOSE_CSV + ")… [app.js:downloadCSV]");
+  setStatus("Downloading CSV…");
   return apiGetCSV({ demo: true, seed: seed, shop: shop }).then(function (text) {
     saveTextFile("close.csv", text, "text/csv");
-    setStatus("Downloaded close.csv (" + (text ? text.length : 0) + " chars) [app.js:downloadCSV]", "ok");
-    toast("CSV downloaded. [app.js:downloadCSV]");
+    setStatus("CSV downloaded.", "ok");
+    toast("CSV downloaded.");
   }).catch(function (e) {
     // Fallback 1: build CSV client-side from cached close.
     try {
       if (state.close) {
         var built = closeToCSVText(state.close);
         saveTextFile("close.csv", built, "text/csv");
-        setStatus("Built close.csv locally from cache [app.js:downloadCSV]", "ok");
+        setStatus("CSV downloaded.", "ok");
+        toast("CSV downloaded.");
         return;
       }
     } catch (e2) {
@@ -1109,16 +1110,14 @@ function downloadCSV() {
     } catch (e3) {
       /* ignore */
     }
-    showError("CSV failed: " + ((e && e.message) || e) + " [app.js:downloadCSV]");
+    showError("Couldn't download CSV. " + ((e && e.message) || ""));
   });
 }
 
 /**
  * Build minimal close.csv client-side (fallback when API unreachable).
- * Mirrors seller_close.close_to_csv columns.
  * @param {Object} close Close bundle.
  * @returns {string}
- * cite: [app.js:downloadCSV]
  */
 function closeToCSVText(close) {
   var rows = [];
@@ -1129,18 +1128,21 @@ function closeToCSVText(close) {
     }
     return s;
   }
+  var kpis = (close && close.kpis) || {};
   rows.push(["DAILY CLOSE", (close && close.date) || "", (close && close.headline) || ""].map(q).join(","));
   rows.push("");
   rows.push(["metric", "value"].map(q).join(","));
-  var kpis = (close && close.kpis) || {};
-  for (var k in kpis) {
-    if (Object.prototype.hasOwnProperty.call(kpis, k)) {
-      var v = kpis[k];
-      if (v && typeof v === "object") {
-        v = safeStringify(v);
-      }
-      rows.push([k, v].map(q).join(","));
-    }
+  rows.push(["shop", (close && close.shop) || ""].map(q).join(","));
+  rows.push(["gmv", kpis.gmv || ""].map(q).join(","));
+  rows.push(["true_profit", kpis.true_profit || ""].map(q).join(","));
+  rows.push(["margin_pct", kpis.margin_pct || ""].map(q).join(","));
+  rows.push(["orders", kpis.orders || ""].map(q).join(","));
+  rows.push(["money_at_risk_usd", kpis.money_at_risk_usd || ""].map(q).join(","));
+  rows.push("");
+  rows.push(["do_today_n", "do_today"].map(q).join(","));
+  var todo = (close && close.do_today) || [];
+  for (var i = 0; i < todo.length; i++) {
+    rows.push([String(i + 1), todo[i]].map(q).join(","));
   }
   rows.push("");
   rows.push(["do_today_n", "do_today"].map(q).join(","));
@@ -1226,14 +1228,14 @@ function saveTextFile(filename, text, mime) {
 async function copyText(text) {
   var s = String(text == null ? "" : text);
   if (!s) {
-    toast("Nothing to copy. [app.js:copy]");
+    toast("Nothing to copy.");
     return false;
   }
   // 1) Modern async clipboard (needs https/localhost + permission).
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(s);
-      toast("Copied ✓ [app.js:copy]");
+      toast("Copied.");
       return true;
     }
   } catch (e) {
@@ -1267,7 +1269,7 @@ async function copyText(text) {
       /* ignore */
     }
     if (ok) {
-      toast("Copied ✓ [app.js:copy]");
+      toast("Copied.");
       return true;
     }
   } catch (e) {
@@ -1278,7 +1280,7 @@ async function copyText(text) {
     window.prompt("Copy (Ctrl+C, Enter): [app.js:copy]", s.slice(0, 4000));
     return false;
   } catch (e) {
-    toast("Copy failed — select text manually. [app.js:copy]");
+    toast("Copy failed. Please select and copy manually.");
     return false;
   }
 }
@@ -2249,7 +2251,7 @@ function initSortHeaders() {
         }
       }
       renderReorder(state.close);
-      toast("Sorted by " + k + " [app.js:filters]");
+      toast("Sorted by " + k.replace(/_/g," ") + ".");
     });
   });
 }
@@ -2336,7 +2338,7 @@ function initControls() {
   if (apiIn) {
     apiIn.addEventListener("change", function () {
       setApiBase(apiIn.value);
-      toast("API base saved. [app.js:api-client]");
+      toast("Server URL saved.");
     });
   }
   function onDemo(e) {
@@ -2449,7 +2451,7 @@ function initControls() {
       if (state.close) {
         saveTextFile("close.json", safeStringify(state.close), "application/json");
       } else {
-        toast("No close to download. [app.js:download]");
+        toast("No close to download yet.");
       }
     });
   }
@@ -2474,7 +2476,7 @@ function initControls() {
  */
 function copyAllReplies() {
   if (!state.close || !(state.close.reply_queue || []).length) {
-    toast("No replies to copy. [app.js:copy]");
+    toast("No replies to copy.");
     return Promise.resolve(false);
   }
   var rows = filteredReplies(state.close.reply_queue || []);
@@ -2493,7 +2495,7 @@ function copyAllReplies() {
  */
 function copyReorderCSV() {
   if (!state.close) {
-    toast("No reorder to copy. [app.js:copy]");
+    toast("No restock items to copy.");
     return Promise.resolve(false);
   }
   var rows = filteredReorder(state.close.reorder_sheet || []);
@@ -2624,7 +2626,7 @@ function cycleTheme() {
   }
   var nx = cur === "auto" ? "light" : cur === "light" ? "dark" : "auto";
   applyTheme(nx);
-  toast("Theme: " + nx + " [app.js:theme]");
+  toast("Theme: " + nx + ".");
 }
 
 /**
@@ -3311,7 +3313,7 @@ function applyViewMode(mode) {
   var btn = byId("btnViewMode");
   if (btn) {
     btn.setAttribute("aria-pressed", isSimple ? "true" : "false");
-    btn.textContent = isSimple ? "📊 CFO View" : "⚡ Simple View";
+    btn.textContent = isSimple ? "Full view" : "Simple view";
     btn.classList.toggle("btn-mode-active", isSimple);
   }
   try {
@@ -3325,7 +3327,7 @@ function applyViewMode(mode) {
 function toggleViewMode() {
   var isSimple = document && document.body && document.body.classList.contains("simple-view");
   applyViewMode(isSimple ? "cfo" : "simple");
-  toast(isSimple ? "CFO View — all 9 tabs & dev settings visible." : "Simple View — focused on 5 core owner tabs.");
+  toast(isSimple ? "Full view on. Advanced details are visible." : "Simple view on. Showing the essentials.");
 }
 
 /**
@@ -4787,11 +4789,11 @@ function _buildOfflineCfoBriefHtml(brief) {
     "<style>" +
     "body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.5}" +
     ".wrap{max-width:1040px;margin:0 auto}.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:16px}" +
-    ".badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#eef2ff;color:#4f46e5}" +
+    ".badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#f2f2f3;color:#0d0d0d}" +
     ".muted{color:#475569;font-size:12.5px}.tbl-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}" +
     "th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #e2e8f0;vertical-align:top}th.num,td.num{text-align:right;white-space:nowrap}" +
     ".p-row{margin-bottom:8px}.p-head{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px}" +
-    ".p-track{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden}.p-fill{height:100%;background:#4f46e5}" +
+    ".p-track{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden}.p-fill{height:100%;background:#10a37f}" +
     "code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:11.5px}" +
     "</style>\n</head>\n<body>\n<div class=\"wrap\">\n" +
     "<div class=\"card\"><h1>Omni-One Autonomous CFO Decision Brief · " + esc(shop) + "</h1>" +
@@ -5199,8 +5201,10 @@ function initV2Controls() {
     var savedMode = localStorage.getItem(LS.viewMode);
     if (savedMode === "simple" || savedMode === "cfo") {
       applyViewMode(savedMode);
+    } else {
+      applyViewMode("simple"); /* calmer default for first-time owners */
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) { applyViewMode("simple"); }
   var taxInp = byId("taxVaultPct");
   if (taxInp) {
     try {
@@ -5320,11 +5324,11 @@ function boot() {
   try {
     window.addEventListener("online", function () {
       updateOfflineBanner();
-      toast("Back online. [app.js:offline]");
+      toast("Back online.");
     });
     window.addEventListener("offline", function () {
       updateOfflineBanner();
-      toast("Offline — showing cache. [app.js:offline]");
+      toast("Offline. Showing saved data.");
     });
   } catch (e) {
     /* ignore */
@@ -5358,7 +5362,7 @@ function boot() {
   if (wantDemo) {
     loadDemo();
   } else if (!cached) {
-    setStatus("Idle. Press “Demo close” (d) or drop a folder. API: POST " + API_CLOSE + " [app.js:boot]");
+    setStatus("Ready. Run a demo or drop your files.");
   }
   // Re-apply API box after boot (so ?api= shows).
   try {

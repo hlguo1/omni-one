@@ -52,7 +52,7 @@
   >
   <meta
     name="theme-color"
-    content="#4f46e5"
+    content="#0d0d0d"
   >
   <title>
     Omni-One · Accountant — Daily Close Review
@@ -65,52 +65,28 @@
     /* 0. Tokens                                             */
     /* ===================================================== */
     :root {
-      --bg:
-        #f8fafc;
-      --bg-soft:
-        #f1f5f9;
-      --card:
-        #ffffff;
-      --border:
-        #e5e7eb;
-      --border-strong:
-        #cbd5e1;
-      --ink:
-        #111827;
-      --ink-soft:
-        #374151;
-      --muted:
-        #6b7280;
-      --faint:
-        #9ca3af;
-      --brand:
-        #4f46e5;
-      --brand-dark:
-        #4338ca;
-      --brand-soft:
-        #eef2ff;
-      --green:
-        #059669;
-      --green-dark:
-        #047857;
-      --green-soft:
-        #ecfdf5;
-      --amber:
-        #d97706;
-      --amber-soft:
-        #fffbeb;
-      --red:
-        #dc2626;
-      --red-soft:
-        #fef2f2;
-      --radius:
-        .75rem;
-      --mono:
-        ui-monospace,
-        SFMono-Regular,
-        Menlo,
-        Consolas,
-        monospace;
+      --bg: #f7f7f8;
+      --bg-soft: #f2f2f3;
+      --card: #ffffff;
+      --border: #e5e5e5;
+      --border-strong: #d9d9de;
+      --ink: #0d0d0d;
+      --ink-soft: #3d3d3d;
+      --muted: #6e6e80;
+      --faint: #8e8ea0;
+      --brand: #0d0d0d;
+      --brand-dark: #000000;
+      --brand-soft: #f2f2f3;
+      --green: #10a37f;
+      --green-dark: #0d8a6a;
+      --green-soft: #ecfdf7;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     }
     /* ===================================================== */
     /* 1. Base                                               */
@@ -1056,7 +1032,7 @@
       letter-spacing: .03em;
       padding: .22rem .65rem;
       border-radius: 999px;
-      background: var(--brand);
+      background: #0d0d0d;
       color: #fff;
       max-width: 100%;
       overflow-wrap: anywhere;
@@ -1273,6 +1249,15 @@
           #000;
       }
     }
+    /* Calm OpenAI-like overrides */
+    body { background: #f7f7f8; color: #0d0d0d; -webkit-font-smoothing: antialiased; }
+    .topbar, header { background: rgba(247,247,248,0.9) !important; backdrop-filter: blur(12px); border-bottom: 1px solid #e5e5e5 !important; }
+    .card, .panel, .box, .kpi, .metric, .section-card { border-radius: 12px !important; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important; border-color: #e5e5e5 !important; }
+    .btn, button { border-radius: 999px !important; font-family: var(--sans) !important; }
+    .btn-primary, button.primary, .primary { background: #0d0d0d !important; color: #fff !important; border-color: #0d0d0d !important; }
+    h1,h2,h3 { letter-spacing: -0.02em; }
+    .muted, .subtle, .hint { color: #6e6e80 !important; }
+    code, pre { border-radius: 8px !important; }
   </style>
 </head>
 <body>

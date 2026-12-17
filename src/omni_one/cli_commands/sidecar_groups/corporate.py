@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Optional, Annotated, Any
 
 import typer
 from rich.table import Table
@@ -23,7 +23,7 @@ from omni_one.cli_commands.sidecar_groups.common import (
 
 
 def prove(
-    close_dir: str | None = typer.Argument(None, help="Close bundle directory containing proof.json"),
+    close_dir: Optional[str ] = typer.Argument(None, help="Close bundle directory containing proof.json"),
     claim: str = typer.Option("kpi:true_profit", "--claim", help="Claim ID to disclose (e.g. kpi:true_profit, kpi:gmv)"),
     demo: bool = typer.Option(False, "--demo", help="Generate proof from deterministic demo close"),
     seed: int = typer.Option(42, "--seed"),
@@ -31,7 +31,7 @@ def prove(
     out: str = typer.Option("./proof_cert", "--out", help="Output prefix (writes <out>.json + <out>.html)"),
     html: bool = typer.Option(True, "--html/--no-html", help="Also write standalone offline-verifying HTML certificate card"),
     recipient: str = typer.Option("", "--recipient", help="Optional recipient label (lender, landlord, CPA)"),
-    verify_path: str | None = typer.Option(None, "--verify", help="Verify an existing selective-disclosure claim JSON file"),
+    verify_path: Optional[str ] = typer.Option(None, "--verify", help="Verify an existing selective-disclosure claim JSON file"),
 ):
     """PROVE: issue or offline-verify a zero-PII VCP selective-disclosure proof certificate."""
     from omni_one.core.proof import build_close_proof, verify_claim_disclosure
@@ -134,7 +134,7 @@ def prove(
 
 
 def ledger(
-    close_path: str | None = typer.Argument(
+    close_path: Optional[str ] = typer.Argument(
         None, help="Close bundle directory (containing close.json) or close.json file path"
     ),
     demo: bool = typer.Option(False, "--demo", help="Build journal from deterministic golden demo close"),
@@ -144,11 +144,11 @@ def ledger(
     income_tax: float = typer.Option(25.0, "--income-tax", help="Estimated income tax reserve % (0..60)"),
     sales_tax: float = typer.Option(0.0, "--sales-tax", help="Sales tax escrow rate % (0..25)"),
     no_tax: bool = typer.Option(False, "--no-tax", help="Omit Tax Reserve Vault double-entry lines"),
-    out: str | None = typer.Option(
+    out: Optional[str ] = typer.Option(
         None, "--out", help="Output directory to write all 4 files (JSON, QBO CSV, Xero CSV, Beancount)"
     ),
     seed: int = typer.Option(42, "--seed", help="Seed for deterministic demo close"),
-    shop: str | None = typer.Option(None, "--shop", help="Optional shop display name override"),
+    shop: Optional[str ] = typer.Option(None, "--shop", help="Optional shop display name override"),
 ):
     """LEDGER: penny-exact balanced double-entry general ledger & CPA exports (QBO, Xero, Beancount)."""
     from omni_one.packs.accounting_ledger import (
@@ -243,11 +243,11 @@ def ledger(
 
 
 def diff(
-    close_a: str | None = typer.Argument(None, help="Baseline close directory or close.json path"),
-    close_b: str | None = typer.Argument(None, help="Comparison close directory or close.json path"),
+    close_a: Optional[str ] = typer.Argument(None, help="Baseline close directory or close.json path"),
+    close_b: Optional[str ] = typer.Argument(None, help="Comparison close directory or close.json path"),
     demo: bool = typer.Option(False, "--demo", help="Diff deterministic 2-day VCP-chained demo close pair"),
     fmt: str = typer.Option("terminal", "--format", help="Output format: terminal|markdown|json"),
-    out: str | None = typer.Option(None, "--out", help="Optional output file path"),
+    out: Optional[str ] = typer.Option(None, "--out", help="Optional output file path"),
 ):
     """DIFF: cryptographic close diff — exact profit variance bridge, SKU movers & VCP chain audit."""
     from omni_one.infra.store import atomic_write_text
@@ -288,15 +288,15 @@ def diff(
 
 
 def audit_packet(
-    folder: str | None = typer.Option(None, help="Seller data folder"),
+    folder: Optional[str ] = typer.Option(None, help="Seller data folder"),
     demo: bool = typer.Option(False, "--demo", help="Run on the golden demo shop"),
     seed: int = typer.Option(42, help="Demo seed"),
     shop: str = typer.Option("our shop", help="Shop name"),
-    out: str | None = typer.Option(None, "--out", help="Output directory for extracted packet"),
-    zip_out: str | None = typer.Option(None, "--zip", help="Output path for deterministic .zip packet"),
+    out: Optional[str ] = typer.Option(None, "--out", help="Output directory for extracted packet"),
+    zip_out: Optional[str ] = typer.Option(None, "--zip", help="Output path for deterministic .zip packet"),
     claim: str = typer.Option("kpi:true_profit", "--claim", help="Selective-disclosure claim_id"),
     income_tax_rate: float = typer.Option(25.0, "--tax-rate", help="Estimated income tax reserve %"),
-    verify: str | None = typer.Option(None, "--verify", help="Verify an existing audit packet folder or .zip"),
+    verify: Optional[str ] = typer.Option(None, "--verify", help="Verify an existing audit packet folder or .zip"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
 ) -> None:
     """AUDIT PACKET: build or offline-verify a self-verifying CPA & SBA-lender audit packet."""
@@ -339,18 +339,18 @@ def audit_packet(
 
 
 def fx_command(
-    folder: str | None = typer.Option(None, help="Seller data folder"),
+    folder: Optional[str ] = typer.Option(None, help="Seller data folder"),
     demo: bool = typer.Option(False, "--demo", help="Run on the golden demo shop"),
     seed: int = typer.Option(42, help="Demo seed"),
     shop: str = typer.Option("our shop", help="Shop name"),
     base: str = typer.Option("USD", "--base", help="Target reporting currency (e.g. USD, EUR, GBP, JPY)"),
     source: str = typer.Option("USD", "--from", help="Source currency for uniform close conversion"),
-    components: str | None = typer.Option(
+    components: Optional[str ] = typer.Option(
         None,
         "--components",
         help="Per-component currencies, e.g. gmv=EUR,fees=EUR,shipping=GBP,cogs=CNY",
     ),
-    rates_file: str | None = typer.Option(None, "--rates-file", help="Offline JSON or CSV FX rates file"),
+    rates_file: Optional[str ] = typer.Option(None, "--rates-file", help="Offline JSON or CSV FX rates file"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
 ) -> None:
@@ -362,7 +362,7 @@ def fx_command(
         render_fx_terminal,
     )
 
-    component_currencies: dict[str, str] | None = None
+    component_currencies: Optional[dict[str, str] ] = None
     if components is not None and components.strip():
         parsed_components: dict[str, str] = {}
         for raw_pair in components.split(","):
@@ -385,7 +385,7 @@ def fx_command(
             parsed_components[k_clean] = v_clean
         component_currencies = parsed_components or None
 
-    rates_override: dict[str, str] | None = None
+    rates_override: Optional[dict[str, str] ] = None
     rates_source = "default_static_table"
     if rates_file:
         rf_path = Path(rates_file).expanduser()
@@ -461,7 +461,7 @@ def portfolio_command(
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1) from exc
 
-    verification: dict[str, Any] | None = None
+    verification: Optional[dict[str, Any] ] = None
     if verify:
         verification = verify_portfolio_rollup(report)
 
@@ -484,7 +484,7 @@ def portfolio_command(
 
 
 def runway_command(
-    folder: str | None = typer.Option(
+    folder: Optional[str ] = typer.Option(
         None, "--folder", help="Seller data folder to simulate cash runway for"
     ),
     demo: bool = typer.Option(
@@ -492,13 +492,13 @@ def runway_command(
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
-    opening_cash: float | None = typer.Option(
+    opening_cash: Optional[float ] = typer.Option(
         None,
         "--opening-cash",
         help="Opening bank cash in USD (defaults to $850 on demo, $2500 on folder)",
     ),
     horizon: int = typer.Option(30, "--horizon", help="Forecast horizon in days (1..365)"),
-    payout_lag: int | None = typer.Option(
+    payout_lag: Optional[int ] = typer.Option(
         None,
         "--payout-lag",
         help="Marketplace payout settlement lag in days (defaults to 3d on demo, 2d on folder)",
@@ -555,7 +555,7 @@ def runway_command(
 
 
 def tax_season_command(
-    folder: str | None = typer.Option(
+    folder: Optional[str ] = typer.Option(
         None, "--folder", help="Seller data folder to reconcile for 1099-K / Schedule C"
     ),
     demo: bool = typer.Option(
@@ -564,7 +564,7 @@ def tax_season_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
     tax_year: int = typer.Option(2026, "--tax-year", help="IRS tax year (>= 2000)"),
-    form_1099k: float | None = typer.Option(
+    form_1099k: Optional[float ] = typer.Option(
         None, "--form-1099k", help="Optional reported Form 1099-K Box 1a gross receipts (USD)"
     ),
     federal_pct: float = typer.Option(
@@ -576,7 +576,7 @@ def tax_season_command(
     home_office: float = typer.Option(
         0.0, "--home-office", help="Schedule C Line 30 home office deduction (USD)"
     ),
-    vault_balance: float | None = typer.Option(
+    vault_balance: Optional[float ] = typer.Option(
         None, "--vault-balance", help="Current Tax Reserve Vault balance (USD)"
     ),
     csv_out: bool = typer.Option(
@@ -634,7 +634,7 @@ def tax_season_command(
 
 
 def cfo_command(
-    folder: str | None = typer.Option(
+    folder: Optional[str ] = typer.Option(
         None, "--folder", help="Seller data folder to orchestrate Autonomous CFO Brief for"
     ),
     demo: bool = typer.Option(
@@ -655,7 +655,7 @@ def cfo_command(
         "--verify",
         help="Run verify_cfo_brief cryptographic Merkle & conservation verification (exits 1 if tampered)",
     ),
-    html_out: str | None = typer.Option(
+    html_out: Optional[str ] = typer.Option(
         None,
         "--html-out",
         help="Optional output file path to write zero-CDN strict-CSP cfo_brief.html",
@@ -702,11 +702,11 @@ def cfo_command(
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1) from exc
 
-    verification: dict[str, Any] | None = None
+    verification: Optional[dict[str, Any] ] = None
     if verify:
         verification = verify_cfo_brief(brief)
 
-    written_html_path: str | None = None
+    written_html_path: Optional[str ] = None
     if html_out:
         target = Path(html_out).expanduser()
         if target.exists() and target.is_dir():
@@ -745,7 +745,7 @@ def subscriptions_command(
         help="Analyze built-in 15-account DTC subscription ledger across 3 plan tiers",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help="Path to JSON or CSV file containing subscription records",
@@ -807,13 +807,13 @@ def nexus_command(
         help="Audit built-in trailing-12-month multi-state US order demo",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help="Path to JSON or CSV file containing multi-state order records",
     ),
     registered: Annotated[
-        list[str] | None,
+        Optional[list[str] ],
         typer.Option(
             "--registered",
             help="Registered US state codes/names (comma-separated or repeatable, e.g. --registered NY,CA)",
@@ -836,7 +836,7 @@ def nexus_command(
         render_nexus_terminal,
     )
 
-    registered_states: list[str] | None = None
+    registered_states: Optional[list[str] ] = None
     if registered:
         parsed_states: list[str] = []
         for entry in registered:
@@ -882,7 +882,7 @@ def payouts_command(
         help="Reconcile built-in 4-processor demo settlement & bank-deposit dataset",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"batches": [...], "bank_deposits": [...]} or batch list) or CSV',
@@ -929,7 +929,7 @@ def chargebacks_command(
         help="Audit built-in 350-order Visa VAMP / Mastercard ECP & return-fraud demo",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help="Path to JSON or CSV file containing order, return, and chargeback events",
@@ -991,13 +991,13 @@ def statements_command(
         help="Build built-in Q3 2026 DTC brand GAAP 3-statement financial package",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help="Path to JSON file containing accounting period_data",
     ),
     shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
-    html_out: str | None = typer.Option(
+    html_out: Optional[str ] = typer.Option(
         None,
         "--html-out",
         help="Optional output path to write zero-CDN strict-CSP statements.html lender pack",
@@ -1017,7 +1017,7 @@ def statements_command(
 
     try:
         period_data: dict[str, Any]
-        shop_arg: str | None
+        shop_arg: Optional[str ]
         if file:
             loaded = _load_records_file(file, kind="Financial period")
             if not isinstance(loaded, dict):
@@ -1040,7 +1040,7 @@ def statements_command(
             shop=shop_arg,
         )
 
-        written_html_path: str | None = None
+        written_html_path: Optional[str ] = None
         if html_out:
             target = Path(html_out).expanduser()
             if target.exists() and target.is_dir():
@@ -1073,17 +1073,17 @@ def ar_aging_command(
         help="Audit built-in 6-account, 10-invoice B2B wholesale AR demo ledger",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"accounts": [...], "invoices": [...]} or invoice list) or CSV',
     ),
-    as_of: str | None = typer.Option(
+    as_of: Optional[str ] = typer.Option(
         None,
         "--as-of",
         help="Valuation date in ISO format YYYY-MM-DD (overrides ledger as_of_date)",
     ),
-    credit_sales: float | None = typer.Option(
+    credit_sales: Optional[float ] = typer.Option(
         None,
         "--credit-sales",
         help="Period credit sales in USD for DSO calculation (>= 0)",
@@ -1141,7 +1141,7 @@ def budget_variance_command(
         help="Analyze built-in FY 2026 YTD Q3 DTC operating budget & 4-SKU price/volume demo",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"lines": [...], "sku_pv": [...]}) or CSV of P&L budget lines',
@@ -1165,7 +1165,7 @@ def budget_variance_command(
 
     try:
         plan_data: dict[str, Any]
-        shop_arg: str | None
+        shop_arg: Optional[str ]
         if file:
             loaded = _load_records_file(file, kind="Budget plan")
             plan_data = loaded if isinstance(loaded, dict) else {"lines": loaded}
@@ -1212,17 +1212,17 @@ def payroll_command(
         help="Audit built-in 6-employee monthly payroll burden, commissions & LER demo",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: str | None = typer.Option(
+    file: Optional[str ] = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"employees": [...]} or employee list) or CSV of employees',
     ),
-    net_revenue: float | None = typer.Option(
+    net_revenue: Optional[float ] = typer.Option(
         None,
         "--net-revenue",
         help="Optional period net revenue (USD >= 0) for Payroll % of Revenue & Rev/FTE",
     ),
-    gross_profit: float | None = typer.Option(
+    gross_profit: Optional[float ] = typer.Option(
         None,
         "--gross-profit",
         help="Optional period gross profit (USD) for Labor Efficiency Ratio (LER)",
@@ -1241,7 +1241,7 @@ def payroll_command(
 
     try:
         roster_data: dict[str, Any] | list[dict[str, Any]]
-        shop_arg: str | None
+        shop_arg: Optional[str ]
         if file:
             loaded = _load_records_file(file, kind="Payroll roster")
             if isinstance(loaded, list) and Path(file).expanduser().suffix.lower() == ".csv":
