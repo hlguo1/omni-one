@@ -2,18 +2,20 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 from typing import Any
 
 try:
     from ._common import (
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_negative_amount_raw,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_money_signed,
@@ -22,12 +24,13 @@ try:
 except Exception:
     from omni_one.connectors._common import (  # type: ignore
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_negative_amount_raw,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_money_signed,
@@ -52,6 +55,10 @@ HEADER_ALIASES: dict[str, str] = {
     "source_id": "source_id",
     "Invoice ID": "invoice_id",
     "invoice_id": "invoice_id",
+    "payment_metadata[order_id]": "meta_order_id",
+    "payment_metadata[order]": "meta_order_id",
+    "payment_metadata[order_number]": "meta_order_id",
+    "charge_metadata[order_id]": "meta_order_id",
     "metadata[order_id]": "meta_order_id",
     "metadata.order_id": "meta_order_id",
     "Order": "meta_order_id",
@@ -65,24 +72,43 @@ HEADER_ALIASES: dict[str, str] = {
     "Available On": "available_on",
     "available_on_utc": "available_on",
     "Created At": "date",
-    "Description": "product",
-    "description": "product",
+    "payment_metadata[product]": "meta_product",
+    "payment_metadata[product_name]": "meta_product",
+    "payment_metadata[item]": "meta_product",
+    "payment_metadata[item_name]": "meta_product",
+    "payment_metadata[title]": "meta_product",
+    "charge_metadata[product]": "meta_product",
     "metadata[product]": "meta_product",
     "metadata.product": "meta_product",
+    "Description": "product",
+    "description": "product",
     "Product": "product",
     "Item": "product",
     "Title": "product",
     "Statement Descriptor": "statement_descriptor",
     "Listing": "product",
+    "payment_metadata[sku]": "sku",
+    "payment_metadata[item_sku]": "sku",
+    "payment_metadata[product_sku]": "sku",
+    "charge_metadata[sku]": "sku",
     "SKU": "sku",
     "sku": "sku",
     "metadata[sku]": "sku",
     "metadata.sku": "sku",
+    "payment_metadata[qty]": "qty",
+    "payment_metadata[quantity]": "qty",
+    "payment_metadata[units]": "qty",
+    "charge_metadata[qty]": "qty",
+    "charge_metadata[quantity]": "qty",
     "Quantity": "qty",
     "Qty": "qty",
     "Units": "qty",
     "metadata[qty]": "qty",
     "metadata.qty": "qty",
+    "payment_metadata[items]": "meta_items",
+    "payment_metadata[line_items]": "meta_items",
+    "metadata[items]": "meta_items",
+    "metadata[line_items]": "meta_items",
     "Amount": "gmv",
     "amount": "gmv",
     "Gross": "gmv",
@@ -95,6 +121,15 @@ HEADER_ALIASES: dict[str, str] = {
     "customer_facing_currency": "customer_facing_currency",
     "Unit Price": "gmv_unit",
     "Price": "gmv_unit",
+    "Tax": "sales_tax",
+    "Taxes": "sales_tax",
+    "Sales Tax": "sales_tax",
+    "Tax Amount": "sales_tax",
+    "tax": "sales_tax",
+    "metadata[tax]": "sales_tax",
+    "payment_metadata[tax]": "sales_tax",
+    "payment_metadata[sales_tax]": "sales_tax",
+    "charge_metadata[tax]": "sales_tax",
     "Fee": "fees",
     "fee": "fees",
     "Fees": "fees",
@@ -146,16 +181,40 @@ _SKIP_STATUSES = {"failed", "canceled", "cancelled", "pending"}
 
 _QTY_PREFIX_RE = re.compile(r"^\s*(\d{1,4})\s*[x×]\s+(.+?)\s*$", re.I)
 _QTY_SUFFIX_RE = re.compile(r"^(.+?)\s*\(?\s*(?:qty[:\s]*|x\s*)(\d{1,4})\s*\)?\s*$", re.I)
-_ORDER_REF_RE = re.compile(
-    r"(?:Order\s*#?\s*|Invoice\s*#?\s*|#|\b)(\d{3}-\d{7}-\d{7}|(?:ORD|INV|E)[-_]?[A-Za-z0-9]{2,}|[0-9]{3,})\b",
+_GENERIC_DESC_RE = re.compile(
+    r"^(?:payment|charge|stripe\s+(?:charge|payment)|order|invoice|checkout|purchase|sale|online\s+order)?\s*(?:for\s+)?(?:(?:order|invoice)\s*#?\s*)?(?:#?[A-Za-z0-9\-_]{3,}|\d+)?\s*$",
     re.I,
 )
+_META_BRACKET_RE = re.compile(r"^(?:payment_metadata|charge_metadata|metadata)\[([^\]]+)\]$", re.I)
 
 
 def _estimate_fee(gmv_abs: float) -> float:
     if gmv_abs <= 0:
         return 0.0
     return round(gmv_abs * FEE_RATE + FEE_FIXED, 2)
+
+
+def _allocate_cents(total_amount: float, weights: list[float]) -> list[float]:
+    total_cents = int(round(total_amount * 100))
+    n = len(weights)
+    if n <= 0:
+        return []
+    if n == 1:
+        return [round(total_cents / 100.0, 2)]
+    w_sum = sum(max(w, 0.0) for w in weights)
+    if w_sum <= 0.0:
+        weights = [1.0] * n
+        w_sum = float(n)
+    out: list[int] = []
+    acc = 0
+    for i, w in enumerate(weights):
+        if i == n - 1:
+            part = total_cents - acc
+        else:
+            part = int(round(total_cents * (max(w, 0.0) / w_sum)))
+            acc += part
+        out.append(part)
+    return [round(c / 100.0, 2) for c in out]
 
 
 def _extract_qty_and_desc(raw_desc: str, explicit_qty_raw: str) -> tuple[int, str]:
@@ -187,6 +246,78 @@ def _extract_order_ref(text: str) -> str:
     return ""
 
 
+def _scan_dynamic_metadata(row: dict[str, Any], norm: dict[str, str]) -> None:
+    """Capture any payment_metadata[...]/charge_metadata[...]/metadata[...] variants into norm."""
+    for raw_k, raw_v in row.items():
+        if raw_k is None or raw_v is None:
+            continue
+        val = str(raw_v).strip()
+        if not val:
+            continue
+        m = _META_BRACKET_RE.match(str(raw_k).strip())
+        if not m:
+            continue
+        inner = m.group(1).strip().lower()
+        if inner in ("sku", "item_sku", "product_sku") and not norm.get("sku"):
+            norm["sku"] = val
+        elif inner in ("product", "product_name", "item", "item_name", "title") and not norm.get("meta_product"):
+            norm["meta_product"] = val
+        elif inner in ("order_id", "order", "order_number") and not norm.get("meta_order_id"):
+            norm["meta_order_id"] = val
+        elif inner in ("qty", "quantity", "units") and not norm.get("qty"):
+            norm["qty"] = val
+        elif inner in ("items", "line_items") and not norm.get("meta_items"):
+            norm["meta_items"] = val
+        elif inner in ("tax", "sales_tax", "tax_amount") and not norm.get("sales_tax"):
+            norm["sales_tax"] = val
+
+
+def _parse_meta_items(raw_items: str) -> list[dict[str, Any]]:
+    s = (raw_items or "").strip()
+    if not s:
+        return []
+    out: list[dict[str, Any]] = []
+    if s.startswith("["):
+        with contextlib.suppress(Exception):
+            parsed = json.loads(s)
+            if isinstance(parsed, list):
+                for it in parsed:
+                    if isinstance(it, dict):
+                        prod = str(it.get("product") or it.get("name") or it.get("title") or it.get("sku") or "").strip()
+                        sku = str(it.get("sku") or "").strip()
+                        qty = abs(int(float(it.get("qty") or it.get("quantity") or 1)))
+                        wt = float(it.get("amount") or it.get("total") or it.get("price") or qty)
+                        if prod or sku:
+                            out.append({"product": prod or sku, "sku": sku, "qty": max(1, qty), "weight": max(wt, 0.01)})
+                    elif isinstance(it, str) and it.strip():
+                        q, p = _extract_qty_and_desc(it, "")
+                        out.append({"product": p, "sku": "", "qty": max(1, q), "weight": float(max(1, q))})
+                return out
+    for part in re.split(r"\s*(?:[;|]|,\s*(?=\d{1,4}\s*[x×]\s+))\s*", s):
+        part = part.strip()
+        if not part:
+            continue
+        q, p = _extract_qty_and_desc(part, "")
+        if p:
+            out.append({"product": p, "sku": "", "qty": max(1, q), "weight": float(max(1, q))})
+    return out
+
+
+def _is_generic_or_missing_product(raw_desc: str, cleaned_product: str) -> bool:
+    if not cleaned_product or cleaned_product.lower() in ("unknown", "none", "n/a"):
+        return True
+    s = (raw_desc or cleaned_product).strip()
+    if "@" in s and " " not in s:
+        return True
+    if _GENERIC_DESC_RE.fullmatch(s):
+        return True
+    # Also flag if removing order refs leaves nothing meaningful
+    stripped = re.sub(r"(?:order|invoice)\s*#?\s*[A-Za-z0-9\-_]+", "", s, flags=re.I)
+    stripped = re.sub(r"#[A-Za-z0-9\-_]+", "", stripped)
+    stripped = re.sub(r"[^a-zA-Z]+", "", stripped).strip().lower()
+    return stripped in ("", "payment", "charge", "stripe", "order", "invoice", "purchase", "sale", "for")
+
+
 def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> list[dict[str, Any]]:
     try:
         if not rows:
@@ -198,17 +329,14 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> l
             if not (vals & {"order_id", "reporting_category", "gmv", "source_id"}):
                 return []
 
+        prio_map = header_priority_map(fieldnames, HEADER_ALIASES)
         has_fees_col = any(v == "fees" for v in fmap.values())
         events: list[dict[str, Any]] = []
 
         for idx, row in enumerate(rows, 2):
             try:
-                norm: dict[str, str] = {}
-                for raw, val in row.items():
-                    canon = fmap.get(str(raw), norm_header(str(raw)))
-                    s = "" if val is None else str(val).strip()
-                    if canon not in norm or not norm[canon]:
-                        norm[canon] = s
+                norm = canon_row_by_priority(row, fmap, HEADER_ALIASES, prio_map)
+                _scan_dynamic_metadata(row, norm)
 
                 rep_cat = (norm.get("reporting_category") or "").strip().lower()
                 type_raw = (norm.get("type") or "").strip()
@@ -222,22 +350,24 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> l
 
                 btx_id = (norm.get("order_id") or "").strip()
                 source_id = (norm.get("source_id") or "").strip()
+                payment_intent_id = (norm.get("payment_intent_id") or "").strip()
                 invoice_id = (norm.get("invoice_id") or "").strip()
                 meta_order_id = (norm.get("meta_order_id") or "").strip()
+                meta_items_raw = (norm.get("meta_items") or "").strip()
                 date_raw = (norm.get("date") or norm.get("available_on") or "").strip()
                 sku = (norm.get("sku") or "").strip()
-
-                raw_desc = (
-                    norm.get("meta_product")
-                    or norm.get("product")
+                meta_prod = (norm.get("meta_product") or "").strip()
+                desc_prod = (
+                    norm.get("product")
                     or norm.get("item")
                     or norm.get("statement_descriptor")
                     or ""
                 ).strip()
+                raw_desc = (meta_prod or desc_prod).strip()
                 qty_raw = norm.get("qty") or ""
                 qty_extracted, product = _extract_qty_and_desc(raw_desc, qty_raw)
 
-                ref_oid = meta_order_id or invoice_id or _extract_order_ref(raw_desc)
+                ref_oid = meta_order_id or invoice_id or _extract_order_ref(desc_prod or raw_desc)
                 primary_oid = meta_order_id or invoice_id or btx_id or source_id
 
                 gmv_raw = (norm.get("gmv") or norm.get("amount") or norm.get("total")
@@ -245,6 +375,7 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> l
                 unit_raw = norm.get("gmv_unit") or norm.get("price") or ""
                 fees_raw = norm.get("fees") or ""
                 net_raw = norm.get("net_col") or ""
+                tax_raw = norm.get("sales_tax") or ""
                 customer = (norm.get("customer") or "").strip()
                 currency_raw = norm.get("currency") or ""
                 payout_id = (norm.get("automatic_payout_id") or "").strip()
@@ -278,12 +409,15 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> l
                     ))
                     continue
 
-                gmv_abs = parse_money_abs(gmv_raw)
-                if gmv_abs == 0 and unit_raw:
+                raw_gmv_abs = parse_money_abs(gmv_raw)
+                if raw_gmv_abs == 0 and unit_raw:
                     with contextlib.suppress(Exception):
-                        gmv_abs = round(parse_money_abs(unit_raw) * abs(qty_extracted), 2)
-                if gmv_abs < 0.005:
+                        raw_gmv_abs = round(parse_money_abs(unit_raw) * abs(qty_extracted), 2)
+                if raw_gmv_abs < 0.005:
                     continue
+
+                tax_abs = parse_money_abs(tax_raw)
+                gmv_abs = round(raw_gmv_abs - tax_abs, 2) if (tax_abs >= 0.005 and raw_gmv_abs > tax_abs) else raw_gmv_abs
 
                 # Refund / dispute detection via reporting_category, type, status, or negative gross
                 refund = is_refund(rep_cat or type_raw, status_raw, qty_raw, gmv_raw, qty_extracted)
@@ -297,14 +431,57 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> l
                 elif has_fees_col and refund:
                     fees_val = 0.0
                 else:
-                    fees_val = _estimate_fee(gmv_abs)
+                    fees_val = _estimate_fee(raw_gmv_abs)
                     fees_est = fees_val > 0
 
                 ship_abs = 0.0
-                if norm.get("shipping") and any(
+                if not refund and norm.get("shipping") and any(
                     k.strip().lower() in ("shipping", "postage", "delivery") for k in fieldnames
                 ):
                     ship_abs = parse_money_abs(norm.get("shipping") or "")
+
+                parsed_items = _parse_meta_items(meta_items_raw) if (meta_items_raw and not refund) else []
+                extra: dict[str, Any] = {}
+                if btx_id:
+                    extra["balance_transaction_id"] = btx_id
+                if source_id:
+                    extra["source_id"] = source_id
+                if payment_intent_id:
+                    extra["payment_intent_id"] = payment_intent_id
+                if payout_id:
+                    extra["automatic_payout_id"] = payout_id
+                if rep_cat:
+                    extra["reporting_category"] = rep_cat
+                if ref_oid:
+                    extra["referenced_order_id"] = ref_oid
+
+                if parsed_items:
+                    alloc_gmvs = _allocate_cents(gmv_abs, [it["weight"] for it in parsed_items])
+                    for pos, it in enumerate(parsed_items):
+                        events.append(build_event(
+                            CHANNEL, source_file, idx, ts, primary_oid,
+                            it["product"], it["qty"], alloc_gmvs[pos],
+                            fees_val if pos == 0 else 0.0,
+                            ship_abs if pos == 0 else 0.0,
+                            customer, status_raw or cat_or_type, "order_gmv", currency,
+                            fees_estimated=fees_est if pos == 0 else False,
+                            is_completed_sale=(pos == 0),
+                            sku=it["sku"] or sku,
+                            extra_meta=extra or None,
+                        ))
+                    continue
+
+                unmatched_prod = (
+                    not refund
+                    and not meta_prod
+                    and not sku
+                    and _is_generic_or_missing_product(raw_desc, product)
+                )
+                if unmatched_prod:
+                    extra["product_unmatched"] = True
+                    extra["cogs_warning"] = (
+                        "Stripe charge has no product or SKU metadata; COGS cannot be matched cleanly"
+                    )
 
                 if not product or product.lower() in ("unknown", "none", ""):
                     product = sku or f"order:{primary_oid or idx}"
@@ -319,18 +496,6 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "stripe.csv") -> l
                     gmv_out = abs(gmv_abs)
                     signal = "order_gmv"
                     completed = True
-
-                extra: dict[str, Any] = {}
-                if btx_id:
-                    extra["balance_transaction_id"] = btx_id
-                if source_id:
-                    extra["source_id"] = source_id
-                if payout_id:
-                    extra["automatic_payout_id"] = payout_id
-                if rep_cat:
-                    extra["reporting_category"] = rep_cat
-                if ref_oid:
-                    extra["referenced_order_id"] = ref_oid
 
                 events.append(build_event(
                     CHANNEL, source_file, idx, ts, primary_oid,

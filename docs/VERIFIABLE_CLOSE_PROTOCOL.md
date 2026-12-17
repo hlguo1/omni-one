@@ -97,6 +97,11 @@ Invoke `verify_close` over standard MCP JSON-RPC 2.0 (`2024-11-05`) via `python3
 
 Open `web/accountant/index.html` (even via `file://` with WiFi off), paste `close.json` + `proof.json`, and click **Verify VCP Proof (Offline)**. `web/accountant/app.js` runs pure Web Crypto `SHA-256` with RFC-8785 JCS canonicalization, RFC-6962 §2.1 Merkle hashing, count binding, and optional external anchor checks (`verifyVcpOffline(proof, close, expectedChainHash)`) directly in the browser — zero server calls, zero CDN.
 
+### 5. Physical `[source_file:line]` Citation Grounding & Recompute Parity
+
+- **Exact Physical Coordinates**: Every extracted event carries its true 1-indexed physical line number in the originating file (accounting for CSV report preambles, blank lines, multiline quoted cells, paired Etsy Orders + Items exports, subdirectory-relative paths, and single-line JSON DMs).
+- **Deterministic Recompute (`verify --recompute`)**: Re-ingesting `source_folder` deterministically reproduces identical KPIs (net completed orders, tax-excluded GMV, rebate/refund accounting, and cross-file deduplication), identical canonical `close_digest`, and 100% grounded `[file:line]` claims.
+
 ---
 
 *Implementation: [`src/omni_one/core/proof.py`](../src/omni_one/core/proof.py) · Offline JS Verifier: [`web/accountant/app.js`](../web/accountant/app.js) · Tests: [`tests/unit/test_proof_vcp.py`](../tests/unit/test_proof_vcp.py)*

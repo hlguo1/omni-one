@@ -464,7 +464,7 @@ def test_shopify_duties_refund_eur():
     assert len(refunds) == 1
     assert refunds[0]["metadata"]["gmv"] == pytest.approx(-42.00)
     assert round(sum(e["metadata"]["gmv"] for e in ev), 2) == pytest.approx(23.00)
-    assert round(sum(e["metadata"]["shipping"] for e in ev), 2) == pytest.approx(17.00)
+    assert round(sum(e["metadata"]["shipping"] for e in ev), 2) == pytest.approx(8.50)  # refunded #D-1002 contributes 0.0 shipping
 
 
 def test_etsy_ads_fee_heavy():

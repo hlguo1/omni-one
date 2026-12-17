@@ -7,11 +7,12 @@ from typing import Any
 try:
     from ._common import (
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_qty,
@@ -19,11 +20,12 @@ try:
 except Exception:
     from omni_one.connectors._common import (  # type: ignore
         build_event,
+        canon_row_by_priority,
         canonicalize_headers,
         detect_currency_code,
         has_known_fields,
+        header_priority_map,
         is_refund,
-        norm_header,
         parse_date,
         parse_money_abs,
         parse_qty,
@@ -85,6 +87,10 @@ HEADER_ALIASES: dict[str, str] = {
     "Subtotal": "subtotal",
     "Taxes": "taxes",
     "Tax": "taxes",
+    "Sales Tax": "taxes",
+    "Tax Amount": "taxes",
+    "Order Tax": "taxes",
+    "Total Tax": "taxes",
     "Discount Amount": "discount_amount",
     "Gross": "gross",
     "Sales": "sales",
@@ -178,18 +184,14 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
             if not (vals & {"total", "subtotal", "gmv_unit", "order_id", "sku"}):
                 return []
 
+        prio_map = header_priority_map(fieldnames, HEADER_ALIASES)
         has_refunded_col = any(v == "refunded_amount" for v in fmap.values())
         legacy_price_is_row_gmv = _is_legacy_settlement_schema(fieldnames)
 
         # Canonicalize rows strictly without column-order dependence
         parsed_rows: list[tuple[int, dict[str, Any], dict[str, str]]] = []
         for idx, row in enumerate(rows, 2):
-            norm: dict[str, str] = {}
-            for raw, val in row.items():
-                canon = fmap.get(str(raw), norm_header(str(raw)))
-                s = "" if val is None else str(val).strip()
-                if canon not in norm or not norm[canon]:
-                    norm[canon] = s
+            norm = canon_row_by_priority(row, fmap, HEADER_ALIASES, prio_map)
             parsed_rows.append((idx, row, norm))
 
         # Group line rows by order_id (preserving order of first appearance)
@@ -216,6 +218,7 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                 currency_raw = ""
                 total_raw = ""
                 subtotal_raw = ""
+                taxes_raw = ""
                 fees_raw = ""
                 ship_raw = ""
                 refunded_raw = ""
@@ -241,6 +244,8 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                         total_raw = _pick_first_present(n, ("total", "gmv", "gross", "sales", "amount"))
                     if not subtotal_raw:
                         subtotal_raw = n.get("subtotal") or ""
+                    if not taxes_raw:
+                        taxes_raw = n.get("taxes") or ""
                     if not fees_raw:
                         fees_raw = n.get("fees") or ""
                     if not ship_raw:
@@ -286,19 +291,28 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                         "line_val": line_val,
                     })
 
-                order_total_abs = parse_money_abs(total_raw)
-                if order_total_abs < 0.005:
-                    order_total_abs = parse_money_abs(subtotal_raw)
-                if order_total_abs < 0.005:
+                ship_abs = parse_money_abs(ship_raw)
+                taxes_abs = parse_money_abs(taxes_raw)
+                raw_total_abs = parse_money_abs(total_raw)
+                subtotal_abs = parse_money_abs(subtotal_raw)
+
+                if raw_total_abs >= 0.005:
+                    if taxes_abs >= 0.005 and raw_total_abs > taxes_abs:
+                        order_total_abs = round(raw_total_abs - taxes_abs, 2)
+                    else:
+                        order_total_abs = raw_total_abs
+                elif subtotal_abs >= 0.005:
+                    order_total_abs = round(subtotal_abs + ship_abs, 2)
+                else:
                     order_total_abs = round(sum(le["line_val"] for le in line_entries), 2)
                 if order_total_abs < 0.005:
                     continue
 
-                ship_abs = parse_money_abs(ship_raw)
                 fees_abs = parse_money_abs(fees_raw)
                 fees_est = False
                 if fees_abs == 0:
-                    fees_abs = _estimate_fee(order_total_abs)
+                    fee_basis = raw_total_abs if raw_total_abs >= 0.005 else order_total_abs
+                    fees_abs = _estimate_fee(fee_basis)
                     fees_est = fees_abs > 0
 
                 refunded_abs = parse_money_abs(refunded_raw)
@@ -311,16 +325,17 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                 line_gmvs = _allocate_cents(order_total_abs, weights)
 
                 if has_refunded_col:
-                    if fin_low == "refunded" or refunded_abs >= order_total_abs - 0.01:
-                        eff_refund = refunded_abs if refunded_abs >= 0.005 else order_total_abs
-                        # Record gross charge lines (not completed sale) + offsetting refund so net = 0 and reconciliation matches Stripe
+                    full_threshold = (raw_total_abs if raw_total_abs >= 0.005 else order_total_abs) - 0.01
+                    if fin_low == "refunded" or refunded_abs >= full_threshold:
+                        eff_refund = order_total_abs
+                        # Record gross charge lines (not completed sale) + offsetting refund so net = 0 and shipping = 0 on full refunds
                         for pos, le in enumerate(line_entries):
                             q = abs(le["qty"] if le["qty"] != 0 else 1)
                             events.append(build_event(
                                 CHANNEL, source_file, le["line_no"], ts, order_id,
                                 le["product"], q, line_gmvs[pos],
                                 fees_abs if pos == 0 else 0.0,
-                                ship_abs if pos == 0 else 0.0,
+                                0.0,
                                 customer, status_raw, "order_gmv", currency,
                                 fees_estimated=fees_est if pos == 0 else False,
                                 is_completed_sale=False,
@@ -338,6 +353,7 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                         continue
 
                     if fin_low == "partially_refunded" or refunded_abs > 0.005:
+                        eff_partial = min(refunded_abs, order_total_abs)
                         for pos, le in enumerate(line_entries):
                             q = abs(le["qty"] if le["qty"] != 0 else 1)
                             events.append(build_event(
@@ -352,7 +368,7 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                             ))
                         events.append(build_event(
                             CHANNEL, source_file, first_line, ts, order_id,
-                            line_entries[0]["product"], 0, -round(refunded_abs, 2),
+                            line_entries[0]["product"], 0, -round(eff_partial, 2),
                             0.0, 0.0, customer, status_raw or "partially_refunded", "order_refund", currency,
                             fees_estimated=False,
                             is_completed_sale=False,
@@ -369,7 +385,7 @@ def parse_rows(rows: list[dict[str, Any]], source_file: str = "shopify.csv") -> 
                             CHANNEL, source_file, le["line_no"], ts, order_id,
                             le["product"], q, -line_gmvs[pos],
                             fees_abs if pos == 0 else 0.0,
-                            ship_abs if pos == 0 else 0.0,
+                            0.0,
                             customer, status_raw, "order_refund", currency,
                             fees_estimated=fees_est if pos == 0 else False,
                             is_completed_sale=False,

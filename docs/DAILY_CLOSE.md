@@ -87,3 +87,16 @@ POST /api/v1/seller/close {"demo":true,"locale":"zh"}   # 中文草稿
 `locale` ∈ `en es zh fr de` (see `src/omni_one/i18n/`). Only reply + PO drafts switch language;
 KPIs, reorder math, leaks, citations, and Tax Vault math are identical across locales (contract-tested).
 The Close PWA has a language dropdown; the CLI/API/MCP/SDK all accept `locale`.
+
+---
+
+## Accounting & Refund Conventions (v1 Canonical Rules)
+
+Every channel and ingest path uses one uniform, deterministic set of accounting rules:
+
+1. **Completed Orders (`kpis.orders`)**: Net completed orders where the grouped order (`(channel, normalized_order_id)`) has at least one positive sale event and net GMV after linked refunds exceeds `$0.005`. Fully refunded orders (`net_gmv <= $0.005`) are excluded uniformly across every channel (Shopify, Amazon, Etsy, PayPal, Stripe, WooCommerce, eBay, Square, TikTok, Faire); partially refunded orders (`net_gmv > $0.005`) remain counted as `1`.
+2. **Tax-Excluded GMV (`kpis.gmv`)**: Sales tax (`Taxes`, `Sales Tax`, `Order Sales Tax`, `product sales tax`, etc.) is excluded from GMV across all channels when totals are tax-inclusive.
+3. **Restock Shipping Convention**: Fully refunded orders contribute `$0.00` seller shipping cost across all channels.
+4. **Amazon Rebates & Shipping Credits**: Promotional rebates (`Promotional rebate` / `Promotional rebates`) are subtracted from GMV. Buyer `Shipping credits` are excluded from net profit via matching `Shipping Services` label expense rows when present, or booked into `shipping` when no `Shipping Services` row exists.
+5. **Website vs. Marketplace Separation**: Independent Stripe/PayPal/Square sales alongside marketplace CSVs count toward both `orders` and `gmv` unless the row explicitly references a marketplace order ID or originates from an explicit payout/settlement reconciliation file.
+6. **Overlap Deduplication & COGS Provenance**: Duplicate exports are deduplicated across distinct files before summing money while preserving multi-line items within each file. Fuzzy/variant-base/ambiguous/unmatched COGS resolutions are surfaced via `cogs_match_type`, `cogs_fuzzy_matched`, `cogs_unmatched`, and `cogs_warning` on `sku_pnl` and `sku_summary["cogs_warnings"]`.
