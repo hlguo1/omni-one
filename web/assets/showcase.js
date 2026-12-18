@@ -280,23 +280,6 @@
      4. Hero Live Interactive Close Workbench (CLI Readout + Ledger Specimen)
      ------------------------------------------------------------------------ */
   var personaTabsEl = document.getElementById("heroPersonaTabs");
-  var wbCmdText = document.getElementById("wbCmdText");
-  var wbCopyCmdBtn = document.getElementById("wbCopyCmdBtn");
-  var wbLatencyPill = document.getElementById("wbLatencyPill");
-  var wbCliLines = document.getElementById("wbCliLines");
-  var wbTelLatency = document.getElementById("wbTelLatency");
-  var wbTelClaims = document.getElementById("wbTelClaims");
-  var wbTelHealth = document.getElementById("wbTelHealth");
-  var spGmv = document.getElementById("spGmv");
-  var spChannelSummary = document.getElementById("spChannelSummary");
-  var spProfit = document.getElementById("spProfit");
-  var spMargin = document.getElementById("spMargin");
-  var spSafe = document.getElementById("spSafe");
-  var spSafeNote = document.getElementById("spSafeNote");
-  var spCaption = document.getElementById("spPlateCaption");
-  var spAction = document.getElementById("spUrgentNote");
-  var spDigest = document.getElementById("spDigest");
-
   function renderHeroPersona(pid, animate) {
     var p = DATA.PERSONAS[pid] || DATA.PERSONAS.maya;
     if (personaTabsEl) {
@@ -304,63 +287,28 @@
       for (var i = 0; i < btns.length; i++) {
         var active = btns[i].getAttribute("data-persona") === p.id;
         btns[i].classList.toggle("active", active);
-        btns[i].setAttribute("aria-selected", String(active));
+        btns[i].setAttribute("aria-pressed", String(active));
       }
     }
 
-    // 1. Live Obsidian CLI Execution Readout
-    if (wbCmdText) wbCmdText.textContent = p.cmd;
-    if (wbCopyCmdBtn) wbCopyCmdBtn.setAttribute("data-copy", p.cmd);
-    if (wbLatencyPill) wbLatencyPill.textContent = p.latency;
-    if (wbTelLatency) wbTelLatency.textContent = p.latency;
-    if (wbTelClaims) wbTelClaims.textContent = p.claimsCount;
-    if (wbTelHealth) wbTelHealth.textContent = p.healthScore;
-
-    if (wbCliLines) {
-      var citeTags = (p.citations || []).slice(0, 3).map(function (c) {
-        return '<span class="hl-cite">[' + escHtml(c) + "]</span>";
-      }).join(" ");
-      var channelsJoined = (p.channels || []).map(escHtml).join(" · ");
-
-      wbCliLines.innerHTML =
-        '<div class="wb-cli-row">' +
-          '<span class="wb-k">sniffed</span>' +
-          '<span class="wb-v"><span class="hl-val">' + channelsJoined + '</span> <span class="hl-dim">(' + (p.channels ? p.channels.length : 4) + ' sources)</span></span>' +
-        "</div>" +
-        '<div class="wb-cli-row">' +
-          '<span class="wb-k">parsed</span>' +
-          '<span class="wb-v"><span class="hl-ok">' + escHtml(p.ordersCount) + '</span> · <span class="hl-val">' + escHtml(p.claimsCount) + ' claims</span> · latency <span class="hl-ok">' + escHtml(p.latency) + "</span></span>" +
-        "</div>" +
-        '<div class="wb-cli-row">' +
-          '<span class="wb-k">cited</span>' +
-          '<span class="wb-v">' + citeTags + "</span>" +
-        "</div>" +
-        '<div class="wb-cli-row">' +
-          '<span class="wb-k">health</span>' +
-          '<span class="wb-v"><span class="hl-ok">' + escHtml(p.healthScore) + " " + escHtml(p.healthBadge) + '</span> · tax_vault <span class="hl-key">' + fmtUsd(p.taxVault) + '</span> · restock <span class="hl-key">' + fmtUsd(p.restock) + "</span></span>" +
-        "</div>" +
-        '<div class="wb-cli-row">' +
-          '<span class="wb-k">vcp v1</span>' +
-          '<span class="wb-v">merkle_root <span class="hl-ok">' + escHtml(p.digest) + '</span> <span class="hl-dim">· RFC-6962 SEALED</span></span>' +
-        "</div>";
-
-      if (animate) {
-        wbCliLines.classList.remove("wb-flash");
-        void wbCliLines.offsetWidth;
-        wbCliLines.classList.add("wb-flash");
-      }
-    }
-
-    // 2. Synchronized Verified Ledger Specimen Strip
-    if (spGmv) spGmv.textContent = fmtUsd(p.gmv);
-    if (spChannelSummary) spChannelSummary.textContent = p.channelsShort;
-    if (spProfit) spProfit.textContent = fmtUsd(p.trueProfit);
-    if (spMargin) spMargin.textContent = p.marginPct;
-    if (spSafe) spSafe.textContent = fmtUsd(p.safeSpend);
-    if (spSafeNote) spSafeNote.textContent = p.safeNote;
-    if (spCaption) spCaption.textContent = p.caption;
-    if (spAction) spAction.textContent = p.urgentNote;
-    if (spDigest) spDigest.textContent = "root " + p.digest;
+    var profit = Math.round(p.trueProfit * 100);
+    var sales = Math.round(p.gmv * 100);
+    var tax = Math.round(profit / 4);
+    var stock = Math.round(p.restock * 100);
+    var rows = [
+      ["Sales", sales], ["Costs", sales - profit, "#838391"],
+      ["Estimated profit", profit], ["Tax set-aside (25%)", tax, "#c8882f"],
+      ["Restock", stock, "#547fae"], ["Remaining profit", profit - tax - stock, "#138367"]
+    ];
+    document.getElementById("spPlateCaption").textContent = p.caption;
+    document.getElementById("spUrgentNote").textContent = p.urgentNote;
+    document.getElementById("exampleFigures").innerHTML = rows.map(function (r) {
+      var color = r[2] ? ' style="--key:' + r[2] + '"' : "";
+      return "<div" + color + "><dt>" + r[0] + "</dt><dd>" + fmtUsd(r[1] / 100) + "</dd></div>";
+    }).join("");
+    document.querySelector(".example-bar").innerHTML = rows.filter(function (r) { return r[2]; }).map(function (r) {
+      return '<span style="background:' + r[2] + ';width:' + (100 * r[1] / sales) + '%"></span>';
+    }).join("");
   }
 
   if (personaTabsEl) {
@@ -377,7 +325,7 @@
      ------------------------------------------------------------------------ */
   var onboardTabsEl = document.getElementById("onboardTrackTabs");
   var onboardStageEl = document.getElementById("onboardStage");
-  var activeTrackId = "unix";
+  var activeTrackId = "browser";
   var completedSteps = {};
 
   try {
@@ -428,7 +376,7 @@
     onboardStageEl.innerHTML =
       '<div class="onboard-summary-row">' +
         "<p>" + escHtml(track.summary) + "</p>" +
-        '<span class="onboard-progress-pill">' + doneCount + " / " + track.steps.length + " steps ready · " + escHtml(track.time) + "</span>" +
+        '<span class="onboard-progress-pill">' + doneCount + " / " + track.steps.length + " steps done</span>" +
       "</div>" +
       '<div class="step-cards">' + cardsHtml + "</div>";
   }
@@ -451,7 +399,7 @@
       renderOnboardWizard(activeTrackId);
     });
   }
-  renderOnboardWizard("unix");
+  renderOnboardWizard("browser");
 
   /* ------------------------------------------------------------------------
      6. Chapter II — Live Cryptographic Proof Lab + Geometric SVG Merkle Tree
@@ -534,7 +482,16 @@
     var rawVal = typeof overrideVal === "number" && !isNaN(overrideVal)
       ? overrideVal
       : parseFloat(claimValueInput.value);
-    if (isNaN(rawVal)) rawVal = entry.claim.value;
+    downloadCertBtn.disabled = !Number.isFinite(rawVal);
+    if (downloadCertBtn.disabled) {
+      verdictTitle.textContent = "Enter a number to check";
+      verdictSub.textContent = "";
+      verdictBadge.textContent = "—";
+      computedRootEl.textContent = "—";
+      merkleTreeSvg.replaceChildren();
+      merkleLadderEl.replaceChildren();
+      return;
+    }
 
     var candidate = {
       claim_id: entry.claim.claim_id,
@@ -550,7 +507,7 @@
     var ref = VCP.traceMerkleProof(entry.claim, entry.merkle_path, VCP.ANCHORED_ROOT);
 
     if (claimMetricLabel) claimMetricLabel.textContent = entry.label + " (" + entry.claim.claim_id + ")";
-    if (claimLeafIdxLabel) claimLeafIdxLabel.textContent = "Leaf #" + entry.leaf_index + " of 44 · Depth 6";
+    if (claimLeafIdxLabel) claimLeafIdxLabel.textContent = "Index " + entry.leaf_index + " of 44 · " + entry.merkle_path.length + " steps";
     if (presetAuthenticBtn) presetAuthenticBtn.textContent = "Authentic (" + entry.unitPrefix + entry.claim.value + entry.unitSuffix + ")";
     if (presetSmallTamperBtn) presetSmallTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaSmall + entry.unitSuffix;
     if (presetLargeTamperBtn) presetLargeTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaLarge + entry.unitSuffix;
@@ -558,10 +515,10 @@
     if (verdictSeal) {
       verdictSeal.classList.toggle("tampered", !res.verified);
       verdictTitle.textContent = res.verified
-        ? "VERIFIED — BIT-EXACT RFC-6962 MATCH"
-        : "TAMPER DETECTED — MERKLE ROOT MISMATCH";
+        ? "Sample matches"
+        : "Figure differs from sample";
       verdictSub.textContent = res.verified
-        ? "Recomputed SHA-256 root matches the sealed close digest across all 6 levels."
+        ? "The rebuilt evidence root matches this sample."
         : "Altering " + entry.claim.claim_id + " from " + entry.claim.value + " to " + rawVal + " invalidated every ancestor hash.";
       verdictBadge.textContent = res.verified ? "PASS" : "FAIL";
     }
@@ -669,22 +626,18 @@
     var salesRate = parseFloat(slSalesTax.value);
     var restock = parseFloat(slRestock.value);
 
-    var gmv = Number((baseGmv * (1 + liftPct / 100)).toFixed(2));
-    var isGolden = Math.abs(gmv - 274) < 0.01 && liftPct === 0;
-    var fees = isGolden ? 16.71 : Number((gmv * (16.71 / 274)).toFixed(2));
-    var shipping = isGolden ? 24.00 : Number((baseGmv * (24.00 / 274)).toFixed(2));
-    var cogs = isGolden ? 64.20 : Number((baseGmv * (64.20 / 274)).toFixed(2));
-    var trueProfit = Number((gmv - fees - shipping - cogs).toFixed(2));
-
-    var salesEscrow = Number((gmv * (salesRate / 100)).toFixed(2));
-    var incomeReserve = Number((Math.max(0, trueProfit) * (incRate / 100)).toFixed(2));
-    var totalTax = Number((salesEscrow + incomeReserve).toFixed(2));
-    var safeToSpend = Number((trueProfit - totalTax - restock).toFixed(2));
-    var quarterlyProj = Number((totalTax * (91.25 / 7)).toFixed(2));
-    var disputeBuffer = isGolden ? 102.75 : Number((gmv * 0.08).toFixed(2));
-    var afterRisk = Number((safeToSpend - disputeBuffer).toFixed(2));
-
-    document.getElementById("outGmv").textContent = fmtUsd(gmv);
+    // Work in cents. The price slider holds order volume constant.
+    var salesCents = Math.round(baseGmv * (100 + liftPct));
+    var feeCents = Math.round(salesCents * 1671 / 27400);
+    var shipCents = Math.round(baseGmv * 2400 / 274);
+    var goodsCents = Math.round(baseGmv * 6420 / 274);
+    var profitCents = salesCents - feeCents - shipCents - goodsCents;
+    var reserveCents = Math.round(salesCents * salesRate / 100) + Math.round(Math.max(0, profitCents) * incRate / 100);
+    var gmv = salesCents / 100, fees = feeCents / 100, shipping = shipCents / 100, cogs = goodsCents / 100;
+    var trueProfit = profitCents / 100, totalTax = reserveCents / 100;
+    var safeToSpend = (profitCents - reserveCents - restock * 100) / 100;
+    var quarterlyProj = reserveCents * 13 / 100;
+    document.getElementById("outGmv").textContent = fmtUsd(baseGmv);
     if (document.getElementById("outPriceLift")) {
       document.getElementById("outPriceLift").textContent = (liftPct > 0 ? "+" : "") + liftPct.toFixed(0) + "%";
     }
@@ -696,26 +649,24 @@
     document.getElementById("metricTaxVault").textContent = fmtUsd(totalTax);
     var mSafe = document.getElementById("metricSafeSpend");
     mSafe.textContent = fmtUsd(safeToSpend);
-    mSafe.className = "vmetric-v tabular " + (safeToSpend < 0 ? "bad" : (afterRisk < 0 ? "warn" : "safe"));
+    mSafe.className = "vmetric-v tabular " + (safeToSpend < 0 ? "bad" : "safe");
     document.getElementById("metricQuarterly").textContent = fmtUsd(quarterlyProj);
 
     var banner = document.getElementById("directiveBanner");
-    banner.className = "directive-banner" + (safeToSpend < 0 ? " deficit" : (afterRisk < 0 ? " tight" : ""));
-    document.getElementById("directiveStatus").textContent =
-      safeToSpend < 0 ? "DEFICIT" : (afterRisk < 0 ? "TIGHT · DISPUTE BUFFER " + fmtUsd(disputeBuffer) : "HEALTHY · BUFFER COVERED");
-    document.getElementById("directiveText").textContent = totalTax > 0
-      ? "Move " + fmtUsd(totalTax) + " to Tax Sub-Account today · Safe owner draw: " + fmtUsd(safeToSpend)
-      : "Tax rate 0% · Safe owner draw before taxes: " + fmtUsd(safeToSpend);
+    banner.className = "directive-banner" + (safeToSpend < 0 ? " deficit" : "");
+    document.getElementById("directiveStatus").textContent = safeToSpend < 0 ? "Shortfall" : "Remaining profit";
+    document.getElementById("directiveText").textContent = "After the price change, sales are " + fmtUsd(gmv) +
+      ". " + (safeToSpend < 0 ? "Costs and reserves exceed sales by " + fmtUsd(-safeToSpend) : fmtUsd(safeToSpend) + " remains before other bills") + ".";
 
     var bars = [
-      { label: "Gross GMV",   start: 0,                        end: gmv,                   delta: gmv,          kind: "neutral" },
+      { label: "Sales",   start: 0,                        end: gmv,                   delta: gmv,          kind: "neutral" },
       { label: "Fees",        start: gmv - fees,               end: gmv,                   delta: -fees,        kind: "deduct" },
       { label: "Shipping",    start: gmv - fees - shipping,    end: gmv - fees,            delta: -shipping,    kind: "deduct" },
-      { label: "COGS",        start: trueProfit,               end: gmv - fees - shipping, delta: -cogs,        kind: "deduct" },
-      { label: "True Profit", start: 0,                        end: trueProfit,            delta: trueProfit,   kind: "subtotal" },
-      { label: "Tax Vault",   start: trueProfit - totalTax,    end: trueProfit,            delta: -totalTax,    kind: "deduct" },
+      { label: "Goods",        start: trueProfit,               end: gmv - fees - shipping, delta: -cogs,        kind: "deduct" },
+      { label: "Profit", start: 0,                        end: trueProfit,            delta: trueProfit,   kind: "subtotal" },
+      { label: "Reserves",   start: trueProfit - totalTax,    end: trueProfit,            delta: -totalTax,    kind: "deduct" },
       { label: "Restock",     start: safeToSpend,              end: trueProfit - totalTax, delta: -restock,     kind: "deduct" },
-      { label: "Safe Spend",  start: Math.min(0, safeToSpend), end: Math.max(0, safeToSpend), delta: safeToSpend, kind: safeToSpend >= 0 ? "safe" : "deficit" }
+      { label: "Remaining",  start: Math.min(0, safeToSpend), end: Math.max(0, safeToSpend), delta: safeToSpend, kind: safeToSpend >= 0 ? "safe" : "deficit" }
     ];
 
     var W = 640, H = 290, padL = 24, padR = 16, padT = 34, padB = 46;
@@ -733,7 +684,7 @@
       var x = cx - barW / 2;
       var yt = yPos(Math.max(b.start, b.end));
       var yb = yPos(Math.min(b.start, b.end));
-      var bh = Math.max(3, yb - yt);
+      var bh = Math.max(0, yb - yt);
       var fill = b.kind === "deduct" ? "var(--copper)" : b.kind === "subtotal" ? "var(--brass)" : b.kind === "safe" ? "var(--emerald)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink-secondary)";
       var tf = b.kind === "deduct" ? "var(--copper)" : b.kind === "safe" ? "var(--emerald)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink)";
 
@@ -751,7 +702,10 @@
   }
 
   [slGmv, slPriceLift, slIncomeTax, slSalesTax, slRestock].forEach(function (el) {
-    if (el) el.addEventListener("input", renderCashStudio);
+    if (el) el.addEventListener("input", function () {
+      studioPresetsEl.querySelectorAll("button").forEach(function (b) { b.classList.remove("active"); });
+      renderCashStudio();
+    });
   });
 
   if (studioPresetsEl) {
@@ -1361,7 +1315,7 @@
   renderPoasStudio();
 
   /* ------------------------------------------------------------------------
-     7D. Chapter III-D — Interactive 50-State Economic Sales-Tax Nexus Radar
+     7D. Chapter III-D — Interactive 9-State Sales Tax Example
          Exact integer-cent parity with src/omni_one/packs/nexus_monitor.py
      ------------------------------------------------------------------------ */
   var nexusScaleBtnsEl = document.getElementById("nexusScaleBtns");
@@ -1584,7 +1538,7 @@
     var banner = document.getElementById("nexusBanner");
     var dirTxt = document.getElementById("nexusDirectiveText");
 
-    var statusCode = model.triggeredCount > 0 ? "EXPOSURE_ALERT" : (model.approachingCount > 0 ? "WATCH_ACTIVE" : "COMPLIANT");
+    var statusCode = model.triggeredCount > 0 ? "EXPOSURE_ALERT" : (model.approachingCount > 0 ? "WATCH_ACTIVE" : "NO FLAGS");
     var pillCls = model.triggeredCount > 0 ? "triggered" : (model.approachingCount > 0 ? "approaching" : "compliant");
     if (pill) {
       pill.textContent = statusCode;
@@ -1597,11 +1551,11 @@
       var trigList = model.rows.filter(function (r) { return r.status === "TRIGGERED"; }).map(function (r) { return r.code; });
       var appList = model.rows.filter(function (r) { return r.status === "APPROACHING"; }).map(function (r) { return r.code; });
       if (model.triggeredCount > 0) {
-        dirTxt.textContent = "Register in " + trigList.join(", ") + " immediately · " + fmtCentsUsd(model.totalExposureCents) + " est. uncollected back-tax exposure" + (appList.length ? " · Watch " + appList.join(", ") : "");
+        dirTxt.textContent = "Review " + trigList.join(", ") + " · " + fmtCentsUsd(model.totalExposureCents) + " modeled exposure" + (appList.length ? " · Watch " + appList.join(", ") : "");
       } else if (model.approachingCount > 0) {
         dirTxt.textContent = "Zero triggered exposure ($0.00) · Monitor approaching states (" + appList.join(", ") + " ≥ 80% Wayfair threshold)";
       } else {
-        dirTxt.textContent = "Fully compliant across all 9 active states (" + model.registeredCount + " registered · OR 0% NOMAD) · $0.00 exposure";
+        dirTxt.textContent = "No flags in the 9-state example (" + model.registeredCount + " registered · OR 0% NOMAD) · $0.00 exposure";
       }
     }
 
@@ -3715,12 +3669,12 @@
     if (directive) {
       if (m.preUninsuredC > 0) {
         directive.textContent =
-          "Sweep eliminates " + fmtTreasuryWholeUsd(m.preUninsuredC) + " (" + m.preUninsuredPct.toFixed(2) + "%) uninsured FDIC risk → $0 · " +
+          "Sweep eliminates " + fmtTreasuryWholeUsd(m.preUninsuredC) + " (" + m.preUninsuredPct.toFixed(2) + "%) above the modeled limit → $0 · " +
           "APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" + m.postBlendedTey.toFixed(2) + "% TEY) · " +
           "Gross +" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr · After-Tax +" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr";
       } else {
         directive.textContent =
-          "FDIC compliant ($0 uninsured) · Treasury ladder lifts APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" +
+          "Modeled limit met ($0 uninsured) · Treasury ladder lifts APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" +
           m.postBlendedTey.toFixed(2) + "% TEY) · Gross +" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr · After-Tax +" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr";
       }
     }
@@ -3740,7 +3694,7 @@
       elUninsured.classList.toggle("safe", m.preUninsuredC === 0);
     }
     if (elUninsuredSub) {
-      elUninsuredSub.textContent = m.preUninsuredPct.toFixed(2) + "% → 0.00% · FDIC compliant";
+      elUninsuredSub.textContent = m.preUninsuredPct.toFixed(2) + "% → 0.00% · Modeled limit met";
     }
     if (elApy) {
       elApy.textContent = m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "%";
@@ -4955,7 +4909,7 @@
       src: "./assets/diagrams/06-marketplace-fee-charging-comparison.svg",
       filename: "06-marketplace-fee-charging-comparison.svg",
       sourceRef: "Source: src/omni_one/packs/fee_auditor.py (DEFAULT_FEE_SCHEDULES) · cli: fee-audit",
-      caption: "Plots exact published fee charging per $100.00 domestic order across Square ($2.70), Shopify ($3.20), Stripe ($3.20), PayPal ($3.98), TikTok ($6.00), Etsy ($9.95), eBay ($13.55), and Amazon ($15.00), paired with the automated overcharge dispute pipeline.",
+      caption: "Illustrates preset fees per $100.00 domestic order across Square ($2.70), Shopify ($3.20), Stripe ($3.20), PayPal ($3.98), TikTok ($6.00), Etsy ($9.95), eBay ($13.55), and Amazon ($15.00), paired with the automated overcharge dispute pipeline.",
       highlights: ["8 Native Channels", "0¢ Decimal Rate Drift", "[file:line] Dispute Tickets"]
     },
     {
@@ -4988,8 +4942,8 @@
       src: "./assets/diagrams/01-morning-close-flow.svg",
       filename: "01-morning-close-flow.svg",
       sourceRef: "Source: docs/wiki/01-owner-60-second-start.md · packs/seller_os.py",
-      caption: "End-to-end daily operational loop taking raw marketplace CSVs, payouts, and receipts through deterministic reconciliation, cited alerts, Safe-to-Spend Tax Vault sizing, and 1-click CPA exports.",
-      highlights: ["10-Channel Auto-Sniff", "Zero Column Renaming", "1-Click CPA / Audit ZIP"]
+      caption: "End-to-end daily operational loop taking raw marketplace CSVs, payouts, and receipts through deterministic reconciliation, cited alerts, reserve estimates, and 1-click CPA exports.",
+      highlights: ["10-Channel Auto-Sniff", "Review matches", "1-Click CPA / Audit ZIP"]
     },
     {
       id: "02",
@@ -5017,12 +4971,12 @@
       id: "04",
       short: "04 · Safe-to-Spend Walk",
       category: "Unit Economics · Diagram 04",
-      title: "Safe-to-Spend Waterfall — Golden Demo Money Walk",
+      title: "Sample profit breakdown",
       src: "./assets/diagrams/04-safe-to-spend-waterfall.svg",
       filename: "04-safe-to-spend-waterfall.svg",
       sourceRef: "Source: src/omni_one/packs/tax_cash_reserve.py · evals/corpus/shop_00_golden_demo/",
       caption: "Golden Demo (seed 42 · 8 orders) cash reconciliation walking from $274.00 GMV minus $16.71 fees, $24.00 shipping, and $64.20 COGS to $169.09 True Profit (61.7%), then $42.27 Tax Vault and $40.00 Restock to $86.82 Safe to Spend.",
-      highlights: ["$274.00 GMV → $169.09 Profit", "$42.27 Tax Vault", "$86.82 Safe Today"]
+      highlights: ["$274.00 GMV → $169.09 Profit", "$42.27 Tax Vault", "$86.82 remaining"]
     }
   ];
 
@@ -5341,7 +5295,7 @@
       cmd: "omni-one ledger --demo --format beancount",
       output:
         '<span class="hl-dim">; Balanced Double-Entry GL · --format qbo | xero | beancount (Decimal exact)</span>\n' +
-        '<span class="hl-ok">✓</span> Journal <span class="hl-key">JE-20261207-d9b5321d</span> · Balanced: <span class="hl-ok">TRUE</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span>\n' +
+        '<span class="hl-ok">✓</span> Journal <span class="hl-key">JE-20261217-33e026c7</span> · Balanced: <span class="hl-ok">TRUE</span> · Debits <span class="hl-ok">$380.47</span> == Credits <span class="hl-ok">$380.47</span>\n' +
         '<span class="hl-dim">  evidence_root: "17a06db4ea1faa22e337092876047181…f9f4eb2"</span>\n' +
         '  Assets:MarketplaceClearing           <span class="hl-ok">233.29 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
         '  Expenses:PlatformAndPaymentFees       <span class="hl-key">16.71 USD</span>  <span class="hl-dim">; [close:kpis]</span>\n' +
@@ -5407,7 +5361,7 @@
         '  Fallback text:    <span class="hl-dim">Daily Close · our shop | GMV $274.00 | Profit $169.09 (61.7%) | Safe $86.82</span>\n' +
         '  Discord / Teams:  <span class="hl-dim">Color Embed (8 fields) · MS Teams AdaptiveCard v1.4 (FactSet KPIs)</span>\n' +
         '  Email Digest:     <span class="hl-dim">inline-CSS HTML (7.3 KB, 0 external assets, XSS escaped) + plain text</span>\n' +
-        '<span class="hl-ok">✓</span> VCP Footer: <span class="hl-dim">close_digest: d9b5321d43c9456a · evidence_root: 17a06db4ea1faa22 · [file:line] verbatim</span>'
+        '<span class="hl-ok">✓</span> VCP Footer: <span class="hl-dim">close_digest: 33e026c73aa706d0 · evidence_root: 17a06db4ea1faa22 · [file:line] verbatim</span>'
     },
     "fee-audit": {
       cmd: "omni-one fee-audit --demo --tickets",
@@ -5916,7 +5870,7 @@
       renderSession("shipping-audit");
       document.getElementById("mcp-theater").scrollIntoView({ behavior: "smooth" });
     }},
-    { title: "Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio)", sub: "Toggle FL/GA/WA/PA/CO/CA/TX/NY registrations & watch $14,791.68 → $6,774.84 → $0.00 exposure recompute live", cat: "Action", run: function () {
+    { title: "Interactive 9-State Sales Tax Example (#nexus-studio)", sub: "Toggle FL/GA/WA/PA/CO/CA/TX/NY registrations & watch $14,791.68 → $6,774.84 → $0.00 exposure recompute live", cat: "Action", run: function () {
       jumpToStudio("nexus-studio", true);
     }},
     { title: "Inspect FP&A Budget-vs-Actuals & Price/Volume Variance (29 · budget-variance)", sub: "YTD Rev $1.2M → $1,264,850 (+$64,850 = Vol +$123k + Price -$58.15k) · NI $100,859.60 · FY Reforecast $154,971.60 (0c)", cat: "Action", run: function () {

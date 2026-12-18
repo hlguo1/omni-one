@@ -919,12 +919,16 @@ function normalizeCloseObject(obj) {
  *
  * cite: [app.js:fee-benchmarks]
  */
+// Illustrative defaults from packs/fee_auditor.py, applied to aggregate sales.
 var FEE_BENCHMARKS = [
-  { id: "shopify", name: "Shopify", rate: 0.029, fixed: 0.30, note: "2.9% + $0.30 online (Basic)" },
-  { id: "etsy", name: "Etsy", rate: 0.065, fixed: 0.20, note: "6.5% + $0.20 (+3% + $0.25 payment sep.)" },
-  { id: "amazon", name: "Amazon", rate: 0.15, fixed: 0.00, note: "15% referral (most categories)" },
-  { id: "tiktok", name: "TikTok Shop", rate: 0.05, fixed: 0.30, note: "~5% + $0.30 blended (US)" },
-  { id: "ebay", name: "eBay", rate: 0.1325, fixed: 0.30, note: "13.25% + $0.30 final value" }
+  { id: "shopify", name: "Shopify", rate: 0.029, fixed: 0.30 },
+  { id: "etsy", name: "Etsy", rate: 0.095, fixed: 0.45 },
+  { id: "amazon", name: "Amazon", rate: 0.15, fixed: 0 },
+  { id: "tiktok", name: "TikTok Shop", rate: 0.06, fixed: 0 },
+  { id: "ebay", name: "eBay", rate: 0.1325, fixed: 0.30 },
+  { id: "stripe", name: "Stripe", rate: 0.029, fixed: 0.30 },
+  { id: "paypal", name: "PayPal", rate: 0.0349, fixed: 0.49 },
+  { id: "square", name: "Square", rate: 0.026, fixed: 0.10 }
 ];
 
 /**
@@ -963,7 +967,7 @@ function buildPL(close) {
     { id: "fees", label: "− Marketplace fees", amount: -fees, kind: "cost", widthPct: accClamp((fees / base) * 100, 0, 100) },
     { id: "ship", label: "− Shipping paid", amount: -shipping, kind: "cost", widthPct: accClamp((shipping / base) * 100, 0, 100) },
     { id: "cogs", label: "− COGS (supplier cost)", amount: -cogs, kind: "cost", widthPct: accClamp((cogs / base) * 100, 0, 100) },
-    { id: "profit", label: "= True profit", amount: profit, kind: profit < 0 ? "loss" : "profit", widthPct: accClamp((Math.max(profit, 0) / base) * 100, 0, 100) }
+    { id: "profit", label: "= Estimated profit", amount: profit, kind: profit < 0 ? "loss" : "profit", widthPct: accClamp((Math.abs(profit) / base) * 100, 0, 100) }
   ];
   var feeActual = gmv > 0 ? fees / gmv : NaN;
   var warnings = validateClose(close, { gmv: gmv, fees: fees, shipping: shipping, cogs: cogs, profit: profit, marginPct: marginPct, statedProfit: statedProfit, orders: orders });
@@ -1101,10 +1105,10 @@ function benchmarkFees(gmv, actualFees, orders) {
   var f = accNum(actualFees, 0);
   var o = accNum(orders, 0);
   return FEE_BENCHMARKS.map(function (b) {
-    var hypo = g * b.rate + o * b.fixed;
+    var hypoCents = Math.round(Math.round(g * 100) * Math.round(b.rate * 10000) / 10000) + o * Math.round(b.fixed * 100);
     return {
-      id: b.id, name: b.name, rate: b.rate, fixed: b.fixed, note: b.note,
-      hypo: hypo, delta: f - hypo
+      id: b.id, name: b.name, rate: b.rate, fixed: b.fixed, note: "Illustrative rate",
+      hypo: hypoCents / 100, delta: (hypoCents - Math.round(f * 100)) / 100
     };
   });
 }
@@ -1599,22 +1603,15 @@ function renderKPITable(close, pl) {
   }
   var k = close.kpis || {};
   function citeFor(key) {
-    // Best-effort source hints (generic close.csv section names).
-    var map = {
-      gmv: "[orders] gmv", fees: "[orders] fees", shipping: "[orders] shipping",
-      cogs: "[inventory.csv] supplier COGS", true_profit: "[orders] gmv/fees + supplier COGS",
-      margin_pct: "profit/GMV", orders: "[orders] count", aov: "GMV/orders",
-      best_seller: "[orders] best seller", money_at_risk_usd: "[instagram_dm.txt]/[reviews.csv]"
-    };
-    return map[key] || "";
+    return "Report · " + key;
   }
   var rows = [
     ["GMV", accFmtUSD(pl.gmv), citeFor("gmv")],
     ["Marketplace fees", accFmtUSD(pl.fees) + (isFinite(pl.feeActual) ? " (" + (pl.feeActual * 100).toFixed(2) + "% of GMV)" : ""), citeFor("fees")],
     ["Shipping paid", accFmtUSD(pl.shipping), citeFor("shipping")],
-    ["Net payout (GMV−fees−ship)", accFmtUSD(pl.net), "[orders] payout"],
+    ["Sales after fees and shipping", accFmtUSD(pl.net), "Sales − fees − shipping"],
     ["COGS", accFmtUSD(pl.cogs), citeFor("cogs")],
-    ["True profit (recomputed)", accFmtUSD(pl.profit), citeFor("true_profit")],
+    ["Estimated profit (recomputed)", accFmtUSD(pl.profit), citeFor("true_profit")],
     ["Stated profit (file)", isFinite(pl.statedProfit) ? accFmtUSD(pl.statedProfit) : "—", "close.csv metric true_profit"],
     ["Margin", accFmtPct(pl.marginPct), citeFor("margin_pct")],
     ["Orders", String(pl.orders), citeFor("orders")],
@@ -1708,9 +1705,9 @@ function renderFeeTable(close, pl) {
   }
   var actual = accNum(pl.fees, 0);
   var rows = benchmarkFees(pl.gmv, pl.fees, pl.orders).map(function (r) {
-    var verdict = r.delta >= 0
-      ? "<span class=\"save\">saves " + accFmtUSD(r.delta) + "</span>"
-      : "<span class=\"extra\">costs extra " + accFmtUSD(-r.delta) + "</span>";
+    var verdict = r.delta === 0 ? "Same fee" : r.delta > 0
+      ? "<span class=\"save\">Shop paid less by " + accFmtUSD(r.delta) + "</span>"
+      : "<span class=\"extra\">Shop paid more by " + accFmtUSD(-r.delta) + "</span>";
     return "<tr><td>" + accEsc(r.name) + "<div class=\"tiny\">" + accEsc(r.note) + "</div></td>" +
       "<td class=\"num\">" + (r.rate * 100).toFixed(2) + "% + " + accFmtUSD(r.fixed) + "</td>" +
       "<td class=\"num\">" + accFmtUSD(r.hypo) + "</td>" +
@@ -1719,7 +1716,7 @@ function renderFeeTable(close, pl) {
   tb.innerHTML = rows;
   var actualEl = accById("feeActual");
   if (actualEl) {
-    actualEl.textContent = "Shop actual: " + accFmtUSD(actual) +
+    actualEl.textContent = "Reported fees: " + accFmtUSD(actual) +
       (isFinite(pl.feeActual) ? " (" + (pl.feeActual * 100).toFixed(2) + "% of " + accFmtUSD(pl.gmv) + " GMV on " + pl.orders + " orders)" : "");
   }
 }
@@ -2788,13 +2785,26 @@ async function runOfflineVcpUI() {
     return null;
   }
   try {
-    var res = await verifyVcpOffline(proofObj, closeObj);
+    var reference = accById("expectedHash").value.trim().toLowerCase();
+    if (reference && !/^[a-f0-9]{64}$/.test(reference)) throw new Error("Enter a 64-character hexadecimal reference.");
+    if (proofObj.full_proof && proofObj.kpis) closeObj = proofObj;
+    var res = await verifyVcpOffline(proofObj, closeObj, reference);
+    if (reference && res.mode === "selective_disclosure") {
+      res.checks.external_anchor_ok = reference === res.evidence_root;
+      if (!res.checks.external_anchor_ok) {
+        res.verified = false;
+        res.errors.push("Evidence root differs from the trusted reference.");
+      }
+    }
     var engineTag = res.crypto_provider === "pure-js-fips180-4"
       ? "Pure-JS FIPS 180-4 SHA-256"
       : "Web Crypto SHA-256";
     if (out) {
       var cls = res.verified ? "info" : "error";
-      var summary = Object.keys(res.checks || {}).map(function (k) {
+      var scope = reference ? (res.verified ? "Matches the supplied reference." : "Review the reference and files.") : "Internal consistency only. No trusted reference supplied.";
+      if (res.checks.close_digest_ok === "skipped_no_close_json") scope += " Report figures were not checked.";
+      if (res.checks.evidence_root_ok === "skipped_summary_only") scope += " Claims were not checked.";
+      var summary = scope + "<br>" + Object.keys(res.checks || {}).map(function (k) {
         return "<code>" + accEsc(k) + "=" + accEsc(String(res.checks[k])) + "</code>";
       }).join(" · ");
       if (res.mode === "selective_disclosure") {
@@ -2804,23 +2814,23 @@ async function runOfflineVcpUI() {
           : String(cObj.value != null ? cObj.value : "—");
         out.innerHTML = '<div class="warn ' + cls + '"><b>' +
           (res.verified
-            ? "✅ SELECTIVE-DISCLOSURE CERTIFICATE VERIFIED (100% OFFLINE · " + accEsc(engineTag) + ")"
-            : "❌ SELECTIVE-DISCLOSURE TAMPER DETECTED — VERIFICATION FAILED") +
-          "</b><br>Proven claim: <code>" + accEsc(String(res.claim_id || "?")) + "</code> = <strong>" +
+            ? "Claim matches the evidence root (100% OFFLINE · " + accEsc(engineTag) + ")"
+            : "Certificate check failed") +
+          "</b><br>Submitted claim: <code>" + accEsc(String(res.claim_id || "?")) + "</code> = <strong>" +
           accEsc(valDisp) + "</strong>" +
           (res.shop ? " · Shop: <b>" + accEsc(res.shop) + "</b>" : "") +
           (res.date ? " (" + accEsc(res.date) + ")" : "") +
           "<br>RFC-6962 O(log N) Merkle path: <code>" + accEsc(String(res.path_depth || 0)) +
           " sibling hash(es)</code> → <code>evidence_root=" + accEsc(String(res.evidence_root || "").slice(0, 18)) + "…</code>" +
           "<br>" + summary +
-          (res.verified ? "<br><span class=\"tiny\">Privacy preserved: all other claims, customer PII, and supplier costs remained cryptographically redacted.</span>" : "") +
+          (res.verified ? "<br><span class=\"tiny\">This checks the displayed claim only.</span>" : "") +
           (res.errors && res.errors.length ? "<br>Errors: " + accEsc(res.errors.join("; ")) : "") +
           "</div>";
       } else {
         out.innerHTML = '<div class="warn ' + cls + '"><b>' +
           (res.verified
-            ? "✅ CRYPTOGRAPHICALLY VERIFIED (100% OFFLINE · " + accEsc(engineTag) + ")"
-            : "❌ TAMPER DETECTED — VERIFICATION FAILED") +
+            ? "Supplied hashes match (100% OFFLINE · " + accEsc(engineTag) + ")"
+            : "Proof check failed") +
           "</b><br>" + summary +
           (res.errors && res.errors.length ? "<br>Errors: " + accEsc(res.errors.join("; ")) : "") +
           "</div>";
@@ -2831,7 +2841,7 @@ async function runOfflineVcpUI() {
         ? (res.mode === "selective_disclosure"
           ? "Selective-disclosure claim " + (res.claim_id || "") + " verified 100% offline (" + engineTag + ") ✓"
           : "VCP v1 proof verified 100% offline (" + engineTag + ") ✓")
-        : "VCP verification FAILED — tamper detected!"
+        : "Check failed. Review the files and reference."
     );
     return res;
   } catch (e) {

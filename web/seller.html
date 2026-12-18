@@ -37,27 +37,27 @@ footer.seller-foot{margin-top:2rem;padding:1rem 0 2rem;color:#6b7280;font-size:.
 </head>
 <body>
 <header><div class="wrap row">
-<div><div class="brand"><span class="ind">Omni-One</span> Seller OS</div><div class="sub">THE product for 1–5 person shops — free, local, no fees</div></div>
-<div class="tiny">Drop Shopify/Etsy CSV + supplier photo + DM export → Daily Briefing</div>
+<div><div class="brand"><span class="ind">Omni-One</span> Seller OS</div><div class="sub">Sample shop tools</div></div>
+<div class="tiny">Use Daily Close for your own sales files.</div>
 </div></header>
 <main class="wrap">
 <div id="close-banner" class="card" style="margin-bottom:1.5rem">
-<h2 style="margin-top:0">Daily Close — 5-minute ritual</h2>
+<h2 style="margin-top:0">Daily Close sample</h2>
 <div id="close-headline" class="muted">Profit — · — at risk · — reorder(s) TODAY · — leak(s). Press “Run Daily Close demo”.</div>
 <div class="close-btns">
 <button id="closeRunBtn" class="btn btn-p">Run Daily Close demo</button>
-<button id="closeCsvBtn" class="btn">Download close.csv</button>
-<a id="closeOpenBtn" class="btn" href="../close/index.html">Open Close PWA</a>
-<a id="acctOpenBtn" class="btn" href="../accountant/index.html">Open Accountant</a>
+<button id="closeCsvBtn" class="btn">Download sample CSV</button>
+<a id="closeOpenBtn" class="btn" href="./close/index.html">Open Close PWA</a>
+<a id="acctOpenBtn" class="btn" href="./accountant/index.html">Open Accountant</a>
 </div>
-<div class="tiny" style="margin-top:.4rem">API: <code>POST /seller/close {"demo":true}</code> (served at <code>/api/v1/seller/close</code>) · CSV: <code>GET /api/v1/seller/close.csv?demo=1</code> · Works via file:// for old sections; Close buttons need the server.</div>
+
 <div id="close-status" class="tiny" style="margin-top:.3rem"></div>
 </div>
-<div class="notice"><b>Focused: Seller OS is THE product.</b><div class="muted">Not a generic AI platform. Revenue Ops &amp; Micro packs are <code>_labs</code>. Vision (photo→text+chart→pipeline) powers supplier invoices — 100% free, offline, mock LLM by default ($0).</div></div>
+<div class="notice">These tools need an Omni-One server. Photos are uploaded for processing. Only use sample images on public demos.</div>
 <div class="grid2">
 <div class="card">
-<h2>1. Drop your messy seller folder</h2>
-<p class="muted">Shopify/Etsy CSV, inventory.csv, reviews.csv, instagram_dm.txt, supplier_invoice.jpg — any mess. No schema needed.</p>
+<h2>1. Explore a sample shop</h2>
+<p class="muted">Try a sample briefing or scan an invoice photo on the server.</p>
 <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
 <button id="demoBtn" class="btn btn-p">Run Demo Seller Folder (1 click)</button>
 <button id="scenBtn" class="btn btn-g">Run 12 Practical Scenarios</button>
@@ -70,10 +70,10 @@ footer.seller-foot{margin-top:2rem;padding:1rem 0 2rem;color:#6b7280;font-size:.
 <div id="status"></div>
 </div>
 <div class="card">
-<h2>2. Daily Briefing — Outstanding</h2>
+<h2>2. Sample sales summary</h2>
 <div class="kpis">
 <div class="kpi">GMV <b id="kpi-gmv">—</b></div>
-<div class="kpi">True Profit <b id="kpi-profit">—</b></div>
+<div class="kpi">Estimated profit <b id="kpi-profit">—</b></div>
 <div class="kpi">Margin <b id="kpi-margin">—</b></div>
 <div class="kpi">Stockout risk <b id="kpi-stock">—</b></div>
 </div>
@@ -83,16 +83,16 @@ footer.seller-foot{margin-top:2rem;padding:1rem 0 2rem;color:#6b7280;font-size:.
 </div>
 <div class="grid2" style="margin-top:1.5rem">
 <div class="card"><h3>Alerts (with citations file:line)</h3><div id="alerts" class="muted">Run demo to see alerts.</div></div>
-<div class="card"><h3>Actions — Do today (one-click)</h3><div id="actions" class="muted">—</div><div id="draft" class="draft hidden"></div></div>
+<div class="card"><h3>Suggested actions</h3><div id="actions" class="muted">—</div><div id="draft" class="draft hidden"></div></div>
 </div>
 <div class="card" style="margin-top:1.5rem"><h3>Evidence (audit trail)</h3>
-<div id="evidence" class="tiny">Every number cites file:line. Example: <code>[shopify_orders.csv:5] Tote Bag Handmade qty2 gmv$56</code>, <code>[inventory.csv:2] Tote Bag Handmade 2 left, sold 6/7d</code></div>
-<div class="tiny" style="margin-top:.5rem">Pipeline: Layer1 &lt;1ms → Layer2 &lt;10ms → Layer3 &lt;100ms → Layer4 gated (100% bypass demo, $0) — see <code>/api/v1/metrics</code></div>
+<div id="evidence" class="tiny">Sample references: <code>[shopify_orders.csv:5] Tote Bag Handmade qty2 gmv$56</code>, <code>[inventory.csv:2] Tote Bag Handmade 2 left, sold 6/7d</code></div>
+
 </div>
 </main>
 <script>
 // Offline-first: same-origin API (no hardcoded localhost). Override via ?api= or localStorage.
-const API = (new URLSearchParams(location.search).get("api")) || localStorage.getItem("omni_api") || location.origin;
+const API = location.origin;
 const demoBtn = document.getElementById('demoBtn');
 const photoBtn = document.getElementById('photoBtn');
 const photoInput = document.getElementById('photoInput');
@@ -129,6 +129,7 @@ async function runScenarios(){
 }
 loadScenarios();
 async function runPhoto(file){
+  if (!confirm("Upload this photo to " + API + " for processing?")) return;
   statusEl.textContent = "OCR + chart + pipeline (free Tesseract)…";
   try{
   const fd = new FormData(); fd.append("file", file); fd.append("lang","eng"); fd.append("generate_chart","true");
@@ -171,14 +172,14 @@ photoInput.addEventListener('change', e=>{ if(e.target.files[0]) runPhoto(e.targ
 async function runDailyCloseDemo(){
   const el = document.getElementById('close-status');
   const hl = document.getElementById('close-headline');
-  if(el) el.textContent = "Running Daily Close demo (free, local)…";
+  if(el) el.textContent = "Loading sample from server…";
   try{
     const r = await fetch(API+"/api/v1/seller/close", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({demo:true, seed:42, shop:"our shop"})});
     if(!r.ok){ if(el) el.textContent = "Close failed ("+r.status+") — is server running? API="+API; return; }
     const j = await r.json();
     if(hl && j.headline) hl.textContent = j.headline;
     if(el) el.textContent = "Headline: "+(j.headline||"ok")+" — KPIs GMV $"+((j.kpis&&j.kpis.gmv)||"—")+" profit $"+((j.kpis&&j.kpis.true_profit)||"—")+" ($0)";
-  }catch(e){ if(el) el.textContent = "Close failed — is server running at "+API+"? ("+e+") Old demo above still works via file://."; }
+  }catch(e){ if(el) el.textContent = "Close failed — is server running at "+API+"? ("+e+") Use the built-in sample in Daily Close.."; }
 }
 async function downloadCloseCSV(){
   const el = document.getElementById('close-status');
@@ -202,6 +203,6 @@ async function downloadCloseCSV(){
   }catch(e){}
 })();
 </script>
-<footer class="seller-foot">Seller OS v1.1.0 · offline-first · $0 · Daily Close: <a href="../close/index.html">Close PWA</a> · <a href="../accountant/index.html">Accountant PWA</a></footer>
+<footer class="seller-foot">Seller OS · Server tools · Daily Close: <a href="./close/index.html">Close PWA</a> · <a href="./accountant/index.html">Accountant PWA</a></footer>
 </body>
 </html>

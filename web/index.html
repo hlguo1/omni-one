@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omni-One — Verifiable Autonomous Close OS · Showcase Edition 4.1 &amp; Living Documentation</title>
-  <meta name="description" content="Close your shop in five minutes and prove every dollar offline. Interactive Showcase Edition 4.1, 60-second getting started wizard, live FIPS 180-4 SHA-256 Merkle proof lab, Safe-to-Spend studio, 9 Live Zero-CDN Interactive SVG Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio, #board-studio &amp; #valuation-studio Live 5-Year CAPM/WACC DCF &amp; Comps Football Field Simulator), FASB ASC 842 / IFRS 16 Lease Accounting &amp; 5-Year DCF Valuation Engine (ADR-0022 · 22 ADRs), HISTORIC 5,004+ Algebraic Property Proofs Milestone, ASC 740 Corporate Tax Provision &amp; 8-Engine Board Pack Orchestrator (ADR-0021), root ARCHITECTURE.md &amp; make verify, MCP v4.1 (62 MCP Tools · 41 URIs · 4 prompts), 42 CLI Tabs, 44-engine benchmarks, and 28-chapter living documentation for Omni-One v4.1.">
-  <meta property="og:title" content="Omni-One — Verifiable Autonomous Close OS (Edition 4.1 · 62 MCP Tools · 9 Live Zero-CDN Studios · 5,004+ Proofs)">
-  <meta property="og:description" content="173+ typed modules (PEP 561 py.typed), 5,000+ passing tests + HISTORIC 5,004+ full-platform algebraic property proofs (3,424 in v3 across 26 engines) + 432/432 @omni-one/sdk-ts v4.1 checks (49 typed endpoints, 86/86 contract PASS, REGEN PASS), 0 Ruff · 0 Mypy · 0 DeprecationWarnings, 22 accepted ADRs (ADR-0001–ADR-0022), root ARCHITECTURE.md + make verify, ALL 7/7 Core Wiki Handbooks, Quad-Facade Modular Architecture (6.0 ms SDK · 6.6 ms CLI), 44-engine benchmarks, FASB ASC 842 Lease Accounting &amp; 5-Year CAPM/WACC DCF Valuation (ADR-0022), 9 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio, #board-studio, #valuation-studio) + 2 Executive Browser PWA Studios (/close/#cfoStudio &amp; /accountant/#statementsStudio), 42 CLI Tabs, and modular MCP v4.1 (62 tools · 41 URIs · 4 prompts).">
+  <title>Omni-One · Daily Close for small shops</title>
+  <meta name="description" content="Review sales, costs, restock suggestions and customer replies. Try a sample shop or run Daily Close on your own computer.">
+  <meta property="og:title" content="Omni-One · Sales and profit reports">
+  <meta property="og:description" content="Explore a sample report, test a business scenario or check a proof.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./assets/showcase.css">
@@ -1335,9 +1335,9 @@
       </a>
 
       <nav id="primaryNavLinks" class="nav-links" aria-label="Primary navigation">
-        <a href="#get-started">How it works</a>
+        <a href="./guide/index.html">Guide</a>
         <a href="#proof-lab">Trust &amp; proof</a>
-        <a href="./close/index.html">Daily Close</a>
+        <a href="#cash-studio">Calculators</a>
         <a href="./accountant/index.html">Accountant</a>
         <a href="#living-docs">Docs</a>
       </nav>
@@ -1348,7 +1348,7 @@
           <span class="kbd">⌘K</span>
         </button>
         <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to Obsidian Vault dark mode">☾</button>
-        <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Try Daily Close</a>
+        <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Open Daily Close</a>
         <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
       </div>
     </div>
@@ -1362,197 +1362,54 @@
       <canvas id="atelierCanvas" class="atelier-canvas" aria-hidden="true"></canvas>
       <div class="wrap hero-grid">
         <div>
-          <div class="editorial-index">For small shops, operators, and finance teams</div>
-          <h1 id="heroHeadline" class="hero-title">
-            Know your real profit.<br>Know what to do next.
-          </h1>
-          <p class="hero-deck">
-            Omni-One turns messy sales files into a clear daily close: profit, what to restock,
-            what to reply, and where money is leaking. It runs on your computer, keeps your data private,
-            and gives you numbers you can trust.
-          </p>
-
+          <div class="editorial-index">Daily Close for small shops</div>
+          <h1 id="heroHeadline" class="hero-title">Where did your sales go?</h1>
+          <p class="hero-deck">See what’s left after fees, shipping and product costs. Then check low stock and prepare customer replies.</p>
           <div class="hero-actions">
-            <a id="heroPrimaryCta" class="btn btn-primary" href="./close/index.html">Try the Daily Close</a>
-            <a id="heroProofCta" class="btn btn-ghost" href="#get-started">See how it works</a>
+            <a class="btn btn-primary" href="./close/index.html?demo=1">Try a sample report</a>
+            <a class="btn btn-ghost" href="./guide/index.html">How it works</a>
           </div>
-
-          <div class="hero-cli-bar" aria-label="Quick start command">
-            <span class="prompt-sign">$</span>
-            <code id="heroQuickCmd">omni-one close --demo --out ./close_today</code>
-            <button id="heroCopyCmdBtn" class="copy-mini" type="button" data-copy="omni-one close --demo --out ./close_today">Copy</button>
-          </div>
-
-          <div class="hero-proof-strip" aria-label="Key benefits" style="margin-top:1.25rem; display:flex; gap:.75rem 1.25rem; flex-wrap:wrap; font-size:.84rem; color:var(--ink-secondary);">
-            <span>✓ Works with messy CSVs &amp; exports</span>
-            <span>✓ Private &amp; offline by default</span>
-            <span>✓ Every number is checkable</span>
-          </div>
+          <p class="hero-note">For private shop data, <a href="./guide/index.html#dev">run Omni-One locally</a>. Only use sample files on public demos.</p>
         </div>
-
-        <section class="workbench" aria-label="Live Interactive Close Workbench">
-          <div class="workbench-chrome">
-            <div class="wb-chrome-left">
-              <span class="wb-live-dot" aria-hidden="true"></span>
-              <span class="wb-chrome-title">Live Close Workbench</span>
-              <span class="wb-chrome-sep" aria-hidden="true">·</span>
-              <span class="wb-chrome-meta">vcp-1.0 · deterministic</span>
-            </div>
-            <div class="wb-chrome-right">
-              <span id="wbLatencyPill" class="wb-latency-pill tabular">184ms</span>
-              <button id="wbCopyCmdBtn" class="wb-copy-btn" type="button" data-copy="omni-one close --folder ./inbox --shop &quot;Maya's Shop&quot;">Copy CLI</button>
-            </div>
+        <section class="workbench" aria-label="Sample shop calculations">
+          <div class="example-heading">Sample reports <span>USD</span></div>
+          <div id="heroPersonaTabs" class="persona-switcher" role="group" aria-label="Choose a sample business">
+            <button class="persona-tab active" type="button" aria-pressed="true" data-persona="maya">Maker</button>
+            <button class="persona-tab" type="button" aria-pressed="false" data-persona="carlos">Clothing shop</button>
+            <button class="persona-tab" type="button" aria-pressed="false" data-persona="priya">Multiple shops</button>
           </div>
-
-          <div id="heroPersonaTabs" class="persona-switcher" role="tablist" aria-label="Switch live business close profile">
-            <button class="persona-tab active" type="button" role="tab" aria-selected="true" data-persona="maya">Maya · Solo Maker</button>
-            <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="carlos">Atelier Norte · 4-Channel</button>
-            <button class="persona-tab" type="button" role="tab" aria-selected="false" data-persona="priya">Meridian · Fractional CFO</button>
-          </div>
-
-          <div class="workbench-terminal" aria-live="polite">
-            <div class="wb-cmd-row">
-              <span class="wb-prompt" aria-hidden="true">$</span>
-              <code id="wbCmdText">omni-one close --folder ./inbox --shop "Maya's Shop"</code>
-            </div>
-
-            <div id="wbCliLines" class="wb-cli-lines">
-              <div class="wb-cli-row">
-                <span class="wb-k">sniffed</span>
-                <span class="wb-v"><span class="hl-val">Shopify · Etsy · IG DMs · OCR Invoice</span> <span class="hl-dim">(4 sources)</span></span>
-              </div>
-              <div class="wb-cli-row">
-                <span class="wb-k">parsed</span>
-                <span class="wb-v"><span class="hl-ok">8 orders</span> · <span class="hl-val">42 [file:line] claims</span> · latency <span class="hl-ok">184ms</span></span>
-              </div>
-              <div class="wb-cli-row">
-                <span class="wb-k">cited</span>
-                <span class="wb-v"><span class="hl-cite">[orders.csv:4-11]</span> <span class="hl-cite">[inventory.csv:3]</span> <span class="hl-cite">[ig_dms.txt:14]</span></span>
-              </div>
-              <div class="wb-cli-row">
-                <span class="wb-k">health</span>
-                <span class="wb-v"><span class="hl-ok">74/100 GRADE B</span> · tax_vault <span class="hl-key">$42.27</span> · restock <span class="hl-key">$40.00</span></span>
-              </div>
-              <div class="wb-cli-row">
-                <span class="wb-k">vcp v1</span>
-                <span class="wb-v">merkle_root <span class="hl-ok">17a06db4ea1f…9f4eb2</span> <span class="hl-dim">· RFC-6962 SEALED</span></span>
-              </div>
-            </div>
-
-            <div class="wb-telemetry-bar">
-              <div class="wb-tel-item">
-                <span class="wb-tel-k">Parse Latency</span>
-                <span id="wbTelLatency" class="wb-tel-v tabular">184ms</span>
-              </div>
-              <div class="wb-tel-item">
-                <span class="wb-tel-k">Citations</span>
-                <span id="wbTelClaims" class="wb-tel-v tabular">44 [file:line]</span>
-              </div>
-              <div class="wb-tel-item">
-                <span class="wb-tel-k">Health Score</span>
-                <span id="wbTelHealth" class="wb-tel-v tabular hl-ok">74/100</span>
-              </div>
-              <div class="wb-tel-item">
-                <span class="wb-tel-k">LLM Math</span>
-                <span class="wb-tel-v tabular">$0.00</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="workbench-specimen" aria-label="Verified Ledger Specimen">
-            <div class="wb-specimen-bar">
-              <span class="wb-specimen-label">Verified Ledger Specimen</span>
-              <span id="spPlateCaption" class="wb-specimen-meta">Golden Demo · seed 42 · 8 orders · 44 claims</span>
-            </div>
-            <div class="specimen-strip">
-              <div class="specimen-cell">
-                <span class="specimen-k">Gross Sales</span>
-                <span id="spGmv" class="specimen-v tabular">$274.00</span>
-                <span id="spChannelSummary" class="specimen-note">Shopify · Etsy · IG DMs · OCR</span>
-              </div>
-              <div class="specimen-cell">
-                <span class="specimen-k">True Profit</span>
-                <span id="spProfit" class="specimen-v tabular">$169.09</span>
-                <span id="spMargin" class="specimen-note">61.7% landed margin</span>
-              </div>
-              <div class="specimen-cell">
-                <span class="specimen-k">Safe to Spend</span>
-                <span id="spSafe" class="specimen-v tabular">$86.82</span>
-                <span id="spSafeNote" class="specimen-note">after $42.27 tax · $40 restock</span>
-              </div>
-            </div>
-            <div class="specimen-foot">
-              <strong id="spUrgentNote">Reorder Tote Bag Handmade ×10 today (2.3 days left)</strong>
-              <a id="spDigest" class="specimen-root-link" href="#vcp-studio" title="Tamper-test this SHA-256 Merkle root in #vcp-studio">root 17a06db4ea1f…9f4eb2</a>
-            </div>
+          <div class="example-body" aria-live="polite">
+            <p id="spPlateCaption"></p>
+            <dl id="exampleFigures"></dl>
+            <div class="example-bar" aria-hidden="true"></div>
+            <p class="example-next" id="spUrgentNote"></p>
           </div>
         </section>
       </div>
     </section>
-
-    <!-- ===================================================================
-         Engineering Craft Ledger Strip (Verified Codebase Telemetry)
-         =================================================================== -->
-    <section class="craft-ledger" aria-label="Codebase engineering metrics">
-      <div class="wrap ledger-grid">
-        <div class="ledger-stat">
-          <div class="ledger-num tabular">173+</div>
-          <div class="ledger-label">Typed Modules</div>
-          <div class="ledger-sub">py.typed · ARCHITECTURE.md · 7/7 Wiki</div>
-        </div>
-        <div class="ledger-stat">
-          <div class="ledger-num tabular">5,004+</div>
-          <div class="ledger-label">Property Proofs</div>
-          <div class="ledger-sub">3,424 v3 proofs · 432 TS SDK checks</div>
-        </div>
-        <div class="ledger-stat">
-          <div class="ledger-num tabular">0 · 0</div>
-          <div class="ledger-label">0 Ruff · 0 Mypy</div>
-          <div class="ledger-sub">check_untyped_defs · 22 ADRs</div>
-        </div>
-        <div class="ledger-stat">
-          <div class="ledger-num tabular">44</div>
-          <div class="ledger-label">Benchmarked Engines</div>
-          <div class="ledger-sub">45 Sidecars · 6.0ms SDK · Quad-Facade</div>
-        </div>
-        <div class="ledger-stat">
-          <div class="ledger-num tabular">62</div>
-          <div class="ledger-label">MCP Tools</div>
-          <div class="ledger-sub">41 URIs · 4 prompts · v4.1 Release</div>
-        </div>
-        <div class="ledger-stat">
-          <div class="ledger-num tabular">9 Studios</div>
-          <div class="ledger-label">Live Zero-CDN SVG</div>
-          <div class="ledger-sub">#valuation · #board · #treasury · #debt · #captable · #vcp · #nexus · #poas · #runway · 49 SDK EP</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         Chapter 01 — 60-Second Interactive Getting Started Wizard
-         =================================================================== -->
+    <nav class="wrap shortcuts" aria-label="Explore the portal">
+      <a href="#get-started">Get started</a><a href="#proof-lab">Check a figure</a>
+      <a href="#cash-studio">Plan for costs</a><a href="#studio-deck">9 Studios</a>
+      <a href="#diagrams-atlas">Diagrams</a><a href="#living-docs">Handbook</a>
+      <a href="#code-craft">Code</a><a href="#mcp-theater">AI tools</a>
+    </nav>
     <section id="get-started" class="chapter chapter-sunken" aria-labelledby="getStartedTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">01 · Getting Started</div>
-            <h2 id="getStartedTitle" class="chapter-title">
-              From raw downloads to a verified morning close in 60 seconds.
-            </h2>
+            <h2 id="getStartedTitle" class="chapter-title">Choose how to start</h2>
           </div>
-          <p class="chapter-lead">
-            Choose your environment below — local terminal, Claude or Cursor MCP copilot, zero-install offline
-            browser PWA, Docker container, or Windows PowerShell. Check off each step as you go.
-          </p>
+          <p class="chapter-lead">Use a sample in your browser or set up a server for your own files. Check off steps to save your progress on this device.</p>
         </header>
 
         <div class="reveal">
           <div id="onboardTrackTabs" class="onboard-tabs" role="tablist" aria-label="Choose onboarding track">
-            <button class="onboard-tab active" type="button" role="tab" aria-selected="true" data-track="unix">macOS / Linux <span class="onboard-tab-time">60s</span></button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="mcp">Claude / Cursor MCP <span class="onboard-tab-time">30s</span></button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="browser">Zero-Install PWA <span class="onboard-tab-time">0s</span></button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="docker">Docker Self-Host <span class="onboard-tab-time">90s</span></button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="windows">Windows PowerShell <span class="onboard-tab-time">60s</span></button>
+            <button class="onboard-tab active" type="button" role="tab" aria-selected="true" data-track="browser">Browser</button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="unix">macOS / Linux</button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="windows">Windows PowerShell</button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="docker">Docker Self-Host</button>
+            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="mcp">Claude / Cursor MCP</button>
           </div>
           <div id="onboardStage" class="onboard-stage" role="tabpanel" aria-live="polite"></div>
         </div>
@@ -1567,25 +1424,18 @@
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">02 · Verifiable Close Protocol (VCP v1)</div>
-            <h2 id="proofLabTitle" class="chapter-title">
-              Try forging one dollar. Watch the math catch you live.
-            </h2>
+            <h2 id="proofLabTitle" class="chapter-title">Would a change show up?</h2>
           </div>
-          <p class="chapter-lead">
-            Real pure-JS FIPS 180-4 SHA-256 with bit-exact RFC-6962 &amp; RFC-8785 parity against Python
-            <code>core/proof.py</code>. Prove a single metric to a bank or landlord while customer names, DMs, and
-            supplier costs stay strictly redacted — or download the real certificate JSON and verify it in our
-            Accountant PWA.
-          </p>
+          <p class="chapter-lead">Change one sample figure. The browser rebuilds a digital fingerprint called the evidence root. A match links the figure to this sample. It cannot establish whether the original sales were correct.</p>
         </header>
 
         <div class="proof-lab reveal">
           <div class="proof-panel">
             <div id="proofClaimTabs" class="claim-tabs" role="tablist" aria-label="Select claim to verify">
-              <button class="claim-tab active" type="button" data-claim="kpi:true_profit">kpi:true_profit</button>
-              <button class="claim-tab" type="button" data-claim="kpi:gmv">kpi:gmv</button>
-              <button class="claim-tab" type="button" data-claim="kpi:margin_pct">kpi:margin_pct</button>
-              <button class="claim-tab" type="button" data-claim="kpi:orders">kpi:orders</button>
+              <button class="claim-tab active" type="button" data-claim="kpi:true_profit">Profit</button>
+              <button class="claim-tab" type="button" data-claim="kpi:gmv">Sales</button>
+              <button class="claim-tab" type="button" data-claim="kpi:margin_pct">Margin</button>
+              <button class="claim-tab" type="button" data-claim="kpi:orders">Orders</button>
             </div>
 
             <div class="tamper-control">
@@ -1598,14 +1448,14 @@
                 <button id="presetAuthenticBtn" class="preset-btn" type="button">Authentic ($169.09)</button>
                 <button id="presetSmallTamperBtn" class="preset-btn danger" type="button">Tamper +$1</button>
                 <button id="presetLargeTamperBtn" class="preset-btn danger" type="button">Tamper +$50</button>
-                <button id="downloadCertBtn" class="preset-btn accent" type="button">↓ Download proof.json</button>
+                <button id="downloadCertBtn" class="preset-btn accent" type="button">Download sample certificate</button>
               </div>
             </div>
 
             <div id="proofVerdictSeal" class="verdict-seal" role="status" aria-live="polite">
               <div>
-                <div id="proofVerdictTitle" class="verdict-title">VERIFIED — BIT-EXACT RFC-6962 MATCH</div>
-                <div id="proofVerdictSub" class="verdict-sub">Recomputed SHA-256 root matches the sealed close digest across all 6 levels.</div>
+                <div id="proofVerdictTitle" class="verdict-title">Sample matches</div>
+                <div id="proofVerdictSub" class="verdict-sub">The rebuilt evidence root matches this sample.</div>
               </div>
               <span id="proofVerdictBadge" class="verdict-badge">PASS</span>
             </div>
@@ -1628,7 +1478,7 @@
             </div>
 
             <div class="redacted-list">
-              <div class="redacted-head">Zero-PII Redacted Fields (Never Shared With Verifier)</div>
+              <div class="redacted-head">Fields omitted from this sample certificate</div>
               <div class="redacted-tags">
                 <span class="redacted-tag">customer_names</span>
                 <span class="redacted-tag">customer_dms</span>
@@ -1692,7 +1542,7 @@
                 <code>SHA-256(0x01 || L || R)</code>
               </div>
               <p class="vcp-cell-desc">
-                Commits every extracted <code>[file:line]</code> claim and KPI; enables O(log N) zero-PII selective disclosure.
+                Commits every extracted <code>[file:line]</code> claim in the proof. Share one claim with a short path of hashes.
               </p>
             </article>
 
@@ -1737,16 +1587,10 @@
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">03 · Pure-Sidecar Cash Discipline</div>
-            <h2 id="cashStudioTitle" class="chapter-title">
-              Accrual profit lies to founders. Safe-to-Spend doesn't.
-            </h2>
+            <div class="chapter-num">03 · Weekly planning</div>
+            <h2 id="cashStudioTitle" class="chapter-title">What’s left after costs?</h2>
           </div>
-          <p class="chapter-lead">
-            Mirroring <code>packs/tax_cash_reserve.py</code> and <code>packs/seller_scenarios.py</code>: test real
-            business scales, model a pricing lift, and slice landed profit into exact tax escrow, urgent restock PO
-            cash, and Safe-to-Spend owner draws.
-          </p>
+          <p class="chapter-lead">Start with a week of sales. Fees scale with sales, while a price change leaves units sold, shipping and product costs unchanged. Set aside part of profit and an optional share of sales. These are planning assumptions, not a bank balance or tax bill.</p>
         </header>
 
         <div class="studio-toolbar reveal">
@@ -1755,33 +1599,33 @@
             <button class="studio-preset-btn" type="button" data-studio-preset="brand">Scaling Brand ($4,280/wk)</button>
             <button class="studio-preset-btn" type="button" data-studio-preset="peak">Q4 Rush +5% Lift ($9,500/wk)</button>
           </div>
-          <span class="mono" style="font-size:0.73rem;color:var(--ink-muted)">Pure sidecar · zero mutation to core close contract</span>
+          <span class="mono" style="font-size:0.73rem;color:var(--ink-muted)">Sample inputs · no money moves</span>
         </div>
 
         <div class="studio-grid reveal">
           <div class="waterfall-stage">
             <div class="waterfall-top">
-              <h3>Live Gross-to-Safe-to-Spend Waterfall</h3>
-              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">proportional SVG · real-time</span>
+              <h3>Sales, costs and reserves</h3>
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">Weekly totals · USD</span>
             </div>
             <div class="waterfall-svg-wrap">
-              <svg id="waterfallSvg" class="waterfall-svg" viewBox="0 0 640 290" role="img" aria-label="Interactive cash waterfall from Gross Sales to Safe to Spend"></svg>
+              <svg id="waterfallSvg" class="waterfall-svg" viewBox="0 0 640 290" role="img" aria-label="Interactive cash waterfall from Gross Sales to Remaining profit"></svg>
             </div>
           </div>
 
           <div class="controls-panel">
             <div id="directiveBanner" class="directive-banner tight">
               <div class="directive-kicker">
-                <span>Daily Owner Transfer Directive</span>
+                <span>Weekly estimate</span>
                 <span id="directiveStatus">TIGHT</span>
               </div>
-              <div id="directiveText" class="directive-main">Move $42.27 to Tax Sub-Account today · Safe owner draw: $86.82</div>
+              <div id="directiveText" class="directive-main">$86.82 remains before other bills.</div>
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
                 <label for="sliderGmv">
-                  <span>Weekly Gross Sales (GMV)</span>
+                  <span>Weekly sales before price change</span>
                   <output id="outGmv" class="tabular" for="sliderGmv">$274.00</output>
                 </label>
                 <input id="sliderGmv" type="range" min="100" max="12000" step="1" value="274">
@@ -1789,7 +1633,7 @@
 
               <div class="slider-row">
                 <label for="sliderPriceLift">
-                  <span>What-If Price Lift Lever</span>
+                  <span>Price change</span>
                   <output id="outPriceLift" class="tabular" for="sliderPriceLift">0%</output>
                 </label>
                 <input id="sliderPriceLift" type="range" min="-15" max="25" step="1" value="0">
@@ -1797,7 +1641,7 @@
 
               <div class="slider-row">
                 <label for="sliderIncomeTax">
-                  <span>Income Tax Vault Rate</span>
+                  <span>Set aside from profit</span>
                   <output id="outIncomeTax" class="tabular" for="sliderIncomeTax">25%</output>
                 </label>
                 <input id="sliderIncomeTax" type="range" min="0" max="40" step="1" value="25">
@@ -1805,7 +1649,7 @@
 
               <div class="slider-row">
                 <label for="sliderSalesTax">
-                  <span>Sales Tax Escrow Rate</span>
+                  <span>Extra reserve from sales</span>
                   <output id="outSalesTax" class="tabular" for="sliderSalesTax">0.0%</output>
                 </label>
                 <input id="sliderSalesTax" type="range" min="0" max="12" step="0.5" value="0">
@@ -1813,7 +1657,7 @@
 
               <div class="slider-row">
                 <label for="sliderRestock">
-                  <span>Urgent Restock PO Reserve</span>
+                  <span>Restock budget</span>
                   <output id="outRestock" class="tabular" for="sliderRestock">$40.00</output>
                 </label>
                 <input id="sliderRestock" type="range" min="0" max="2500" step="5" value="40">
@@ -1822,20 +1666,20 @@
 
             <div class="vault-metrics">
               <div class="vmetric">
-                <div class="vmetric-k">True Profit</div>
+                <div class="vmetric-k">Estimated profit</div>
                 <div id="metricTrueProfit" class="vmetric-v tabular">$169.09</div>
               </div>
               <div class="vmetric">
-                <div class="vmetric-k">Tax Vault Reserve</div>
+                <div class="vmetric-k">Total set aside</div>
                 <div id="metricTaxVault" class="vmetric-v tabular warn">$42.27</div>
               </div>
               <div class="vmetric">
-                <div class="vmetric-k">Safe to Spend</div>
+                <div class="vmetric-k">Remaining profit</div>
                 <div id="metricSafeSpend" class="vmetric-v tabular safe">$86.82</div>
               </div>
               <div class="vmetric">
-                <div class="vmetric-k">Quarterly IRS Est.</div>
-                <div id="metricQuarterly" class="vmetric-v tabular">$551.02</div>
+                <div class="vmetric-k">13 weeks of reserves</div>
+                <div id="metricQuarterly" class="vmetric-v tabular">$549.51</div>
               </div>
             </div>
           </div>
@@ -1847,18 +1691,18 @@
         <div id="studio-deck" class="studio-deck">
           <div class="studio-deck-header">
             <div>
-              <div class="studio-deck-kicker">Interactive Studio Deck · 9 Zero-CDN Financial &amp; Cryptographic Simulators</div>
-              <p class="studio-deck-sub">Switch any studio tab below (default: v4.1 5-Year DCF &amp; Football Field) or toggle Show All 9</p>
+              <div class="studio-deck-kicker">Explore a scenario</div>
+              <p class="studio-deck-sub">Select a topic to change the assumptions. All examples use sample data.</p>
             </div>
           </div>
           <div class="studio-tabs-bar" role="tablist" aria-label="Interactive Financial Studios">
-            <button type="button" role="tab" class="studio-tab active" data-studio-tab="valuation-studio" aria-selected="true">DCF Valuation (v4.1)</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="board-studio" aria-selected="false">Board Pack Merkle</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="treasury-studio" aria-selected="false">FDIC Treasury</button>
+            <button type="button" role="tab" class="studio-tab active" data-studio-tab="valuation-studio" aria-selected="true">Business value</button>
+            <button type="button" role="tab" class="studio-tab" data-studio-tab="board-studio" aria-selected="false">Board actions</button>
+            <button type="button" role="tab" class="studio-tab" data-studio-tab="treasury-studio" aria-selected="false">Cash allocation</button>
             <button type="button" role="tab" class="studio-tab" data-studio-tab="debt-studio" aria-selected="false">Debt Covenants</button>
             <button type="button" role="tab" class="studio-tab" data-studio-tab="captable-studio" aria-selected="false">Cap Table &amp; SAFEs</button>
             <button type="button" role="tab" class="studio-tab" data-studio-tab="vcp-studio" aria-selected="false">VCP Tamper Lab</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="nexus-studio" aria-selected="false">50-State Nexus</button>
+            <button type="button" role="tab" class="studio-tab" data-studio-tab="nexus-studio" aria-selected="false">Sales tax</button>
             <button type="button" role="tab" class="studio-tab" data-studio-tab="poas-studio" aria-selected="false">Ad-Spend POAS</button>
             <button type="button" role="tab" class="studio-tab" data-studio-tab="runway-studio" aria-selected="false">Cash Runway</button>
             <button type="button" role="tab" class="studio-tab studio-tab-all" data-studio-view-all="true" aria-pressed="false">Show All 9</button>
@@ -1871,16 +1715,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03B · Working-Capital Cash Runway &amp; Supplier Terms Planner (v2.6)</div>
-              <h3 id="runwayStudioTitle" class="runway-studio-title">
-                Profitable shops still run dry during payout lags. Simulate supplier terms live.
-              </h3>
+              <h3 id="runwayStudioTitle" class="runway-studio-title">When could cash run low?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Exact integer-cent 30-day trajectory mirroring <code>packs/cash_runway.py</code> (<code>$346.53/d</code> net
-              settled sales, <code>$934.40</code> PO, <code>$89</code> D3 + <code>$650</code> D5 bills,
-              <code>$802.50</code> D15 tax, <code>$500</code> safety buffer). Drag opening cash, payout lag, or
-              negotiate <code>NET0</code> → <code>SPLIT_50_50</code> → <code>NET15</code>/<code>NET30</code>.
-            </p>
+            <p class="runway-studio-sub">Change starting cash, payout delays or supplier terms. Compare the lowest balance over 30 days against a $500 buffer.</p>
           </div>
 
           <div class="studio-grid">
@@ -1974,16 +1811,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03C · Interactive Ad-Spend POAS &amp; Stop-Loss Studio (v3.2)</div>
-              <h3 id="poasStudioTitle" class="runway-studio-title">
-                2.0x ROAS can still lose money. Audit Profit on Ad Spend live.
-              </h3>
+              <h3 id="poasStudioTitle" class="runway-studio-title">Do the ads cover their cost?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Pure integer-cent contribution waterfall mirroring <code>packs/ad_roas.py</code>. Switch margin
-              profiles or drag sliders to watch <strong>Break-Even ROAS</strong>, <strong>POAS</strong>,
-              <strong>Net Profit After Ads</strong>, and the 4-tier stop-loss gate
-              (<code>SCALE</code> / <code>HOLD</code> / <code>CAP</code> / <code>PAUSE</code>) recompute live.
-            </p>
+            <p class="runway-studio-sub">ROAS compares sales to ad spend. POAS compares profit contribution to ad spend. Adjust the margin to see what it takes to break even.</p>
           </div>
 
           <div class="studio-grid">
@@ -2087,17 +1917,10 @@
         <div id="nexus-studio" class="nexus-studio studio-panel studio-panel-hidden reveal" data-studio-panel="nexus-studio" aria-labelledby="nexusStudioTitle">
           <div class="runway-studio-head">
             <div>
-              <div class="runway-studio-kicker">03D · Interactive 50-State Economic Sales-Tax Nexus Radar (v3.5)</div>
-              <h3 id="nexusStudioTitle" class="runway-studio-title">
-                Wayfair thresholds trigger uncollected back-tax silently. Simulate registration live.
-              </h3>
+              <div class="runway-studio-kicker">03D · Sales tax · 9-state example</div>
+              <h3 id="nexusStudioTitle" class="runway-studio-title">Which states need a closer look?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Exact integer-cent Wayfair compliance radar mirroring <code>packs/nexus_monitor.py</code>. Switch US GMV
-              scale or click any state pill (<code>FL</code>, <code>GA</code>, <code>WA</code>, <code>PA</code>,
-              <code>CO</code>, <code>CA</code>, <code>TX</code>, <code>NY</code>) to toggle registration and watch
-              uncollected back-tax exposure recompute live (<code>OR</code> stays locked <code>EXEMPT · 0% NOMAD</code>).
-            </p>
+            <p class="runway-studio-sub">This example covers nine states. Toggle registrations and sales volume to test assumed thresholds. Check current state rules before registering or paying tax.</p>
           </div>
 
           <div class="studio-grid">
@@ -2124,7 +1947,7 @@
                   <span id="nexusStatusPill" class="nexus-status-pill triggered">EXPOSURE_ALERT</span>
                 </div>
                 <div id="nexusDirectiveText" class="directive-main">
-                  Register in FL, GA immediately · $14,791.68 est. uncollected back-tax exposure · Watch WA, PA
+                  Review FL, GA · $14,791.68 est. modeled exposure · Watch WA, PA
                 </div>
               </div>
 
@@ -2214,17 +2037,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03E · Live Browser RFC-6962 Cryptographic Tamper &amp; Merkle Proof Playground (v3.6)</div>
-              <h3 id="vcpStudioTitle" class="runway-studio-title">
-                Flip a single penny. Watch RFC-6962 SHA-256 avalanche across all 6 Merkle hops.
-              </h3>
+              <h3 id="vcpStudioTitle" class="runway-studio-title">How does one cent change a proof?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Synchronous pure-JS FIPS 180-4 SHA-256 with exact <strong>RFC-6962 domain separation</strong>
-              (<code>0x00 || JCS(claim)</code> leaf · <code>0x01 || L32 || R32</code> node) verifying the authentic
-              6-hop golden close proof for <code>kpi:true_profit</code> (<code>$169.09</code>, Leaf <code>#10</code> of
-              <code>42</code>) bit-for-bit against Python <code>core/proof.py</code> — zero CDN, zero network, works
-              identically on <code>file://</code> and <code>http://</code>.
-            </p>
+            <p class="runway-studio-sub">The profit claim is at index 12 of 44 claims, counting from zero. Six sibling hashes connect it to the sample evidence root.</p>
           </div>
 
           <div class="studio-grid">
@@ -2267,7 +2082,7 @@
 
               <div class="vcp-input-row">
                 <label for="vcp-claim-input">
-                  <span>Claimed Value · <code>kpi:true_profit</code> (USD)</span>
+                  <span>Claimed Value · <code>Profit</code> (USD)</span>
                   <span id="vcpDeltaOut" class="mono" style="font-size:0.7rem;color:var(--emerald)">Δ $0.00 · authentic</span>
                 </label>
                 <input id="vcp-claim-input" class="vcp-claim-input tabular" type="number" step="0.01" value="169.09" aria-label="Claimed true_profit value to verify against sealed RFC-6962 Merkle root">
@@ -2292,7 +2107,7 @@
                 <div class="vmetric">
                   <div class="vmetric-k">Leaf Index</div>
                   <div id="vcpMetricLeaf" class="vmetric-v tabular">#12 / 44</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">kpi:true_profit</div>
+                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Profit</div>
                 </div>
                 <div class="vmetric">
                   <div class="vmetric-k">Merkle Hops</div>
@@ -2321,17 +2136,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03F · Live Startup Cap Table, SAFE/Note &amp; Exit Waterfall Studio (v3.7)</div>
-              <h3 id="capTableStudioTitle" class="runway-studio-title">
-                Model circular Series A pool shuffles, SAFEs &amp; liquidation preferences live.
-              </h3>
+              <h3 id="capTableStudioTitle" class="runway-studio-title">Who owns what after a funding round?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Exact <code>BigInt</code> rational fixed-point solver + Hamilton Largest-Remainder <code>10,000</code> bps
-              + iterative Nash exit waterfall mirroring <code>packs/cap_table.py</code> bit-for-bit (<code>S₀ = 10M</code>,
-              <code>SAFE-001 $500k/$5M cap</code>, <code>SAFE-002 $750k/$9M cap</code>, <code>NOTE-001 $265k</code>;
-              unallocated pool canceled at exit). Drag Pre-Money, Series A Raise, Pool %, Exit Valuation, or toggle
-              <code>1x Non-Participating</code> vs <code>1x Participating</code>.
-            </p>
+            <p class="runway-studio-sub">Change funding, the option pool and the exit price to see the effect on ownership and payouts. The sample assumes two SAFEs and a convertible note.</p>
           </div>
 
           <div class="studio-grid">
@@ -2449,17 +2256,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03G · Live Debt Covenant &amp; SOFR Rate-Shock Stress Studio (v3.8)</div>
-              <h3 id="debtStudioTitle" class="runway-studio-title">
-                Stress-test bank DSCR covenants, SOFR rate shocks &amp; 40.62% APR RBF debt live.
-              </h3>
+              <h3 id="debtStudioTitle" class="runway-studio-title">How much room is left on the loan?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Exact integer-cent amortization &amp; covenant solver mirroring <code>packs/debt_covenants.py</code>
-              (<code>debt-1.0</code>, <code>ADR-0019</code>): <code>TERM-01 $600k @ 8.50%/36m</code>,
-              <code>REV-01 $500k line @ SOFR+325bps</code>, <code>RBF-01 $150k @ 1.13x/7m</code>
-              (<strong>40.62% true APR / 49.10% EAR</strong>), and <code>LEASE-01 $120k @ 6.00%/24m</code>.
-              Toggle the RBF advance off or shock SOFR up to <code>+400 bps</code> to watch covenants flip in real time.
-            </p>
+            <p class="runway-studio-sub">Change earnings, borrowing and interest rates. A warning means this scenario crosses a sample loan limit. Check the terms in your agreement.</p>
           </div>
 
           <div class="studio-grid">
@@ -2576,18 +2375,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03H · Live Treasury FDIC Sweep &amp; US T-Bill Ladder Studio (v3.9)</div>
-              <h3 id="treasuryStudioTitle" class="runway-studio-title">
-                Eliminate uninsured FDIC bank risk &amp; harvest state-tax-exempt US T-Bill yield live.
-              </h3>
+              <h3 id="treasuryStudioTitle" class="runway-studio-title">How would moving cash affect risk and yield?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Exact integer-cent FDIC cap &amp; Hamilton T-Bill ladder solver mirroring
-              <code>packs/treasury_sweep.py</code> (<code>treasury-1.0</code>, <code>ADR-0020</code>): cuts
-              <code>$800,000</code> (<code>55.17%</code>) uninsured cash across 3 charters down to <strong>$0.00</strong>
-              while building a state-tax-exempt Gov MMF + <code>4W/13W/26W</code> US T-Bill ladder lifting blended APY
-              from <code>0.37% → 4.03%</code> (<code>4.45%</code> CA TEY) for <strong>+$53,115/yr</strong> gross
-              (<strong>$5,422/yr</strong> CA state tax saved).
-            </p>
+            <p class="runway-studio-sub">The model assumes separate banks and a $250,000 limit per depositor, insured bank and ownership category. Treasury bills and money market funds are investments without FDIC deposit coverage. Rates are examples. <a href="https://www.fdic.gov/deposit-insurance/your-insured-deposits-large-print-english.pdf">FDIC guide</a></p>
           </div>
 
           <div class="studio-grid">
@@ -2625,7 +2415,7 @@
               <div id="treasuryPresetBtns" class="treasury-presets-row" role="group" aria-label="Corporate treasury sweep presets">
                 <button class="treasury-preset-btn active" type="button" data-treasury-preset="svb_risk" aria-pressed="true">SVB Risk ($1.45M · CA 9.3%)</button>
                 <button class="treasury-preset-btn" type="button" data-treasury-preset="zero_tax_tx" aria-pressed="false">Texas / FL ($2.0M · 0.0% Tax)</button>
-                <button class="treasury-preset-btn" type="button" data-treasury-preset="high_tax_nyc" aria-pressed="false">CA / NYC ($3.0M · 13.3% Tax)</button>
+                <button class="treasury-preset-btn" type="button" data-treasury-preset="high_tax_nyc" aria-pressed="false">High tax example ($3.0M · 13.3% Tax)</button>
               </div>
 
               <div class="slider-group">
@@ -2666,7 +2456,7 @@
                 <div class="vmetric">
                   <div class="vmetric-k">Uninsured Exposure</div>
                   <div id="treasuryMetricUninsured" class="vmetric-v tabular bad">$800,000 → $0</div>
-                  <div id="treasuryMetricUninsuredSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">55.17% → 0.00% · FDIC compliant</div>
+                  <div id="treasuryMetricUninsuredSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">55.17% → 0.00% · model limit met</div>
                 </div>
                 <div class="vmetric">
                   <div class="vmetric-k">Blended APY / TEY</div>
@@ -2695,15 +2485,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03I · Live 8-Pillar Boardroom Governance &amp; Merkle-of-Merkles Simulator (v4.0)</div>
-              <h3 id="boardStudioTitle" class="runway-studio-title">
-                Approve Board Resolutions. Watch all 8 engines &amp; the Merkle root rehash live.
-              </h3>
+              <h3 id="boardStudioTitle" class="runway-studio-title">What changes when an issue is resolved?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Pure-JS RFC-6962 Merkle-of-Merkles orchestrator mirroring <code>packs/board_pack.py</code> (<code>boardpack-1.0</code> ·
-              <code>ADR-0021</code>) bit-for-bit across all 8 live engines. Toggle individual Board Resolutions ON/OFF to watch the
-              100-point governance score, letter grade, open resolutions, and depth-3 SHA-256 Master Root update instantaneously offline.
-            </p>
+            <p class="runway-studio-sub">Toggle a sample board action to see the score and combined fingerprint change. No board decisions are recorded.</p>
           </div>
 
           <div class="studio-grid">
@@ -2826,17 +2610,9 @@
           <div class="runway-studio-head">
             <div>
               <div class="runway-studio-kicker">03J · Live 5-Year CAPM/WACC DCF &amp; Comps Football Field Simulator (v4.1)</div>
-              <h3 id="valuationStudioTitle" class="runway-studio-title">
-                Stress-test WACC, Terminal Growth &amp; Exit Multiples. Watch the Football Field move live.
-              </h3>
+              <h3 id="valuationStudioTitle" class="runway-studio-title">What drives the value of a business?</h3>
             </div>
-            <p class="runway-studio-sub">
-              Exact integer-cent 5-Year DCF, EV-to-Equity Bridge &amp; 5-Methodology Comps solver mirroring
-              <code>packs/valuation_engine.py</code> (<code>valuation-1.0</code> · <code>ADR-0022</code>) bit-for-bit:
-              CAPM WACC <code>12.48125%</code> → Gordon EV <strong>$22.24M</strong> &amp; Exit Multiple EV (<code>9.0x</code>)
-              <strong>$26.92M</strong> → Blended EV <strong>$24.58M</strong> → Equity <strong>$24.85M</strong>
-              (<strong>$1.4604/sh</strong> across <code>17,014,513</code> FD shares, Rule-of-40 <code>50.0%</code>).
-            </p>
+            <p class="runway-studio-sub">Change the discount rate, growth or exit multiple. This five-year estimate blends two methods. Add net cash to get equity value, then divide by 17,014,513 shares for a per-share estimate.</p>
           </div>
 
           <div class="studio-grid">
@@ -2948,16 +2724,9 @@
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">03B · Visual Diagrams &amp; Charting Atlas</div>
-            <h2 id="diagramsAtlasTitle" class="chapter-title">
-              Economics, fee charging, latency &amp; architecture — in pure vector SVG.
-            </h2>
+            <h2 id="diagramsAtlasTitle" class="chapter-title">Explore eight diagrams</h2>
           </div>
-          <p class="chapter-lead">
-            Inspect <code>$0</code> local-first vs. cloud TCO charging, 8-channel marketplace fee schedules
-            (<code>DEFAULT_FEE_SCHEDULES</code>), verified 44-engine median latency benchmarks, and our v4.1
-            Quad-Facade blueprint alongside core VCP &amp; MCP diagrams. All 8 diagrams render natively offline with
-            zero external fonts or raster images.
-          </p>
+          <p class="chapter-lead">Compare sample costs, see benchmark results or follow the data from a sales file to its proof. Open a diagram full size to read the details.</p>
         </header>
 
         <div id="diagramAtlasShell" class="diagram-atlas-shell reveal">
@@ -2969,7 +2738,7 @@
             <button type="button" role="tab" class="studio-tab" data-diagram-tab="01" aria-selected="false">01 · Morning Close Flow</button>
             <button type="button" role="tab" class="studio-tab" data-diagram-tab="02" aria-selected="false">02 · VCP Merkle Proof</button>
             <button type="button" role="tab" class="studio-tab" data-diagram-tab="03" aria-selected="false">03 · MCP Architecture</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="04" aria-selected="false">04 · Safe-to-Spend Walk</button>
+            <button type="button" role="tab" class="studio-tab" data-diagram-tab="04" aria-selected="false">04 · Profit breakdown</button>
             <button type="button" role="tab" class="studio-tab studio-tab-all" data-diagram-grid="true" aria-pressed="false">Show All 8 Grid</button>
           </div>
 
@@ -3012,35 +2781,9 @@
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">04 · Living Documentation</div>
-            <h2 id="livingDocsTitle" class="chapter-title">
-              Every guide, diagram, and spec — readable right here.
-            </h2>
+            <h2 id="livingDocsTitle" class="chapter-title">Find a topic</h2>
           </div>
-          <p class="chapter-lead">
-            Written for both solo shop owners and systems engineers, complete with our four vector architecture
-            diagrams, root <code>ARCHITECTURE.md</code> codebase map (<code>make verify</code>), verified
-            <strong>44-Engine Benchmarks</strong>, 22 accepted ADRs (including FASB ASC 842 / IFRS 16 Lease Accounting
-            &amp; 5-Year CAPM/WACC DCF Valuation <code>ADR-0022</code>, ASC 740 Corporate Tax Provision &amp;
-            8-Engine Merkle-of-Merkles Board Pack <code>ADR-0021</code>, Corporate Treasury FDIC Sweep &amp; ASC 330
-            Perpetual Inventory Costing <code>ADR-0020</code>, Debt Schedule, Bank Covenants &amp; ASC 606 Deferred
-            Revenue Waterfall <code>ADR-0019</code>, Startup Cap Table &amp; Multi-Entity Intercompany Consolidation
-            <code>ADR-0018</code>, Employer Payroll Burden &amp; Parcel Shipping Carrier DIM/GSR Auditor
-            <code>ADR-0017</code>, FP&amp;A Budget-vs-Actuals &amp; Supplier OTIF Scorecard <code>ADR-0016</code>, B2B
-            Wholesale AR Aging [CECL] &amp; Promo Discount-Stacking Margin Auditor <code>ADR-0015</code>, GAAP
-            3-Statement Financial Package Tie-Out &amp; Multi-Warehouse Inventory Rebalancing <code>ADR-0014</code>,
-            Multi-Processor Payout Reconciliation &amp; Visa VAMP / Mastercard ECP Chargeback Shield
-            <code>ADR-0013</code>, Recurring Revenue MRR/NRR &amp; 51-Jurisdiction US Economic Nexus
-            <code>ADR-0012</code>, Quad-Facade Python SDK &amp; Autonomous CFO Brief Orchestration
-            <code>ADR-0011</code>, Exact Hamilton Apportionment <code>ADR-0010</code>, Triple-Facade REST API
-            Modularization <code>ADR-0009</code>, Modular CLI &amp; MCP Facades <code>ADR-0008</code>, Portfolio
-            Merkle Consolidation <code>ADR-0007</code>, Margin Sentinel <code>ADR-0006</code> &amp; Audit Packets
-            <code>ADR-0005</code>), ALL 7/7 Core Wiki Handbooks, 2 Executive Browser PWA Studios
-            (<code>#cfoStudio</code> &amp; <code>#statementsStudio</code>), and ALL 9 Live Zero-CDN Interactive SVG
-            Studios (<code>#runway-studio</code>, <code>#poas-studio</code>, <code>#nexus-studio</code>,
-            <code>#vcp-studio</code>, <code>#captable-studio</code>, <code>#debt-studio</code>,
-            <code>#treasury-studio</code>, <code>#board-studio</code> &amp; <code>#valuation-studio</code>). Press <span class="kbd">⌘K</span> anytime
-            to jump directly to any of 28 chapters or 62 MCP tools.
-          </p>
+          <p class="chapter-lead">Choose a chapter or use Search to jump to a tool. Figures and timings in the handbook are examples from specific releases.</p>
         </header>
 
         <div class="docs-shell reveal">
@@ -3064,28 +2807,9 @@
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">05 · Inside the Codebase</div>
-            <h2 id="codeCraftTitle" class="chapter-title">
-              Engineered like a precision chronometer, not a prototype.
-            </h2>
+            <h2 id="codeCraftTitle" class="chapter-title">How the calculations work</h2>
           </div>
-          <p class="chapter-lead">
-            Inspect verbatim production code straight from <code>src/omni_one/</code> (mapped end-to-end in root
-            <code>ARCHITECTURE.md</code>): RFC-8785 cross-language hash parity, pure sidecars that preserve frozen
-            contracts (including FASB ASC 842 Lease Accounting &amp; 5-Year CAPM/WACC DCF Valuation in
-            <code>ADR-0022</code>, ASC 740 Corporate Tax Provision &amp; 8-Engine Merkle-of-Merkles Board Pack in
-            <code>ADR-0021</code>, Corporate Treasury FDIC Sweep &amp; ASC 330 Perpetual Inventory Costing in
-            <code>ADR-0020</code>, Debt Schedule, Bank Covenants &amp; ASC 606 Deferred Revenue Waterfall in
-            <code>ADR-0019</code>, Startup Cap Table &amp; Multi-Entity Intercompany Consolidation in
-            <code>ADR-0018</code>, Employer Payroll Burden &amp; Parcel Shipping Carrier DIM/GSR Auditor in
-            <code>ADR-0017</code>, FP&amp;A Budget-vs-Actuals &amp; Supplier OTIF Scorecard in <code>ADR-0016</code>,
-            B2B Wholesale AR Aging &amp; Promo Margin Auditor in <code>ADR-0015</code>, GAAP 3-Statement 4-way
-            exact-cent tie-out &amp; Multi-Warehouse Rebalancing in <code>ADR-0014</code>, Multi-Processor Payout
-            Reconciliation &amp; Visa VAMP / Mastercard ECP Chargeback Shield in <code>ADR-0013</code>, plus
-            Recurring Revenue &amp; 51-Jurisdiction Nexus in <code>ADR-0012</code>), exact Hamilton apportionment
-            (<code>ADR-0010</code>), lock-free atomic JSON state, and our Quad-Facade Modular Architecture across
-            <code>src/omni_one/mcp/</code>, <code>src/omni_one/cli_commands/</code>,
-            <code>src/omni_one/api/routes/</code> &amp; <code>src/omni_one/sdk/</code>.
-          </p>
+          <p class="chapter-lead">Browse code examples and the four layers of the project. For the current implementation, see <a href="https://github.com/hlguo1/omni-one/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a>.</p>
         </header>
 
         <div class="code-gallery-grid reveal">
@@ -3093,18 +2817,22 @@
           <div id="codeStage" class="code-stage" role="tabpanel" aria-live="polite"></div>
         </div>
 
+        <details class="reference">
+          <summary>Architecture decisions by release</summary>
+          <div><code>ADR-0001</code> <code>ADR-0002</code> <code>ADR-0003</code> <code>ADR-0004</code> <code>ADR-0005</code> <code>ADR-0006</code> <code>ADR-0007</code> <code>ADR-0008</code> <code>ADR-0009</code> <code>ADR-0010</code> <code>ADR-0011</code> <code>ADR-0012</code> <code>ADR-0013</code> <code>ADR-0014</code> <code>ADR-0015</code> <code>ADR-0016</code> <code>ADR-0017</code> <code>ADR-0018</code> <code>ADR-0019</code> <code>ADR-0020</code> <code>ADR-0021</code> <code>ADR-0022</code></div>
+        </details>
         <div class="arch-contract reveal" aria-label="Four-Layer Engineering Contract Grid">
           <div class="arch-contract-head">
             <div>
-              <div class="arch-contract-kicker">4-Layer Engineering Contract · Unidirectional Dependency Flow · ARCHITECTURE.md</div>
-              <h3 class="arch-contract-title">Four clean strata. Zero circular coupling.</h3>
+              <div class="arch-contract-kicker">4-Layer Engineering Contract</div>
+              <h3 class="arch-contract-title">From file to report</h3>
             </div>
-            <div class="arch-guarantees" aria-label="CI quality guarantees">
-              <span class="guarantee-pill ok">0 Ruff Errors</span>
-              <span class="guarantee-pill ok">0 Mypy Errors</span>
-              <span class="guarantee-pill ok">0 DeprecationWarnings</span>
+            <div class="arch-guarantees" aria-label="Project checks">
+              <span class="guarantee-pill ok">Ruff linting</span>
+              <span class="guarantee-pill ok">Mypy checks</span>
+              <span class="guarantee-pill ok">Warning checks</span>
               <span class="guarantee-pill ok">PEP 561 py.typed</span>
-              <span class="guarantee-pill">5,004+ Property Proofs</span>
+              <span class="guarantee-pill">Property tests</span>
             </div>
           </div>
 
@@ -3116,7 +2844,7 @@
               </div>
               <h4>Foundation Parsers</h4>
               <p>
-                10 native commerce parsers + offline Tesseract OCR preserving exact <code>[file:line]</code> provenance with zero-warning multilingual rendering.
+                Commerce file parsers and optional OCR extract records and attach source references..
               </p>
               <div class="arch-modules">
                 <code>connectors/shopify.py · etsy.py</code>
@@ -3124,7 +2852,7 @@
                 <code>connectors/stripe.py · square.py</code>
                 <code>packs/omnichannel.py · core/vision.py</code>
               </div>
-              <div class="arch-layer-foot">9,312 rows/sec · 0 CJK warnings</div>
+              <div class="arch-layer-foot">9,312 rows/sec · benchmark example</div>
             </article>
 
             <article class="arch-layer">
@@ -3150,7 +2878,7 @@
                 <span class="arch-layer-num">L3 · Integrity</span>
                 <span class="arch-layer-arrow" aria-hidden="true">→</span>
               </div>
-              <h4>VCP v1, 5,004+ Proofs, ASC 842 &amp; DCF</h4>
+              <h4>VCP v1, Property tests, ASC 842 &amp; DCF</h4>
               <p>
                 RFC-6962/8785 Merkle trees (9.59ms / 500 claims · live <code>#vcp-studio</code> &amp; <code>#board-studio</code> verifiers), 6-way ASC 842 ROU/Liability/Footnote maturity tie-out &amp; 4-way CAPM/WACC DCF / EV-Bridge / monotonic sensitivity proofs (ADR-0022), 8-engine depth-3 Merkle-of-Merkles Master Root &amp; 5-way ASC 740 tax provision / ETR / IRC §6655 conservation (ADR-0021), exact integer-cent FDIC sweep &amp; US T-bill ladder + ASC 330 GAFS/LIFO-reserve/LCNRV conservation (ADR-0020), exact debt amortization, RBF true effective APR &amp; ASC 606 SSP/rollforward/ST+LT deferred-revenue conservation (ADR-0019), exact rational cap-table &amp; 5-way ASC 830 intercompany conservation (ADR-0018), payroll/shipping/FP&amp;A/CECL/GAAP tie-outs (ADR-0014..0017), 10-engine <code>cfo_brief_merkle_root</code> (ADR-0011), hierarchical <code>portfolio_merkle_root</code> (ADR-0007), balanced CPA journals &amp; reproducible 13-file <code>.zip</code> + stdlib <code>verify.py</code> (ADR-0005).
               </p>
@@ -3160,7 +2888,7 @@
                 <code>packs/audit_packet.py (verify.py)</code>
                 <code>packs/watcher.py · infra/store.py</code>
               </div>
-              <div class="arch-layer-foot">916.7/s verify · 5,004+ property proofs</div>
+              <div class="arch-layer-foot">916.7/s verify · property tests</div>
             </article>
 
             <article class="arch-layer">
@@ -3193,35 +2921,15 @@
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">06 · AI-Native Adoption &amp; MCP v4.1 (62 Tools · 41 URIs)</div>
-            <h2 id="mcpTheaterTitle" class="chapter-title">
-              Connect Claude or Cursor in one command. Never let an LLM do math.
-            </h2>
+            <h2 id="mcpTheaterTitle" class="chapter-title">Connect an AI client</h2>
           </div>
-          <p class="chapter-lead">
-            Omni-One's modular MCP v4.1 server (<code>src/omni_one/mcp/</code>) ships <strong>62 schema-complete
-            tools</strong>, <strong>41 live resources and URI templates</strong> (39 concrete incl.
-            <code>omni://shop/lease-accounting</code>, <code>omni://shop/valuation</code>,
-            <code>omni://shop/tax-provision</code>, <code>omni://shop/board-pack</code>,
-            <code>omni://shop/treasury-sweep</code>, <code>omni://shop/inventory-costing</code>,
-            <code>omni://shop/debt-covenants</code>, <code>omni://shop/rev-rec</code>,
-            <code>omni://shop/cap-table</code>, <code>omni://shop/intercompany</code>,
-            <code>omni://shop/payroll</code>, <code>omni://shop/shipping-audit</code>,
-            <code>omni://shop/budget-variance</code>, <code>omni://shop/suppliers</code>,
-            <code>omni://shop/ar-aging</code>, <code>omni://shop/promo-audit</code>,
-            <code>omni://shop/statements</code>, <code>omni://shop/rebalance</code>,
-            <code>omni://shop/payouts</code>, <code>omni://shop/chargebacks</code>,
-            <code>omni://shop/subscriptions</code>, <code>omni://shop/nexus</code>,
-            <code>omni://shop/cfo-brief</code>, <code>omni://shop/ad-roas</code>,
-            <code>omni://shop/landed-cost</code>, <code>omni://shop/dead-stock</code>,
-            <code>omni://shop/tax-season</code>, <code>omni://shop/pricing</code>, <code>omni://shop/runway</code>,
-            <code>omni://shop/cohorts</code>, <code>omni://shop/fee-audit</code>, <code>omni://portfolio/consolidated</code>,
-            <code>omni://shop/sentinel</code>, <code>omni://shop/audit-manifest</code>, and <code>omni://shop/ledger</code>
-            + 2 URI templates), and 4 grounded prompts over isolated stdio — backed by our Quad-Facade <code>mcp/</code>,
-            <code>cli_commands/</code>, <code>api/routes/</code> &amp; <code>sdk/</code> architecture
-            (<code>ADR-0008</code>–<code>ADR-0022</code>). Click any of the <strong>42 CLI Tabs</strong> sessions below.
-          </p>
+          <p class="chapter-lead">Use MCP to let an assistant call calculation tools. The terminal below shows sample output. Copy a command to run it yourself after installation.</p>
         </header>
 
+        <details class="reference"><summary>62 Tools · 41 URIs · 4 Prompts</summary>
+          <p>39 fixed resources and 2 URI templates. Selected resource addresses are listed below.</p>
+          <div><code>omni://shop/lease-accounting</code> <code>omni://shop/valuation</code> <code>omni://shop/tax-provision</code> <code>omni://shop/board-pack</code> <code>omni://shop/treasury-sweep</code> <code>omni://shop/inventory-costing</code> <code>omni://shop/debt-covenants</code> <code>omni://shop/rev-rec</code> <code>omni://shop/cap-table</code> <code>omni://shop/intercompany</code> <code>omni://shop/payroll</code> <code>omni://shop/shipping-audit</code> <code>omni://shop/budget-variance</code> <code>omni://shop/suppliers</code> <code>omni://shop/ar-aging</code> <code>omni://shop/promo-audit</code> <code>omni://shop/statements</code> <code>omni://shop/rebalance</code> <code>omni://shop/payouts</code> <code>omni://shop/chargebacks</code> <code>omni://shop/subscriptions</code> <code>omni://shop/nexus</code> <code>omni://shop/cfo-brief</code> <code>omni://shop/ad-roas</code> <code>omni://shop/landed-cost</code> <code>omni://shop/dead-stock</code> <code>omni://shop/tax-season</code> <code>omni://shop/pricing</code> <code>omni://shop/runway</code> <code>omni://shop/cohorts</code> <code>omni://shop/fee-audit</code> <code>omni://portfolio/consolidated</code> <code>omni://shop/sentinel</code> <code>omni://shop/audit-manifest</code> <code>omni://shop/ledger</code></div>
+        </details>
         <div class="theater-grid reveal">
           <div class="terminal-frame">
             <div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="CLI and MCP workflows">
@@ -3319,81 +3027,15 @@
         <header class="chapter-head reveal">
           <div>
             <div class="chapter-num">07 · Launch Applications</div>
-            <h2 id="launchDoorsTitle" class="chapter-title">
-              Three zero-CDN doors into the same verifiable engine.
-            </h2>
+            <h2 id="launchDoorsTitle" class="chapter-title">Open a workspace</h2>
           </div>
-          <p class="chapter-lead">
-            Every interactive application below runs locally, over Render or Docker, or straight off disk with zero
-            cloud lock-in and zero tracking scripts.
-          </p>
+          <p class="chapter-lead">Use the browser for samples and offline proof checks. Uploads and API reports require an Omni-One server.</p>
         </header>
 
         <div class="doors-grid reveal">
-          <article class="door-col">
-            <div>
-              <div class="door-num">Door 01 · Shop Owners</div>
-              <h3>Daily Close PWA + Browser CFO Studio</h3>
-              <p>
-                Your five-minute morning ritual — featuring the interactive Autonomous CFO Brief Studio
-                (<code>#cfoStudio</code>) powered by live <code>POST /api/v1/seller/cfo</code> with deterministic
-                offline fallback.
-              </p>
-              <ul class="door-points">
-                <li>Simple / CFO View toggle + live 5-pillar CFO Health Score bars &amp; ranked <code>$6,526.90/30d</code> priority actions</li>
-                <li>RFC-6962 <code>VERIFIED 8/8</code> badge &amp; 1-click <code>omni-cfo-brief.html</code> printable download</li>
-                <li>Built-in Safe-to-Spend Tax &amp; Restock Vault strip, customer reply drafts &amp; What-If simulator</li>
-                <li>1-click QuickBooks CSV, Xero CSV, Beancount &amp; 13-file Audit Packet <code>.zip</code> downloads (pure-JS offline fallback)</li>
-              </ul>
-            </div>
-            <div class="door-cta-row">
-              <a class="btn btn-primary" href="./close/index.html">Open Daily Close →</a>
-              <a class="btn btn-ghost" href="./close/index.html?demo=1">Golden Demo</a>
-            </div>
-          </article>
-
-          <article class="door-col">
-            <div>
-              <div class="door-num">Door 02 · CPAs &amp; Lenders</div>
-              <h3>Accountant Verifier + 3-Statement Studio</h3>
-              <p>
-                Independently verify full closes (<code>proof.json</code>), zero-PII <code>disclosure_proof.json</code>
-                cards, entire 13-file Audit Packet folders, AND generate a live <strong>GAAP 3-Statement Lender Pack</strong>
-                (<code>#statementsStudio</code>) 100% offline — even on <code>file://</code> with Wi-Fi off.
-              </p>
-              <ul class="door-points">
-                <li><strong>Live 3-Statement Lender Pack Studio (<code>#statementsStudio</code>)</strong>: <code>POST /api/v1/seller/statements</code> + offline GAAP tie-out (<code>$467,360.00</code> Assets == Liab + Equity, <code>0¢</code> drift), Lender Ratios (<code>3.81x</code> CR · <code>2.21x</code> QR · <code>0.77x</code> D/E) &amp; 1-click <code>omni-financial-statements.html</code> download</li>
-                <li>Offline Audit Packet Folder Verifier: RFC-6962 <code>packet_merkle_root</code>, per-file SHA-256 &amp; double-entry balance (Python ↔ JS parity)</li>
-                <li>Web Crypto SHA-256 + automatic pure-JS FIPS 180-4 fallback for private claim verification</li>
-                <li>Visual P&amp;L walk, 8-channel fee benchmark &amp; 6-step CPA checklist</li>
-              </ul>
-            </div>
-            <div class="door-cta-row">
-              <a class="btn btn-primary" href="./accountant/index.html">Open Verifier &amp; 3-Stmt Studio →</a>
-              <a class="btn btn-ghost" href="./accountant/index.html#statementsStudio">Jump to #statementsStudio</a>
-            </div>
-          </article>
-
-          <article class="door-col">
-            <div>
-              <div class="door-num">Door 03 · Onboarding &amp; Builders</div>
-              <h3>Visual 3-Min Guide</h3>
-              <p>
-                Zero-jargon interactive handbook pairing inline architecture diagrams, marketplace export cheat-sheets,
-                and ready-to-paste MCP v4.1 (62-tool) copilot recipes.
-              </p>
-              <ul class="door-points">
-                <li>Dedicated paths for Shop Owners, CPAs/Lenders &amp; AI Developers</li>
-                <li>Root <code>ARCHITECTURE.md</code> codebase map, modernized <code>CONTRIBUTING.md</code> / <code>SECURITY.md</code> &amp; <code>make verify</code></li>
-                <li>ALL 7/7 Core Wiki Handbooks in <code>docs/wiki/</code> + 22 accepted ADRs (<code>ADR-0001</code>–<code>ADR-0022</code>)</li>
-                <li>Single-file offline HTML — works anywhere with Wi-Fi off</li>
-              </ul>
-            </div>
-            <div class="door-cta-row">
-              <a class="btn btn-primary" href="./guide/index.html">Open Visual Guide →</a>
-              <a class="btn btn-ghost" href="./seller.html">Classic Seller OS</a>
-            </div>
-          </article>
+          <article class="door-col"><h3>Daily Close</h3><p>Check sales and draft replies. Full view includes product profit and accounting exports.</p><a class="btn btn-primary" href="./close/index.html">Start a report</a><a href="./close/index.html#cfoStudio">Browser CFO Studio · sample</a></article>
+          <article class="door-col"><h3>Accountant</h3><p>Review figures, check a proof or inspect an unzipped audit packet.</p><a class="btn btn-primary" href="./accountant/index.html">Review a report</a><a href="./accountant/index.html#statementsStudio">3-Statement Studio</a></article>
+          <article class="door-col"><h3>Guide</h3><p>Prepare files, try a profit calculation or set up a local server.</p><a class="btn btn-primary" href="./guide/index.html">Read the guide</a><a href="./seller.html">Classic Seller OS</a></article>
         </div>
       </div>
     </section>
@@ -3405,7 +3047,7 @@
   <footer class="colophon" role="contentinfo">
     <div class="wrap colophon-grid">
       <div class="colophon-brand">
-        <strong>Omni-One v4.1</strong> · Apache-2.0 · 173+ Modules · 5,000+ Tests + <strong>HISTORIC 5,004+ Property Proofs</strong> (3,424 in v3 across 26 engines) · 0 Ruff · 0 Mypy · 0 DeprecationWarnings · Root <code>ARCHITECTURE.md</code> + <code>make verify</code> · Quad-Facade (<code>ADR-0008</code>–<code>ADR-0022</code> · 22 ADRs) · 44-Engine Benchmarks · 45 Pure Sidecars · <strong>62 MCP Tools</strong> · 41 URIs · <strong>42 CLI Tabs</strong> · FASB ASC 842 Lease Accounting &amp; 5-Year CAPM/WACC DCF Valuation (<code>ADR-0022</code>) · ASC 740 Tax Provision &amp; 8-Engine Board Pack (<code>ADR-0021</code>) · 9 Live Zero-CDN Studios (<code>#runway-studio</code>, <code>#poas-studio</code>, <code>#nexus-studio</code>, <code>#vcp-studio</code>, <code>#captable-studio</code>, <code>#debt-studio</code>, <code>#treasury-studio</code>, <code>#board-studio</code>, <code>#valuation-studio</code>) + 2 Executive Browser PWA Studios (<code>/close/#cfoStudio</code> &amp; <code>/accountant/#statementsStudio</code>) · ALL 7/7 Core Wiki Handbooks · <code>@omni-one/sdk-ts</code> v4.1.0 (432/432 checks · 86/86 contract · 49 endpoints) · Every dollar cites <code>[file:line]</code>.
+        <strong>Omni-One v4.1</strong> · Apache-2.0
       </div>
       <nav class="colophon-links" aria-label="Footer links">
         <a href="./close/index.html">Daily Close PWA</a>
@@ -3413,7 +3055,7 @@
         <a href="./guide/index.html">Visual Guide</a>
         <a href="./seller.html">Classic Seller OS</a>
         <a href="./assets/close-sample.json">Sample JSON</a>
-        <a href="/api/docs">OpenAPI Docs</a>
+        <a href="https://github.com/hlguo1/omni-one/blob/main/docs/API.md">API docs</a>
         <a href="https://github.com/hlguo1/omni-one" target="_blank" rel="noopener">GitHub Repo</a>
       </nav>
     </div>

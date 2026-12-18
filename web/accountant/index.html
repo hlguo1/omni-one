@@ -1314,7 +1314,7 @@
       Accountant PWA
       <span
         class="tiny"
-      >v1.1.0 · offline · $0</span>
+      >Local file review</span>
     </h1>
     <p
       class="muted"
@@ -1323,10 +1323,7 @@
       <code>close.csv</code>
       or
       <code>close.json</code>
-      below (or drop the file). Everything renders locally — nothing uploads.
-      Every number keeps its
-      <code>file:line</code>
-      citation; missing ones are flagged, never invented.
+      below for local review. The API demo and statement tools are separate from file review.
     </p>
     <!-- =============================================== -->
     <!-- SECTION 1: input (paste / upload / demo / API)  -->
@@ -1407,7 +1404,7 @@
           class="btn"
           type="button"
         >
-          Run Daily Close API
+          Load sample from server
         </button>
         <button
           id="clearBtn"
@@ -1588,7 +1585,7 @@
         aria-label="Fee benchmarks"
       >
         <h2>
-          5. Fee benchmarks — is the marketplace eating margin?
+          5. Compare example fees
         </h2>
         <div
           id="feeActual"
@@ -1603,7 +1600,7 @@
           <thead>
             <tr>
               <th>
-                Marketplace (rate card)
+                Example schedule
               </th>
               <th
                 style="text-align:right"
@@ -1613,7 +1610,7 @@
               <th
                 style="text-align:right"
               >
-                Would cost on this GMV
+                Estimated fee
               </th>
               <th
                 style="text-align:right"
@@ -1630,8 +1627,7 @@
                 colspan="4"
                 class="muted"
               >
-                Shopify 2.9%+$0.30 · Etsy 6.5%+$0.20 · Amazon 15% ·
-                TikTok ~5%+$0.30 · eBay 13.25%+$0.30 — computed on load.
+                Load a report to compare fee examples.
               </td>
             </tr>
           </tbody>
@@ -1640,9 +1636,7 @@
           class="tiny"
           style="margin-top:.5rem"
         >
-          Rates are 2026 public rate cards (see app.js FEE_BENCHMARKS).
-          “Saves” = shop pays less than that marketplace would charge;
-          “costs extra” = shop pays more — consider shifting volume or pricing.
+          Examples use the fee auditor defaults and your reported sales and order count. Check your actual contract, category and statement before making a pricing decision.
         </div>
       </section>
       <!-- =============================================== -->
@@ -1892,15 +1886,16 @@
         class="card"
         aria-label="Verifiable Close Protocol cryptographic verifier"
       >
-        <h2>
+        <h2 id="proofCheck" style="scroll-margin-top:8rem">
           8b. Cryptographic proof &amp; selective-disclosure verifier (VCP v1 — 100% offline SHA-256)
         </h2>
         <div class="tiny" style="margin-bottom:.5rem">
-          Paste <strong>either</strong> a full <code>proof.json</code> (or <code>close.json</code> with embedded <code>full_proof</code>)
-          <strong>or</strong> a privacy-preserving <code>disclosure_proof.json</code> (e.g. proving only <code>kpi:true_profit</code> to a lender/landlord
-          via an RFC-6962 <code>O(log N)</code> Merkle path while customer PII &amp; supplier costs remain redacted).
-          Runs 100% offline in your browser using Web Crypto <code>SHA-256</code> with an automatic pure-JS FIPS 180-4 fallback
-          (works even over <code>file://</code> in Safari/Firefox) — zero server calls, zero CDN.
+          Choose a single-figure certificate or a report JSON with an embedded full proof.
+          For separate files, load the report JSON in section 1 and its proof here.
+          A proof on its own cannot check report figures. Verification runs in your browser.
+          <p>Compare against a reference you received separately. A match does not establish that the original sales are accurate.</p>
+          <label for="expectedHash">Optional trusted chain hash for a full report, or evidence root for a certificate</label>
+          <input id="expectedHash" type="text" autocomplete="off" spellcheck="false" style="width:100%;padding:.65rem" placeholder="64 hexadecimal characters">
         </div>
         <div class="no-print">
           <textarea
@@ -2193,7 +2188,7 @@
           class="muted"
         >
           <li>
-            In the Close PWA press “Download close.csv” (or copy
+            In the Close PWA press “Download report CSV” (or copy
             <code>close.json</code>
             from the API).
           </li>
@@ -2209,8 +2204,7 @@
             Walk the P&amp;L bars: GMV → fees → shipping → COGS → profit.
           </li>
           <li>
-            Check the fee table: if the shop “costs extra” vs Shopify,
-            flag fee creep to the seller.
+            Compare estimated fees to the seller’s actual contract.
           </li>
           <li>
             Work the 6-step checklist (persists per date), then Print → PDF.
@@ -2249,8 +2243,7 @@
             = profit $169.09 (61.7%).
           </li>
           <li>
-            Actual fee rate 6.10%: saves vs Etsy/Amazon/eBay,
-            pays extra vs Shopify — see table after load.
+            Sample fee rate is 6.10%, including estimated fees.
           </li>
           <li>
             Citations: 1 reorder
@@ -2267,7 +2260,7 @@
       class="foot"
     >
       <div>
-        Accountant PWA v1.1.0 · offline-first · $0 · no upload ·
+        Accountant ·
         <span
           id="footNote"
         >paste close.csv/close.json, validate, print, file.</span>

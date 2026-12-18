@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-labelledby="title05 desc05">
   <title id="title05">Omni-One Cost and Charging Architecture — $0 Local-First vs Cloud Finance Stacks</title>
-  <desc id="desc05">Compares annualized Total Cost of Ownership of Omni-One Apache-2.0 at $0 per year with zero per-seat charging, zero LLM tokens, and zero GMV take-rate against illustrative SMB and Series-A cloud stacks, plus 3 deployment modes.</desc>
+  <desc id="desc05">Compares annualized license cost of Omni-One Apache-2.0 at $0 per year with zero per-seat charging, zero LLM tokens, and zero GMV take-rate against illustrative SMB and Series-A cloud stacks, plus 3 deployment modes.</desc>
 
   <!-- Outer archival frame -->
   <rect x="2" y="2" width="1116" height="476" rx="18" fill="#f6f3ec" stroke="#131513" stroke-opacity="0.16" stroke-width="1.5"/>
