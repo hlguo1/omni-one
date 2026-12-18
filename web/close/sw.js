@@ -5,14 +5,14 @@
 /* No CDN, no network dependency. $0. cite: [sw.js:CLOSE_V1] */
 "use strict";
 
-var CACHE_NAME = "CLOSE_V5";
+var CACHE_NAME = "CLOSE_V6";
 var SHELL = [
   "./",
   "./index.html",
   "./app.js",
   "./sample.js",
   "./manifest.webmanifest",
-  "./icon.svg",
+  "./icon.svg?v=22830da9d2",
 ];
 
 self.addEventListener("install", function (event) {
@@ -20,10 +20,10 @@ self.addEventListener("install", function (event) {
   // cite: [sw.js:CLOSE_V1]
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(SHELL).catch(function () {
-        // Best-effort: file:// or partial hosts may fail; ignore.
-        return undefined;
-      });
+      // Refresh the entire shell from the server before retiring the previous version.
+      return cache.addAll(SHELL.map(function (path) {
+        return new Request(path, { cache: "reload" });
+      }));
     }).then(function () {
       return self.skipWaiting();
     })
