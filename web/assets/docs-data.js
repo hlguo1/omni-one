@@ -7,220 +7,43 @@
 (function (rootScope) {
   "use strict";
 
-  /** Interactive Hero Persona Profiles (powers Live Interactive Close Workbench) */
+  // Illustrative businesses. The first example uses the bundled seed-42 close.
   var PERSONAS = {
-    maya: {
-      id: "maya",
-      name: "Maya's Handmade Shop",
-      role: "Solo Maker · Etsy + Shopify + IG DMs",
-      caption: "Golden Demo · seed 42 · 8 orders · 44 claims",
-      cmd: "omni-one close --folder ./inbox --shop \"Maya's Shop\"",
-      latency: "184ms",
-      channels: ["Shopify", "Etsy", "IG DMs", "OCR Invoice"],
-      channelsShort: "Shopify · Etsy · IG DMs · OCR",
-      ordersCount: "8 orders",
-      claimsCount: "44 [file:line]",
-      citations: ["orders.csv:4-11", "inventory.csv:3", "ig_dms.txt:14", "invoice.png:OCR"],
-      healthScore: "74/100",
-      healthBadge: "GRADE B",
-      gmv: 274.00,
-      trueProfit: 169.09,
-      marginPct: "61.7% landed margin",
-      safeSpend: 86.82,
-      safeNote: "after $42.27 tax · $40 restock",
-      taxVault: 42.27,
-      restock: 40.00,
-      urgentNote: "Reorder Tote Bag Handmade ×10 today (2.3 days left)",
-      digest: "17a06db4ea1f…9f4eb2"
-    },
-    carlos: {
-      id: "carlos",
-      name: "Atelier Norte Apparel",
-      role: "4-Person Brand · Shopify + Amazon + TikTok + Stripe",
-      caption: "4-Channel Close · 142 orders · 318 claims",
-      cmd: "omni-one close --folder ./inbox --shop \"Atelier Norte\"",
-      latency: "241ms",
-      channels: ["Shopify", "Amazon", "TikTok Shop", "Stripe"],
-      channelsShort: "Shopify · Amazon · TikTok · Stripe",
-      ordersCount: "142 orders",
-      claimsCount: "318 [file:line]",
-      citations: ["shopify.csv:18-160", "amazon_fee.csv:42", "tiktok.csv:9", "stripe.csv:27"],
-      healthScore: "81/100",
-      healthBadge: "SOLID",
-      gmv: 4280.00,
-      trueProfit: 2214.60,
-      marginPct: "51.7% landed margin",
-      safeSpend: 1120.95,
-      safeNote: "after $553.65 tax · $540 restock",
-      taxVault: 553.65,
-      restock: 540.00,
-      urgentNote: "Heavyweight Linen Overshirt ×45 PO drafted ($540.00)",
-      digest: "8a91e4c01b3f…c912a4"
-    },
-    priya: {
-      id: "priya",
-      name: "Meridian Fractional CFO",
-      role: "CPA Advisory · 12-Client Multi-Shop Rollup",
-      caption: "12-Shop Rollup · 684 orders · 1,420 claims",
-      cmd: "omni-one portfolio --demo --base USD --verify",
-      latency: "312ms",
-      channels: ["USD · EUR · GBP Shops", "Shopify", "Stripe", "Square POS"],
-      channelsShort: "Multi-Shop · USD · EUR · GBP",
-      ordersCount: "638 orders",
-      claimsCount: "1,420 [file:line]",
-      citations: ["portfolio_merkle.json:1", "cpa_ledger.csv:88", "payouts.csv:114", "proof.json:L6"],
-      healthScore: "94/100",
-      healthBadge: "AUDIT-READY",
-      gmv: 47615.33,
-      trueProfit: 14215.32,
-      marginPct: "29.85% portfolio margin",
-      safeSpend: 5853.99,
-      safeNote: "after $7,087.73 tax · $1,273.60 PO",
-      taxVault: 7087.73,
-      restock: 1273.60,
-      urgentNote: "Verified 3-shop RFC-6962 portfolio_merkle_root (10/10 checks)",
-      digest: "eb20c69a948e…24be911"
-    }
+    maya: { id: "maya", caption: "Handmade goods · 8 orders", gmv: 274, trueProfit: 169.09, restock: 40, urgentNote: "Check the tote bags first. At the current sales rate, 2 bags would last about 2 days." },
+    carlos: { id: "carlos", caption: "Clothing shop · 142 orders", gmv: 4280, trueProfit: 2214.60, restock: 540, urgentNote: "The restock budget covers 45 shirts at $12 each." },
+    priya: { id: "priya", caption: "12 shops · 684 orders", gmv: 47615.33, trueProfit: 14215.32, restock: 1273.60, urgentNote: "Review each shop separately before allocating the restock budget." }
   };
 
-  /** 5 Interactive Getting Started Wizard Tracks */
+  function setup(id, summary, steps) {
+    return { id: id, summary: summary, steps: steps.map(function (step, index) {
+      return { num: "0" + (index + 1), title: step[0], note: step[1], cmd: step[2], actionHref: step[3], actionLabel: step[2] };
+    }) };
+  }
+  function install(id, python) {
+    return setup(id, "From a project checkout, use a Python 3.10–3.12 virtual environment.", [
+      ["Install Omni-One", "This step downloads dependencies.", python + " -m pip install -r requirements-seller.txt && " + python + " -m pip install -e ."],
+      ["Build a sample report", "Saves the sample files in close_demo.", "omni-one close --demo --out ./close_demo"],
+      ["Check the report", "Compares the report with the proof in the same folder.", "omni-one verify ./close_demo"]
+    ]);
+  }
   var ONBOARD_TRACKS = {
-    unix: {
-      id: "unix",
-      label: "macOS / Linux",
-      time: "~60 seconds",
-      summary: "Install once in a clean virtualenv, run FASB ASC 842 / IFRS 16 Lease Accounting and the 5-Year CAPM/WACC DCF & Comps Valuation Engine alongside ASC 740 Tax Provision, 8-Engine Board Pack, Treasury FDIC Sweep & GAAP 3-Statements, and verify the whole repo (5,004+ proofs!) with make verify.",
-      steps: [
-        {
-          num: "01",
-          title: "Clone & install offline core ($0 dependencies)",
-          cmd: "git clone https://github.com/hlguo1/omni-one.git && cd omni-one && pip install -r requirements-seller.txt && pip install -e .",
-          note: "Runs completely offline on Python 3.10–3.12 with SELLER_MAX_LLM_USD=0.0, root ARCHITECTURE.md codebase map, Quad-Facade modular architecture (ADR-0008..0022 · 22 ADRs · 6.0 ms SDK / 6.6 ms CLI import), HISTORIC 5,004+ property proofs & make verify."
-        },
-        {
-          num: "02",
-          title: "Run ASC 842 Lease Accounting & 5-Year CAPM/WACC DCF Valuation",
-          cmd: "omni-one lease-accounting --demo && omni-one valuation --demo",
-          note: "ASC 842 Lease Accounting (ROU $677,584.19 · Liab $673,584.19 [$222.3k ST + $451.3k LT] · Footnote $740,289.60 - $66,705.41 == $673,584.19 · $709,449.81 GL 0c) + 5-Yr DCF Valuation (WACC 12.48125% · Blended EV $24,577,437.81 · Equity $24,847,437.81 · $1.4604/sh · Rule-of-40 50.0% · 5-Method Football Field)."
-        },
-        {
-          num: "03",
-          title: "Compile 8-Engine Board Pack, GAAP Lender Pack & 10-Engine CFO Brief",
-          cmd: "omni-one board-pack --demo --html-out ./omni-board-pack.html && omni-one cfo --demo --verify --html-out ./cfo_brief.html",
-          note: "Depth-3 Merkle-of-Merkles Board Pack (63/100 D · 9 resolutions · 28,093B strict-CSP HTML) + 10-engine Merkle-sealed Autonomous CFO Decision Brief ($6,526.90/30d across 10 ranked actions)."
-        }
-      ]
-    },
-    mcp: {
-      id: "mcp",
-      label: "Claude / Cursor MCP",
-      time: "~30 seconds",
-      summary: "Connect modular MCP v4.1 (62 MCP Tools · 41 URIs!): attach all 62 tools, 41 live resource URIs (39 concrete + 2 URI templates), and 4 zero-math prompts from src/omni_one/mcp/ (v4.1.0) with atomic config backups.",
-      steps: [
-        {
-          num: "01",
-          title: "Preview or install MCP server config safely",
-          cmd: "omni-one mcp install --client claude --dry-run && omni-one mcp install --client claude",
-          note: "Supports --client claude | claude-code | cursor | windsurf | print. Creates a timestamped .bak backup and fails closed on corrupt JSON."
-        },
-        {
-          num: "02",
-          title: "Verify all stdio protocol invariants (MCP v4.1 · 62 Tools · 41 URIs)",
-          cmd: "omni-one mcp inspect",
-          note: "Checks strict stdout isolation, protocol negotiation (2024-11-05 & 2025-03-26), 62/62 tool schemas (incl. lease_accounting, valuation, tax_provision, board_pack, treasury_sweep, inventory_costing, debt_covenants, rev_rec, cap_table, intercompany, payroll, shipping_audit, budget_variance, suppliers, ar_aging, promo_audit, statements, rebalance, payouts, chargebacks, subscriptions, nexus & cfo_brief), 41 resource URIs (incl. omni://shop/lease-accounting & omni://shop/valuation), and 4 prompts."
-        },
-        {
-          num: "03",
-          title: "Ask Claude grounded valuation & ASC 842 lease questions (zero LLM math)",
-          cmd: "\"Read omni://shop/lease-accounting and omni://shop/valuation — quote exact ASC 842 ROU Asset ($677,584.19), Lease Liability ($673,584.19), WACC (12.48125%), Blended DCF EV ($24,577,437.81), Equity Value ($24,847,437.81 · $1.4604/sh), and Rule-of-40 (50.00%) verbatim.\"",
-          note: "Claude reads deterministic JSON from your local snapshot — never inventing or rounding a single ROU cent, IBR discount factor, CAPM WACC basis point, or RFC-6962 Merkle root."
-        }
-      ]
-    },
-    browser: {
-      id: "browser",
-      label: "Zero-Install Browser PWA",
-      time: "Instant (0s)",
-      summary: "No Python, no terminal, no cloud account. Open our 2 Executive Browser PWA Studios (/close/#cfoStudio & /accountant/#statementsStudio) plus ALL 9 Live Interactive Zero-CDN Studios (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio, #board-studio & #valuation-studio) in Showcase Edition 4.1 directly over file:// with WiFi off.",
-      steps: [
-        {
-          num: "01",
-          title: "Explore the Golden Demo & Browser CFO Studio in Daily Close PWA",
-          cmd: "./close/index.html?demo=1",
-          actionHref: "./close/index.html?demo=1",
-          actionLabel: "Launch Daily Close + CFO Studio →",
-          note: "Includes Simple/CFO views, live #cfoStudio (5-pillar score bars, ranked $6,526.90/30d actions, VERIFIED 8/8 badge, 1-click omni-cfo-brief.html download & offline fallback), plus QuickBooks/Xero/Beancount & Audit Packet .zip downloads."
-        },
-        {
-          num: "02",
-          title: "Generate 3-Statement Lender Packs (#statementsStudio) & verify Audit Packets offline",
-          cmd: "./accountant/index.html#statementsStudio",
-          actionHref: "./accountant/index.html#statementsStudio",
-          actionLabel: "Open Accountant Verifier + 3-Stmt Studio →",
-          note: "Live GAAP 3-Statement Lender Pack Studio (#statementsStudio: 4-way 0c tie-out, Lender Ratios 3.81x CR / 0.77x D/E & 1-click omni-financial-statements.html download) + offline 13-file Audit Packet Folder Verifier on file:// with WiFi off."
-        },
-        {
-          num: "03",
-          title: "Simulate 5-Year DCF Valuation (#valuation-studio), Boardroom Governance, FDIC Sweeps, Debt, Cap Tables, VCP, Nexus, POAS & Runway offline",
-          cmd: "#valuation-studio",
-          actionHref: "#valuation-studio",
-          actionLabel: "Jump to #valuation-studio Simulator ↓",
-          note: "9 live zero-CDN SVG studios right on this page (#runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio, #board-studio, #valuation-studio) plus our 3-minute visual export guide for Shopify, Etsy, Amazon, TikTok Shop, Square, and Stripe."
-        }
-      ]
-    },
-    docker: {
-      id: "docker",
-      label: "Docker & Self-Host",
-      time: "~90 seconds",
-      summary: "Spin up the full FastAPI REST server (Quad-Facade api/routes/ per ADR-0009..ADR-0022), OpenAPI docs, and all offline PWAs including both Executive Studios (/close/#cfoStudio & /accountant/#statementsStudio) in a single verified container.",
-      steps: [
-        {
-          num: "01",
-          title: "Start the complete Omni-One container stack",
-          cmd: "docker compose up -d",
-          note: "Serves Showcase Edition 4.1 (with all 9 studios: #runway-studio, #poas-studio, #nexus-studio, #vcp-studio, #captable-studio, #debt-studio, #treasury-studio, #board-studio & #valuation-studio) at /showcase/, Daily Close PWA + CFO Studio at /close/, Accountant Verifier + 3-Statement Studio at /accountant/, and OpenAPI at /api/docs."
-        },
-        {
-          num: "02",
-          title: "Verify health & readiness probes",
-          cmd: "curl -sf http://localhost:5003/health && curl -sf http://localhost:5003/readiness",
-          note: "Every release is verified in GitHub Actions against full Docker build + health + live /api/v1/auto/close."
-        },
-        {
-          num: "03",
-          title: "Call ASC 842 Lease Accounting or 5-Year DCF Valuation REST APIs",
-          cmd: "curl -sf -X POST http://localhost:5003/api/v1/seller/valuation -H 'Content-Type: application/json' -d '{\"demo\": true}'",
-          note: "1-to-1 parity with Quad-Facade Python OmniOneClient (client.py -> sdk/) and @omni-one/sdk-ts v4.1.0 (432/432 offline checks · 86/86 contract PASS · REGEN PASS · 49 typed endpoints)."
-        }
-      ]
-    },
-    windows: {
-      id: "windows",
-      label: "Windows PowerShell",
-      time: "~60 seconds",
-      summary: "Native Windows PowerShell setup with UTF-8 safe CSV handling, atomic file replacements, and Cursor/Claude MCP v4.1 (62 tools · 41 URIs) support.",
-      steps: [
-        {
-          num: "01",
-          title: "Create isolated venv & install Omni-One",
-          cmd: "py -3.12 -m venv .venv; .\\.venv\\Scripts\\Activate.ps1; pip install -r requirements-seller.txt; pip install -e .",
-          note: "Uses pure-Python stdlib + lightweight scientific deps; zero WSL required, 0 DeprecationWarnings."
-        },
-        {
-          num: "02",
-          title: "Run ASC 842 Lease Accounting, 5-Year DCF Valuation & 8-Engine Board Pack",
-          cmd: "omni-one lease-accounting --demo; omni-one valuation --demo; omni-one board-pack --demo --html-out .\\omni-board-pack.html",
-          note: "ASC 842 Leases (ROU $677.6k · Liab $673.6k · $709.4k GL), 5-Yr DCF Valuation (Blended EV $24.58M · Equity $24.85M · $1.4604/sh · Rule-of-40 50.0%), and 8-Engine Board Pack (Score 63/100 D)."
-        },
-        {
-          num: "03",
-          title: "Connect Cursor or Claude Desktop on Windows",
-          cmd: "omni-one mcp install --client cursor",
-          note: "Automatically resolves %APPDATA% paths and writes sys.executable so venv imports never fail (all 62 tools & 41 URIs)."
-        }
-      ]
-    }
+    unix: install("unix", "python3"),
+    windows: install("windows", "python"),
+    browser: setup("browser", "Explore a sample without uploading files.", [
+      ["See a shop report", "Compare sales, product costs and estimated profit.", "Open sample report", "./close/index.html?demo=1"],
+      ["Try the numbers", "Adjust costs and see how much profit remains.", "Open calculator", "#cash-studio"],
+      ["Prepare your files", "Learn which exports to use and where your data goes.", "Read the guide", "./guide/index.html#owner"]
+    ]),
+    docker: setup("docker", "Run these commands from the project folder with Docker Compose installed.", [
+      ["Start the server", "Build and start the app in the background.", "docker compose up -d"],
+      ["Check the server", "Wait for a successful response.", "curl -fsS http://localhost:5003/health"],
+      ["Open the local app", "Choose a sample or review your own files.", "Open Daily Close", "http://localhost:5003/close/"]
+    ]),
+    mcp: setup("mcp", "Install Omni-One first. For Cursor, replace claude with cursor.", [
+      ["Check the tools", "Run the local MCP checks.", "omni-one mcp inspect"],
+      ["Preview changes", "Review the proposed configuration before writing it.", "omni-one mcp install --client claude --dry-run"],
+      ["Save the configuration", "This updates your client settings. Restart the client afterwards.", "omni-one mcp install --client claude"]
+    ])
   };
 
   /** 28 Living Documentation Chapters (Full Reader Right Inside the Showcase) */
@@ -229,63 +52,44 @@
       id: "quickstart",
       num: "Doc 01",
       track: "Shop Owner",
-      title: "60-Second Shop Owner Quickstart",
-      readTime: "2 min read",
+      title: "Your first sales report",
+      readTime: "1 min read",
       sourcePath: "docs/wiki/01-owner-60-second-start.md",
-      summary: "From messy exports to an 8-file verifiable morning close — zero OAuth integrations, zero cloud accounts, zero spreadsheet formulas.",
+      summary: "Use the browser sample to learn the numbers, then run a local server for your shop.",
       diagram: "./assets/diagrams/01-morning-close-flow.svg",
-      diagramCaption: "End-to-end deterministic morning close flow: messy files in → 8 cited, cryptographically sealed artifacts out.",
+      diagramCaption: "Follow orders and costs into a report, then choose what to review.",
       sections: [
-        {
-          heading: "Why sellers close the day instead of staring at dashboards",
-          body: "Small omnichannel shops and venture-backed brands drown in fragmented tabs: quarterly ASC 740 tax provisions and IRC §41 R&D credits slip past IRC §6655 safe harbors, fragmented investor board decks hide simultaneous bank covenant breaches and $800k FDIC exposure, unverified FIFO/LIFO/WAVG layers hide LCNRV inventory write-downs, 1.13x RBF advances mask a 40.62% effective APR, and circular Series A pool shuffles hide founder dilution. Omni-One ingests whatever raw files you drop in one folder — with zero column renaming — and outputs concrete morning & boardroom decisions in under a second."
-        },
-        {
-          heading: "The 8-file Morning Bundle (+ 2 Executive Browser PWA Studios, 8 Live SVG Studios & 13-File Audit Packet)",
-          bullets: [
-            "morning_brief.html — 26.9 KB zero-CDN printable executive card with 3 inline SVG charts and 1-click mailto: POs",
-            "omni-board-pack.html & #board-studio — 28,093-byte strict-CSP 8-Engine Boardroom Packet sealed by a depth-3 RFC-6962 Merkle-of-Merkles Master Root (cb9b0106d58c...) plus live interactive Governance Simulator",
-            "cfo_brief.html & /close/#cfoStudio — 19.8 KB strict-CSP 10-engine Autonomous CFO Decision Brief sealed with RFC-6962 cfo_brief_merkle_root plus live Browser CFO Studio",
-            "omni-financial-statements.html & /accountant/#statementsStudio — strict-CSP GAAP 3-Statement Lender Pack with 4-way 0c tie-out ($467,360.00 A == L+E) plus live Accountant PWA 3-Statement Studio",
-            "close.json & close.csv — Complete cited P&L, KPIs, SKU unit economics, and payout reconciliation",
-            "reorder.csv & po.txt — Stockout urgency ranked by profit-at-risk plus ready-to-send supplier purchase orders",
-            "replies.txt — Prioritized P0/P1 customer reply drafts citing exact [file:line] order evidence",
-            "proof.json — RFC-6962 SHA-256 Merkle receipt sealing every raw input byte and every extracted claim (tamper-testable live in #vcp-studio; Series A modeled in #captable-studio; covenants in #debt-studio; FDIC T-bill sweep in #treasury-studio; 8-pillar boardroom in #board-studio)"
-          ]
-        }
+        { heading: "Start with the files", body: "Choose orders for one period, then add inventory, costs and messages. Check the server address before uploading. Review missing costs and fee estimates before relying on profit." },
+        { heading: "Keep a copy", bullets: [
+          "Download report CSV saves the numbers on screen, including zeros.",
+          "Full view → Files includes the report JSON. It can contain customer details.",
+          "Full view → Proof & exports includes accounting formats and an audit ZIP that requires the server."
+        ] }
       ],
-      codeTitle: "Run your first verified close (+ v4.0 ASC 740 Tax Provision & 8-Engine Board Pack)",
+      codeTitle: "Run the sample from a terminal",
       codeLang: "bash",
-      code: "omni-one onboard --demo --non-interactive\n# -> GMV $274.00 · True Profit $169.09 (61.7%) · Safe to Spend $86.82\n# -> Wrote 8 files including morning_brief.html & proof.json\n\n# Run ASC 740 Tax Provision ($188,267.75 · 22.15% ETR · $37.8k R&D credit) & 8-Engine Board Pack (Score 63/100 D):\nomni-one tax-provision --demo && omni-one board-pack --demo --html-out ./omni-board-pack.html\nomni-one statements --demo --html-out ./omni-financial-statements.html"
+      code: "omni-one close --demo --out ./close_demo"
     },
     {
       id: "tax-vault",
       num: "Doc 02",
       track: "Shop Owner",
-      title: "Money Walk & Safe-to-Spend Tax Vault",
-      readTime: "3 min read",
+      title: "Profit after reserves",
+      readTime: "1 min read",
       sourcePath: "docs/wiki/02-money-and-tax-vault.md",
-      summary: "Translate landed accrual profit into exact daily bank transfers for IRS quarterly taxes, sales tax escrow, urgent restocks, and dispute buffers.",
+      summary: "Estimate what remains after costs, a tax reserve and planned restocking.",
       diagram: "./assets/diagrams/04-safe-to-spend-waterfall.svg",
-      diagramCaption: "Golden Demo cash walk from $274.00 Gross Sales down to $86.82 Safe-to-Spend cash.",
+      diagramCaption: "The sample shop has $86.82 left before other bills.",
       sections: [
-        {
-          heading: "The founder cash trap solved mathematically",
-          body: "Accrual profit tells you whether your unit economics work, not whether your bank balance is safe to spend. Implemented as a pure sidecar in src/omni_one/packs/tax_cash_reserve.py, Omni-One peels off Sales Tax Escrow, Income Tax Vault (default 25%), and Urgent Restock PO cash before reporting your Safe-to-Spend owner draw — plus flags your next IRS quarterly deadline."
-        },
-        {
-          heading: "Pure-Sidecar Guarantee",
-          bullets: [
-            "Reads close.json without ever mutating build_daily_close() or close_accounting_payload()",
-            "Computes quarterly_tax_projection_usd scaled cleanly from your close period_days",
-            "Separates Safe-to-Spend ($86.82) from post-dispute-buffer exposure ($102.75 at risk in 3 DMs)",
-            "Accessible via CLI, REST (POST /api/v1/seller/tax-reserve), MCP tool tax_cash_reserve, and omni://shop/tax-reserve"
-          ]
-        }
+        { heading: "From $274 in sales to $86.82 remaining", bullets: [
+          "Subtract $16.71 in fees, $24 in shipping and $64.20 in product costs to get $169.09 in estimated profit.",
+          "Reserving 25% of profit ($42.27) and $40 for stock leaves $86.82.",
+          "This does not check your bank balance or calculate taxes owed. No payment is made."
+        ] }
       ],
-      codeTitle: "Compute Safe-to-Spend via Python SDK or REST",
+      codeTitle: "Inspect the reserve estimate",
       codeLang: "python",
-      code: "from omni_one.client import OmniOneClient\n\nclient = OmniOneClient()\nvault = client.tax_cash_reserve(demo=True, income_tax_rate_pct=25.0, sales_tax_rate_pct=0.0)\nprint(vault[\"daily_transfer_note\"])          # Move $42.27 to Tax Sub-Account today\nprint(vault[\"safe_to_spend_from_period_usd\"]) # 86.82\nprint(vault[\"next_irs_due_date\"])            # 2027-01-15"
+      code: "from omni_one import OmniOneClient\nprint(OmniOneClient.local().tax_cash_reserve(demo=True))"
     },
     {
       id: "vcp-proof",
@@ -294,9 +98,9 @@
       title: "VCP v1 Cryptography & Selective Disclosure",
       readTime: "4 min read",
       sourcePath: "docs/wiki/03-proof-certificates-and-cpa.md",
-      summary: "Prove a single KPI like kpi:true_profit = $169.09 to a bank, landlord, or acquirer using an O(log N) RFC-6962 Merkle path while customer PII stays strictly redacted.",
+      summary: "Prove a single KPI like kpi:true_profit = $169.09 to a bank, landlord, or acquirer using an O(log N) RFC-6962 Merkle path without including the other claims.",
       diagram: "./assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
-      diagramCaption: "Selective disclosure Merkle inclusion proof: reveal 1 leaf + 6 sibling hashes, redact 41 other claims and all customer PII.",
+      diagramCaption: "Selective disclosure Merkle inclusion proof: reveal 1 leaf + 6 sibling hashes, omit the other 43 claims.",
       sections: [
         {
           heading: "Four mathematical commitments in every close",
@@ -309,10 +113,10 @@
         },
         {
           heading: "Works offline even over file://",
-          body: "Because browsers disable window.crypto.subtle on file:// origins, Omni-One bundles a zero-dependency pure-JS FIPS 180-4 SHA-256 engine with RFC-8785 float normalization (274.0 → 274) inside web/accountant/app.js, packs/proof_card.py, and web/assets/crypto-vcp.js — verified bit-for-bit against Python in CI."
+          body: "The browser can check the sample without a server. A match means consistency with the supplied evidence root. Compare it to a trusted reference obtained separately and inspect the claim for personal information before sharing."
         }
       ],
-      codeTitle: "Issue and independently verify a zero-PII proof certificate",
+      codeTitle: "Issue and independently verify a single-claim certificate",
       codeLang: "bash",
       code: "# Export a standalone JSON + printable HTML certificate for a single KPI\nomni-one prove ./close_today --claim kpi:true_profit --out ./lender_cert\n\n# Independently verify offline (exits 0 only on bit-exact RFC-6962 match)\nomni-one prove --verify ./lender_cert.json\n\n# Or verify the entire close bundle + source folder + longitudinal hash chain\nomni-one verify ./close_today --source ./raw_exports"
     },
@@ -336,7 +140,7 @@
       ],
       codeTitle: "Hands-free daily loop",
       codeLang: "bash",
-      code: "# Terminal 1: watch your Downloads/shop_inbox continuously\nomni-one watch ~/shop_inbox --out ~/shop_closes --shop \"Maya's Shop\" --interval 5\n\n# Terminal 2: review & check off today's highest-leverage actions\nomni-one checklist --shop \"Maya's Shop\"\nomni-one done chk_reorder_a1b2c3d4 --shop \"Maya's Shop\" --note \"PO sent to Acme\""
+      code: "# Terminal 1: watch your Downloads/shop_inbox continuously\nomni-one watch --folder ~/shop_inbox --out ~/shop_closes --shop \"Maya's Shop\" --interval 5\n\n# Terminal 2: review & check off today's highest-leverage actions\nomni-one checklist --shop \"Maya's Shop\"\nomni-one done chk_reorder_a1b2c3d4 --shop \"Maya's Shop\" --note \"PO sent to Acme\""
     },
     {
       id: "mcp-copilot",

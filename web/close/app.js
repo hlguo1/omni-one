@@ -10,7 +10,7 @@
 /*   GET  /api/v1/seller/close.csv  ?demo=1&seed=42&shop=...            */
 /*                                                                     */
 /* Features:                                                           */
-/*   - api client (base URL editable, localStorage close_api_base)      */
+/*   - api client (server URL entered for this tab)      */
 /*   - state store (single `state` object, idempotent re-render)        */
 /*   - renderers per tab (Today/Reorder+PO/Replies/Leaks/Listings/Files)*/
 /*   - CSV download (Blob + fallback), copy-to-clipboard + fallback    */
@@ -223,72 +223,14 @@ var TAB_ORDER = ["today", "reorder", "replies", "leaks", "listings", "files", "s
 /* --------------------------------------------------------------------- */
 /* 2. API client (base URL editable, localStorage)                       */
 /*                                                                     */
-/* Resolution order:                                                   */
-/*   1) ?api= query param (session override, also persisted)           */
-/*   2) #api= hash param (some static hosts strip query)              */
-/*   3) localStorage close_api_base                                    */
-/*   4) #apiInput value (settings box)                                 */
-/*   5) location.origin (same-origin) — unless file:// (null origin)   */
-/*                                                                     */
-/* file:// shells cannot call APIs; demo + cache still work.           */
-/* cite: [app.js:api-client]                                           */
-/* --------------------------------------------------------------------- */
-
-/**
- * Read ?api= / #api= override.
- * @returns {string}
- * cite: [app.js:api-client]
- */
-function apiOverrideFromURL() {
-  try {
-    var q = new URLSearchParams(window.location.search).get("api");
-    if (q && q.trim()) {
-      return q.trim().replace(/\/+$/, "");
-    }
-  } catch (e) {
-    /* ignore [app.js:api-client] */
-  }
-  try {
-    var h = String(window.location.hash || "");
-    var m = h.match(/api=([^&]+)/);
-    if (m && m[1]) {
-      return decodeURIComponent(m[1]).trim().replace(/\/+$/, "");
-    }
-  } catch (e2) {
-    /* ignore */
-  }
-  return "";
-}
-
-/**
- * Resolve API base URL.
- * @returns {string} "" means same-origin (use relative fetch).
- * cite: [app.js:api-client]
- */
+/* Only a manually configured server can override this page's origin. */
 function getApiBase() {
-  var ov = apiOverrideFromURL();
-  if (ov) {
-    try {
-      localStorage.setItem(LS.api, ov);
-    } catch (e) {
-      /* private mode */
-    }
-    return ov;
-  }
   try {
     var box = byId("apiInput");
     if (box && box.value && box.value.trim()) {
       return box.value.trim().replace(/\/+$/, "");
     }
   } catch (e) {
-    /* ignore */
-  }
-  try {
-    var saved = localStorage.getItem(LS.api);
-    if (saved && saved.trim()) {
-      return saved.trim().replace(/\/+$/, "");
-    }
-  } catch (e2) {
     /* ignore */
   }
   try {
@@ -305,21 +247,12 @@ function getApiBase() {
 }
 
 /**
- * Persist API base to localStorage + input box.
+ * Update the API base input for this tab.
  * @param {string} base Base URL ("" = same-origin).
  * cite: [app.js:api-client]
  */
 function setApiBase(base) {
   var b = String(base || "").trim().replace(/\/+$/, "");
-  try {
-    if (b) {
-      localStorage.setItem(LS.api, b);
-    } else {
-      localStorage.removeItem(LS.api);
-    }
-  } catch (e) {
-    /* ignore */
-  }
   try {
     var box = byId("apiInput");
     if (box && document.activeElement !== box) {
@@ -339,7 +272,7 @@ function setApiBase(base) {
  * cite: [app.js:api-client]
  */
 function apiURL(path, query) {
-  var base = getApiBase();
+  var base = path === API_CLOSE_UPLOAD || path === API_CLOSE || !state.close ? getApiBase() : state.reportServer;
   var qs = "";
   try {
     if (query) {
@@ -382,7 +315,7 @@ function apiPostJSON(path, payload, timeoutMs) {
     var timer = setTimeout(function () {
       if (!done) {
         done = true;
-        reject(new Error("timeout after " + ms + "ms POST " + path + " [app.js:api-client]"));
+        reject(new Error("timeout after " + ms + "ms POST " + path));
       }
     }, ms);
     var opts = {
@@ -417,22 +350,6 @@ function apiPostJSON(path, payload, timeoutMs) {
       clearTimeout(timer);
       reject(e);
     });
-  });
-}
-
-/**
- * GET CSV text from API.
- * @param {Object} params Query {demo, seed, shop}.
- * @returns {Promise<string>}
- * cite: [app.js:api-client]
- */
-function apiGetCSV(params) {
-  var url = apiURL(API_CLOSE_CSV, params);
-  return fetch(url, { method: "GET" }).then(function (r) {
-    if (!r.ok) {
-      throw new Error("HTTP " + r.status + " GET " + API_CLOSE_CSV);
-    }
-    return r.text();
   });
 }
 
@@ -485,6 +402,7 @@ function getShop() {
     if (box && box.value && box.value.trim()) {
       return box.value.trim().slice(0, 60);
     }
+    if (box) return "our shop";
     var saved = localStorage.getItem(LS.shop);
     if (saved && saved.trim()) {
       return saved.trim().slice(0, 60);
@@ -629,6 +547,8 @@ function saveCache(close, shop, seed) {
   try {
     var payload = {
       savedAt: Date.now(),
+      source: state.source,
+      server: getApiBase(),
       shop: shop || getShop(),
       seed: seed == null ? getSeed() : seed,
       close: close,
@@ -655,7 +575,8 @@ function loadCache() {
     if (!p || !p.close || !p.savedAt) {
       return null;
     }
-    if (Date.now() - Number(p.savedAt) > CACHE_TTL_MS) {
+    if (!p.source || !Number.isFinite(p.savedAt) || Date.now() - p.savedAt > CACHE_TTL_MS) {
+      localStorage.removeItem(LS.last);
       return null;
     }
     return p;
@@ -688,16 +609,8 @@ function updateCacheLine() {
     return;
   }
   var c = loadCache();
-  if (!c) {
-    el.textContent = "cache: empty (24h TTL) [app.js:cache]";
-    return;
-  }
-  try {
-    var ageMin = Math.max(0, Math.round((Date.now() - c.savedAt) / 60000));
-    el.textContent = "cache: saved " + ageMin + "m ago · shop " + (c.shop || "?") + " [app.js:cache]";
-  } catch (e) {
-    el.textContent = "cache: saved [app.js:cache]";
-  }
+  el.textContent = c && state.close && state.source === c.source
+    ? "Saved in this browser for up to 24 hours." : "Only in this tab.";
 }
 
 /* --------------------------------------------------------------------- */
@@ -801,7 +714,7 @@ function toast(msg) {
  */
 function setLoading(on, label) {
   state.loading = !!on;
-  var ids = ["btnDemo", "btnFetch", "btnCSV", "btnDemoTop", "btnCSVTop", "btnTodayDemo", "btnTodayCSV"];
+  var ids = ["btnDemo", "dropzone", "btnClearCache", "buildReport", "cancelFiles", "apiInput", "shopInput", "localeInput"];
   for (var i = 0; i < ids.length; i++) {
     var b = byId(ids[i]);
     if (b) {
@@ -821,335 +734,199 @@ function setLoading(on, label) {
       sp.className = "spinner";
       sp.setAttribute("aria-hidden", "true");
       st.appendChild(sp);
-      st.appendChild(document.createTextNode(" " + (label || "Loading…") + " [app.js:api-client]"));
+      st.appendChild(document.createTextNode(" " + (label || "Loading…")));
     }
   }
 }
 
 /* --------------------------------------------------------------------- */
-/* 6. Fetchers: demo / live / CSV                                       */
-/*                                                                     */
-/*   loadDemo()      → POST demo:true (seed+shop), render + cache       */
-/*   fetchClose()    → POST folder-or-demo, render + cache              */
-/*   downloadCSV()   → GET close.csv → Blob download (fallback window)  */
-/*                                                                     */
-/* All graceful: file://, offline, timeout → banner + cache fallback.  */
-/* cite: [app.js:fetchers]                                             */
-/* --------------------------------------------------------------------- */
+/* 6. Review files before sending anything. Keep the current report intact
+ * until a replacement has actually been built. */
+var pendingFiles = [];
+var draftEdits = new Map();
 
-/**
- * POST a close (demo or folder) and render it.
- * @param {Object} opts {demo:boolean, folder:string, seed:number, shop:string}
- * @returns {Promise<Object|null>}
- * cite: [app.js:fetchers]
- */
-function postClose(opts) {
-  opts = opts || {};
-  var shop = (opts.shop != null ? String(opts.shop) : getShop()).slice(0, 60) || "our shop";
-  var seed = opts.seed != null ? setSeed(opts.seed) : getSeed();
-  var locale = (opts.locale != null ? String(opts.locale) : getLocale()) || "en";
-  var payload = {
-    demo: opts.demo !== false,
-    seed: seed,
-    shop: shop,
-    locale: locale,
-    include_full_proof: true,
-  };
-  if (opts.folder) {
-    payload.folder = String(opts.folder);
-    payload.demo = false;
-  }
-  hideError();
-  updateOfflineBanner();
-  setLoading(true, "Closing " + shop + " (POST " + API_CLOSE + ")…");
-  return apiPostJSON(API_CLOSE, payload, 30000).then(function (close) {
-    setLoading(false);
-    state.close = close || null;
-    state.source = payload.demo ? "demo" : "live";
-    state.lastFetchAt = Date.now();
-    try {
-      saveCache(state.close, shop, seed);
-    } catch (e) {
-      /* ignore */
-    }
-    renderClose(state.close);
-    setStatus(
-      "Closed " + shop + " · " + ((close && close.date) || "today") +
-      " · source=" + state.source + " · POST " + API_CLOSE + " [app.js:fetchers]",
-      "ok"
-    );
-    hideError();
-    return state.close;
-  }).catch(function (e) {
-    setLoading(false);
-    var msg = (e && e.message) ? e.message : String(e);
-    // Graceful fallback: stale cache (even >24h) is better than blank.
-    var stale = null;
-    try {
-      var raw = localStorage.getItem(LS.last);
-      if (raw) {
-        stale = JSON.parse(raw);
-      }
-    } catch (e2) {
-      stale = null;
-    }
-    if (stale && stale.close) {
-      state.close = stale.close;
-      state.source = "cache";
-      renderClose(state.close);
-      showError("Couldn’t reach the server. Showing your last saved close.");
-      updateCacheLine();
-      return state.close;
-    }
-    showError("Couldn’t reach the server. Run the demo or start Omni-One locally.");
-    updateOfflineBanner();
-    return null;
+function clearSelection() {
+  pendingFiles = [];
+  byId("selectionList").replaceChildren();
+  byId("fileReview").hidden = true;
+  byId("folderHint").textContent = "Choose files to review them before uploading.";
+}
+
+function uploadDestination() {
+  try {
+    var url = new URL(apiURL(API_CLOSE_UPLOAD));
+    if (url.protocol === "https:" || url.protocol === "http:") return url;
+  } catch (_) { /* file without an API */ }
+  return null;
+}
+
+function reviewSelection() {
+  if (!pendingFiles.length) return;
+  var dest = uploadDestination();
+  byId("buildReport").textContent = "Upload files & build report";
+  var allowed = byId("fileInput").accept.split(",");
+  var size = 0;
+  var error = "";
+  var list = byId("selectionList");
+  list.replaceChildren();
+  pendingFiles.forEach(function (file) {
+    size += file.size;
+    var li = document.createElement("li");
+    li.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KB";
+    list.appendChild(li);
+    if (!allowed.some(function (ext) { return file.name.toLowerCase().endsWith(ext); })) {
+      error = "Choose supported files such as CSV, TXT or invoice images.";
+    } else if (!file.size) error = "Remove empty files and select the files again.";
+    else if (file.size > 5 * 1024 * 1024) error = "Each file must be 5 MB or smaller.";
   });
+  if (pendingFiles.length > 25 || size > 10 * 1024 * 1024) error = "Choose up to 25 files, 10 MB total.";
+  if (!dest || dest.hostname.endsWith(".github.io")) error = "This page has no upload server. Open the local app or enter your server in settings below.";
+  var local = dest && ["localhost","127.0.0.1","[::1]"].includes(dest.hostname);
+  byId("uploadNotice").textContent = error || "Your files and shop name will go to " + dest.origin +
+    ". " + (local ? "" : "Use only a trusted server. Keep real data off public demos. ") +
+    "The server removes temporary uploads after processing." +
+    (state.close ? " A new report replaces this one and its draft edits." : "");
+  byId("buildReport").disabled = !!error;
+  byId("buildReport").dataset.destination = dest ? dest.href : "";
+  byId("selectionTitle").textContent = "Review " + pendingFiles.length + (pendingFiles.length === 1 ? " file" : " files");
+  byId("fileReview").hidden = false;
+  byId("folderHint").textContent = "Nothing has been uploaded yet.";
 }
 
-/**
- * Load demo close (1 click). Required by smoke test.
- * Reads seed + shop inputs, POSTs {demo:true}.
- * @returns {Promise<Object|null>}
- * cite: [app.js:loadDemo]
- */
+function loadFolderHint(files) {
+  if (state.loading || !files || !files.length) return;
+  hideError();
+  pendingFiles = Array.from(files);
+  byId("startClose").open = true;
+  reviewSelection();
+  byId("selectionTitle").focus();
+}
+
+function showReport(close, source, restored) {
+  state.source = source;
+  state.reportServer = getApiBase();
+  state.files = source === "upload" ? pendingFiles.map(function (f) {
+    return {name: f.name, size: f.size, ts: Date.now()};
+  }) : [];
+  draftEdits.clear();
+  document.querySelectorAll("#report input[type=search], #report .toolbar select").forEach(function (field) {
+    if (field.tagName === "SELECT") field.selectedIndex = 0;
+    else field.value = "";
+    field.dispatchEvent(new Event("change"));
+  });
+  clearSelection();
+  hideError();
+  setStatus("");
+  if (!restored) {
+    if (source === "upload" && byId("rememberReport").checked) saveCache(close, close.shop);
+    else if (source !== "demo") {
+      try { localStorage.removeItem(LS.last); } catch (_) {}
+    }
+  }
+  byId("rememberReport").checked = false;
+  byId("startClose").open = false;
+  byId("startClose").querySelector("summary").textContent = "Start another report";
+  renderClose(close);
+  var tab = source === "demo" && !restored ? new URLSearchParams(location.search).get("tab") : null;
+  switchTab(tab || "today");
+  if (source === "demo" && location.hash === "#cfoStudio") {
+    applyViewMode("cfo");
+    byId("cfoStudio").scrollIntoView();
+  } else if (!restored) {
+    byId("headlineTitle").focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+  if (restored) byId("reportSource").textContent = "Saved report";
+  return close;
+}
+
 async function loadDemo() {
-  var shop = setShop(getShop());
-  var seed = setSeed(getSeed());
-  var locale = setLocale(getLocale());
-  setApiBase(getApiBase());
-  return postClose({ demo: true, seed: seed, shop: shop, locale: locale });
+  if (state.loading) return;
+  if (state.close && !confirm("Replace this view and any draft edits with a sample report?")) return;
+  var seed = getSeed();
+  if (seed === 42 && window.OMNI_SAMPLE) return showReport(window.OMNI_SAMPLE, "demo");
+  setLoading(true, "Loading sample…");
+  try {
+    var close = await apiPostJSON(API_CLOSE, {demo:true, seed:seed, include_full_proof:true}, 30000);
+    return showReport(close, "demo");
+  } catch (_) {
+    showError("Other sample numbers need an Omni-One server. Use 42 for the built-in example.");
+    return null;
+  } finally {
+    setLoading(false);
+    setStatus("");
+    reviewSelection();
+  }
 }
 
-/**
- * Fetch close for folder-or-demo (Fetch button).
- * If a folder path was hinted, tries it; else demo.
- * @returns {Promise<Object|null>}
- * cite: [app.js:fetchers]
- */
-async function fetchClose() {
-  var shop = setShop(getShop());
-  var seed = setSeed(getSeed());
-  var locale = setLocale(getLocale());
-  // Folder mode only works when the API host HAS that path.
-  // We keep a hinted folder in state (from drop) and try it first.
-  var hinted = "";
-  try {
-    hinted = sessionStorage.getItem("close_folder_hint") || "";
-  } catch (e) {
-    hinted = "";
+async function uploadCloseFiles(files) {
+  if (files) return loadFolderHint(files);
+  if (state.loading || !pendingFiles.length || byId("buildReport").disabled) return;
+  var dest = uploadDestination();
+  if (!dest || dest.href !== byId("buildReport").dataset.destination) {
+    reviewSelection();
+    return;
   }
-  if (hinted) {
-    var r = await postClose({ demo: false, folder: hinted, seed: seed, shop: shop, locale: locale });
-    if (r) {
-      return r;
-    }
-    // fall through to demo
-  }
-  return postClose({ demo: true, seed: seed, shop: shop, locale: locale });
-}
-
-/**
- * Explain folder mode (browsers cannot POST a local path directly).
- * Shows hint + curl + CLI, logs dropped file names.
- * Required by smoke test.
- * @param {FileList|File[]|string} [filesOrMsg] Dropped files or message.
- * cite: [app.js:loadFolderHint]
- */
-function loadFolderHint(filesOrMsg) {
-  var names = [];
-  try {
-    if (filesOrMsg && typeof filesOrMsg.length === "number" && typeof filesOrMsg !== "string") {
-      for (var i = 0; i < filesOrMsg.length; i++) {
-        var f = filesOrMsg[i];
-        if (f && f.name) {
-          names.push(f.name + (f.size != null ? " (" + f.size + "B)" : ""));
-          state.files.unshift({ name: f.name, size: f.size || 0, ts: Date.now() });
-        }
-      }
-      state.files = state.files.slice(0, 20);
-    } else if (typeof filesOrMsg === "string" && filesOrMsg) {
-      names.push(filesOrMsg);
-    }
-  } catch (e) {
-    /* ignore */
-  }
-  renderFileList();
-  var shop = getShop();
-  var hint =
-    "📁 CLI Folder mode (alternative to direct zero-retention browser upload):\n\n" +
-    "  # Option 1 (easiest): drop files in the box above -> POST " + API_CLOSE_UPLOAD + " (ephemeral temp wiped)\n" +
-    "  # Option 2 (local CLI / large folders without uploading):\n" +
-    "  curl -X POST " + (getApiBase() || location.origin) + API_CLOSE + " \\\n" +
-    "    -H 'Content-Type: application/json' \\\n" +
-    "    -d '{\"folder\": \"/tmp/my_shop\", \"shop\": \"" + shop.replace(/"/g, "") + "\"}'\n\n" +
-    "Or CLI: omni-one close --folder /tmp/my_shop --out ./close_today\n\n" +
-    (names.length ? "Logged files: " + names.slice(0, 8).join(", ") + "\n\n" : "") +
-    "Quickest now: press Demo close (POST demo:true). Citations: [app.js:loadFolderHint]";
-  var el = byId("folderHint");
-  if (el) {
-    el.textContent = hint.split("\n")[0] + " — drop files above for zero-retention upload, or see Files tab for CLI/curl. [app.js:loadFolderHint]";
-  }
-  toast("Folder mode instructions shown in Files.");
-  // Also surface in Files tab curl hint area (keep original + dropped names).
-  try {
-    var curl = byId("curlHint");
-    if (curl && names.length) {
-      curl.textContent += "\n# files seen in browser:\n# - " + names.slice(0, 10).join("\n# - ");
-    }
-  } catch (e) {
-    /* ignore */
-  }
-  return hint;
-}
-
-/**
- * Upload dropped/selected files directly to POST /api/v1/seller/close/upload
- * (zero-retention ephemeral directory on server). Gracefully falls back to
- * loadFolderHint() when running offline or from file:// without an API base.
- * @param {FileList|File[]} fileList Selected or dropped files.
- * @returns {Promise<Object|null>}
- * cite: [app.js:uploadCloseFiles]
- */
-function uploadCloseFiles(fileList) {
-  if (!fileList || !fileList.length) {
-    loadFolderHint("drop (no file list)");
-    return Promise.resolve(null);
-  }
-  var base = getApiBase();
-  if (window.location && window.location.protocol === "file:" && !base) {
-    loadFolderHint(fileList);
-    switchTab("files");
-    return Promise.resolve(null);
-  }
-  var shop = setShop(getShop());
-  var locale = setLocale(getLocale());
   var fd = new FormData();
-  var names = [];
-  for (var i = 0; i < fileList.length; i++) {
-    var f = fileList[i];
-    if (f) {
-      fd.append("files", f, f.name || ("file_" + i + ".csv"));
-      names.push(f.name || ("file_" + i));
-      state.files.unshift({ name: f.name || ("file_" + i), size: f.size || 0, ts: Date.now() });
-    }
-  }
-  state.files = state.files.slice(0, 20);
-  renderFileList();
-  fd.append("shop", shop);
-  fd.append("locale", locale);
+  pendingFiles.forEach(function (f) { fd.append("files", f, f.name); });
+  fd.append("shop", getShop());
+  fd.append("locale", setLocale(getLocale()));
   fd.append("include_full_proof", "true");
   hideError();
-  setLoading(true, "Reading your files…");
-  var url = apiURL(API_CLOSE_UPLOAD);
-  return fetch(url, { method: "POST", body: fd }).then(function (r) {
-    if (!r.ok) {
-      return r.text().then(function (t) {
-        throw new Error("HTTP " + r.status + " POST " + API_CLOSE_UPLOAD + ": " + trunc(t, 220));
-      });
+  setLoading(true, "Building your report…");
+  byId("folderHint").textContent = "Uploading files and checking sales…";
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, 60000);
+  try {
+    var response = await fetch(dest.href, { method:"POST", body:fd, signal:controller.signal, redirect:"error" });
+    if (!response.ok) {
+      var reason = response.status === 429 ? "Please wait a minute before trying again." :
+        response.status === 413 ? "Choose smaller files." : "Check your files and server settings, then try again.";
+      throw new Error(reason);
     }
-    return r.json();
-  }).then(function (close) {
-    setLoading(false);
-    state.close = close || null;
-    state.source = "upload";
-    state.lastFetchAt = Date.now();
-    try {
-      saveCache(state.close, shop, getSeed());
-    } catch (e) {
-      /* ignore */
+    var close = await response.json();
+    if (!close.kpis || !close.ingest_report || !close.ingest_report.events) {
+      throw new Error("No records found. Try an orders CSV with product, quantity and sales columns.");
     }
-    renderClose(state.close);
-    var fh = byId("folderHint");
-    if (fh) {
-      fh.textContent = "Close ready from " + names.length + " file(s).";
-    }
-    setStatus("Close ready.", "ok");
-    toast("Close ready.");
-    switchTab("today");
-    return state.close;
-  }).catch(function (e) {
-    setLoading(false);
-    var msg = (e && e.message) ? e.message : String(e);
-    showError(msg + " Showing local folder instructions instead.");
-    loadFolderHint(fileList);
+    return showReport(close, "upload");
+  } catch (err) {
+    var message = err.name === "Error" ? err.message : "No report received. Check that your Omni-One server is running.";
+    showError(message);
+    byId("folderHint").textContent = message;
     return null;
-  });
+  } finally {
+    clearTimeout(timer);
+    setLoading(false);
+    setStatus("");
+    if (pendingFiles.length) byId("buildReport").textContent = "Retry upload & build report";
+  }
 }
 
-/**
- * Download accountant CSV (GET close.csv → Blob).
- * Required by smoke test. Falls back to navigation when Blob fails.
- * @returns {Promise<void>}
- * cite: [app.js:downloadCSV]
- */
+function fetchClose() {
+  return uploadCloseFiles();
+}
+
+// /api/v1/seller/close.csv generates a demo. Export the displayed bundle instead.
 function downloadCSV() {
-  var shop = getShop();
-  var seed = getSeed();
-  setStatus("Downloading CSV…");
-  return apiGetCSV({ demo: true, seed: seed, shop: shop }).then(function (text) {
-    saveTextFile("close.csv", text, "text/csv");
-    setStatus("CSV downloaded.", "ok");
-    toast("CSV downloaded.");
-  }).catch(function (e) {
-    // Fallback 1: build CSV client-side from cached close.
-    try {
-      if (state.close) {
-        var built = closeToCSVText(state.close);
-        saveTextFile("close.csv", built, "text/csv");
-        setStatus("CSV downloaded.", "ok");
-        toast("CSV downloaded.");
-        return;
-      }
-    } catch (e2) {
-      /* ignore */
-    }
-    // Fallback 2: navigate (lets browser show server error).
-    try {
-      window.location.href = apiURL(API_CLOSE_CSV, { demo: true, seed: seed, shop: shop });
-    } catch (e3) {
-      /* ignore */
-    }
-    showError("Couldn't download CSV. " + ((e && e.message) || ""));
-  });
+  if (!state.close) return toast("Open a report first.");
+  saveTextFile(state.source === "demo" ? "sample-close.csv" : "close.csv", closeToCSVText(state.close), "text/csv");
+  toast("Report CSV prepared.");
 }
 
-/**
- * Build minimal close.csv client-side (fallback when API unreachable).
- * @param {Object} close Close bundle.
- * @returns {string}
- */
 function closeToCSVText(close) {
   var rows = [];
   function q(v) {
-    var s = String(v == null ? "" : v);
-    if (/[",\n]/.test(s)) {
-      return '"' + s.replace(/"/g, '""') + '"';
-    }
-    return s;
+    var s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    if (typeof v === "string" && /^\s*[=+@-]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
-  var kpis = (close && close.kpis) || {};
-  rows.push(["DAILY CLOSE", (close && close.date) || "", (close && close.headline) || ""].map(q).join(","));
-  rows.push("");
-  rows.push(["metric", "value"].map(q).join(","));
-  rows.push(["shop", (close && close.shop) || ""].map(q).join(","));
-  rows.push(["gmv", kpis.gmv || ""].map(q).join(","));
-  rows.push(["true_profit", kpis.true_profit || ""].map(q).join(","));
-  rows.push(["margin_pct", kpis.margin_pct || ""].map(q).join(","));
-  rows.push(["orders", kpis.orders || ""].map(q).join(","));
-  rows.push(["money_at_risk_usd", kpis.money_at_risk_usd || ""].map(q).join(","));
-  rows.push("");
-  rows.push(["do_today_n", "do_today"].map(q).join(","));
-  var todo = (close && close.do_today) || [];
-  for (var i = 0; i < todo.length; i++) {
-    rows.push([String(i + 1), todo[i]].map(q).join(","));
-  }
-  rows.push("");
-  rows.push(["do_today_n", "do_today"].map(q).join(","));
-  var todo = (close && close.do_today) || [];
-  for (var i = 0; i < todo.length; i++) {
-    rows.push([(i + 1), todo[i]].map(q).join(","));
-  }
+  rows.push(["DAILY CLOSE", close.date, (state.source === "demo" ? "Sample · " : "") + close.headline].map(q).join(","));
+  rows.push("", "metric,value", ["shop",close.shop].map(q).join(","));
+  Object.keys(close.kpis).forEach(function (key) {
+    rows.push([key,close.kpis[key]].map(q).join(","));
+  });
+  rows.push("", "do_today_n,do_today");
+  (close.do_today || []).forEach(function (task,i) { rows.push([i+1,task].map(q).join(",")); });
   rows.push("");
   rows.push(["product", "on_hand", "sold_7d", "days_left", "reorder_qty_14d", "supplier", "urgency", "citation"].map(q).join(","));
   var rs = (close && close.reorder_sheet) || [];
@@ -1331,9 +1108,9 @@ function urgencyBadge(u) {
 function priorityBadge(p) {
   var s = String(p || "");
   if (s.indexOf("P0") === 0) {
-    return '<span class="badge badge-p0">' + esc(s) + "</span>";
+    return '<span class="pill pill-warn">Reply soon</span>';
   }
-  return '<span class="badge badge-p1">' + esc(s || "P1-today") + "</span>";
+  return '<span class="pill pill-muted">Review today</span>';
 }
 
 /**
@@ -1359,17 +1136,23 @@ function channelLabel(c) {
 /* renderClose(close) is the single entry: clears every container       */
 /* first (idempotent re-render), then fills headline/KPIs + all tabs.   */
 /* Safe to call twice with same data → same DOM (minus timestamps).     */
-/* Required by smoke test. cite: [app.js:renderClose]                   */
+/* Required by smoke test. cite:                   */
 /* --------------------------------------------------------------------- */
 
 /**
  * Master renderer. Idempotent: wipes containers before filling.
  * @param {Object|null} close Close bundle (or null → empty state).
- * cite: [app.js:renderClose]
+ * cite:
  */
 function renderClose(close) {
   // Normalize: null → empty shell (keeps banners + help visible).
   state.close = close || null;
+  document.body.classList.toggle("empty-view", !close);
+  byId("report").hidden = !close;
+  renderCfoBrief(null);
+  byId("verifyResultBody").textContent = "Check this report against its attached proof. A match only confirms internal consistency.";
+  byId("historySummary").textContent = "Load saved history for this shop from the server.";
+  byId("historySparkline").replaceChildren();
   // 1) Headline + KPIs + v2 Trust Bar (always, even when empty).
   renderHeadline(state.close);
   renderV2TrustBar(state.close);
@@ -1392,7 +1175,7 @@ function renderClose(close) {
 /**
  * Render headline + KPI cards + do_today.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderClose]
+ * cite:
  */
 function renderHeadline(close) {
   var h = byId("headlineTitle");
@@ -1428,7 +1211,7 @@ function renderHeadline(close) {
     return;
   }
   if (h) {
-    h.textContent = String(close.headline || "Daily close ready.");
+    h.textContent = close.kpis.orders ? "Your sales and costs" : "No orders found in these files";
   }
   if (d) {
     d.textContent = String(close.date || "today");
@@ -1448,36 +1231,65 @@ function renderHeadline(close) {
   var replies = close.reply_queue || [];
   setKPI("kpiGmv", fmtUSD(k.gmv));
   setKPI("kpiProfit", fmtUSD(k.true_profit));
-  setKPI("kpiMargin", k.margin_pct == null ? "—" : fmtNum(k.margin_pct, 1) + "%");
+  setKPI("kpiMargin", !k.gmv || k.margin_pct == null ? "—" : fmtNum(k.margin_pct, 1) + "%");
   setKPI("kpiRisk", fmtUSD(k.money_at_risk_usd));
-  setKPI("kpiReorder", must + " today");
-  setKPI("kpiLeaks", leaks.length + " leak(s)");
+  setKPI("kpiReorder", String(must));
+  setKPI("kpiLeaks", String(leaks.length));
   var ordersTxt = (k.orders == null ? "—" : k.orders) + " · " + fmtUSD(k.aov);
   setKPI("kpiOrders", ordersTxt);
   var best = k.best_seller || {};
   setKPI("kpiBest", best.product ? trunc(best.product, 22) + " ×" + (best.qty || "?") : "—");
   setKPI("kpiCosts", fmtUSD(k.fees) + " · " + fmtUSD(k.shipping) + " · " + fmtUSD(k.cogs));
-  setKPI("kpiReplies", replies.length + " msg(s)");
+  setKPI("kpiReplies", String(replies.length));
   setKPI("kpiNet", fmtUSD(k.net));
   setKPI("kpiSource", state.source || "live");
-  renderDoToday(close.do_today || []);
-  if (ing) {
-    try {
-      var rep = close.ingest_report || {};
-      var ev = rep.events != null ? rep.events : "?";
-      var fi = rep.files_ingested != null ? rep.files_ingested : "?";
-      ing.textContent = "ingest: " + ev + " events · " + fi + " files [ingest_report]";
-    } catch (e) {
-      ing.textContent = "ingest: ok [ingest_report]";
-    }
-  }
+  var report = close.ingest_report || {};
+  if (ing) ing.textContent = (report.files_ingested || 0) + " files used · " + (report.events || 0) + " records";
+  var source = byId("reportSource");
+  source.textContent = state.source === "demo" ? "Sample data" : "Your files";
+  source.classList.toggle("sample", state.source === "demo");
+  var walk = byId("costWalk");
+  walk.replaceChildren();
+  [["Sales",k.gmv],["Fees",k.fees],["Shipping",k.shipping],["Product costs",k.cogs],["Estimated profit",k.true_profit]].forEach(function (item) {
+    var cell = document.createElement("div");
+    cell.textContent = item[0];
+    var amount = document.createElement("strong");
+    amount.textContent = fmtUSD(item[1]);
+    cell.appendChild(amount);
+    walk.appendChild(cell);
+  });
+  var notes = [];
+  if (!k.orders) notes.push("Add sales records to calculate profit.");
+  if (report.files_seen > report.files_ingested) notes.push("Used " + report.files_ingested + " of " + report.files_seen + " files. " +
+    (report.skipped_duplicates === report.files_seen - report.files_ingested ? "Duplicates skipped." : "Check for unreadable files."));
+  if (k.fees_estimated) notes.push("Some fees are estimates.");
+  var costs = close.sku_pnl || [];
+  if (costs.some(function (r) { return r.cogs_unmatched; }) || (k.orders && !k.cogs)) notes.push("Check missing product costs. Profit may be too high.");
+  if (costs.some(function (r) { return r.cogs_fuzzy_matched; })) notes.push("Check costs matched by similar product names.");
+  byId("riskNote").textContent = replies.length ? "Reply risk is a rough estimate based on " + replies.length + " queued × " + fmtUSD(k.aov) + " average order. Actual refunds may differ." : "";
+  byId("reviewNotes").textContent = notes.join(" ");
+  var actions = byId("nextActions");
+  actions.replaceChildren();
+  [["replies",replies,"Review replies"],["reorder",reorder,"Check restock list"],["leaks",leaks,"Check costs"],["listings",close.listing_fixes,"Review listings"]].forEach(function (item) {
+    if (!item[1] || !item[1].length) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = actions.children.length ? "btn" : "btn btn-primary";
+    btn.textContent = item[2] + " (" + item[1].length + ")";
+    btn.onclick = function () {
+      switchTab(item[0]);
+      byId("tab-" + item[0]).focus();
+      byId("tabs").scrollIntoView();
+    };
+    actions.appendChild(btn);
+  });
 }
 
 /**
  * Set KPI value by id.
  * @param {string} id Element id.
  * @param {string} val Text.
- * cite: [app.js:renderClose]
+ * cite:
  */
 function setKPI(id, val) {
   var el = byId(id);
@@ -1489,7 +1301,7 @@ function setKPI(id, val) {
 /**
  * Render do_today ordered list (idempotent: innerHTML rebuilt).
  * @param {string[]|null} items Bullets.
- * cite: [app.js:renderClose]
+ * cite:
  */
 function renderDoToday(items) {
   var ol = byId("doToday");
@@ -1519,7 +1331,7 @@ function renderDoToday(items) {
 /**
  * Render tab count badges.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderClose]
+ * cite:
  */
 function renderCounts(close) {
   function set(id, v) {
@@ -1557,109 +1369,10 @@ function renderCounts(close) {
  * Render Today tab (top replies + reorders + leak).
  * Idempotent: containers cleared first.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderToday]
+ * cite:
  */
 function renderToday(close) {
-  var meta = byId("todayMeta");
-  var rBox = byId("todayReplies");
-  var oBox = byId("todayReorders");
-  var lBox = byId("todayLeak");
   renderSafeToSpend(close);
-  if (!close) {
-    if (meta) {
-      meta.textContent = "No close yet. [index.html:today-meta]";
-    }
-    return;
-  }
-  var q = (state.filters.qToday || "").toLowerCase();
-  function hit(t) {
-    if (!q) {
-      return true;
-    }
-    return String(t || "").toLowerCase().indexOf(q) >= 0;
-  }
-  var replies = (close.reply_queue || []).filter(function (x) {
-    return hit((x.customer || "") + " " + (x.summary || "") + " " + (x.draft || ""));
-  });
-  var reorders = (close.reorder_sheet || []).filter(function (x) {
-    return hit((x.product || "") + " " + (x.supplier || ""));
-  });
-  var leaks = (close.money_leaks || []).filter(function (x) {
-    return hit((x.leak || "") + " " + (x.note || ""));
-  });
-  if (meta) {
-    meta.textContent = close.date + " · " + replies.length + " replies · " +
-      reorders.length + " reorders · " + leaks.length + " leaks · " +
-      "source=" + state.source + " [app.js:renderToday]";
-  }
-  if (rBox) {
-    rBox.innerHTML = "";
-    if (!replies.length) {
-      rBox.textContent = "No replies match. [instagram_dm.txt]";
-    } else {
-      var ul = document.createElement("ul");
-      ul.style.margin = "0";
-      ul.style.paddingLeft = "1.1rem";
-      replies.slice(0, 3).forEach(function (x, idx) {
-        var li = document.createElement("li");
-        li.style.marginBottom = "0.3rem";
-        var b = document.createElement("b");
-        b.textContent = (x.priority || "") + " · " + (x.customer || "customer");
-        li.appendChild(b);
-        li.appendChild(document.createTextNode(" — " + trunc(x.summary || "", 90) + " "));
-        var c = document.createElement("span");
-        c.className = "cite";
-        c.textContent = String(x.citation || "[reply:" + idx + "]");
-        li.appendChild(c);
-        ul.appendChild(li);
-      });
-      rBox.innerHTML = "";
-      rBox.appendChild(ul);
-    }
-  }
-  if (oBox) {
-    oBox.innerHTML = "";
-    if (!reorders.length) {
-      oBox.textContent = "Stock healthy. [inventory.csv]";
-    } else {
-      var ul2 = document.createElement("ul");
-      ul2.style.margin = "0";
-      ul2.style.paddingLeft = "1.1rem";
-      reorders.slice(0, 3).forEach(function (x) {
-        var li = document.createElement("li");
-        li.style.marginBottom = "0.3rem";
-        li.innerHTML = "<b>" + esc(x.product || "?") + "</b> ×" + esc(x.reorder_qty) +
-          " (" + esc(x.days_left) + "d left) ";
-        var tmp = document.createElement("span");
-        tmp.innerHTML = urgencyBadge(x.urgency);
-        li.appendChild(tmp);
-        li.appendChild(document.createTextNode(" "));
-        var c2 = document.createElement("span");
-        c2.className = "cite";
-        c2.textContent = String(x.citation || "[inventory.csv]");
-        li.appendChild(c2);
-        ul2.appendChild(li);
-      });
-      oBox.appendChild(ul2);
-    }
-  }
-  if (lBox) {
-    lBox.innerHTML = "";
-    if (!leaks.length) {
-      lBox.textContent = "No leaks — push best seller. [seller_close.py:money_leaks]";
-    } else {
-      var l = leaks[0];
-      lBox.innerHTML = "<b>" + esc(l.leak || "leak") + "</b> — " +
-        esc(trunc(l.note || "", 160)) + " ";
-      var ce = document.createElement("span");
-      ce.className = "cite";
-      ce.textContent = String(l.evidence || "[orders]");
-      lBox.appendChild(ce);
-      if (l.amount_usd != null) {
-        lBox.appendChild(document.createTextNode(" · " + fmtUSD(l.amount_usd)));
-      }
-    }
-  }
 }
 
 /**
@@ -1715,7 +1428,7 @@ function filteredReorder(rows) {
  * Render Reorder+PO tab (table + PO pre + dead stock).
  * Idempotent: tbody + PO rebuilt from scratch.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderReorder]
+ * cite:
  */
 function renderReorder(close) {
   var body = byId("reorderBody");
@@ -1731,9 +1444,7 @@ function renderReorder(close) {
   var rows = filteredReorder(close.reorder_sheet || []);
   var total = (close.reorder_sheet || []).length;
   if (meta) {
-    meta.textContent = rows.length + " of " + total + " rows · " +
-      "filter=" + (state.filters.urgency || "all") + " · sort=" +
-      (state.filters.sortReorder || "days_left") + " [app.js:renderReorder]";
+    meta.textContent = rows.length + " of " + total + " products";
   }
   if (body) {
     body.innerHTML = "";
@@ -1742,7 +1453,7 @@ function renderReorder(close) {
       var td0 = document.createElement("td");
       td0.colSpan = 8;
       td0.className = "muted";
-      td0.textContent = "No rows match filter. Clear search/urgency. [app.js:renderReorder]";
+      td0.textContent = "No matching restock suggestions. Check the filters and inventory file.";
       tr0.appendChild(td0);
       body.appendChild(tr0);
     } else {
@@ -1773,18 +1484,32 @@ function renderReorder(close) {
         s.textContent = String(r.citation || "[inventory.csv]");
         c.appendChild(s);
         tr.appendChild(c);
+        ["", "In stock", "Sold in 7 days", "Days left", "Suggested quantity", "Supplier", "When"].forEach(function (label, i) {
+          if (label) tr.children[i].dataset.label = label;
+        });
         body.appendChild(tr);
       });
     }
   }
-  if (po) {
-    po.textContent = String(close.po_draft || "Stock healthy — no PO needed today. [index.html:po-pre]");
-  }
+  var select = byId("supplierSelect");
+  var saved = select.value;
+  var all = (close.reorder_sheet || []).filter(function (row) { return row.reorder_qty > 0; });
+  var suppliers = Array.from(new Set(all.map(function (row) { return row.supplier || ""; })));
+  select.replaceChildren();
+  suppliers.forEach(function (name) { select.add(new Option(name || "Check supplier", name)); });
+  if (suppliers.includes(saved)) select.value = saved;
+  select.disabled = byId("btnCopyPO2").disabled = byId("btnDownloadPO").disabled = !suppliers.length;
+  select.onchange = function () {
+    var lines = all.filter(function (row) { return (row.supplier || "") === select.value; })
+      .map(function (row) { return "• " + row.product + " × " + row.reorder_qty; }).join("\n");
+    po.textContent = lines ? draftText(close, "quote") + "\n\n" + lines + "\n\n" + close.shop : "No restock request to prepare.";
+  };
+  select.onchange();
   if (dead) {
     dead.innerHTML = "";
     var dn = close.dead_stock_note || [];
     if (!dn.length) {
-      dead.textContent = "Dead-stock note: none — cash is moving. [seller_close.py:dead_stock]";
+      dead.textContent = "No slow stock flagged in these files.";
     } else {
       var b = document.createElement("b");
       b.textContent = "Dead stock (" + dn.length + "): ";
@@ -1809,6 +1534,24 @@ function renderReorder(close) {
  * @returns {Object[]}
  * cite: [app.js:filters]
  */
+// Source evidence stays in the report. Never paste internal citations or
+// unconfirmed refunds, repairs or deadlines into customer-facing messages.
+function draftText(close, kind) {
+  var messages = {
+    en: ["Thanks for reaching out. I’m sorry for the trouble. Could you send your order number privately so I can look into it?", "Thanks for sharing your experience. I’m sorry something went wrong. Please message us privately so we can help.", "Could you confirm prices, availability and delivery dates for these items? Please wait for confirmation before shipping."],
+    es: ["Gracias por escribirnos. Sentimos las molestias. ¿Nos envías el número de pedido por privado para revisarlo?", "Gracias por tu comentario. Lamentamos lo ocurrido. Escríbenos por privado para que podamos ayudarte.", "¿Podrían confirmar precios, disponibilidad y fechas de entrega? Esperen nuestra confirmación antes del envío."],
+    zh: ["抱歉给您添麻烦了。请私信发一下订单号，方便我们核实情况。", "谢谢您的反馈。很抱歉给您带来不便，请私信联系我们处理。", "请确认以下商品的价格、库存和交货日期。请等我们确认后再发货。"],
+    fr: ["Merci pour votre message. Veuillez nous excuser pour ce désagrément. Pouvez-vous envoyer le numéro de commande en privé ?", "Merci pour votre avis. Nous sommes désolés. Contactez-nous en privé pour que nous puissions vous aider.", "Pouvez-vous confirmer les prix, les stocks et la date de livraison ? Merci d’attendre notre accord avant tout envoi."],
+    de: ["Vielen Dank für Ihre Nachricht. Das tut uns leid. Bitte senden Sie uns die Bestellnummer privat zur Prüfung.", "Danke für Ihre Rückmeldung. Es tut uns leid. Schreiben Sie uns bitte privat, damit wir helfen können.", "Bitte bestätigen Sie Preise, Verfügbarkeit und Liefertermine. Warten Sie vor dem Versand auf unsere Bestätigung."]
+  };
+  return (messages[close.locale] || messages.en)[kind === "quote" ? 2 : kind === "review" ? 1 : 0];
+}
+
+function replyText(row) {
+  if (draftEdits.has(row)) return draftEdits.get(row);
+  return row.draft ? draftText(state.close, row.channel) : "";
+}
+
 function filteredReplies(rows) {
   var q = (state.filters.qReplies || "").toLowerCase();
   var pr = state.filters.priority || "all";
@@ -1822,7 +1565,7 @@ function filteredReplies(rows) {
     }
     if (q) {
       var hay = String(r.customer || "") + " " + String(r.summary || "") +
-        " " + String(r.draft || "") + " " + String(r.citation || "");
+        " " + replyText(r) + " " + String(r.citation || "");
       if (hay.toLowerCase().indexOf(q) < 0) {
         return false;
       }
@@ -1835,7 +1578,7 @@ function filteredReplies(rows) {
  * Render Replies tab (cards with copy buttons + citations).
  * Idempotent: cards container rebuilt.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderReplies]
+ * cite:
  */
 function renderReplies(close) {
   var box = byId("replyCards");
@@ -1848,11 +1591,8 @@ function renderReplies(close) {
     if (meta) {
       meta.textContent = "No replies yet. [index.html:replies-meta]";
     }
-    var art = document.createElement("article");
-    art.className = "reply-card";
-    art.innerHTML = "<b>No close yet</b> — press Demo close. " +
-      'Example cites <span class="cite">[instagram_dm.txt:3]</span>. [index.html:reply-empty]';
-    box.appendChild(art);
+    box.textContent = "No customer replies flagged in these files.";
+    if (meta) meta.textContent = "";
     return;
   }
   var rows = filteredReplies(close.reply_queue || []);
@@ -1860,12 +1600,12 @@ function renderReplies(close) {
     var k = (close.kpis || {});
     meta.textContent = rows.length + " of " + (close.reply_queue || []).length +
       " drafts · " + fmtUSD(k.money_at_risk_usd) + " at risk · " +
-      "P0 first [app.js:renderReplies]";
+      "urgent messages first";
   }
   if (!rows.length) {
     var p = document.createElement("p");
     p.className = "muted small";
-    p.textContent = "No drafts match filter. [app.js:renderReplies]";
+    p.textContent = "No drafts match filter.";
     box.appendChild(p);
     return;
   }
@@ -1886,9 +1626,12 @@ function renderReplies(close) {
     sum.className = "reply-summary";
     sum.textContent = "“" + trunc(r.summary || "", 140) + "”";
     card.appendChild(sum);
-    var draft = document.createElement("p");
+    var draft = document.createElement("textarea");
     draft.className = "reply-draft";
-    draft.textContent = String(r.draft || "(see scenario action)");
+    draft.value = replyText(r);
+    draft.setAttribute("aria-label", "Edit reply for " + (r.customer || "customer"));
+    draft.placeholder = "Write your reply here";
+    draft.oninput = function () { draftEdits.set(r, draft.value); };
     card.appendChild(draft);
     var mrow = document.createElement("div");
     mrow.className = "reply-meta";
@@ -1899,10 +1642,10 @@ function renderReplies(close) {
     var btn = document.createElement("button");
     btn.className = "btn";
     btn.type = "button";
-    btn.textContent = "⧉ Copy draft";
+    btn.textContent = "Copy reply";
     btn.setAttribute("aria-label", "Copy reply draft " + (idx + 1));
     btn.addEventListener("click", function () {
-      copyText(String(r.draft || "") + " " + String(r.citation || ""));
+      copyText(replyText(r) + " " + String(r.citation || ""));
     });
     mrow.appendChild(btn);
     card.appendChild(mrow);
@@ -1913,7 +1656,7 @@ function renderReplies(close) {
 /**
  * Render Leaks tab.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderLeaks]
+ * cite:
  */
 function renderLeaks(close) {
   var box = byId("leaksList");
@@ -1926,11 +1669,8 @@ function renderLeaks(close) {
     if (meta) {
       meta.textContent = "No leaks yet. [index.html:leaks-meta]";
     }
-    var d = document.createElement("div");
-    d.className = "leak";
-    d.innerHTML = "<b>No leaks found</b> — run demo. " +
-      'Example cites <span class="cite">[orders] fees $.. / GMV $..</span>. [index.html:leak-empty]';
-    box.appendChild(d);
+    box.textContent = "No cost alerts in these files.";
+    if (meta) meta.textContent = "";
     return;
   }
   var q = (state.filters.qLeaks || "").toLowerCase();
@@ -1946,12 +1686,12 @@ function renderLeaks(close) {
   });
   if (meta) {
     meta.textContent = rows.length + " of " + (close.money_leaks || []).length +
-      " leak(s) · fix one per day [app.js:renderLeaks]";
+      " alerts";
   }
   if (!rows.length) {
     var p = document.createElement("p");
     p.className = "muted small";
-    p.textContent = "No leaks match filter. [app.js:renderLeaks]";
+    p.textContent = "No matching cost alerts.";
     box.appendChild(p);
     return;
   }
@@ -1988,7 +1728,7 @@ function renderLeaks(close) {
 /**
  * Render Listings tab.
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderListings]
+ * cite:
  */
 function renderListings(close) {
   var box = byId("listingFixes");
@@ -2001,11 +1741,8 @@ function renderListings(close) {
     if (meta) {
       meta.textContent = "No fixes yet. [index.html:listings-meta]";
     }
-    var d = document.createElement("div");
-    d.className = "fix";
-    d.innerHTML = "<b>No close yet</b> — run demo. " +
-      'Fixes cite like <span class="cite">[reviews.csv:4]</span>. [index.html:listing-empty]';
-    box.appendChild(d);
+    box.textContent = "No listing suggestions in these files.";
+    if (meta) meta.textContent = "";
     return;
   }
   var q = (state.filters.qListings || "").toLowerCase();
@@ -2017,7 +1754,7 @@ function renderListings(close) {
   });
   if (meta) {
     meta.textContent = rows.length + " of " + (close.listing_fixes || []).length +
-      " fix(es) [app.js:renderListings]";
+      " suggestions";
   }
   rows.forEach(function (f) {
     var div = document.createElement("div");
@@ -2048,7 +1785,7 @@ function renderListings(close) {
 /**
  * Render Files tab (ingest report + raw JSON + drop log).
  * @param {Object|null} close Close bundle.
- * cite: [app.js:renderFiles]
+ * cite:
  */
 function renderFiles(close) {
   var pre = byId("ingestReport");
@@ -2064,7 +1801,7 @@ function renderFiles(close) {
     if (!close) {
       raw.textContent = '{ "hint": "run demo — full close.json appears here", "cite": "[index.html:raw-empty]" }';
     } else {
-      raw.textContent = safeStringify(close).slice(0, 60000);
+      raw.textContent = safeStringify(close);
     }
   }
   renderFileList();
@@ -2072,7 +1809,7 @@ function renderFiles(close) {
 
 /**
  * Render browser-side drop log (Files tab).
- * cite: [app.js:renderFiles]
+ * cite:
  */
 function renderFileList() {
   var ul = byId("fileList");
@@ -2120,6 +1857,7 @@ function switchTab(name) {
   if (TAB_ORDER.indexOf(name) < 0) {
     name = "today";
   }
+  if (document.body.classList.contains("simple-view") && byId("tab-" + name).classList.contains("cfo-only")) name = "today";
   state.tab = name;
   try {
     localStorage.setItem(LS.tab, name);
@@ -2160,30 +1898,14 @@ function initTabs() {
       switchTab(btn.getAttribute("data-tab") || "today");
     });
     btn.addEventListener("keydown", function (e) {
-      var cur = TAB_ORDER.indexOf(state.tab);
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        var nx = TAB_ORDER[(cur + 1) % TAB_ORDER.length];
-        switchTab(nx);
-        var el = $('[role="tab"][data-tab="' + nx + '"]');
-        if (el) {
-          el.focus();
-        }
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        var pv = TAB_ORDER[(cur - 1 + TAB_ORDER.length) % TAB_ORDER.length];
-        switchTab(pv);
-        var el2 = $('[role="tab"][data-tab="' + pv + '"]');
-        if (el2) {
-          el2.focus();
-        }
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        switchTab(TAB_ORDER[0]);
-      } else if (e.key === "End") {
-        e.preventDefault();
-        switchTab(TAB_ORDER[TAB_ORDER.length - 1]);
-      }
+      var available = tabs.filter(function (t) { return !t.classList.contains("cfo-only") || !document.body.classList.contains("simple-view"); });
+      var i = available.indexOf(btn);
+      var j = {ArrowRight:i+1, ArrowLeft:i-1, Home:0, End:available.length-1}[e.key];
+      if (j == null) return;
+      e.preventDefault();
+      var next = available[(j+available.length)%available.length];
+      switchTab(next.dataset.tab);
+      next.focus();
     });
   });
   // Restore saved tab (?tab= wins).
@@ -2284,190 +2006,28 @@ function initFilters() {
  * cite: [app.js:controls]
  */
 function initControls() {
-  // Restore persisted shop/seed/api into inputs.
   try {
-    var s = localStorage.getItem(LS.shop);
-    var shopBox = byId("shopInput");
-    if (shopBox && s) {
-      shopBox.value = s;
-    }
-  } catch (e) {
-    /* ignore */
-  }
-  try {
-    var sd = localStorage.getItem(LS.seed);
-    var seedBox = byId("seedInput");
-    if (seedBox && sd != null && sd !== "") {
-      seedBox.value = String(sd);
-    }
-  } catch (e2) {
-    /* ignore */
-  }
-  try {
-    var ab = localStorage.getItem(LS.api) || apiOverrideFromURL();
-    var apiBox = byId("apiInput");
-    if (apiBox && ab) {
-      apiBox.value = ab;
-    }
-  } catch (e3) {
-    /* ignore */
-  }
-  var shopIn = byId("shopInput");
-  if (shopIn) {
-    shopIn.addEventListener("change", function () {
-      setShop(shopIn.value);
-      // Live-update shop label + PO drafts (re-render, no refetch).
-      if (state.close) {
-        state.close.shop = getShop();
-        renderClose(state.close);
-      } else {
-        var cs = byId("closeShop");
-        if (cs) {
-          cs.textContent = getShop();
-        }
-      }
-    });
-  }
-  var seedIn = byId("seedInput");
-  if (seedIn) {
-    seedIn.addEventListener("change", function () {
-      setSeed(seedIn.value);
-    });
-  }
-  var apiIn = byId("apiInput");
-  if (apiIn) {
-    apiIn.addEventListener("change", function () {
-      setApiBase(apiIn.value);
-      toast("Server URL saved.");
-    });
-  }
-  function onDemo(e) {
-    if (e) {
-      e.preventDefault();
-    }
-    loadDemo();
-  }
-  function onFetch(e) {
-    if (e) {
-      e.preventDefault();
-    }
-    fetchClose();
-  }
-  function onCSV(e) {
-    if (e) {
-      e.preventDefault();
-    }
-    downloadCSV();
-  }
-  function onPrint(e) {
-    if (e) {
-      e.preventDefault();
-    }
-    window.print();
-  }
-  var pairs = [
-    ["btnDemo", onDemo],
-    ["btnDemoTop", onDemo],
-    ["btnTodayDemo", onDemo],
-    ["btnFetch", onFetch],
-    ["btnCSV", onCSV],
-    ["btnCSVTop", onCSV],
-    ["btnTodayCSV", onCSV],
-    ["btnPrintTop", onPrint],
-    ["btnTodayPrint", onPrint],
-  ];
-  pairs.forEach(function (pr) {
-    var b = byId(pr[0]);
-    if (b) {
-      b.addEventListener("click", pr[1]);
-    }
-  });
-  var bf = byId("btnFolder");
-  if (bf) {
-    bf.addEventListener("click", function () {
-      loadFolderHint();
-      switchTab("files");
-    });
-  }
-  var br = byId("btnRetry");
-  if (br) {
-    br.addEventListener("click", function () {
-      hideError();
-      fetchClose();
-    });
-  }
-  var bld = byId("btnLoadDemoFallback");
-  if (bld) {
-    bld.addEventListener("click", function () {
-      hideError();
-      loadDemo();
-    });
-  }
-  var bcc = byId("btnClearCache");
-  if (bcc) {
-    bcc.addEventListener("click", function () {
-      clearCache();
-    });
-  }
-  var bcp = byId("btnCopyPO");
-  if (bcp) {
-    bcp.addEventListener("click", function () {
-      copyEl("poPre");
-    });
-  }
-  var bcp2 = byId("btnCopyPO2");
-  if (bcp2) {
-    bcp2.addEventListener("click", function () {
-      copyEl("poPre");
-    });
-  }
-  var bcr = byId("btnCopyReplies");
-  if (bcr) {
-    bcr.addEventListener("click", function () {
-      copyAllReplies();
-    });
-  }
-  var bcar = byId("btnCopyAllReplies");
-  if (bcar) {
-    bcar.addEventListener("click", function () {
-      copyAllReplies();
-    });
-  }
-  var bcrc = byId("btnCopyReorderCSV");
-  if (bcrc) {
-    bcrc.addEventListener("click", function () {
-      copyReorderCSV();
-    });
-  }
-  var bcj = byId("btnCopyJSON");
-  if (bcj) {
-    bcj.addEventListener("click", function () {
-      copyEl("rawJSON");
-    });
-  }
-  var bdj = byId("btnDownloadJSON");
-  if (bdj) {
-    bdj.addEventListener("click", function () {
-      if (state.close) {
-        saveTextFile("close.json", safeStringify(state.close), "application/json");
-      } else {
-        toast("No close to download yet.");
-      }
-    });
-  }
-  var bdp = byId("btnDownloadPO");
-  if (bdp) {
-    bdp.addEventListener("click", function () {
-      var el = byId("poPre");
-      saveTextFile("po.txt", el ? el.textContent : "", "text/plain");
-    });
-  }
-  var bt = byId("btnTheme");
-  if (bt) {
-    bt.addEventListener("click", function () {
-      cycleTheme();
-    });
-  }
+    byId("seedInput").value = new URLSearchParams(location.search).get("seed") || "42";
+    byId("localeInput").value = localStorage.getItem(LS.locale) || "en";
+  } catch (_) {}
+  byId("apiInput").addEventListener("input", reviewSelection);
+  byId("btnDemo").onclick = loadDemo;
+  byId("buildReport").onclick = function () { uploadCloseFiles(); };
+  byId("cancelFiles").onclick = clearSelection;
+  byId("btnCSV").onclick = downloadCSV;
+  byId("btnPrintTop").onclick = function () { window.print(); };
+  byId("btnClearCache").onclick = function () {
+    if (!confirm("Remove this report, draft edits and the last saved report from this browser? Original files and downloads stay on your device.")) return;
+    clearCache();
+    location.replace(location.pathname);
+  };
+  byId("btnCopyPO2").onclick = function () { copyEl("poPre"); };
+  byId("btnCopyAllReplies").onclick = copyAllReplies;
+  byId("btnCopyReorderCSV").onclick = copyReorderCSV;
+  byId("btnCopyJSON").onclick = function () { copyEl("rawJSON"); };
+  byId("btnDownloadJSON").onclick = function () { saveTextFile("close.json", safeStringify(state.close), "application/json"); };
+  byId("btnDownloadPO").onclick = function () { saveTextFile("quote-request.txt", byId("poPre").textContent, "text/plain"); };
+  byId("btnTheme").onclick = cycleTheme;
 }
 
 /**
@@ -2479,13 +2039,8 @@ function copyAllReplies() {
     toast("No replies to copy.");
     return Promise.resolve(false);
   }
-  var rows = filteredReplies(state.close.reply_queue || []);
-  if (!rows.length) {
-    rows = state.close.reply_queue || [];
-  }
-  var text = rows.map(function (r, i) {
-    return "[" + (i + 1) + "] " + (r.customer || "") + " (" + (r.citation || "") + ")\n" + (r.draft || "");
-  }).join("\n\n---\n\n");
+  var text = filteredReplies(state.close.reply_queue || []).map(replyText).filter(function (t) { return t.trim(); }).join("\n\n---\n\n");
+  if (!text) return toast("No visible drafts to copy.");
   return copyText(text);
 }
 
@@ -2523,67 +2078,17 @@ function copyReorderCSV() {
  * cite: [app.js:dropzone]
  */
 function initDropzone() {
-  var dz = byId("dropzone");
+  var dz = byId("startClose");
   var fi = byId("fileInput");
-  if (!dz) {
-    return;
-  }
-  function over(e) {
-    e.preventDefault();
-    dz.classList.add("drag");
-  }
-  function leave(e) {
+  dz.ondragover = function (e) { e.preventDefault(); dz.classList.add("drag"); };
+  dz.ondragleave = function () { dz.classList.remove("drag"); };
+  dz.ondrop = function (e) {
     e.preventDefault();
     dz.classList.remove("drag");
-  }
-  function drop(e) {
-    e.preventDefault();
-    dz.classList.remove("drag");
-    var files = null;
-    try {
-      files = (e.dataTransfer && e.dataTransfer.files) || null;
-    } catch (err) {
-      files = null;
-    }
-    if (files && files.length) {
-      uploadCloseFiles(files);
-    } else {
-      loadFolderHint("drop (no file list)");
-    }
-  }
-  dz.addEventListener("dragover", over);
-  dz.addEventListener("dragenter", over);
-  dz.addEventListener("dragleave", leave);
-  dz.addEventListener("drop", drop);
-  dz.addEventListener("click", function () {
-    if (fi) {
-      fi.click();
-    } else {
-      loadFolderHint();
-    }
-  });
-  dz.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      if (fi) {
-        fi.click();
-      } else {
-        loadFolderHint();
-      }
-    }
-  });
-  if (fi) {
-    fi.addEventListener("change", function () {
-      if (fi.files && fi.files.length) {
-        uploadCloseFiles(fi.files);
-      }
-      try {
-        fi.value = "";
-      } catch (e) {
-        /* ignore */
-      }
-    });
-  }
+    loadFolderHint(e.dataTransfer.files);
+  };
+  byId("dropzone").onclick = function () { fi.click(); };
+  fi.onchange = function () { loadFolderHint(fi.files); fi.value = ""; };
 }
 
 /* --------------------------------------------------------------------- */
@@ -2771,7 +2276,7 @@ function renderV2TrustBar(close) {
       var st = rec.status === "CLEAN" ? "reconciled ✓" : ("Δ " + fmtUSD(rec.unmatched_exposure_usd || rec.fee_delta_usd || 0));
       rb.textContent = "Payouts: " + st + " (" + (rec.matched_count || 0) + "/" + (rec.orders_checked || 0) + ")";
     } else {
-      rb.textContent = "Payouts: single-stream";
+      rb.textContent = "No separate payout check";
     }
   }
   var plays = (close.profit_playbooks && close.profit_playbooks.plays) || [];
@@ -2780,7 +2285,7 @@ function renderV2TrustBar(close) {
       var top = plays[0];
       pb.textContent = "Top lever: " + trunc(top.title || "optimize", 38) + " (+" + fmtUSD(top.period_upside_usd) + ")";
     } else {
-      pb.textContent = "Top lever: clean close ✓";
+      pb.textContent = "No suggestions";
     }
   }
 }
@@ -3093,12 +2598,12 @@ function verifyCurrentClose() {
             esc(k) + ": " + esc(String(v)) + "</span>";
         }).join("");
       }
-      box.innerHTML = "<strong>" + (ok ? "✅ CRYPTOGRAPHICALLY VERIFIED" : "❌ VERIFICATION FAILED") +
+      box.innerHTML = "<strong>" + (ok ? "Report matches its proof" : "❌ VERIFICATION FAILED") +
         "</strong>" + (res.summary ? ' <span class="tiny muted">— ' + esc(res.summary) + "</span>" : "") +
         '<div style="margin-top:0.4rem">' + badges + "</div>" +
         (res.tampered && res.tampered.length ? '<div class="tiny" style="margin-top:0.35rem">Tampered: ' + esc(res.tampered.join(", ")) + "</div>" : "");
     }
-    toast(ok ? "VCP Proof VERIFIED ✓" : "VCP verification failed!");
+    toast(ok ? "Report matches its proof" : "VCP verification failed!");
     return res;
   }).catch(function (e) {
     if (box) { box.textContent = "Server verify unavailable (" + ((e && e.message) || e) + "). Export proof.json and verify 100% offline in the Accountant PWA."; }
@@ -3217,7 +2722,7 @@ function computeSafeToSpend(close, taxPct) {
   if (!isFinite(profit)) {
     profit = 0;
   }
-  var taxReserve = Math.round(Math.max(0, profit) * (pct / 100) * 100) / 100;
+  var taxReserve = Math.round(Math.max(0, _ledgerToCents(profit)) * Math.round(pct * 100) / 10000) / 100;
   var restock = 0;
   var rp = (close && close.reorder_plan) || null;
   if (rp && isFinite(Number(rp.total_needed_usd))) {
@@ -3265,7 +2770,7 @@ function renderSafeToSpend(close) {
   var bRes = byId("vaultBarRestock");
   var bSafe = byId("vaultBarSafe");
   var pct = getTaxVaultPct();
-  if (tlEl) { tlEl.textContent = "− Tax Vault (" + pct + "%)"; }
+  if (tlEl) { tlEl.textContent = "Tax set-aside (" + pct + "%)"; }
   if (!close || !close.kpis) {
     if (pEl) { pEl.textContent = "—"; }
     if (tEl) { tEl.textContent = "—"; }
@@ -3292,11 +2797,11 @@ function renderSafeToSpend(close) {
   if (bRes) { bRes.style.width = wRes + "%"; }
   if (bSafe) { bSafe.style.width = wSafe + "%"; }
   if (nEl) {
-    nEl.innerHTML = (w.safe_to_spend >= 0
-      ? "Set aside <strong>" + esc(fmtUSD(w.tax_vault)) + "</strong> for taxes &amp; <strong>" + esc(fmtUSD(w.urgent_restock)) + "</strong> for urgent restock → <strong>" + esc(fmtUSD(w.safe_to_spend)) + "</strong> safe to draw today."
-      : "⚠ Hold personal draws today — urgent restock + tax reserve exceed period profit by <strong>" + esc(fmtUSD(Math.abs(w.safe_to_spend))) + "</strong>.") +
-      ' <span class="cite">[app.js:safe-to-spend]</span>';
+    nEl.textContent = w.safe_to_spend < 0
+      ? "Shortfall of " + fmtUSD(-w.safe_to_spend) + ". The planned amounts exceed estimated profit."
+      : "This is a planning estimate. No money moves and no tax payment is made.";
   }
+  byId("vaultBarSafe").parentNode.hidden = w.safe_to_spend < 0 || w.true_profit <= 0;
 }
 
 /**
@@ -4555,7 +4060,7 @@ function _buildCfoRequestPayload(opts) {
   opts = opts || {};
   var taxPct = getTaxVaultPct();
   var payload;
-  if (!opts.forceDemo && _isCustomCloseLoaded()) {
+  if (!opts.forceDemo && state.close) {
     payload = {
       close: state.close,
       proof: state.close.full_proof || state.close.proof || null,
@@ -4825,6 +4330,8 @@ function renderCfoBrief(brief) {
   var summaryEl = byId("cfoSummaryLine");
   var consMetaEl = byId("cfoConservationMeta");
 
+  if (scoreEl) scoreEl.hidden = !brief;
+  if (pillarsEl) pillarsEl.hidden = !brief;
   if (!brief) {
     if (badgeEl) {
       badgeEl.className = "pill-brand";
@@ -4839,13 +4346,13 @@ function renderCfoBrief(brief) {
       rootEl.title = "";
     }
     if (summaryEl) {
-      summaryEl.innerHTML = 'Orchestrate 10 deterministic financial, treasury, pricing, landed-cost, fee-audit, cohort &amp; dead-stock engines into one RFC-6962 Merkle-sealed executive plan with exact 30-day dollar conservation. <span class="cite">[POST /api/v1/seller/cfo]</span>';
+      summaryEl.innerHTML = 'Uses the server to estimate the next 30 days. Offline results are a simplified preview. No actions are carried out.';
     }
     if (consMetaEl) {
-      consMetaEl.textContent = "Click “Run CFO Brief” to rank 30-day dollar actions with penny-exact conservation.";
+      consMetaEl.textContent = "Select Build action plan to compare the estimated impact of each action.";
     }
     if (actionsBody) {
-      actionsBody.innerHTML = '<tr><td colspan="6" class="muted">No CFO Brief run yet — click <b>▶ Run CFO Brief</b> above to orchestrate 10 engines via <code>POST /api/v1/seller/cfo</code>.</td></tr>';
+      actionsBody.innerHTML = '<tr><td colspan="6" class="muted">No plan yet. Build one to see suggested actions.</td></tr>';
     }
     return;
   }
@@ -5214,13 +4721,16 @@ function initV2Controls() {
       }
     } catch (e) { /* ignore */ }
     var onTaxChange = function () {
-      var v = Math.max(0, Math.min(50, Number(taxInp.value) || 0));
+      if (taxInp.value === "" && document.activeElement === taxInp) return;
+      var v = Math.max(0, Math.min(50, Math.round(Number(taxInp.value) || 0)));
+      taxInp.value = String(v);
       try { localStorage.setItem(LS.taxPct, String(v)); } catch (e) { /* ignore */ }
       renderSafeToSpend(state.close);
       renderCpaExportReady(state.close);
     };
     taxInp.addEventListener("input", onTaxChange);
     taxInp.addEventListener("change", onTaxChange);
+    taxInp.addEventListener("blur", onTaxChange);
   }
   bindClick("btnRunCfo", function () { runCfoBrief(); });
   bindClick("btnDownloadCfoHtml", function () { downloadCfoHtml(); });
@@ -5297,10 +4807,6 @@ function applyURLPresets() {
         eb.value = String(getSeed());
       }
     }
-    var api = q.get("api");
-    if (api && api.trim()) {
-      setApiBase(api.trim());
-    }
   } catch (e) {
     /* ignore [app.js:boot] */
   }
@@ -5328,51 +4834,20 @@ function boot() {
     });
     window.addEventListener("offline", function () {
       updateOfflineBanner();
-      toast("Offline. Showing saved data.");
+      toast("Offline. Server features may be unavailable.");
     });
   } catch (e) {
     /* ignore */
   }
-  // Restore cache first (instant paint, offline-first).
   var cached = loadCache();
-  if (cached && cached.close) {
-    state.close = cached.close;
-    state.source = "cache";
-    renderClose(state.close);
-    setStatus(
-      "Restored cached close (" + (cached.shop || "?") + ") — press Demo/Fetch for fresh. [app.js:cache]",
-      ""
-    );
+  var params = new URLSearchParams(location.search);
+  if (["1","true"].includes(params.get("demo")) || ["#demo", "#cfoStudio"].includes(location.hash)) {
+    loadDemo();
+  } else if (cached && cached.server === getApiBase()) {
+    showReport(cached.close, cached.source, true);
   } else {
     renderClose(null);
-  }
-  // ?demo=1 (or #demo) → autodemo for kiosks/links.
-  var wantDemo = false;
-  try {
-    var q = new URLSearchParams(window.location.search);
-    if (q.get("demo") === "1" || q.get("demo") === "true") {
-      wantDemo = true;
-    }
-    if (String(window.location.hash || "").indexOf("demo") >= 0) {
-      wantDemo = true;
-    }
-  } catch (e) {
-    wantDemo = false;
-  }
-  if (wantDemo) {
-    loadDemo();
-  } else if (!cached) {
-    setStatus("Ready. Run a demo or drop your files.");
-  }
-  // Re-apply API box after boot (so ?api= shows).
-  try {
-    var ab = getApiBase();
-    var box = byId("apiInput");
-    if (box && ab && !box.value) {
-      box.value = ab;
-    }
-  } catch (e) {
-    /* ignore */
+    setStatus("");
   }
 }
 

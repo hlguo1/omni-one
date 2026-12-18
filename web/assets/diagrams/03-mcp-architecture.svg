@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" role="img" aria-labelledby="title03 desc03">
-  <title id="title03">Omni-One MCP Server v2.1 — End-User AI Copilot Architecture</title>
-  <desc id="desc03">Architecture showing Claude Desktop, Cursor, and Windsurf connecting via 1-command omni-one mcp install over stdio JSON-RPC 2.0 to 24 tools, 4 resources plus 2 URI templates, and 4 grounded prompts backed by pure deterministic sidecars and DuckDB plus atomic JSON LocalStore.</desc>
+  <title id="title03">Omni-One MCP Server v4.1 — End-User AI Copilot Architecture</title>
+  <desc id="desc03">Architecture showing Claude Desktop, Cursor, and Windsurf connecting via 1-command omni-one mcp install over stdio JSON-RPC 2.0 to 62 tools, 39 resources plus 2 URI templates, and 4 grounded prompts backed by pure deterministic sidecars and DuckDB plus atomic JSON LocalStore.</desc>
   <defs>
     <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
@@ -14,8 +14,8 @@
   <rect x="2" y="2" width="1116" height="456" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
 
   <!-- Header -->
-  <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#0f172a">Omni-One MCP Server v2.1 — End-User AI Copilot Architecture</text>
-  <text x="28" y="60" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">10-second install connects Claude, Cursor &amp; Windsurf to deterministic local accounting over stdio JSON-RPC 2.0 (protocol 2024-11-05)</text>
+  <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#0f172a">Omni-One MCP Server v4.1 — End-User AI Copilot Architecture</text>
+  <text x="28" y="60" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">MCP connects Claude, Cursor &amp; Windsurf to deterministic local accounting over stdio JSON-RPC 2.0 (protocol 2024-11-05)</text>
 
   <!-- Column 1: AI Clients -->
   <rect x="28" y="80" width="252" height="352" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
@@ -50,21 +50,21 @@
   <text x="316" y="226" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#4f46e5">stdio</text>
   <text x="316" y="262" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#64748b">RPC 2.0</text>
 
-  <!-- Column 2: MCP Server v2.1 -->
+  <!-- Column 2: MCP Server v4.1 -->
   <rect x="354" y="80" width="380" height="352" rx="14" fill="#0f172a"/>
-  <text x="374" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="#ffffff">2. Omni-One MCP Server (v2.1)</text>
+  <text x="374" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="#ffffff">2. Omni-One MCP Server (v4.1)</text>
   <text x="374" y="130" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#94a3b8">python3 -m omni_one.mcp_server</text>
 
   <!-- 24 Tools Card -->
   <rect x="374" y="144" width="340" height="70" rx="9" fill="#1e293b" stroke="#6366f1"/>
-  <text x="388" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#a5b4fc">24 Deterministic Tools</text>
+  <text x="388" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#a5b4fc">62 Deterministic Tools</text>
   <text x="388" y="186" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#e2e8f0">seller_close · verify_close · prove_claim</text>
   <text x="388" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">simulate_profit · digest · done · 12 closes</text>
 
   <!-- 4 Resources + 2 Templates Card -->
   <rect x="374" y="224" width="340" height="62" rx="9" fill="#1e293b" stroke="#10b981"/>
-  <text x="388" y="246" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#6ee7b7">4 Resources + 2 URI Templates</text>
-  <text x="388" y="266" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">omni://latest/* · omni://shop/{shop}/*</text>
+  <text x="388" y="246" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#6ee7b7">39 Resources + 2 URI Templates</text>
+  <text x="388" y="266" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#cbd5e1">omni://shop/{shop}/history</text>
 
   <!-- 4 Grounded Prompts Card -->
   <rect x="374" y="296" width="340" height="58" rx="9" fill="#1e293b" stroke="#f59e0b"/>
@@ -74,7 +74,7 @@
   <!-- Zero-LLM-Arithmetic Guardrail -->
   <rect x="374" y="366" width="340" height="52" rx="9" fill="#450a0a" stroke="#f87171" stroke-width="1.5"/>
   <text x="388" y="387" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#fecaca">GUARDRAIL: Zero-LLM-Arithmetic Rule</text>
-  <text x="388" y="406" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#fca5a5">LLM explains ONLY; every $ comes verbatim from tools.</text>
+  <text x="388" y="406" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#fca5a5">Ask the client to quote figures from tools.</text>
 
   <!-- Arrow 2 -->
   <line x1="740" y1="242" x2="796" y2="242" stroke="#059669" stroke-width="3" marker-end="url(#arrTeal)"/>

@@ -1,691 +1,264 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omni-One v2.1 — Visual 3-Minute Start Guide (Offline, Zero CDN)</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="../close/icon.svg?v=22830da9d2">
+  <title>Omni-One · Guide to Daily Close</title>
   <style>
-    :root {
-      --bg: #f8fafc;
-      --bg-soft: #f1f5f9;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --ink-soft: #334155;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --brand: #0d0d0d;
-      --brand-soft: #f2f2f3;
-      --emerald: #059669;
-      --emerald-soft: #ecfdf5;
-      --amber: #d97706;
-      --amber-soft: #fffbeb;
-      --rose: #dc2626;
-      --rose-soft: #fef2f2;
-      --code-bg: #0f172a;
-      --code-ink: #e2e8f0;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
-      --radius: 14px;
-      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    [data-theme="dark"] {
-      --bg: #0b1120;
-      --bg-soft: #111827;
-      --card: #151e31;
-      --ink: #f8fafc;
-      --ink-soft: #cbd5e1;
-      --muted: #94a3b8;
-      --border: #243247;
-      --border-strong: #334155;
-      --brand: #34d399;
-      --brand-soft: rgba(99, 102, 241, 0.16);
-      --emerald: #34d399;
-      --emerald-soft: rgba(16, 185, 129, 0.16);
-      --amber: #fbbf24;
-      --amber-soft: rgba(245, 158, 11, 0.16);
-      --rose: #f87171;
-      --rose-soft: rgba(239, 68, 68, 0.15);
-      --code-bg: #090e1a;
-      --code-ink: #e2e8f0;
-      --shadow: 0 2px 16px rgba(0, 0, 0, 0.36);
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--sans);
-      line-height: 1.55;
-    }
-    a { color: var(--brand); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code {
-      font-family: var(--mono);
-      font-size: 0.86em;
-      background: var(--bg-soft);
-      padding: 0.1rem 0.35rem;
-      border-radius: 5px;
-    }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem; }
-    /* Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.72rem 0;
-      flex-wrap: wrap;
-    }
-    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1rem; }
-    .nav-links { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.42rem 0.82rem;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: var(--card);
-      color: var(--ink);
-      font-family: var(--sans);
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn:hover { text-decoration: none; border-color: var(--brand); }
-    .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-    .btn-emerald { background: var(--emerald); border-color: var(--emerald); color: #fff; }
-    /* Hero + Role Tabs */
-    .hero { padding: 1.85rem 0 1rem; }
-    .hero h1 {
-      margin: 0 0 0.45rem;
-      font-size: clamp(1.65rem, 3.6vw, 2.35rem);
-      font-weight: 900;
-      letter-spacing: -0.025em;
-    }
-    .hero p { margin: 0 0 1.2rem; color: var(--ink-soft); max-width: 72ch; }
-    .role-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.55rem;
-      margin-bottom: 1.4rem;
-    }
-    .role-tab {
-      flex: 1 1 220px;
-      text-align: left;
-      padding: 0.85rem 1rem;
-      border-radius: 12px;
-      border: 2px solid var(--border);
-      background: var(--card);
-      color: var(--ink);
-      cursor: pointer;
-      font-family: var(--sans);
-      transition: border-color 0.14s ease, background 0.14s ease;
-    }
-    .role-tab strong { display: block; font-size: 0.96rem; margin-bottom: 0.15rem; }
-    .role-tab span { display: block; font-size: 0.78rem; color: var(--muted); }
-    .role-tab[aria-selected="true"] {
-      border-color: var(--brand);
-      background: var(--brand-soft);
-    }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    /* Cards & Grids */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.25rem 1.35rem;
-      box-shadow: var(--shadow);
-      margin-bottom: 1.2rem;
-    }
-    .card h2 {
-      margin: 0 0 0.35rem;
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.015em;
-    }
-    .card p.sub { margin: 0 0 0.9rem; font-size: 0.88rem; color: var(--muted); }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.85rem; }
-    .svg-frame {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 0.65rem;
-      overflow-x: auto;
-    }
-    .svg-frame svg { width: 100%; height: auto; display: block; min-width: 640px; }
-    /* Calculator */
-    .calc-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 0.65rem;
-      margin-bottom: 0.95rem;
-    }
-    .calc-field label {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 0.25rem;
-    }
-    .calc-field input {
-      width: 100%;
-      padding: 0.45rem 0.6rem;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 0.92rem;
-      font-weight: 700;
-      font-family: var(--mono);
-    }
-    .preset-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.85rem; }
-    .out-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-      gap: 0.6rem;
-      margin-bottom: 0.8rem;
-    }
-    .out-box {
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.65rem 0.75rem;
-    }
-    .out-box.highlight {
-      border-color: var(--emerald);
-      border-width: 2px;
-      background: var(--emerald-soft);
-    }
-    .out-box span { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 600; }
-    .out-box strong { display: block; font-size: 1.2rem; font-weight: 900; margin-top: 0.15rem; }
-    .bar-track {
-      display: flex;
-      height: 14px;
-      border-radius: 999px;
-      overflow: hidden;
-      background: var(--border);
-      margin-bottom: 0.45rem;
-    }
-    .bar-seg { transition: width 0.2s ease; }
-    .legend { display: flex; flex-wrap: wrap; gap: 0.85rem; font-size: 0.78rem; color: var(--ink-soft); }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.3rem; vertical-align: -1px; }
-    /* Tables */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 0.58rem 0.7rem; border-bottom: 1px solid var(--border); }
-    th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--bg-soft); }
-    /* Code blocks */
-    pre.cmd {
-      background: var(--code-bg);
-      color: var(--code-ink);
-      padding: 0.85rem 1rem;
-      border-radius: 10px;
-      font-family: var(--mono);
-      font-size: 0.81rem;
-      overflow-x: auto;
-      margin: 0.5rem 0 0.75rem;
-      position: relative;
-    }
-    .step-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      background: var(--brand);
-      color: #fff;
-      font-size: 0.76rem;
-      font-weight: 800;
-      margin-right: 0.45rem;
-    }
-    .callout {
-      border-left: 4px solid var(--emerald);
-      background: var(--emerald-soft);
-      padding: 0.75rem 0.95rem;
-      border-radius: 0 10px 10px 0;
-      font-size: 0.86rem;
-      margin: 0.75rem 0;
-    }
-    .callout-warn {
-      border-left-color: var(--amber);
-      background: var(--amber-soft);
-    }
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 1.3rem 0 2.2rem;
-      color: var(--muted);
-      font-size: 0.82rem;
+    :root { color-scheme:light; --bg:#f7f7f8; --card:#fff; --ink:#151516; --soft:#52525d; --line:#dddde1; --good:#08684e; --bad:#b72c24; }
+    [data-theme="dark"] { color-scheme:dark; --bg:#171717; --card:#212121; --ink:#f6f6f6; --soft:#c3c3ca; --line:#434347; --good:#64ddba; --bad:#ffa99f; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.55 system-ui,sans-serif; }
+    .wrap { width:min(1040px,92%); margin:auto; }
+    header { background:var(--card); border-bottom:1px solid var(--line); }
+    header .wrap, nav, .actions, .presets { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; }
+    header .wrap { justify-content:space-between; padding:1rem 0; }
+    a { color:inherit; text-underline-offset:3px; }
+    .brand { display:flex; gap:.6rem; align-items:center; text-decoration:none; font-weight:650; }
+    nav a, .button, button { font:inherit; font-size:.92rem; cursor:pointer; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:2rem; padding:.55rem .95rem; text-decoration:none; }
+    :is(a,button):hover { text-decoration:underline; }
+    :focus-visible { outline:3px solid #478ac4; outline-offset:3px; }
+    .button, [aria-current="page"], [aria-pressed="true"] { background:var(--ink); color:var(--card); border-color:var(--ink); }
+    main { padding:clamp(1.25rem,4vw,3rem) 0 4rem; }
+    h1,h2,h3,p { margin:0; }
+    h1 { font-size:clamp(1.85rem,4vw,2.65rem); letter-spacing:-.04em; line-height:1.15; }
+    h2 { font-size:1.35rem; letter-spacing:-.025em; line-height:1.3; }
+    h3 { font-size:1.05rem; }
+    p { color:var(--soft); margin-top:.55rem; max-width:78ch; }
+    .roles { margin:1.5rem 0; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:clamp(1rem,3vw,1.65rem); margin:1rem 0; min-width:0; }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; padding:0; list-style:none; counter-reset:step; margin:1.5rem 0; }
+    .steps li { counter-increment:step; min-width:0; font-size:.95rem; }
+    .steps li::before { content:counter(step); display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; width:2rem; aspect-ratio:1; font-weight:650; color:var(--good); margin-bottom:.7rem; }
+    .actions { gap:1.25rem; font-size:.95rem; }
+    details { border-top:1px solid var(--line); padding:.85rem 0; }
+    details:first-of-type { margin-top:1rem; }
+    summary { cursor:pointer; font-weight:550; }
+    code { overflow-wrap:anywhere; font-size:.9em; }
+    pre { background:var(--bg); padding:1rem; border-radius:.7rem; overflow:auto; }
+    pre code { font-size:.86rem; }
+    .presets { margin:1rem 0; }
+    .calc { display:grid; grid-template-columns:1fr 1fr; gap:1.6rem; }
+    .inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+    label,.note { font-size:.88rem; color:var(--soft); }
+    input { width:100%; min-width:0; margin-top:.35rem; border:1px solid var(--line); padding:.65rem; font:inherit; font-size:1rem; background:var(--card); color:var(--ink); border-radius:.6rem; }
+    input:invalid { border-color:var(--bad); }
+    .results { padding:1.2rem; background:var(--bg); border-radius:.8rem; min-width:0; font-variant-numeric:tabular-nums; }
+    .results div { display:flex; gap:1rem; justify-content:space-between; flex-wrap:wrap; margin-bottom:.6rem; }
+    .results div:last-of-type { border-top:1px solid var(--line); padding-top:.7rem; font-weight:650; }
+    .results strong { overflow-wrap:anywhere; }
+    .meter { display:flex; height:.8rem; border-radius:.4rem; overflow:hidden; margin:.6rem 0 1rem; }
+    .meter[hidden] { display:none; }
+    #bCosts { background:#898996; }
+    #bTax { background:#cf8f36; }
+    #bRestock { background:#5382bf; }
+    #bSafe { background:#128267; }
+    .dot::before { content:""; display:inline-block; border-radius:50%; width:.62rem; height:.62rem; margin-right:.5rem; background:var(--swatch); }
+    @media (max-width:730px) {
+      .calc, .steps { grid-template-columns:minmax(0,1fr); }
+      .steps li { position:relative; padding-left:2.7rem; }
+      .steps li::before { position:absolute; left:0; }
+      nav { gap:.4rem; }
+      nav a,button { padding:.52rem .7rem; font-size:.86rem; }
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="wrap topbar-inner">
-      <div class="brand">
-        <svg width="28" height="28" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <rect width="36" height="36" rx="9" fill="#0d0d0d"/>
-          <circle cx="18" cy="18" r="9" stroke="#fff" stroke-width="2.6"/>
-          <path d="M13.5 18.2l3 3.1 6.2-6.6" stroke="#34d399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Omni-One v2.1 · Visual 3-Min Guide</span>
-      </div>
-      <nav class="nav-links" aria-label="Guide navigation">
-        <a class="btn" href="../index.html">⌂ Start Portal</a>
-        <a class="btn btn-emerald" href="../close/index.html">☀ Daily Close App</a>
-        <a class="btn btn-primary" href="../accountant/index.html">🔐 Proof Verifier</a>
-        <button id="themeBtn" class="btn" type="button" aria-label="Toggle theme">◐</button>
-      </nav>
-    </div>
-  </header>
-
+  <header><div class="wrap">
+    <a class="brand" href="../index.html">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="14" fill="#0d0d0d"/>
+        <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 26 L16 16 H48 L52 26"/>
+          <path d="M12 26 H52"/>
+          <path d="M16 26 V46 H48 V26"/>
+          <path d="M28 46 V36 H36 V46"/>
+          <path d="M24 30 L30 34 L42 24" stroke="#9ee7c8"/>
+        </g>
+        <circle cx="47" cy="47" r="9" fill="#10a37f" stroke="#ffffff" stroke-width="2.5"/>
+        <path d="M43.5 47 L46 49.5 L51 44.5" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Omni-One · Guide
+    </a>
+    <nav aria-label="Applications">
+      <a href="../index.html">Portal</a><a href="../close/index.html">Daily Close</a><a href="../accountant/index.html">Accountant</a>
+      <button id="themeBtn" aria-label="Toggle dark mode">◐</button>
+    </nav>
+  </div></header>
   <main class="wrap">
-    <section class="hero">
-      <h1>Master Omni-One in 3 minutes — completely offline</h1>
-      <p>
-        Single-file zero-CDN guide (works directly over <code>file://</code> with WiFi off). Pick your track below:
-        no-code morning ritual for shop owners, 60-second cryptographic audit for CPAs &amp; lenders, or 10-second MCP copilot setup for developers.
-      </p>
-
-      <div class="role-tabs" role="tablist" aria-label="Audience tracks">
-        <button class="role-tab" role="tab" id="rt-owner" aria-selected="true" aria-controls="rp-owner" data-role="owner" type="button">
-          <strong>1. Shop Owner (3-Min Start)</strong>
-          <span>No code · Export cheat-sheet · Safe-to-Spend calculator</span>
-        </button>
-        <button class="role-tab" role="tab" id="rt-cpa" aria-selected="false" aria-controls="rp-cpa" data-role="cpa" type="button">
-          <strong>2. Accountant / Lender</strong>
-          <span>60-sec offline SHA-256 verification · Selective disclosure · $1 Tamper Test</span>
-        </button>
-        <button class="role-tab" role="tab" id="rt-dev" aria-selected="false" aria-controls="rp-dev" data-role="dev" type="button">
-          <strong>3. Developer / AI Copilot (MCP)</strong>
-          <span>1-command MCP install · 24 Tools · Zero-LLM-Arithmetic rule</span>
-        </button>
+    <h1>What would you like to do?</h1>
+    <nav class="roles" aria-label="Choose a guide">
+      <a href="#owner" data-role="owner">Review my sales</a>
+      <a href="#cpa" data-role="cpa">Check a report</a>
+      <a href="#dev" data-role="dev">Set up Omni-One</a>
+    </nav>
+    <section id="rp-owner">
+      <div class="card">
+        <h2>From sales files to a daily plan</h2>
+        <p>A daily close is a summary of the files you choose. Use exports for the same period. The report date tells you when it was made.</p>
+        <ol class="steps">
+          <li><h3>Choose your files</h3><p>Start with orders. Add product costs and inventory. Check the server address before you upload.</p></li>
+          <li><h3>Check your numbers</h3><p>Open “How we calculated profit”. Compare sales with your store and check estimated fees or missing costs.</p></li>
+          <li><h3>Pick a next step</h3><p>Edit a reply or copy a supplier message. Send it yourself in your usual app. Download the CSV to keep a copy.</p></li>
+        </ol>
+        <div class="actions"><a class="button" href="../close/index.html?demo=1">See a sample report</a><a href="../close/index.html">Use my files</a></div>
+      </div>
+      <div class="card">
+        <h2>Which files do I need?</h2>
+        <details open><summary>Sales and costs</summary>
+          <p>Export your orders as CSV. Include the product, quantity, sales amount, fees and shipping where available. A payout is money a processor sends you. Avoid counting it again as a sale.</p>
+          <p>Include supplier invoices for unit costs. A text invoice or supplier CSV is easier to check than a photo. Image reading depends on the server’s OCR setup. Confirm any estimated matches.</p>
+        </details>
+        <details><summary>Stock, messages and reviews</summary>
+          <p>Use <code>inventory.csv</code> with product, on-hand quantity and supplier for restock suggestions. Use <code>instagram_dm.txt</code> or <code>reviews.csv</code> for replies. Remove unnecessary personal details first.</p>
+          <p>Days left and suggested quantities use a seven-day sales rate and a 14-day target. Check seasonality and supplier delivery times before ordering.</p>
+        </details>
+        <details><summary>Where do files go?</summary>
+          <p>Daily Close sends up to 25 files to the selected server (5 MB each, 10 MB total). The server uses a temporary folder. Saving a report in the browser is optional. Only use sample data on public demos.</p>
+          <p>For processing on your own computer, <a href="#dev">start a local server</a>. Opening the HTML file alone lets you try the sample and calculator.</p>
+        </details>
+      </div>
+      <div class="card">
+        <h2>How much profit would remain?</h2>
+        <p>Try one week of sales in US dollars. Change any amount to see the effect. These numbers stay on this page.</p>
+        <div class="presets" aria-label="Examples">
+          <button data-preset="demo">Sample shop</button><button data-preset="weekend">Busy weekend</button><button data-preset="tight">Restock shortfall</button>
+        </div>
+        <div class="calc">
+          <div class="inputs">
+            <label>Sales ($)<input id="cGmv" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+            <label>Fees ($)<input id="cFees" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+            <label>Shipping ($)<input id="cShip" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+            <label>Product costs ($)<input id="cCogs" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+            <label>Tax reserve (0–50%)<input id="cTaxPct" type="number" inputmode="decimal" min="0" max="50" step=".01" required></label>
+            <label>Restocking ($)<input id="cRestock" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+          </div>
+          <div class="results" aria-live="polite" aria-atomic="true">
+            <span class="meter" id="meter" aria-hidden="true"><span id="bCosts"></span><span id="bTax"></span><span id="bRestock"></span><span id="bSafe"></span></span>
+            <div><span class="dot" style="--swatch:#898996">Total costs</span><strong id="lCosts"></strong></div>
+            <div>Estimated profit<strong id="oProfit"></strong></div>
+            <div><span class="dot" style="--swatch:#cf8f36">Tax set-aside</span><strong id="oTax"></strong></div>
+            <div><span class="dot" style="--swatch:#5382bf">Restocking</span><strong id="oRestock"></strong></div>
+            <div><span class="dot" style="--swatch:#128267" id="resultLabel">Remaining profit</span><strong id="oSafe"></strong></div>
+            <p class="note" id="calcNote"></p>
+          </div>
+        </div>
+        <p class="note">The reserve uses a share of positive profit. It does not calculate tax due. Check payouts, other bills and your bank balance before spending.</p>
       </div>
     </section>
-
-    <!-- ======================== TAB 1: SHOP OWNER ======================== -->
-    <section id="rp-owner" class="panel active" role="tabpanel" aria-labelledby="rt-owner">
-      <article class="card">
-        <h2>How your 5-minute morning close works</h2>
-        <p class="sub">Drop raw exports from any channel — Omni-One never asks you to rename columns, pay subscriptions, or trust LLM arithmetic.</p>
-        <div class="svg-frame">
-          <svg viewBox="0 0 920 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="5-minute morning close flow">
-            <rect width="920" height="230" rx="12" fill="#f8fafc"/>
-            <!-- Box 1 -->
-            <rect x="18" y="24" width="235" height="182" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
-            <rect x="18" y="24" width="235" height="34" rx="12" fill="#f2f2f3"/>
-            <text x="34" y="46" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#3730a3">1. Messy Shop Exports</text>
-            <text x="34" y="80" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Shopify / Etsy / Amazon CSV</text>
-            <text x="34" y="102" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• TikTok / eBay / Woo / Square</text>
-            <text x="34" y="124" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Stripe / PayPal payouts</text>
-            <text x="34" y="146" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Supplier invoice photo (.jpg)</text>
-            <text x="34" y="168" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#334155">• Inventory, Reviews &amp; IG DMs</text>
-            <text x="34" y="192" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700" fill="#059669">No renaming · No API keys</text>
-            <!-- Arrow 1 -->
-            <line x1="255" y1="115" x2="314" y2="115" stroke="#0d0d0d" stroke-width="2.5"/>
-            <polygon points="314,108 328,115 314,122" fill="#0d0d0d"/>
-            <!-- Box 2 -->
-            <rect x="330" y="24" width="248" height="182" rx="12" fill="#0f172a"/>
-            <text x="350" y="54" font-family="system-ui,-apple-system,sans-serif" font-size="14" font-weight="800" fill="#ffffff">2. Omni-One Local Engine</text>
-            <rect x="350" y="68" width="208" height="26" rx="6" fill="#1e293b"/>
-            <text x="362" y="85" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#34d399">$0 · Offline · Zero LLM Math</text>
-            <text x="350" y="116" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ Fuzzy 10-channel header match</text>
-            <text x="350" y="138" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ Local OCR invoice COGS</text>
-            <text x="350" y="160" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ [file:line] citation on every $</text>
-            <text x="350" y="182" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#cbd5e1">✓ RFC-6962 SHA-256 Merkle seal</text>
-            <!-- Arrow 2 -->
-            <line x1="580" y1="115" x2="639" y2="115" stroke="#059669" stroke-width="2.5"/>
-            <polygon points="639,108 653,115 639,122" fill="#059669"/>
-            <!-- Box 3 -->
-            <rect x="655" y="24" width="247" height="182" rx="12" fill="#ffffff" stroke="#059669" stroke-width="2"/>
-            <rect x="655" y="24" width="247" height="34" rx="12" fill="#ecfdf5"/>
-            <text x="671" y="46" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#065f46">3. Your 5-Minute Morning</text>
-            <text x="671" y="80" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#0f172a">① Reply to P0 angry DMs ($102.75)</text>
-            <text x="671" y="103" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#0f172a">② Send 1-click PO (Tote ×10)</text>
-            <text x="671" y="126" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#0f172a">③ See Safe-to-Spend ($86.82)</text>
-            <line x1="671" y1="142" x2="884" y2="142" stroke="#e2e8f0" stroke-width="1"/>
-            <text x="671" y="164" font-family="ui-monospace,monospace" font-size="11.5" fill="#0d0d0d">morning_brief.html + close.csv</text>
-            <text x="671" y="185" font-family="ui-monospace,monospace" font-size="11.5" fill="#059669">proof.json (CPA &amp; bank ready)</text>
-          </svg>
-        </div>
-      </article>
-
-      <article class="card">
-        <h2>Interactive Safe-to-Spend &amp; Tax Vault Calculator</h2>
-        <p class="sub">Why your bank balance feels smaller than your Shopify sales dashboard — test your own numbers right here (100% local JS).</p>
-        <div class="preset-row">
-          <button class="btn" type="button" data-preset="demo">Golden Demo ($274 GMV)</button>
-          <button class="btn" type="button" data-preset="weekend">Weekend Drop ($1,850 GMV)</button>
-          <button class="btn" type="button" data-preset="tight">Tight Margin Alert ($920 GMV)</button>
-        </div>
-        <div class="calc-grid">
-          <div class="calc-field"><label for="cGmv">Gross Sales (GMV $)</label><input id="cGmv" type="number" step="0.01" value="274.00"></div>
-          <div class="calc-field"><label for="cFees">Platform Fees ($)</label><input id="cFees" type="number" step="0.01" value="16.71"></div>
-          <div class="calc-field"><label for="cShip">Shipping Labels ($)</label><input id="cShip" type="number" step="0.01" value="24.00"></div>
-          <div class="calc-field"><label for="cCogs">Supplier COGS ($)</label><input id="cCogs" type="number" step="0.01" value="64.20"></div>
-          <div class="calc-field"><label for="cTaxPct">Tax Vault Reserve (%)</label><input id="cTaxPct" type="number" min="0" max="50" step="1" value="25"></div>
-          <div class="calc-field"><label for="cRestock">Urgent Restock ($)</label><input id="cRestock" type="number" step="0.01" value="40.00"></div>
-        </div>
-        <div class="out-grid">
-          <div class="out-box"><span>True Profit (Margin)</span><strong id="oProfit">$169.09 (61.7%)</strong></div>
-          <div class="out-box"><span>− Tax Vault Reserve</span><strong id="oTax" style="color:var(--amber)">−$42.27</strong></div>
-          <div class="out-box"><span>− Urgent Restock</span><strong id="oRestock" style="color:var(--brand)">−$40.00</strong></div>
-          <div class="out-box highlight"><span>= Safe to Spend Today</span><strong id="oSafe" style="color:var(--emerald)">$86.82</strong></div>
-        </div>
-        <div class="bar-track" aria-label="Revenue allocation breakdown">
-          <div id="bCosts" class="bar-seg" style="background:#94a3b8;width:38.3%"></div>
-          <div id="bTax" class="bar-seg" style="background:#d97706;width:15.4%"></div>
-          <div id="bRestock" class="bar-seg" style="background:#0d0d0d;width:14.6%"></div>
-          <div id="bSafe" class="bar-seg" style="background:#059669;width:31.7%"></div>
-        </div>
-        <div class="legend">
-          <span><i class="dot" style="background:#94a3b8"></i>Fees + Ship + COGS (<span id="lCosts">$104.91</span>)</span>
-          <span><i class="dot" style="background:#d97706"></i>Tax Vault (<span id="lTax">$42.27</span>)</span>
-          <span><i class="dot" style="background:#0d0d0d"></i>Urgent Restock (<span id="lRestock">$40.00</span>)</span>
-          <span><i class="dot" style="background:#059669"></i>Safe to Spend (<span id="lSafe">$86.82</span>)</span>
-        </div>
-      </article>
-
-      <article class="card">
-        <h2>2-Click Export Cheat-Sheet (No Integrations Needed)</h2>
-        <p class="sub">Export once each morning, drop straight into <a href="../close/index.html">Daily Close App</a> or your local inbox folder.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Channel</th><th>Where to click (2 clicks)</th><th>What Omni-One reads automatically</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>Shopify</strong></td><td>Orders → <code>Export</code> → CSV for Excel</td><td>GMV, line items, discounts, shipping, payment fees</td></tr>
-              <tr><td><strong>Etsy</strong></td><td>Shop Manager → Settings → Options → Download Data → Order Items CSV</td><td>Order totals, Etsy transaction &amp; processing fees</td></tr>
-              <tr><td><strong>Amazon</strong></td><td>Seller Central → Reports → Payments → Date Range Reports → CSV</td><td>Product sales, FBA/referral fees, refunds</td></tr>
-              <tr><td><strong>TikTok Shop</strong></td><td>Seller Center → Orders → Manage Orders → Export</td><td>Orders, platform commissions, shipping subsidies</td></tr>
-              <tr><td><strong>Square / Stripe</strong></td><td>Transactions / Balance → Export CSV</td><td>Settlement payouts (auto-reconciled, zero double-count)</td></tr>
-              <tr><td><strong>Instagram / Email DMs</strong></td><td>Paste urgent chats into <code>instagram_dm.txt</code></td><td>Flags angry/missing-tracking buyers &amp; drafts 2-hour replies</td></tr>
-              <tr><td><strong>Supplier Invoice</strong></td><td>Snap a phone photo (<code>.jpg/.png</code>) or drop <code>.txt</code></td><td>Offline Tesseract OCR extracts exact per-SKU unit COGS</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
-    </section>
-
-    <!-- ======================== TAB 2: ACCOUNTANT / LENDER ======================== -->
-    <section id="rp-cpa" class="panel" role="tabpanel" aria-labelledby="rt-cpa">
-      <article class="card">
-        <h2>Selective-Disclosure Privacy: Prove Profit Without Exposing Customers or Factory Costs</h2>
-        <p class="sub">VCP v1 uses RFC-6962 SHA-256 Merkle trees so a shop can prove a single KPI (like <code>kpi:true_profit = $169.09</code>) using only 6 sibling hashes.</p>
-        <div class="svg-frame">
-          <svg viewBox="0 0 920 265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VCP Selective Disclosure Merkle Tree">
-            <rect width="920" height="265" rx="12" fill="#f8fafc"/>
-            <!-- Root -->
-            <rect x="305" y="18" width="310" height="46" rx="10" fill="#0f172a"/>
-            <text x="460" y="38" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#34d399">evidence_root (SHA-256 Merkle Root)</text>
-            <text x="460" y="55" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#cbd5e1">17a06db4ea1faa22… · 44 cited claims</text>
-            <!-- Internal edges -->
-            <line x1="410" y1="64" x2="265" y2="104" stroke="#94a3b8" stroke-width="2"/>
-            <line x1="510" y1="64" x2="655" y2="104" stroke="#0d0d0d" stroke-width="2.5"/>
-            <!-- Level 1 nodes -->
-            <rect x="135" y="104" width="260" height="40" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
-            <text x="265" y="129" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#334155">Sibling Hash (Redacted Subtree)</text>
-            <rect x="525" y="104" width="260" height="40" rx="8" fill="#f2f2f3" stroke="#0d0d0d" stroke-width="2"/>
-            <text x="655" y="129" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#3730a3">SHA-256(0x01 || Left || Right)</text>
-            <!-- Level 2 edges -->
-            <line x1="205" y1="144" x2="120" y2="180" stroke="#cbd5e1" stroke-width="1.5"/>
-            <line x1="325" y1="144" x2="365" y2="180" stroke="#cbd5e1" stroke-width="1.5"/>
-            <line x1="600" y1="144" x2="575" y2="180" stroke="#94a3b8" stroke-width="2"/>
-            <line x1="710" y1="144" x2="785" y2="180" stroke="#059669" stroke-width="2.5"/>
-            <!-- Leaves -->
-            <rect x="24" y="180" width="195" height="62" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
-            <text x="121" y="204" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#991b1b">REDACTED</text>
-            <text x="121" y="224" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" fill="#7f1d1d">Customer Names &amp; DMs</text>
-
-            <rect x="242" y="180" width="210" height="62" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
-            <text x="347" y="204" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#991b1b">REDACTED</text>
-            <text x="347" y="224" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" fill="#7f1d1d">Factory Unit Costs &amp; Suppliers</text>
-
-            <rect x="475" y="180" width="190" height="62" rx="9" fill="#f1f5f9" stroke="#94a3b8"/>
-            <text x="570" y="204" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700" fill="#334155">O(log N) Sibling Hash</text>
-            <text x="570" y="224" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#475569">8ee2f5fca487…</text>
-
-            <rect x="688" y="180" width="208" height="62" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="2.2"/>
-            <text x="792" y="203" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" font-weight="800" fill="#065f46">✓ DISCLOSED LEAF</text>
-            <text x="792" y="224" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#059669">kpi:true_profit = 169.09</text>
-          </svg>
-        </div>
-      </article>
-
-      <div class="grid-2">
-        <article class="card">
-          <h2>60-Second Offline Verification SOP</h2>
-          <p class="sub">Zero cloud accounts, zero software install required for CPAs, banks, or landlords.</p>
-          <p><span class="step-badge">1</span> Open <a href="../accountant/index.html"><strong>Accountant &amp; Proof Verifier PWA</strong></a> (works over <code>file://</code> even with WiFi turned off).</p>
-          <p><span class="step-badge">2</span> Scroll to <strong>Section 8b</strong> and drop or paste either the full <code>proof.json</code> OR a selective-disclosure <code>disclosure_proof.json</code>.</p>
-          <p><span class="step-badge">3</span> Click <strong>Verify VCP Proof / Cert (Offline)</strong>. The browser recomputes every RFC-8785 JCS hash &amp; RFC-6962 Merkle node locally using Web Crypto SHA-256 (with automatic pure-JS FIPS 180-4 fallback).</p>
-          <div class="callout">
-            <strong>Mathematical certainty:</strong> If a seller alters even 1 cent in <code>close.json</code> or <code>disclosure_proof.json</code>, the verifier immediately flags <code>TAMPER DETECTED</code>.
-          </div>
-        </article>
-
-        <article class="card">
-          <h2>Try the live “$1 Tamper Test”</h2>
-          <p class="sub">Prove to your CPA or lender in 15 seconds that nobody — not even the owner — can fake a number.</p>
-          <pre class="cmd"># 1. Run a deterministic close with VCP proof
-omni-one close --demo --out ./close_demo
-
-# 2. Verify full close + selective disclosure (PASS)
+    <section id="rp-cpa" hidden>
+      <div class="card">
+        <h2>Check what a proof actually covers</h2>
+        <p>A proof is a set of digital fingerprints. It can show that figures match a particular report. You still need the original records to check whether sales are accurate and complete.</p>
+        <ol class="steps">
+          <li><h3>Choose the scope</h3><p>Use a disclosure certificate for one figure. For a full review, get the report JSON with its embedded proof or request both <code>close.json</code> and <code>proof.json</code>.</p></li>
+          <li><h3>Check the match</h3><p>Open section 8b in Accountant. A certificate checks one claim against its evidence root. A proof alone cannot check the report’s figures.</p></li>
+          <li><h3>Confirm the reference</h3><p>Compare the evidence root or chain hash with a trusted copy obtained separately. Anyone replacing the entire bundle could also rebuild the hashes.</p></li>
+        </ol>
+        <div class="actions"><a class="button" href="../accountant/index.html#proofCheck">Open proof checker</a><a href="../index.html#proof-lab">Change $1 in a sample proof</a></div>
+      </div>
+      <div class="card">
+        <h2>Before sharing</h2>
+        <p>Full reports may include customer messages, supplier costs and filenames. For a single figure, use Full view → Proof &amp; exports → Download proof of one figure. Inspect the claim, citation and shop details before sharing.</p>
+        <details><summary>Check a bundle or certificate in the terminal</summary>
+          <pre><code>omni-one close --demo --out ./close_demo
 omni-one verify ./close_demo
-omni-one prove ./close_demo --claim kpi:true_profit --out ./cert.json
-omni-one verify --disclosure ./cert.json
-
-# 3. Change true_profit by $1 ($169.09 -> $170.09)
-sed -i 's/169.09/170.09/' ./cert.json
-
-# 4. Re-verify -> INSTANT FAIL (exit code 1)
-omni-one verify --disclosure ./cert.json</pre>
-        </article>
+omni-one prove ./close_demo --claim kpi:true_profit --out ./cert
+omni-one prove --verify ./cert.json</code></pre>
+          <p>To compare a full bundle to a trusted reference, add <code>--expected-chain-hash</code> followed by the separately recorded chain hash to the verify command.</p>
+        </details>
       </div>
     </section>
+    <section id="rp-dev" hidden>
+      <div class="card">
+        <h2>Run Daily Close on this computer</h2>
+        <p>Use Python 3.10–3.12 in a virtual environment. From the project folder, install dependencies with an internet connection, then start the local server.</p>
+        <pre><code>python -m pip install -r requirements-seller.txt
+python -m pip install -e .
+omni-one serve --port 5003</code></pre>
+        <p>Keep the terminal open. Visit <a href="http://localhost:5003/close/">localhost:5003/close/</a> to process files locally. A static web server can only serve the interface.</p>
+        <details><summary>Run a sample without the server</summary>
+          <pre><code>from omni_one import OmniOneClient
 
-    <!-- ======================== TAB 3: DEVELOPER / MCP ======================== -->
-    <section id="rp-dev" class="panel" role="tabpanel" aria-labelledby="rt-dev">
-      <div class="grid-2">
-        <article class="card">
-          <h2>10-Second MCP Setup (Claude, Cursor &amp; Windsurf)</h2>
-          <p class="sub">Expose Omni-One's deterministic accounting engine over stdio JSON-RPC 2.0 (protocol <code>2024-11-05</code>).</p>
-          <pre class="cmd"># Preview config changes safely first
-omni-one mcp install --client claude --dry-run
-
-# Install for Claude Desktop, Cursor, or Windsurf
-omni-one mcp install --client claude
-omni-one mcp install --client cursor
-omni-one mcp install --client windsurf</pre>
-          <div class="callout callout-warn">
-            <strong>Zero-LLM-Arithmetic Rule:</strong> Claude / Cursor NEVER sums rows or computes margins in prose.
-            Every dollar, count, and citation MUST come verbatim from Omni-One's deterministic Python tools and resources.
-          </div>
-        </article>
-
-        <article class="card">
-          <h2>MCP v2.1 Capability Surface</h2>
-          <p class="sub">Pure-sidecar architecture — golden KPIs and VCP <code>close_accounting_payload</code> stay bit-for-bit immutable.</p>
-          <div class="grid-3">
-            <div class="out-box"><span>Deterministic Tools</span><strong>24 Tools</strong></div>
-            <div class="out-box"><span>Live Resources</span><strong>4 + 2 URIs</strong></div>
-            <div class="out-box"><span>Grounded Prompts</span><strong>4 Prompts</strong></div>
-          </div>
-          <p style="font-size:0.84rem;color:var(--ink-soft);margin-top:0.85rem">
-            Core tools include <code>seller_close</code>, <code>verify_close</code>, <code>prove_claim</code>,
-            <code>simulate_profit</code>, <code>close_history</code>, <code>morning_digest</code>, <code>checklist_done</code>,
-            plus all 12 domain closes (<code>auto</code>, <code>cashflow_close</code>, <code>returns_close</code>, <code>forecast_close</code>, etc.).
-          </p>
-        </article>
+client = OmniOneClient.local()
+report = client.close(demo=True)
+print(report["kpis"]["true_profit"])</code></pre>
+        </details>
       </div>
-
-      <article class="card">
-        <h2>Python SDK &amp; Local HTTP API Quickstart</h2>
-        <p class="sub">Same interface in-process (zero server) or over HTTP (FastAPI on port 5003).</p>
-        <div class="grid-2">
-          <div>
-            <strong>In-Process Python SDK ($0, no HTTP)</strong>
-            <pre class="cmd">from omni_one.client import OmniOneClient
-
-c = OmniOneClient.local()
-close = c.close(demo=True)
-print(close["headline"])
-# Profit $169.09 (61.7%) · $102.75 at risk ...
-
-sim = c.simulate_profit(demo=True, price_change_pct=5, cogs_reduction_pct=10)
-print(sim["deltas"]["annualized_profit_delta_usd"])</pre>
-          </div>
-          <div>
-            <strong>Local FastAPI Server + Watch Mode</strong>
-            <pre class="cmd"># Start local API + zero-CDN PWAs on port 5003
-omni-one serve --port 5003
-
-# Or auto-close whenever files land in your inbox folder
-omni-one watch --folder ./data/inbox --out ./close_today
-
-# Mark finished morning actions so they never re-nag
-omni-one checklist ./close_today
-omni-one done ./close_today 1</pre>
-          </div>
-        </div>
-      </article>
+      <div class="card">
+        <h2>Connect an AI client with MCP</h2>
+        <p>Model Context Protocol (MCP) lets an assistant call local tools. Version 4.1 exposes 62 tools, 39 fixed resources, 2 URI templates and 4 prompts.</p>
+        <pre><code>omni-one mcp inspect
+omni-one mcp install --client claude --dry-run</code></pre>
+        <p>Review the preview. Remove <code>--dry-run</code> to write the configuration, then restart the client. For Cursor, replace <code>claude</code> with <code>cursor</code>.</p>
+        <p>Ask the assistant to quote the tool’s numbers and citations directly. Check what your AI client may send to its provider before sharing shop data.</p>
+        <p><a href="../index.html#mcp-theater">Explore MCP tools</a> · <a href="../index.html#living-docs">Read the handbook</a></p>
+      </div>
     </section>
   </main>
-
-  <footer>
-    <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem">
-      <span><strong>Omni-One v2.1 Visual Guide</strong> · Zero CDN · Works offline via <code>file://</code></span>
-      <span><a href="../index.html">Start Portal</a> · <a href="../close/index.html">Daily Close PWA</a> · <a href="../accountant/index.html">Accountant Verifier</a></span>
-    </div>
-  </footer>
-
   <script>
-    (function () {
-      "use strict";
-      var root = document.documentElement;
-      try {
-        var saved = localStorage.getItem("omni_portal_theme");
-        if (saved === "dark" || saved === "light") { root.setAttribute("data-theme", saved); }
-      } catch (e) { /* ignore */ }
-      var tb = document.getElementById("themeBtn");
-      if (tb) {
-        tb.addEventListener("click", function () {
-          var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          root.setAttribute("data-theme", next);
-          try { localStorage.setItem("omni_portal_theme", next); } catch (e) { /* ignore */ }
-        });
-      }
-
-      // Role tabs
-      var tabs = document.querySelectorAll("[data-role]");
-      var panels = {
-        owner: document.getElementById("rp-owner"),
-        cpa: document.getElementById("rp-cpa"),
-        dev: document.getElementById("rp-dev")
-      };
-      function selectRole(role) {
-        if (!panels[role]) { role = "owner"; }
-        for (var i = 0; i < tabs.length; i++) {
-          var r = tabs[i].getAttribute("data-role");
-          tabs[i].setAttribute("aria-selected", r === role ? "true" : "false");
-        }
-        Object.keys(panels).forEach(function (k) {
-          if (panels[k]) { panels[k].classList.toggle("active", k === role); }
-        });
-      }
-      for (var t = 0; t < tabs.length; t++) {
-        (function (btn) {
-          btn.addEventListener("click", function () { selectRole(btn.getAttribute("data-role")); });
-        })(tabs[t]);
-      }
-      try {
-        var hashRole = (location.hash || "").replace(/^#/, "");
-        if (panels[hashRole]) { selectRole(hashRole); }
-      } catch (e) { /* ignore */ }
-
-      // Interactive Safe-to-Spend calculator
-      function num(id) {
-        var el = document.getElementById(id);
-        var v = el ? parseFloat(el.value) : 0;
-        return isFinite(v) ? v : 0;
-      }
-      function fmt(n) {
-        return (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(2);
-      }
-      function recalc() {
-        var gmv = Math.max(0, num("cGmv"));
-        var fees = Math.max(0, num("cFees"));
-        var ship = Math.max(0, num("cShip"));
-        var cogs = Math.max(0, num("cCogs"));
-        var taxPct = Math.max(0, Math.min(50, num("cTaxPct")));
-        var restock = Math.max(0, num("cRestock"));
-        var costs = fees + ship + cogs;
-        var profit = Math.round((gmv - costs) * 100) / 100;
-        var margin = gmv > 0 ? (profit / gmv) * 100 : 0;
-        var tax = Math.round(Math.max(0, profit) * (taxPct / 100) * 100) / 100;
-        var safe = Math.round((profit - tax - restock) * 100) / 100;
-
-        document.getElementById("oProfit").textContent = fmt(profit) + " (" + margin.toFixed(1) + "%)";
-        document.getElementById("oTax").textContent = "−$" + tax.toFixed(2);
-        document.getElementById("oRestock").textContent = "−$" + restock.toFixed(2);
-        var sEl = document.getElementById("oSafe");
-        sEl.textContent = fmt(safe);
-        sEl.style.color = safe >= 0 ? "var(--emerald)" : "var(--rose)";
-
-        document.getElementById("lCosts").textContent = fmt(costs);
-        document.getElementById("lTax").textContent = fmt(tax);
-        document.getElementById("lRestock").textContent = fmt(restock);
-        document.getElementById("lSafe").textContent = fmt(safe);
-
-        var denom = Math.max(0.01, gmv);
-        var pCosts = Math.min(100, Math.max(0, (costs / denom) * 100));
-        var pTax = Math.min(100 - pCosts, Math.max(0, (tax / denom) * 100));
-        var pRes = Math.min(100 - pCosts - pTax, Math.max(0, (restock / denom) * 100));
-        var pSafe = safe > 0 ? Math.max(0, 100 - pCosts - pTax - pRes) : 0;
-        document.getElementById("bCosts").style.width = pCosts.toFixed(1) + "%";
-        document.getElementById("bTax").style.width = pTax.toFixed(1) + "%";
-        document.getElementById("bRestock").style.width = pRes.toFixed(1) + "%";
-        document.getElementById("bSafe").style.width = pSafe.toFixed(1) + "%";
-      }
-
-      var PRESETS = {
-        demo: { cGmv: 274.00, cFees: 16.71, cShip: 24.00, cCogs: 64.20, cTaxPct: 25, cRestock: 40.00 },
-        weekend: { cGmv: 1850.00, cFees: 118.40, cShip: 162.00, cCogs: 495.00, cTaxPct: 25, cRestock: 320.00 },
-        tight: { cGmv: 920.00, cFees: 138.00, cShip: 145.00, cCogs: 410.00, cTaxPct: 25, cRestock: 210.00 }
-      };
-      ["cGmv", "cFees", "cShip", "cCogs", "cTaxPct", "cRestock"].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) { el.addEventListener("input", recalc); }
+    const el = id => document.getElementById(id);
+    const root = document.documentElement;
+    try { root.dataset.theme = localStorage.getItem("omni_showcase_theme") || "light"; } catch (_) {}
+    el("themeBtn").onclick = () => {
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+      try { localStorage.setItem("omni_showcase_theme",root.dataset.theme); } catch (_) {}
+    };
+    function selectRole() {
+      const hash = location.hash.slice(1);
+      const role = ["owner","cpa","dev"].includes(hash) ? hash : "owner";
+      document.querySelectorAll("[data-role]").forEach(link => {
+        const active = link.dataset.role === role;
+        el("rp-" + link.dataset.role).hidden = !active;
+        if (active) link.setAttribute("aria-current","page");
+        else link.removeAttribute("aria-current");
       });
-      var pBtns = document.querySelectorAll("[data-preset]");
-      for (var p = 0; p < pBtns.length; p++) {
-        (function (btn) {
-          btn.addEventListener("click", function () {
-            var preset = PRESETS[btn.getAttribute("data-preset")];
-            if (!preset) { return; }
-            Object.keys(preset).forEach(function (k) {
-              var inp = document.getElementById(k);
-              if (inp) { inp.value = String(preset[k]); }
-            });
-            recalc();
-          });
-        })(pBtns[p]);
+    }
+    addEventListener("hashchange", () => { selectRole(); scrollTo(0,0); });
+    selectRole();
+
+    const examples = {
+      demo: [274,16.71,24,64.20,25,40],
+      weekend: [1850,118.40,162,495,25,320],
+      tight: [920,138,145,410,25,210]
+    };
+    const fields = Array.from(document.querySelectorAll(".inputs input"));
+    const money = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"});
+    const fmt = cents => money.format(cents / 100);
+    function recalc(preset) {
+      document.querySelectorAll("[data-preset]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.preset === preset)));
+      const invalid = fields.find(f => !f.validity.valid);
+      if (invalid) {
+        document.querySelectorAll(".results strong").forEach(node => node.textContent = "—");
+        el("meter").hidden = true;
+        el("calcNote").textContent = invalid.parentNode.textContent + " — " + invalid.validationMessage;
+        return;
       }
-      recalc();
-    })();
+      const [sales,fees,ship,goods,bps,stock] = fields.map(f => Math.round(f.valueAsNumber * 100));
+      const costs = fees + ship + goods;
+      const profit = sales - costs;
+      const tax = Math.round(Math.max(0,profit) * bps / 10000);
+      const left = profit - tax - stock;
+      el("lCosts").textContent = fmt(costs);
+      el("oProfit").textContent = fmt(profit) + (sales ? " (" + (profit * 100 / sales).toFixed(1) + "%)" : "");
+      el("oTax").textContent = fmt(tax);
+      el("oRestock").textContent = fmt(stock);
+      el("resultLabel").textContent = left < 0 ? "Shortfall" : "Remaining profit";
+      el("oSafe").textContent = fmt(Math.abs(left));
+      el("oSafe").style.color = left < 0 ? "var(--bad)" : "var(--good)";
+      el("calcNote").textContent = left < 0 ? "Sales fall short of these costs and set-asides." : "Sales minus costs, tax reserve and restocking.";
+      el("meter").hidden = !sales || left < 0;
+      if (!el("meter").hidden) {
+        [costs,tax,stock,left].forEach((n,i) => el("meter").children[i].style.width = (100*n/sales) + "%");
+      }
+    }
+    fields.forEach(f => f.oninput = () => recalc());
+    document.querySelectorAll("[data-preset]").forEach(button => button.onclick = () => {
+      fields.forEach((f,i) => f.value = examples[button.dataset.preset][i]);
+      recalc(button.dataset.preset);
+    });
+    document.querySelector('[data-preset="demo"]').click();
   </script>
 </body>
 </html>

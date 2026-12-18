@@ -259,9 +259,9 @@ def main() -> int:
           "seller.html has headline placeholder")
     check("/seller/close" in seller, "seller.html Run Daily Close demo -> POST /seller/close")
     check("close.csv" in seller, "seller.html has Download close.csv")
-    check("../close/index.html" in seller, "seller.html links Open Close PWA (../close/index.html)")
-    check("../accountant/index.html" in seller, "seller.html links Open Accountant (../accountant/index.html)")
-    check("v1.1.0" in seller, "seller.html footer version bump v1.1.0")
+    check("./close/index.html" in seller, "seller.html links Open Close PWA (./close/index.html)")
+    check("./accountant/index.html" in seller, "seller.html links Open Accountant (./accountant/index.html)")
+    check("Download sample CSV" in seller, "seller.html clearly labels demo export")
     # Still single-file: no new external script/link.
     check("app.js" not in seller or "seller" in seller.lower(), "seller.html stays single-file (no new bundle refs)")
 

@@ -77,9 +77,11 @@ Explore every module, schema version, REST route, and ADR in [`docs/ENGINES.md`]
 
 ## Browser Workbenches & Offline PWAs
 
-Start the local server (`omni-one serve --port 5003`) or open the zero-CDN static apps directly from disk (`file://`):
+Start the local server (`omni-one serve --port 5003`) or open the static apps from disk (`file://`) to explore sample data.
 
-- **Daily Close & CFO Studio PWA** ([`web/close/index.html`](web/close/index.html)): Zero-retention drag-and-drop close, `#cfoStudio` action brief, Tax Reserve Vault, and 1-click QBO/Xero/Beancount/Audit `.zip` exports.
+- **[Getting started](web/guide/index.html)** covers owner reports, accountant checks and local setup.
+
+- **Daily Close & CFO Studio PWA** ([`web/close/index.html`](web/close/index.html)): Review files before uploading to a trusted server, estimate profit after reserves and edit replies. The built-in sample, CSV export and print view work offline. Uploads and the audit ZIP need the API.
 - **Accountant Verifier & 3-Statement Studio PWA** ([`web/accountant/index.html`](web/accountant/index.html)): Offline Web Crypto / pure-JS FIPS 180-4 verifier for `proof.json`, selective disclosures, and `#statementsStudio` GAAP lender packs.
 - **Interactive Showcase & Tabbed Studio Deck** ([`web/index.html`](web/index.html)): Live zero-CDN studios (`#runway-studio`, `#poas-studio`, `#nexus-studio`, `#vcp-studio`, `#captable-studio`, `#debt-studio`, `#treasury-studio`, `#board-studio`, `#valuation-studio`).
 

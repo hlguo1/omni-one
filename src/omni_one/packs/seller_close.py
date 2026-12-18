@@ -160,7 +160,7 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
         on_hand = int(r.get("on_hand", 0) or 0)
         sold_7d = int(r.get("sold_7d", 0) or 0)
         vel = sold_7d / 7.0 if sold_7d else 0.0
-        days_left = float(r.get("days_supply", 999) or 999)
+        days_left = float(r["days_supply"]) if r.get("days_supply") is not None else 999.0
         need = math.ceil(vel * COVER_DAYS - on_hand) if vel else 0
         need = max(0, need)
         supplier = supplier_by_product.get(prod.lower().strip(), "see inventory.csv supplier column")
@@ -207,7 +207,7 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
     cogs = float(k.get("cogs", 0) or 0)
     if gmv > 0 and fees / gmv >= 0.12:
         leaks.append({"leak": "fee_creep", "amount_usd": round(fees, 2),
-                      "note": f"Fees {fees/gmv*100:.1f}% of GMV — compare Shopify 2.9%+30c vs Etsy 6.5%+$0.20 vs Amazon 15%; shift volume or raise price ~${fees/max(k.get('orders',1),1):.2f}/order",
+                      "note": f"Fees {fees/gmv*100:.1f}% of GMV — compare the fee total with your processor statement and plan",
                       "evidence": f"[orders] fees ${fees:.2f} / GMV ${gmv:.2f}"})
     for d in scen.get("decisions", []):
         if d.get("scenario") == "SHIPPING_LOSS":
@@ -296,7 +296,7 @@ def build_daily_close(events: list[dict[str, Any]], briefing: dict[str, Any] | N
 
     # ---- 6. PO draft for top supplier ----
     top_supplier = reorder[0]["supplier"] if reorder else ""
-    po_text = _po(top_supplier, reorder) if reorder else "Stock healthy — no PO needed today."
+    po_text = _po(top_supplier, [r for r in reorder if r["supplier"] == top_supplier]) if reorder else "Stock healthy — no PO needed today."
 
     day = date_str or datetime.now().strftime("%Y-%m-%d")
     kpis_dict = {

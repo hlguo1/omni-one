@@ -37,7 +37,7 @@ def test_flagship_showcase_and_assets_served():
     client = _client()
     showcase = client.get("/index.html")
     assert showcase.status_code == 200
-    assert "Verifiable Autonomous Close OS" in showcase.text
+    assert "Daily Close for small shops" in showcase.text
     assert "./assets/showcase.css" in showcase.text
     assert "./assets/crypto-vcp.js" in showcase.text
     assert "./assets/docs-data.js" in showcase.text
@@ -66,19 +66,19 @@ def test_flagship_showcase_and_assets_served():
     # Key pure-product interactive artifacts and specifications are rendered
     for marker in (
         "Edition 4.1",
-        "Live Close Workbench",
+        "exampleFigures",
         "inputs_root",
         "evidence_root",
         "close_digest",
         "chain_hash",
-        "0 Ruff · 0 Mypy",
-        "0 DeprecationWarnings",
+        "Try a sample report",
+        "./guide/index.html#dev",
         "4-Layer Engineering Contract",
         "Handbook · 28 Chapters",
         "62 Tools · 41 URIs · 4 Prompts",
         "All (62)",
         "Sidecars (39)",
-        "62 MCP Tools",
+        "62 Tools",
         "omni://shop/ledger",
         "omni://shop/audit-manifest",
         "omni://shop/sentinel",
@@ -252,16 +252,16 @@ def test_flagship_showcase_and_assets_served():
         "Quad-Facade",
         "44-Engine Benchmarks",
         "45 Pure Sidecars",
-        "5,004+ Property Proofs",
-        "ALL 7/7 Core Wiki Handbooks",
+        "Property tests",
+        "Architecture decisions by release",
         "12-currency FX",
-        "13-file Audit Packet",
+        "audit packet",
         "@omni-one/sdk-ts",
         "432/432",
         "49 endpoints",
         "6.0ms",
         "6.6ms",
-        "5,000+",
+        "Sample reports",
         "diagrams-atlas",
         "diagramStageImg",
         "data-diagram-tab",

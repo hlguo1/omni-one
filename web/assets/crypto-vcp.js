@@ -196,7 +196,7 @@
 
   /** Authentic Golden Close VCP v1 evidence root & close digest (seed 42). */
   var ANCHORED_ROOT = "17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2";
-  var CLOSE_DIGEST  = "d9b5321d43c9456ab5d7bea5be1b1af1647a13b8893241e67c14112d9785ee51";
+  var CLOSE_DIGEST  = "33e026c73aa706d02dc1e07e2f883679c36131a9d3e9b9c98e9bbb3e85d8ee68";
   var REDACTED_FIELDS = [
     "customer_names",
     "customer_dms",
@@ -335,7 +335,8 @@
       merkle_path: entry.merkle_path,
       evidence_root: ANCHORED_ROOT,
       close_digest: CLOSE_DIGEST,
-      shop: "Maya's Handmade Shop (Golden Demo)",
+      shop: "our shop",
+      date: "2026-12-17",
       verified: trace.verified,
       total_claims_in_close: 44,
       redacted_fields: REDACTED_FIELDS

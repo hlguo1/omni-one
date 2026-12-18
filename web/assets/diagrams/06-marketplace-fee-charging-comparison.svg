@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-labelledby="title06 desc06">
   <title id="title06">8-Channel Marketplace &amp; Payment Fee Charging Comparison</title>
-  <desc id="desc06">Exact DEFAULT_FEE_SCHEDULES from fee_auditor.py per $100.00 order sorted low to high from Square ($2.70) to Amazon ($15.00), paired with the automated overcharge audit pipeline.</desc>
+  <desc id="desc06">Example DEFAULT_FEE_SCHEDULES from fee_auditor.py per $100.00 order sorted low to high from Square ($2.70) to Amazon ($15.00), paired with the automated overcharge audit pipeline.</desc>
 
   <defs>
     <marker id="arrowEm06" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
@@ -13,7 +13,7 @@
 
   <!-- Header -->
   <text x="28" y="36" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="19.5" font-weight="800" fill="#131513">8-Channel Marketplace &amp; Payment Fee Charging Comparison</text>
-  <text x="28" y="57" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" fill="#3f433d">Exact DEFAULT_FEE_SCHEDULES on a $100.00 domestic order (src/omni_one/packs/fee_auditor.py · Decimal cents)</text>
+  <text x="28" y="57" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" fill="#3f433d">Example DEFAULT_FEE_SCHEDULES on a $100.00 domestic order (src/omni_one/packs/fee_auditor.py · Decimal cents)</text>
 
   <!-- Left Panel: Horizontal Stacked Bar Chart -->
   <rect x="28" y="74" width="698" height="388" rx="14" fill="#fdfcf8" stroke="#d8d1c2" stroke-width="1.5"/>
