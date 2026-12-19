@@ -5,7 +5,7 @@ import json
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -24,7 +24,7 @@ def _seller_mods() -> tuple[Any, Any, Any]:
     return ingest_seller_folder, build_seller_briefing, make_seller_demo_folder
 
 
-def _resolve_folder(folder: Optional[str ], demo: bool, seed: int) -> Path:
+def _resolve_folder(folder: str | None, demo: bool, seed: int) -> Path:
     _, _, make_demo = _seller_mods()
     if demo or not folder:
         tmp = Path(tempfile.mkdtemp(prefix="omni-seller-"))
@@ -42,7 +42,7 @@ def _resolve_folder(folder: Optional[str ], demo: bool, seed: int) -> Path:
 
 
 def _load_events_or_demo(
-    folder: Optional[str ],
+    folder: str | None,
     demo: bool,
     seed: int = 42,
 ) -> tuple[list[Any], Any, Path]:
@@ -83,7 +83,7 @@ def _build_demo_close_bundle_mem(
 
 def _load_or_demo_close(
     *,
-    folder: Optional[str ],
+    folder: str | None,
     demo: bool,
     seed: int = 42,
     shop: str = "our shop",
@@ -111,7 +111,7 @@ def _load_or_demo_close(
 
 def _load_close_and_proof(
     *,
-    folder: Optional[str ],
+    folder: str | None,
     demo: bool,
     seed: int = 42,
     shop: str = "our shop",
@@ -162,7 +162,7 @@ def _print_table(
     headers: Sequence[str],
     rows: Sequence[Sequence[str]],
     *,
-    title: Optional[str ] = None,
+    title: str | None = None,
 ) -> None:
     """Render and print a Rich table with the given column headers and rows."""
     t = Table(*headers) if title is None else Table(*headers, title=title)

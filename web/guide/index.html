@@ -55,6 +55,15 @@
     #bRestock { background:#5382bf; }
     #bSafe { background:#128267; }
     .dot::before { content:""; display:inline-block; border-radius:50%; width:.62rem; height:.62rem; margin-right:.5rem; background:var(--swatch); }
+    #files, #calculator { scroll-margin-top:1rem; }
+    .examples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); gap:.85rem; margin:1rem 0; }
+    .examples article { background:var(--bg); border-radius:12px; padding:1rem; }
+    .examples p { font-size:.9rem; margin:.5rem 0 1rem; }
+    .examples a { font-size:.9rem; font-weight:600; }
+    .examples code { display:block; white-space:normal; font-size:.82rem; margin-bottom:.7rem; }
+    .jump { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; font-size:.95rem; margin:1rem 0; }
+    .inputs label:last-child { grid-column:1/-1; }
+    #bBills { background:#ab6861; }
     @media (max-width:730px) {
       .calc, .steps { grid-template-columns:minmax(0,1fr); }
       .steps li { position:relative; padding-left:2.7rem; }
@@ -99,14 +108,25 @@
         <p>A daily close is a summary of the files you choose. Use exports for the same period. The report date tells you when it was made.</p>
         <ol class="steps">
           <li><h3>Choose your files</h3><p>Start with orders. Add product costs and inventory. Check the server address before you upload.</p></li>
-          <li><h3>Check your numbers</h3><p>Open “How we calculated profit”. Compare sales with your store and check estimated fees or missing costs.</p></li>
+          <li><h3>Check your numbers</h3><p>Compare sales with your store. Open the cost checks to download a worksheet for missing or uncertain prices.</p></li>
           <li><h3>Pick a next step</h3><p>Edit a reply or copy a supplier message. Send it yourself in your usual app. Download the CSV to keep a copy.</p></li>
         </ol>
-        <div class="actions"><a class="button" href="../close/index.html?demo=1">See a sample report</a><a href="../close/index.html">Use my files</a></div>
+        <div class="actions"><a class="button" href="../close/index.html?demo=1">See a sample report</a><a href="../close/index.html">Use my files</a><a href="#files">Get CSV templates</a><a href="#calculator">Try the calculator</a></div>
       </div>
-      <div class="card">
+      <div class="card" id="files" tabindex="-1">
         <h2>Which files do I need?</h2>
-        <details open><summary>Sales and costs</summary>
+        <p>Start with orders. If you already have an export from your shop, try that first. Otherwise, download a blank template and fill it in. Each example below uses the same mug.</p>
+        <div class="examples">
+          <article><h3>Orders</h3><p>Two mugs sold for $30 total, with no fee and $3 shipping. Use one row per sale. A blank fee in this template triggers an estimate.</p>
+            <code>2026-10-01,X001,Blue Mug,2,30,0,3</code><a download href="../close/templates/orders.csv">Download orders.csv</a></article>
+          <article><h3>Product costs</h3><p>Each mug costs $5 from Local Clay. Keep the product name identical across all three files.</p>
+            <code>Blue Mug,5,Local Clay</code><a download href="../close/templates/supplier_costs.csv">Download supplier_costs.csv</a></article>
+          <article><h3>Inventory</h3><p>One mug is left in stock. Keep “inventory” in the filename so Daily Close can identify it.</p>
+            <code>Blue Mug,1,Local Clay</code><a download href="../close/templates/inventory.csv">Download inventory.csv</a></article>
+        </div>
+        <p><strong>Example profit is $17.</strong> Start with $30, subtract $3 shipping and $10 for two mugs. Save your files as CSV with the original column names.</p>
+        <p class="jump"><a href="../close/index.html">Open Daily Close</a><a href="#calculator">Try other numbers</a></p>
+        <details><summary>Using an existing export or invoice</summary>
           <p>Export your orders as CSV. Include the product, quantity, sales amount, fees and shipping where available. A payout is money a processor sends you. Avoid counting it again as a sale.</p>
           <p>Include supplier invoices for unit costs. A text invoice or supplier CSV is easier to check than a photo. Image reading depends on the server’s OCR setup. Confirm any estimated matches.</p>
         </details>
@@ -119,11 +139,11 @@
           <p>For processing on your own computer, <a href="#dev">start a local server</a>. Opening the HTML file alone lets you try the sample and calculator.</p>
         </details>
       </div>
-      <div class="card">
-        <h2>How much profit would remain?</h2>
-        <p>Try one week of sales in US dollars. Change any amount to see the effect. These numbers stay on this page.</p>
+      <div class="card" id="calculator" tabindex="-1">
+        <h2>How much would be left?</h2>
+        <p>Try a sample or enter your own amounts in US dollars. Include each expense once. Your entries stay on this page.</p>
         <div class="presets" aria-label="Examples">
-          <button data-preset="demo">Sample shop</button><button data-preset="weekend">Busy weekend</button><button data-preset="tight">Restock shortfall</button>
+          <button data-preset="maya">Maker</button><button data-preset="carlos">Clothing shop</button><button data-preset="priya">Multiple shops</button><button data-preset="weekend">Busy weekend</button><button data-preset="tight">Restock shortfall</button>
         </div>
         <div class="calc">
           <div class="inputs">
@@ -133,18 +153,20 @@
             <label>Product costs ($)<input id="cCogs" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
             <label>Tax reserve (0–50%)<input id="cTaxPct" type="number" inputmode="decimal" min="0" max="50" step=".01" required></label>
             <label>Restocking ($)<input id="cRestock" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+            <label>Other bills to cover ($)<input id="cBills" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
           </div>
           <div class="results" aria-live="polite" aria-atomic="true">
-            <span class="meter" id="meter" aria-hidden="true"><span id="bCosts"></span><span id="bTax"></span><span id="bRestock"></span><span id="bSafe"></span></span>
+            <span class="meter" id="meter" aria-hidden="true"><span id="bCosts"></span><span id="bTax"></span><span id="bRestock"></span><span id="bBills"></span><span id="bSafe"></span></span>
             <div><span class="dot" style="--swatch:#898996">Total costs</span><strong id="lCosts"></strong></div>
             <div>Estimated profit<strong id="oProfit"></strong></div>
             <div><span class="dot" style="--swatch:#cf8f36">Tax set-aside</span><strong id="oTax"></strong></div>
             <div><span class="dot" style="--swatch:#5382bf">Restocking</span><strong id="oRestock"></strong></div>
+            <div><span class="dot" style="--swatch:#ab6861">Other bills</span><strong id="oBills"></strong></div>
             <div><span class="dot" style="--swatch:#128267" id="resultLabel">Remaining profit</span><strong id="oSafe"></strong></div>
             <p class="note" id="calcNote"></p>
           </div>
         </div>
-        <p class="note">The reserve uses a share of positive profit. It does not calculate tax due. Check payouts, other bills and your bank balance before spending.</p>
+        <p class="note">The reserve uses positive profit before other bills. This is a planning estimate. Check your bank balance, pending payouts and actual tax obligations separately.</p>
       </div>
     </section>
     <section id="rp-cpa" hidden>
@@ -153,10 +175,15 @@
         <p>A proof is a set of digital fingerprints. It can show that figures match a particular report. You still need the original records to check whether sales are accurate and complete.</p>
         <ol class="steps">
           <li><h3>Choose the scope</h3><p>Use a disclosure certificate for one figure. For a full review, get the report JSON with its embedded proof or request both <code>close.json</code> and <code>proof.json</code>.</p></li>
-          <li><h3>Check the match</h3><p>Open section 8b in Accountant. A certificate checks one claim against its evidence root. A proof alone cannot check the report’s figures.</p></li>
+          <li><h3>Check the match</h3><p>Open “Check a proof” in Accountant. A certificate checks one claim against its evidence root. A proof alone cannot check the report’s figures.</p></li>
           <li><h3>Confirm the reference</h3><p>Compare the evidence root or chain hash with a trusted copy obtained separately. Anyone replacing the entire bundle could also rebuild the hashes.</p></li>
         </ol>
         <div class="actions"><a class="button" href="../accountant/index.html#proofCheck">Open proof checker</a><a href="../index.html#proof-lab">Change $1 in a sample proof</a></div>
+      </div>
+      <div class="card">
+        <h2>Compare two reports</h2>
+        <p>Open a Daily Close CSV or JSON in Accountant. Choose “Compare with another report” and select a second file covering a similar period. The Change column shows the open report minus the second one. Profit is recalculated from sales and costs.</p>
+        <p><a href="../accountant/index.html">Open Accountant</a></p>
       </div>
       <div class="card">
         <h2>Before sharing</h2>
@@ -193,7 +220,7 @@ print(report["kpis"]["true_profit"])</code></pre>
 omni-one mcp install --client claude --dry-run</code></pre>
         <p>Review the preview. Remove <code>--dry-run</code> to write the configuration, then restart the client. For Cursor, replace <code>claude</code> with <code>cursor</code>.</p>
         <p>Ask the assistant to quote the tool’s numbers and citations directly. Check what your AI client may send to its provider before sharing shop data.</p>
-        <p><a href="../index.html#mcp-theater">Explore MCP tools</a> · <a href="../index.html#living-docs">Read the handbook</a></p>
+        <p><a href="../reference.html#tools">Find an MCP tool or CLI example</a></p>
       </div>
     </section>
   </main>
@@ -215,11 +242,18 @@ omni-one mcp install --client claude --dry-run</code></pre>
         else link.removeAttribute("aria-current");
       });
     }
-    addEventListener("hashchange", () => { selectRole(); scrollTo(0,0); });
-    selectRole();
+    function navigate() {
+      selectRole();
+      const target = ["#files","#calculator"].includes(location.hash) && el(location.hash.slice(1));
+      if (target) { target.focus({preventScroll:true}); target.scrollIntoView(); }
+      else scrollTo(0,0);
+    }
+    addEventListener("hashchange", navigate);
 
     const examples = {
-      demo: [274,16.71,24,64.20,25,40],
+      maya: [274,16.71,24,64.20,25,40],
+      carlos: [4280,210.40,385,1470,25,540],
+      priya: [47615.33,2800.01,3600,27000,25,1273.60],
       weekend: [1850,118.40,162,495,25,320],
       tight: [920,138,145,410,25,210]
     };
@@ -235,30 +269,34 @@ omni-one mcp install --client claude --dry-run</code></pre>
         el("calcNote").textContent = invalid.parentNode.textContent + " — " + invalid.validationMessage;
         return;
       }
-      const [sales,fees,ship,goods,bps,stock] = fields.map(f => Math.round(f.valueAsNumber * 100));
+      const [sales,fees,ship,goods,bps,stock,bills] = fields.map(f => Math.round(f.valueAsNumber * 100));
       const costs = fees + ship + goods;
       const profit = sales - costs;
       const tax = Math.round(Math.max(0,profit) * bps / 10000);
-      const left = profit - tax - stock;
+      const left = profit - tax - stock - bills;
       el("lCosts").textContent = fmt(costs);
       el("oProfit").textContent = fmt(profit) + (sales ? " (" + (profit * 100 / sales).toFixed(1) + "%)" : "");
       el("oTax").textContent = fmt(tax);
       el("oRestock").textContent = fmt(stock);
-      el("resultLabel").textContent = left < 0 ? "Shortfall" : "Remaining profit";
+      el("oBills").textContent = fmt(bills);
+      el("resultLabel").textContent = left < 0 ? "Shortfall" : "Amount left";
       el("oSafe").textContent = fmt(Math.abs(left));
       el("oSafe").style.color = left < 0 ? "var(--bad)" : "var(--good)";
-      el("calcNote").textContent = left < 0 ? "Sales fall short of these costs and set-asides." : "Sales minus costs, tax reserve and restocking.";
+      el("calcNote").textContent = left < 0 ? "The planned amounts exceed sales by " + fmt(-left) + "." : "After costs, tax reserve, restocking and other bills.";
       el("meter").hidden = !sales || left < 0;
       if (!el("meter").hidden) {
-        [costs,tax,stock,left].forEach((n,i) => el("meter").children[i].style.width = (100*n/sales) + "%");
+        [costs,tax,stock,bills,left].forEach((n,i) => el("meter").children[i].style.width = (100*n/sales) + "%");
       }
     }
     fields.forEach(f => f.oninput = () => recalc());
     document.querySelectorAll("[data-preset]").forEach(button => button.onclick = () => {
-      fields.forEach((f,i) => f.value = examples[button.dataset.preset][i]);
+      fields.forEach((f,i) => f.value = examples[button.dataset.preset][i] ?? 0);
       recalc(button.dataset.preset);
     });
-    document.querySelector('[data-preset="demo"]').click();
+    const preset = new URLSearchParams(location.search).get("example");
+    const initial = Array.from(document.querySelectorAll("[data-preset]")).find(b => b.dataset.preset === preset);
+    (initial || document.querySelector('[data-preset="maya"]')).click();
+    navigate();
   </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Omni-One v2.1 — State-of-the-Art Showcase, Quickstart & Living Docs
+   Omni-One Portal
    Aesthetic: Swiss Editorial Monograph & Cryptographic Horology
    CSS Architecture: Native @layer Cascade · Zero Frameworks · Offline Ready
    ========================================================================== */
@@ -48,12 +48,6 @@
     --serif: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     --mono: "Söhne Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-    --syn-kw: #ffb86c;
-    --syn-fn: #7ee2b8;
-    --syn-str: #f1e3a3;
-    --syn-num: #9ad7f5;
-    --syn-com: #8a8f98;
 
     --container: 1180px;
     --gutter: clamp(1.25rem, 4vw, 3rem);
@@ -1445,566 +1439,8 @@
   .vmetric-v.bad { color: var(--crimson); }
 
   /* ========================================================================
-     Chapter IV — Living Documentation Monograph Reader
+     Workspaces and footer
      ======================================================================== */
-  .docs-shell {
-    display: grid;
-    grid-template-columns: 295px minmax(0, 1fr);
-    gap: 2rem;
-    align-items: start;
-  }
-
-  .docs-rail {
-    position: sticky;
-    top: 86px;
-    background: var(--bg-elevated);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    padding: 0.85rem;
-    box-shadow: var(--shadow-plate);
-  }
-
-  .docs-rail-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.35rem 0.5rem 0.75rem;
-    margin-bottom: 0.5rem;
-    border-bottom: 1px solid var(--line);
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--ink-muted);
-  }
-
-  .docs-nav-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.22rem;
-  }
-
-  .doc-nav-btn {
-    text-align: left;
-    width: 100%;
-    border: 1px solid transparent;
-    background: transparent;
-    padding: 0.62rem 0.72rem;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    color: var(--ink-secondary);
-    display: flex;
-    flex-direction: column;
-    gap: 0.14rem;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-  }
-
-  .doc-nav-btn:hover { background: var(--bg-sunken); color: var(--ink); }
-  .doc-nav-btn.active {
-    background: var(--emerald-soft);
-    border-color: color-mix(in srgb, var(--emerald) 35%, transparent);
-    color: var(--ink);
-  }
-
-  .doc-nav-meta {
-    display: flex;
-    justify-content: space-between;
-    font-family: var(--mono);
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-muted);
-  }
-
-  .doc-nav-btn.active .doc-nav-meta { color: var(--emerald); }
-  .doc-nav-title { font-size: 0.83rem; font-weight: 600; line-height: 1.32; }
-
-  .docs-article {
-    background: var(--bg-elevated);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    padding: clamp(1.5rem, 3.2vw, 2.5rem);
-    box-shadow: var(--shadow-plate);
-    min-width: 0;
-  }
-
-  .doc-article-kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem 1.1rem;
-    font-family: var(--mono);
-    font-size: 0.71rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--brass);
-    margin-bottom: 0.7rem;
-  }
-
-  .doc-article-title {
-    margin: 0;
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: clamp(1.85rem, 3vw, 2.55rem);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-  }
-
-  .doc-article-summary {
-    margin: 0.85rem 0 1.5rem;
-    font-size: 0.99rem;
-    color: var(--ink-secondary);
-    padding-bottom: 1.35rem;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .doc-diagram-frame {
-    margin: 0 0 1.65rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    background: #ffffff;
-  }
-
-  .doc-diagram-frame img {
-    width: 100%;
-    height: auto;
-    padding: 0.75rem;
-  }
-
-  .doc-diagram-caption {
-    padding: 0.65rem 1rem;
-    background: var(--bg-sunken);
-    border-top: 1px solid var(--line);
-    font-family: var(--mono);
-    font-size: 0.71rem;
-    color: var(--ink-muted);
-  }
-
-  .doc-section { margin-bottom: 1.45rem; }
-  .doc-section h4 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-  .doc-section p { margin: 0; font-size: 0.92rem; color: var(--ink-secondary); line-height: 1.68; }
-  .doc-bullets {
-    list-style: none;
-    margin: 0.4rem 0 0;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-  }
-  .doc-bullets li {
-    position: relative;
-    padding-left: 1.15rem;
-    font-size: 0.89rem;
-    color: var(--ink-secondary);
-  }
-  .doc-bullets li::before {
-    content: "—";
-    position: absolute;
-    left: 0;
-    color: var(--emerald);
-  }
-
-  .doc-code-box {
-    margin-top: 1.5rem;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--bg-ink);
-    border: 1px solid var(--line-dark);
-  }
-
-  .doc-code-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.62rem 0.95rem;
-    background: var(--bg-ink-soft);
-    border-bottom: 1px solid var(--line-dark);
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--ink-on-dark-muted);
-  }
-
-  .doc-code-pre {
-    margin: 0;
-    padding: 1rem 1.15rem;
-    font-family: var(--mono);
-    font-size: 0.77rem;
-    line-height: 1.66;
-    color: #e4e1d8;
-    overflow-x: auto;
-    white-space: pre;
-  }
-
-  .doc-pager {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 1.85rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .doc-pager .btn {
-    white-space: normal;
-    text-align: left;
-    max-width: 100%;
-  }
-
-  /* ========================================================================
-     Chapter V — State-of-the-Art Source Code Gallery & Plate 03
-     ======================================================================== */
-  .code-gallery-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 0.76fr) minmax(0, 1.24fr);
-    gap: 1.8rem;
-    align-items: start;
-  }
-
-  .gem-list {
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--line-strong);
-  }
-
-  .gem-btn {
-    text-align: left;
-    width: 100%;
-    border: none;
-    border-bottom: 1px solid var(--line);
-    background: transparent;
-    padding: 1.15rem 1rem;
-    cursor: pointer;
-    color: var(--ink);
-    transition: background-color 0.16s ease;
-  }
-
-  .gem-btn:hover { background: var(--bg-elevated); }
-  .gem-btn.active {
-    background: var(--bg-elevated);
-    border-left: 3px solid var(--emerald);
-    padding-left: calc(1rem - 3px);
-  }
-
-  .gem-file {
-    display: block;
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--emerald);
-    font-weight: 600;
-  }
-
-  .gem-title {
-    display: block;
-    margin-top: 0.25rem;
-    font-size: 0.97rem;
-    font-weight: 700;
-  }
-
-  .gem-badge {
-    display: inline-block;
-    margin-top: 0.32rem;
-    font-family: var(--mono);
-    font-size: 0.67rem;
-    color: var(--ink-muted);
-  }
-
-  .code-stage {
-    background: var(--bg-ink);
-    color: var(--ink-on-dark);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    box-shadow: var(--shadow-plate);
-    min-width: 0;
-  }
-
-  .code-stage-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    padding: 0.85rem 1.2rem;
-    background: var(--bg-ink-soft);
-    border-bottom: 1px solid var(--line-dark);
-    font-family: var(--mono);
-    font-size: 0.74rem;
-  }
-
-  .code-stage-body {
-    padding: 1.15rem 1.25rem;
-    overflow-x: auto;
-  }
-
-  .code-lines {
-    margin: 0;
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    line-height: 1.66;
-    counter-reset: line;
-  }
-
-  .code-line {
-    display: block;
-    white-space: pre;
-  }
-
-  .code-line::before {
-    counter-increment: line;
-    content: counter(line);
-    display: inline-block;
-    width: 2.2rem;
-    margin-right: 0.95rem;
-    text-align: right;
-    color: #5b6159;
-    user-select: none;
-  }
-
-  .syn-kw { color: var(--syn-kw); font-weight: 600; }
-  .syn-fn { color: var(--syn-fn); }
-  .syn-str { color: var(--syn-str); }
-  .syn-num { color: var(--syn-num); }
-  .syn-com { color: var(--syn-com); font-style: italic; }
-
-  .code-rationale {
-    padding: 1rem 1.25rem;
-    background: var(--bg-ink-soft);
-    border-top: 1px solid var(--line-dark);
-    font-size: 0.84rem;
-    color: var(--ink-on-dark-muted);
-    line-height: 1.6;
-  }
-
-  .code-rationale strong {
-    display: block;
-    font-family: var(--mono);
-    font-size: 0.69rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #d4ad70;
-    margin-bottom: 0.25rem;
-  }
-
-  /* 4-Layer Engineering Contract Grid (replaces decorative Plate 03) */
-  .arch-contract {
-    margin-top: 2.2rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow-plate);
-    overflow: hidden;
-  }
-
-  .arch-contract-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 1rem 1.5rem;
-    padding: 1.35rem 1.5rem;
-    border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--bg-sunken) 52%, var(--bg-elevated));
-  }
-
-  .arch-contract-kicker {
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--brass);
-    margin-bottom: 0.35rem;
-  }
-
-  .arch-contract-title {
-    margin: 0;
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: clamp(1.5rem, 2.3vw, 1.95rem);
-    line-height: 1.12;
-    letter-spacing: -0.02em;
-  }
-
-  .arch-guarantees {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.42rem;
-  }
-
-  .guarantee-pill {
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding: 0.28rem 0.62rem;
-    border-radius: 4px;
-    border: 1px solid var(--line-strong);
-    background: var(--bg-elevated);
-    color: var(--ink-secondary);
-    white-space: nowrap;
-  }
-
-  .guarantee-pill.ok {
-    border-color: color-mix(in srgb, var(--emerald) 38%, transparent);
-    background: var(--emerald-soft);
-    color: var(--emerald);
-  }
-
-  .arch-layers-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .arch-layer {
-    padding: 1.35rem 1.3rem;
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 0.78rem;
-    min-width: 0;
-    transition: background-color 0.18s ease;
-  }
-
-  .arch-layer:last-child { border-right: none; }
-  .arch-layer:hover { background: color-mix(in srgb, var(--emerald-soft) 40%, transparent); }
-
-  .arch-layer-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--mono);
-  }
-
-  .arch-layer-num {
-    font-size: 0.69rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--emerald);
-  }
-
-  .arch-layer-arrow {
-    font-size: 0.85rem;
-    color: var(--brass);
-    font-weight: 700;
-  }
-
-  .arch-layer-arrow.arch-layer-done {
-    color: var(--emerald);
-  }
-
-  .arch-layer h4 {
-    margin: 0;
-    font-size: 0.98rem;
-    font-weight: 700;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
-  }
-
-  .arch-layer p {
-    margin: 0;
-    font-size: 0.81rem;
-    line-height: 1.56;
-    color: var(--ink-secondary);
-  }
-
-  .arch-modules {
-    display: flex;
-    flex-direction: column;
-    gap: 0.34rem;
-    margin-top: auto;
-    padding-top: 0.35rem;
-  }
-
-  .arch-modules code {
-    display: block;
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    line-height: 1.44;
-    padding: 0.32rem 0.52rem;
-    border-radius: 4px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    color: var(--ink-secondary);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .arch-layer-foot {
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--line);
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--ink-muted);
-  }
-
-  /* ========================================================================
-     Chapter VI — MCP v2.1 & CLI Command Theater
-     ======================================================================== */
-  .theater-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-    gap: 2rem;
-    align-items: start;
-  }
-
-  .terminal-frame {
-    background: var(--bg-ink);
-    color: var(--ink-on-dark);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    box-shadow: var(--shadow-plate);
-    min-width: 0;
-  }
-
-  .terminal-tabs {
-    display: flex;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--line-dark);
-    background: var(--bg-ink-soft);
-  }
-
-  .term-tab {
-    border: none;
-    background: transparent;
-    color: var(--ink-on-dark-muted);
-    padding: 0.85rem 1.1rem;
-    font-family: var(--mono);
-    font-size: 0.74rem;
-    cursor: pointer;
-    white-space: nowrap;
-    border-bottom: 2px solid transparent;
-  }
-
-  .term-tab:hover { color: var(--ink-on-dark); }
-  .term-tab.active { color: #62e8b0; border-bottom-color: #36c98e; }
-
-  .terminal-body { padding: 1.35rem 1.45rem; }
-
-  .term-cmd-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.72rem 0.9rem;
-    background: rgba(242, 239, 232, 0.05);
-    border: 1px solid var(--line-dark);
-    border-radius: var(--radius-sm);
-    margin-bottom: 1.1rem;
-    font-family: var(--mono);
-    font-size: 0.8rem;
-  }
-
-  .term-cmd-bar code { overflow-x: auto; white-space: nowrap; color: #f2efe8; }
-
   .term-copy {
     background: rgba(54, 201, 142, 0.16);
     border: 1px solid rgba(54, 201, 142, 0.42);
@@ -2018,84 +1454,6 @@
     flex-shrink: 0;
   }
 
-  .term-output {
-    margin: 0;
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    line-height: 1.66;
-    color: #d7d4cb;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-
-  .term-output .hl-ok { color: #62e8b0; }
-  .term-output .hl-key { color: #e29560; }
-  .term-output .hl-dim { color: #8a8981; }
-
-  .mcp-catalog {
-    background: var(--bg-elevated);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    padding: 1.5rem;
-    box-shadow: var(--shadow-plate);
-    min-width: 0;
-  }
-
-  .mcp-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.95rem; }
-  .mcp-head h3 { margin: 0; font-size: 0.96rem; font-weight: 700; }
-  .mcp-filters { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.95rem; }
-
-  .filter-btn {
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--ink-muted);
-    padding: 0.28rem 0.62rem;
-    border-radius: 4px;
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    cursor: pointer;
-  }
-
-  .filter-btn.active,
-  .filter-btn:hover { border-color: var(--emerald); color: var(--emerald); background: var(--emerald-soft); }
-
-  .tool-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-
-  .tool-item {
-    padding: 0.5rem 0.68rem;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--bg);
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .tool-item span { font-size: 0.63rem; color: var(--ink-muted); text-transform: uppercase; }
-
-  .mcp-uri-block {
-    margin-top: 1.1rem;
-    padding-top: 0.95rem;
-    border-top: 1px solid var(--line);
-    font-family: var(--mono);
-    font-size: 0.71rem;
-    color: var(--ink-muted);
-    display: grid;
-    gap: 0.28rem;
-  }
-
-  .mcp-uri-block code { color: var(--ink-secondary); }
-
-  /* ========================================================================
-     Chapter VII — Three Doors & Colophon
-     ======================================================================== */
   .doors-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2108,8 +1466,7 @@
     border-right: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 1.55rem;
+    gap: 1rem;
     transition: background-color 0.2s ease;
   }
 
@@ -2117,15 +1474,12 @@
   .door-col:last-child { border-right: none; padding-right: 0; }
   .door-col:hover { background: color-mix(in srgb, var(--bg-elevated) 68%, transparent); }
 
-  .door-num { font-family: var(--mono); font-size: 0.71rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brass); margin-bottom: 0.8rem; }
-  .door-col h3 { margin: 0 0 0.68rem; font-family: var(--serif); font-weight: 400; font-size: 1.95rem; line-height: 1.1; letter-spacing: -0.02em; }
-  .door-col p { margin: 0 0 1rem; font-size: 0.91rem; color: var(--ink-secondary); }
-
-  .door-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.44rem; font-size: 0.83rem; color: var(--ink-muted); }
-  .door-points li { padding-left: 1rem; position: relative; }
-  .door-points li::before { content: "—"; position: absolute; left: 0; color: var(--emerald); }
-
-  .door-cta-row { display: flex; flex-wrap: wrap; gap: 0.55rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .door-col h3 { margin:0; font-size:1.4rem; line-height:1.2; letter-spacing:-.025em; font-weight:600; }
+  .door-col p { margin:0; color:var(--ink-secondary); }
+  .door-col .btn { margin-top:auto; align-self:flex-start; }
+  @media (max-width: 1100px) {
+    .door-col .btn { align-self:stretch; }
+  }
 
   .colophon { padding: 2.8rem 0 3.6rem; font-size: 0.84rem; color: var(--ink-muted); }
   .colophon-grid { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.4rem; }
@@ -2136,29 +1490,27 @@
   /* ========================================================================
      Universal ⌘K Command Palette
      ======================================================================== */
-  .palette-backdrop {
-    position: fixed;
-    inset: 0;
+  .palette-dialog::backdrop {
     background: rgba(10, 12, 11, 0.56);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    z-index: 200;
-    display: none;
-    align-items: flex-start;
-    justify-content: center;
-    padding: clamp(3rem, 10vh, 7rem) 1rem 1rem;
   }
 
-  .palette-backdrop.open { display: flex; }
-
   .palette-dialog {
-    width: 100%;
-    max-width: 620px;
+    width: min(620px, 94vw);
+    max-width: 94vw;
+    max-height: 86dvh;
+    margin: min(8vh, 7rem) auto 0;
+    padding: 0;
+    border: 0;
+    color: var(--ink);
     background: var(--bg-elevated);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-modal);
     overflow: hidden;
   }
+  .palette-dialog[open] { display: flex; flex-direction: column; }
+  html:has(.palette-dialog[open]) { overflow: hidden; }
 
   .palette-search-row {
     display: flex;
@@ -2170,16 +1522,18 @@
 
   .palette-input {
     flex: 1;
+    min-width: 0;
     border: none;
     background: transparent;
     color: var(--ink);
-    font-size: 0.98rem;
+    font-size: 1rem;
     outline: none;
   }
 
   .palette-results {
     max-height: 370px;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 0.5rem;
   }
 
@@ -2196,12 +1550,15 @@
     align-items: center;
     gap: 0.85rem;
     color: var(--ink);
+    overflow-wrap: anywhere;
   }
 
   .palette-item:hover,
-  .palette-item.selected {
+  .palette-item:focus,
+  .palette-dialog:has(.palette-input:focus) .palette-item:first-child {
     background: var(--emerald-soft);
   }
+  .palette-item:focus-visible { outline: 2px solid var(--emerald); }
 
   .palette-item-title { font-size: 0.87rem; font-weight: 600; }
   .palette-item-sub { font-size: 0.76rem; color: var(--ink-muted); margin-top: 0.1rem; }
@@ -2216,6 +1573,11 @@
     font-family: var(--mono);
     font-size: 0.69rem;
     color: var(--ink-muted);
+  }
+  @media (max-width: 520px) {
+    .palette-foot span:first-child, .palette-cat { display: none; }
+    .palette-search-row { padding: .45rem .8rem; gap: .25rem; }
+    .palette-item-sub { font-size: .83rem; line-height: 1.35; }
   }
 
   /* Toast */
@@ -2294,60 +1656,12 @@
     min-width: 0;
   }
 
-  .diagram-stage-copy {
-    flex: 1 1 420px;
-    min-width: 0;
-  }
-
-  .diagram-stage-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--emerald);
-    margin-bottom: 0.3rem;
-  }
-
-  .diagram-stage-title {
-    margin: 0 0 0.35rem;
-    font-size: 1.12rem;
-    font-weight: 750;
-    letter-spacing: -0.015em;
-    color: var(--ink);
-  }
-
   .diagram-stage-caption {
-    margin: 0 0 0.5rem;
+    flex: 1 1 22rem;
+    max-width: 65ch;
+    margin: 0;
     font-size: 0.9rem;
     line-height: 1.58;
-    color: var(--ink-secondary);
-  }
-
-  .diagram-stage-source {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--ink-muted);
-    overflow-wrap: anywhere;
-  }
-
-  .diagram-highlights {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-top: 0.65rem;
-  }
-
-  .diagram-highlight-chip {
-    font-family: var(--mono);
-    font-size: 0.71rem;
-    padding: 0.24rem 0.58rem;
-    border-radius: 999px;
-    background: var(--bg-sunken);
-    border: 1px solid var(--line);
     color: var(--ink-secondary);
   }
 
@@ -2416,15 +1730,6 @@
     gap: 0.2rem;
   }
 
-  .diagram-mini-cat {
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--emerald);
-  }
-
   .diagram-mini-title {
     font-size: 0.87rem;
     font-weight: 700;
@@ -2460,24 +1765,16 @@
   .hero-grid,
   .chapter-head,
   .proof-lab,
-  .studio-grid,
-  .docs-shell,
-  .code-gallery-grid,
-  .theater-grid {
+  .studio-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .vcp-spec-grid,
-  .arch-layers-grid {
+  .vcp-spec-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .vcp-spec-cell:nth-child(2n) { border-right: none; }
   .vcp-spec-cell:nth-child(n+3) { border-top: 1px solid var(--line-dark); }
-  .arch-layer:nth-child(2n) { border-right: none; }
-  .arch-layer:nth-child(n+3) { border-top: 1px solid var(--line); }
 
-  .docs-rail { position: static; }
-  .docs-nav-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .step-cards { grid-template-columns: minmax(0, 1fr); }
 
@@ -2510,23 +1807,18 @@
   .nav-links.open { display: flex; }
   .nav-toggle { display: inline-flex; }
   .masthead-actions .btn-primary,
-  .cmd-k-trigger span:first-child { display: none; }
+  .cmd-k-trigger .kbd { display: none; }
 
   .ledger-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ledger-stat:nth-child(2n) { border-right: none; }
   .ledger-stat:nth-child(n+3) { border-top: 1px solid var(--line); }
 
   .vcp-spec-grid,
-  .arch-layers-grid,
   .specimen-strip,
-  .tool-list,
-  .docs-nav-list,
   .diagram-overview-grid { grid-template-columns: minmax(0, 1fr); }
 
   .vcp-spec-cell { border-right: none; border-top: 1px solid var(--line-dark); }
   .vcp-spec-cell:first-child { border-top: none; }
-  .arch-layer { border-right: none; border-top: 1px solid var(--line); }
-  .arch-layer:first-child { border-top: none; }
 
   .specimen-cell { border-right: none; border-bottom: 1px solid var(--line); }
   .specimen-cell:last-child { border-bottom: none; }
@@ -2540,9 +1832,7 @@
   .proof-panel,
   .merkle-visual-wrap,
   .waterfall-stage,
-  .controls-panel,
-  .docs-article,
-  .mcp-catalog { padding: 1.2rem; }
+  .controls-panel { padding: 1.2rem; }
 }
 
 @media (max-width: 560px) {
@@ -2563,11 +1853,11 @@
 
   .wb-cli-row { grid-template-columns: 72px minmax(0, 1fr); gap: 0.5rem; }
   .workbench-terminal { padding: 0.85rem; }
-  .arch-contract-head,
   .vcp-spec-head { padding: 1rem 1.05rem; }
-  .arch-layer,
   .vcp-spec-cell { padding: 1.05rem; }
   .diagram-tabs-bar { padding: 0.55rem; gap: 6px; }
+  .diagram-stage-actions { width: 100%; }
+  .diagram-stage-actions .btn { flex: 1; padding: .65rem .4rem; font-size: .8rem; }
   .diagram-stage-wrap { padding: 0.78rem; }
 }
 
@@ -2587,16 +1877,14 @@
 #exampleFigures div:nth-child(3n) { border-top:1px solid var(--line); font-weight:600; }
 .example-bar { display:flex; height:.75rem; border-radius:.5rem; overflow:hidden; }
 .example-next { margin-bottom:0; }
+.example-link { display:inline-block; margin-top:.7rem; text-decoration:underline; text-underline-offset:3px; font-size:.92rem; font-weight:550; }
 .shortcuts { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; padding-block:1.15rem; border-block:1px solid var(--line); }
 .shortcuts a { font-size:.9rem; color:var(--ink-secondary); }
 .shortcuts a:hover { text-decoration:underline; }
-.reference { margin-block:1.2rem; color:var(--ink-secondary); }
-.reference summary { cursor:pointer; }
-.reference code { display:inline-block; font-size:.82rem; padding:.45rem; overflow-wrap:anywhere; max-width:100%; }
 .chapter .chapter-title { font-weight:550; line-height:1.12; letter-spacing:-.03em; }
 .chapter .chapter-lead, .chapter .runway-studio-sub { font-size:1rem; line-height:1.55; }
-.chapter :is(.studio-grid,.proof-lab,.docs-shell,.theater-grid,.chapter-head,.doors-grid) > * { min-width:0; }
-.chapter :is(.doc-article,.step-note,.directive-main,.chapter-lead,.runway-studio-sub,.arch-modules,.door-col) { overflow-wrap:anywhere; }
+.chapter :is(.studio-grid,.proof-lab,.chapter-head,.doors-grid) > * { min-width:0; }
+.chapter :is(.step-note,.directive-main,.chapter-lead,.runway-studio-sub,.door-col) { overflow-wrap:anywhere; }
 @media (max-width:720px) {
   .hero { padding-block:2rem; }
   .hero-actions .btn { padding:.8rem; }

@@ -57,7 +57,7 @@
   <title>
     Omni-One · Accountant — Daily Close Review
   </title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="../close/icon.svg?v=22830da9d2">
   <!-- No external CDN script tags (offline rule). Only local app.js. -->
   <!-- No Google Fonts. System stack only. -->
   <style>
@@ -1258,6 +1258,47 @@
     h1,h2,h3 { letter-spacing: -0.02em; }
     .muted, .subtle, .hint { color: #6e6e80 !important; }
     code, pre { border-radius: 8px !important; }
+    [hidden] { display:none !important; }
+    .review-title { font-size:clamp(1.75rem,4vw,2.6rem); line-height:1.16; letter-spacing:-.04em; }
+    .review-links { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin:1rem 0 1.4rem; }
+    .review-links a { color:inherit; text-decoration:underline; text-underline-offset:4px; font-size:.93rem; }
+    .review-intro { margin:.65rem 0; color:#484854; font-size:1rem; }
+    #reviewEntry summary, #comparePane summary { cursor:pointer; padding:.6rem 0; font-weight:600; }
+    #reviewEntry #dropZone { width:100%; padding:1.65rem 1rem; background:#f7f7f8; color:var(--ink); font-size:1rem; border-radius:.8rem !important; }
+    #reviewEntry #dropZone:is(.drag,:hover) { border-color:#0d8a6a; background:#ecfdf7; }
+    #reviewEntry a { color:inherit; font-size:.9rem; text-underline-offset:3px; }
+    #reviewEntry #statusLine, .card > .tiny, .card .warn { font-size:.9rem; line-height:1.55; }
+    #reviewEntry #statusLine, #reportHeadline { overflow-wrap:anywhere; }
+    #reviewEntry .btn:disabled { opacity:.5; cursor:wait; }
+    #compareStatus:empty { display:none; }
+    #reviewEntry input, .card input[type="file"] { max-width:100%; }
+    .review-brand { display:flex; gap:.7rem; align-items:center; }
+    @media(max-width:650px) { .wrap { padding:1rem; } .card { padding:1rem; } }
+    #reviewEntry .btn, #comparePane .btn { min-height:2.65rem; }
+    #reviewEntry .toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
+    #reviewEntry details { margin-top:.9rem; border-top:1px solid var(--border); }
+    #reportPanels { margin:0; }
+    #reportPanels, #auditPacketSection, #reviewEntry, #statementsStudio, #signoff { scroll-margin-top:8rem; }
+    #reportPanels .card, #comparePane { overflow-wrap:anywhere; }
+    #reviewEntry :focus-visible, #comparePane :focus-visible { outline:3px solid #16765c; outline-offset:3px; }
+    #comparePane { border-top:1px solid var(--border); padding-top:.65rem; margin-top:1rem; }
+    #comparePane p, #comparePane label { font-size:.92rem; }
+    #comparePane input { display:block; max-width:100%; margin:.6rem 0; }
+    #comparison { width:100%; font-size:.93rem; font-variant-numeric:tabular-nums; border-collapse:collapse; }
+    #comparison th, #comparison td { padding:.65rem .4rem; text-align:right; border-bottom:1px solid var(--border); }
+    #comparison th:first-child { text-align:left; }
+    #comparison tbody tr:last-child { background:#f2f4f4; font-weight:650; }
+    #comparison td.up { color:#08684e; }
+    #comparison td.down { color:#b72c24; }
+    @media(max-width:650px) {
+      header.top { position:static; }
+      #reviewEntry, #reportPanels .card { padding:1rem; }
+      #comparison thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+      #comparison tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+      #comparison tbody th { grid-column:1/-1; border:0; }
+      #comparison td { font-size:.87rem; text-align:left; padding-top:0; }
+      #comparison td::before { content:attr(data-title); display:block; font-size:.76rem; color:#52525d; }
+    }
   </style>
 </head>
 <body>
@@ -1267,7 +1308,9 @@
     <div
       class="wrap row"
     >
-      <div>
+      <div class="review-brand">
+        <img src="../close/icon.svg?v=22830da9d2" width="32" height="32" alt="">
+        <div>
         <div
           class="brand"
         >
@@ -1279,7 +1322,8 @@
         <div
           class="sub"
         >
-          Daily Close review for 1–5 person shops — paste close.csv, check the walk, file it
+          Daily Close review
+        </div>
         </div>
       </div>
       <nav
@@ -1288,19 +1332,13 @@
       >
         <a
           href="../index.html"
-        >Start Portal</a>
+        >Portal</a>
         <a
           href="../guide/index.html"
-        >Visual Guide</a>
+        >Guide</a>
         <a
           href="../close/index.html"
-        >Close PWA</a>
-        <a
-          href="../seller.html"
-        >Seller OS</a>
-        <a
-          href="../assets/close-sample.json"
-        >Sample JSON</a>
+        >Daily Close</a>
       </nav>
     </div>
   </header>
@@ -1310,137 +1348,32 @@
     <!-- =============================================== -->
     <!-- H1 + intro. Offline note up front (plane wifi). -->
     <!-- =============================================== -->
-    <h1>
-      Accountant PWA
-      <span
-        class="tiny"
-      >Local file review</span>
-    </h1>
-    <p
-      class="muted"
-    >
-      Paste
-      <code>close.csv</code>
-      or
-      <code>close.json</code>
-      below for local review. The API demo and statement tools are separate from file review.
-    </p>
-    <!-- =============================================== -->
-    <!-- SECTION 1: input (paste / upload / demo / API)  -->
-    <!-- IDs wired by app.js wireUI(): pasteArea,        -->
-    <!-- fileInput, dropZone, parseBtn, sampleCsvBtn,    -->
-    <!-- sampleJsonBtn, apiBtn, clearBtn, statusLine.     -->
-    <!-- =============================================== -->
-    <section
-      class="card no-print"
-      aria-label="Load a close bundle"
-    >
-      <h2>
-        1. Load close.csv / close.json
-      </h2>
-      <div
-        id="dropZone"
-        role="button"
-        tabindex="0"
-        aria-label="Drop close.csv or close.json here, or click to choose a file"
-      >
-        Drop
-        <code>close.csv</code>
-        /
-        <code>close.json</code>
-        here — or click to choose a file (stays on this laptop)
+    <h1 class="review-title">Review a Daily Close report</h1>
+    <p class="review-intro">Check the math, compare two reports or verify a figure. Files you open here stay in your browser.</p>
+    <nav class="review-links no-print" aria-label="Review tools">
+      <a href="#reviewEntry">Open a report</a><a href="#proofCheck">Check a proof</a>
+      <a href="#auditPacketSection">Verify an audit folder</a><a href="#statementsStudio">Sample statements</a>
+    </nav>
+    <section class="card no-print" id="reviewEntry" aria-label="Load a close bundle">
+      <h2>1. Open a CSV or JSON from Daily Close</h2>
+      <button id="dropZone" type="button">Choose a report or drop it here</button>
+      <input id="fileInput" type="file" hidden accept=".csv,.json,.txt,text/csv,application/json">
+      <div class="toolbar">
+        <button id="sampleCsvBtn" class="btn btn-p" type="button">Try a sample report</button>
+        <button id="clearBtn" class="btn" type="button">Clear review</button>
+        <a href="../close/index.html">Have raw orders? Start in Daily Close</a>
       </div>
-      <div
-        style="margin-top:.6rem"
-      >
-        <input
-          id="fileInput"
-          type="file"
-          accept=".csv,.json,.txt,text/csv,application/json"
-        >
-      </div>
-      <div
-        style="margin-top:.6rem"
-      >
-        <label
-          class="tiny"
-          for="pasteArea"
-        >
-          Or paste the file content:
-        </label>
-        <textarea
-          id="pasteArea"
-          class="paste"
-          spellcheck="false"
-          placeholder="DAILY CLOSE,2026-10-11,Profit $169.09 (61.7%) · …&#10;&#10;metric,value&#10;gmv,274.0&#10;fees,16.71&#10;…&#10;&#10;— or paste close.json starting with { —"
-        ></textarea>
-      </div>
-      <div
-        class="toolbar"
-      >
-        <button
-          id="parseBtn"
-          class="btn btn-p"
-          type="button"
-        >
-          Parse + render
-        </button>
-        <button
-          id="sampleCsvBtn"
-          class="btn btn-g"
-          type="button"
-        >
-          Load sample data (demo CSV)
-        </button>
-        <button
-          id="sampleJsonBtn"
-          class="btn"
-          type="button"
-        >
-          Load sample JSON
-        </button>
-        <button
-          id="apiBtn"
-          class="btn"
-          type="button"
-        >
-          Load sample from server
-        </button>
-        <button
-          id="clearBtn"
-          class="btn"
-          type="button"
-        >
-          Clear
-        </button>
-      </div>
-      <div
-        class="tiny"
-      >
-        Parser handles BOM, quoted commas,
-        <code>""</code>
-        escapes, semicolons (EU Excel), tabs (Sheets paste).
-        API:
-        <code>POST /api/v1/seller/close {"demo":true}</code>
-        ·
-        <code>GET /api/v1/seller/close.csv?demo=1</code>
-        · static
-        <code>../assets/close-sample.json</code>
-        · keys:
-        <code>p</code>
-        print ·
-        <code>c</code>
-        copy ·
-        <code>d</code>
-        demo.
-      </div>
-      <div
-        id="statusLine"
-        role="status"
-        aria-live="polite"
-      >
-        Tip: press “Load sample data” — works with WiFi off (inline demo CSV).
-      </div>
+      <details>
+        <summary>Paste a report or try another sample</summary>
+        <label for="pasteArea">Paste the entire CSV or JSON</label>
+        <textarea id="pasteArea" class="paste" spellcheck="false" placeholder="Paste your report here"></textarea>
+        <div class="toolbar">
+          <button id="parseBtn" class="btn btn-p" type="button">Review pasted report</button>
+          <button id="sampleJsonBtn" class="btn" type="button">Try sample JSON</button>
+          <button id="apiBtn" class="btn" type="button">Load sample from server</button>
+        </div>
+      </details>
+      <div id="statusLine" role="status" aria-live="polite">Use reports for comparable time periods. The report date is when the file was created.</div>
     </section>
     <!-- =============================================== -->
     <!-- SECTION 2: headline + validation warnings       -->
@@ -1450,12 +1383,13 @@
     <div
       class="stack"
     >
+      <div class="stack" id="reportPanels" hidden>
       <section
         class="card"
         aria-label="Headline and validation"
       >
         <h2>
-          2. Headline + validation
+          2. Report checks
           <span
             id="warnCount"
             class="tiny"
@@ -1465,7 +1399,7 @@
           id="reportHeadline"
           style="font-weight:800;font-size:1.05rem"
         >
-          No close loaded — press “Load sample data”.
+          Choose a report to see the results.
         </div>
         <div
           id="reportMeta"
@@ -1474,20 +1408,23 @@
           Date — · Shop — · 0 citation(s)
         </div>
         <h3>
-          Validation warnings
+          Items to review
         </h3>
-        <div
-          id="warnBox"
-        >
-          <div
-            class="warn info"
-          >
-            Warnings appear here:
-            <b>profit&gt;GMV impossible</b>,
-            negative costs, margin absurd/thin, stated≠recomputed,
-            <b>missing citations flagged</b>, suspicious $0 rows.
-          </div>
-        </div>
+        <div id="warnBox"></div>
+        <nav class="review-links no-print" aria-label="Jump within this report">
+          <a href="#signoff">Review checklist</a><a href="#reviewExports">Print or export</a>
+        </nav>
+        <details id="comparePane">
+          <summary>Compare with another report</summary>
+          <p>Choose a second Daily Close CSV or JSON. The change is the open report minus the comparison report. This does not change your checklist.</p>
+          <label class="no-print">Comparison file<input id="compareFile" type="file" accept=".csv,.json,text/csv,application/json"></label>
+          <p id="compareStatus" role="status"></p>
+          <table id="comparison" hidden aria-label="Report differences in US dollars">
+            <thead><tr><th scope="col">Amount</th><th scope="col">Comparison</th><th scope="col">Open report</th><th scope="col">Change</th></tr></thead>
+            <tbody id="comparisonBody"></tbody>
+          </table>
+          <button class="btn no-print" type="button" id="removeCompare" hidden>Remove comparison</button>
+        </details>
       </section>
       <!-- ============================================= -->
       <!-- SECTION 3: KPI table                          -->
@@ -1559,7 +1496,7 @@
           aria-label="P and L walk"
         >
           <h2>
-            4. P&amp;L walk — GMV−fees−ship−COGS=profit
+            4. How sales become profit
           </h2>
           <div
             id="plWalk"
@@ -1643,14 +1580,14 @@
       <!-- SECTION 6: reconciliation checklist (6 steps) -->
       <!-- IDs: checkList, checkProgress, checkBarFill,  -->
       <!-- resetCheckBtn. Persisted to localStorage per  -->
-      <!-- close date (acct_checklist_v1_<date>).         -->
+      <!-- report fingerprint.         -->
       <!-- =============================================== -->
       <div
         class="grid2"
       >
         <section
           class="card"
-          aria-label="Reconciliation checklist"
+          id="signoff" aria-label="Reconciliation checklist"
         >
           <h2>
             6. Reconciliation checklist
@@ -1699,9 +1636,7 @@
           <div
             class="tiny"
           >
-            Checks persist in
-            <code>localStorage</code>
-            per close date — closing the tab keeps progress.
+            This browser remembers check marks for this report. Reset the checklist to forget them.
           </div>
         </section>
         <!-- ============================================= -->
@@ -1711,7 +1646,7 @@
         <!-- ============================================= -->
         <section
           class="card"
-          aria-label="Export and print"
+          id="reviewExports" style="scroll-margin-top:8rem" aria-label="Export and print"
         >
           <h2>
             7. Export + print view
@@ -1878,6 +1813,7 @@
         >PO draft appears here after parsing JSON.</pre>
       </section>
       <!-- =============================================== -->
+      </div>
       <!-- SECTION 8b: Cryptographic VCP v1 Proof Verifier -->
       <!-- 100% offline Web Crypto SHA-256 + RFC-6962      -->
       <!-- Merkle verification (zero server calls).        -->
@@ -1887,7 +1823,7 @@
         aria-label="Verifiable Close Protocol cryptographic verifier"
       >
         <h2 id="proofCheck" style="scroll-margin-top:8rem">
-          8b. Cryptographic proof &amp; selective-disclosure verifier (VCP v1 — 100% offline SHA-256)
+          Check a report or a single figure
         </h2>
         <div class="tiny" style="margin-bottom:.5rem">
           Choose a single-figure certificate or a report JSON with an embedded full proof.
@@ -1905,12 +1841,12 @@
             style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;padding:.55rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"
           ></textarea>
           <div class="toolbar" style="margin-top:.5rem">
-            <button id="vcpVerifyBtn" class="btn btn-p" type="button">🔐 Verify VCP Proof / Cert (Offline)</button>
+            <button id="vcpVerifyBtn" class="btn btn-p" type="button">Check proof on this device</button>
             <input id="vcpFileInput" type="file" accept=".json" style="font-size:.78rem">
           </div>
         </div>
         <div id="vcpVerifyOut" class="muted" style="margin-top:.5rem">
-          Idle — paste or choose <code>proof.json</code> or <code>disclosure_proof.json</code> and press “Verify VCP Proof / Cert (Offline)”.
+          Idle — paste or choose <code>proof.json</code> or <code>disclosure_proof.json</code> and press “Check proof on this device”.
         </div>
       </section>
       <!-- =============================================== -->
@@ -1927,15 +1863,10 @@
         aria-label="Audit Packet Offline Verifier"
       >
         <h2>
-          8c. 📦 Audit Packet Offline Verifier (v2.4)
+          Check an audit folder
         </h2>
         <div class="tiny" style="margin-bottom:.6rem">
-          Independently verify an unzipped Omni-One CPA &amp; SBA-Lender Audit Packet folder 100% offline
-          (even on <code>file://</code> with WiFi turned off — zero server calls, zero CDN, zero uploads).
-          Recomputes raw-byte <code>SHA-256</code> for every listed file, bit-for-bit RFC-6962
-          <code>packet_merkle_root</code>, RFC-8785 JCS <code>vcp.close_digest</code>,
-          <code>disclosure_proof.json</code> Merkle inclusion against <code>evidence_root</code>,
-          and <code>ledger/journal.json</code> double-entry integer-cent balance.
+          Unzip the audit packet and choose the folder. Your browser checks the file hashes, report proof, disclosed figure and journal balance. Compare the packet root with a trusted copy to check whether the entire packet was replaced.
         </div>
         <div class="no-print">
           <div class="ap-pickers">
@@ -2043,14 +1974,13 @@
         <div class="stmt-head">
           <div class="stmt-title-wrap">
             <p class="stmt-eyebrow">
-              v3.3 · CPA &amp; SBA-Lender GAAP 3-Statement Studio
+              Sample data
             </p>
             <h2 id="statementsStudioTitle">
-              9. 📊 GAAP 3-Statement Lender Pack Studio
+              Explore sample financial statements
             </h2>
             <p class="stmt-sub">
-              Integrated Income Statement, Balance Sheet &amp; Indirect Cash Flow Statement with exact integer-cent 4-way GAAP tie-out and lender credit ratios.
-              Calls <code>POST /api/v1/seller/statements</code> when live; falls back seamlessly to deterministic offline GAAP preview.
+              Explore how the income statement, balance sheet and cash flow statement fit together. These figures come from a sample business, independent of your open report. A local example is available offline.
             </p>
           </div>
           <div class="stmt-actions no-print">
@@ -2060,7 +1990,7 @@
               type="button"
               title="Load 3-Statement GAAP Lender Pack via POST /api/v1/seller/statements (with offline fallback)"
             >
-              ▶ Load 3-Statement Lender Pack
+              Show sample statements
             </button>
             <button
               id="btnDownloadStatementsHtml"
@@ -2068,7 +1998,7 @@
               type="button"
               title="Download self-contained zero-CDN strict-CSP 3-Statement Lender Pack (omni-financial-statements.html)"
             >
-              ⬇ Statements Pack (.html)
+              Download sample statements (.html)
             </button>
           </div>
         </div>
@@ -2080,7 +2010,7 @@
         >
           <div class="stmt-tieout-top">
             <span class="stmt-pill idle">READY · 4-WAY GAAP TIE-OUT</span>
-            <span class="tiny">Press “▶ Load 3-Statement Lender Pack” to verify exact integer-cent GAAP tie-out.</span>
+            <span class="tiny">Press “Show sample statements” to verify exact integer-cent GAAP tie-out.</span>
           </div>
           <div class="stmt-checks" aria-label="4-Way GAAP Tie-Out Checks">
             <span class="stmt-chk">○ Assets == Liab + Equity</span>
@@ -2110,7 +2040,7 @@
                 <td><span class="stmt-sec-tag stmt-sec-is">Income Statement</span></td>
                 <td>Net Revenue · Gross Profit · EBITDA · Net Income</td>
                 <td class="num">—</td>
-                <td class="muted stmt-col-note">Press “▶ Load 3-Statement Lender Pack” to populate.</td>
+                <td class="muted stmt-col-note">Press “Show sample statements” to populate.</td>
               </tr>
               <tr>
                 <td><span class="stmt-sec-tag stmt-sec-bs">Balance Sheet</span></td>
@@ -2182,7 +2112,7 @@
         aria-label="How to use"
       >
         <h2>
-          10. How to use (60-second SOP)
+          How to review a report
         </h2>
         <ol
           class="muted"
@@ -2193,12 +2123,10 @@
             from the API).
           </li>
           <li>
-            Here: drop the file above or paste it, then “Parse + render”.
+            Drop the file above, or paste its contents and choose “Review pasted report”.
           </li>
           <li>
-            Read validation first — red errors block sign-off
-            (notably
-            <code>V1_PROFIT_GT_GMV</code>).
+            Review each warning against the original records before signing off.
           </li>
           <li>
             Walk the P&amp;L bars: GMV → fees → shipping → COGS → profit.
@@ -2207,7 +2135,7 @@
             Compare estimated fees to the seller’s actual contract.
           </li>
           <li>
-            Work the 6-step checklist (persists per date), then Print → PDF.
+            Work the 6-step checklist (saved per report), then Print → PDF.
           </li>
         </ol>
         <h3>
@@ -2271,15 +2199,15 @@
         Related:
         <a
           href="../index.html"
-        >Start Portal</a>
+        >Portal</a>
         ·
         <a
           href="../guide/index.html"
-        >Visual Guide</a>
+        >Guide</a>
         ·
         <a
           href="../close/index.html"
-        >Close PWA</a>
+        >Daily Close</a>
         ·
         <a
           href="../seller.html"

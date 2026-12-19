@@ -1,8 +1,6 @@
 """Domain close-pack CLI commands (`pipeline-close` through `rollup-close` and `auto`)."""
 from __future__ import annotations
 
-from typing import Optional
-
 import tempfile
 from pathlib import Path
 
@@ -36,7 +34,7 @@ def vision_close(out: str = typer.Option("./vision_close")):
 
 
 def micro_close(
-    folder: Optional[str ] = typer.Option(None),
+    folder: str | None = typer.Option(None),
     demo: bool = typer.Option(True),
     seed: int = 42,
     out: str = typer.Option("./micro_close"),
@@ -167,7 +165,7 @@ def rollup_close(seed: int = typer.Option(42), out: str = typer.Option("./rollup
 
 
 def auto(
-    folder: Optional[str ] = typer.Option(None),
+    folder: str | None = typer.Option(None),
     out: str = typer.Option("./auto_today"),
     seed: int = typer.Option(42),
     shop: str = typer.Option("our shop"),

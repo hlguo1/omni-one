@@ -5,7 +5,7 @@ import csv
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any
 
 import typer
 
@@ -71,7 +71,7 @@ def _emit_formatted_cli_report(
     *,
     json_out: bool,
     markdown: bool,
-    out: Optional[str ],
+    out: str | None,
     format_markdown_fn: Callable[[dict[str, Any]], str],
     render_terminal_fn: Callable[[dict[str, Any]], str],
 ) -> None:

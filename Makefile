@@ -59,6 +59,7 @@ sdk-check: ## Verify @omni-one/sdk-ts, generated TS contracts, and sdks/gen rege
 
 pwa-smoke: ## Run offline zero-CDN smoke suites for /close/ and /accountant/ PWAs
 	$(SRC) $(PY) web/close/tests_smoke.py && $(SRC) $(PY) web/accountant/tests_smoke.py
+	node --test web/close/report.test.js
 
 mcp-inspect: ## Inspect live MCP JSON-RPC 2.0 server (tools, resources, prompts, VCP)
 	$(SRC) $(PY) -m omni_one.cli mcp inspect
