@@ -44,6 +44,8 @@ jobs:
           PYTHONPATH=src python3 -W error::DeprecationWarning:omni_one -c "import omni_one.core, omni_one.api.fastapi_app, omni_one.mcp_server, omni_one.cli, omni_one.client; print('core import DeprecationWarning check OK')"
       - name: Byte-compile
         run: python3 -m compileall -q src/omni_one
+      - name: Browser report and offline PWA checks
+        run: make pwa-smoke
       - name: Unit + integration (offline, mock LLM)
         run: PYTHONPATH=src python3 -m pytest tests/unit tests/integration -q --cov=src/omni_one --cov-report=term-missing
         env:

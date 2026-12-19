@@ -714,7 +714,8 @@ function toast(msg) {
  */
 function setLoading(on, label) {
   state.loading = !!on;
-  var ids = ["btnDemo", "dropzone", "btnClearCache", "buildReport", "cancelFiles", "apiInput", "shopInput", "localeInput"];
+  byId("selectionList").querySelectorAll("button").forEach(function (item) { item.disabled = !!on; });
+  var ids = ["rememberReport", "btnDemo", "dropzone", "btnClearCache", "buildReport", "cancelFiles", "apiInput", "shopInput", "localeInput"];
   for (var i = 0; i < ids.length; i++) {
     var b = byId(ids[i]);
     if (b) {
@@ -744,12 +745,18 @@ function setLoading(on, label) {
  * until a replacement has actually been built. */
 var pendingFiles = [];
 var draftEdits = new Map();
+var handledReplies = new Set();
+var fileChecks = new WeakMap();
 
 function clearSelection() {
   pendingFiles = [];
   byId("selectionList").replaceChildren();
   byId("fileReview").hidden = true;
-  byId("folderHint").textContent = "Choose files to review them before uploading.";
+  byId("startClose").classList.remove("has-files");
+  byId("dropzone").textContent = "Choose files";
+  byId("stepReview").removeAttribute("aria-current");
+  byId("stepChoose").setAttribute("aria-current", "step");
+  byId("folderHint").textContent = "You’ll see where your files will go before you upload.";
 }
 
 function uploadDestination() {
@@ -760,46 +767,107 @@ function uploadDestination() {
   return null;
 }
 
+// Read only a small prefix locally. File interpretation stays with the server.
+async function inspectFile(file) {
+  var allowed = byId("fileInput").accept.split(",");
+  if (!allowed.some(function (ext) { return file.name.toLowerCase().endsWith(ext); })) {
+    return "Unsupported type. Save spreadsheets as CSV.";
+  }
+  if (!file.size) return "This file is empty.";
+  if (file.size > 5 * 1024 * 1024) return "Over 5 MB. Split this file into smaller files.";
+  if (!/\.(csv|tsv|json)$/i.test(file.name)) return "";
+  try {
+    var text = (await file.slice(0, 8192).text()).trim();
+    if (/^"?DAILY CLOSE"?[,;\t]/i.test(text) ||
+        (/^\{/.test(text) && /"kpis"\s*:/.test(text) && /"headline"\s*:/.test(text))) {
+      return "Already a report. Open it in Accountant instead of uploading it as sales.";
+    }
+    if (file.size <= 8192 && (!text || (!/\.json$/i.test(file.name) && !/[\r\n]/.test(text)))) {
+      return "No data rows yet. Fill in the template and save it again.";
+    }
+    return "";
+  } catch (_) {
+    return "Could not read this file. Save a local copy and try again.";
+  }
+}
+
 function reviewSelection() {
   if (!pendingFiles.length) return;
   var dest = uploadDestination();
-  byId("buildReport").textContent = "Upload files & build report";
-  var allowed = byId("fileInput").accept.split(",");
   var size = 0;
-  var error = "";
+  var invalid = false;
+  var checking = false;
   var list = byId("selectionList");
   list.replaceChildren();
-  pendingFiles.forEach(function (file) {
+  pendingFiles.forEach(function (file, index) {
     size += file.size;
+    var problem = fileChecks.get(file);
+    if (problem === undefined) checking = true;
+    if (problem) invalid = true;
     var li = document.createElement("li");
-    li.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KB";
+    var info = document.createElement("div");
+    info.textContent = file.name;
+    var detail = document.createElement("small");
+    detail.textContent = problem || (problem === undefined ? "Checking on this device…" : Math.ceil(file.size / 1024) + " KB");
+    if (problem) detail.className = "problem";
+    info.appendChild(detail);
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-btn";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", "Remove " + file.name);
+    remove.disabled = state.loading;
+    remove.onclick = function () {
+      pendingFiles.splice(index, 1);
+      hideError();
+      if (pendingFiles.length) reviewSelection();
+      else clearSelection();
+      var buttons = list.querySelectorAll("button");
+      (buttons[Math.min(index, buttons.length - 1)] || byId("dropzone")).focus();
+    };
+    li.append(info, remove);
     list.appendChild(li);
-    if (!allowed.some(function (ext) { return file.name.toLowerCase().endsWith(ext); })) {
-      error = "Choose supported files such as CSV, TXT or invoice images.";
-    } else if (!file.size) error = "Remove empty files and select the files again.";
-    else if (file.size > 5 * 1024 * 1024) error = "Each file must be 5 MB or smaller.";
   });
+  var error = "";
   if (pendingFiles.length > 25 || size > 10 * 1024 * 1024) error = "Choose up to 25 files, 10 MB total.";
-  if (!dest || dest.hostname.endsWith(".github.io")) error = "This page has no upload server. Open the local app or enter your server in settings below.";
+  else if (invalid) error = "Remove the flagged files to continue. Your other files will stay selected.";
+  else if (!dest || dest.hostname.endsWith(".github.io")) error = "This page has no upload server. Open the local app or enter your server in settings below.";
   var local = dest && ["localhost","127.0.0.1","[::1]"].includes(dest.hostname);
-  byId("uploadNotice").textContent = error || "Your files and shop name will go to " + dest.origin +
+  var notice = byId("uploadNotice");
+  notice.classList.toggle("problem", !!error);
+  notice.textContent = error || "Your files and shop name will go to " + dest.origin +
     ". " + (local ? "" : "Use only a trusted server. Keep real data off public demos. ") +
     "The server removes temporary uploads after processing." +
-    (state.close ? " A new report replaces this one and its draft edits." : "");
-  byId("buildReport").disabled = !!error;
+    (state.close ? " A new report replaces this one, including draft edits and check marks." : "");
+  byId("buildReport").disabled = state.loading || checking || !!error;
   byId("buildReport").dataset.destination = dest ? dest.href : "";
+  byId("buildReport").textContent = "Upload files & build report";
   byId("selectionTitle").textContent = "Review " + pendingFiles.length + (pendingFiles.length === 1 ? " file" : " files");
   byId("fileReview").hidden = false;
+  byId("startClose").classList.add("has-files");
+  byId("dropzone").textContent = "Add more files";
+  byId("stepChoose").removeAttribute("aria-current");
+  byId("stepReview").setAttribute("aria-current", "step");
   byId("folderHint").textContent = "Nothing has been uploaded yet.";
 }
 
-function loadFolderHint(files) {
+async function loadFolderHint(files) {
   if (state.loading || !files || !files.length) return;
   hideError();
-  pendingFiles = Array.from(files);
+  var added = [];
+  Array.from(files).forEach(function (file) {
+    if (pendingFiles.includes(file)) return;
+    pendingFiles.push(file);
+    added.push(file);
+  });
   byId("startClose").open = true;
   reviewSelection();
-  byId("selectionTitle").focus();
+  byId("selectionTitle").focus({preventScroll:true});
+  byId("startClose").scrollIntoView({block:"nearest"});
+  await Promise.all(added.map(async function (file) {
+    fileChecks.set(file, await inspectFile(file));
+  }));
+  if (added.some(function (f) { return pendingFiles.includes(f); }) && !state.loading) reviewSelection();
 }
 
 function showReport(close, source, restored) {
@@ -809,6 +877,8 @@ function showReport(close, source, restored) {
     return {name: f.name, size: f.size, ts: Date.now()};
   }) : [];
   draftEdits.clear();
+  handledReplies.clear();
+  byId("vaultBillsInput").value = "";
   document.querySelectorAll("#report input[type=search], #report .toolbar select").forEach(function (field) {
     if (field.tagName === "SELECT") field.selectedIndex = 0;
     else field.value = "";
@@ -842,7 +912,7 @@ function showReport(close, source, restored) {
 
 async function loadDemo() {
   if (state.loading) return;
-  if (state.close && !confirm("Replace this view and any draft edits with a sample report?")) return;
+  if ((state.close || pendingFiles.length) && !confirm("Open the sample? This clears selected files, draft edits and check marks in this tab.")) return;
   var seed = getSeed();
   if (seed === 42 && window.OMNI_SAMPLE) return showReport(window.OMNI_SAMPLE, "demo");
   setLoading(true, "Loading sample…");
@@ -913,33 +983,34 @@ function downloadCSV() {
   toast("Report CSV prepared.");
 }
 
+function reportCSVCell(v) {
+  var s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (typeof v === "string" && /^\s*[=+@-]/.test(s)) s = "'" + s;
+  return _ledgerCsvEscape(s);
+}
+
 function closeToCSVText(close) {
   var rows = [];
-  function q(v) {
-    var s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-    if (typeof v === "string" && /^\s*[=+@-]/.test(s)) s = "'" + s;
-    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-  rows.push(["DAILY CLOSE", close.date, (state.source === "demo" ? "Sample · " : "") + close.headline].map(q).join(","));
-  rows.push("", "metric,value", ["shop",close.shop].map(q).join(","));
+  rows.push(["DAILY CLOSE", close.date, (state.source === "demo" ? "Sample · " : "") + close.headline].map(reportCSVCell).join(","));
+  rows.push("", "metric,value", ["shop",close.shop].map(reportCSVCell).join(","));
   Object.keys(close.kpis).forEach(function (key) {
-    rows.push([key,close.kpis[key]].map(q).join(","));
+    rows.push([key,close.kpis[key]].map(reportCSVCell).join(","));
   });
   rows.push("", "do_today_n,do_today");
-  (close.do_today || []).forEach(function (task,i) { rows.push([i+1,task].map(q).join(",")); });
+  (close.do_today || []).forEach(function (task,i) { rows.push([i+1,task].map(reportCSVCell).join(",")); });
   rows.push("");
-  rows.push(["product", "on_hand", "sold_7d", "days_left", "reorder_qty_14d", "supplier", "urgency", "citation"].map(q).join(","));
+  rows.push(["product", "on_hand", "sold_7d", "days_left", "reorder_qty_14d", "supplier", "urgency", "citation"].map(reportCSVCell).join(","));
   var rs = (close && close.reorder_sheet) || [];
   for (var j = 0; j < rs.length; j++) {
     var r = rs[j] || {};
-    rows.push([r.product, r.on_hand, r.sold_7d, r.days_left, r.reorder_qty, r.supplier, r.urgency, r.citation].map(q).join(","));
+    rows.push([r.product, r.on_hand, r.sold_7d, r.days_left, r.reorder_qty, r.supplier, r.urgency, r.citation].map(reportCSVCell).join(","));
   }
   rows.push("");
-  rows.push(["leak", "amount_usd", "note", "evidence"].map(q).join(","));
+  rows.push(["leak", "amount_usd", "note", "evidence"].map(reportCSVCell).join(","));
   var lk = (close && close.money_leaks) || [];
   for (var m = 0; m < lk.length; m++) {
     var l = lk[m] || {};
-    rows.push([l.leak, l.amount_usd, trunc(l.note, 160), l.evidence].map(q).join(","));
+    rows.push([l.leak, l.amount_usd, trunc(l.note, 160), l.evidence].map(reportCSVCell).join(","));
   }
   return rows.join("\n") + "\n";
 }
@@ -1122,12 +1193,12 @@ function priorityBadge(p) {
 function channelLabel(c) {
   var s = String(c || "dm");
   if (s === "review") {
-    return "⭐ review";
+    return "Review";
   }
   if (s === "scenario") {
-    return "⚠ scenario";
+    return "Other issue";
   }
-  return "💬 dm";
+  return "Direct message";
 }
 
 /* --------------------------------------------------------------------- */
@@ -1248,26 +1319,12 @@ function renderHeadline(close) {
   var source = byId("reportSource");
   source.textContent = state.source === "demo" ? "Sample data" : "Your files";
   source.classList.toggle("sample", state.source === "demo");
-  var walk = byId("costWalk");
-  walk.replaceChildren();
-  [["Sales",k.gmv],["Fees",k.fees],["Shipping",k.shipping],["Product costs",k.cogs],["Estimated profit",k.true_profit]].forEach(function (item) {
-    var cell = document.createElement("div");
-    cell.textContent = item[0];
-    var amount = document.createElement("strong");
-    amount.textContent = fmtUSD(item[1]);
-    cell.appendChild(amount);
-    walk.appendChild(cell);
-  });
-  var notes = [];
-  if (!k.orders) notes.push("Add sales records to calculate profit.");
-  if (report.files_seen > report.files_ingested) notes.push("Used " + report.files_ingested + " of " + report.files_seen + " files. " +
-    (report.skipped_duplicates === report.files_seen - report.files_ingested ? "Duplicates skipped." : "Check for unreadable files."));
-  if (k.fees_estimated) notes.push("Some fees are estimates.");
-  var costs = close.sku_pnl || [];
-  if (costs.some(function (r) { return r.cogs_unmatched; }) || (k.orders && !k.cogs)) notes.push("Check missing product costs. Profit may be too high.");
-  if (costs.some(function (r) { return r.cogs_fuzzy_matched; })) notes.push("Check costs matched by similar product names.");
+  var profitTile = byId("kpiProfit").closest(".kpi");
+  profitTile.classList.add("profit");
+  profitTile.classList.toggle("loss", k.true_profit < 0);
+  renderSalesWalk(k);
+  renderChecks(close);
   byId("riskNote").textContent = replies.length ? "Reply risk is a rough estimate based on " + replies.length + " queued × " + fmtUSD(k.aov) + " average order. Actual refunds may differ." : "";
-  byId("reviewNotes").textContent = notes.join(" ");
   var actions = byId("nextActions");
   actions.replaceChildren();
   [["replies",replies,"Review replies"],["reorder",reorder,"Check restock list"],["leaks",leaks,"Check costs"],["listings",close.listing_fixes,"Review listings"]].forEach(function (item) {
@@ -1275,6 +1332,7 @@ function renderHeadline(close) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = actions.children.length ? "btn" : "btn btn-primary";
+    if (item[0] === "replies") btn.id = "jumpReplies";
     btn.textContent = item[2] + " (" + item[1].length + ")";
     btn.onclick = function () {
       switchTab(item[0]);
@@ -1283,6 +1341,106 @@ function renderHeadline(close) {
     };
     actions.appendChild(btn);
   });
+}
+
+// Only show a proportional bar when its non-negative parts actually tie to sales.
+function renderSalesWalk(k) {
+  var walk = byId("costWalk");
+  var bar = byId("salesStrip");
+  walk.replaceChildren();
+  bar.replaceChildren();
+  var rows = [["Sales", k.gmv], ["Fees", k.fees, "#c48628"], ["Shipping", k.shipping, "#577fb7"],
+    ["Product costs", k.cogs, "#898996"], ["Estimated profit", k.true_profit, "var(--green)"]];
+  var parts = rows.slice(1);
+  bar.hidden = !(k.gmv > 0 && parts.every(function (r) { return r[1] != null && r[1] >= 0; }) &&
+    parts.reduce(function (sum, r) { return sum + _ledgerToCents(r[1]); }, 0) === _ledgerToCents(k.gmv));
+  rows.forEach(function (row) {
+    var cell = document.createElement("div");
+    cell.textContent = row[0];
+    var amount = document.createElement("strong");
+    amount.textContent = row[1] == null ? "—" : fmtUSD(row[1]);
+    cell.appendChild(amount);
+    if (!bar.hidden && row[2] && row[1] > 0) {
+      var segment = document.createElement("i");
+      segment.style.flexGrow = String(row[1]);
+      segment.style.setProperty("--segment", row[2]);
+      cell.style.setProperty("--segment", row[2]);
+      cell.className = "part";
+      bar.appendChild(segment);
+    }
+    walk.appendChild(cell);
+  });
+}
+
+function uncertainCosts(close) {
+  return (close.sku_pnl || []).filter(function (r) {
+    return r.cogs_unmatched || r.cogs_fuzzy_matched || r.cogs_source === "heuristic_30pct";
+  });
+}
+
+// Leave costs blank so an estimate cannot become an invoice price by accident.
+function costWorksheet(rows) {
+  return ["product,unit_cost,supplier"].concat(rows.map(function (r) {
+    return [r.product, "", r.supplier].map(reportCSVCell).join(",");
+  })).join("\r\n") + "\r\n";
+}
+
+function renderChecks(close) {
+  var report = close.ingest_report || {};
+  var k = close.kpis;
+  var costs = uncertainCosts(close);
+  var list = byId("reviewNotes");
+  var checks = byId("reviewChecks");
+  var items = [];
+  list.replaceChildren();
+  checks.open = false;
+  function add(title, value, description) {
+    var li = document.createElement("li");
+    var name = document.createElement("b");
+    var amount = document.createElement("strong");
+    var detail = document.createElement("span");
+    name.textContent = title;
+    amount.textContent = value;
+    detail.textContent = description;
+    li.append(name, amount, detail);
+    list.appendChild(li);
+    return detail;
+  }
+  if (!k.orders) {
+    items.push("no orders");
+    add("Sales are missing", "", "Check that your orders file has sales amounts and completed orders. Start another report with the corrected file.");
+  }
+  if (costs.length) {
+    items.push(costs.length + (costs.length === 1 ? " product cost" : " product costs"));
+    costs.forEach(function (r) {
+      var reason = r.cogs_fuzzy_matched ? "Matched by a similar name. Compare with your supplier invoice." :
+        r.cogs_source === "heuristic_30pct" ? "No matching cost. Estimated at 30% of the average selling price." :
+        "No matching supplier cost. Check your invoice.";
+      var detail = add(r.product, r.unit_cogs != null ? fmtUSD(r.unit_cogs) + " each" : "Unknown", reason);
+      if (r.cogs_fuzzy_matched && r.cogs_citation) detail.textContent += " " + r.cogs_citation;
+    });
+    var instruction = add("Update these costs", "", "Fill in the price per unit in the worksheet. Merge it into your cost file, then start another report with the updated file and your orders.");
+    var download = document.createElement("button");
+    download.type = "button";
+    download.className = "text-btn no-print";
+    download.textContent = "Download cost worksheet (CSV)";
+    download.onclick = function () { saveTextFile("supplier_costs.csv", costWorksheet(costs), "text/csv"); };
+    instruction.append(document.createElement("br"), download);
+  } else if (k.orders && !k.cogs) {
+    items.push("product costs");
+    add("No product costs recorded", "", "If you paid for products, add supplier costs and rebuild the report. Profit may be overstated.");
+  }
+  if (k.fees_estimated) {
+    items.push("estimated fees");
+    add("Some fees were estimated", "", "Compare the total of " + fmtUSD(k.fees) + " with your payment statement. Fill in any missing fees in your orders file.");
+  }
+  if (report.files_seen > report.files_ingested) {
+    items.push("skipped files");
+    add("Files used", report.files_ingested + " of " + report.files_seen,
+      "Check for duplicate files, empty rows or unreadable exports. Compare sales with your store before relying on this report.");
+  }
+  checks.hidden = !items.length;
+  byId("reviewHeading").textContent = "Check before using these figures — " + items.join(", ");
 }
 
 /**
@@ -1354,7 +1512,7 @@ function renderCounts(close) {
   }
   set("countToday", (close.do_today || []).length || 3);
   set("countReorder", (close.reorder_sheet || []).length);
-  set("countReplies", (close.reply_queue || []).length);
+  set("countReplies", (close.reply_queue || []).length - handledReplies.size);
   set("countLeaks", (close.money_leaks || []).length);
   set("countListings", (close.listing_fixes || []).length);
   var rep = close.ingest_report || {};
@@ -1557,6 +1715,9 @@ function filteredReplies(rows) {
   var pr = state.filters.priority || "all";
   var ch = state.filters.channel || "all";
   return (rows || []).filter(function (r) {
+    var filter = state.filters.handled;
+    if (filter === "open" && handledReplies.has(r)) return false;
+    if (filter === "handled" && !handledReplies.has(r)) return false;
     if (pr !== "all" && String(r.priority) !== pr) {
       return false;
     }
@@ -1587,31 +1748,27 @@ function renderReplies(close) {
     return;
   }
   box.innerHTML = "";
-  if (!close || !(close.reply_queue || []).length) {
-    if (meta) {
-      meta.textContent = "No replies yet. [index.html:replies-meta]";
-    }
-    box.textContent = "No customer replies flagged in these files.";
-    if (meta) meta.textContent = "";
-    return;
-  }
-  var rows = filteredReplies(close.reply_queue || []);
-  if (meta) {
-    var k = (close.kpis || {});
-    meta.textContent = rows.length + " of " + (close.reply_queue || []).length +
-      " drafts · " + fmtUSD(k.money_at_risk_usd) + " at risk · " +
-      "urgent messages first";
-  }
+  var queue = close && close.reply_queue || [];
+  var rows = filteredReplies(queue);
+  var open = queue.length - handledReplies.size;
+  var jump = byId("jumpReplies");
+  if (jump) jump.textContent = open ? "Review replies (" + open + ")" : "All replies handled ✓";
+  byId("btnCopyAllReplies").disabled = !rows.some(function (r) { return !handledReplies.has(r); });
+  byId("replyProgress").hidden = !queue.length;
+  byId("replyMeter").max = queue.length || 1;
+  byId("replyMeter").value = handledReplies.size;
+  byId("replyTally").textContent = handledReplies.size + " of " + queue.length + " handled · " + open + " left";
+  byId("countReplies").textContent = String(open);
+  meta.textContent = rows.length !== queue.length ? "Showing " + rows.length + " of " + queue.length + " replies." : "";
   if (!rows.length) {
-    var p = document.createElement("p");
-    p.className = "muted small";
-    p.textContent = "No drafts match filter.";
-    box.appendChild(p);
+    box.textContent = !queue.length ? "No customer replies flagged in these files." :
+      !open && state.filters.handled === "open" ? "All caught up. Choose Handled to review or undo." : "No matches. Try another search or filter.";
     return;
   }
   rows.forEach(function (r, idx) {
     var card = document.createElement("article");
-    card.className = "reply-card";
+    var handled = handledReplies.has(r);
+    card.className = "reply-card" + (handled ? " handled" : "");
     var top = document.createElement("div");
     top.className = "reply-top";
     var who = document.createElement("span");
@@ -1631,7 +1788,11 @@ function renderReplies(close) {
     draft.value = replyText(r);
     draft.setAttribute("aria-label", "Edit reply for " + (r.customer || "customer"));
     draft.placeholder = "Write your reply here";
-    draft.oninput = function () { draftEdits.set(r, draft.value); };
+    draft.oninput = function () {
+      draftEdits.set(r, draft.value);
+      btn.disabled = !draft.value.trim();
+      reset.hidden = false;
+    };
     card.appendChild(draft);
     var mrow = document.createElement("div");
     mrow.className = "reply-meta";
@@ -1643,11 +1804,33 @@ function renderReplies(close) {
     btn.className = "btn";
     btn.type = "button";
     btn.textContent = "Copy reply";
-    btn.setAttribute("aria-label", "Copy reply draft " + (idx + 1));
-    btn.addEventListener("click", function () {
-      copyText(replyText(r) + " " + String(r.citation || ""));
-    });
-    mrow.appendChild(btn);
+    btn.disabled = !draft.value.trim();
+    btn.setAttribute("aria-label", "Copy reply for " + (r.customer || "customer"));
+    btn.onclick = function () { copyText(replyText(r)); };
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "btn handle-reply";
+    toggle.textContent = handled ? "Handled ✓ · Undo" : "Mark handled";
+    toggle.onclick = function () {
+      if (handled) handledReplies.delete(r);
+      else handledReplies.add(r);
+      renderReplies(close);
+      var next = box.querySelectorAll(".handle-reply");
+      (next[Math.min(idx, next.length - 1)] || byId("filterHandled")).focus();
+    };
+    var reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "text-btn";
+    reset.textContent = "Reset draft";
+    reset.hidden = !draftEdits.has(r);
+    reset.onclick = function () {
+      draftEdits.delete(r);
+      draft.value = replyText(r);
+      btn.disabled = !draft.value.trim();
+      reset.hidden = true;
+      draft.focus();
+    };
+    mrow.append(btn, toggle, reset);
     card.appendChild(mrow);
     box.appendChild(card);
   });
@@ -1990,6 +2173,7 @@ function initFilters() {
   bindFilter("searchListings", "qListings", renderListings, true);
   bindFilter("filterUrgency", "urgency", renderReorder, false);
   bindFilter("sortReorder", "sortReorder", renderReorder, false);
+  bindFilter("filterHandled", "handled", renderReplies, false);
   bindFilter("filterPriority", "priority", renderReplies, false);
   bindFilter("filterChannel", "channel", renderReplies, false);
   bindFilter("filterLeak", "leak", renderLeaks, false);
@@ -2013,7 +2197,11 @@ function initControls() {
   byId("apiInput").addEventListener("input", reviewSelection);
   byId("btnDemo").onclick = loadDemo;
   byId("buildReport").onclick = function () { uploadCloseFiles(); };
-  byId("cancelFiles").onclick = clearSelection;
+  byId("cancelFiles").onclick = function () {
+    clearSelection();
+    hideError();
+    byId("dropzone").focus();
+  };
   byId("btnCSV").onclick = downloadCSV;
   byId("btnPrintTop").onclick = function () { window.print(); };
   byId("btnClearCache").onclick = function () {
@@ -2031,7 +2219,7 @@ function initControls() {
 }
 
 /**
- * Copy all reply drafts (joined, with citations).
+ * Copy the visible, unhandled drafts without private source notes.
  * cite: [app.js:copy]
  */
 function copyAllReplies() {
@@ -2039,7 +2227,7 @@ function copyAllReplies() {
     toast("No replies to copy.");
     return Promise.resolve(false);
   }
-  var text = filteredReplies(state.close.reply_queue || []).map(replyText).filter(function (t) { return t.trim(); }).join("\n\n---\n\n");
+  var text = filteredReplies(state.close.reply_queue || []).filter(function (r) { return !handledReplies.has(r); }).map(replyText).filter(function (t) { return t.trim(); }).join("\n\n---\n\n");
   if (!text) return toast("No visible drafts to copy.");
   return copyText(text);
 }
@@ -2206,13 +2394,11 @@ function initKeyboard() {
       }
       return;
     }
-    if (typing) {
-      return;
-    }
-    if (e.metaKey || e.ctrlKey || e.altKey) {
+    if (typing || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) {
       return;
     }
     var k = String(e.key || "");
+    if (!state.close && k.toLowerCase() !== "d") return;
     if (k >= "1" && k <= "9") {
       var idx = parseInt(k, 10) - 1;
       if (TAB_ORDER[idx]) {
@@ -2715,7 +2901,7 @@ function getTaxVaultPct() {
  * @returns {Object}
  * cite: [app.js:safe-to-spend]
  */
-function computeSafeToSpend(close, taxPct) {
+function computeSafeToSpend(close, taxPct, otherBills) {
   var pct = isFinite(Number(taxPct)) ? Math.max(0, Math.min(50, Number(taxPct))) : getTaxVaultPct();
   var k = (close && close.kpis) || {};
   var profit = Number(k.true_profit);
@@ -2745,12 +2931,14 @@ function computeSafeToSpend(close, taxPct) {
     });
     restock = Math.round(restock * 100) / 100;
   }
-  var safe = Math.round((profit - taxReserve - restock) * 100) / 100;
+  var bills = Math.max(0, _ledgerToCents(otherBills));
+  var safe = (_ledgerToCents(profit) - _ledgerToCents(taxReserve) - _ledgerToCents(restock) - bills) / 100;
   return {
     true_profit: Math.round(profit * 100) / 100,
     tax_pct: pct,
     tax_vault: taxReserve,
-    urgent_restock: Math.round(restock * 100) / 100,
+    urgent_restock: _ledgerToCents(restock) / 100,
+    other_bills: bills / 100,
     safe_to_spend: safe,
   };
 }
@@ -2781,27 +2969,37 @@ function renderSafeToSpend(close) {
     if (bSafe) { bSafe.style.width = "0%"; }
     return;
   }
-  var w = computeSafeToSpend(close, pct);
-  if (pEl) { pEl.textContent = fmtUSD(w.true_profit); }
-  if (tEl) { tEl.textContent = "−" + fmtUSD(w.tax_vault); }
-  if (rEl) { rEl.textContent = "−" + fmtUSD(w.urgent_restock); }
-  if (sEl) {
-    sEl.textContent = (w.safe_to_spend < 0 ? "−" : "") + fmtUSD(Math.abs(w.safe_to_spend));
-    sEl.style.color = w.safe_to_spend >= 0 ? "var(--ok, #059669)" : "var(--danger, #dc2626)";
+  var billInput = byId("vaultBillsInput");
+  var validTax = byId("taxVaultPct").validity.valid;
+  if (!validTax || !billInput.validity.valid) {
+    byId("vaultSafeLabel").textContent = "Amount left";
+    sEl.parentNode.style.removeProperty("--balance-color");
+    byId("vaultTaxLbl").textContent = "Tax set-aside";
+    pEl.textContent = rEl.textContent = "—";
+    tEl.textContent = byId("vaultBills").textContent = sEl.textContent = "—";
+    nEl.textContent = !validTax ? "Enter a percentage from 0 to 50 with up to two decimals." : "Enter a bill amount from $0 to $999,999,999 with up to two decimals.";
+    bSafe.parentNode.hidden = true;
+    return;
   }
-  var denom = Math.max(0.01, w.true_profit);
-  var wTax = w.true_profit > 0 ? Math.min(100, Math.round((w.tax_vault / denom) * 1000) / 10) : 0;
-  var wRes = w.true_profit > 0 ? Math.min(100 - wTax, Math.round((w.urgent_restock / denom) * 1000) / 10) : 0;
-  var wSafe = w.true_profit > 0 && w.safe_to_spend > 0 ? Math.max(0, Math.round((100 - wTax - wRes) * 10) / 10) : 0;
-  if (bTax) { bTax.style.width = wTax + "%"; }
-  if (bRes) { bRes.style.width = wRes + "%"; }
-  if (bSafe) { bSafe.style.width = wSafe + "%"; }
-  if (nEl) {
-    nEl.textContent = w.safe_to_spend < 0
-      ? "Shortfall of " + fmtUSD(-w.safe_to_spend) + ". The planned amounts exceed estimated profit."
-      : "This is a planning estimate. No money moves and no tax payment is made.";
+  var w = computeSafeToSpend(close, pct, billInput.value);
+  pEl.textContent = fmtUSD(w.true_profit);
+  tEl.textContent = "−" + fmtUSD(w.tax_vault);
+  rEl.textContent = "−" + fmtUSD(w.urgent_restock);
+  byId("vaultBills").textContent = "−" + fmtUSD(w.other_bills);
+  var short = w.safe_to_spend < 0;
+  byId("vaultSafeLabel").textContent = short ? "Shortfall" : "Amount left";
+  sEl.textContent = fmtUSD(Math.abs(w.safe_to_spend));
+  sEl.parentNode.style.setProperty("--balance-color", short ? "var(--red)" : "var(--green-dark)");
+  bSafe.parentNode.hidden = short || w.true_profit <= 0;
+  if (!bSafe.parentNode.hidden) {
+    [bTax, bRes, byId("vaultBarBills"), bSafe].forEach(function (bar, index) {
+      var amount = [w.tax_vault, w.urgent_restock, w.other_bills, w.safe_to_spend][index];
+      bar.style.width = (100 * amount / w.true_profit) + "%";
+    });
   }
-  byId("vaultBarSafe").parentNode.hidden = w.safe_to_spend < 0 || w.true_profit <= 0;
+  nEl.textContent = short ? "Your plan exceeds estimated profit by " + fmtUSD(-w.safe_to_spend) + "." :
+    "This estimate only changes here. Other bills are excluded from exports. No money moves.";
+
 }
 
 /**
@@ -4721,10 +4919,9 @@ function initV2Controls() {
       }
     } catch (e) { /* ignore */ }
     var onTaxChange = function () {
-      if (taxInp.value === "" && document.activeElement === taxInp) return;
-      var v = Math.max(0, Math.min(50, Math.round(Number(taxInp.value) || 0)));
-      taxInp.value = String(v);
-      try { localStorage.setItem(LS.taxPct, String(v)); } catch (e) { /* ignore */ }
+      if (taxInp.validity.valid) {
+        try { localStorage.setItem(LS.taxPct, taxInp.value); } catch (e) { /* ignore */ }
+      }
       renderSafeToSpend(state.close);
       renderCpaExportReady(state.close);
     };
@@ -4732,6 +4929,7 @@ function initV2Controls() {
     taxInp.addEventListener("change", onTaxChange);
     taxInp.addEventListener("blur", onTaxChange);
   }
+  byId("vaultBillsInput").oninput = function () { renderSafeToSpend(state.close); };
   bindClick("btnRunCfo", function () { runCfoBrief(); });
   bindClick("btnDownloadCfoHtml", function () { downloadCfoHtml(); });
   bindClick("btnVerifyTop", function () { switchTab("proof"); verifyCurrentClose(); });
@@ -4843,6 +5041,10 @@ function boot() {
   var params = new URLSearchParams(location.search);
   if (["1","true"].includes(params.get("demo")) || ["#demo", "#cfoStudio"].includes(location.hash)) {
     loadDemo();
+  } else if (location.hash === "#templates") {
+    renderClose(null);
+    byId("templates").open = true;
+    byId("templates").querySelector("summary").focus();
   } else if (cached && cached.server === getApiBase()) {
     showReport(cached.close, cached.source, true);
   } else {

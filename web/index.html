@@ -9,7 +9,7 @@
   <meta property="og:description" content="Explore a sample report, test a business scenario or check a proof.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/showcase.css">
+  <link rel="stylesheet" href="./assets/showcase.css?v=65fef52ea4">
   <style>
     /* Scoped Edition 3.1 Interactive Working-Capital Runway Simulator (#runway-studio) */
     .runway-studio {
@@ -1256,11 +1256,6 @@
     .studio-panel-hidden {
       display: none !important;
     }
-    .docs-article p,
-    .docs-article li {
-      overflow-wrap: anywhere;
-      min-width: 0;
-    }
     @media (max-width: 640px) {
       .studio-tabs-bar {
         padding: 0.5rem;
@@ -1339,15 +1334,14 @@
         <a href="#proof-lab">Trust &amp; proof</a>
         <a href="#cash-studio">Calculators</a>
         <a href="./accountant/index.html">Accountant</a>
-        <a href="#living-docs">Docs</a>
       </nav>
 
       <div class="masthead-actions">
-        <button id="openPaletteBtn" class="cmd-k-trigger" type="button" aria-label="Open command and documentation search">
+        <button id="openPaletteBtn" class="cmd-k-trigger" type="button" aria-label="Search actions and tools" aria-haspopup="dialog">
           <span>Search</span>
           <span class="kbd">⌘K</span>
         </button>
-        <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to Obsidian Vault dark mode">☾</button>
+        <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to dark mode">☾</button>
         <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Open Daily Close</a>
         <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
       </div>
@@ -1369,7 +1363,7 @@
             <a class="btn btn-primary" href="./close/index.html?demo=1">Try a sample report</a>
             <a class="btn btn-ghost" href="./guide/index.html">How it works</a>
           </div>
-          <p class="hero-note">For private shop data, <a href="./guide/index.html#dev">run Omni-One locally</a>. Only use sample files on public demos.</p>
+          <p class="hero-note">For private shop data, <a href="./guide/index.html#dev">run Omni-One locally</a>. Use sample files on public demos.</p>
         </div>
         <section class="workbench" aria-label="Sample shop calculations">
           <div class="example-heading">Sample reports <span>USD</span></div>
@@ -1383,15 +1377,15 @@
             <dl id="exampleFigures"></dl>
             <div class="example-bar" aria-hidden="true"></div>
             <p class="example-next" id="spUrgentNote"></p>
+            <a class="example-link" id="adjustExample" href="./guide/index.html#calculator">Change these numbers <span aria-hidden="true">→</span></a>
           </div>
         </section>
       </div>
     </section>
     <nav class="wrap shortcuts" aria-label="Explore the portal">
-      <a href="#get-started">Get started</a><a href="#proof-lab">Check a figure</a>
+      <a href="#get-started">Get started</a><a href="./guide/index.html#files">CSV templates</a><a href="#proof-lab">Check a figure</a>
       <a href="#cash-studio">Plan for costs</a><a href="#studio-deck">9 Studios</a>
-      <a href="#diagrams-atlas">Diagrams</a><a href="#living-docs">Handbook</a>
-      <a href="#code-craft">Code</a><a href="#mcp-theater">AI tools</a>
+      <a href="#diagrams-atlas">Diagrams</a><a href="#launch-doors">Workspaces</a>
     </nav>
     <section id="get-started" class="chapter chapter-sunken" aria-labelledby="getStartedTitle">
       <div class="wrap">
@@ -2717,325 +2711,74 @@
     </section>
 
     <!-- ===================================================================
-         Chapter 03B — Visual Diagrams & Charting Atlas (8 Pure Vector SVGs)
+         Diagrams
          =================================================================== -->
     <section id="diagrams-atlas" class="chapter" aria-labelledby="diagramsAtlasTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">03B · Visual Diagrams &amp; Charting Atlas</div>
-            <h2 id="diagramsAtlasTitle" class="chapter-title">Explore eight diagrams</h2>
+            <div class="chapter-num">03B · Diagrams</div>
+            <h2 id="diagramsAtlasTitle" class="chapter-title">Follow the numbers</h2>
           </div>
-          <p class="chapter-lead">Compare sample costs, see benchmark results or follow the data from a sales file to its proof. Open a diagram full size to read the details.</p>
+          <p class="chapter-lead">Choose a diagram to see how a report works.</p>
         </header>
 
         <div id="diagramAtlasShell" class="diagram-atlas-shell reveal">
-          <div class="diagram-tabs-bar" role="tablist" aria-label="Visual Architecture and Charging Diagrams">
-            <button type="button" role="tab" class="studio-tab active" data-diagram-tab="05" aria-selected="true">05 · $0 vs SaaS Charging</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="06" aria-selected="false">06 · 8-Channel Fee Rates</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="07" aria-selected="false">07 · 44-Engine Latency</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="08" aria-selected="false">08 · Quad-Facade Map</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="01" aria-selected="false">01 · Morning Close Flow</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="02" aria-selected="false">02 · VCP Merkle Proof</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="03" aria-selected="false">03 · MCP Architecture</button>
-            <button type="button" role="tab" class="studio-tab" data-diagram-tab="04" aria-selected="false">04 · Profit breakdown</button>
-            <button type="button" role="tab" class="studio-tab studio-tab-all" data-diagram-grid="true" aria-pressed="false">Show All 8 Grid</button>
+          <div class="diagram-tabs-bar" role="group" aria-label="Choose a diagram">
+            <button type="button" class="studio-tab active" data-diagram-tab="04" aria-pressed="true">Profit breakdown</button>
+            <button type="button" class="studio-tab" data-diagram-tab="01" aria-pressed="false">Daily Close</button>
+            <button type="button" class="studio-tab" data-diagram-tab="06" aria-pressed="false">Selling fees</button>
+            <button type="button" class="studio-tab" data-diagram-tab="05" aria-pressed="false">Software costs</button>
+            <button type="button" class="studio-tab" data-diagram-tab="02" aria-pressed="false">Proof checks</button>
+            <button type="button" class="studio-tab" data-diagram-tab="03" aria-pressed="false">AI connections</button>
+            <button type="button" class="studio-tab" data-diagram-tab="07" aria-pressed="false">Benchmarks</button>
+            <button type="button" class="studio-tab studio-tab-all" data-diagram-grid="true" aria-pressed="false" aria-controls="diagramOverviewGrid">Show all</button>
           </div>
 
           <div id="diagramStage" class="diagram-stage-wrap">
             <div class="diagram-stage-frame">
-              <img id="diagramStageImg" src="./assets/diagrams/05-saas-vs-local-charging-cost.svg" alt="Omni-One Cost and Charging Architecture — $0 Local-First vs Cloud Finance Stacks" width="1120" height="480" decoding="async">
+              <img id="diagramStageImg" src="./assets/diagrams/04-safe-to-spend-waterfall.svg" alt="Sample profit breakdown" width="1120" height="450" decoding="async">
             </div>
-
             <div class="diagram-stage-meta">
-              <div class="diagram-stage-copy">
-                <div id="diagramStageCategory" class="diagram-stage-kicker">Pricing &amp; Charging Economics · Diagram 05</div>
-                <h3 id="diagramStageTitle" class="diagram-stage-title">Cost &amp; Charging Architecture — $0 Local-First vs. Cloud Finance Stacks</h3>
-                <p id="diagramStageCaption" class="diagram-stage-caption">
-                  Compares annualized TCO of Omni-One Apache-2.0 ($0/yr forever, $0 per-seat charging, $0 LLM fees, 0% GMV cut) against illustrative SMB ($3,600–$9,600/yr) and Series-A ($24,000–$72,000/yr) stacks across local, Docker, and air-gapped deployment modes.
-                </p>
-                <div id="diagramStageSource" class="diagram-stage-source">Source: render.yaml · docker-compose.yml · README.md · SELLER_MAX_LLM_USD=0.0</div>
-                <div id="diagramStageHighlights" class="diagram-highlights">
-                  <span class="diagram-highlight-chip">$0 / yr Forever License</span>
-                  <span class="diagram-highlight-chip">0% GMV Take-Rate</span>
-                  <span class="diagram-highlight-chip">$0 LLM Arithmetic Tax</span>
-                </div>
-              </div>
+              <p id="diagramStageCaption" class="diagram-stage-caption" aria-live="polite">After costs, the sample shop earned $169.09. Setting aside money for taxes and stock leaves $86.82.</p>
               <div class="diagram-stage-actions">
-                <a id="diagramOpenBtn" class="btn btn-ghost" href="./assets/diagrams/05-saas-vs-local-charging-cost.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-                <a id="diagramDownloadBtn" class="btn btn-primary" href="./assets/diagrams/05-saas-vs-local-charging-cost.svg" download="05-saas-vs-local-charging-cost.svg">Download .svg</a>
+                <a id="diagramOpenBtn" class="btn btn-ghost" href="./assets/diagrams/04-safe-to-spend-waterfall.svg" target="_blank" rel="noopener">Open full size ↗</a>
+                <a id="diagramDownloadBtn" class="btn btn-primary" href="./assets/diagrams/04-safe-to-spend-waterfall.svg" download>Download SVG</a>
               </div>
             </div>
-
-            <div id="diagramOverviewGrid" class="diagram-overview-grid diagram-grid-hidden" aria-label="All 8 Architecture and Charging Diagrams Grid"></div>
+            <div id="diagramOverviewGrid" class="diagram-overview-grid diagram-grid-hidden" aria-label="All diagrams"></div>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================
-         Chapter 04 — Living Documentation Monograph Reader (28 Chapters)
-         =================================================================== -->
-    <section id="living-docs" class="chapter chapter-sunken" aria-labelledby="livingDocsTitle">
-      <div class="wrap">
-        <header class="chapter-head reveal">
-          <div>
-            <div class="chapter-num">04 · Living Documentation</div>
-            <h2 id="livingDocsTitle" class="chapter-title">Find a topic</h2>
-          </div>
-          <p class="chapter-lead">Choose a chapter or use Search to jump to a tool. Figures and timings in the handbook are examples from specific releases.</p>
-        </header>
-
-        <div class="docs-shell reveal">
-          <aside class="docs-rail" aria-label="Documentation chapters">
-            <div class="docs-rail-head">
-              <span>Handbook · 28 Chapters</span>
-              <span>v4.1</span>
-            </div>
-            <div id="docsNavList" class="docs-nav-list"></div>
-          </aside>
-          <article id="docsArticle" class="docs-article" aria-live="polite"></article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         Chapter 05 — Source Code Gallery & 4-Layer Engineering Contract Grid
-         =================================================================== -->
-    <section id="code-craft" class="chapter" aria-labelledby="codeCraftTitle">
-      <div class="wrap">
-        <header class="chapter-head reveal">
-          <div>
-            <div class="chapter-num">05 · Inside the Codebase</div>
-            <h2 id="codeCraftTitle" class="chapter-title">How the calculations work</h2>
-          </div>
-          <p class="chapter-lead">Browse code examples and the four layers of the project. For the current implementation, see <a href="https://github.com/hlguo1/omni-one/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a>.</p>
-        </header>
-
-        <div class="code-gallery-grid reveal">
-          <div id="codeGemList" class="gem-list" role="tablist" aria-label="Inspect production source modules"></div>
-          <div id="codeStage" class="code-stage" role="tabpanel" aria-live="polite"></div>
-        </div>
-
-        <details class="reference">
-          <summary>Architecture decisions by release</summary>
-          <div><code>ADR-0001</code> <code>ADR-0002</code> <code>ADR-0003</code> <code>ADR-0004</code> <code>ADR-0005</code> <code>ADR-0006</code> <code>ADR-0007</code> <code>ADR-0008</code> <code>ADR-0009</code> <code>ADR-0010</code> <code>ADR-0011</code> <code>ADR-0012</code> <code>ADR-0013</code> <code>ADR-0014</code> <code>ADR-0015</code> <code>ADR-0016</code> <code>ADR-0017</code> <code>ADR-0018</code> <code>ADR-0019</code> <code>ADR-0020</code> <code>ADR-0021</code> <code>ADR-0022</code></div>
-        </details>
-        <div class="arch-contract reveal" aria-label="Four-Layer Engineering Contract Grid">
-          <div class="arch-contract-head">
-            <div>
-              <div class="arch-contract-kicker">4-Layer Engineering Contract</div>
-              <h3 class="arch-contract-title">From file to report</h3>
-            </div>
-            <div class="arch-guarantees" aria-label="Project checks">
-              <span class="guarantee-pill ok">Ruff linting</span>
-              <span class="guarantee-pill ok">Mypy checks</span>
-              <span class="guarantee-pill ok">Warning checks</span>
-              <span class="guarantee-pill ok">PEP 561 py.typed</span>
-              <span class="guarantee-pill">Property tests</span>
-            </div>
-          </div>
-
-          <div class="arch-layers-grid">
-            <article class="arch-layer">
-              <div class="arch-layer-top">
-                <span class="arch-layer-num">L1 · Foundation</span>
-                <span class="arch-layer-arrow" aria-hidden="true">→</span>
-              </div>
-              <h4>Foundation Parsers</h4>
-              <p>
-                Commerce file parsers and optional OCR extract records and attach source references..
-              </p>
-              <div class="arch-modules">
-                <code>connectors/shopify.py · etsy.py</code>
-                <code>connectors/amazon.py · tiktok.py</code>
-                <code>connectors/stripe.py · square.py</code>
-                <code>packs/omnichannel.py · core/vision.py</code>
-              </div>
-              <div class="arch-layer-foot">9,312 rows/sec · benchmark example</div>
-            </article>
-
-            <article class="arch-layer">
-              <div class="arch-layer-top">
-                <span class="arch-layer-num">L2 · Compute</span>
-                <span class="arch-layer-arrow" aria-hidden="true">→</span>
-              </div>
-              <h4>Close Engines &amp; 45 Pure Sidecars</h4>
-              <p>
-                12 autonomous close engines plus 45 pure sidecars &amp; orchestrators — FASB ASC 842 / IFRS 16 Lease Accounting &amp; 5-Year CAPM/WACC DCF Valuation (<code>ADR-0022</code>), ASC 740 Corporate Tax Provision &amp; 8-Engine Board Pack Orchestrator (<code>ADR-0021</code>), Corporate Treasury FDIC Sweep &amp; ASC 330 Perpetual Inventory Costing (<code>ADR-0020</code>), Debt Schedule, Bank Covenants &amp; ASC 606 Deferred Revenue Waterfall (<code>ADR-0019</code>), Startup Cap Table &amp; Multi-Entity Intercompany Consolidation (<code>ADR-0018</code>), Employer Payroll Burden &amp; Parcel Shipping Carrier DIM/GSR Auditor (<code>ADR-0017</code>), FP&amp;A Budget-vs-Actuals &amp; Supplier OTIF Scorecard (<code>ADR-0016</code>), B2B Wholesale AR Aging (CECL) &amp; Promo Margin Auditor (<code>ADR-0015</code>), GAAP 3-Statement Financial Package &amp; Multi-Warehouse Inventory Rebalancer (<code>ADR-0014</code>), Multi-Processor Payout Reconciler &amp; Visa VAMP / MC ECP Chargeback Shield (<code>ADR-0013</code>), Subscription MRR/NRR &amp; 51-Jurisdiction US Nexus (<code>ADR-0012</code>), 10-Engine Autonomous CFO Brief (<code>ADR-0011</code>), Ad-Spend POAS, Landed-Cost Tariff Shield (<code>ADR-0010</code>), Dead-Stock, 1099-K Tax Season, Pricing, Cash Runway, Cohorts, 8-Channel Fee Auditor, Portfolio Consolidator (<code>ADR-0007</code>), Margin Sentinel, Audit Packets, 12-currency FX, GL &amp; Close Diff.
-              </p>
-              <div class="arch-modules">
-                <code>packs/lease_accounting.py · valuation_engine.py</code>
-                <code>packs/tax_provision.py · board_pack.py</code>
-                <code>packs/treasury_sweep.py · inventory_costing.py</code>
-                <code>packs/financial_statements.py · cfo_orchestrator.py</code>
-              </div>
-              <div class="arch-layer-foot">$0.00 LLM math · 0¢ ASC 842/DCF/GAAP drift</div>
-            </article>
-
-            <article class="arch-layer">
-              <div class="arch-layer-top">
-                <span class="arch-layer-num">L3 · Integrity</span>
-                <span class="arch-layer-arrow" aria-hidden="true">→</span>
-              </div>
-              <h4>VCP v1, Property tests, ASC 842 &amp; DCF</h4>
-              <p>
-                RFC-6962/8785 Merkle trees (9.59ms / 500 claims · live <code>#vcp-studio</code> &amp; <code>#board-studio</code> verifiers), 6-way ASC 842 ROU/Liability/Footnote maturity tie-out &amp; 4-way CAPM/WACC DCF / EV-Bridge / monotonic sensitivity proofs (ADR-0022), 8-engine depth-3 Merkle-of-Merkles Master Root &amp; 5-way ASC 740 tax provision / ETR / IRC §6655 conservation (ADR-0021), exact integer-cent FDIC sweep &amp; US T-bill ladder + ASC 330 GAFS/LIFO-reserve/LCNRV conservation (ADR-0020), exact debt amortization, RBF true effective APR &amp; ASC 606 SSP/rollforward/ST+LT deferred-revenue conservation (ADR-0019), exact rational cap-table &amp; 5-way ASC 830 intercompany conservation (ADR-0018), payroll/shipping/FP&amp;A/CECL/GAAP tie-outs (ADR-0014..0017), 10-engine <code>cfo_brief_merkle_root</code> (ADR-0011), hierarchical <code>portfolio_merkle_root</code> (ADR-0007), balanced CPA journals &amp; reproducible 13-file <code>.zip</code> + stdlib <code>verify.py</code> (ADR-0005).
-              </p>
-              <div class="arch-modules">
-                <code>core/proof.py · packs/lease_accounting.py · valuation_engine.py</code>
-                <code>packs/board_pack.py · tax_provision.py</code>
-                <code>packs/audit_packet.py (verify.py)</code>
-                <code>packs/watcher.py · infra/store.py</code>
-              </div>
-              <div class="arch-layer-foot">916.7/s verify · property tests</div>
-            </article>
-
-            <article class="arch-layer">
-              <div class="arch-layer-top">
-                <span class="arch-layer-num">L4 · Surfaces</span>
-                <span class="arch-layer-arrow arch-layer-done" aria-hidden="true">✓</span>
-              </div>
-              <h4>Quad-Facade MCP v4.1 (62 Tools) / CLI / REST / SDKs</h4>
-              <p>
-                Quad-Facade Modular Architecture (<code>ADR-0008</code>–<code>ADR-0022</code>, mapped in <code>ARCHITECTURE.md</code>): <code>mcp_server.py</code> → <code>mcp/</code> (62 tools · 41 URIs · 4 prompts), <code>cli.py</code> → <code>cli_commands/</code> (42 commands/tabs · 6.6ms), <code>api/ops.py</code> → <code>api/routes/</code>, <code>client.py</code> → <code>sdk/</code> (6.0ms · 0 <code># type: ignore</code>), 9 Live Zero-CDN SVG Studios (<code>#runway-studio</code>, <code>#poas-studio</code>, <code>#nexus-studio</code>, <code>#vcp-studio</code>, <code>#captable-studio</code>, <code>#debt-studio</code>, <code>#treasury-studio</code>, <code>#board-studio</code>, <code>#valuation-studio</code>) + 2 Executive Browser PWA Studios (<code>/close/#cfoStudio</code> &amp; <code>/accountant/#statementsStudio</code>), and <code>@omni-one/sdk-ts</code> v4.1 (432/432 checks, 49 endpoints).
-              </p>
-              <div class="arch-modules">
-                <code>client.py → sdk/{transport,core_closes,finance_sidecars,ops_sidecars}.py</code>
-                <code>api/ops.py → api/routes/{meta,seller_sidecars,domain_closes}.py</code>
-                <code>cli.py → cli_commands/ · mcp_server.py → mcp/ (62 tools)</code>
-                <code>sdks/ts/ (v4.1 · 432/432 checks · 49 endpoints)</code>
-              </div>
-              <div class="arch-layer-foot">Quad-Facade · 44-Engine Benchmarks</div>
-            </article>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         Chapter 06 — Modular MCP v4.1 (62 Tools · 41 URIs) & CLI Command Theater (42 Tabs!)
-         =================================================================== -->
-    <section id="mcp-theater" class="chapter chapter-sunken" aria-labelledby="mcpTheaterTitle">
-      <div class="wrap">
-        <header class="chapter-head reveal">
-          <div>
-            <div class="chapter-num">06 · AI-Native Adoption &amp; MCP v4.1 (62 Tools · 41 URIs)</div>
-            <h2 id="mcpTheaterTitle" class="chapter-title">Connect an AI client</h2>
-          </div>
-          <p class="chapter-lead">Use MCP to let an assistant call calculation tools. The terminal below shows sample output. Copy a command to run it yourself after installation.</p>
-        </header>
-
-        <details class="reference"><summary>62 Tools · 41 URIs · 4 Prompts</summary>
-          <p>39 fixed resources and 2 URI templates. Selected resource addresses are listed below.</p>
-          <div><code>omni://shop/lease-accounting</code> <code>omni://shop/valuation</code> <code>omni://shop/tax-provision</code> <code>omni://shop/board-pack</code> <code>omni://shop/treasury-sweep</code> <code>omni://shop/inventory-costing</code> <code>omni://shop/debt-covenants</code> <code>omni://shop/rev-rec</code> <code>omni://shop/cap-table</code> <code>omni://shop/intercompany</code> <code>omni://shop/payroll</code> <code>omni://shop/shipping-audit</code> <code>omni://shop/budget-variance</code> <code>omni://shop/suppliers</code> <code>omni://shop/ar-aging</code> <code>omni://shop/promo-audit</code> <code>omni://shop/statements</code> <code>omni://shop/rebalance</code> <code>omni://shop/payouts</code> <code>omni://shop/chargebacks</code> <code>omni://shop/subscriptions</code> <code>omni://shop/nexus</code> <code>omni://shop/cfo-brief</code> <code>omni://shop/ad-roas</code> <code>omni://shop/landed-cost</code> <code>omni://shop/dead-stock</code> <code>omni://shop/tax-season</code> <code>omni://shop/pricing</code> <code>omni://shop/runway</code> <code>omni://shop/cohorts</code> <code>omni://shop/fee-audit</code> <code>omni://portfolio/consolidated</code> <code>omni://shop/sentinel</code> <code>omni://shop/audit-manifest</code> <code>omni://shop/ledger</code></div>
-        </details>
-        <div class="theater-grid reveal">
-          <div class="terminal-frame">
-            <div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="CLI and MCP workflows">
-              <button class="term-tab active" type="button" data-session="onboard">01 · onboard</button>
-              <button class="term-tab" type="button" data-session="mcp">02 · mcp install</button>
-              <button class="term-tab" type="button" data-session="prove">03 · prove</button>
-              <button class="term-tab" type="button" data-session="watch">04 · watch</button>
-              <button class="term-tab" type="button" data-session="ledger">05 · ledger</button>
-              <button class="term-tab" type="button" data-session="diff">06 · diff</button>
-              <button class="term-tab" type="button" data-session="audit-packet">07 · audit-packet</button>
-              <button class="term-tab" type="button" data-session="fx">08 · fx</button>
-              <button class="term-tab" type="button" data-session="sentinel">09 · sentinel</button>
-              <button class="term-tab" type="button" data-session="notify">10 · notify</button>
-              <button class="term-tab" type="button" data-session="fee-audit">11 · fee-audit</button>
-              <button class="term-tab" type="button" data-session="portfolio">12 · portfolio</button>
-              <button class="term-tab" type="button" data-session="runway">13 · runway</button>
-              <button class="term-tab" type="button" data-session="cohorts">14 · cohorts</button>
-              <button class="term-tab" type="button" data-session="tax-season">15 · tax-season</button>
-              <button class="term-tab" type="button" data-session="pricing">16 · pricing</button>
-              <button class="term-tab" type="button" data-session="landed-cost">17 · landed-cost</button>
-              <button class="term-tab" type="button" data-session="dead-stock">18 · dead-stock</button>
-              <button class="term-tab" type="button" data-session="ad-roas">19 · ad-roas</button>
-              <button class="term-tab" type="button" data-session="cfo">20 · cfo</button>
-              <button class="term-tab" type="button" data-session="subscriptions">21 · subscriptions</button>
-              <button class="term-tab" type="button" data-session="nexus">22 · nexus</button>
-              <button class="term-tab" type="button" data-session="payouts">23 · payouts</button>
-              <button class="term-tab" type="button" data-session="chargebacks">24 · chargebacks</button>
-              <button class="term-tab" type="button" data-session="statements">25 · statements</button>
-              <button class="term-tab" type="button" data-session="rebalance">26 · rebalance</button>
-              <button class="term-tab" type="button" data-session="ar-aging">27 · ar-aging</button>
-              <button class="term-tab" type="button" data-session="promo-audit">28 · promo-audit</button>
-              <button class="term-tab" type="button" data-session="budget-variance">29 · budget-variance</button>
-              <button class="term-tab" type="button" data-session="suppliers">30 · suppliers</button>
-              <button class="term-tab" type="button" data-session="payroll">31 · payroll</button>
-              <button class="term-tab" type="button" data-session="shipping-audit">32 · shipping-audit</button>
-              <button class="term-tab" type="button" data-session="cap-table">33 · cap-table</button>
-              <button class="term-tab" type="button" data-session="intercompany">34 · intercompany</button>
-              <button class="term-tab" type="button" data-session="debt-covenants">35 · debt-covenants</button>
-              <button class="term-tab" type="button" data-session="rev-rec">36 · rev-rec</button>
-              <button class="term-tab" type="button" data-session="treasury-sweep">37 · treasury-sweep</button>
-              <button class="term-tab" type="button" data-session="inventory-costing">38 · inventory-costing</button>
-              <button class="term-tab" type="button" data-session="tax-provision">39 · tax-provision</button>
-              <button class="term-tab" type="button" data-session="board-pack">40 · board-pack</button>
-              <button class="term-tab" type="button" data-session="lease-accounting">41 · lease-accounting</button>
-              <button class="term-tab" type="button" data-session="valuation">42 · valuation</button>
-            </div>
-            <div class="terminal-body">
-              <div class="term-cmd-bar">
-                <code id="terminalCmdCode">omni-one onboard</code>
-                <button id="terminalCopyBtn" class="term-copy" type="button" data-copy="omni-one onboard">Copy</button>
-              </div>
-              <pre id="terminalOutput" class="term-output"></pre>
-            </div>
-          </div>
-
-          <div class="mcp-catalog">
-            <div class="mcp-head">
-              <h3>MCP v4.1 Surface Inventory</h3>
-              <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">62 Tools · 41 URIs · 4 Prompts</span>
-            </div>
-
-            <div id="mcpFilterBar" class="mcp-filters" role="group" aria-label="Filter MCP tools by category">
-              <button class="filter-btn active" type="button" data-filter="all">All (62)</button>
-              <button class="filter-btn" type="button" data-filter="core">Core (6)</button>
-              <button class="filter-btn" type="button" data-filter="proof">Proof (5)</button>
-              <button class="filter-btn" type="button" data-filter="sidecar">Sidecars (39)</button>
-              <button class="filter-btn" type="button" data-filter="domain">Domain (12)</button>
-            </div>
-
-            <div id="mcpToolList" class="tool-list"></div>
-
-            <div class="mcp-uri-block">
-              <div><strong>Live Resources &amp; Templates (41 URIs · 39 Concrete + 2 Templates)</strong></div>
-              <div><code>omni://shop/lease-accounting</code> · <code>omni://shop/valuation</code> · <code>omni://shop/tax-provision</code></div>
-              <div><code>omni://shop/board-pack</code> · <code>omni://shop/treasury-sweep</code> · <code>omni://shop/inventory-costing</code></div>
-              <div><code>omni://shop/debt-covenants</code> · <code>omni://shop/rev-rec</code> · <code>omni://shop/cap-table</code></div>
-              <div><code>omni://shop/intercompany</code> · <code>omni://shop/payroll</code> · <code>omni://shop/shipping-audit</code></div>
-              <div><code>omni://shop/budget-variance</code> · <code>omni://shop/suppliers</code> · <code>omni://shop/ar-aging</code></div>
-              <div><code>omni://shop/promo-audit</code> · <code>omni://shop/statements</code> · <code>omni://shop/rebalance</code></div>
-              <div><code>omni://shop/payouts</code> · <code>omni://shop/chargebacks</code> · <code>omni://shop/subscriptions</code></div>
-              <div><code>omni://shop/nexus</code> · <code>omni://shop/cfo-brief</code> · <code>omni://shop/ad-roas</code></div>
-              <div><code>omni://shop/latest</code> · <code>omni://shop/tax-reserve</code> · <code>omni://shop/ledger</code></div>
-              <div><code>omni://shop/audit-manifest</code> · <code>omni://shop/sentinel</code> · <code>omni://shop/fee-audit</code> · <code>omni://portfolio/consolidated</code> · <code>omni://shop/runway</code> · <code>omni://shop/cohorts</code> · <code>omni://shop/tax-season</code> · <code>omni://shop/pricing</code> · <code>omni://shop/landed-cost</code> · <code>omni://shop/dead-stock</code> · <code>omni://shop/checklist</code> · <code>omni://vcp/spec</code> · <code>omni://shop/{shop}/history</code> · <code>omni://shop/{shop}/claim/{claim_id}</code></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         Chapter 07 — Three Doors to Launch
+         Chapter 04 — Workspaces
          =================================================================== -->
     <section id="launch-doors" class="chapter" aria-labelledby="launchDoorsTitle">
       <div class="wrap">
         <header class="chapter-head reveal">
           <div>
-            <div class="chapter-num">07 · Launch Applications</div>
+            <div class="chapter-num">04 · Next steps</div>
             <h2 id="launchDoorsTitle" class="chapter-title">Open a workspace</h2>
           </div>
-          <p class="chapter-lead">Use the browser for samples and offline proof checks. Uploads and API reports require an Omni-One server.</p>
         </header>
-
         <div class="doors-grid reveal">
-          <article class="door-col"><h3>Daily Close</h3><p>Check sales and draft replies. Full view includes product profit and accounting exports.</p><a class="btn btn-primary" href="./close/index.html">Start a report</a><a href="./close/index.html#cfoStudio">Browser CFO Studio · sample</a></article>
-          <article class="door-col"><h3>Accountant</h3><p>Review figures, check a proof or inspect an unzipped audit packet.</p><a class="btn btn-primary" href="./accountant/index.html">Review a report</a><a href="./accountant/index.html#statementsStudio">3-Statement Studio</a></article>
-          <article class="door-col"><h3>Guide</h3><p>Prepare files, try a profit calculation or set up a local server.</p><a class="btn btn-primary" href="./guide/index.html">Read the guide</a><a href="./seller.html">Classic Seller OS</a></article>
+          <article class="door-col">
+            <h3>Daily Close</h3>
+            <p>Turn sales files into a profit report and draft customer replies.</p>
+            <a class="btn btn-primary" href="./close/index.html">Start a report</a>
+          </article>
+          <article class="door-col">
+            <h3>Accountant</h3>
+            <p>Check a figure or compare two reports in your browser.</p>
+            <a class="btn btn-ghost" href="./accountant/index.html">Review a report</a>
+          </article>
+          <article class="door-col">
+            <h3>Guide</h3>
+            <p>Get CSV templates and learn how to run the app locally.</p>
+            <a class="btn btn-ghost" href="./guide/index.html">Read the guide</a>
+          </article>
         </div>
       </div>
     </section>
@@ -3050,39 +2793,34 @@
         <strong>Omni-One v4.1</strong> · Apache-2.0
       </div>
       <nav class="colophon-links" aria-label="Footer links">
-        <a href="./close/index.html">Daily Close PWA</a>
-        <a href="./accountant/index.html">Accountant PWA</a>
-        <a href="./guide/index.html">Visual Guide</a>
+        <a href="./reference.html">Developer tools</a>
         <a href="./seller.html">Classic Seller OS</a>
         <a href="./assets/close-sample.json">Sample JSON</a>
         <a href="https://github.com/hlguo1/omni-one/blob/main/docs/API.md">API docs</a>
-        <a href="https://github.com/hlguo1/omni-one" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/hlguo1/omni-one" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </footer>
 
   <!-- =====================================================================
-       Universal ⌘K Command & Documentation Palette
+       Portal search
        ===================================================================== -->
-  <div id="cmdPaletteBackdrop" class="palette-backdrop" role="dialog" aria-modal="true" aria-label="Search documentation, MCP tools, and actions">
-    <div class="palette-dialog">
+  <dialog id="cmdPaletteBackdrop" class="palette-dialog" aria-label="Search actions and tools">
       <div class="palette-search-row">
-        <span class="mono" style="color:var(--emerald);font-weight:700">⌘</span>
-        <input id="cmdPaletteInput" class="palette-input" type="text" placeholder="Jump to any of 28 docs, 62 MCP tools, lease-accounting, valuation, #valuation-studio, #board-studio, or tamper test…" autocomplete="off">
-        <span class="kbd">ESC</span>
+        <input id="cmdPaletteInput" class="palette-input" type="text" placeholder="Find a task or tool" aria-label="Search actions and tools" autocomplete="off" autofocus>
+        <button id="cmdPaletteClose" type="button" class="btn btn-ghost">Close</button>
       </div>
       <div id="cmdPaletteResults" class="palette-results"></div>
       <div class="palette-foot">
-        <span>↑↓ navigate · ↵ open · esc close</span>
-        <span>Omni-One v4.1 Index</span>
+        <span>↑↓ navigate · Enter to open · Esc to close</span>
+        <span id="cmdPaletteCount" role="status"></span>
       </div>
-    </div>
-  </div>
+  </dialog>
 
   <div id="showcaseToast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./assets/crypto-vcp.js"></script>
-  <script src="./assets/docs-data.js"></script>
-  <script src="./assets/showcase.js"></script>
+  <script src="./assets/docs-data.js?v=357c8836c4"></script>
+  <script src="./assets/showcase.js?v=da74e15d5b"></script>
 </body>
 </html>
