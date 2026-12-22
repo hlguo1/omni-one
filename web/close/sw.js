@@ -5,12 +5,13 @@
 /* No CDN, no network dependency. $0. cite: [sw.js:CLOSE_V1] */
 "use strict";
 
-var CACHE_NAME = "CLOSE_V10";
+var CACHE_NAME = "CLOSE_V13";
 var SHELL = [
   "./",
   "./index.html",
   "./app.js",
   "./sample.js",
+  "./practice.js",
   "./templates/orders.csv",
   "./templates/supplier_costs.csv",
   "./templates/inventory.csv",

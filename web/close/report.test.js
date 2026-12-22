@@ -8,7 +8,7 @@ const proofs = require("../assets/crypto-vcp.js");
 
 function load() {
   const page = vm.createContext({window: {}, document: {readyState:"loading", addEventListener() {}, getElementById() {return null;}}});
-  for (const file of ["sample.js", "app.js"]) {
+  for (const file of ["sample.js", "practice.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(__dirname + "/" + file, "utf8"), page);
   }
   return page;
@@ -36,6 +36,8 @@ test("offline demo links use the current shell and leave server requests alone",
   }
   assert.equal(await request("?demo=1"), scope + "index.html");
   assert.equal(await request("index.html?demo=1&tab=replies"), scope + "index.html");
+  assert.equal(await request("index.html?practice=mugs"), scope + "index.html");
+  assert.equal(await request("practice.js", "GET", "cors"), scope + "practice.js");
   assert.equal(await request("templates/orders.csv", "GET", "cors"), scope + "templates/orders.csv");
   assert.equal(request("/api/v1/seller/close", "POST"), undefined);
   assert.equal(request("/api/v1/seller/close.csv"), undefined);
@@ -140,6 +142,9 @@ test("sample, proof lab certificates and accountant agree", async () => {
   const page = load();
   const sample = page.window.OMNI_SAMPLE;
   const proof = sample.full_proof;
+  for (const key of ["inputs_root", "evidence_root", "close_digest", "chain_hash"]) {
+    assert.match(proof[key], /^[0-9a-f]{64}$/, key);
+  }
   assert.equal(page.computeSafeToSpend(sample,25).safe_to_spend,86.82);
   assert.equal(page.computeSafeToSpend({kpis:{true_profit:1.02}},25).tax_vault,0.26);
   assert.equal((await accountant.verifyVcpOffline(proof,sample,proof.chain_hash)).verified,true);
@@ -155,8 +160,95 @@ test("sample, proof lab certificates and accountant agree", async () => {
   }
 });
 
+test("a one-cent change in the Portal fails in Accountant and leaves the sample intact", async () => {
+  const key = "kpi:true_profit";
+  const copy = proofs.buildDownloadableCertificate(key, 169.10);
+  assert.equal(copy.verified, false);
+  assert.equal((await accountant.verifyClaimDisclosureOffline(copy)).verified, false);
+  assert.equal(proofs.GOLDEN_PROOFS[key].claim.value, 169.09);
+  const original = proofs.buildDownloadableCertificate(key, 169.09);
+  assert.equal(original.verified, true);
+  assert.equal((await accountant.verifyClaimDisclosureOffline(original)).verified, true);
+});
+
 test("fee examples show the correct direction, including the fixed fee per order", () => {
   const fees = accountant.benchmarkFees(274,16.71,8);
   assert.equal(fees.find(f => f.id === "shopify").delta,-6.36);
   assert.equal(fees.find(f => f.id === "etsy").delta,12.92);
+});
+
+test("practice files use the downloadable headers and pass the normal upload checks", async () => {
+  const page = load();
+  const html = fs.readFileSync(__dirname + "/index.html", "utf8");
+  const accept = html.match(/id="fileInput"[^>]*accept="([^"]+)"/)[1];
+  page.document.getElementById = () => ({accept});
+  const files = page.window.OMNI_PRACTICE;
+  assert.deepEqual(Array.from(files, f => f.name), ["orders.csv", "supplier_costs.csv", "inventory.csv"]);
+  for (const {name, csv} of files) {
+    const template = fs.readFileSync(__dirname + "/templates/" + name, "utf8").trim();
+    assert.equal(csv.split("\r\n")[0], template);
+    assert.equal(await page.inspectFile({name, size:csv.length, slice:() => ({text:async () => csv})}), "");
+  }
+});
+
+test("quote drafts include only the selected supplier’s items and separate missing suppliers", () => {
+  const page = load();
+  const report = {locale:"en", shop:"Ceramics", reorder_sheet:[
+    {supplier:"A", product:"Mug", reorder_qty:3},
+    {supplier:"B", product:"Tea pot", reorder_qty:4},
+    {supplier:" A ", product:"Plate", reorder_qty:1},
+    {supplier:"B", product:"Bowl", reorder_qty:0},
+    {supplier:"see inventory.csv supplier column", product:"Spoon", reorder_qty:2},
+    {supplier:"", product:"Fork", reorder_qty:2}
+  ]};
+  const original = JSON.stringify(report);
+  const quotes = page.supplierQuotes(report);
+  assert.deepEqual(Array.from(quotes, q => q.name), ["A", "B", "", ""]);
+  assert.match(quotes[0].draft, /Mug × 3\n• Plate × 1\n\nCeramics$/);
+  assert.doesNotMatch(quotes[0].draft, /Tea pot|Bowl|Spoon|Fork/);
+  assert.match(quotes[1].draft, /Tea pot × 4/);
+  assert.doesNotMatch(quotes[1].draft, /Bowl/);
+  assert.doesNotMatch(quotes[2].draft, /Fork|inventory.csv/);
+  assert.equal(JSON.stringify(report), original);
+});
+
+test("a single supplier needs no picker, switching preserves edits and reset affects only one draft", () => {
+  const page = load();
+  const fields = {};
+  function element() {
+    return {
+      children: [], setAttribute(key, val) { this[key] = val; }, removeAttribute(key) { delete this[key]; },
+      replaceChildren() { this.children = []; }, appendChild(el) { this.children.push(el); },
+      add(el) { this.children.push(el); }, focus() {}
+    };
+  }
+  page.document.createElement = element;
+  page.document.getElementById = id => fields[id] ||= element();
+  page.Option = function (label, value) { this.label = label; this.value = value; };
+  const report = page.window.OMNI_SAMPLE;
+  page.renderSupplierQuotes(report);
+  assert.equal(fields.supplierName.textContent, "Acme Textiles");
+  assert.ok(fields.supplierChoices.hidden && fields.supplierSelect.hidden && !fields.supplierName.hidden);
+  assert.doesNotMatch(fields.poPre.value, /our shop/);
+  const many = Array.from({length:6}, (_, n) => ({product:"Cup " + n, supplier:"Shop " + n, reorder_qty:n + 1}));
+  page.renderSupplierQuotes({reorder_sheet:many.slice(0, 2)});
+  assert.ok(!fields.supplierChoices.hidden && fields.supplierSelect.hidden);
+  fields.poPre.value = "My edited request";
+  fields.poPre.oninput();
+  fields.supplierChoices.children[1].onclick();
+  fields.poPre.value = " ";
+  fields.poPre.oninput();
+  assert.ok(fields.btnCopyPO2.disabled && fields.btnDownloadPO.disabled);
+  fields.resetQuote.onclick();
+  assert.match(fields.poPre.value, /Cup 1 × 2/);
+  fields.supplierChoices.children[0].onclick();
+  assert.equal(fields.poPre.value, "My edited request");
+  assert.equal(fields.quotePrint.textContent, fields.poPre.value);
+  page.renderSupplierQuotes({reorder_sheet:many});
+  assert.ok(fields.supplierChoices.hidden && !fields.supplierSelect.hidden);
+  fields.supplierSelect.selectedIndex = 5;
+  fields.supplierSelect.onchange();
+  assert.match(fields.poPre.value, /Cup 5 × 6/);
+  page.renderSupplierQuotes({reorder_sheet:[]});
+  assert.ok(fields.quoteBox.hidden && !fields.poPre.value && !fields.quotePrint.textContent);
 });

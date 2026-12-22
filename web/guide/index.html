@@ -5,298 +5,287 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="../close/icon.svg?v=22830da9d2">
   <title>Omni-One · Guide to Daily Close</title>
-  <style>
-    :root { color-scheme:light; --bg:#f7f7f8; --card:#fff; --ink:#151516; --soft:#52525d; --line:#dddde1; --good:#08684e; --bad:#b72c24; }
-    [data-theme="dark"] { color-scheme:dark; --bg:#171717; --card:#212121; --ink:#f6f6f6; --soft:#c3c3ca; --line:#434347; --good:#64ddba; --bad:#ffa99f; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.55 system-ui,sans-serif; }
-    .wrap { width:min(1040px,92%); margin:auto; }
-    header { background:var(--card); border-bottom:1px solid var(--line); }
-    header .wrap, nav, .actions, .presets { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; }
-    header .wrap { justify-content:space-between; padding:1rem 0; }
-    a { color:inherit; text-underline-offset:3px; }
-    .brand { display:flex; gap:.6rem; align-items:center; text-decoration:none; font-weight:650; }
-    nav a, .button, button { font:inherit; font-size:.92rem; cursor:pointer; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:2rem; padding:.55rem .95rem; text-decoration:none; }
-    :is(a,button):hover { text-decoration:underline; }
-    :focus-visible { outline:3px solid #478ac4; outline-offset:3px; }
-    .button, [aria-current="page"], [aria-pressed="true"] { background:var(--ink); color:var(--card); border-color:var(--ink); }
-    main { padding:clamp(1.25rem,4vw,3rem) 0 4rem; }
-    h1,h2,h3,p { margin:0; }
-    h1 { font-size:clamp(1.85rem,4vw,2.65rem); letter-spacing:-.04em; line-height:1.15; }
-    h2 { font-size:1.35rem; letter-spacing:-.025em; line-height:1.3; }
-    h3 { font-size:1.05rem; }
-    p { color:var(--soft); margin-top:.55rem; max-width:78ch; }
-    .roles { margin:1.5rem 0; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:clamp(1rem,3vw,1.65rem); margin:1rem 0; min-width:0; }
-    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; padding:0; list-style:none; counter-reset:step; margin:1.5rem 0; }
-    .steps li { counter-increment:step; min-width:0; font-size:.95rem; }
-    .steps li::before { content:counter(step); display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; width:2rem; aspect-ratio:1; font-weight:650; color:var(--good); margin-bottom:.7rem; }
-    .actions { gap:1.25rem; font-size:.95rem; }
-    details { border-top:1px solid var(--line); padding:.85rem 0; }
-    details:first-of-type { margin-top:1rem; }
-    summary { cursor:pointer; font-weight:550; }
-    code { overflow-wrap:anywhere; font-size:.9em; }
-    pre { background:var(--bg); padding:1rem; border-radius:.7rem; overflow:auto; }
-    pre code { font-size:.86rem; }
-    .presets { margin:1rem 0; }
-    .calc { display:grid; grid-template-columns:1fr 1fr; gap:1.6rem; }
-    .inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
-    label,.note { font-size:.88rem; color:var(--soft); }
-    input { width:100%; min-width:0; margin-top:.35rem; border:1px solid var(--line); padding:.65rem; font:inherit; font-size:1rem; background:var(--card); color:var(--ink); border-radius:.6rem; }
-    input:invalid { border-color:var(--bad); }
-    .results { padding:1.2rem; background:var(--bg); border-radius:.8rem; min-width:0; font-variant-numeric:tabular-nums; }
-    .results div { display:flex; gap:1rem; justify-content:space-between; flex-wrap:wrap; margin-bottom:.6rem; }
-    .results div:last-of-type { border-top:1px solid var(--line); padding-top:.7rem; font-weight:650; }
-    .results strong { overflow-wrap:anywhere; }
-    .meter { display:flex; height:.8rem; border-radius:.4rem; overflow:hidden; margin:.6rem 0 1rem; }
-    .meter[hidden] { display:none; }
-    #bCosts { background:#898996; }
-    #bTax { background:#cf8f36; }
-    #bRestock { background:#5382bf; }
-    #bSafe { background:#128267; }
-    .dot::before { content:""; display:inline-block; border-radius:50%; width:.62rem; height:.62rem; margin-right:.5rem; background:var(--swatch); }
-    #files, #calculator { scroll-margin-top:1rem; }
-    .examples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); gap:.85rem; margin:1rem 0; }
-    .examples article { background:var(--bg); border-radius:12px; padding:1rem; }
-    .examples p { font-size:.9rem; margin:.5rem 0 1rem; }
-    .examples a { font-size:.9rem; font-weight:600; }
-    .examples code { display:block; white-space:normal; font-size:.82rem; margin-bottom:.7rem; }
-    .jump { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; font-size:.95rem; margin:1rem 0; }
-    .inputs label:last-child { grid-column:1/-1; }
-    #bBills { background:#ab6861; }
-    @media (max-width:730px) {
-      .calc, .steps { grid-template-columns:minmax(0,1fr); }
-      .steps li { position:relative; padding-left:2.7rem; }
-      .steps li::before { position:absolute; left:0; }
-      nav { gap:.4rem; }
-      nav a,button { padding:.52rem .7rem; font-size:.86rem; }
-    }
-  </style>
+  <link rel="stylesheet" href="guide.css?v=8a46e98a14">
+  <link rel="stylesheet" href="../assets/app-header.css?v=dbb223ba86">
+  <script src="../assets/app-header.js?v=3f2ffc3c85"></script>
 </head>
 <body>
-  <header><div class="wrap">
-    <a class="brand" href="../index.html">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
-        <rect x="2" y="2" width="60" height="60" rx="14" fill="#0d0d0d"/>
-        <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 26 L16 16 H48 L52 26"/>
-          <path d="M12 26 H52"/>
-          <path d="M16 26 V46 H48 V26"/>
-          <path d="M28 46 V36 H36 V46"/>
-          <path d="M24 30 L30 34 L42 24" stroke="#9ee7c8"/>
-        </g>
-        <circle cx="47" cy="47" r="9" fill="#10a37f" stroke="#ffffff" stroke-width="2.5"/>
-        <path d="M43.5 47 L46 49.5 L51 44.5" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      Omni-One · Guide
-    </a>
-    <nav aria-label="Applications">
-      <a href="../index.html">Portal</a><a href="../close/index.html">Daily Close</a><a href="../accountant/index.html">Accountant</a>
-      <button id="themeBtn" aria-label="Toggle dark mode">◐</button>
-    </nav>
-  </div></header>
+  <header class="app-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">
+        <img src="../close/icon.svg?v=22830da9d2" width="30" height="30" alt="">
+        Omni-One · Guide
+      </a>
+      <nav aria-label="Applications">
+        <a href="../index.html">Portal</a>
+        <a href="../close/index.html">Daily Close</a>
+        <a href="../accountant/index.html">Accountant</a>
+        <button type="button" id="themeBtn" aria-label="Switch to dark mode">◐</button>
+      </nav>
+    </div>
+  </header>
   <main class="wrap">
-    <h1>What would you like to do?</h1>
-    <nav class="roles" aria-label="Choose a guide">
-      <a href="#owner" data-role="owner">Review my sales</a>
+    <nav class="topics" aria-label="Guide topics">
+      <a href="#owner" data-role="owner" aria-current="page">Get started</a>
+      <a href="#files" data-role="files">Prepare files</a>
+      <a href="#calculator" data-role="calculator">Profit calculator</a>
       <a href="#cpa" data-role="cpa">Check a report</a>
-      <a href="#dev" data-role="dev">Set up Omni-One</a>
+      <a href="#dev" data-role="dev">Local setup</a>
     </nav>
-    <section id="rp-owner">
-      <div class="card">
-        <h2>From sales files to a daily plan</h2>
-        <p>A daily close is a summary of the files you choose. Use exports for the same period. The report date tells you when it was made.</p>
-        <ol class="steps">
-          <li><h3>Choose your files</h3><p>Start with orders. Add product costs and inventory. Check the server address before you upload.</p></li>
-          <li><h3>Check your numbers</h3><p>Compare sales with your store. Open the cost checks to download a worksheet for missing or uncertain prices.</p></li>
-          <li><h3>Pick a next step</h3><p>Edit a reply or copy a supplier message. Send it yourself in your usual app. Download the CSV to keep a copy.</p></li>
-        </ol>
-        <div class="actions"><a class="button" href="../close/index.html?demo=1">See a sample report</a><a href="../close/index.html">Use my files</a><a href="#files">Get CSV templates</a><a href="#calculator">Try the calculator</a></div>
-      </div>
-      <div class="card" id="files" tabindex="-1">
-        <h2>Which files do I need?</h2>
-        <p>Start with orders. If you already have an export from your shop, try that first. Otherwise, download a blank template and fill it in. Each example below uses the same mug.</p>
-        <div class="examples">
-          <article><h3>Orders</h3><p>Two mugs sold for $30 total, with no fee and $3 shipping. Use one row per sale. A blank fee in this template triggers an estimate.</p>
-            <code>2026-10-01,X001,Blue Mug,2,30,0,3</code><a download href="../close/templates/orders.csv">Download orders.csv</a></article>
-          <article><h3>Product costs</h3><p>Each mug costs $5 from Local Clay. Keep the product name identical across all three files.</p>
-            <code>Blue Mug,5,Local Clay</code><a download href="../close/templates/supplier_costs.csv">Download supplier_costs.csv</a></article>
-          <article><h3>Inventory</h3><p>One mug is left in stock. Keep “inventory” in the filename so Daily Close can identify it.</p>
-            <code>Blue Mug,1,Local Clay</code><a download href="../close/templates/inventory.csv">Download inventory.csv</a></article>
+    <label class="topic-menu">Guide topic<select id="topicSelect"></select></label>
+
+    <section id="rp-owner" aria-labelledby="startTitle">
+      <div class="guide-start">
+        <div>
+          <p class="eyebrow">For shop owners</p>
+          <h1 id="startTitle">Your first Daily Close</h1>
+          <p class="intro">See what you earned, what’s running low and which customers need a reply.</p>
+          <ol class="steps">
+            <li><h2>Choose your orders</h2>
+              <p>Start with an orders CSV from your shop. Add product costs for profit and inventory for restock suggestions.</p>
+              <a href="#files">See the files you need →</a></li>
+            <li><h2>Check sales and costs</h2>
+              <p>Match sales to your store for the same dates. Check any estimated fees and missing costs before relying on profit.</p></li>
+            <li><h2>Choose what to do next</h2>
+              <p>Review stock or edit a reply. You decide what to order and send.</p>
+              <a href="#calculator">Plan for bills and restocking →</a></li>
+          </ol>
         </div>
-        <p><strong>Example profit is $17.</strong> Start with $30, subtract $3 shipping and $10 for two mugs. Save your files as CSV with the original column names.</p>
-        <p class="jump"><a href="../close/index.html">Open Daily Close</a><a href="#calculator">Try other numbers</a></p>
-        <details><summary>Using an existing export or invoice</summary>
-          <p>Export your orders as CSV. Include the product, quantity, sales amount, fees and shipping where available. A payout is money a processor sends you. Avoid counting it again as a sale.</p>
-          <p>Include supplier invoices for unit costs. A text invoice or supplier CSV is easier to check than a photo. Image reading depends on the server’s OCR setup. Confirm any estimated matches.</p>
+        <aside class="receipt-frame" aria-label="Sample report preview">
+          <div class="receipt">
+            <div class="receipt-heading">
+              <svg width="34" height="34" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 36V5h24v31l-4-3-4 3-4-3-4 3-4-3-4 3ZM14 12h12M14 18h6m5 0h1M14 24h6m5 0h1"/></svg>
+              <div><h2>Handmade goods</h2><p>8 sample orders · USD</p></div>
+            </div>
+            <dl>
+              <div><dt>Sales</dt><dd>$274.00</dd></div>
+              <div><dt>Selling fees</dt><dd>−$16.71</dd></div>
+              <div><dt>Shipping</dt><dd>−$24.00</dd></div>
+              <div><dt>Product costs</dt><dd>−$64.20</dd></div>
+              <div class="profit"><dt>Estimated profit</dt><dd>$169.09</dd></div>
+            </dl>
+            <a class="button wide" href="../close/index.html?demo=1">Open the sample report →</a>
+            <p class="note">Uses built-in data. No upload needed.</p>
+          </div>
+        </aside>
+      </div>
+      <div class="next">
+        <div><h2>Ready to use your files?</h2><p>Check where your files will go before uploading. For private data, <a href="#dev">run locally</a>.</p></div>
+        <a class="button" href="../close/index.html#new">Start a report →</a>
+      </div>
+    </section>
+
+    <section id="rp-files" aria-labelledby="filesTitle" hidden>
+      <p class="eyebrow">File templates</p>
+      <h1 id="filesTitle">Which files do I need?</h1>
+      <p class="intro">Start with an orders export or fill in a blank template. Save as CSV, keep the column names and use the same product names in every file.</p>
+      <div class="file-layout">
+        <div>
+          <div class="choices" id="fileChoices" role="group" aria-label="File to preview">
+            <button type="button" data-file="0" aria-pressed="true">Orders</button>
+            <button type="button" data-file="1" aria-pressed="false">Product costs</button>
+            <button type="button" data-file="2" aria-pressed="false">Inventory</button>
+          </div>
+          <div class="practice card">
+            <p class="eyebrow">Practice order</p>
+            <h2>Two blue mugs</h2>
+            <dl class="receipt-lines">
+              <div><dt>Sales</dt><dd>$30</dd></div>
+              <div><dt>Shipping</dt><dd>−$3</dd></div>
+              <div><dt>2 mugs at $5 each</dt><dd>−$10</dd></div>
+              <div class="profit"><dt>Estimated profit</dt><dd>$17</dd></div>
+            </dl>
+            <a class="button wide" href="../close/index.html?practice=mugs">Review 3 sample files →</a>
+            <p class="note">Daily Close asks before uploading. Building this report needs a server.</p>
+          </div>
+        </div>
+        <section class="sheet card" aria-labelledby="fileName">
+          <div aria-live="polite"><h2 id="fileName">orders.csv</h2><p id="filePurpose"></p></div>
+          <table>
+            <caption class="sr-only">Example row with the meaning of each column</caption>
+            <thead><tr><th>Column</th><th>Example</th><th>What to enter</th></tr></thead>
+            <tbody id="columns"></tbody>
+          </table>
+          <div class="actions">
+            <a id="templateLink" class="button" download href="../close/templates/orders.csv">Download blank CSV</a>
+            <button id="exampleDownload" class="link" type="button">Download filled example</button>
+          </div>
+        </section>
+      </div>
+      <div class="card more">
+        <h2>Before you upload</h2>
+        <details><summary>Already have exports or invoices?</summary>
+          <p>Use sales from the same period. A payout is money a processor sends you. Counting it again as a sale can inflate your total.</p>
+          <p>A supplier CSV or text invoice is easier to check than a photo. Reading photos depends on the server’s setup. Check estimated matches in the report.</p>
         </details>
-        <details><summary>Stock, messages and reviews</summary>
-          <p>Use <code>inventory.csv</code> with product, on-hand quantity and supplier for restock suggestions. Use <code>instagram_dm.txt</code> or <code>reviews.csv</code> for replies. Remove unnecessary personal details first.</p>
-          <p>Days left and suggested quantities use a seven-day sales rate and a 14-day target. Check seasonality and supplier delivery times before ordering.</p>
+        <details><summary>How do I get restock suggestions or reply drafts?</summary>
+          <p>Use seven days of orders and <code>inventory.csv</code>. Stock suggestions aim for 14 days of supply. Check seasonality and delivery times before ordering.</p>
+          <p>For replies, add <code>instagram_dm.txt</code> or <code>reviews.csv</code>. Remove unnecessary personal details first.</p>
         </details>
-        <details><summary>Where do files go?</summary>
-          <p>Daily Close sends up to 25 files to the selected server (5 MB each, 10 MB total). The server uses a temporary folder. Saving a report in the browser is optional. Only use sample data on public demos.</p>
-          <p>For processing on your own computer, <a href="#dev">start a local server</a>. Opening the HTML file alone lets you try the sample and calculator.</p>
+        <details><summary>Where do my files go?</summary>
+          <p>Daily Close sends up to 25 files to the server shown at review, with limits of 5 MB per file and 10 MB total. The server uses a temporary folder. Saving a report in your browser is optional.</p>
+          <p>Use only samples on public demos. For private files, <a href="#dev">run a local server</a>.</p>
         </details>
       </div>
-      <div class="card" id="calculator" tabindex="-1">
-        <h2>How much would be left?</h2>
-        <p>Try a sample or enter your own amounts in US dollars. Include each expense once. Your entries stay on this page.</p>
-        <div class="presets" aria-label="Examples">
-          <button data-preset="maya">Maker</button><button data-preset="carlos">Clothing shop</button><button data-preset="priya">Multiple shops</button><button data-preset="weekend">Busy weekend</button><button data-preset="tight">Restock shortfall</button>
-        </div>
-        <div class="calc">
+      <div class="next"><h2>Have your files ready?</h2><a class="button" href="../close/index.html#new">Start a report →</a></div>
+    </section>
+
+    <section id="rp-calculator" aria-labelledby="calcTitle" hidden>
+      <p class="eyebrow">Profit calculator</p>
+      <h1 id="calcTitle">What’s left after bills?</h1>
+      <p class="intro">Use totals for the same dates in US dollars. Count each cost once. Nothing is uploaded or saved.</p>
+      <div class="choices" role="group" aria-label="Choose a starting example">
+        <button data-preset="maya">Maker</button><button data-preset="carlos">Clothing shop</button>
+        <button data-preset="priya">Multiple shops</button><button data-preset="weekend">Busy weekend</button>
+        <button data-preset="tight">Restock shortfall</button>
+      </div>
+      <div class="calc card">
+        <div>
+          <h2>Sales and costs</h2>
           <div class="inputs">
             <label>Sales ($)<input id="cGmv" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
             <label>Fees ($)<input id="cFees" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
             <label>Shipping ($)<input id="cShip" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
             <label>Product costs ($)<input id="cCogs" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
+          </div>
+          <h2>Money to set aside</h2>
+          <div class="inputs">
             <label>Tax reserve (0–50%)<input id="cTaxPct" type="number" inputmode="decimal" min="0" max="50" step=".01" required></label>
             <label>Restocking ($)<input id="cRestock" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
-            <label>Other bills to cover ($)<input id="cBills" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
-          </div>
-          <div class="results" aria-live="polite" aria-atomic="true">
-            <span class="meter" id="meter" aria-hidden="true"><span id="bCosts"></span><span id="bTax"></span><span id="bRestock"></span><span id="bBills"></span><span id="bSafe"></span></span>
-            <div><span class="dot" style="--swatch:#898996">Total costs</span><strong id="lCosts"></strong></div>
-            <div>Estimated profit<strong id="oProfit"></strong></div>
-            <div><span class="dot" style="--swatch:#cf8f36">Tax set-aside</span><strong id="oTax"></strong></div>
-            <div><span class="dot" style="--swatch:#5382bf">Restocking</span><strong id="oRestock"></strong></div>
-            <div><span class="dot" style="--swatch:#ab6861">Other bills</span><strong id="oBills"></strong></div>
-            <div><span class="dot" style="--swatch:#128267" id="resultLabel">Remaining profit</span><strong id="oSafe"></strong></div>
-            <p class="note" id="calcNote"></p>
+            <label class="full">Other bills to cover ($)<input id="cBills" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required></label>
           </div>
         </div>
-        <p class="note">The reserve uses positive profit before other bills. This is a planning estimate. Check your bank balance, pending payouts and actual tax obligations separately.</p>
+        <div class="results">
+          <div class="answer" role="status" aria-atomic="true">
+            <span id="resultLabel">Amount left</span><strong id="oSafe"></strong>
+            <p id="calcNote"></p>
+          </div>
+          <span class="meter" id="meter" aria-hidden="true"><span id="bCosts"></span><span id="bTax"></span><span id="bRestock"></span><span id="bBills"></span><span id="bSafe"></span></span>
+          <dl>
+            <div><dt class="dot costs">Selling costs</dt><dd id="lCosts"></dd></div>
+            <div><dt>Estimated profit</dt><dd id="oProfit"></dd></div>
+            <div><dt class="dot tax">Tax reserve</dt><dd id="oTax"></dd></div>
+            <div><dt class="dot stock">Restocking</dt><dd id="oRestock"></dd></div>
+            <div><dt class="dot bills">Other bills</dt><dd id="oBills"></dd></div>
+          </dl>
+          <div class="compare">
+            <button id="setBaseline" type="button">Compare changes</button>
+            <p class="note" id="compareHint">Keep this result while you try another amount. Refreshing clears the comparison.</p>
+            <div id="baseline" hidden>
+              <p id="difference" role="status"></p>
+              <div class="actions">
+                <button class="link" id="restoreBase" type="button">Restore starting numbers</button>
+                <button class="link" id="endCompare" type="button">End comparison</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
+      <p class="note">The reserve uses positive profit before other bills. Check your bank balance, pending payouts and actual tax obligations separately.</p>
     </section>
-    <section id="rp-cpa" hidden>
-      <div class="card">
-        <h2>Check what a proof actually covers</h2>
-        <p>A proof is a set of digital fingerprints. It can show that figures match a particular report. You still need the original records to check whether sales are accurate and complete.</p>
-        <ol class="steps">
-          <li><h3>Choose the scope</h3><p>Use a disclosure certificate for one figure. For a full review, get the report JSON with its embedded proof or request both <code>close.json</code> and <code>proof.json</code>.</p></li>
-          <li><h3>Check the match</h3><p>Open “Check a proof” in Accountant. A certificate checks one claim against its evidence root. A proof alone cannot check the report’s figures.</p></li>
-          <li><h3>Confirm the reference</h3><p>Compare the evidence root or chain hash with a trusted copy obtained separately. Anyone replacing the entire bundle could also rebuild the hashes.</p></li>
-        </ol>
-        <div class="actions"><a class="button" href="../accountant/index.html#proofCheck">Open proof checker</a><a href="../index.html#proof-lab">Change $1 in a sample proof</a></div>
+    <section id="rp-cpa" aria-labelledby="reviewTitle" hidden>
+      <p class="eyebrow">Report review</p>
+      <h1 id="reviewTitle">What did you receive?</h1>
+      <p class="intro">Choose what you have. Accountant can review files in your browser.</p>
+      <div class="choices" id="reviewChoices" role="group" aria-label="Choose the files you received">
+        <button type="button" data-review="one" aria-pressed="true">One report</button>
+        <button type="button" data-review="two" aria-pressed="false">Two reports</button>
+        <button type="button" data-review="proof" aria-pressed="false">Proof file</button>
+        <button type="button" data-review="folder" aria-pressed="false">Audit folder</button>
       </div>
-      <div class="card">
-        <h2>Compare two reports</h2>
-        <p>Open a Daily Close CSV or JSON in Accountant. Choose “Compare with another report” and select a second file covering a similar period. The Change column shows the open report minus the second one. Profit is recalculated from sales and costs.</p>
-        <p><a href="../accountant/index.html">Open Accountant</a></p>
+      <div class="card review" aria-live="polite">
+        <div id="review-one">
+          <h2>Check the sales and profit</h2>
+          <ol class="steps">
+            <li><h3>Open the report</h3><p>Choose the CSV or JSON exported by Daily Close. Raw orders go in <a href="../close/index.html#new">Daily Close</a> first.</p></li>
+            <li><h3>Reconcile the totals</h3><p>Match sales, fees and costs to the original records. Resolve flagged estimates or missing costs.</p></li>
+            <li><h3>Record your review</h3><p>Use the checklist to track what you’ve checked. Export or print a copy when you’re ready.</p></li>
+          </ol>
+          <a class="button" href="../accountant/index.html#reviewEntry">Open report review →</a>
+        </div>
+        <div id="review-two" hidden>
+          <h2>Compare two periods</h2>
+          <ol class="steps">
+            <li><h3>Open the newer report</h3><p>Use a Daily Close CSV or JSON. Check the dates covered by the sales files.</p></li>
+            <li><h3>Add the older report</h3><p>Choose “Compare with another report” in the report checks. Use periods of the same length.</p></li>
+            <li><h3>Read the change</h3><p>Change is the first report minus the second. If sales were $300 and $250, the change is +$50.</p></li>
+          </ol>
+          <a class="button" href="../accountant/index.html#reviewEntry">Open the first report →</a>
+        </div>
+        <div id="review-proof" hidden>
+          <h2>Check one figure or a full report</h2>
+          <ol class="steps">
+            <li><h3>Get the right files</h3><p>A disclosure certificate covers one figure. For a full report, get <code>close.json</code> with its proof embedded or a separate <code>proof.json</code>.</p></li>
+            <li><h3>Check the match</h3><p>Open the certificate in the proof checker. For separate files, open the report in Accountant first, then load its proof.</p></li>
+            <li><h3>Confirm the reference</h3><p>Compare the evidence root or chain hash with a trusted copy obtained separately. Someone replacing all the files could rebuild the proof.</p></li>
+          </ol>
+          <div class="actions"><a class="button" href="../accountant/index.html#proofCheck">Open proof checker →</a><a href="../index.html#proof-lab">Try a one-cent change</a></div>
+        </div>
+        <div id="review-folder" hidden>
+          <h2>Check the contents of an audit folder</h2>
+          <ol class="steps">
+            <li><h3>Unzip the packet</h3><p>Keep the files together with their original names and folder structure.</p></li>
+            <li><h3>Select the folder</h3><p>Use the audit folder checker in Accountant. You can try the sample packet first.</p></li>
+            <li><h3>Review any differences</h3><p>Ask the sender about missing or changed files. Compare the figures with the original sales records.</p></li>
+          </ol>
+          <a class="button" href="../accountant/index.html#auditPacketSection">Open audit folder checker →</a>
+        </div>
       </div>
-      <div class="card">
-        <h2>Before sharing</h2>
-        <p>Full reports may include customer messages, supplier costs and filenames. For a single figure, use Full view → Proof &amp; exports → Download proof of one figure. Inspect the claim, citation and shop details before sharing.</p>
-        <details><summary>Check a bundle or certificate in the terminal</summary>
+      <div class="card more">
+        <h2>Proofs and privacy</h2>
+        <p>A match means the figure agrees with the report being checked. A sale missing from the original files could still be missing from a matching report.</p>
+        <details><summary>Share just one number</summary>
+          <p>Full reports may include customer messages, supplier costs and filenames. In Daily Close, open Full view → Proof &amp; exports → Download proof of one figure. Review the claim, citation and shop details before sharing.</p>
+        </details>
+        <details><summary>Check a report or certificate in the terminal</summary>
           <pre><code>omni-one close --demo --out ./close_demo
 omni-one verify ./close_demo
 omni-one prove ./close_demo --claim kpi:true_profit --out ./cert
 omni-one prove --verify ./cert.json</code></pre>
-          <p>To compare a full bundle to a trusted reference, add <code>--expected-chain-hash</code> followed by the separately recorded chain hash to the verify command.</p>
+          <p>For a full report, add <code>--expected-chain-hash</code> followed by your separately recorded chain hash to the verify command.</p>
         </details>
       </div>
     </section>
-    <section id="rp-dev" hidden>
-      <div class="card">
-        <h2>Run Daily Close on this computer</h2>
-        <p>Use Python 3.10–3.12 in a virtual environment. From the project folder, install dependencies with an internet connection, then start the local server.</p>
-        <pre><code>python -m pip install -r requirements-seller.txt
-python -m pip install -e .
-omni-one serve --port 5003</code></pre>
-        <p>Keep the terminal open. Visit <a href="http://localhost:5003/close/">localhost:5003/close/</a> to process files locally. A static web server can only serve the interface.</p>
-        <details><summary>Run a sample without the server</summary>
+    <section id="rp-dev" aria-labelledby="localTitle" hidden>
+      <p class="eyebrow">Local setup</p>
+      <h1 id="localTitle">Run Daily Close on this computer</h1>
+      <p class="intro">Start in the project folder with Python 3.10–3.12. You’ll need an internet connection to install the software.</p>
+      <div class="choices" id="osChoices" role="group" aria-label="Terminal">
+        <button type="button" data-os="unix" aria-pressed="true">macOS / Linux</button>
+        <button type="button" data-os="windows" aria-pressed="false">Windows PowerShell</button>
+      </div>
+      <ol class="setup card steps">
+        <li><h2>Create a project environment</h2><p>Keep Omni-One’s packages separate from your other Python projects.</p>
+          <pre><code id="createEnv">python3 -m venv .venv</code></pre></li>
+        <li><h2>Install dependencies and Omni-One</h2><p>Run each command in order. Wait for it to finish before continuing.</p>
+          <pre><code id="installApp">.venv/bin/python -m pip install -r requirements-seller.txt
+.venv/bin/python -m pip install -e .</code></pre></li>
+        <li><h2>Start the server</h2><p>Leave this terminal open. Press Ctrl+C here to stop the server when you’re done.</p>
+          <pre><code id="serveApp">.venv/bin/omni-one serve --port 5003</code></pre>
+          <a class="button" href="http://localhost:5003/close/">Open local Daily Close →</a></li>
+      </ol>
+      <div class="card more">
+        <h2>Developer options</h2>
+        <details><summary>Run a Python sample without starting the server</summary>
+          <p>Run this in a Python session using the environment above.</p>
           <pre><code>from omni_one import OmniOneClient
 
 client = OmniOneClient.local()
 report = client.close(demo=True)
 print(report["kpis"]["true_profit"])</code></pre>
         </details>
-      </div>
-      <div class="card">
-        <h2>Connect an AI client with MCP</h2>
-        <p>Model Context Protocol (MCP) lets an assistant call local tools. Version 4.1 exposes 62 tools, 39 fixed resources, 2 URI templates and 4 prompts.</p>
-        <pre><code>omni-one mcp inspect
-omni-one mcp install --client claude --dry-run</code></pre>
-        <p>Review the preview. Remove <code>--dry-run</code> to write the configuration, then restart the client. For Cursor, replace <code>claude</code> with <code>cursor</code>.</p>
-        <p>Ask the assistant to quote the tool’s numbers and citations directly. Check what your AI client may send to its provider before sharing shop data.</p>
-        <p><a href="../reference.html#tools">Find an MCP tool or CLI example</a></p>
+        <details><summary>Connect an AI client with MCP</summary>
+          <p>Model Context Protocol (MCP) lets an assistant call local tools. Check the connection, then preview the client configuration.</p>
+          <pre><code id="mcpSetup">.venv/bin/omni-one mcp inspect
+.venv/bin/omni-one mcp install --client claude --dry-run</code></pre>
+          <p>For Cursor, replace <code>claude</code> with <code>cursor</code>. To apply the preview, remove <code>--dry-run</code> from the install command and run it again. Restart the client.</p>
+          <p>Ask the assistant to quote the tool’s numbers and citations directly. Check what your client may send to its provider before sharing private data.</p>
+          <p><a href="../reference.html#tools">Find an MCP tool or CLI example</a></p>
+        </details>
       </div>
     </section>
   </main>
-  <script>
-    const el = id => document.getElementById(id);
-    const root = document.documentElement;
-    try { root.dataset.theme = localStorage.getItem("omni_showcase_theme") || "light"; } catch (_) {}
-    el("themeBtn").onclick = () => {
-      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-      try { localStorage.setItem("omni_showcase_theme",root.dataset.theme); } catch (_) {}
-    };
-    function selectRole() {
-      const hash = location.hash.slice(1);
-      const role = ["owner","cpa","dev"].includes(hash) ? hash : "owner";
-      document.querySelectorAll("[data-role]").forEach(link => {
-        const active = link.dataset.role === role;
-        el("rp-" + link.dataset.role).hidden = !active;
-        if (active) link.setAttribute("aria-current","page");
-        else link.removeAttribute("aria-current");
-      });
-    }
-    function navigate() {
-      selectRole();
-      const target = ["#files","#calculator"].includes(location.hash) && el(location.hash.slice(1));
-      if (target) { target.focus({preventScroll:true}); target.scrollIntoView(); }
-      else scrollTo(0,0);
-    }
-    addEventListener("hashchange", navigate);
-
-    const examples = {
-      maya: [274,16.71,24,64.20,25,40],
-      carlos: [4280,210.40,385,1470,25,540],
-      priya: [47615.33,2800.01,3600,27000,25,1273.60],
-      weekend: [1850,118.40,162,495,25,320],
-      tight: [920,138,145,410,25,210]
-    };
-    const fields = Array.from(document.querySelectorAll(".inputs input"));
-    const money = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"});
-    const fmt = cents => money.format(cents / 100);
-    function recalc(preset) {
-      document.querySelectorAll("[data-preset]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.preset === preset)));
-      const invalid = fields.find(f => !f.validity.valid);
-      if (invalid) {
-        document.querySelectorAll(".results strong").forEach(node => node.textContent = "—");
-        el("meter").hidden = true;
-        el("calcNote").textContent = invalid.parentNode.textContent + " — " + invalid.validationMessage;
-        return;
-      }
-      const [sales,fees,ship,goods,bps,stock,bills] = fields.map(f => Math.round(f.valueAsNumber * 100));
-      const costs = fees + ship + goods;
-      const profit = sales - costs;
-      const tax = Math.round(Math.max(0,profit) * bps / 10000);
-      const left = profit - tax - stock - bills;
-      el("lCosts").textContent = fmt(costs);
-      el("oProfit").textContent = fmt(profit) + (sales ? " (" + (profit * 100 / sales).toFixed(1) + "%)" : "");
-      el("oTax").textContent = fmt(tax);
-      el("oRestock").textContent = fmt(stock);
-      el("oBills").textContent = fmt(bills);
-      el("resultLabel").textContent = left < 0 ? "Shortfall" : "Amount left";
-      el("oSafe").textContent = fmt(Math.abs(left));
-      el("oSafe").style.color = left < 0 ? "var(--bad)" : "var(--good)";
-      el("calcNote").textContent = left < 0 ? "The planned amounts exceed sales by " + fmt(-left) + "." : "After costs, tax reserve, restocking and other bills.";
-      el("meter").hidden = !sales || left < 0;
-      if (!el("meter").hidden) {
-        [costs,tax,stock,bills,left].forEach((n,i) => el("meter").children[i].style.width = (100*n/sales) + "%");
-      }
-    }
-    fields.forEach(f => f.oninput = () => recalc());
-    document.querySelectorAll("[data-preset]").forEach(button => button.onclick = () => {
-      fields.forEach((f,i) => f.value = examples[button.dataset.preset][i] ?? 0);
-      recalc(button.dataset.preset);
-    });
-    const preset = new URLSearchParams(location.search).get("example");
-    const initial = Array.from(document.querySelectorAll("[data-preset]")).find(b => b.dataset.preset === preset);
-    (initial || document.querySelector('[data-preset="maya"]')).click();
-    navigate();
-  </script>
+  <script src="../close/practice.js?v=c3b296b60a"></script>
+  <script src="guide.js?v=aac8e9c15b"></script>
 </body>
 </html>

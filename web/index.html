@@ -8,1306 +8,8 @@
   <meta property="og:title" content="Omni-One · Sales and profit reports">
   <meta property="og:description" content="Explore a sample report, test a business scenario or check a proof.">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23f6f3ec'/%3E%3Ccircle cx='18' cy='18' r='10.5' fill='none' stroke='%230a6847' stroke-width='2.2'/%3E%3Cpath d='M18 7.5V28.5M7.5 18H28.5' stroke='%23926d35' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230a6847'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/showcase.css?v=65fef52ea4">
-  <style>
-    /* Scoped Edition 3.1 Interactive Working-Capital Runway Simulator (#runway-studio) */
-    .runway-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .runway-studio-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 0.75rem 1.4rem;
-      margin-bottom: 1.25rem;
-    }
-    .runway-studio-kicker {
-      font-family: var(--mono);
-      font-size: 0.71rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--brass);
-      margin-bottom: 0.35rem;
-    }
-    .runway-studio-title {
-      margin: 0;
-      font-family: var(--serif);
-      font-weight: 400;
-      font-size: clamp(1.6rem, 2.8vw, 2.25rem);
-      line-height: 1.1;
-      letter-spacing: -0.018em;
-    }
-    .runway-studio-sub {
-      margin: 0;
-      font-size: 0.88rem;
-      color: var(--ink-secondary);
-      max-width: 54ch;
-    }
-    .runway-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .runway-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .runway-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1.05rem;
-      margin-top: 0.78rem;
-      padding-top: 0.72rem;
-      border-top: 1px solid var(--line);
-      font-family: var(--mono);
-      font-size: 0.69rem;
-      color: var(--ink-muted);
-    }
-    .runway-legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.38rem;
-      white-space: nowrap;
-    }
-    .runway-swatch {
-      width: 12px;
-      height: 3px;
-      border-radius: 2px;
-      display: inline-block;
-    }
-    .runway-swatch.dashed {
-      background: transparent;
-      border-top: 2px dashed currentColor;
-      height: 0;
-    }
-    .runway-terms-label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--ink-secondary);
-      margin-bottom: 0.45rem;
-    }
-    .runway-terms-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-      margin-bottom: 1.05rem;
-    }
-    .runway-term-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.44rem 0.62rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.71rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .runway-term-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .runway-term-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .runway-term-btn.active {
-      color: #08130e;
-    }
-    .runway-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.14rem 0.48rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .runway-status-pill.squeeze {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 38%, transparent);
-    }
-    .runway-status-pill.tight {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 38%, transparent);
-    }
-    .runway-status-pill.comfortable {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 38%, transparent);
-    }
-    .runway-compare-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.55rem;
-      margin-top: 0.95rem;
-      padding-top: 0.9rem;
-      border-top: 1px solid var(--line);
-    }
-    .runway-compare-card {
-      text-align: left;
-      border: 1px solid var(--line);
-      background: var(--bg-sunken);
-      border-radius: var(--radius-sm);
-      padding: 0.58rem 0.68rem;
-      cursor: pointer;
-      color: var(--ink);
-      min-width: 0;
-      transition: border-color 0.16s ease, background-color 0.16s ease;
-    }
-    .runway-compare-card:hover {
-      border-color: var(--line-strong);
-    }
-    .runway-compare-card.active {
-      border-color: var(--emerald);
-      background: var(--emerald-soft);
-    }
-    .runway-compare-term {
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      color: var(--ink-muted);
-      display: flex;
-      justify-content: space-between;
-      gap: 0.25rem;
-    }
-    .runway-compare-card.active .runway-compare-term {
-      color: var(--emerald);
-    }
-    .runway-compare-val {
-      font-family: var(--mono);
-      font-size: 0.9rem;
-      font-weight: 700;
-      margin-top: 0.18rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .runway-compare-lift {
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      color: var(--ink-muted);
-      margin-top: 0.1rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Scoped Edition 3.2 Interactive Ad-Spend POAS & Stop-Loss Studio (#poas-studio) */
-    .poas-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .poas-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .poas-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .poas-presets-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 1.05rem;
-    }
-    .poas-preset-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.65rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.71rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .poas-preset-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .poas-preset-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .poas-preset-btn.active {
-      color: #08130e;
-    }
-    .poas-verdict-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .poas-verdict-pill.scale {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 40%, transparent);
-    }
-    .poas-verdict-pill.hold {
-      background: color-mix(in srgb, var(--brass) 16%, transparent);
-      color: var(--brass);
-      border: 1px solid color-mix(in srgb, var(--brass) 42%, transparent);
-    }
-    .poas-verdict-pill.cap {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 40%, transparent);
-    }
-    .poas-verdict-pill.pause {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    .poas-metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.55rem;
-      margin-top: 1rem;
-    }
-    .poas-metric-wide {
-      grid-column: span 2;
-    }
-
-    /* Scoped Edition 3.5 Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio) */
-    .nexus-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .nexus-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .nexus-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .nexus-scale-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 1.05rem;
-    }
-    .nexus-scale-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.62rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.71rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .nexus-scale-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .nexus-scale-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .nexus-scale-btn.active {
-      color: #08130e;
-    }
-    .nexus-pills-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.45rem;
-      margin-bottom: 1.05rem;
-    }
-    .nexus-reg-pill {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.12rem;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink);
-      padding: 0.46rem 0.58rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      cursor: pointer;
-      min-width: 0;
-      text-align: left;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    }
-    .nexus-reg-pill:hover:not(.is-exempt) {
-      border-color: var(--ink);
-    }
-    .nexus-pill-top {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.25rem;
-      font-size: 0.74rem;
-      font-weight: 700;
-    }
-    .nexus-pill-state {
-      font-size: 0.62rem;
-      letter-spacing: 0.04em;
-      font-weight: 700;
-      opacity: 0.92;
-    }
-    .nexus-pill-rate {
-      font-size: 0.63rem;
-      color: var(--ink-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
-    }
-    .nexus-reg-pill.is-registered {
-      background: var(--emerald-soft);
-      border-color: color-mix(in srgb, var(--emerald) 55%, transparent);
-      color: var(--emerald);
-    }
-    .nexus-reg-pill.is-triggered {
-      background: var(--crimson-soft);
-      border-color: color-mix(in srgb, var(--crimson) 55%, transparent);
-      color: var(--crimson);
-    }
-    .nexus-reg-pill.is-approaching {
-      background: var(--copper-soft);
-      border-color: color-mix(in srgb, var(--copper) 52%, transparent);
-      color: var(--copper);
-    }
-    .nexus-reg-pill.is-exempt {
-      background: var(--bg-sunken);
-      border-style: dashed;
-      border-color: var(--line-strong);
-      color: var(--ink-muted);
-      cursor: not-allowed;
-      opacity: 0.85;
-    }
-    .nexus-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .nexus-status-pill.triggered {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    .nexus-status-pill.approaching {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 40%, transparent);
-    }
-    .nexus-status-pill.compliant {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 40%, transparent);
-    }
-    /* Scoped Edition 3.6 Live Browser RFC-6962 Cryptographic Tamper & Merkle Proof Playground (#vcp-studio) */
-    .vcp-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .vcp-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .vcp-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .vcp-presets-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 1rem;
-    }
-    .vcp-preset-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.48rem 0.62rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.7rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .vcp-preset-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .vcp-preset-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .vcp-preset-btn.active {
-      color: #08130e;
-    }
-    .vcp-preset-btn.is-tamper.active {
-      background: var(--crimson);
-      border-color: var(--crimson);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .vcp-preset-btn.is-tamper.active {
-      color: #160909;
-    }
-    .vcp-input-row {
-      margin-bottom: 1rem;
-    }
-    .vcp-input-row label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.3rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--ink-secondary);
-      margin-bottom: 0.36rem;
-    }
-    .vcp-claim-input {
-      width: 100%;
-      max-width: 100%;
-      background: var(--bg);
-      color: var(--ink);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--radius-sm);
-      padding: 0.62rem 0.78rem;
-      font-family: var(--mono);
-      font-size: 1.05rem;
-      font-weight: 700;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-    .vcp-claim-input:focus {
-      outline: none;
-      border-color: var(--emerald);
-      box-shadow: 0 0 0 3px var(--emerald-soft);
-    }
-    .vcp-claim-input.is-tampered {
-      border-color: var(--crimson);
-    }
-    .vcp-claim-input.is-tampered:focus {
-      box-shadow: 0 0 0 3px var(--crimson-soft);
-    }
-    .vcp-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .vcp-status-pill.verified {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 42%, transparent);
-    }
-    .vcp-status-pill.tampered {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 45%, transparent);
-    }
-    .vcp-hash-box {
-      display: grid;
-      gap: 0.55rem;
-      padding: 0.75rem 0.82rem;
-      background: var(--bg-sunken);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-sm);
-      margin-bottom: 1rem;
-      min-width: 0;
-    }
-    .vcp-hash-row {
-      min-width: 0;
-    }
-    .vcp-hash-k {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.35rem;
-      font-family: var(--mono);
-      font-size: 0.64rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--ink-muted);
-      margin-bottom: 0.16rem;
-    }
-    .vcp-hash-val {
-      font-family: var(--mono);
-      font-size: 0.69rem;
-      line-height: 1.42;
-      word-break: break-all;
-      overflow-wrap: anywhere;
-      padding: 0.36rem 0.52rem;
-      border-radius: 4px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      color: var(--ink);
-    }
-    .vcp-hash-val.match {
-      color: var(--emerald);
-      border-color: color-mix(in srgb, var(--emerald) 38%, transparent);
-    }
-    .vcp-hash-val.mismatch {
-      color: var(--crimson);
-      border-color: color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-
-    /* Scoped Edition 3.7 Live Startup Cap Table, SAFE & Exit Waterfall Studio (#captable-studio) */
-    .captable-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .cap-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .cap-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .cap-presets-row,
-    .cap-liq-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.85rem;
-    }
-    .cap-preset-btn,
-    .cap-liq-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.58rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.69rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .cap-preset-btn:hover,
-    .cap-liq-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .cap-preset-btn.active,
-    .cap-liq-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .cap-preset-btn.active,
-    [data-theme="dark"] .cap-liq-btn.active {
-      color: #08130e;
-    }
-    .cap-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .cap-status-pill.control {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    .cap-status-pill.watch {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 42%, transparent);
-    }
-    .cap-status-pill.healthy {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 42%, transparent);
-    }
-
-    /* Scoped Edition 3.8 Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio) */
-    .debt-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .debt-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .debt-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .debt-presets-row,
-    .debt-rbf-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.85rem;
-    }
-    .debt-preset-btn,
-    .debt-rbf-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.58rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.69rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .debt-preset-btn:hover,
-    .debt-rbf-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .debt-preset-btn.active,
-    .debt-rbf-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .debt-preset-btn.active,
-    [data-theme="dark"] .debt-rbf-btn.active {
-      color: #08130e;
-    }
-    .debt-rbf-btn.danger-on.active {
-      background: var(--crimson);
-      border-color: var(--crimson);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .debt-rbf-btn.danger-on.active {
-      color: #160908;
-    }
-    .debt-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.67rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .debt-status-pill.breach {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    .debt-status-pill.watch {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 42%, transparent);
-    }
-    .debt-status-pill.compliant {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 42%, transparent);
-    }
-
-    /* Scoped Edition 3.9 Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio) */
-    .treasury-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .treasury-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .treasury-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .treasury-presets-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.85rem;
-    }
-    .treasury-preset-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.58rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.69rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .treasury-preset-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .treasury-preset-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .treasury-preset-btn.active {
-      color: #08130e;
-    }
-    .treasury-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-    .treasury-status-pill.critical {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    .treasury-status-pill.action {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 42%, transparent);
-    }
-    .treasury-status-pill.optimized {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 42%, transparent);
-    }
-
-    /* Scoped Edition 4.0 Live 8-Pillar Boardroom Governance & Merkle-of-Merkles Studio (#board-studio) */
-    .board-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .board-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .board-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .board-root-box {
-      margin-top: 0.72rem;
-      padding: 0.56rem 0.72rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--line);
-      background: var(--bg-sunken);
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      line-height: 1.45;
-      color: var(--ink-secondary);
-      min-width: 0;
-      max-width: 100%;
-    }
-    .board-root-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-      font-size: 0.65rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--ink-muted);
-      margin-bottom: 0.25rem;
-    }
-    .board-root-hex {
-      color: var(--emerald);
-      font-weight: 700;
-      word-break: break-all;
-      overflow-wrap: anywhere;
-      display: block;
-    }
-    .board-presets-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.85rem;
-    }
-    .board-preset-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.56rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .board-preset-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .board-preset-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .board-preset-btn.active {
-      color: #08130e;
-    }
-    .board-toggles-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.42rem;
-      margin-bottom: 0.95rem;
-    }
-    .board-toggle-pill {
-      width: 100%;
-      min-width: 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.55rem;
-      padding: 0.5rem 0.68rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      font-family: var(--sans);
-      font-size: 0.77rem;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .board-toggle-pill:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .board-toggle-pill.active {
-      background: var(--emerald-soft);
-      border-color: var(--emerald);
-      color: var(--ink);
-    }
-    .board-toggle-left {
-      display: flex;
-      align-items: center;
-      gap: 0.52rem;
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-    .board-toggle-check {
-      width: 16px;
-      height: 16px;
-      flex: 0 0 16px;
-      border-radius: 4px;
-      border: 1.5px solid var(--line-strong);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: transparent;
-      background: var(--bg-sunken);
-    }
-    .board-toggle-pill.active .board-toggle-check {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .board-toggle-pill.active .board-toggle-check {
-      color: #08130e;
-    }
-    .board-toggle-label {
-      overflow-wrap: anywhere;
-      line-height: 1.3;
-    }
-    .board-toggle-pts {
-      flex: 0 0 auto;
-      font-family: var(--mono);
-      font-size: 0.66rem;
-      font-weight: 700;
-      padding: 0.14rem 0.42rem;
-      border-radius: 4px;
-      background: var(--bg-sunken);
-      color: var(--ink-muted);
-      border: 1px solid var(--line);
-      white-space: nowrap;
-    }
-    .board-toggle-pill.active .board-toggle-pts {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .board-toggle-pill.active .board-toggle-pts {
-      color: #08130e;
-    }
-    .board-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-    .board-status-pill.critical {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    .board-status-pill.action {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 42%, transparent);
-    }
-    .board-status-pill.ready {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 42%, transparent);
-    }
-    /* Scoped Edition 4.1 Live 5-Year CAPM/WACC DCF & Comps Football Field Studio (#valuation-studio) */
-    .valuation-studio {
-      margin-top: clamp(2rem, 3.8vw, 3rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .valuation-svg-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .valuation-svg {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    .val-presets-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.95rem;
-    }
-    .val-preset-btn {
-      flex: 1 1 calc(33.33% - 0.45rem);
-      min-width: 0;
-      padding: 0.46rem 0.56rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink-secondary);
-      font-family: var(--mono);
-      font-size: 0.7rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    }
-    .val-preset-btn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .val-preset-btn.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .val-preset-btn.active {
-      color: #08130e;
-    }
-    .val-status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.15rem 0.52rem;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-    .val-status-pill.heavy {
-      background: var(--copper-soft);
-      color: var(--copper);
-      border: 1px solid color-mix(in srgb, var(--copper) 42%, transparent);
-    }
-    .val-status-pill.bull {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid color-mix(in srgb, var(--emerald) 42%, transparent);
-    }
-    .val-status-pill.bear {
-      background: var(--crimson-soft);
-      color: var(--crimson);
-      border: 1px solid color-mix(in srgb, var(--crimson) 42%, transparent);
-    }
-    /* Scoped Edition 4.1 Sleek Tabbed Studio Deck (#studio-deck) */
-    .studio-deck {
-      margin-top: clamp(2.2rem, 4vw, 3.2rem);
-      padding-top: clamp(1.8rem, 3.4vw, 2.6rem);
-      border-top: 1px solid var(--line-strong);
-      scroll-margin-top: 86px;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .studio-deck-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 0.65rem 1.4rem;
-      margin-bottom: 1rem;
-    }
-    .studio-deck-kicker {
-      font-family: var(--mono);
-      font-size: 0.71rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--brass);
-      margin-bottom: 0.25rem;
-    }
-    .studio-deck-sub {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      color: var(--ink-muted);
-    }
-    .studio-tabs-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 0.65rem;
-      margin-bottom: 1.35rem;
-      background: var(--bg-sunken);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--radius-md);
-      max-width: 100%;
-      min-width: 0;
-    }
-    .studio-tab {
-      flex: 0 1 auto;
-      max-width: 100%;
-      min-width: 0;
-      border: 1px solid var(--line-strong);
-      background: var(--bg-elevated);
-      color: var(--ink-secondary);
-      padding: 0.46rem 0.78rem;
-      border-radius: 999px;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      line-height: 1.25;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
-    }
-    .studio-tab:hover {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-    .studio-tab:focus-visible {
-      outline: 2px solid var(--emerald);
-      outline-offset: 2px;
-    }
-    .studio-tab.active {
-      background: var(--emerald);
-      border-color: var(--emerald);
-      color: #fdfcf8;
-    }
-    [data-theme="dark"] .studio-tab.active {
-      color: #08130e;
-    }
-    .studio-tab-all {
-      margin-left: auto;
-      border-style: dashed;
-      background: transparent;
-      color: var(--ink);
-    }
-    .studio-tab-all.active {
-      border-style: solid;
-      background: var(--ink);
-      border-color: var(--ink);
-      color: var(--bg);
-    }
-    .studio-deck > .studio-panel,
-    .studio-deck > .studio-panel.reveal {
-      opacity: 1;
-      transform: none;
-      transition: none;
-    }
-    .studio-deck:not(.is-view-all) > .studio-panel {
-      margin-top: 0;
-      padding-top: 0.25rem;
-      border-top: none;
-    }
-    .studio-panel-hidden {
-      display: none !important;
-    }
-    @media (max-width: 640px) {
-      .studio-tabs-bar {
-        padding: 0.5rem;
-        gap: 6px;
-      }
-      .studio-tab {
-        flex: 1 1 calc(50% - 6px);
-        font-size: 0.67rem;
-        padding: 0.44rem 0.48rem;
-        text-align: center;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .studio-tab-all {
-        flex: 1 1 100%;
-        margin-left: 0;
-      }
-      .runway-compare-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .runway-term-btn {
-        flex: 1 1 calc(50% - 0.4rem);
-      }
-      .poas-preset-btn,
-      .nexus-scale-btn,
-      .vcp-preset-btn,
-      .cap-preset-btn,
-      .debt-preset-btn,
-      .treasury-preset-btn,
-      .board-preset-btn,
-      .val-preset-btn {
-        flex: 1 1 100%;
-      }
-      .cap-liq-btn,
-      .debt-rbf-btn {
-        flex: 1 1 calc(50% - 0.45rem);
-      }
-      .poas-metrics-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .poas-metric-wide {
-        grid-column: 1 / -1;
-      }
-      .nexus-pills-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.35rem;
-      }
-      .nexus-reg-pill {
-        padding: 0.4rem 0.44rem;
-      }
-    }
-  </style>
+  <link rel="icon" type="image/svg+xml" href="./close/icon.svg?v=22830da9d2">
+  <link rel="stylesheet" href="./assets/showcase.css?v=487245b7a3">
 </head>
 <body>
   <!-- =====================================================================
@@ -1317,74 +19,74 @@
     <div id="scrollProgressBar" class="scroll-progress" aria-hidden="true"></div>
     <div class="wrap masthead-inner">
       <a class="brand-mark" href="#top" aria-label="Omni-One home">
-        <svg class="brand-seal" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <rect x="1" y="1" width="34" height="34" rx="7" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2"/>
-          <circle cx="18" cy="18" r="10.5" stroke="var(--emerald)" stroke-width="1.8"/>
-          <path d="M18 7.5V28.5M7.5 18H28.5" stroke="var(--brass)" stroke-width="1" stroke-opacity="0.72"/>
-          <circle cx="18" cy="18" r="3.2" fill="var(--emerald)"/>
-        </svg>
+        <img class="brand-seal" src="./close/icon.svg?v=22830da9d2" width="34" height="34" alt="">
         <span class="brand-wordmark">
           <span class="brand-name">Omni-One</span>
-          <span class="brand-edition">Edition 4.1 · Apache-2.0</span>
         </span>
       </a>
 
       <nav id="primaryNavLinks" class="nav-links" aria-label="Primary navigation">
         <a href="./guide/index.html">Guide</a>
-        <a href="#proof-lab">Trust &amp; proof</a>
+        <a href="#proof-lab">Check a number</a>
         <a href="#cash-studio">Calculators</a>
+        <a href="#diagrams-atlas">Diagrams</a>
         <a href="./accountant/index.html">Accountant</a>
       </nav>
 
       <div class="masthead-actions">
         <button id="openPaletteBtn" class="cmd-k-trigger" type="button" aria-label="Search actions and tools" aria-haspopup="dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
           <span>Search</span>
           <span class="kbd">⌘K</span>
         </button>
-        <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to dark mode">☾</button>
+        <button id="themeToggleBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Switch to dark mode">
+          <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+          <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
         <a id="headerOpenCloseBtn" class="btn btn-primary" href="./close/index.html">Open Daily Close</a>
-        <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
+        <button id="navToggleBtn" class="btn btn-icon btn-ghost nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primaryNavLinks"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       </div>
     </div>
   </header>
 
   <main id="top">
     <!-- ===================================================================
-         Hero Editorial Spread + Live Atelier Drafting Canvas
+         Daily Close sample reports
          =================================================================== -->
     <section class="hero" aria-labelledby="heroHeadline">
-      <canvas id="atelierCanvas" class="atelier-canvas" aria-hidden="true"></canvas>
       <div class="wrap hero-grid">
         <div>
           <div class="editorial-index">Daily Close for small shops</div>
-          <h1 id="heroHeadline" class="hero-title">Where did your sales go?</h1>
-          <p class="hero-deck">See what’s left after fees, shipping and product costs. Then check low stock and prepare customer replies.</p>
+          <h1 id="heroHeadline" class="hero-title">See what <br>you <em>keep.</em></h1>
+          <p class="hero-deck">Turn your sales files into a daily report. See your profit after costs, spot low stock and draft customer replies.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="./close/index.html?demo=1">Try a sample report</a>
+            <a class="btn btn-primary" href="./close/index.html?demo=1">Try a sample report <span aria-hidden="true">→</span></a>
             <a class="btn btn-ghost" href="./guide/index.html">How it works</a>
           </div>
-          <p class="hero-note">For private shop data, <a href="./guide/index.html#dev">run Omni-One locally</a>. Use sample files on public demos.</p>
+          <p class="hero-note">Use samples on public demos. For private data, <a href="./guide/index.html#dev">run locally</a>.</p>
         </div>
         <section class="workbench" aria-label="Sample shop calculations">
-          <div class="example-heading">Sample reports <span>USD</span></div>
+          <div class="example-heading">Sample reports <span id="spPlateCaption"></span></div>
           <div id="heroPersonaTabs" class="persona-switcher" role="group" aria-label="Choose a sample business">
             <button class="persona-tab active" type="button" aria-pressed="true" data-persona="maya">Maker</button>
             <button class="persona-tab" type="button" aria-pressed="false" data-persona="carlos">Clothing shop</button>
             <button class="persona-tab" type="button" aria-pressed="false" data-persona="priya">Multiple shops</button>
           </div>
           <div class="example-body" aria-live="polite">
-            <p id="spPlateCaption"></p>
-            <dl id="exampleFigures"></dl>
-            <div class="example-bar" aria-hidden="true"></div>
-            <p class="example-next" id="spUrgentNote"></p>
+            <div class="example-summary"></div>
+            <div class="example-split">
+              <div class="sales-ring"></div>
+              <dl id="exampleFigures"></dl>
+            </div>
+            <p class="example-next"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg><span id="spUrgentNote"></span></p>
             <a class="example-link" id="adjustExample" href="./guide/index.html#calculator">Change these numbers <span aria-hidden="true">→</span></a>
           </div>
         </section>
       </div>
     </section>
     <nav class="wrap shortcuts" aria-label="Explore the portal">
-      <a href="#get-started">Get started</a><a href="./guide/index.html#files">CSV templates</a><a href="#proof-lab">Check a figure</a>
-      <a href="#cash-studio">Plan for costs</a><a href="#studio-deck">9 Studios</a>
+      <a href="#get-started">Get started</a><a href="./guide/index.html#files">CSV templates</a><a href="#proof-lab">Check a number</a>
+      <a href="#cash-studio">Plan for costs</a><a href="#studio-deck">9 scenarios</a>
       <a href="#diagrams-atlas">Diagrams</a><a href="#launch-doors">Workspaces</a>
     </nav>
     <section id="get-started" class="chapter chapter-sunken" aria-labelledby="getStartedTitle">
@@ -1398,177 +100,60 @@
         </header>
 
         <div class="reveal">
-          <div id="onboardTrackTabs" class="onboard-tabs" role="tablist" aria-label="Choose onboarding track">
-            <button class="onboard-tab active" type="button" role="tab" aria-selected="true" data-track="browser">Browser</button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="unix">macOS / Linux</button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="windows">Windows PowerShell</button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="docker">Docker Self-Host</button>
-            <button class="onboard-tab" type="button" role="tab" aria-selected="false" data-track="mcp">Claude / Cursor MCP</button>
+          <div id="onboardTrackTabs" class="onboard-tabs" role="group" aria-label="Choose onboarding track">
+            <button class="onboard-tab active" type="button" aria-controls="onboardStage" aria-pressed="true" data-track="browser">Browser</button>
+            <button class="onboard-tab" type="button" aria-controls="onboardStage" aria-pressed="false" data-track="unix">macOS / Linux</button>
+            <button class="onboard-tab" type="button" aria-controls="onboardStage" aria-pressed="false" data-track="windows">Windows PowerShell</button>
+            <button class="onboard-tab" type="button" aria-controls="onboardStage" aria-pressed="false" data-track="docker">Docker</button>
+            <button class="onboard-tab" type="button" aria-controls="onboardStage" aria-pressed="false" data-track="mcp">Claude / Cursor</button>
           </div>
-          <div id="onboardStage" class="onboard-stage" role="tabpanel" aria-live="polite"></div>
+          <div id="onboardStage" class="onboard-stage" aria-live="polite"></div>
         </div>
       </div>
     </section>
 
-    <!-- ===================================================================
-         Chapter 02 — Interactive Live Cryptographic Proof Lab
-         =================================================================== -->
     <section id="proof-lab" class="chapter chapter-dark" aria-labelledby="proofLabTitle">
-      <div class="wrap">
-        <header class="chapter-head reveal">
-          <div>
-            <div class="chapter-num">02 · Verifiable Close Protocol (VCP v1)</div>
-            <h2 id="proofLabTitle" class="chapter-title">Would a change show up?</h2>
-          </div>
-          <p class="chapter-lead">Change one sample figure. The browser rebuilds a digital fingerprint called the evidence root. A match links the figure to this sample. It cannot establish whether the original sales were correct.</p>
+      <div class="wrap proof-lab reveal">
+        <header class="proof-intro">
+          <div class="chapter-num">02 · Check a number</div>
+          <h2 id="proofLabTitle" class="chapter-title">Does your copy match the report?</h2>
+          <p>Your accountant can check one number without seeing customer names or order details.</p>
+          <p id="proofHint">Add 1¢ to the sample copy. The original stays the same.</p>
         </header>
 
-        <div class="proof-lab reveal">
-          <div class="proof-panel">
-            <div id="proofClaimTabs" class="claim-tabs" role="tablist" aria-label="Select claim to verify">
-              <button class="claim-tab active" type="button" data-claim="kpi:true_profit">Profit</button>
-              <button class="claim-tab" type="button" data-claim="kpi:gmv">Sales</button>
-              <button class="claim-tab" type="button" data-claim="kpi:margin_pct">Margin</button>
-              <button class="claim-tab" type="button" data-claim="kpi:orders">Orders</button>
-            </div>
-
-            <div class="tamper-control">
-              <div class="tamper-label">
-                <label for="proofClaimInput" id="proofMetricLabel">True Profit (kpi:true_profit)</label>
-                <span id="proofLeafIdxLabel" class="mono">Leaf #12 of 44 · Depth 6</span>
-              </div>
-              <input id="proofClaimInput" class="tamper-input tabular" type="number" step="0.01" value="169.09" aria-label="Claimed numeric value to verify">
-              <div class="preset-row">
-                <button id="presetAuthenticBtn" class="preset-btn" type="button">Authentic ($169.09)</button>
-                <button id="presetSmallTamperBtn" class="preset-btn danger" type="button">Tamper +$1</button>
-                <button id="presetLargeTamperBtn" class="preset-btn danger" type="button">Tamper +$50</button>
-                <button id="downloadCertBtn" class="preset-btn accent" type="button">Download sample certificate</button>
-              </div>
-            </div>
-
-            <div id="proofVerdictSeal" class="verdict-seal" role="status" aria-live="polite">
-              <div>
-                <div id="proofVerdictTitle" class="verdict-title">Sample matches</div>
-                <div id="proofVerdictSub" class="verdict-sub">The rebuilt evidence root matches this sample.</div>
-              </div>
-              <span id="proofVerdictBadge" class="verdict-badge">PASS</span>
-            </div>
-
-            <div class="hash-compare">
-              <div>
-                <div class="hash-row-label">
-                  <span>Anchored Close Evidence Root</span>
-                  <span>Sealed in proof.json</span>
-                </div>
-                <div id="proofAnchoredRoot" class="hash-value">17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2</div>
-              </div>
-              <div>
-                <div class="hash-row-label">
-                  <span>Live Recomputed Root (Browser SHA-256)</span>
-                  <span>0x00 Leaf · 0x01 Node</span>
-                </div>
-                <div id="proofComputedRoot" class="hash-value match">17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2</div>
-              </div>
-            </div>
-
-            <div class="redacted-list">
-              <div class="redacted-head">Fields omitted from this sample certificate</div>
-              <div class="redacted-tags">
-                <span class="redacted-tag">customer_names</span>
-                <span class="redacted-tag">customer_dms</span>
-                <span class="redacted-tag">reviews</span>
-                <span class="redacted-tag">supplier_pricing</span>
-                <span class="redacted-tag">order_line_items</span>
-                <span class="redacted-tag">other_claims</span>
-              </div>
-            </div>
+        <div class="proof-panel">
+          <div id="proofClaimTabs" class="claim-tabs" role="group" aria-label="Choose a number to check">
+            <button type="button" data-claim="kpi:true_profit" aria-pressed="true">Profit</button>
+            <button type="button" data-claim="kpi:gmv" aria-pressed="false">Sales</button>
+            <button type="button" data-claim="kpi:margin_pct" aria-pressed="false">Margin</button>
+            <button type="button" data-claim="kpi:orders" aria-pressed="false">Orders</button>
           </div>
-
-          <div class="merkle-visual-wrap">
-            <div class="merkle-head">
-              <h3>Geometric RFC-6962 Merkle Ascent</h3>
-              <span>O(log N) inclusion path · 44 leaves</span>
+          <div class="proof-values tabular">
+            <div>
+              <span>Original report</span>
+              <strong id="proofOriginal">$169.09</strong>
             </div>
-            <div class="merkle-svg-stage">
-              <svg id="merkleTreeSvg" viewBox="0 0 540 205" role="img" aria-label="Geometric 6-level binary Merkle inclusion path from leaf to anchored evidence root"></svg>
-            </div>
-            <div id="merkleLadder" class="merkle-ladder" aria-label="Full SHA-256 hash ladder trace"></div>
+            <label>
+              Your copy
+              <span class="copy-field">
+                <span id="proofPrefix" aria-hidden="true">$</span>
+                <input id="proofClaimInput" aria-label="Your copy. Profit in dollars" aria-describedby="proofVerdictTitle" type="text" inputmode="decimal" autocomplete="off" value="169.09">
+                <span id="proofSuffix" aria-hidden="true"></span>
+              </span>
+            </label>
           </div>
-        </div>
-
-        <div class="vcp-spec-bar reveal" aria-label="VCP v1 four-commitment cryptographic specification">
-          <div class="vcp-spec-head">
-            <div class="vcp-spec-title">
-              <span class="vcp-spec-kicker">VCP v1 Specification · 4 Cryptographic Commitments</span>
-              <span class="vcp-spec-file">src/omni_one/core/proof.py</span>
-            </div>
-            <div class="vcp-spec-tags">
-              <span>RFC-6962 · 0x00 Leaf / 0x01 Node</span>
-              <span>RFC-8785 JCS Parity</span>
-              <span>Offline FIPS 180-4</span>
-            </div>
+          <div class="proof-actions">
+            <button id="changeCopyBtn" type="button">Add 1¢</button>
+            <button id="resetCopyBtn" type="button">Reset copy</button>
           </div>
-
-          <div class="vcp-spec-grid">
-            <article class="vcp-spec-cell">
-              <div class="vcp-cell-top">
-                <span class="vcp-cell-idx">01</span>
-                <code class="vcp-cell-root">inputs_root</code>
-                <span class="vcp-cell-role">Source Manifest</span>
-              </div>
-              <div class="vcp-formula">
-                <code>SHA-256(0x00 || JCS(file))</code>
-                <code>SHA-256(0x01 || L || R)</code>
-              </div>
-              <p class="vcp-cell-desc">
-                Binary Merkle root over every raw source file's sorted POSIX path, byte count, and SHA-256 digest.
-              </p>
-            </article>
-
-            <article class="vcp-spec-cell">
-              <div class="vcp-cell-top">
-                <span class="vcp-cell-idx">02</span>
-                <code class="vcp-cell-root">evidence_root</code>
-                <span class="vcp-cell-role">Claim Tree</span>
-              </div>
-              <div class="vcp-formula">
-                <code>SHA-256(0x00 || JCS(claim))</code>
-                <code>SHA-256(0x01 || L || R)</code>
-              </div>
-              <p class="vcp-cell-desc">
-                Commits every extracted <code>[file:line]</code> claim in the proof. Share one claim with a short path of hashes.
-              </p>
-            </article>
-
-            <article class="vcp-spec-cell">
-              <div class="vcp-cell-top">
-                <span class="vcp-cell-idx">03</span>
-                <code class="vcp-cell-root">close_digest</code>
-                <span class="vcp-cell-role">Ledger State</span>
-              </div>
-              <div class="vcp-formula">
-                <code>SHA-256(JCS(accounting_payload))</code>
-                <code>normalize: 274.0 → 274</code>
-              </div>
-              <p class="vcp-cell-desc">
-                Canonical SHA-256 over deterministic KPIs, SKU P&amp;L, reorders, and POs — volatile timestamps stripped.
-              </p>
-            </article>
-
-            <article class="vcp-spec-cell">
-              <div class="vcp-cell-top">
-                <span class="vcp-cell-idx">04</span>
-                <code class="vcp-cell-root">chain_hash</code>
-                <span class="vcp-cell-role">Daily Link</span>
-              </div>
-              <div class="vcp-formula">
-                <code>SHA-256(JCS({prev, close_digest,</code>
-                <code>  evidence_root, inputs_root, …}))</code>
-              </div>
-              <p class="vcp-cell-desc">
-                Longitudinal link binding today's close to <code>chain_prev</code> (<code>GENESIS</code> on day 1); catches history edits offline.
-              </p>
-            </article>
+          <div id="proofVerdictSeal" class="proof-result" role="status" aria-atomic="true">
+            <span id="proofVerdictBadge" aria-hidden="true"></span>
+            <strong id="proofVerdictTitle"></strong>
+          </div>
+          <p class="proof-limit">The copy can match even if the original report missed a sale.</p>
+          <div class="proof-links">
+            <button id="downloadCertBtn" type="button">Download sample proof (.json)</button>
+            <a href="./accountant/index.html#proofCheck">Check a file in Accountant →</a>
           </div>
         </div>
       </div>
@@ -1584,16 +169,15 @@
             <div class="chapter-num">03 · Weekly planning</div>
             <h2 id="cashStudioTitle" class="chapter-title">What’s left after costs?</h2>
           </div>
-          <p class="chapter-lead">Start with a week of sales. Fees scale with sales, while a price change leaves units sold, shipping and product costs unchanged. Set aside part of profit and an optional share of sales. These are planning assumptions, not a bank balance or tax bill.</p>
+          <p class="chapter-lead">Pick a sample week, then adjust prices and reserves. See what’s left for other bills. No money moves.</p>
         </header>
 
         <div class="studio-toolbar reveal">
           <div id="studioPresets" class="preset-pills" role="group" aria-label="Shop scale presets">
-            <button class="studio-preset-btn active" type="button" data-studio-preset="solo">Golden Demo ($274/wk)</button>
-            <button class="studio-preset-btn" type="button" data-studio-preset="brand">Scaling Brand ($4,280/wk)</button>
-            <button class="studio-preset-btn" type="button" data-studio-preset="peak">Q4 Rush +5% Lift ($9,500/wk)</button>
+            <button class="studio-preset-btn active" type="button" aria-pressed="true" data-studio-preset="solo">Small shop · $274</button>
+            <button class="studio-preset-btn" type="button" aria-pressed="false" data-studio-preset="brand">Growing shop · $4,280</button>
+            <button class="studio-preset-btn" type="button" aria-pressed="false" data-studio-preset="peak">Busy week · $9,500 + 5%</button>
           </div>
-          <span class="mono" style="font-size:0.73rem;color:var(--ink-muted)">Sample inputs · no money moves</span>
         </div>
 
         <div class="studio-grid reveal">
@@ -1605,13 +189,36 @@
             <div class="waterfall-svg-wrap">
               <svg id="waterfallSvg" class="waterfall-svg" viewBox="0 0 640 290" role="img" aria-label="Interactive cash waterfall from Gross Sales to Remaining profit"></svg>
             </div>
+            <dl id="weeklyBreakdown"></dl>
+            <div class="vault-metrics">
+              <div class="vmetric">
+                <div class="vmetric-k">Estimated profit</div>
+                <div id="metricTrueProfit" class="vmetric-v tabular">$169.09</div>
+              </div>
+              <div class="vmetric">
+                <div class="vmetric-k">Total set aside</div>
+                <div id="metricTaxVault" class="vmetric-v tabular warn">$42.27</div>
+              </div>
+              <div class="vmetric">
+                <div class="vmetric-k">Remaining profit</div>
+                <div id="metricSafeSpend" class="vmetric-v tabular safe">$86.82</div>
+              </div>
+              <div class="vmetric">
+                <div class="vmetric-k">13 weeks of reserves</div>
+                <div id="metricQuarterly" class="vmetric-v tabular">$549.51</div>
+              </div>
+            </div>
+            <details class="weekly-notes">
+              <summary>How the estimate works</summary>
+              <p>Fees rise and fall with sales. Changing the price keeps the number of items sold, shipping and product costs fixed. Reserves are amounts you choose to set aside. The 13-week total assumes every week is the same.</p>
+            </details>
           </div>
 
           <div class="controls-panel">
-            <div id="directiveBanner" class="directive-banner tight">
+            <div id="directiveBanner" class="directive-banner" role="status" aria-atomic="true">
               <div class="directive-kicker">
                 <span>Weekly estimate</span>
-                <span id="directiveStatus">TIGHT</span>
+                <span id="directiveStatus">Remaining profit</span>
               </div>
               <div id="directiveText" class="directive-main">$86.82 remains before other bills.</div>
             </div>
@@ -1619,7 +226,7 @@
             <div class="slider-group">
               <div class="slider-row">
                 <label for="sliderGmv">
-                  <span>Weekly sales before price change</span>
+                  <span>Sales before price change</span>
                   <output id="outGmv" class="tabular" for="sliderGmv">$274.00</output>
                 </label>
                 <input id="sliderGmv" type="range" min="100" max="12000" step="1" value="274">
@@ -1657,1056 +264,516 @@
                 <input id="sliderRestock" type="range" min="0" max="2500" step="5" value="40">
               </div>
             </div>
-
-            <div class="vault-metrics">
-              <div class="vmetric">
-                <div class="vmetric-k">Estimated profit</div>
-                <div id="metricTrueProfit" class="vmetric-v tabular">$169.09</div>
-              </div>
-              <div class="vmetric">
-                <div class="vmetric-k">Total set aside</div>
-                <div id="metricTaxVault" class="vmetric-v tabular warn">$42.27</div>
-              </div>
-              <div class="vmetric">
-                <div class="vmetric-k">Remaining profit</div>
-                <div id="metricSafeSpend" class="vmetric-v tabular safe">$86.82</div>
-              </div>
-              <div class="vmetric">
-                <div class="vmetric-k">13 weeks of reserves</div>
-                <div id="metricQuarterly" class="vmetric-v tabular">$549.51</div>
-              </div>
-            </div>
           </div>
         </div>
 
-        <!-- ===============================================================
-             Interactive Studio Deck (#studio-deck · 9 Zero-CDN Simulators)
-             =============================================================== -->
-        <div id="studio-deck" class="studio-deck">
-          <div class="studio-deck-header">
-            <div>
-              <div class="studio-deck-kicker">Explore a scenario</div>
-              <p class="studio-deck-sub">Select a topic to change the assumptions. All examples use sample data.</p>
-            </div>
+        <section id="studio-deck" class="studio-deck" aria-labelledby="scenarioTitle">
+          <div class="scenario-heading">
+            <h2 id="scenarioTitle">Explore a scenario</h2>
+            <p>Try sample numbers. Your shop’s records stay unchanged.</p>
           </div>
-          <div class="studio-tabs-bar" role="tablist" aria-label="Interactive Financial Studios">
-            <button type="button" role="tab" class="studio-tab active" data-studio-tab="valuation-studio" aria-selected="true">Business value</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="board-studio" aria-selected="false">Board actions</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="treasury-studio" aria-selected="false">Cash allocation</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="debt-studio" aria-selected="false">Debt Covenants</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="captable-studio" aria-selected="false">Cap Table &amp; SAFEs</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="vcp-studio" aria-selected="false">VCP Tamper Lab</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="nexus-studio" aria-selected="false">Sales tax</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="poas-studio" aria-selected="false">Ad-Spend POAS</button>
-            <button type="button" role="tab" class="studio-tab" data-studio-tab="runway-studio" aria-selected="false">Cash Runway</button>
-            <button type="button" role="tab" class="studio-tab studio-tab-all" data-studio-view-all="true" aria-pressed="false">Show All 9</button>
+          <div class="studio-tabs-bar topic-bar" role="group" aria-label="Choose a scenario">
+            <button type="button" class="studio-tab" data-studio-tab="runway-studio" aria-controls="runway-studio" aria-pressed="true">Cash flow</button>
+            <button type="button" class="studio-tab" data-studio-tab="poas-studio" aria-controls="poas-studio" aria-pressed="false">Ad costs</button>
+            <button type="button" class="studio-tab" data-studio-tab="nexus-studio" aria-controls="nexus-studio" aria-pressed="false">Sales tax</button>
+            <button type="button" class="studio-tab" data-studio-tab="debt-studio" aria-controls="debt-studio" aria-pressed="false">Loans</button>
+            <button type="button" class="studio-tab" data-studio-tab="treasury-studio" aria-controls="treasury-studio" aria-pressed="false">Savings</button>
+            <button type="button" class="studio-tab" data-studio-tab="captable-studio" aria-controls="captable-studio" aria-pressed="false">Ownership</button>
+            <button type="button" class="studio-tab" data-studio-tab="valuation-studio" aria-controls="valuation-studio" aria-pressed="false">Business value</button>
+            <button type="button" class="studio-tab" data-studio-tab="board-studio" aria-controls="board-studio" aria-pressed="false">Priorities</button>
+            <button type="button" class="studio-tab" data-studio-tab="vcp-studio" aria-controls="vcp-studio" aria-pressed="false">Report check</button>
+            <button type="button" class="studio-tab studio-tab-all" data-studio-view-all="true" aria-pressed="false">Show All 9</button>
           </div>
+          <select id="scenarioSelect" aria-label="Choose a scenario">
+            <option value="runway-studio">Cash flow</option>
+            <option value="poas-studio">Ad costs</option>
+            <option value="nexus-studio">Sales tax</option>
+            <option value="debt-studio">Loans</option>
+            <option value="treasury-studio">Savings</option>
+            <option value="captable-studio">Ownership</option>
+            <option value="valuation-studio">Business value</option>
+            <option value="board-studio">Priorities</option>
+            <option value="vcp-studio">Report check</option>
+            <option value="all">Show all 9 scenarios</option>
+          </select>
 
-        <!-- ===============================================================
-             Interactive Working-Capital Cash Runway & Supplier Terms Studio
-             =============================================================== -->
-        <div id="runway-studio" class="runway-studio studio-panel studio-panel-hidden reveal" data-studio-panel="runway-studio" aria-labelledby="runwayStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03B · Working-Capital Cash Runway &amp; Supplier Terms Planner (v2.6)</div>
-              <h3 id="runwayStudioTitle" class="runway-studio-title">When could cash run low?</h3>
+          <section id="runway-studio" class="studio-panel" data-studio-panel="runway-studio" aria-labelledby="runwayStudioTitle">
+            <div class="scenario-question">
+              <h3 id="runwayStudioTitle">Will I have enough cash this month?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset cash flow example">Reset</button>
+              <p>Change when you pay a $934.40 supplier bill. See the lowest balance over 30 days.</p>
             </div>
-            <p class="runway-studio-sub">Change starting cash, payout delays or supplier terms. Compare the lowest balance over 30 days against a $500 buffer.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Live 30-Day Working-Capital Cash Curve</h3>
-                <span id="runwayConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">conservation_verified: true</span>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>When to pay the supplier</span>
+                <div class="scenario-options" id="runwayTermsBtns" role="group" aria-label="When to pay the supplier">
+                  <button type="button" data-runway-term="NET0" aria-pressed="true">Day 1</button>
+                  <button type="button" data-runway-term="SPLIT_50_50" aria-pressed="false">Split in half</button>
+                  <button type="button" data-runway-term="NET15" aria-pressed="false">Day 15</button>
+                  <button type="button" data-runway-term="NET30" aria-pressed="false">Day 30</button>
+                </div></div>
               </div>
-              <div class="runway-svg-wrap">
-                <svg id="runwaySvg" class="runway-svg" viewBox="0 0 640 280" role="img" aria-label="Interactive 30-day working-capital cash trajectory with zero line and $500 safety buffer"></svg>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
               </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span id="runwayLegendCurveSwatch" class="runway-swatch" style="background:var(--crimson)"></span> Active Cash Curve</span>
-                <span class="runway-legend-item"><span class="runway-swatch dashed" style="color:var(--ink-muted)"></span> NET0 Baseline</span>
-                <span class="runway-legend-item"><span class="runway-swatch dashed" style="color:var(--brass)"></span> $500 Safety Buffer</span>
-                <span class="runway-legend-item"><span class="runway-swatch dashed" style="color:var(--crimson)"></span> $0 Zero-Cash Line</span>
-              </div>
-              <div id="runwayTermsMatrix" class="runway-compare-grid" aria-label="4-term supplier comparison summary"></div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="runwayBanner" class="directive-banner deficit" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>Working-Capital Status</span>
-                  <span id="runwayStatusPill" class="runway-status-pill squeeze">SQUEEZE_RISK</span>
+              <div class="scenario-settings">
+                <small id="runwayTermsScheduleNote"></small>
+                <div class="scenario-range">
+                  <label for="runwayOpeningSlider">Starting cash</label>
+                  <output id="runwayOpeningOut" for="runwayOpeningSlider" aria-live="off">$850.00</output>
+                  <input id="runwayOpeningSlider" max="3000" min="400" step="25" type="range" value="850">
                 </div>
-                <div id="runwayDirectiveText" class="directive-main">
-                  NET0 hits −$173.40 on Day 3 · Negotiate NET15 for +$934.40 trough lift ($761.00)
-                </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Supplier PO Payment Terms ($934.40 PO)</span>
-                <span id="runwayTermsScheduleNote" class="mono" style="font-size:0.7rem;color:var(--ink-muted)">Day 1 · 100% upfront</span>
-              </div>
-              <div id="runwayTermsBtns" class="runway-terms-row" role="group" aria-label="Supplier payment terms">
-                <button class="runway-term-btn active" type="button" data-runway-term="NET0" aria-pressed="true">NET0</button>
-                <button class="runway-term-btn" type="button" data-runway-term="SPLIT_50_50" aria-pressed="false">SPLIT_50_50</button>
-                <button class="runway-term-btn" type="button" data-runway-term="NET15" aria-pressed="false">NET15</button>
-                <button class="runway-term-btn" type="button" data-runway-term="NET30" aria-pressed="false">NET30</button>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-row">
-                  <label for="runwayOpeningSlider">
-                    <span>Opening Operating Cash</span>
-                    <output id="runwayOpeningOut" class="tabular" for="runwayOpeningSlider">$850.00</output>
-                  </label>
-                  <input id="runwayOpeningSlider" type="range" min="400" max="3000" step="25" value="850">
-                </div>
-
-                <div class="slider-row">
-                  <label for="runwayLagSlider">
-                    <span>Marketplace Payout Lag</span>
-                    <output id="runwayLagOut" class="tabular" for="runwayLagSlider">3d · Etsy / eBay</output>
-                  </label>
-                  <input id="runwayLagSlider" type="range" min="1" max="14" step="1" value="3">
-                </div>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Cash Trough</div>
-                  <div id="runwayMetricTrough" class="vmetric-v tabular bad">−$173.40</div>
-                  <div id="runwayMetricTroughDay" class="mono" style="font-size:0.65rem;color:var(--ink-muted);margin-top:0.12rem">Day 3 · 2026-10-13</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Max Safe Owner Draw</div>
-                  <div id="runwayMetricSafeDraw" class="vmetric-v tabular">$0.00</div>
-                  <div class="mono" style="font-size:0.65rem;color:var(--ink-muted);margin-top:0.12rem">above $500 buffer</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Lift vs NET0</div>
-                  <div id="runwayMetricLift" class="vmetric-v tabular">+$0.00</div>
-                  <div class="mono" style="font-size:0.65rem;color:var(--ink-muted);margin-top:0.12rem">trough relief</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Day 30 Ending Cash</div>
-                  <div id="runwayMetricEnding" class="vmetric-v tabular safe">$7,730.41</div>
-                  <div class="mono" style="font-size:0.65rem;color:var(--ink-muted);margin-top:0.12rem">exact integer cents</div>
+                <div class="scenario-range">
+                  <label for="runwayLagSlider">Days without a sales payout</label>
+                  <output id="runwayLagOut" for="runwayLagSlider" aria-live="off">3 days</output>
+                  <input id="runwayLagSlider" max="14" min="1" step="1" type="range" value="3">
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+            <details class="scenario-details">
+              <summary>See the 30-day cash forecast</summary>
+              <p>After the delay, $346.53 comes in each day. Bills are $89 on day 3, $650 on day 5 and $802.50 on day 15. The dashed comparison assumes you pay the supplier on day 1.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See the 30-day cash forecast">
+                <svg id="runwaySvg" viewBox="0 0 640 280" role="img" aria-label="See the 30-day cash forecast"></svg>
+              </div>
+              <div id="runwayTermsMatrix" aria-label="Compare the lowest balances by payment day"></div>
+            </details>
+          </section>
 
-        <!-- ===============================================================
-             Interactive Ad-Spend POAS & Stop-Loss Studio (#poas-studio · v3.2)
-             =============================================================== -->
-        <div id="poas-studio" class="poas-studio studio-panel studio-panel-hidden reveal" data-studio-panel="poas-studio" aria-labelledby="poasStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03C · Interactive Ad-Spend POAS &amp; Stop-Loss Studio (v3.2)</div>
-              <h3 id="poasStudioTitle" class="runway-studio-title">Do the ads cover their cost?</h3>
+          <section id="poas-studio" class="studio-panel studio-panel-hidden" data-studio-panel="poas-studio" aria-labelledby="poasStudioTitle">
+            <div class="scenario-question">
+              <h3 id="poasStudioTitle">Do the ads pay for themselves?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset ad costs example">Reset</button>
+              <p>Choose a shop or change the weekly numbers. See what’s left after product costs and ads.</p>
             </div>
-            <p class="runway-studio-sub">ROAS compares sales to ad spend. POAS compares profit contribution to ad spend. Adjust the margin to see what it takes to break even.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Live Ad-Spend Contribution &amp; Net Profit Waterfall</h3>
-                <span id="poasConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">cent_conservation_verified: true (0c drift)</span>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Sample shop</span>
+                <div class="scenario-options" id="poasPresetBtns" role="group" aria-label="Sample shop">
+                  <button type="button" data-poas-preset="demo" aria-pressed="true">Mixed goods</button>
+                  <button type="button" data-poas-preset="apparel" aria-pressed="false">Clothing</button>
+                  <button type="button" data-poas-preset="skincare" aria-pressed="false">Skincare</button>
+                </div></div>
               </div>
-              <div class="poas-svg-wrap">
-                <svg id="poas-svg" class="poas-svg" viewBox="0 0 640 280" role="img" aria-label="Interactive ad-spend POAS waterfall from Attributed Revenue through COGS and Ad Spend to Net Profit After Ads"></svg>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
               </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> SCALE (POAS ≥ 1.35x)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> HOLD (1.00–1.34x)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> CAP (0.75–0.99x)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> PAUSE (&lt; 0.75x)</span>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="poasBanner" class="directive-banner" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>Stop-Loss Decision Gate</span>
-                  <span id="poasVerdictPill" class="poas-verdict-pill hold">HOLD</span>
+              <div class="scenario-settings">
+                <div class="scenario-range">
+                  <label for="poas-margin">Share of sales left after product costs</label>
+                  <output id="poasMarginOut" for="poas-margin" aria-live="off">55%</output>
+                  <input id="poas-margin" max="80" min="20" step="1" type="range" value="55">
                 </div>
-                <div id="poasDirectiveText" class="directive-main">
-                  Profitable (+$463.30) above 1.82x B/E ROAS · Raise ROAS to 2.50x target before scaling
+                <div class="scenario-range">
+                  <label for="poas-spend">Weekly ad spend</label>
+                  <output id="poasSpendOut" for="poas-spend" aria-live="off">$2,400</output>
+                  <input id="poas-spend" max="10000" min="500" step="100" type="range" value="2400">
                 </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Margin &amp; Spend Presets</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact Math.round integer cents</span>
-              </div>
-              <div id="poasPresetBtns" class="poas-presets-row" role="group" aria-label="Ad-spend POAS scenario presets">
-                <button class="poas-preset-btn active" type="button" data-poas-preset="demo" aria-pressed="true">Demo · 55% GM</button>
-                <button class="poas-preset-btn" type="button" data-poas-preset="apparel" aria-pressed="false">Apparel · 35% GM</button>
-                <button class="poas-preset-btn" type="button" data-poas-preset="skincare" aria-pressed="false">Skincare · 72% GM</button>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-row">
-                  <label for="poas-margin">
-                    <span>Landed Gross Margin (%)</span>
-                    <output id="poasMarginOut" class="tabular" for="poas-margin">55%</output>
-                  </label>
-                  <input id="poas-margin" type="range" min="20" max="80" step="1" value="55">
-                </div>
-
-                <div class="slider-row">
-                  <label for="poas-spend">
-                    <span>Weekly Paid Ad Spend</span>
-                    <output id="poasSpendOut" class="tabular" for="poas-spend">$2,400</output>
-                  </label>
-                  <input id="poas-spend" type="range" min="500" max="10000" step="100" value="2400">
-                </div>
-
-                <div class="slider-row">
-                  <label for="poas-rev">
-                    <span>Attributed Ad Revenue</span>
-                    <output id="poasRevOut" class="tabular" for="poas-rev">$5,206</output>
-                  </label>
-                  <input id="poas-rev" type="range" min="1000" max="25000" step="50" value="5206">
-                </div>
-              </div>
-
-              <div class="poas-metrics-grid">
-                <div class="vmetric">
-                  <div class="vmetric-k">Break-Even ROAS</div>
-                  <div id="poasMetricBeRoas" class="vmetric-v tabular">1.82x</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">100 / GM%</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Target ROAS</div>
-                  <div id="poasMetricTargetRoas" class="vmetric-v tabular">2.50x</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">+15pt profit floor</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Actual ROAS</div>
-                  <div id="poasMetricActualRoas" class="vmetric-v tabular">2.17x</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">rev / spend</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">POAS</div>
-                  <div id="poasMetricPoas" class="vmetric-v tabular">1.19x</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">contrib / spend</div>
-                </div>
-                <div class="vmetric poas-metric-wide">
-                  <div class="vmetric-k">Net Profit After Ads</div>
-                  <div id="poasMetricNetProfit" class="vmetric-v tabular safe">+$463.30</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Gross Contribution − Ad Spend</div>
+                <div class="scenario-range">
+                  <label for="poas-rev">Sales from these ads</label>
+                  <output id="poasRevOut" for="poas-rev" aria-live="off">$5,206</output>
+                  <input id="poas-rev" max="25000" min="1000" step="1" type="range" value="5206">
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+            <details class="scenario-details">
+              <summary>See where the sales money goes</summary>
+              <p>Multiply sales from ads by the percentage left after product costs, then subtract ad spend. Rent, payroll and other bills are outside this example.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See where the sales money goes">
+                <svg id="poas-svg" viewBox="0 0 640 280" role="img" aria-label="See where the sales money goes"></svg>
+              </div>
+            </details>
+          </section>
 
-        <!-- ===============================================================
-             Interactive 50-State Economic Sales-Tax Nexus Radar (#nexus-studio · v3.5)
-             =============================================================== -->
-        <div id="nexus-studio" class="nexus-studio studio-panel studio-panel-hidden reveal" data-studio-panel="nexus-studio" aria-labelledby="nexusStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03D · Sales tax · 9-state example</div>
-              <h3 id="nexusStudioTitle" class="runway-studio-title">Which states need a closer look?</h3>
+          <section id="nexus-studio" class="studio-panel studio-panel-hidden" data-studio-panel="nexus-studio" aria-labelledby="nexusStudioTitle">
+            <div class="scenario-question">
+              <h3 id="nexusStudioTitle">Where should I check sales tax?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset sales tax example">Reset</button>
+              <p>Choose annual sales and mark where the shop is registered. Nothing is filed.</p>
             </div>
-            <p class="runway-studio-sub">This example covers nine states. Toggle registrations and sales volume to test assumed thresholds. Check current state rules before registering or paying tax.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Live Wayfair Threshold Gauge (% of Statutory Limit)</h3>
-                <span id="nexusConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">sales_conservation_verified: true (0c drift · $945,400.00 US GMV)</span>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Annual sales across nine states</span>
+                <div class="scenario-options" id="nexusScaleBtns" role="group" aria-label="Annual sales across nine states">
+                  <button type="button" data-nexus-scale="starter" aria-pressed="false">$350,000</button>
+                  <button type="button" data-nexus-scale="demo" aria-pressed="true">$945,400</button>
+                  <button type="button" data-nexus-scale="scaling" aria-pressed="false">$2.2 million</button>
+                </div></div>
               </div>
-              <div class="nexus-svg-wrap">
-                <svg id="nexus-svg" class="nexus-svg" viewBox="0 0 640 316" role="img" aria-label="Interactive horizontal Wayfair economic sales-tax nexus gauge across 9 active US states with 80% watch and 100% trigger threshold lines"></svg>
-              </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> TRIGGERED (≥100%)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> APPROACHING (≥80%)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> REGISTERED</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--ink-muted)"></span> EXEMPT (0% NOMAD)</span>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="nexusBanner" class="directive-banner deficit" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>US Economic Nexus Compliance Gate</span>
-                  <span id="nexusStatusPill" class="nexus-status-pill triggered">EXPOSURE_ALERT</span>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
                 </div>
-                <div id="nexusDirectiveText" class="directive-main">
-                  Review FL, GA · $14,791.68 est. modeled exposure · Watch WA, PA
-                </div>
+                <div class="scenario-visual"></div>
               </div>
-
-              <div class="runway-terms-label">
-                <span>Annual US GMV Scale Presets</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact Math.round integer cents</span>
-              </div>
-              <div id="nexusScaleBtns" class="nexus-scale-row" role="group" aria-label="US GMV scale presets">
-                <button class="nexus-scale-btn" type="button" data-nexus-scale="starter" aria-pressed="false">$350k Starter</button>
-                <button class="nexus-scale-btn active" type="button" data-nexus-scale="demo" aria-pressed="true">$945.4k Golden Demo</button>
-                <button class="nexus-scale-btn" type="button" data-nexus-scale="scaling" aria-pressed="false">$2.2M Hypergrowth</button>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Toggle State Registrations (Click FL or GA)</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">OR locked 0% NOMAD</span>
-              </div>
-              <div id="nexusRegPills" class="nexus-pills-grid" role="group" aria-label="Toggle state sales-tax registration status">
-                <button class="nexus-reg-pill is-triggered" type="button" data-nexus-reg="FL" aria-pressed="false">
-                  <span class="nexus-pill-top"><span>FL</span><span class="nexus-pill-state">TRIG</span></span>
-                  <span class="nexus-pill-rate">$100k · 7.02%</span>
-                </button>
-                <button class="nexus-reg-pill is-triggered" type="button" data-nexus-reg="GA" aria-pressed="false">
-                  <span class="nexus-pill-top"><span>GA</span><span class="nexus-pill-state">TRIG</span></span>
-                  <span class="nexus-pill-rate">$100k|200 · 7.38%</span>
-                </button>
-                <button class="nexus-reg-pill is-approaching" type="button" data-nexus-reg="WA" aria-pressed="false">
-                  <span class="nexus-pill-top"><span>WA</span><span class="nexus-pill-state">WATCH</span></span>
-                  <span class="nexus-pill-rate">$100k · 9.38%</span>
-                </button>
-                <button class="nexus-reg-pill is-approaching" type="button" data-nexus-reg="PA" aria-pressed="false">
-                  <span class="nexus-pill-top"><span>PA</span><span class="nexus-pill-state">WATCH</span></span>
-                  <span class="nexus-pill-rate">$100k · 6.34%</span>
-                </button>
-                <button class="nexus-reg-pill" type="button" data-nexus-reg="CO" aria-pressed="false">
-                  <span class="nexus-pill-top"><span>CO</span><span class="nexus-pill-state">SAFE</span></span>
-                  <span class="nexus-pill-rate">$100k · 7.81%</span>
-                </button>
-                <button class="nexus-reg-pill is-registered" type="button" data-nexus-reg="CA" aria-pressed="true">
-                  <span class="nexus-pill-top"><span>CA</span><span class="nexus-pill-state">REG</span></span>
-                  <span class="nexus-pill-rate">$500k · 8.85%</span>
-                </button>
-                <button class="nexus-reg-pill is-registered" type="button" data-nexus-reg="TX" aria-pressed="true">
-                  <span class="nexus-pill-top"><span>TX</span><span class="nexus-pill-state">REG</span></span>
-                  <span class="nexus-pill-rate">$500k · 8.20%</span>
-                </button>
-                <button class="nexus-reg-pill is-registered" type="button" data-nexus-reg="NY" aria-pressed="true">
-                  <span class="nexus-pill-top"><span>NY</span><span class="nexus-pill-state">REG</span></span>
-                  <span class="nexus-pill-rate">$500k&amp;100 · 8.53%</span>
-                </button>
-                <button class="nexus-reg-pill is-exempt" type="button" data-nexus-reg="OR" aria-pressed="false" aria-disabled="true" title="Oregon has no state sales tax (NOMAD exempt)">
-                  <span class="nexus-pill-top"><span>OR</span><span class="nexus-pill-state">EXEMPT</span></span>
-                  <span class="nexus-pill-rate">0% NOMAD</span>
-                </button>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Triggered States</div>
-                  <div id="nexusMetricTriggered" class="vmetric-v tabular bad">2</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">unregistered ≥100%</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Approaching (≥80%)</div>
-                  <div id="nexusMetricApproaching" class="vmetric-v tabular warn">2</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">early-warning watch</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Registered States</div>
-                  <div id="nexusMetricRegistered" class="vmetric-v tabular safe">3</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">collecting &amp; remitting</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Est. Back-Tax Exposure</div>
-                  <div id="nexusMetricExposure" class="vmetric-v tabular bad">$14,791.68</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">taxable × avg rate</div>
-                </div>
+              <div class="scenario-settings">
+                <div class="scenario-field"><span>Already registered</span>
+                <div class="scenario-options state-options" id="nexusRegPills" role="group" aria-label="Already registered">
+                  <button type="button" data-nexus-reg="FL" aria-pressed="false">Florida</button>
+                  <button type="button" data-nexus-reg="GA" aria-pressed="false">Georgia</button>
+                  <button type="button" data-nexus-reg="WA" aria-pressed="false">Washington</button>
+                  <button type="button" data-nexus-reg="PA" aria-pressed="false">Pennsylvania</button>
+                  <button type="button" data-nexus-reg="CO" aria-pressed="false">Colorado</button>
+                  <button type="button" data-nexus-reg="CA" aria-pressed="true">California</button>
+                  <button type="button" data-nexus-reg="TX" aria-pressed="true">Texas</button>
+                  <button type="button" data-nexus-reg="NY" aria-pressed="true">New York</button>
+                  <button type="button" data-nexus-reg="OR" disabled aria-pressed="false">Oregon</button>
+                </div></div>
+                <small>Choose a state to mark or unmark it. Oregon is excluded in this example.</small>
               </div>
             </div>
-          </div>
-        </div>
+            <details class="scenario-details">
+              <summary>See the sample limits by state</summary>
+              <p>The example flags unregistered states at 100% of their limit. Those at 80% to under 100% are close. This model tests either sales or orders for Georgia and both for New York.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See the sample limits by state">
+                <svg id="nexus-svg" viewBox="0 0 640 316" role="img" aria-label="See the sample limits by state"></svg>
+              </div>
+            </details>
+          </section>
 
-        <!-- ===============================================================
-             Live Browser RFC-6962 Cryptographic Tamper & Merkle Proof Playground (#vcp-studio · v3.6)
-             =============================================================== -->
-        <div id="vcp-studio" class="vcp-studio studio-panel studio-panel-hidden reveal" data-studio-panel="vcp-studio" aria-labelledby="vcpStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03E · Live Browser RFC-6962 Cryptographic Tamper &amp; Merkle Proof Playground (v3.6)</div>
-              <h3 id="vcpStudioTitle" class="runway-studio-title">How does one cent change a proof?</h3>
+          <section id="debt-studio" class="studio-panel studio-panel-hidden" data-studio-panel="debt-studio" aria-labelledby="debtStudioTitle">
+            <div class="scenario-question">
+              <h3 id="debtStudioTitle">Would the shop meet its loan terms?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset loans example">Reset</button>
+              <p>Try adding a $150,000 advance or raising the interest rate. See which loan terms the shop meets.</p>
             </div>
-            <p class="runway-studio-sub">The profit claim is at index 12 of 44 claims, counting from zero. Six sibling hashes connect it to the sample evidence root.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Live 6-Hop RFC-6962 Merkle Inclusion Path</h3>
-                <span id="vcpParityBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">vcp-1.0 · RFC-6962 · 6/6 hops matched</span>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Borrowing example</span>
+                <div class="scenario-options" id="debtPresetBtns" role="group" aria-label="Borrowing example">
+                  <button type="button" data-debt-preset="rbf_breach" aria-pressed="true">With advance</button>
+                  <button type="button" data-debt-preset="rbf_refinanced" aria-pressed="false">No advance</button>
+                  <button type="button" data-debt-preset="rate_shock" aria-pressed="false">Higher rates</button>
+                </div></div>
               </div>
-              <div class="vcp-svg-wrap">
-                <svg id="vcp-svg" class="vcp-svg" viewBox="0 0 640 360" role="img" aria-label="Interactive 6-hop RFC-6962 Merkle inclusion proof path from kpi:true_profit leaf to sealed evidence_root"></svg>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
               </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> Verified Path (Match)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> Avalanche Divergence (Tampered)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> RFC-6962 Sibling Hash (0x01)</span>
-                <span class="runway-legend-item"><span class="runway-swatch dashed" style="color:var(--ink-muted)"></span> 0x00 Leaf / 0x01 Internal Node</span>
+              <div class="scenario-settings">
+                <div class="scenario-field"><span>Include the $150,000 advance?</span>
+                <div class="scenario-options" id="debtRbfBtns" role="group" aria-label="Include the $150,000 advance?">
+                  <button type="button" data-debt-rbf="on" aria-pressed="true">Include it</button>
+                  <button type="button" data-debt-rbf="off" aria-pressed="false">Leave it out</button>
+                </div></div>
+                <div class="scenario-range">
+                  <label for="debt-ebitda">Annual earnings</label>
+                  <output id="debtEbitdaOut" for="debt-ebitda" aria-live="off">$480k</output>
+                  <input aria-describedby="debt-ebitda-hint" id="debt-ebitda" max="1200000" min="300000" step="10000" type="range" value="480000">
+                  <small id="debt-ebitda-hint">Before interest, taxes, depreciation and amortization.</small>
+                </div>
+                <div class="scenario-range">
+                  <label for="debt-revolver">Credit line used</label>
+                  <output id="debtRevolverOut" for="debt-revolver" aria-live="off">$310k</output>
+                  <input id="debt-revolver" max="500000" min="0" step="10000" type="range" value="310000">
+                </div>
+                <details class="scenario-more"><summary>More settings</summary>
+                <div class="scenario-range">
+                  <label for="debt-sofr-shock">Rate increase on the credit line</label>
+                  <output id="debtSofrShockOut" for="debt-sofr-shock" aria-live="off">+0.00 points</output>
+                  <input id="debt-sofr-shock" max="400" min="0" step="25" type="range" value="0">
+                </div>
+                <div class="scenario-range">
+                  <label for="debt-cash">Cash available</label>
+                  <output id="debtCashOut" for="debt-cash" aria-live="off">$245k</output>
+                  <input id="debt-cash" max="600000" min="100000" step="5000" type="range" value="245000">
+                </div>
+                </details>
               </div>
             </div>
+            <details class="scenario-details">
+              <summary>See the four loan tests</summary>
+              <p>These sample terms compare debt with earnings before interest, taxes, depreciation and amortization (EBITDA). The second test also subtracts $75,000 for equipment and taxes. Your agreement sets the actual limits.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See the four loan tests">
+                <svg id="debt-svg" viewBox="0 0 640 310" role="img" aria-label="See the four loan tests"></svg>
+              </div>
+            </details>
+          </section>
 
-            <div class="controls-panel">
-              <div id="vcp-verdict" class="directive-banner" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>RFC-6962 Cryptographic Verification Gate</span>
-                  <span id="vcpStatusPill" class="vcp-status-pill verified">PASS · 6/6</span>
+          <section id="treasury-studio" class="studio-panel studio-panel-hidden" data-studio-panel="treasury-studio" aria-labelledby="treasuryStudioTitle">
+            <div class="scenario-question">
+              <h3 id="treasuryStudioTitle">What if I move some cash out of the bank?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset savings example">Reset</button>
+              <p>Compare bank deposits with a mix of checking, a money market fund and Treasury bills. Rates are examples.</p>
+            </div>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Sample cash balance</span>
+                <div class="scenario-options" id="treasuryPresetBtns" role="group" aria-label="Sample cash balance">
+                  <button type="button" data-treasury-preset="svb_risk" aria-pressed="true">$1.45 million</button>
+                  <button type="button" data-treasury-preset="zero_tax_tx" aria-pressed="false">$2 million</button>
+                  <button type="button" data-treasury-preset="high_tax_nyc" aria-pressed="false">$3 million</button>
+                </div></div>
+              </div>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
                 </div>
-                <div id="vcpVerdictMain" class="directive-main">
-                  ✓ VERIFIED — RFC-6962 MERKLE ROOT MATCHES (6/6 HOPS)
+                <div class="scenario-visual"></div>
+              </div>
+              <div class="scenario-settings">
+                <div class="scenario-range">
+                  <label for="treasury-cash">Total cash</label>
+                  <output id="treasuryCashOut" for="treasury-cash" aria-live="off">$1,450,000</output>
+                  <input id="treasury-cash" max="4000000" min="300000" step="50000" type="range" value="1450000">
                 </div>
+                <div class="scenario-range">
+                  <label for="treasury-floor">Cash needed right away</label>
+                  <output id="treasuryFloorOut" for="treasury-floor" aria-live="off">$200,000</output>
+                  <input id="treasury-floor" max="750000" min="100000" step="25000" type="range" value="200000">
+                </div>
+                <details class="scenario-more"><summary>More settings</summary>
+                <div class="scenario-range">
+                  <label for="treasury-tbill-yield">13-week Treasury bill rate</label>
+                  <output id="treasuryYieldOut" for="treasury-tbill-yield" aria-live="off">4.80%</output>
+                  <input id="treasury-tbill-yield" max="6.00" min="2.50" step="0.10" type="range" value="4.80">
+                </div>
+                <div class="scenario-range">
+                  <label for="treasury-state-tax">State tax rate</label>
+                  <output id="treasuryStateTaxOut" for="treasury-state-tax" aria-live="off">9.3%</output>
+                  <input id="treasury-state-tax" max="13.3" min="0.0" step="0.1" type="range" value="9.3">
+                </div>
+                </details>
               </div>
+            </div>
+            <details class="scenario-details">
+              <summary>See where the cash goes</summary>
+              <p>This example uses one depositor, one ownership category and a $250,000 insurance limit at each insured bank. It assumes no state tax on fund or Treasury income. Actual taxes and rates vary.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See where the cash goes">
+                <svg id="treasury-svg" viewBox="0 0 640 310" role="img" aria-label="See where the cash goes"></svg>
+              </div>
+              <a href="https://www.fdic.gov/deposit-insurance/deposit-insurance-glance-brochure-english.pdf" target="_blank" rel="noopener noreferrer">FDIC deposit insurance guide ↗</a>
+            </details>
+          </section>
 
-              <div class="runway-terms-label">
-                <span>One-Click Cryptographic Presets</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">pure-JS FIPS 180-4 SHA-256</span>
+          <section id="captable-studio" class="studio-panel studio-panel-hidden" data-studio-panel="captable-studio" aria-labelledby="capTableStudioTitle">
+            <div class="scenario-question">
+              <h3 id="capTableStudioTitle">How much would the founders still own?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset ownership example">Reset</button>
+              <p>Try a funding round and a sale price. The founders start with 85% of the company.</p>
+            </div>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Example sale price</span>
+                <div class="scenario-options" id="capPresetBtns" role="group" aria-label="Example sale price">
+                  <button type="button" data-cap-preset="yc_series_a" aria-pressed="true">$20 million</button>
+                  <button type="button" data-cap-preset="down_round" aria-pressed="false">$8 million</button>
+                  <button type="button" data-cap-preset="hypergrowth" aria-pressed="false">$100 million</button>
+                </div></div>
               </div>
-              <div id="vcpPresetBtns" class="vcp-presets-row" role="group" aria-label="VCP tamper test presets">
-                <button class="vcp-preset-btn active" type="button" data-vcp-preset="golden" aria-pressed="true">✓ Golden Truth ($169.09)</button>
-                <button class="vcp-preset-btn is-tamper" type="button" data-vcp-preset="tamper_cent" aria-pressed="false">✗ Tamper +$0.01 ($169.10)</button>
-                <button class="vcp-preset-btn is-tamper" type="button" data-vcp-preset="tamper_dollar" aria-pressed="false">✗ Tamper +$1.00 ($170.09)</button>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
               </div>
+              <div class="scenario-settings">
+                <div class="scenario-range">
+                  <label for="cap-pre-money">Value before funding</label>
+                  <output id="capPreMoneyOut" for="cap-pre-money" aria-live="off">$12.0M</output>
+                  <input id="cap-pre-money" max="30000000" min="6000000" step="500000" type="range" value="12000000">
+                </div>
+                <div class="scenario-range">
+                  <label for="cap-new-money">New investment</label>
+                  <output id="capNewMoneyOut" for="cap-new-money" aria-live="off">$3.00M</output>
+                  <input id="cap-new-money" max="8000000" min="1000000" step="250000" type="range" value="3000000">
+                </div>
+                <div class="scenario-range">
+                  <label for="cap-exit-val">Company sale price</label>
+                  <output id="capExitValOut" for="cap-exit-val" aria-live="off">$20M</output>
+                  <input id="cap-exit-val" max="120000000" min="4000000" step="1000000" type="range" value="20000000">
+                </div>
+                <details class="scenario-more"><summary>More settings</summary>
+                <div class="scenario-range">
+                  <label for="cap-pool-pct">Shares set aside for future hires</label>
+                  <output id="capPoolPctOut" for="cap-pool-pct" aria-live="off">10%</output>
+                  <input id="cap-pool-pct" max="20" min="5" step="1" type="range" value="10">
+                </div>
+                <div class="scenario-field"><span>How preferred investors get paid</span>
+                <div class="scenario-options" id="capLiqBtns" role="group" aria-label="How preferred investors get paid">
+                  <button type="button" data-cap-liq="non_part" aria-pressed="true">First payout or share</button>
+                  <button type="button" data-cap-liq="participating" aria-pressed="false">First payout plus share</button>
+                </div></div>
+                <small>Investors can take the larger of their first payout or their share of the sale. The second option gives them the first payout plus a share of the rest.</small>
+                </details>
+              </div>
+            </div>
+            <details class="scenario-details">
+              <summary>See how the sale money is split</summary>
+              <p>Two earlier investments and a loan turn into shares in this example. Reserved shares receive no payout. Investors’ rights can change how much the founders receive.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See how the sale money is split">
+                <svg id="captable-svg" viewBox="0 0 640 310" role="img" aria-label="See how the sale money is split"></svg>
+              </div>
+            </details>
+          </section>
 
-              <div class="vcp-input-row">
-                <label for="vcp-claim-input">
-                  <span>Claimed Value · <code>Profit</code> (USD)</span>
-                  <span id="vcpDeltaOut" class="mono" style="font-size:0.7rem;color:var(--emerald)">Δ $0.00 · authentic</span>
+          <section id="valuation-studio" class="studio-panel studio-panel-hidden" data-studio-panel="valuation-studio" aria-labelledby="valuationStudioTitle">
+            <div class="scenario-question">
+              <h3 id="valuationStudioTitle">What could the owners’ shares be worth?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset business value example">Reset</button>
+              <p>Try three outlooks for a business with $6 million in yearly sales. Actual offers may differ.</p>
+            </div>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Business outlook</span>
+                <div class="scenario-options" id="valPresetBtns" role="group" aria-label="Business outlook">
+                  <button type="button" data-val-preset="base_case" aria-pressed="true">Base case</button>
+                  <button type="button" data-val-preset="bull_strategic" aria-pressed="false">Stronger growth</button>
+                  <button type="button" data-val-preset="bear_rate_hike" aria-pressed="false">Higher risk</button>
+                </div></div>
+              </div>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
+              </div>
+              <div class="scenario-settings">
+                <div class="scenario-range">
+                  <label for="val-wacc">Discount rate for future cash</label>
+                  <output id="valWaccOut" for="val-wacc" aria-live="off">12.48%</output>
+                  <input aria-describedby="val-wacc-hint" id="val-wacc" max="18.0" min="8.0" step="0.00125" type="range" value="12.48125">
+                  <small id="val-wacc-hint">A higher rate makes future cash worth less today.</small>
+                </div>
+                <div class="scenario-range">
+                  <label for="val-growth">Yearly growth after year 5</label>
+                  <output id="valGrowthOut" for="val-growth" aria-live="off">3.00%</output>
+                  <input id="val-growth" max="4.5" min="1.0" step="0.25" type="range" value="3.0">
+                </div>
+                <details class="scenario-more"><summary>More settings</summary>
+                <div class="scenario-range">
+                  <label for="val-exit-mult">Sale price as a multiple of year 5 earnings</label>
+                  <output id="valExitMultOut" for="val-exit-mult" aria-live="off">9.0x</output>
+                  <input id="val-exit-mult" max="15.0" min="5.0" step="0.5" type="range" value="9.0">
+                </div>
+                <div class="scenario-range">
+                  <label for="val-net-cash">Cash minus debt</label>
+                  <output id="valNetCashOut" for="val-net-cash" aria-live="off">+$270,000</output>
+                  <input aria-describedby="val-net-cash-hint" id="val-net-cash" max="5000000" min="-5000000" step="10000" type="range" value="270000">
+                  <small id="val-net-cash-hint">Use a negative number if debt exceeds cash.</small>
+                </div>
+                </details>
+              </div>
+            </div>
+            <details class="scenario-details">
+              <summary>See the two estimates and assumptions</summary>
+              <p>Both methods use the same five-year cash forecast. One assumes growth continues. The other assumes a sale based on earnings. The model averages the two values, adds cash and subtracts debt.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See the two estimates and assumptions">
+                <svg id="valuation-svg" viewBox="0 0 640 310" role="img" aria-label="See the two estimates and assumptions"></svg>
+              </div>
+            </details>
+          </section>
+
+          <section id="board-studio" class="studio-panel studio-panel-hidden" data-studio-panel="board-studio" aria-labelledby="boardStudioTitle">
+            <div class="scenario-question">
+              <h3 id="boardStudioTitle">Which problems should we tackle first?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset priorities example">Reset</button>
+              <p>Mark sample actions as done to see what stays open. No decisions are recorded.</p>
+            </div>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Actions completed</span>
+                <div class="scenario-options" id="boardPresetBtns" role="group" aria-label="Actions completed">
+                  <button type="button" data-board-preset="baseline_alert" aria-pressed="true">None</button>
+                  <button type="button" data-board-preset="post_remediation" aria-pressed="false">Three priorities</button>
+                  <button type="button" data-board-preset="series_b_ready" aria-pressed="false">All five</button>
+                </div></div>
+              </div>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
+              </div>
+              <div class="scenario-settings">
+                <div class="scenario-field"><span>Try individual actions</span>
+                <div class="scenario-options task-options" id="boardToggleBtns" role="group" aria-label="Try individual actions">
+                  <button type="button" data-board-toggle="cure_debt" aria-pressed="false">Meet the loan terms</button>
+                  <button type="button" data-board-toggle="fdic_sweep" aria-pressed="false">Move excess bank deposits</button>
+                  <button type="button" data-board-toggle="net15_terms" aria-pressed="false">Pay the supplier on day 15</button>
+                  <button type="button" data-board-toggle="clear_interco" aria-pressed="false">Resolve a $350 billing mismatch</button>
+                  <button type="button" data-board-toggle="founder_guard" aria-pressed="false">Review founder voting rights</button>
+                </div></div>
+              </div>
+            </div>
+            <details class="scenario-details">
+              <summary>See the score by area</summary>
+              <p>The sample gives points across eight areas. One action can resolve more than one issue. Two issues stay open even after all five actions.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See the score by area">
+                <svg id="board-svg" viewBox="0 0 640 320" role="img" aria-label="See the score by area"></svg>
+              </div>
+              <details class="scenario-technical"><summary>Show the scorecard fingerprint</summary>
+                <code id="boardMerkleRootOut">88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c</code>
+              </details>
+            </details>
+          </section>
+
+          <section id="vcp-studio" class="studio-panel studio-panel-hidden" data-studio-panel="vcp-studio" aria-labelledby="vcpStudioTitle">
+            <div class="scenario-question">
+              <h3 id="vcpStudioTitle">Would a small change show up?</h3>
+              <button type="button" class="scenario-reset" aria-label="Reset report check example">Reset</button>
+              <p>Try a different profit amount to see how a report check catches the difference.</p>
+            </div>
+            <div class="scenario-work">
+              <div class="scenario-picks">
+                <div class="scenario-field"><span>Profit in the copy</span>
+                <div class="scenario-options" id="vcpPresetBtns" role="group" aria-label="Profit in the copy">
+                  <button type="button" data-vcp-preset="golden" aria-pressed="true">Original</button>
+                  <button type="button" data-vcp-preset="tamper_cent" aria-pressed="false">1¢ higher</button>
+                  <button type="button" data-vcp-preset="tamper_dollar" aria-pressed="false">$1 higher</button>
+                </div></div>
+              </div>
+              <div class="scenario-result">
+                <div role="status" aria-atomic="true" id="vcp-verdict">
+                  <strong class="scenario-answer"></strong>
+                  <p class="scenario-reason"></p>
+                </div>
+                <div class="scenario-visual"></div>
+              </div>
+              <div class="scenario-settings">
+                <label class="copy-amount" for="vcp-claim-input">Or enter a profit amount ($)
+                  <input id="vcp-claim-input" type="number" inputmode="decimal" step="0.01" value="169.09" aria-describedby="vcp-verdict">
                 </label>
-                <input id="vcp-claim-input" class="vcp-claim-input tabular" type="number" step="0.01" value="169.09" aria-label="Claimed true_profit value to verify against sealed RFC-6962 Merkle root">
-              </div>
-
-              <div class="vcp-hash-box" aria-label="Live SHA-256 leaf and Merkle root comparison">
-                <div class="vcp-hash-row">
-                  <div class="vcp-hash-k"><span>Computed Leaf Hash</span><span>SHA-256(0x00 || JCS)</span></div>
-                  <div id="vcpLeafHashOut" class="vcp-hash-val match">32d9823516903b3109cef33ca9b304bc5e64be641dd1824b4329f31a12cbca1c</div>
-                </div>
-                <div class="vcp-hash-row">
-                  <div class="vcp-hash-k"><span>Live Computed Root</span><span>6-Hop RFC-6962 Ascent</span></div>
-                  <div id="vcpComputedRootOut" class="vcp-hash-val match">17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2</div>
-                </div>
-                <div class="vcp-hash-row">
-                  <div class="vcp-hash-k"><span>Sealed Evidence Root</span><span>Python core/proof.py</span></div>
-                  <div id="vcpSealedRootOut" class="vcp-hash-val">17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2</div>
-                </div>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Leaf Index</div>
-                  <div id="vcpMetricLeaf" class="vmetric-v tabular">#12 / 44</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Profit</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Merkle Hops</div>
-                  <div id="vcpMetricHops" class="vmetric-v tabular safe">6 / 6</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">O(log N) inclusion</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Root Bit Diff</div>
-                  <div id="vcpMetricBitDiff" class="vmetric-v tabular safe">0 / 256</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Hamming avalanche</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Domain Spec</div>
-                  <div class="vmetric-v tabular">0x00 / 0x01</div>
-                  <div class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">RFC-6962 · JCS</div>
-                </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- ===============================================================
-             Live Startup Cap Table, SAFE & Exit Waterfall Studio (#captable-studio · v3.7)
-             =============================================================== -->
-        <div id="captable-studio" class="captable-studio studio-panel studio-panel-hidden reveal" data-studio-panel="captable-studio" aria-labelledby="capTableStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03F · Live Startup Cap Table, SAFE/Note &amp; Exit Waterfall Studio (v3.7)</div>
-              <h3 id="capTableStudioTitle" class="runway-studio-title">Who owns what after a funding round?</h3>
-            </div>
-            <p class="runway-studio-sub">Change funding, the option pool and the exit price to see the effect on ownership and payouts. The sample assumes two SAFEs and a convertible note.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Post-Round Ownership (10,000 bps) &amp; Live Exit Waterfall</h3>
-                <span id="capConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">share_conservation_verified: true · 10,000/10,000 bps · 0c exit drift</span>
+            <details class="scenario-details">
+              <summary>See how the check works</summary>
+              <p>The browser turns the amount into a digital fingerprint, then combines it with six saved fingerprints. A match links this figure to the sample report. It cannot tell you whether the original records were complete.</p>
+              <dl class="scenario-facts"></dl>
+              <div class="scenario-chart" tabindex="0" role="region" aria-label="See how the check works">
+                <svg id="vcp-svg" viewBox="0 0 640 360" role="img" aria-label="See how the check works"></svg>
               </div>
-              <div class="cap-svg-wrap">
-                <svg id="captable-svg" class="cap-svg" viewBox="0 0 640 310" role="img" aria-label="Interactive post-round fully diluted cap table ownership stacked bar and live exit proceeds waterfall"></svg>
-              </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> Founders (CEO + CTO)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> Team Options</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--ink-muted)"></span> Unallocated Pool (0$ Exit)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> SAFEs + Note</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> Series A Preferred</span>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="capBanner" class="directive-banner deficit" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>Founder Control &amp; Exit Election Gate</span>
-                  <span id="capStatusPill" class="cap-status-pill control">CONTROL_ALERT</span>
-                </div>
-                <div id="capDirectiveText" class="directive-main">
-                  Founders dilute 85.00% → 49.96% (−35.04 pp) · $20M Exit: CONVERT_TO_COMMON · Founders $11,101,633.37 (55.51%)
-                </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Venture Financing Presets</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact BigInt rational · 0c drift</span>
-              </div>
-              <div id="capPresetBtns" class="cap-presets-row" role="group" aria-label="Cap table financing presets">
-                <button class="cap-preset-btn active" type="button" data-cap-preset="yc_series_a" aria-pressed="true">YC Series A ($12M/$3M · $20M)</button>
-                <button class="cap-preset-btn" type="button" data-cap-preset="down_round" aria-pressed="false">Downside ($8M Exit · Pref)</button>
-                <button class="cap-preset-btn" type="button" data-cap-preset="hypergrowth" aria-pressed="false">Hypergrowth ($20M/$5M · $100M)</button>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Liquidation Preference Mode</span>
-                <span id="capLiqModeNote" class="mono" style="font-size:0.7rem;color:var(--ink-muted)">1.0x Non-Participating</span>
-              </div>
-              <div id="capLiqBtns" class="cap-liq-row" role="group" aria-label="Liquidation preference mode">
-                <button class="cap-liq-btn active" type="button" data-cap-liq="non_part" aria-pressed="true">1x Non-Participating</button>
-                <button class="cap-liq-btn" type="button" data-cap-liq="participating" aria-pressed="false">1x Participating</button>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-row">
-                  <label for="cap-pre-money">
-                    <span>Pre-Money Valuation</span>
-                    <output id="capPreMoneyOut" class="tabular" for="cap-pre-money">$12.0M</output>
-                  </label>
-                  <input id="cap-pre-money" type="range" min="6000000" max="30000000" step="500000" value="12000000">
-                </div>
-
-                <div class="slider-row">
-                  <label for="cap-new-money">
-                    <span>Series A New Money Raise</span>
-                    <output id="capNewMoneyOut" class="tabular" for="cap-new-money">$3.00M</output>
-                  </label>
-                  <input id="cap-new-money" type="range" min="1000000" max="8000000" step="250000" value="3000000">
-                </div>
-
-                <div class="slider-row">
-                  <label for="cap-pool-pct">
-                    <span>Target Post-Closing Unallocated Pool</span>
-                    <output id="capPoolPctOut" class="tabular" for="cap-pool-pct">10%</output>
-                  </label>
-                  <input id="cap-pool-pct" type="range" min="5" max="20" step="1" value="10">
-                </div>
-
-                <div class="slider-row">
-                  <label for="cap-exit-val">
-                    <span>Exit Valuation (M&amp;A / IPO)</span>
-                    <output id="capExitValOut" class="tabular" for="cap-exit-val">$20M</output>
-                  </label>
-                  <input id="cap-exit-val" type="range" min="4000000" max="120000000" step="1000000" value="20000000">
-                </div>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Fully Diluted Shares</div>
-                  <div id="capMetricFd" class="vmetric-v tabular">17,014,513</div>
-                  <div id="capMetricPps" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">$0.8816/sh · +901,451 pool</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Founders Ownership</div>
-                  <div id="capMetricFoundersPct" class="vmetric-v tabular bad">49.96%</div>
-                  <div id="capMetricDilution" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">85.00% → 49.96% (−35.04 pp)</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Exit Election Mode</div>
-                  <div id="capMetricExitMode" class="vmetric-v tabular safe" style="font-size:0.86rem">CONVERT_TO_COMMON</div>
-                  <div id="capMetricPrefStack" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Pref Stack $4,515,000</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Founders Exit Payout</div>
-                  <div id="capMetricFounderExit" class="vmetric-v tabular safe">$11,101,633.37</div>
-                  <div id="capMetricFounderExitSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">55.51% · SAFE-001 3.32x</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ===============================================================
-             Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio · v3.8)
-             =============================================================== -->
-        <div id="debt-studio" class="debt-studio studio-panel studio-panel-hidden reveal" data-studio-panel="debt-studio" aria-labelledby="debtStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03G · Live Debt Covenant &amp; SOFR Rate-Shock Stress Studio (v3.8)</div>
-              <h3 id="debtStudioTitle" class="runway-studio-title">How much room is left on the loan?</h3>
-            </div>
-            <p class="runway-studio-sub">Change earnings, borrowing and interest rates. A warning means this scenario crosses a sample loan limit. Check the terms in your agreement.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Bank Covenant Gauges &amp; 4-Scenario SOFR Rate-Shock Ladder</h3>
-                <span id="debtConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">amortization_conservation_verified: true (0c drift)</span>
-              </div>
-              <div class="debt-svg-wrap">
-                <svg id="debt-svg" class="debt-svg" viewBox="0 0 640 310" role="img" aria-label="Interactive bank covenant gauge bars and 4-scenario SOFR rate-shock interest and DSCR stress ladder"></svg>
-              </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> PASS (≥10% Headroom)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> WATCH (&lt;10% Headroom)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> BREACH (Covenant Violation)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> Active SOFR Shock</span>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="debtBanner" class="directive-banner deficit" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>Bank Covenant Gate &amp; SOFR Rate-Shock Verdict</span>
-                  <span id="debtStatusPill" class="debt-status-pill breach">COVENANT_BREACH</span>
-                </div>
-                <div id="debtDirectiveText" class="directive-main">
-                  DSCR 0.99x (&lt; 1.25x) &amp; FCCR 0.83x (&lt; 1.15x) BREACH · EBITDA Cushion −$127,947.35 · Retire 40.62% APR RBF-01 to flip COMPLIANT
-                </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Debt Stress Presets</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact integer cents · 0c drift</span>
-              </div>
-              <div id="debtPresetBtns" class="debt-presets-row" role="group" aria-label="Debt covenant stress presets">
-                <button class="debt-preset-btn active" type="button" data-debt-preset="rbf_breach" aria-pressed="true">RBF Breach ($1.18M · 0.99x)</button>
-                <button class="debt-preset-btn" type="button" data-debt-preset="rbf_refinanced" aria-pressed="false">Refinance RBF (Off · COMPLIANT)</button>
-                <button class="debt-preset-btn" type="button" data-debt-preset="rate_shock" aria-pressed="false">SOFR +300 bps Shock (WATCH)</button>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>RBF Advance Active ($150k @ 40.62% APR)</span>
-                <span id="debtRbfModeNote" class="mono" style="font-size:0.7rem;color:var(--crimson)">ON · 40.62% APR (49.10% EAR)</span>
-              </div>
-              <div id="debtRbfBtns" class="debt-rbf-row" role="group" aria-label="Toggle RBF advance">
-                <button class="debt-rbf-btn danger-on active" type="button" data-debt-rbf="on" aria-pressed="true">RBF ON ($150k · 1.13x/7m)</button>
-                <button class="debt-rbf-btn" type="button" data-debt-rbf="off" aria-pressed="false">RBF Paid Off ($0 · Refinanced)</button>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-row">
-                  <label for="debt-ebitda">
-                    <span>Annual LTM EBITDA</span>
-                    <output id="debtEbitdaOut" class="tabular" for="debt-ebitda">$480k</output>
-                  </label>
-                  <input id="debt-ebitda" type="range" min="300000" max="1200000" step="10000" value="480000">
-                </div>
-
-                <div class="slider-row">
-                  <label for="debt-revolver">
-                    <span>Revolver Drawn Balance ($500k Line)</span>
-                    <output id="debtRevolverOut" class="tabular" for="debt-revolver">$310k</output>
-                  </label>
-                  <input id="debt-revolver" type="range" min="0" max="500000" step="10000" value="310000">
-                </div>
-
-                <div class="slider-row">
-                  <label for="debt-sofr-shock">
-                    <span>SOFR Rate Shock (Base 4.75% + 325 bps)</span>
-                    <output id="debtSofrShockOut" class="tabular" for="debt-sofr-shock">+0 bps</output>
-                  </label>
-                  <input id="debt-sofr-shock" type="range" min="0" max="400" step="25" value="0">
-                </div>
-
-                <div class="slider-row">
-                  <label for="debt-cash">
-                    <span>Unrestricted Cash Liquidity (Min $200k)</span>
-                    <output id="debtCashOut" class="tabular" for="debt-cash">$245k</output>
-                  </label>
-                  <input id="debt-cash" type="range" min="100000" max="600000" step="5000" value="245000">
-                </div>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Total Debt</div>
-                  <div id="debtMetricTotal" class="vmetric-v tabular">$1,180,000</div>
-                  <div id="debtMetricWtdApr" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Wtd APR 12.28% · Avail $110k</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">NTM Debt Service</div>
-                  <div id="debtMetricNtm" class="vmetric-v tabular bad">$486,358</div>
-                  <div id="debtMetricRbfApr" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">RBF 40.62% APR · Int $74,384</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">DSCR / FCCR</div>
-                  <div id="debtMetricDscr" class="vmetric-v tabular bad">0.99x</div>
-                  <div id="debtMetricFccr" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">FCCR 0.83x · Min 1.25x / 1.15x</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">EBITDA Cushion</div>
-                  <div id="debtMetricCushion" class="vmetric-v tabular bad">-$127,947</div>
-                  <div id="debtMetricLev" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Leverage 2.46x (≤ 3.50x)</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ===============================================================
-             Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio · v3.9)
-             =============================================================== -->
-        <div id="treasury-studio" class="treasury-studio studio-panel studio-panel-hidden reveal" data-studio-panel="treasury-studio" aria-labelledby="treasuryStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03H · Live Treasury FDIC Sweep &amp; US T-Bill Ladder Studio (v3.9)</div>
-              <h3 id="treasuryStudioTitle" class="runway-studio-title">How would moving cash affect risk and yield?</h3>
-            </div>
-            <p class="runway-studio-sub">The model assumes separate banks and a $250,000 limit per depositor, insured bank and ownership category. Treasury bills and money market funds are investments without FDIC deposit coverage. Rates are examples. <a href="https://www.fdic.gov/deposit-insurance/your-insured-deposits-large-print-english.pdf">FDIC guide</a></p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>Before vs After FDIC Protection &amp; 5-Bucket US T-Bill Ladder</h3>
-                <span id="treasuryConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">sweep_conservation_verified: true (0c drift)</span>
-              </div>
-              <div class="treasury-svg-wrap">
-                <svg id="treasury-svg" class="treasury-svg" viewBox="0 0 640 310" role="img" aria-label="Interactive before vs after FDIC protection stacked bar and post-sweep US Treasury ladder allocation bars"></svg>
-              </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> Pre-Sweep Uninsured (&gt;$250k)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> FDIC + US T-Bills (State-Exempt)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> Gov MMF (T+0 Liquid)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> 26W T-Bill Anchor</span>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="treasuryBanner" class="directive-banner deficit" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>FDIC Exposure &amp; State-Tax-Exempt Yield Verdict</span>
-                  <span id="treasuryStatusPill" class="treasury-status-pill critical">FDIC_RISK_CRITICAL → OPTIMIZED</span>
-                </div>
-                <div id="treasuryDirectiveText" class="directive-main">
-                  Sweep eliminates $800,000 (55.17%) uninsured FDIC risk → $0 · APY 0.37% → 4.03% (4.45% TEY) · Gross +$53,115/yr · After-Tax +$40,850/yr
-                </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Corporate Treasury Presets</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact integer cents · 0c drift</span>
-              </div>
-              <div id="treasuryPresetBtns" class="treasury-presets-row" role="group" aria-label="Corporate treasury sweep presets">
-                <button class="treasury-preset-btn active" type="button" data-treasury-preset="svb_risk" aria-pressed="true">SVB Risk ($1.45M · CA 9.3%)</button>
-                <button class="treasury-preset-btn" type="button" data-treasury-preset="zero_tax_tx" aria-pressed="false">Texas / FL ($2.0M · 0.0% Tax)</button>
-                <button class="treasury-preset-btn" type="button" data-treasury-preset="high_tax_nyc" aria-pressed="false">High tax example ($3.0M · 13.3% Tax)</button>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-row">
-                  <label for="treasury-cash">
-                    <span>Total Corporate Cash</span>
-                    <output id="treasuryCashOut" class="tabular" for="treasury-cash">$1,450,000</output>
-                  </label>
-                  <input id="treasury-cash" type="range" min="300000" max="4000000" step="50000" value="1450000">
-                </div>
-
-                <div class="slider-row">
-                  <label for="treasury-floor">
-                    <span>Operating Cash Floor (Checking T+0)</span>
-                    <output id="treasuryFloorOut" class="tabular" for="treasury-floor">$200,000</output>
-                  </label>
-                  <input id="treasury-floor" type="range" min="100000" max="750000" step="25000" value="200000">
-                </div>
-
-                <div class="slider-row">
-                  <label for="treasury-tbill-yield">
-                    <span>US Treasury 13W Benchmark Yield</span>
-                    <output id="treasuryYieldOut" class="tabular" for="treasury-tbill-yield">4.80%</output>
-                  </label>
-                  <input id="treasury-tbill-yield" type="range" min="2.50" max="6.00" step="0.10" value="4.80">
-                </div>
-
-                <div class="slider-row">
-                  <label for="treasury-state-tax">
-                    <span>State Income Tax Rate (T-Bills Exempt)</span>
-                    <output id="treasuryStateTaxOut" class="tabular" for="treasury-state-tax">9.3%</output>
-                  </label>
-                  <input id="treasury-state-tax" type="range" min="0.0" max="13.3" step="0.1" value="9.3">
-                </div>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Uninsured Exposure</div>
-                  <div id="treasuryMetricUninsured" class="vmetric-v tabular bad">$800,000 → $0</div>
-                  <div id="treasuryMetricUninsuredSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">55.17% → 0.00% · model limit met</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Blended APY / TEY</div>
-                  <div id="treasuryMetricApy" class="vmetric-v tabular safe">0.37% → 4.03%</div>
-                  <div id="treasuryMetricApySub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">4.45% TEY · +366 bps</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Incremental Yield</div>
-                  <div id="treasuryMetricLift" class="vmetric-v tabular safe">+$53,115/yr</div>
-                  <div id="treasuryMetricLiftSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">+$40,850/yr after-tax</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">State Tax Saved</div>
-                  <div id="treasuryMetricStateSaved" class="vmetric-v tabular safe">$5,422/yr</div>
-                  <div id="treasuryMetricStateSavedSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">13W TEY 5.29% · T+0 $450k (31.0%)</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- =================================================================
-             03I · Live 8-Pillar Boardroom Governance & Merkle-of-Merkles Simulator (#board-studio · v4.0)
-             ================================================================= -->
-        <div id="board-studio" class="board-studio studio-panel studio-panel-hidden reveal" data-studio-panel="board-studio" aria-labelledby="boardStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03I · Live 8-Pillar Boardroom Governance &amp; Merkle-of-Merkles Simulator (v4.0)</div>
-              <h3 id="boardStudioTitle" class="runway-studio-title">What changes when an issue is resolved?</h3>
-            </div>
-            <p class="runway-studio-sub">Toggle a sample board action to see the score and combined fingerprint change. No board decisions are recorded.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>8-Pillar Governance Scorecard &amp; Radial Readiness Gauge</h3>
-                <span id="boardConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">governance_score_valid: true · 8/8 pillars · depth 3</span>
-              </div>
-              <div class="board-svg-wrap">
-                <svg id="board-svg" class="board-svg" viewBox="0 0 640 320" role="img" aria-label="Interactive 8-pillar boardroom governance score gauge and horizontal pillar scorecard bars"></svg>
-              </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> Compliant / Strong (&gt;=80%)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> Watch / Action (60–79%)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--crimson)"></span> Critical Breach (&lt;60%)</span>
-                <span class="runway-legend-item"><span class="runway-swatch dashed" style="color:var(--ink-muted)"></span> 100-pt Conserved Max</span>
-              </div>
-              <div class="board-root-box" aria-live="polite">
-                <div class="board-root-head">
-                  <span>Live Pure-JS RFC-6962 Merkle-of-Merkles Master Root (8 Leaves · Depth 3)</span>
-                  <span id="boardRootDelta" style="color:var(--emerald)">PYTHON DEMO BIT-EXACT</span>
-                </div>
-                <code id="boardMerkleRootOut" class="board-root-hex">88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c</code>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="boardBanner" class="directive-banner deficit" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>Boardroom Governance &amp; Merkle Verdict</span>
-                  <span id="boardStatusPill" class="board-status-pill critical">CRITICAL_GOVERNANCE_ALERT</span>
-                </div>
-                <div id="boardDirectiveText" class="directive-main">
-                  Score 63/100 (Grade D) · 3 CRITICAL resolutions open: Cure DSCR 0.99x breach ($1.18M), eliminate $800k FDIC uninsured cash &amp; fix Day-3 cash squeeze.
-                </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Boardroom Scenarios</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">8 live engines · sum(pillars) == score</span>
-              </div>
-              <div id="boardPresetBtns" class="board-presets-row" role="group" aria-label="Boardroom governance presets">
-                <button class="board-preset-btn active" type="button" data-board-preset="baseline_alert" aria-pressed="true">Baseline Alert (63 · D)</button>
-                <button class="board-preset-btn" type="button" data-board-preset="post_remediation" aria-pressed="false">Post-Remediation (90 · A)</button>
-                <button class="board-preset-btn" type="button" data-board-preset="series_b_ready" aria-pressed="false">Series B Ready (97 · A)</button>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Interactive Board Resolution Toggles</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">click to approve / revert</span>
-              </div>
-              <div id="boardToggleBtns" class="board-toggles-list" role="group" aria-label="Interactive board resolution toggles">
-                <button class="board-toggle-pill" type="button" data-board-toggle="cure_debt" aria-pressed="false">
-                  <span class="board-toggle-left">
-                    <span class="board-toggle-check" aria-hidden="true">✓</span>
-                    <span class="board-toggle-label">Cure Debt Covenants (Refinance 40.62% RBF)</span>
-                  </span>
-                  <span class="board-toggle-pts">+11 pts · 4→15</span>
-                </button>
-                <button class="board-toggle-pill" type="button" data-board-toggle="fdic_sweep" aria-pressed="false">
-                  <span class="board-toggle-left">
-                    <span class="board-toggle-check" aria-hidden="true">✓</span>
-                    <span class="board-toggle-label">Execute $1.25M FDIC + T-Bill Sweep</span>
-                  </span>
-                  <span class="board-toggle-pts">+7 pts · 4→11</span>
-                </button>
-                <button class="board-toggle-pill" type="button" data-board-toggle="net15_terms" aria-pressed="false">
-                  <span class="board-toggle-left">
-                    <span class="board-toggle-check" aria-hidden="true">✓</span>
-                    <span class="board-toggle-label">Switch Supplier Terms to NET15</span>
-                  </span>
-                  <span class="board-toggle-pts">+9 pts · 4→13</span>
-                </button>
-                <button class="board-toggle-pill" type="button" data-board-toggle="clear_interco" aria-pressed="false">
-                  <span class="board-toggle-left">
-                    <span class="board-toggle-check" aria-hidden="true">✓</span>
-                    <span class="board-toggle-label">Clear $350 Intercompany AR/AP Suspense</span>
-                  </span>
-                  <span class="board-toggle-pts">+3 pts · 8→11</span>
-                </button>
-                <button class="board-toggle-pill" type="button" data-board-toggle="founder_guard" aria-pressed="false">
-                  <span class="board-toggle-left">
-                    <span class="board-toggle-check" aria-hidden="true">✓</span>
-                    <span class="board-toggle-label">Approve Founder Governance / Control Guard</span>
-                  </span>
-                  <span class="board-toggle-pts">+4 pts · 8→12</span>
-                </button>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Readiness Score</div>
-                  <div id="boardMetricScore" class="vmetric-v tabular bad">63 / 100</div>
-                  <div id="boardMetricScoreSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">0/5 remediations · conserved</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Governance Grade</div>
-                  <div id="boardMetricGrade" class="vmetric-v tabular bad">Grade D</div>
-                  <div id="boardMetricGradeSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">CRITICAL_GOVERNANCE_ALERT</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Board Resolutions</div>
-                  <div id="boardMetricResolutions" class="vmetric-v tabular bad">9 Open (3 Crit)</div>
-                  <div id="boardMetricResolutionsSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">0/9 cleared · strict-CSP 28 KB</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Master Root</div>
-                  <div id="boardMetricRootShort" class="vmetric-v tabular safe">88a5c4d13a60…</div>
-                  <div id="boardMetricRootSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">RFC-6962 · 8 leaves · depth 3</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- =================================================================
-             03J · Live 5-Year CAPM/WACC DCF & Comps Football Field Simulator (#valuation-studio · v4.1)
-             ================================================================= -->
-        <div id="valuation-studio" class="valuation-studio studio-panel reveal" data-studio-panel="valuation-studio" aria-labelledby="valuationStudioTitle">
-          <div class="runway-studio-head">
-            <div>
-              <div class="runway-studio-kicker">03J · Live 5-Year CAPM/WACC DCF &amp; Comps Football Field Simulator (v4.1)</div>
-              <h3 id="valuationStudioTitle" class="runway-studio-title">What drives the value of a business?</h3>
-            </div>
-            <p class="runway-studio-sub">Change the discount rate, growth or exit multiple. This five-year estimate blends two methods. Add net cash to get equity value, then divide by 17,014,513 shares for a per-share estimate.</p>
-          </div>
-
-          <div class="studio-grid">
-            <div class="waterfall-stage">
-              <div class="waterfall-top">
-                <h3>5-Methodology Valuation Football Field &amp; 3×3 WACC × Growth Heatmap</h3>
-                <span id="valuationConservationBadge" class="mono" style="font-size:0.71rem;color:var(--emerald)">dcf_conservation_verified: true (0c drift)</span>
-              </div>
-              <div class="valuation-svg-wrap">
-                <svg id="valuation-svg" class="valuation-svg" viewBox="0 0 640 310" role="img" aria-label="Interactive 5-methodology valuation football field range bars and live 3x3 WACC vs terminal growth sensitivity mini-heatmap"></svg>
-              </div>
-              <div class="runway-legend">
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--emerald)"></span> DCF (Gordon &amp; Exit Multiple)</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--brass)"></span> Comps (EV/Rev · EV/EBITDA · SDE)</span>
-                <span class="runway-legend-item"><span class="runway-swatch dashed" style="color:var(--copper)"></span> Blended DCF EV Reference</span>
-                <span class="runway-legend-item"><span class="runway-swatch" style="background:var(--copper)"></span> 3×3 Monotonic Center</span>
-              </div>
-            </div>
-
-            <div class="controls-panel">
-              <div id="valuationBanner" class="directive-banner" role="status" aria-live="polite">
-                <div class="directive-kicker">
-                  <span>5-Year CAPM/WACC DCF &amp; EV Bridge Verdict</span>
-                  <span id="valuationStatusPill" class="val-status-pill heavy">TERMINAL_VALUE_HEAVY</span>
-                </div>
-                <div id="valuationDirectiveText" class="directive-main">
-                  Blended EV $24.58M (Gordon $22.24M · Exit $26.92M · TV 76.3%) → Equity $24.85M ($1.4604/sh) · Rule-of-40 50.0% OUTPERFORMER
-                </div>
-              </div>
-
-              <div class="runway-terms-label">
-                <span>Valuation Scenarios</span>
-                <span class="mono" style="font-size:0.7rem;color:var(--ink-muted)">exact integer cents · 0c drift</span>
-              </div>
-              <div id="valPresetBtns" class="val-presets-row" role="group" aria-label="Valuation DCF presets">
-                <button class="val-preset-btn active" type="button" data-val-preset="base_case" aria-pressed="true">Base Case (12.48% · 9x)</button>
-                <button class="val-preset-btn" type="button" data-val-preset="bull_strategic" aria-pressed="false">Strategic Bull (10.5% · 12x)</button>
-                <button class="val-preset-btn" type="button" data-val-preset="bear_rate_hike" aria-pressed="false">Rate-Hike Bear (15.5% · 7x)</button>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-row">
-                  <label for="val-wacc">
-                    <span>CAPM WACC Discount Rate</span>
-                    <output id="valWaccOut" class="tabular" for="val-wacc">12.48%</output>
-                  </label>
-                  <input id="val-wacc" type="range" min="8.0" max="18.0" step="0.25" value="12.5">
-                </div>
-
-                <div class="slider-row">
-                  <label for="val-growth">
-                    <span>Terminal Perpetuity Growth (g)</span>
-                    <output id="valGrowthOut" class="tabular" for="val-growth">3.00%</output>
-                  </label>
-                  <input id="val-growth" type="range" min="1.0" max="4.5" step="0.25" value="3.0">
-                </div>
-
-                <div class="slider-row">
-                  <label for="val-exit-mult">
-                    <span>Exit Y5 EBITDA Multiple</span>
-                    <output id="valExitMultOut" class="tabular" for="val-exit-mult">9.0x</output>
-                  </label>
-                  <input id="val-exit-mult" type="range" min="5.0" max="15.0" step="0.5" value="9.0">
-                </div>
-
-                <div class="slider-row">
-                  <label for="val-net-cash">
-                    <span>Net Cash / (Net Debt) Bridge</span>
-                    <output id="valNetCashOut" class="tabular" for="val-net-cash">+$270,000</output>
-                  </label>
-                  <input id="val-net-cash" type="range" min="-5000000" max="5000000" step="250000" value="250000">
-                </div>
-              </div>
-
-              <div class="vault-metrics">
-                <div class="vmetric">
-                  <div class="vmetric-k">Blended DCF EV</div>
-                  <div id="valMetricEv" class="vmetric-v tabular safe">$24.58M</div>
-                  <div id="valMetricEvSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Gordon $22.24M · Exit $26.92M</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Implied Equity Value</div>
-                  <div id="valMetricEquity" class="vmetric-v tabular safe">$24.85M</div>
-                  <div id="valMetricEquitySub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">Net Cash +$270k · 0c bridge</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Implied Share Price</div>
-                  <div id="valMetricPps" class="vmetric-v tabular safe">$1.4604/sh</div>
-                  <div id="valMetricPpsSub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">17,014,513 FD · G $1.32 / E $1.60</div>
-                </div>
-                <div class="vmetric">
-                  <div class="vmetric-k">Rule-of-40 / TV Share</div>
-                  <div id="valMetricRule40" class="vmetric-v tabular safe">50.0%</div>
-                  <div id="valMetricRule40Sub" class="mono" style="font-size:0.64rem;color:var(--ink-muted);margin-top:0.1rem">OUTPERFORMER · TV 76.3%</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        </div><!-- /#studio-deck -->
+              <details class="scenario-technical"><summary>Compare the full fingerprints</summary>
+                <p>Original fingerprint</p><code id="vcpSealedRootOut">17a06db4ea1faa22e33709287604718156f37bd97f13803c771ecf1fbb9f4eb2</code>
+                <p>Copy fingerprint</p><code id="vcpComputedRootOut"></code>
+              </details>
+            </details>
+          </section>
+        </section>
       </div>
     </section>
 
@@ -2715,39 +782,143 @@
          =================================================================== -->
     <section id="diagrams-atlas" class="chapter" aria-labelledby="diagramsAtlasTitle">
       <div class="wrap">
-        <header class="chapter-head reveal">
+        <header class="chapter-head">
           <div>
             <div class="chapter-num">03B · Diagrams</div>
             <h2 id="diagramsAtlasTitle" class="chapter-title">Follow the numbers</h2>
           </div>
-          <p class="chapter-lead">Choose a diagram to see how a report works.</p>
+          <p class="chapter-lead">Scroll through all seven diagrams or jump to a topic.</p>
         </header>
 
-        <div id="diagramAtlasShell" class="diagram-atlas-shell reveal">
-          <div class="diagram-tabs-bar" role="group" aria-label="Choose a diagram">
-            <button type="button" class="studio-tab active" data-diagram-tab="04" aria-pressed="true">Profit breakdown</button>
-            <button type="button" class="studio-tab" data-diagram-tab="01" aria-pressed="false">Daily Close</button>
-            <button type="button" class="studio-tab" data-diagram-tab="06" aria-pressed="false">Selling fees</button>
-            <button type="button" class="studio-tab" data-diagram-tab="05" aria-pressed="false">Software costs</button>
-            <button type="button" class="studio-tab" data-diagram-tab="02" aria-pressed="false">Proof checks</button>
-            <button type="button" class="studio-tab" data-diagram-tab="03" aria-pressed="false">AI connections</button>
-            <button type="button" class="studio-tab" data-diagram-tab="07" aria-pressed="false">Benchmarks</button>
-            <button type="button" class="studio-tab studio-tab-all" data-diagram-grid="true" aria-pressed="false" aria-controls="diagramOverviewGrid">Show all</button>
-          </div>
+        <div id="diagramAtlasShell">
+          <nav class="diagram-tabs-bar topic-bar" aria-label="Jump to a diagram">
+            <a class="studio-tab" href="#diagram-profit" aria-current="location">Profit breakdown</a>
+            <a class="studio-tab" href="#diagram-daily-close">Daily Close</a>
+            <a class="studio-tab" href="#diagram-fees">Selling fees</a>
+            <a class="studio-tab" href="#diagram-software">Software costs</a>
+            <a class="studio-tab" href="#diagram-proof">Proof checks</a>
+            <a class="studio-tab" href="#diagram-ai">AI connections</a>
+            <a class="studio-tab" href="#diagram-benchmarks">Benchmarks</a>
+          </nav>
 
-          <div id="diagramStage" class="diagram-stage-wrap">
-            <div class="diagram-stage-frame">
-              <img id="diagramStageImg" src="./assets/diagrams/04-safe-to-spend-waterfall.svg" alt="Sample profit breakdown" width="1120" height="450" decoding="async">
+          <article id="diagram-profit" class="diagram" aria-labelledby="diagram-profit-title" tabindex="-1">
+            <h3 id="diagram-profit-title">Where did the $274 go?</h3>
+            <p>Eight orders earned $169.09 after costs. Setting aside $42.27 for taxes and $40 for stock leaves $86.82 before other bills.</p>
+            <div class="diagram-viewport" id="diagram-profit-view">
+              <img src="./assets/diagrams/04-safe-to-spend-waterfall.svg" width="1120" height="450" alt="Sales minus fees, shipping, product costs, tax reserve and restocking." decoding="async">
             </div>
-            <div class="diagram-stage-meta">
-              <p id="diagramStageCaption" class="diagram-stage-caption" aria-live="polite">After costs, the sample shop earned $169.09. Setting aside money for taxes and stock leaves $86.82.</p>
-              <div class="diagram-stage-actions">
-                <a id="diagramOpenBtn" class="btn btn-ghost" href="./assets/diagrams/04-safe-to-spend-waterfall.svg" target="_blank" rel="noopener">Open full size ↗</a>
-                <a id="diagramDownloadBtn" class="btn btn-primary" href="./assets/diagrams/04-safe-to-spend-waterfall.svg" download>Download SVG</a>
-              </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-profit-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/04-safe-to-spend-waterfall.svg" download aria-label="Download Profit breakdown as SVG">Download SVG</a>
+              <a class="diagram-action" href="#cash-studio">Try the calculator →</a>
             </div>
-            <div id="diagramOverviewGrid" class="diagram-overview-grid diagram-grid-hidden" aria-label="All diagrams"></div>
-          </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-04" class="diagram-summary"></div>
+            </details>
+          </article>
+
+          <article id="diagram-daily-close" class="diagram" aria-labelledby="diagram-daily-close-title" tabindex="-1">
+            <h3 id="diagram-daily-close-title">How does Daily Close work?</h3>
+            <p>Start with your sales files. Check profit, review low stock and edit customer replies before sending them.</p>
+            <div class="diagram-viewport" id="diagram-daily-close-view">
+              <img src="./assets/diagrams/01-morning-close-flow.svg" width="1120" height="430" alt="From order exports to a report, restock suggestions, reply drafts and a proof file." decoding="async">
+            </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-daily-close-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/01-morning-close-flow.svg" download aria-label="Download Daily Close as SVG">Download SVG</a>
+              <a class="diagram-action" href="./close/index.html?demo=1">Open the sample report →</a>
+            </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-01" class="diagram-summary"></div>
+            </details>
+          </article>
+
+          <article id="diagram-fees" class="diagram" aria-labelledby="diagram-fees-title" tabindex="-1">
+            <h3 id="diagram-fees-title">How much is the fee on a $100 sale?</h3>
+            <p>Compare sample fees for one order. Your actual rate depends on your plan, product and payment method.</p>
+            <div class="diagram-viewport" id="diagram-fees-view">
+              <img src="./assets/diagrams/06-marketplace-fee-charging-comparison.svg" width="1120" height="480" alt="Eight sample fees range from $2.70 for Square to $15 for Amazon." decoding="async">
+            </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-fees-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/06-marketplace-fee-charging-comparison.svg" download aria-label="Download Selling fees as SVG">Download SVG</a>
+              <a class="diagram-action" href="./reference.html#commands/fee-audit">See the fee audit example →</a>
+            </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-06" class="diagram-summary"></div>
+            </details>
+          </article>
+
+          <article id="diagram-software" class="diagram" aria-labelledby="diagram-software-title" tabindex="-1">
+            <h3 id="diagram-software-title">What adds up over a year?</h3>
+            <p>Omni-One has no license fee. These example budgets compare subscriptions. Hardware, hosting and upkeep can still cost money.</p>
+            <div class="diagram-viewport" id="diagram-software-view">
+              <img src="./assets/diagrams/05-saas-vs-local-charging-cost.svg" width="1120" height="480" alt="Annual software costs for a local installation and two example subscription budgets." decoding="async">
+            </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-software-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/05-saas-vs-local-charging-cost.svg" download aria-label="Download Software costs as SVG">Download SVG</a>
+              <a class="diagram-action" href="./guide/index.html#dev">View local setup →</a>
+            </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-05" class="diagram-summary"></div>
+            </details>
+          </article>
+
+          <article id="diagram-proof" class="diagram" aria-labelledby="diagram-proof-title" tabindex="-1">
+            <h3 id="diagram-proof-title">Can I share just my profit?</h3>
+            <p>An accountant can check one figure against a trusted report reference without seeing every order. The original records still need review.</p>
+            <div class="diagram-viewport" id="diagram-proof-view">
+              <img src="./assets/diagrams/02-vcp-merkle-selective-disclosure.svg" width="1120" height="510" alt="How a proof connects the $169.09 profit figure to a report without disclosing customer names." decoding="async">
+            </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-proof-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/02-vcp-merkle-selective-disclosure.svg" download aria-label="Download Proof checks as SVG">Download SVG</a>
+              <a class="diagram-action" href="#vcp-studio">Try a one-cent change →</a>
+            </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-02" class="diagram-summary"></div>
+            </details>
+          </article>
+
+          <article id="diagram-ai" class="diagram" aria-labelledby="diagram-ai-title" tabindex="-1">
+            <h3 id="diagram-ai-title">Who does the math?</h3>
+            <p>An AI client can ask Omni-One to calculate profit. Check what your client shares before connecting private files.</p>
+            <div class="diagram-viewport" id="diagram-ai-view">
+              <img src="./assets/diagrams/03-mcp-architecture.svg" width="1120" height="460" alt="An AI client requests calculations from the local Omni-One server through the Model Context Protocol." decoding="async">
+            </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-ai-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/03-mcp-architecture.svg" download aria-label="Download AI connections as SVG">Download SVG</a>
+              <a class="diagram-action" href="./reference.html#tools">Explore developer tools →</a>
+            </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-03" class="diagram-summary"></div>
+            </details>
+          </article>
+
+          <article id="diagram-benchmarks" class="diagram" aria-labelledby="diagram-benchmarks-title" tabindex="-1">
+            <h3 id="diagram-benchmarks-title">How long did each task take?</h3>
+            <p>Each bar shows the median time in a sample run. Shorter bars mean faster tasks. Results depend on the data and computer.</p>
+            <div class="diagram-viewport" id="diagram-benchmarks-view">
+              <img src="./assets/diagrams/07-engine-latency-benchmark-chart.svg" width="1120" height="480" alt="Sample processing times range from 0.41 milliseconds for a report comparison to 16.75 milliseconds for a cold import." decoding="async">
+            </div>
+            <div class="diagram-tools">
+              <button type="button" aria-controls="diagram-benchmarks-view" hidden>Zoom in</button>
+              <a href="./assets/diagrams/07-engine-latency-benchmark-chart.svg" download aria-label="Download Benchmarks as SVG">Download SVG</a>
+              <a class="diagram-action" href="https://github.com/hlguo1/omni-one/blob/main/docs/BENCHMARKS.md">Read the test setup →</a>
+            </div>
+            <details hidden>
+              <summary>Quick summary</summary>
+              <div id="summary-07" class="diagram-summary"></div>
+            </details>
+          </article>
         </div>
       </div>
     </section>
@@ -2790,7 +961,7 @@
   <footer class="colophon" role="contentinfo">
     <div class="wrap colophon-grid">
       <div class="colophon-brand">
-        <strong>Omni-One v4.1</strong> · Apache-2.0
+        <strong>Omni-One · Edition 4.1</strong> · Apache-2.0
       </div>
       <nav class="colophon-links" aria-label="Footer links">
         <a href="./reference.html">Developer tools</a>
@@ -2820,7 +991,7 @@
   <div id="showcaseToast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./assets/crypto-vcp.js"></script>
-  <script src="./assets/docs-data.js?v=357c8836c4"></script>
-  <script src="./assets/showcase.js?v=da74e15d5b"></script>
+  <script src="./assets/docs-data.js?v=e699c0b8e8"></script>
+  <script src="./assets/showcase.js?v=a849892465"></script>
 </body>
 </html>

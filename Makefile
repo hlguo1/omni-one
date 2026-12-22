@@ -57,9 +57,9 @@ check-docs: docs-check ## Alias for docs-check (backward-compatible)
 sdk-check: ## Verify @omni-one/sdk-ts, generated TS contracts, and sdks/gen regen
 	node sdks/ts/tests/run.mjs && node sdks/gen/typescript/tests/contract.mjs && $(PY) sdks/gen/regen.py
 
-pwa-smoke: ## Run offline zero-CDN smoke suites for /close/ and /accountant/ PWAs
+pwa-smoke: ## Run offline smoke suites for Portal, Close and Accountant
 	$(SRC) $(PY) web/close/tests_smoke.py && $(SRC) $(PY) web/accountant/tests_smoke.py
-	node --test web/close/report.test.js
+	node --test web/close/report.test.js web/assets/scenarios.test.js
 
 mcp-inspect: ## Inspect live MCP JSON-RPC 2.0 server (tools, resources, prompts, VCP)
 	$(SRC) $(PY) -m omni_one.cli mcp inspect

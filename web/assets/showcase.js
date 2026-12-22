@@ -92,7 +92,6 @@
     root.setAttribute("data-theme", mode);
     if (themeBtn) {
       themeBtn.setAttribute("aria-label", mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
-      themeBtn.textContent = mode === "dark" ? "☀" : "☾";
     }
   }
 
@@ -109,7 +108,6 @@
     if (typeof renderBoardStudio === "function") renderBoardStudio();
     if (typeof renderValuationStudio === "function") renderValuationStudio();
     try { localStorage.setItem("omni_showcase_theme", next); } catch (e) {}
-    showToast(next === "dark" ? "Dark mode on" : "Light mode on");
   }
 
   if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
@@ -121,10 +119,17 @@
       var open = navLinks.classList.toggle("open");
       navToggle.setAttribute("aria-expanded", String(open));
     });
-    navLinks.addEventListener("click", function (ev) {
-      if (ev.target.tagName === "A") {
-        navLinks.classList.remove("open");
-        navToggle.setAttribute("aria-expanded", "false");
+    function closeNav() {
+      navLinks.classList.remove("open");
+      navToggle.setAttribute("aria-expanded", "false");
+    }
+    document.addEventListener("click", function (ev) {
+      if (!navToggle.contains(ev.target)) closeNav();
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && navLinks.classList.contains("open")) {
+        closeNav();
+        navToggle.focus();
       }
     });
   }
@@ -157,96 +162,21 @@
   updateScrollChrome();
 
   /* ------------------------------------------------------------------------
-     3. Subtle 60fps Architectural Drafting Canvas (Zero Cliché Particle Mesh)
+     Sample reports and the profit diagram use the same amounts in cents.
      ------------------------------------------------------------------------ */
-  function initAtelierCanvas() {
-    var canvas = document.getElementById("atelierCanvas");
-    if (!canvas) return;
-    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    var w = 0, h = 0, dpr = 1;
-    var targetX = 0.72, targetY = 0.48, curX = 0.72, curY = 0.48;
-    var visible = true;
-    var t = 0;
-
-    function resize() {
-      var rect = canvas.parentElement.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = Math.max(1, Math.floor(rect.width));
-      h = Math.max(1, Math.floor(rect.height));
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    resize();
-    window.addEventListener("resize", resize);
-
-    var heroEl = canvas.parentElement;
-    heroEl.addEventListener("pointermove", function (ev) {
-      var r = heroEl.getBoundingClientRect();
-      targetX = (ev.clientX - r.left) / Math.max(1, r.width);
-      targetY = (ev.clientY - r.top) / Math.max(1, r.height);
-    }, { passive: true });
-
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        visible = entries[0] ? entries[0].isIntersecting : true;
-      }).observe(heroEl);
-    }
-
-    function drawFrame() {
-      if (visible) {
-        curX += (targetX - curX) * 0.04;
-        curY += (targetY - curY) * 0.04;
-        t += 0.004;
-
-        ctx.clearRect(0, 0, w, h);
-        var isDark = root.getAttribute("data-theme") === "dark";
-        var brassColor = isDark ? "rgba(212, 173, 112, 0.085)" : "rgba(146, 109, 53, 0.085)";
-        var emeraldColor = isDark ? "rgba(54, 201, 142, 0.09)" : "rgba(10, 104, 71, 0.075)";
-
-        var cx = w * (0.68 + (curX - 0.5) * 0.06);
-        var cy = h * (0.48 + (curY - 0.5) * 0.06);
-        var baseR = Math.min(w, h) * 0.44;
-
-        // Concentric horological drafting arcs (golden-ratio proportions)
-        var radii = [baseR * 0.55, baseR * 0.89, baseR * 1.32];
-        for (var i = 0; i < radii.length; i++) {
-          ctx.beginPath();
-          ctx.strokeStyle = i === 1 ? emeraldColor : brassColor;
-          ctx.lineWidth = 1;
-          var startAng = t * (i % 2 === 0 ? 0.6 : -0.45) + i * 1.1;
-          ctx.arc(cx, cy, radii[i], startAng, startAng + Math.PI * 1.45);
-          ctx.stroke();
-        }
-
-        // Precision compass degree ticks around outer drafting ring
-        ctx.strokeStyle = brassColor;
-        ctx.lineWidth = 1;
-        var tickR = radii[1];
-        for (var k = 0; k < 36; k++) {
-          var ang = (k / 36) * Math.PI * 2 + t * 0.15;
-          var len = k % 3 === 0 ? 9 : 4;
-          ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(ang) * (tickR - len), cy + Math.sin(ang) * (tickR - len));
-          ctx.lineTo(cx + Math.cos(ang) * tickR, cy + Math.sin(ang) * tickR);
-          ctx.stroke();
-        }
-      }
-      if (!reduced) requestAnimationFrame(drawFrame);
-    }
-
-    drawFrame();
+  function sampleBreakdown(p) {
+    var sales = Math.round(p.gmv * 100);
+    var profit = Math.round(p.trueProfit * 100);
+    var tax = Math.round(profit / 4);
+    var stock = Math.round(p.restock * 100);
+    return { sales: sales, profit: profit, rows: [
+      ["Selling costs", sales - profit, "costs"], ["Tax set-aside", tax, "tax"],
+      ["Restocking", stock, "stock"], ["Remaining", profit - tax - stock, "left"]
+    ] };
   }
-  initAtelierCanvas();
 
-  /* ------------------------------------------------------------------------
-     4. Hero Live Interactive Close Workbench (CLI Readout + Ledger Specimen)
-     ------------------------------------------------------------------------ */
   var personaTabsEl = document.getElementById("heroPersonaTabs");
-  function renderHeroPersona(pid, animate) {
+  function renderHeroPersona(pid) {
     var p = DATA.PERSONAS[pid] || DATA.PERSONAS.maya;
     if (personaTabsEl) {
       var btns = personaTabsEl.querySelectorAll("[data-persona]");
@@ -257,35 +187,38 @@
       }
     }
 
-    var profit = Math.round(p.trueProfit * 100);
-    var sales = Math.round(p.gmv * 100);
-    var tax = Math.round(profit / 4);
-    var stock = Math.round(p.restock * 100);
-    var rows = [
-      ["Sales", sales], ["Costs", sales - profit, "#838391"],
-      ["Estimated profit", profit], ["Tax set-aside (25%)", tax, "#c8882f"],
-      ["Restock", stock, "#547fae"], ["Remaining profit", profit - tax - stock, "#138367"]
-    ];
+    var demo = sampleBreakdown(p);
+    var margin = (demo.profit * 100 / demo.sales).toFixed(1);
     document.getElementById("spPlateCaption").textContent = p.caption;
     document.getElementById("adjustExample").href = "./guide/index.html?example=" + p.id + "#calculator";
     document.getElementById("spUrgentNote").textContent = p.urgentNote;
-    document.getElementById("exampleFigures").innerHTML = rows.map(function (r) {
-      var color = r[2] ? ' style="--key:' + r[2] + '"' : "";
-      return "<div" + color + "><dt>" + r[0] + "</dt><dd>" + fmtUsd(r[1] / 100) + "</dd></div>";
+    document.querySelector(".example-summary").innerHTML =
+      'Estimated profit <div><strong>' + fmtCentsUsd(demo.profit) + '</strong><span>' + margin + '% margin</span></div>';
+    document.getElementById("exampleFigures").innerHTML = demo.rows.map(function (row) {
+      return '<div class="flow-' + row[2] + '"><dt><span>' + row[0] + (row[2] === "tax" ? " (25%)" : "") +
+        '</span></dt><dd>' + fmtCentsUsd(row[1]) + '</dd></div>';
     }).join("");
-    document.querySelector(".example-bar").innerHTML = rows.filter(function (r) { return r[2]; }).map(function (r) {
-      return '<span style="background:' + r[2] + ';width:' + (100 * r[1] / sales) + '%"></span>';
-    }).join("");
+    var offset = 0;
+    var arcs = demo.rows.map(function (row) {
+      var share = 100 * row[1] / demo.sales;
+      var arc = '<circle class="flow-' + row[2] + '" cx="60" cy="60" r="51" pathLength="100" stroke="currentColor" ' +
+        'stroke-dasharray="' + Math.max(0, share - .6) + ' 100" stroke-dashoffset="' + (-offset) + '"/>';
+      offset += share;
+      return arc;
+    });
+    document.querySelector(".sales-ring").innerHTML =
+      '<svg viewBox="0 0 120 120" fill="none" stroke-width="16" aria-hidden="true"><g transform="rotate(-90 60 60)">' +
+      arcs.join("") + '</g></svg><div>Sales · USD<strong>' + fmtCentsUsd(demo.sales) + '</strong></div>';
   }
 
   if (personaTabsEl) {
     personaTabsEl.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-persona]");
       if (!btn) return;
-      renderHeroPersona(btn.getAttribute("data-persona"), true);
+      renderHeroPersona(btn.getAttribute("data-persona"));
     });
   }
-  renderHeroPersona("maya", false);
+  renderHeroPersona("maya");
 
   /* ------------------------------------------------------------------------
      5. Chapter I — 60-Second Interactive Getting Started Wizard
@@ -308,7 +241,7 @@
       for (var i = 0; i < tabs.length; i++) {
         var isAct = tabs[i].getAttribute("data-track") === track.id;
         tabs[i].classList.toggle("active", isAct);
-        tabs[i].setAttribute("aria-selected", String(isAct));
+        tabs[i].setAttribute("aria-pressed", String(isAct));
       }
     }
     if (!onboardStageEl) return;
@@ -322,7 +255,7 @@
       var key = track.id + ":" + st.num;
       var isDone = !!completedSteps[key];
       var actionBlock = st.actionHref
-        ? '<a class="btn btn-primary" style="width:100%" href="' + escHtml(st.actionHref) + '">' + escHtml(st.actionLabel) + "</a>"
+        ? '<a class="btn" href="' + escHtml(st.actionHref) + '">' + escHtml(st.actionLabel) + "</a>"
         : '<div class="step-cmd"><code>' + escHtml(st.cmd) + '</code><button class="term-copy" type="button" data-copy="' + escHtml(st.cmd) + '">Copy</button></div>';
 
       return (
@@ -330,12 +263,12 @@
           "<div>" +
             '<div class="step-top">' +
               '<span class="step-num">STEP ' + escHtml(st.num) + "</span>" +
-              '<button class="step-check" type="button" data-toggle-step="' + escHtml(key) + '">' + (isDone ? "✓ Completed" : "○ Mark done") + "</button>" +
+              '<button class="step-check" type="button" aria-pressed="' + isDone + '" data-toggle-step="' + escHtml(key) + '">' + (isDone ? "✓ Completed" : "○ Mark done") + "</button>" +
             "</div>" +
             "<h3>" + escHtml(st.title) + "</h3>" +
           "</div>" +
-          actionBlock +
           '<p class="step-note">' + escHtml(st.note) + "</p>" +
+          actionBlock +
         "</article>"
       );
     }).join("");
@@ -364,164 +297,102 @@
       completedSteps[k] = !completedSteps[k];
       try { localStorage.setItem("omni_onboard_done", JSON.stringify(completedSteps)); } catch (e) {}
       renderOnboardWizard(activeTrackId);
+      onboardStageEl.querySelector('[data-toggle-step="' + k + '"]').focus({ preventScroll: true });
     });
   }
   renderOnboardWizard("browser");
 
   /* ------------------------------------------------------------------------
-     6. Chapter II — Live Cryptographic Proof Lab + Geometric SVG Merkle Tree
+     6. Compare a copy of one figure with the sample report
      ------------------------------------------------------------------------ */
-  var activeClaimId = "kpi:true_profit";
   var claimTabsEl = document.getElementById("proofClaimTabs");
   var claimValueInput = document.getElementById("proofClaimInput");
-  var claimMetricLabel = document.getElementById("proofMetricLabel");
-  var claimLeafIdxLabel = document.getElementById("proofLeafIdxLabel");
-  var verdictSeal = document.getElementById("proofVerdictSeal");
-  var verdictTitle = document.getElementById("proofVerdictTitle");
-  var verdictSub = document.getElementById("proofVerdictSub");
-  var verdictBadge = document.getElementById("proofVerdictBadge");
-  var computedRootEl = document.getElementById("proofComputedRoot");
-  var anchoredRootEl = document.getElementById("proofAnchoredRoot");
-  var merkleTreeSvg = document.getElementById("merkleTreeSvg");
-  var merkleLadderEl = document.getElementById("merkleLadder");
-  var presetAuthenticBtn = document.getElementById("presetAuthenticBtn");
-  var presetSmallTamperBtn = document.getElementById("presetSmallTamperBtn");
-  var presetLargeTamperBtn = document.getElementById("presetLargeTamperBtn");
+  var changeCopyBtn = document.getElementById("changeCopyBtn");
+  var resetCopyBtn = document.getElementById("resetCopyBtn");
   var downloadCertBtn = document.getElementById("downloadCertBtn");
+  var activeClaimId, currentCertificate;
+  var proofMetrics = {
+    "kpi:true_profit": { label: "Profit in dollars", action: "Add 1¢" },
+    "kpi:gmv": { label: "Sales in dollars", action: "Add 1¢" },
+    "kpi:margin_pct": { label: "Margin as a percent", action: "Add 1 point" },
+    "kpi:orders": { label: "Number of orders", action: "Add 1 order" }
+  };
 
-  function drawMerkleSvg(steps, verified) {
-    if (!merkleTreeSvg) return;
-    // Draw a crisp geometric binary ascent graph (bottom Leaf -> top Root L6)
-    var W = 540, H = 205;
-    var levels = steps.length; // 7 rows (0..6)
-    var activeColor = verified ? "#36c98e" : "#ef6b6b";
-    var sibColor = "rgba(212, 173, 112, 0.55)";
-    var parts = [];
-
-    var activeX = 270;
-    var coords = [];
-    for (var i = 0; i < levels; i++) {
-      var y = H - 22 - i * ((H - 44) / (levels - 1));
-      // Slight gentle zig-zag based on sibling side for visual authenticity
-      var x = activeX;
-      if (i > 0 && steps[i].siblingSide) {
-        x = steps[i].siblingSide === "right" ? 215 : 325;
-      }
-      if (i === levels - 1) x = 270;
-      coords.push({ x: x, y: y });
-    }
-
-    // Draw connecting branches + sibling nodes
-    for (var j = 1; j < levels; j++) {
-      var prev = coords[j - 1];
-      var cur = coords[j];
-      var st = steps[j];
-      var sibX = st.siblingSide === "right" ? prev.x + 118 : prev.x - 118;
-      sibX = Math.max(66, Math.min(W - 66, sibX));
-
-      // Active path edge
-      parts.push('<line x1="' + prev.x + '" y1="' + prev.y + '" x2="' + cur.x + '" y2="' + cur.y + '" stroke="' + activeColor + '" stroke-width="2" stroke-opacity="0.9"/>');
-      // Sibling merge edge
-      parts.push('<line x1="' + sibX + '" y1="' + prev.y + '" x2="' + cur.x + '" y2="' + cur.y + '" stroke="' + sibColor + '" stroke-width="1.2" stroke-dasharray="3 3"/>');
-      // Sibling pill node
-      parts.push('<rect x="' + (sibX - 46) + '" y="' + (prev.y - 9) + '" width="92" height="18" rx="4" fill="#1b1f1c" stroke="rgba(212,173,112,0.38)" stroke-width="1"/>');
-      parts.push('<text x="' + sibX + '" y="' + (prev.y + 3.5) + '" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d4ad70">' + st.siblingHash.slice(0, 8) + "…</text>");
-    }
-
-    // Draw active nodes from leaf up to root
-    for (var k = 0; k < levels; k++) {
-      var pt = coords[k];
-      var isRoot = k === levels - 1;
-      var nw = isRoot ? 156 : 112;
-      var nh = isRoot ? 24 : 20;
-      parts.push('<rect x="' + (pt.x - nw / 2) + '" y="' + (pt.y - nh / 2) + '" width="' + nw + '" height="' + nh + '" rx="5" fill="#131513" stroke="' + activeColor + '" stroke-width="' + (isRoot ? "1.8" : "1.3") + '"/>');
-      var txt = (isRoot ? (verified ? "ROOT ✓ " : "ROOT ✕ ") : (k === 0 ? "LEAF " : "L" + k + " ")) + steps[k].hash.slice(0, isRoot ? 10 : 8) + "…";
-      parts.push('<text x="' + pt.x + '" y="' + (pt.y + 3.5) + '" text-anchor="middle" font-family="var(--mono)" font-size="' + (isRoot ? "10.5" : "9.5") + '" font-weight="700" fill="' + activeColor + '">' + txt + "</text>");
-    }
-
-    merkleTreeSvg.innerHTML = parts.join("");
+  function showProofResult(state, text) {
+    document.getElementById("proofVerdictSeal").dataset.state = state;
+    document.getElementById("proofVerdictBadge").textContent = {match: "✓", changed: "≠", invalid: "!"}[state];
+    document.getElementById("proofVerdictTitle").textContent = text;
   }
 
-  function renderProofLab(overrideVal) {
-    var entry = VCP.GOLDEN_PROOFS[activeClaimId];
-    if (!entry || !merkleLadderEl) return;
+  function proofDifference(delta) {
+    var amount = Math.abs(delta);
+    if (activeClaimId === "kpi:orders") {
+      return "Your copy has " + amount + (delta > 0 ? " more" : " fewer") + (amount === 1 ? " order" : " orders");
+    }
+    var difference = activeClaimId === "kpi:margin_pct"
+      ? amount / 100 + (amount === 100 ? " percentage point" : " percentage points")
+      : fmtUsd(amount / 100);
+    return "Your copy is " + difference + (delta > 0 ? " higher" : " lower");
+  }
 
-    var rawVal = typeof overrideVal === "number" && !isNaN(overrideVal)
-      ? overrideVal
-      : parseFloat(claimValueInput.value);
-    downloadCertBtn.disabled = !Number.isFinite(rawVal);
-    if (downloadCertBtn.disabled) {
-      verdictTitle.textContent = "Enter a number to check";
-      verdictSub.textContent = "";
-      verdictBadge.textContent = "—";
-      computedRootEl.textContent = "—";
-      merkleTreeSvg.replaceChildren();
-      merkleLadderEl.replaceChildren();
+  function renderProofLab() {
+    var raw = claimValueInput.value.trim();
+    var orders = activeClaimId === "kpi:orders";
+    var valid = orders ? /^\d{1,12}$/.test(raw) : /^-?(?:\d{1,12}(?:\.\d{0,2})?|\.\d{1,2})$/.test(raw);
+    claimValueInput.setAttribute("aria-invalid", String(!valid));
+    downloadCertBtn.disabled = changeCopyBtn.disabled = !valid;
+    downloadCertBtn.textContent = "Download sample proof";
+    if (!valid) {
+      currentCertificate = null;
+      var message = orders ? "Enter a whole number of orders, 0 or more." : "Enter a number with up to two decimal places.";
+      showProofResult("invalid", /^-?\d{13}/.test(raw) ? "Use up to 12 digits before the decimal point." : message);
       return;
     }
 
-    var candidate = {
-      claim_id: entry.claim.claim_id,
-      kind: entry.claim.kind,
-      metric: entry.claim.metric,
-      value: rawVal,
-      citation: entry.claim.citation,
-      source_file: entry.claim.source_file,
-      line: entry.claim.line
-    };
-
-    var res = VCP.traceMerkleProof(candidate, entry.merkle_path, VCP.ANCHORED_ROOT);
-    var ref = VCP.traceMerkleProof(entry.claim, entry.merkle_path, VCP.ANCHORED_ROOT);
-
-    if (claimMetricLabel) claimMetricLabel.textContent = entry.label + " (" + entry.claim.claim_id + ")";
-    if (claimLeafIdxLabel) claimLeafIdxLabel.textContent = "Index " + entry.leaf_index + " of 44 · " + entry.merkle_path.length + " steps";
-    if (presetAuthenticBtn) presetAuthenticBtn.textContent = "Authentic (" + entry.unitPrefix + entry.claim.value + entry.unitSuffix + ")";
-    if (presetSmallTamperBtn) presetSmallTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaSmall + entry.unitSuffix;
-    if (presetLargeTamperBtn) presetLargeTamperBtn.textContent = "Tamper +" + entry.unitPrefix + entry.tamperDeltaLarge + entry.unitSuffix;
-
-    if (verdictSeal) {
-      verdictSeal.classList.toggle("tampered", !res.verified);
-      verdictTitle.textContent = res.verified
-        ? "Sample matches"
-        : "Figure differs from sample";
-      verdictSub.textContent = res.verified
-        ? "The rebuilt evidence root matches this sample."
-        : "Altering " + entry.claim.claim_id + " from " + entry.claim.value + " to " + rawVal + " invalidated every ancestor hash.";
-      verdictBadge.textContent = res.verified ? "PASS" : "FAIL";
+    var original = VCP.GOLDEN_PROOFS[activeClaimId].claim.value;
+    var value = Number(raw);
+    currentCertificate = VCP.buildDownloadableCertificate(activeClaimId, value);
+    if (currentCertificate.verified) {
+      showProofResult("match", "Matches the original report");
+      return;
     }
+    // Subtract whole cents (or hundredths of a percentage point) to avoid rounding noise.
+    var delta = orders ? value - original : Math.round(value * 100) - Math.round(original * 100);
+    showProofResult("changed", delta ? proofDifference(delta) : "The proof does not match this report");
+    downloadCertBtn.textContent = "Download changed example";
+  }
 
-    if (anchoredRootEl) anchoredRootEl.textContent = VCP.ANCHORED_ROOT;
-    if (computedRootEl) {
-      computedRootEl.textContent = res.computedRoot;
-      computedRootEl.classList.toggle("match", res.verified);
-      computedRootEl.classList.toggle("mismatch", !res.verified);
-    }
+  function resetProofCopy() {
+    var entry = VCP.GOLDEN_PROOFS[activeClaimId];
+    claimValueInput.value = entry.unitPrefix === "$" ? entry.claim.value.toFixed(2) : String(entry.claim.value);
+    renderProofLab();
+  }
 
-    drawMerkleSvg(res.steps, res.verified);
-
-    merkleLadderEl.innerHTML = "";
-    for (var i = 0; i < res.steps.length; i++) {
-      var st = res.steps[i];
-      var diverged = st.hash !== ref.steps[i].hash;
-      var isRoot = i === res.steps.length - 1;
-      var row = document.createElement("div");
-      row.className = "merkle-step" +
-        (isRoot ? " is-root" : "") +
-        (isRoot && !res.verified ? " tampered" : "") +
-        (!isRoot && diverged ? " is-tampered-node" : "");
-      row.innerHTML =
-        '<div class="merkle-lvl">' + escHtml(st.label) + "</div>" +
-        '<div class="merkle-hash-line" title="' + escHtml(st.hash) + '">' + escHtml(st.hash) + "</div>" +
-        '<div class="merkle-sib">' + (i === 0 ? "leaf #" + entry.leaf_index : (st.siblingSide === "right" ? "⊕ R:" : "L:") + st.siblingHash.slice(0, 10) + "…") + "</div>";
-      merkleLadderEl.appendChild(row);
-    }
+  function selectProofMetric(id) {
+    activeClaimId = id;
+    var entry = VCP.GOLDEN_PROOFS[id];
+    var metric = proofMetrics[id];
+    claimTabsEl.querySelectorAll("[data-claim]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.claim === id));
+    });
+    document.getElementById("proofOriginal").textContent = entry.unitPrefix === "$"
+      ? fmtUsd(entry.claim.value) : entry.claim.value + (id === "kpi:margin_pct" ? "%" : "");
+    document.getElementById("proofPrefix").textContent = entry.unitPrefix;
+    document.getElementById("proofSuffix").textContent = id === "kpi:margin_pct" ? "%" : "";
+    document.getElementById("proofHint").textContent = metric.action + " to the sample copy. The original stays the same.";
+    claimValueInput.setAttribute("aria-label", "Your copy. " + metric.label);
+    claimValueInput.inputMode = id === "kpi:orders" ? "numeric" : "decimal";
+    changeCopyBtn.textContent = metric.action;
+    resetProofCopy();
   }
 
   function downloadCurrentCertificate() {
-    var entry = VCP.GOLDEN_PROOFS[activeClaimId];
-    var val = parseFloat(claimValueInput.value);
-    if (isNaN(val)) val = entry.claim.value;
-    var cert = VCP.buildDownloadableCertificate(activeClaimId, val);
+    var cert = currentCertificate;
+    if (!cert) {
+      claimValueInput.focus();
+      showToast("Enter a valid number before downloading.");
+      return;
+    }
     var blob = new Blob([JSON.stringify(cert, null, 2)], { type: "application/json" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
@@ -531,41 +402,26 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    showToast("Downloaded VCP v1 certificate (" + (cert.verified ? "VERIFIED" : "TAMPERED") + ")");
+    showToast(cert.verified ? "Sample proof downloaded." : "Downloaded an example that fails the check.");
   }
 
   if (claimTabsEl) {
     claimTabsEl.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-claim]");
-      if (!btn) return;
-      activeClaimId = btn.getAttribute("data-claim");
-      var all = claimTabsEl.querySelectorAll("[data-claim]");
-      for (var i = 0; i < all.length; i++) all[i].classList.toggle("active", all[i] === btn);
-      claimValueInput.value = String(VCP.GOLDEN_PROOFS[activeClaimId].claim.value);
+      if (btn && btn.dataset.claim !== activeClaimId) selectProofMetric(btn.dataset.claim);
+    });
+    claimValueInput.addEventListener("input", renderProofLab);
+    changeCopyBtn.addEventListener("click", function () {
+      var value = Number(claimValueInput.value);
+      if (activeClaimId === "kpi:orders") claimValueInput.value = String(value + 1);
+      else if (activeClaimId === "kpi:margin_pct") claimValueInput.value = String((Math.round(value * 100) + 100) / 100);
+      else claimValueInput.value = ((Math.round(value * 100) + 1) / 100).toFixed(2);
       renderProofLab();
     });
+    resetCopyBtn.addEventListener("click", resetProofCopy);
+    downloadCertBtn.addEventListener("click", downloadCurrentCertificate);
+    selectProofMetric("kpi:true_profit");
   }
-  if (claimValueInput) claimValueInput.addEventListener("input", function () { renderProofLab(); });
-  if (presetAuthenticBtn) presetAuthenticBtn.addEventListener("click", function () {
-    var v = VCP.GOLDEN_PROOFS[activeClaimId].claim.value;
-    claimValueInput.value = String(v);
-    renderProofLab(v);
-  });
-  if (presetSmallTamperBtn) presetSmallTamperBtn.addEventListener("click", function () {
-    var e = VCP.GOLDEN_PROOFS[activeClaimId];
-    var v = Number((e.claim.value + e.tamperDeltaSmall).toFixed(2));
-    claimValueInput.value = String(v);
-    renderProofLab(v);
-  });
-  if (presetLargeTamperBtn) presetLargeTamperBtn.addEventListener("click", function () {
-    var e = VCP.GOLDEN_PROOFS[activeClaimId];
-    var v = Number((e.claim.value + e.tamperDeltaLarge).toFixed(2));
-    claimValueInput.value = String(v);
-    renderProofLab(v);
-  });
-  if (downloadCertBtn) downloadCertBtn.addEventListener("click", downloadCurrentCertificate);
-
-  renderProofLab();
 
   /* ------------------------------------------------------------------------
      7. Chapter III — Interactive Safe-to-Spend & What-If Margin Studio
@@ -622,8 +478,9 @@
     var banner = document.getElementById("directiveBanner");
     banner.className = "directive-banner" + (safeToSpend < 0 ? " deficit" : "");
     document.getElementById("directiveStatus").textContent = safeToSpend < 0 ? "Shortfall" : "Remaining profit";
-    document.getElementById("directiveText").textContent = "After the price change, sales are " + fmtUsd(gmv) +
-      ". " + (safeToSpend < 0 ? "Costs and reserves exceed sales by " + fmtUsd(-safeToSpend) : fmtUsd(safeToSpend) + " remains before other bills") + ".";
+    document.getElementById("directiveText").textContent = safeToSpend < 0
+      ? "You’re " + fmtUsd(-safeToSpend) + " short. Try a smaller restock budget."
+      : fmtUsd(safeToSpend) + " left before other bills.";
 
     var bars = [
       { label: "Sales",   start: 0,                        end: gmv,                   delta: gmv,          kind: "neutral" },
@@ -652,8 +509,8 @@
       var yt = yPos(Math.max(b.start, b.end));
       var yb = yPos(Math.min(b.start, b.end));
       var bh = Math.max(0, yb - yt);
-      var fill = b.kind === "deduct" ? "var(--copper)" : b.kind === "subtotal" ? "var(--brass)" : b.kind === "safe" ? "var(--emerald)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink-secondary)";
-      var tf = b.kind === "deduct" ? "var(--copper)" : b.kind === "safe" ? "var(--emerald)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink)";
+      var fill = b.kind === "deduct" ? "var(--copper)" : b.kind === "subtotal" ? "var(--chart-costs)" : b.kind === "safe" ? "var(--action)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink-secondary)";
+      var tf = b.kind === "deduct" ? "var(--copper)" : b.kind === "safe" ? "var(--action)" : b.kind === "deficit" ? "var(--crimson)" : "var(--ink)";
 
       if (i > 0 && b.kind !== "subtotal" && b.kind !== "safe" && b.kind !== "deficit") {
         var prevX = padL + (i - 1) * colW + colW / 2 + barW / 2;
@@ -662,15 +519,24 @@
       }
       svgParts.push('<rect x="' + x.toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + fill + '" fill-opacity="' + (b.kind === "deduct" ? "0.86" : "0.95") + '"/>');
       var lbl = b.kind === "deduct" ? (b.delta === 0 ? "$0" : "−$" + Math.abs(b.delta).toFixed(Math.abs(b.delta) >= 1000 ? 0 : 2)) : (Math.abs(b.delta) >= 1000 ? (b.delta < 0 ? "−$" : "$") + Math.round(Math.abs(b.delta)).toLocaleString("en-US") : fmtUsd(b.delta));
-      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (yt - 9).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="10.5" font-weight="700" fill="' + tf + '">' + lbl + "</text>");
-      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 16) + '" text-anchor="middle" font-family="var(--sans)" font-size="11.5" font-weight="600" fill="var(--ink-muted)">' + b.label + "</text>");
+      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (yt - 9).toFixed(1) + '" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="600" fill="' + tf + '">' + lbl + "</text>");
+      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 16) + '" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="550" fill="var(--ink-secondary)">' + b.label + "</text>");
     }
     waterfallSvg.innerHTML = svgParts.join("");
+    document.getElementById("weeklyBreakdown").innerHTML = bars.map(function (bar) {
+      return "<div><dt>" + bar.label + "</dt><dd>" + fmtUsd(bar.delta) + "</dd></div>";
+    }).join("");
+    [slGmv, slPriceLift, slIncomeTax, slSalesTax, slRestock].forEach(function (slider) {
+      slider.setAttribute("aria-valuetext", slider.previousElementSibling.querySelector("output").textContent);
+    });
   }
 
   [slGmv, slPriceLift, slIncomeTax, slSalesTax, slRestock].forEach(function (el) {
     if (el) el.addEventListener("input", function () {
-      studioPresetsEl.querySelectorAll("button").forEach(function (b) { b.classList.remove("active"); });
+      studioPresetsEl.querySelectorAll("button").forEach(function (b) {
+        b.classList.remove("active");
+        b.setAttribute("aria-pressed", "false");
+      });
       renderCashStudio();
     });
   });
@@ -688,7 +554,10 @@
       slSalesTax.value = String(pr.sales);
       slRestock.value = String(pr.restock);
       var all = studioPresetsEl.querySelectorAll("[data-studio-preset]");
-      for (var i = 0; i < all.length; i++) all[i].classList.toggle("active", all[i] === btn);
+      all.forEach(function (choice) {
+        choice.classList.toggle("active", choice === btn);
+        choice.setAttribute("aria-pressed", String(choice === btn));
+      });
       renderCashStudio();
     });
   }
@@ -698,6 +567,39 @@
      7B. Chapter III-B — Interactive Working-Capital Cash Runway Simulator
          Exact integer-cent parity with src/omni_one/packs/cash_runway.py
      ------------------------------------------------------------------------ */
+  // Readable summaries and optional supporting figures for all nine examples.
+  function joinNames(names) {
+    if (names.length < 2) return names.join("");
+    return names.slice(0, -1).join(", ") + (names.length > 2 ? ", and " : " and ") + names[names.length - 1];
+  }
+
+  function scenarioPair(label, value, tone) {
+    return '<div class="scenario-pair"><span>' + escHtml(label) + '</span><b data-tone="' +
+      (tone || "") + '">' + escHtml(String(value)) + '</b></div>';
+  }
+
+  function scenarioBar(label, text, amount, max, tone) {
+    var width = Math.max(0, Math.min(100, amount / (max || 1) * 100));
+    return '<div>' + scenarioPair(label, text) + '<div aria-hidden="true" class="scenario-track">' +
+      '<i data-tone="' + (tone || "") + '" style="width:' + width + '%"></i></div></div>';
+  }
+
+  function showScenario(key, tone, answer, reason, visual, facts) {
+    var panel = document.getElementById(key + "-studio");
+    var title = panel.querySelector(".scenario-answer");
+    title.textContent = answer;
+    title.dataset.tone = tone;
+    panel.querySelector(".scenario-reason").textContent = reason;
+    panel.querySelector(".scenario-visual").innerHTML = visual;
+    panel.querySelector(".scenario-facts").innerHTML = facts.map(function (row) {
+      return "<div><dt>" + escHtml(row[0]) + "</dt><dd>" + escHtml(String(row[1])) + "</dd></div>";
+    }).join("");
+    panel.querySelectorAll('input[type="range"]').forEach(function (input) {
+      var out = panel.querySelector('output[for="' + input.id + '"]');
+      input.setAttribute("aria-valuetext", out.textContent);
+    });
+  }
+
   var rwOpeningSlider = document.getElementById("runwayOpeningSlider");
   var rwLagSlider = document.getElementById("runwayLagSlider");
   var rwTermsBtns = document.getElementById("runwayTermsBtns");
@@ -712,20 +614,27 @@
   var RW_TAX_CENTS = { 15: 80250 };  // $802.50 D15 quarterly tax vault remittance
   var RW_TERMS_ORDER = ["NET0", "SPLIT_50_50", "NET15", "NET30"];
   var RW_TERM_NOTES = {
-    NET0: "Day 1 · 100% upfront ($934.40)",
-    SPLIT_50_50: "Day 1 $467.20 + Day 15 $467.20",
-    NET15: "Day 15 · 100% deferred ($934.40)",
-    NET30: "Day 30 · 100% deferred ($934.40)"
+    NET0: "Pay all $934.40 on day 1.",
+    SPLIT_50_50: "Pay $467.20 on day 1 and $467.20 on day 15.",
+    NET15: "Pay all $934.40 on day 15.",
+    NET30: "Pay all $934.40 on day 30."
   };
   var activeRunwayTerm = "NET0";
 
-  function rwLagChannelLabel(lag) {
-    if (lag === 1) return "1d · PayPal / Square";
-    if (lag === 2) return "2d · Shopify / Stripe";
-    if (lag === 3) return "3d · Etsy / eBay";
-    if (lag === 7) return "7d · TikTok Shop";
-    if (lag === 14) return "14d · Amazon";
-    return lag + "d · settlement lag";
+  function cashTimeline(sim) {
+    var balances = [sim.openingCents].concat(sim.series.map(function (d) { return d.closeCents; }));
+    var low = Math.min(0, sim.troughCents);
+    var high = Math.max.apply(null, balances);
+    function y(cents) { return 92 - (cents - low) / (high - low) * 84; }
+    var path = balances.map(function (v, day) { return day * 10 + "," + y(v); }).join(" ");
+    var zero = y(0);
+    var marker = sim.troughCents < 0 ? "var(--negative)" :
+      (sim.troughCents < RW_SAFETY_BUFFER_CENTS ? "var(--caution)" : "var(--positive)");
+    return '<svg class="scenario-timeline" viewBox="-6 0 312 100" preserveAspectRatio="none" role="img" ' +
+      'aria-label="Cash over 30 days. Lowest balance ' + fmtCentsUsd(sim.troughCents) + ' on day ' + sim.troughDay + '">' +
+      '<path d="M0 ' + zero + 'H300" stroke="var(--quiet)" stroke-dasharray="4 4"/>' +
+      '<polyline points="' + path + '" stroke="var(--positive)" fill="none" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<circle cx="' + sim.troughDay * 10 + '" cy="' + y(sim.troughCents) + '" r="5" fill="' + marker + '" stroke="var(--bg-sunken)" stroke-width="1.5"/></svg>';
   }
 
   function rwDayIso(day) {
@@ -916,63 +825,26 @@
     var outLag = document.getElementById("runwayLagOut");
     var schedNote = document.getElementById("runwayTermsScheduleNote");
     if (outOpen) outOpen.textContent = fmtCentsUsd(openingCents);
-    if (outLag) outLag.textContent = rwLagChannelLabel(lagDays);
-    if (schedNote) schedNote.textContent = RW_TERM_NOTES[active.term] || "";
-
-    var badge = document.getElementById("runwayConservationBadge");
-    if (badge) badge.textContent = "conservation_verified: " + String(active.conservationVerified);
-
-    var pill = document.getElementById("runwayStatusPill");
-    var banner = document.getElementById("runwayBanner");
-    var dirTxt = document.getElementById("runwayDirectiveText");
-    var swatch = document.getElementById("runwayLegendCurveSwatch");
-
-    var pillCls = active.status === "SQUEEZE_RISK" ? "squeeze" : (active.status === "TIGHT" ? "tight" : "comfortable");
-    var bannerCls = active.status === "SQUEEZE_RISK" ? " deficit" : (active.status === "TIGHT" ? " tight" : "");
-    if (pill) {
-      pill.textContent = active.status;
-      pill.className = "runway-status-pill " + pillCls;
+    if (outLag) outLag.textContent = lagDays + (lagDays === 1 ? " day" : " days");
+    if (schedNote) schedNote.textContent = RW_TERM_NOTES[active.term];
+    var low = active.troughCents;
+    var shortfall = low < 0;
+    var tight = low < RW_SAFETY_BUFFER_CENTS;
+    var answer = fmtCentsUsd(Math.abs(low)) + (shortfall ? " short" : " left") + " on day " + active.troughDay;
+    var reason = shortfall ? "Cash first goes below $0 on day " + active.firstNegDay + ". " :
+      (tight ? "Cash falls below the $500 buffer. " : "Cash stays at or above the $500 buffer. ");
+    if (active.term === "NET0" && sims.NET15.troughCents > low) {
+      reason += "Paying on day 15 would raise the low point to " + fmtCentsUsd(sims.NET15.troughCents) + ".";
+    } else if (liftCents > 0) {
+      reason += "That’s " + fmtCentsUsd(liftCents) + " above the low point with payment on day 1.";
+    } else {
+      reason += "The first payout arrives on day " + (lagDays + 1) + ".";
     }
-    if (banner) banner.className = "directive-banner" + bannerCls;
-    if (swatch) {
-      swatch.style.background = active.status === "SQUEEZE_RISK" ? "var(--crimson)" : (active.status === "TIGHT" ? "var(--copper)" : "var(--emerald)");
-    }
-
-    if (dirTxt) {
-      var bestNet15Lift = sims.NET15.troughCents - active.troughCents;
-      if (active.status === "SQUEEZE_RISK") {
-        dirTxt.textContent = active.term + " hits " + fmtCentsUsd(active.troughCents) + " on Day " + active.troughDay +
-          (bestNet15Lift > 0
-            ? " · Negotiate NET15 for " + fmtSignedUsdCents(bestNet15Lift) + " lift (" + fmtCentsUsd(sims.NET15.troughCents) + ")"
-            : " · Inject " + fmtCentsUsd(Math.abs(active.troughCents)) + " before Day " + (active.firstNegDay || active.troughDay));
-      } else if (active.status === "TIGHT") {
-        dirTxt.textContent = active.term + " stays positive (" + fmtCentsUsd(active.troughCents) + " on Day " + active.troughDay + ") · Below $500 buffer — hold owner draw at $0.00";
-      } else {
-        dirTxt.textContent = active.term + " clears $500 safety floor (" + fmtCentsUsd(active.troughCents) + " trough on Day " + active.troughDay + ") · Safe draw today: " + fmtCentsUsd(active.maxSafeDrawCents);
-      }
-    }
-
-    var mTrough = document.getElementById("runwayMetricTrough");
-    var mTroughDay = document.getElementById("runwayMetricTroughDay");
-    var mSafeDraw = document.getElementById("runwayMetricSafeDraw");
-    var mLift = document.getElementById("runwayMetricLift");
-    var mEnding = document.getElementById("runwayMetricEnding");
-
-    if (mTrough) {
-      mTrough.textContent = fmtCentsUsd(active.troughCents);
-      mTrough.className = "vmetric-v tabular " + (active.troughCents < 0 ? "bad" : (active.troughCents < RW_SAFETY_BUFFER_CENTS ? "warn" : "safe"));
-    }
-    if (mTroughDay) mTroughDay.textContent = "Day " + active.troughDay + " · " + active.troughDate;
-    if (mSafeDraw) {
-      mSafeDraw.textContent = fmtCentsUsd(active.maxSafeDrawCents);
-      mSafeDraw.className = "vmetric-v tabular " + (active.maxSafeDrawCents > 0 ? "safe" : "");
-    }
-    if (mLift) {
-      mLift.textContent = fmtSignedUsdCents(liftCents);
-      mLift.className = "vmetric-v tabular " + (liftCents > 0 ? "safe" : "");
-    }
-    if (mEnding) mEnding.textContent = fmtCentsUsd(active.endingCents);
-
+    showScenario("runway", shortfall ? "bad" : (tight ? "watch" : "good"), answer, reason,
+      cashTimeline(active) + scenarioPair("Start " + fmtCentsUsd(openingCents), "Day 30 " + fmtCentsUsd(active.endingCents)) +
+      '<small>The dot marks the lowest day. The dashed line is $0.</small>',
+      [["First payout", "Day " + (lagDays + 1)], ["Lowest balance", fmtCentsUsd(low)],
+       ["Room above the $500 buffer", fmtCentsUsd(active.maxSafeDrawCents)], ["Change vs. day 1 payment", fmtSignedUsdCents(liftCents)]]);
     if (rwTermsBtns) {
       var tBtns = rwTermsBtns.querySelectorAll("[data-runway-term]");
       for (var j = 0; j < tBtns.length; j++) {
@@ -983,18 +855,17 @@
     }
 
     if (rwTermsMatrix) {
-      rwTermsMatrix.innerHTML = RW_TERMS_ORDER.map(function (tk) {
-        var s = sims[tk];
-        var lft = s.troughCents - net0.troughCents;
-        var valColor = s.status === "SQUEEZE_RISK" ? "var(--crimson)" : (s.status === "TIGHT" ? "var(--copper)" : "var(--emerald)");
-        return (
-          '<button class="runway-compare-card' + (tk === active.term ? " active" : "") + '" type="button" data-runway-term="' + tk + '">' +
-            '<div class="runway-compare-term"><span>' + tk + '</span><span>D' + s.troughDay + '</span></div>' +
-            '<div class="runway-compare-val tabular" style="color:' + valColor + '">' + fmtCentsUsd(s.troughCents) + '</div>' +
-            '<div class="runway-compare-lift tabular">' + (tk === "NET0" ? s.status : fmtSignedUsdCents(lft) + " lift") + '</div>' +
-          "</button>"
-        );
-      }).join("");
+      var labels = ["day 1", "days 1 &amp; 15", "day 15", "day 30"];
+      if (!rwTermsMatrix.children.length) {
+        rwTermsMatrix.innerHTML = RW_TERMS_ORDER.map(function (term, idx) {
+          return '<button type="button" data-runway-term="' + term + '">Pay on ' + labels[idx] + '<b></b></button>';
+        }).join("");
+      }
+      rwTermsMatrix.querySelectorAll("button").forEach(function (btn) {
+        var option = sims[btn.dataset.runwayTerm];
+        btn.setAttribute("aria-pressed", String(option.term === active.term));
+        btn.querySelector("b").textContent = "Low " + fmtCentsUsd(option.troughCents);
+      });
     }
 
     drawRunwaySvg(active, net0, lagDays);
@@ -1088,11 +959,11 @@
     var plotH = H - padT - padB;
 
     var bars = [
-      { label: "Attributed Rev", start: 0, end: m.revCents, delta: m.revCents, kind: "rev" },
-      { label: "Product COGS", start: m.revCents, end: m.grossContribCents, delta: -m.cogsCents, kind: "deduct" },
-      { label: "Gross Contrib.", start: 0, end: m.grossContribCents, delta: m.grossContribCents, kind: "subtotal" },
+      { label: "Sales from ads", start: 0, end: m.revCents, delta: m.revCents, kind: "rev" },
+      { label: "Product costs", start: m.revCents, end: m.grossContribCents, delta: -m.cogsCents, kind: "deduct" },
+      { label: "Before ads", start: 0, end: m.grossContribCents, delta: m.grossContribCents, kind: "subtotal" },
       { label: "Ad Spend", start: m.grossContribCents, end: m.netProfitCents, delta: -m.spendCents, kind: "spend" },
-      { label: "Net Profit", start: 0, end: m.netProfitCents, delta: m.netProfitCents, kind: m.netProfitCents >= 0 ? "safe" : "deficit" }
+      { label: "After ads", start: 0, end: m.netProfitCents, delta: m.netProfitCents, kind: m.netProfitCents >= 0 ? "safe" : "deficit" }
     ];
 
     var rawMin = Math.min(0, m.netProfitCents);
@@ -1187,50 +1058,17 @@
     if (outSpend) outSpend.textContent = "$" + poasState.spend.toLocaleString("en-US");
     if (outRev) outRev.textContent = "$" + poasState.rev.toLocaleString("en-US");
 
-    var badge = document.getElementById("poasConservationBadge");
-    if (badge) badge.textContent = "cent_conservation_verified: " + String(m.conserved) + " (0c drift)";
-
-    var pill = document.getElementById("poasVerdictPill");
-    var banner = document.getElementById("poasBanner");
-    var dirTxt = document.getElementById("poasDirectiveText");
-
-    if (pill) {
-      pill.textContent = m.verdict;
-      pill.className = "poas-verdict-pill " + m.verdictCls;
-    }
-    if (banner) {
-      banner.className = "directive-banner" + (m.verdictCls === "pause" ? " deficit" : (m.verdictCls === "cap" ? " tight" : ""));
-    }
-    if (dirTxt) {
-      if (m.verdictCls === "scale") {
-        dirTxt.textContent = "POAS " + m.poas.toFixed(2) + "x clears 1.35x Scale Gate · Net " + fmtPoasDollarLabel(m.netProfitCents, true) + " after COGS & Ads · Shift paused spend here";
-      } else if (m.verdictCls === "hold") {
-        dirTxt.textContent = "Profitable (" + fmtPoasDollarLabel(m.netProfitCents, true) + ") above " + m.beRoas.toFixed(2) + "x B/E ROAS · Raise ROAS to " + m.targetRoas.toFixed(2) + "x target before scaling";
-      } else if (m.verdictCls === "cap") {
-        dirTxt.textContent = "Below " + m.beRoas.toFixed(2) + "x Break-Even ROAS (" + m.actualRoas.toFixed(2) + "x actual) · Net " + fmtPoasDollarLabel(m.netProfitCents, true) + " · Cap daily budget −25% immediately";
-      } else {
-        dirTxt.textContent = "STOP-LOSS BREACH: POAS " + m.poas.toFixed(2) + "x < 0.75x (" + m.actualRoas.toFixed(2) + "x vs " + m.beRoas.toFixed(2) + "x B/E) · Burning " + fmtPoasDollarLabel(m.netProfitCents, true) + " · Pause campaign";
-      }
-    }
-
-    var elBe = document.getElementById("poasMetricBeRoas");
-    var elTarget = document.getElementById("poasMetricTargetRoas");
-    var elActual = document.getElementById("poasMetricActualRoas");
-    var elPoas = document.getElementById("poasMetricPoas");
-    var elNet = document.getElementById("poasMetricNetProfit");
-
-    if (elBe) elBe.textContent = m.beRoas.toFixed(2) + "x";
-    if (elTarget) elTarget.textContent = m.targetRoas.toFixed(2) + "x";
-    if (elActual) elActual.textContent = m.actualRoas.toFixed(2) + "x";
-    if (elPoas) {
-      elPoas.textContent = m.poas.toFixed(2) + "x";
-      elPoas.className = "vmetric-v tabular " + (m.poas >= 1.35 ? "safe" : (m.poas < 1.0 ? "bad" : ""));
-    }
-    if (elNet) {
-      elNet.textContent = fmtPoasDollarLabel(m.netProfitCents, true);
-      elNet.className = "vmetric-v tabular " + (m.netProfitCents >= 0 ? "safe" : "bad");
-    }
-
+    var net = m.netProfitCents;
+    var max = Math.max(m.spendCents, m.grossContribCents);
+    var tone = net < 0 ? "bad" : (net > 0 ? "good" : "");
+    var result = net === 0 ? "The ads break even" : fmtCentsUsd(Math.abs(net)) + (net > 0 ? " left after ads" : " short after ads");
+    showScenario("poas", tone, result,
+      "Each $1 spent on ads brings in " + fmtUsd(m.poas) + " after product costs, before paying for the ads.",
+      scenarioBar("After product costs", fmtCentsUsd(m.grossContribCents), m.grossContribCents, max, "good") +
+      scenarioBar("Ad spend", fmtCentsUsd(m.spendCents), m.spendCents, max, net < 0 ? "bad" : "") +
+      '<small>At this margin, sales of about ' + fmtCentsUsd(Math.round(m.spendCents * 100 / m.marginPct)) + ' cover the ads.</small>',
+      [["Sales", fmtCentsUsd(m.revCents)], ["Product costs", fmtCentsUsd(m.cogsCents)],
+       ["Sales per $1 of ads", fmtUsd(m.actualRoas)], ["Final amount after ads", fmtCentsUsd(m.netProfitCents)]]);
     if (poasPresetsEl) {
       var pBtns = poasPresetsEl.querySelectorAll("[data-poas-preset]");
       for (var i = 0; i < pBtns.length; i++) {
@@ -1304,7 +1142,7 @@
     { code: "NY", name: "New York",     rule: "SALES_AND_TXNS",     salesThreshCents: 50000000, txnThresh: 100,  rateBps: 853, baseGrossCents: 18520000, baseTaxableCents: 17960000, baseOrders: 412, ruleShort: "$500k & 100",   rateText: "8.53%" },
     { code: "CA", name: "California",   rule: "SALES_ONLY",         salesThreshCents: 50000000, txnThresh: null, rateBps: 885, baseGrossCents: 14280000, baseTaxableCents: 13850000, baseOrders: 310, ruleShort: "$500k",         rateText: "8.85%" },
     { code: "TX", name: "Texas",        rule: "SALES_ONLY",         salesThreshCents: 50000000, txnThresh: null, rateBps: 820, baseGrossCents: 12450000, baseTaxableCents: 12080000, baseOrders: 278, ruleShort: "$500k",         rateText: "8.20%" },
-    { code: "OR", name: "Oregon",       rule: "NO_STATE_SALES_TAX", salesThreshCents: 0,        txnThresh: null, rateBps: 0,   baseGrossCents: 4892000,  baseTaxableCents: 4892000,  baseOrders: 112, ruleShort: "0% NOMAD",      rateText: "0.00%" }
+    { code: "OR", name: "Oregon",       rule: "NO_STATE_SALES_TAX", salesThreshCents: 0,        txnThresh: null, rateBps: 0,   baseGrossCents: 4892000,  baseTaxableCents: 4892000,  baseOrders: 112, ruleShort: "Excluded",      rateText: "0.00%" }
   ];
 
   var activeNexusScale = "demo";
@@ -1468,7 +1306,7 @@
       } else if (st.status === "EXEMPT") {
         fill = "var(--ink-muted)";
         textFill = "var(--ink-muted)";
-        rightText = "EXEMPT · 0% NOMAD";
+        rightText = "Excluded";
       }
 
       var bw = st.isExempt ? 6 : Math.max(4, xOf(st.effectivePct) - padL);
@@ -1481,13 +1319,13 @@
       parts.push('<text x="' + (padL + plotW + 8) + '" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="start" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + textFill + '">' + rightText + "</text>");
     }
 
-    // 80% WATCH dashed vertical threshold line
+    // 80% CLOSE dashed vertical threshold line
     parts.push('<line x1="' + x80.toFixed(1) + '" y1="' + (padT - 5) + '" x2="' + x80.toFixed(1) + '" y2="' + (H - padB) + '" stroke="var(--copper)" stroke-width="1.35" stroke-dasharray="4 3"/>');
-    parts.push('<text x="' + x80.toFixed(1) + '" y="' + (padT - 10) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.8" font-weight="700" fill="var(--copper)">80% WATCH</text>');
+    parts.push('<text x="' + x80.toFixed(1) + '" y="' + (padT - 10) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.8" font-weight="700" fill="var(--copper)">80% CLOSE</text>');
 
-    // 100% TRIGGER vertical threshold line
+    // 100% LIMIT vertical threshold line
     parts.push('<line x1="' + x100.toFixed(1) + '" y1="' + (padT - 5) + '" x2="' + x100.toFixed(1) + '" y2="' + (H - padB) + '" stroke="var(--crimson)" stroke-width="1.6"/>');
-    parts.push('<text x="' + (x100 + 2).toFixed(1) + '" y="' + (padT - 10) + '" text-anchor="start" font-family="var(--mono)" font-size="8.8" font-weight="700" fill="var(--crimson)">100% TRIGGER</text>');
+    parts.push('<text x="' + (x100 + 2).toFixed(1) + '" y="' + (padT - 10) + '" text-anchor="start" font-family="var(--mono)" font-size="8.8" font-weight="700" fill="var(--crimson)">100% LIMIT</text>');
 
     nexusSvg.innerHTML = parts.join("");
   }
@@ -1496,58 +1334,22 @@
     if (!nexusSvg) return;
     var model = computeNexusCents(activeNexusScale, nexusRegistered);
 
-    var badge = document.getElementById("nexusConservationBadge");
-    if (badge) {
-      badge.textContent = "sales_conservation_verified: " + String(model.conserved) + " (0c drift · " + fmtCentsUsd(model.totalGrossCents) + " US GMV)";
+    function statesWith(status) {
+      return model.rows.filter(function (r) { return r.status === status; }).map(function (r) { return r.name; });
     }
-
-    var pill = document.getElementById("nexusStatusPill");
-    var banner = document.getElementById("nexusBanner");
-    var dirTxt = document.getElementById("nexusDirectiveText");
-
-    var statusCode = model.triggeredCount > 0 ? "EXPOSURE_ALERT" : (model.approachingCount > 0 ? "WATCH_ACTIVE" : "NO FLAGS");
-    var pillCls = model.triggeredCount > 0 ? "triggered" : (model.approachingCount > 0 ? "approaching" : "compliant");
-    if (pill) {
-      pill.textContent = statusCode;
-      pill.className = "nexus-status-pill " + pillCls;
-    }
-    if (banner) {
-      banner.className = "directive-banner" + (model.triggeredCount > 0 ? " deficit" : (model.approachingCount > 0 ? " tight" : ""));
-    }
-    if (dirTxt) {
-      var trigList = model.rows.filter(function (r) { return r.status === "TRIGGERED"; }).map(function (r) { return r.code; });
-      var appList = model.rows.filter(function (r) { return r.status === "APPROACHING"; }).map(function (r) { return r.code; });
-      if (model.triggeredCount > 0) {
-        dirTxt.textContent = "Review " + trigList.join(", ") + " · " + fmtCentsUsd(model.totalExposureCents) + " modeled exposure" + (appList.length ? " · Watch " + appList.join(", ") : "");
-      } else if (model.approachingCount > 0) {
-        dirTxt.textContent = "Zero triggered exposure ($0.00) · Monitor approaching states (" + appList.join(", ") + " ≥ 80% Wayfair threshold)";
-      } else {
-        dirTxt.textContent = "No flags in the 9-state example (" + model.registeredCount + " registered · OR 0% NOMAD) · $0.00 exposure";
-      }
-    }
-
-    var elTrig = document.getElementById("nexusMetricTriggered");
-    var elApp = document.getElementById("nexusMetricApproaching");
-    var elReg = document.getElementById("nexusMetricRegistered");
-    var elExp = document.getElementById("nexusMetricExposure");
-
-    if (elTrig) {
-      elTrig.textContent = String(model.triggeredCount);
-      elTrig.className = "vmetric-v tabular " + (model.triggeredCount > 0 ? "bad" : "safe");
-    }
-    if (elApp) {
-      elApp.textContent = String(model.approachingCount);
-      elApp.className = "vmetric-v tabular " + (model.approachingCount > 0 ? "warn" : "");
-    }
-    if (elReg) {
-      elReg.textContent = String(model.registeredCount);
-      elReg.className = "vmetric-v tabular safe";
-    }
-    if (elExp) {
-      elExp.textContent = fmtCentsUsd(model.totalExposureCents);
-      elExp.className = "vmetric-v tabular " + (model.totalExposureCents > 0 ? "bad" : "safe");
-    }
-
+    var flagged = statesWith("TRIGGERED");
+    var close = statesWith("APPROACHING");
+    var count = flagged.length;
+    showScenario("nexus", count ? "watch" : "",
+      count ? count + (count === 1 ? " state to review" : " states to review") : "No states flagged",
+      count ? joinNames(flagged) + (count === 1 ? " reaches" : " reach") + " a sample limit without a registration." :
+        "No unregistered state reaches a sample limit.",
+      scenarioPair("Close to a limit", joinNames(close) || "None") +
+      scenarioPair("Marked registered", model.registeredCount + (model.registeredCount === 1 ? " state" : " states")) +
+      scenarioPair("Estimate for flagged states", fmtCentsUsd(model.totalExposureCents)) +
+      '<small>The estimate uses sample rates and taxable sales. Check state rules before you file.</small>',
+      [["Sales", fmtCentsUsd(model.totalGrossCents)], ["Orders", model.totalOrders.toLocaleString("en-US")],
+       ["Flagged", count], ["Close to a limit", close.length]]);
     if (nexusScaleBtnsEl) {
       var sBtns = nexusScaleBtnsEl.querySelectorAll("[data-nexus-scale]");
       for (var i = 0; i < sBtns.length; i++) {
@@ -1557,37 +1359,9 @@
       }
     }
 
-    if (nexusRegPillsEl) {
-      var byCode = {};
-      for (var j = 0; j < model.rows.length; j++) byCode[model.rows[j].code] = model.rows[j];
-      var rPills = nexusRegPillsEl.querySelectorAll("[data-nexus-reg]");
-      for (var k = 0; k < rPills.length; k++) {
-        var code = rPills[k].getAttribute("data-nexus-reg");
-        var row = byCode[code];
-        if (!row) continue;
-        rPills[k].classList.remove("is-registered", "is-triggered", "is-approaching", "is-exempt");
-        if (row.isExempt) {
-          rPills[k].classList.add("is-exempt");
-          rPills[k].setAttribute("aria-pressed", "false");
-        } else if (row.isRegistered) {
-          rPills[k].classList.add("is-registered");
-          rPills[k].setAttribute("aria-pressed", "true");
-        } else if (row.status === "TRIGGERED") {
-          rPills[k].classList.add("is-triggered");
-          rPills[k].setAttribute("aria-pressed", "false");
-        } else if (row.status === "APPROACHING") {
-          rPills[k].classList.add("is-approaching");
-          rPills[k].setAttribute("aria-pressed", "false");
-        } else {
-          rPills[k].setAttribute("aria-pressed", "false");
-        }
-        var subSpan = rPills[k].querySelector(".nexus-pill-state");
-        if (subSpan) {
-          subSpan.textContent = row.isExempt ? "EXEMPT" : (row.isRegistered ? "REG" : (row.status === "TRIGGERED" ? "TRIG" : (row.status === "APPROACHING" ? "WATCH" : "SAFE")));
-        }
-      }
-    }
-
+    nexusRegPillsEl.querySelectorAll("[data-nexus-reg]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(Boolean(nexusRegistered[button.dataset.nexusReg])));
+    });
     drawNexusSvg(model);
   }
 
@@ -1606,7 +1380,7 @@
       var btn = ev.target.closest("[data-nexus-reg]");
       if (!btn) return;
       var code = btn.getAttribute("data-nexus-reg");
-      if (!code || code === "OR") return; // OR is strictly locked EXEMPT (0% NOMAD)
+      if (!code || code === "OR") return; // OR is strictly locked EXEMPT (Excluded)
       nexusRegistered[code] = !nexusRegistered[code];
       renderNexusStudio();
     });
@@ -1787,8 +1561,8 @@
     var parts = [];
 
     // Header status strip inside SVG
-    parts.push('<text x="14" y="15" font-family="var(--mono)" font-size="9" font-weight="700" fill="var(--ink-muted)">RFC-6962 MERKLE ASCENT · 6 HOPS · 42 LEAVES</text>');
-    parts.push('<text x="626" y="15" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="' + accent + '">' + (ok ? "= SEALED ROOT ✓ (0/256 BIT DIFF)" : "≠ SEALED ROOT ✗ (" + trace.bitDiff + "/256 BITS FLIPPED)") + "</text>");
+    parts.push('<text x="14" y="15" font-family="var(--mono)" font-size="9" font-weight="700" fill="var(--ink-muted)">HOW THE COPY COMPARES AT EACH STEP</text>');
+    parts.push('<text x="626" y="15" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="' + accent + '">' + (ok ? "MATCH" : "DIFFERENT (" + trace.bitDiff + "/256 BITS CHANGED)") + "</text>");
 
     var rowYs = [26, 74, 120, 166, 212, 258, 306];
     var rowHs = [34, 32, 32, 32, 32, 32, 40];
@@ -1815,16 +1589,16 @@
 
       // Left level tag
       parts.push('<rect x="14" y="' + (y + 3) + '" width="78" height="' + (h - 6) + '" rx="4" fill="currentColor" fill-opacity="0.06"/>');
-      parts.push('<text x="53" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="9" font-weight="700" fill="' + (r === 0 || r === 6 ? nodeCol : "var(--ink-secondary)") + '">' + st.label + "</text>");
+      parts.push('<text x="53" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="middle" font-family="var(--mono)" font-size="9" font-weight="700" fill="' + (r === 0 || r === 6 ? nodeCol : "var(--ink-secondary)") + '">' + (stepIdx ? "Step " + stepIdx : "Start") + "</text>");
 
       // Active computed hash node
       parts.push('<rect x="102" y="' + y + '" width="248" height="' + h + '" rx="5" fill="' + (r === 0 ? accentFill : nodeBg) + '" stroke="' + nodeCol + '" stroke-width="' + (r === 0 || r === 6 ? "1.6" : "1.15") + '" stroke-opacity="0.82"/>');
       var hashShort = st.hash.slice(0, 10) + "…" + st.hash.slice(-8);
       if (r === 6) {
-        parts.push('<text x="112" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="' + nodeCol + '">0x00 || JCS(kpi:true_profit = ' + escHtml(String(trace.claim.value)) + ")</text>");
+        parts.push('<text x="112" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="' + nodeCol + '">Profit in copy ' + fmtUsd(trace.claim.value) + "</text>");
         parts.push('<text x="112" y="' + (y + 30) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="var(--ink)">' + hashShort + (nodeMatches ? "  ✓" : "  ✗") + "</text>");
       } else {
-        parts.push('<text x="112" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="' + (r === 0 ? nodeCol : "var(--ink)") + '">' + st.domain + " · " + hashShort + "</text>");
+        parts.push('<text x="112" y="' + (cy + 3.5).toFixed(1) + '" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="' + (r === 0 ? nodeCol : "var(--ink)") + '">' + hashShort + "</text>");
         parts.push('<text x="340" y="' + (cy + 3.5).toFixed(1) + '" text-anchor="end" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="' + nodeCol + '">' + (nodeMatches ? "✓" : "✗") + "</text>");
       }
 
@@ -1841,7 +1615,7 @@
       } else {
         // Right-hand Sealed Anchor Summary pill beside Leaf #12
         parts.push('<rect x="416" y="' + y + '" width="210" height="' + h + '" rx="5" fill="currentColor" fill-opacity="0.045" stroke="currentColor" stroke-opacity="0.18" stroke-width="1"/>');
-        parts.push('<text x="426" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.3" font-weight="700" fill="var(--ink-muted)">SEALED ANCHOR (seed=42)</text>');
+        parts.push('<text x="426" y="' + (y + 15) + '" font-family="var(--mono)" font-size="8.3" font-weight="700" fill="var(--ink-muted)">ORIGINAL FINGERPRINT</text>');
         parts.push('<text x="426" y="' + (y + 30) + '" font-family="var(--mono)" font-size="8.9" font-weight="700" fill="var(--ink)">' + VCP_STUDIO_SEALED_ROOT.slice(0, 12) + "…" + VCP_STUDIO_SEALED_ROOT.slice(-8) + "</text>");
       }
     }
@@ -1852,71 +1626,32 @@
   function renderVcpStudio() {
     if (!vcpStudioSvg || !vcpClaimInputEl) return;
     var rawText = String(vcpClaimInputEl.value || "").trim();
-    var numVal = Number(rawText);
-    var candidateVal = (rawText !== "" && isFinite(numVal)) ? numVal : rawText;
-    var trace = computeVcpStudioTrace(candidateVal);
+    var valid = /^-?(?:\d{1,12}(?:\.\d{0,2})?|\.\d{1,2})$/.test(rawText);
+    vcpClaimInputEl.setAttribute("aria-invalid", String(!valid));
+    document.querySelector("#vcp-studio .scenario-details").hidden = !valid;
+    if (!valid) {
+      showScenario("vcp", "watch", "Enter a dollar amount", "Use up to 12 digits and two decimal places.", "", []);
+      vcpPresetBtnsEl.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+      return;
+    }
+    var value = Number(rawText);
+    var trace = computeVcpStudioTrace(value);
     var ok = trace.verified;
-
-    var verdictEl = document.getElementById("vcp-verdict");
-    var statusPillEl = document.getElementById("vcpStatusPill");
-    var verdictMainEl = document.getElementById("vcpVerdictMain");
-    var parityBadgeEl = document.getElementById("vcpParityBadge");
-    var deltaEl = document.getElementById("vcpDeltaOut");
-    var leafOutEl = document.getElementById("vcpLeafHashOut");
-    var rootOutEl = document.getElementById("vcpComputedRootOut");
-    var sealedOutEl = document.getElementById("vcpSealedRootOut");
-    var hopsEl = document.getElementById("vcpMetricHops");
-    var diffEl = document.getElementById("vcpMetricBitDiff");
-
-    if (verdictEl) verdictEl.className = "directive-banner" + (ok ? "" : " deficit");
-    if (statusPillEl) {
-      statusPillEl.textContent = ok ? "PASS · 6/6" : "FAIL · TAMPERED";
-      statusPillEl.className = "vcp-status-pill " + (ok ? "verified" : "tampered");
-    }
-    if (verdictMainEl) {
-      verdictMainEl.textContent = ok
-        ? "✓ VERIFIED — RFC-6962 MERKLE ROOT MATCHES (6/6 HOPS)"
-        : "✗ TAMPERED — MERKLE ROOT MISMATCH (" + trace.bitDiff + "/256 root bits diverged)";
-    }
-    if (parityBadgeEl) {
-      parityBadgeEl.textContent = ok
-        ? "vcp-1.0 · RFC-6962 · 6/6 hops matched"
-        : "vcp-1.0 · RFC-6962 · ROOT MISMATCH (" + trace.bitDiff + " bits)";
-      parityBadgeEl.style.color = ok ? "var(--emerald)" : "var(--crimson)";
-    }
-    if (deltaEl) {
-      if (typeof candidateVal === "number") {
-        var d = Math.round((candidateVal - VCP_STUDIO_GOLDEN_VALUE) * 100) / 100;
-        deltaEl.textContent = d === 0
-          ? "Δ $0.00 · authentic"
-          : "Δ " + (d > 0 ? "+$" : "−$") + Math.abs(d).toFixed(2) + " · forged";
-        deltaEl.style.color = d === 0 ? "var(--emerald)" : "var(--crimson)";
-      } else {
-        deltaEl.textContent = "non-numeric · forged";
-        deltaEl.style.color = "var(--crimson)";
-      }
-    }
-    vcpClaimInputEl.classList.toggle("is-tampered", !ok);
-
-    if (leafOutEl) {
-      leafOutEl.textContent = trace.leafHash;
-      leafOutEl.className = "vcp-hash-val " + (trace.leafHash === VCP_GOLDEN_REF.leafHash ? "match" : "mismatch");
-    }
-    if (rootOutEl) {
-      rootOutEl.textContent = trace.computedRoot;
-      rootOutEl.className = "vcp-hash-val " + (ok ? "match" : "mismatch");
-    }
-    if (sealedOutEl) sealedOutEl.textContent = trace.sealedRoot;
-
-    if (hopsEl) {
-      hopsEl.textContent = ok ? "6 / 6" : "0 / 6";
-      hopsEl.className = "vmetric-v tabular " + (ok ? "safe" : "bad");
-    }
-    if (diffEl) {
-      diffEl.textContent = trace.bitDiff + " / 256";
-      diffEl.className = "vmetric-v tabular " + (ok ? "safe" : "bad");
-    }
-
+    var tone = ok ? "good" : "bad";
+    var original = VCP_STUDIO_GOLDEN_VALUE;
+    var difference = Math.round(value * 100) - Math.round(original * 100);
+    var headline = ok ? "The numbers match" : "The copy is " + fmtCentsUsd(Math.abs(difference)) + (difference > 0 ? " higher" : " lower");
+    var steps = trace.steps.slice(1).map(function (step, i) {
+      return '<i data-tone="' + (step.hash === VCP_GOLDEN_REF.steps[i + 1].hash ? "good" : "bad") + '"></i>';
+    });
+    showScenario("vcp", tone, headline, ok ? "The copy passes the check against the original sample." :
+      "The copy fails the check. The original report stays the same.",
+      scenarioPair("Original profit", fmtUsd(original)) + scenarioPair("Profit in the copy", fmtUsd(value), tone) +
+      '<div aria-hidden="true" class="scenario-steps">' + steps.join("") + '</div>' +
+      '<small>' + (ok ? "All six steps match the original." : "The change affects every step of the check.") + '</small>',
+      [["Profit difference", fmtSignedUsdCents(difference)], ["Changed bits in the fingerprint", trace.bitDiff + " of 256"]]);
+    document.getElementById("vcpComputedRootOut").textContent = trace.computedRoot;
+    document.getElementById("vcpSealedRootOut").textContent = trace.sealedRoot;
     if (vcpPresetBtnsEl) {
       var btns = vcpPresetBtnsEl.querySelectorAll("[data-vcp-preset]");
       for (var i = 0; i < btns.length; i++) {
@@ -2489,15 +2224,13 @@
     parts.push('<defs><clipPath id="capOwnClip"><rect x="' + padX + '" y="36" width="' + barW + '" height="34" rx="5"/></clipPath></defs>');
 
     // Top band header
-    parts.push('<text x="' + padX + '" y="22" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--ink-secondary)">POST-ROUND FULLY DILUTED (' + m.totalFdShares.toLocaleString("en-US") + ' SH · $' + m.ppsUsd.toFixed(4) + '/SH)</text>');
-    parts.push('<rect x="444" y="9" width="180" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
-    parts.push('<text x="534" y="21.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">10,000 / 10,000 bps · 0 SH DRIFT</text>');
+    parts.push('<text x="' + padX + '" y="22" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--ink-secondary)">SHARES AFTER FUNDING (' + m.totalFdShares.toLocaleString("en-US") + ' SH · $' + m.ppsUsd.toFixed(4) + '/SH)</text>');
 
     var segs = [
       { key: "founders", label: "Founders",   bps: m.groupBps.founders, sh: m.groupShares.founders, fill: "var(--emerald)" },
-      { key: "team",     label: "Team Opt",   bps: m.groupBps.team,     sh: m.groupShares.team,     fill: "var(--brass)" },
-      { key: "pool",     label: "Pool ($0)",  bps: m.groupBps.pool,     sh: m.groupShares.pool,     fill: "var(--ink-muted)" },
-      { key: "conv",     label: "SAFEs+Note", bps: m.groupBps.conv,     sh: m.groupShares.conv,     fill: "var(--copper)" },
+      { key: "team",     label: "Team",   bps: m.groupBps.team,     sh: m.groupShares.team,     fill: "#286b91" },
+      { key: "pool",     label: "Reserved",  bps: m.groupBps.pool,     sh: m.groupShares.pool,     fill: "var(--ink-muted)" },
+      { key: "conv",     label: "Early investors", bps: m.groupBps.conv,     sh: m.groupShares.conv,     fill: "var(--copper)" },
       { key: "seriesA",  label: "Series A",   bps: m.groupBps.seriesA,  sh: m.groupShares.seriesA,  fill: "var(--crimson)" }
     ];
 
@@ -2512,7 +2245,7 @@
         parts.push('<line x1="' + curX.toFixed(2) + '" y1="36" x2="' + curX.toFixed(2) + '" y2="70" stroke="var(--bg)" stroke-width="1.2"/>');
       }
       if (sw >= 48) {
-        parts.push('<text x="' + (curX + sw / 2).toFixed(1) + '" y="56.5" text-anchor="middle" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="#fdfcf8">' + (sg.bps / 100).toFixed(1) + '%</text>');
+        parts.push('<text x="' + (curX + sw / 2).toFixed(1) + '" y="56.5" text-anchor="middle" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="#fdfcf8">' + (sg.bps / 100).toFixed(2) + '%</text>');
       }
       curX += sw;
     }
@@ -2528,7 +2261,7 @@
       parts.push('<circle cx="' + (cx + 10).toFixed(1) + '" cy="93" r="3.4" fill="' + sg.fill + '"/>');
       parts.push('<text x="' + (cx + 18).toFixed(1) + '" y="96.2" font-family="var(--sans)" font-size="9.3" font-weight="600" fill="var(--ink-secondary)">' + sg.label + "</text>");
       parts.push('<text x="' + (cx + 8).toFixed(1) + '" y="112" font-family="var(--mono)" font-size="10.8" font-weight="700" fill="var(--ink)">' + (sg.bps / 100).toFixed(2) + "%</text>");
-      parts.push('<text x="' + (cx + 8).toFixed(1) + '" y="124.2" font-family="var(--mono)" font-size="8.2" fill="var(--ink-muted)">' + fmtCapShortSh(sg.sh) + " · " + sg.bps + "b</text>");
+      parts.push('<text x="' + (cx + 8).toFixed(1) + '" y="124.2" font-family="var(--mono)" font-size="8.2" fill="var(--ink-muted)">' + fmtCapShortSh(sg.sh) + " shares</text>");
     }
 
     // Divider line
@@ -2536,8 +2269,14 @@
 
     // Bottom band: Exit Proceeds Waterfall
     var exitM = "$" + (m.exitValUsd / 1000000).toFixed(0) + "M";
-    parts.push('<text x="' + padX + '" y="166" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--ink-secondary)">EXIT WATERFALL (' + exitM + ' EXIT · POOL CANCELED)</text>');
+    parts.push('<text x="' + padX + '" y="166" font-family="var(--mono)" font-size="9.5" font-weight="700" fill="var(--ink-secondary)">PAYOUTS FROM A ' + exitM + ' SALE</text>');
 
+    var modeLabel = {
+      TAKE_PREFERENCE: "First payout",
+      PARTICIPATING: "First payout plus share",
+      MIXED_NASH: "Mixed payouts",
+      CONVERT_TO_COMMON: "Share of sale"
+    };
     var modeBg = "var(--emerald-soft)", modeStroke = "var(--emerald)", modeText = "var(--emerald)";
     if (m.exitMode === "TAKE_PREFERENCE") {
       modeBg = "var(--crimson-soft)"; modeStroke = "var(--crimson)"; modeText = "var(--crimson)";
@@ -2545,14 +2284,12 @@
       modeBg = "var(--copper-soft)"; modeStroke = "var(--copper)"; modeText = "var(--copper)";
     }
     parts.push('<rect x="382" y="153" width="166" height="18" rx="4" fill="' + modeBg + '" stroke="' + modeStroke + '" stroke-opacity="0.45" stroke-width="0.9"/>');
-    parts.push('<text x="465" y="165.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="' + modeText + '">' + m.exitMode + "</text>");
-    parts.push('<rect x="554" y="153" width="70" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
-    parts.push('<text x="589" y="165.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">0c DRIFT</text>');
+    parts.push('<text x="465" y="165.2" text-anchor="middle" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="' + modeText + '">' + modeLabel[m.exitMode] + "</text>");
 
     var exitRows = [
       { label: "Founders",  sub: fmtCapShortSh(m.groupShares.founders), cents: m.founderExitCents, pct: m.founderExitPct, fill: "var(--emerald)" },
       { label: "Preferred", sub: fmtCapShortSh(m.groupShares.conv + m.groupShares.seriesA), cents: m.prefExitCents, pct: m.prefExitPct, fill: m.exitMode === "TAKE_PREFERENCE" ? "var(--crimson)" : "var(--copper)" },
-      { label: "Team Opt",  sub: fmtCapShortSh(m.groupShares.team), cents: m.teamExitCents, pct: m.teamExitPct, fill: "var(--brass)" }
+      { label: "Team",  sub: fmtCapShortSh(m.groupShares.team), cents: m.teamExitCents, pct: m.teamExitPct, fill: "#286b91" }
     ];
 
     var trackX = 132, trackW = 342, rowStart = 186, rowStep = 33, rowBarH = 21;
@@ -2571,8 +2308,8 @@
 
     // Bottom telemetry line
     parts.push('<line x1="' + padX + '" y1="286" x2="' + (W - padX) + '" y2="286" stroke="var(--line)" stroke-width="1"/>');
-    parts.push('<text x="' + padX + '" y="302" font-family="var(--mono)" font-size="8.6" fill="var(--ink-muted)">Pref Stack: ' + fmtCentsUsd(m.prefStackCents) + ' (' + (m.participating ? "1.0x Part." : "1.0x Non-Part") + ') · Pre-Seed SAFE: ' + m.safe1Moic.toFixed(2) + 'x · Series A: ' + m.seriesAMoic.toFixed(2) + "x</text>");
-    parts.push('<text x="' + (W - padX) + '" y="302" text-anchor="end" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">Sum = ' + fmtCapShortUsd(m.founderExitCents + m.prefExitCents + m.teamExitCents) + " (0c)</text>");
+    parts.push('<text x="' + padX + '" y="302" font-family="var(--mono)" font-size="8.6" fill="var(--ink-muted)">Priority amount ' + fmtCentsUsd(m.prefStackCents) + ' (' + (m.participating ? "1.0x Part." : "1.0x Non-Part") + ') · Pre-Seed SAFE: ' + m.safe1Moic.toFixed(2) + 'x · Series A: ' + m.seriesAMoic.toFixed(2) + "x</text>");
+    parts.push('<text x="' + (W - padX) + '" y="302" text-anchor="end" font-family="var(--mono)" font-size="8.6" font-weight="700" fill="var(--emerald)">Sum = ' + fmtCapShortUsd(m.founderExitCents + m.prefExitCents + m.teamExitCents) + "</text>");
 
     capSvg.innerHTML = parts.join("");
   }
@@ -2590,56 +2327,13 @@
     if (elPoolOut) elPoolOut.textContent = m.poolPct + "%";
     if (elExitOut) elExitOut.textContent = "$" + (m.exitValUsd / 1000000).toFixed(0) + "M";
 
-    var badge = document.getElementById("capConservationBadge");
-    if (badge) {
-      badge.textContent = "share_conservation_verified: " + String(m.shareConserved && m.bpsConserved && m.exitConserved) + " · 10,000/10,000 bps · 0c exit drift";
-    }
-
-    var pill = document.getElementById("capStatusPill");
-    var banner = document.getElementById("capBanner");
-    var dirTxt = document.getElementById("capDirectiveText");
-    var statusCls = m.status === "CONTROL_ALERT" ? "control" : (m.status === "DILUTION_WATCH" ? "watch" : "healthy");
-    if (pill) {
-      pill.textContent = m.status;
-      pill.className = "cap-status-pill " + statusCls;
-    }
-    if (banner) {
-      banner.className = "directive-banner" + (m.status === "CONTROL_ALERT" ? " deficit" : (m.status === "DILUTION_WATCH" ? " tight" : ""));
-    }
-    if (dirTxt) {
-      dirTxt.textContent = "Founders dilute 85.00% → " + m.foundersPct.toFixed(2) + "% (−" + m.founderDilution.toFixed(2) + " pp) · $" + (m.exitValUsd / 1000000).toFixed(0) + "M Exit: " + m.exitMode + " · Founders " + fmtCentsUsd(m.founderExitCents) + " (" + m.founderExitPct.toFixed(2) + "%)";
-    }
-
-    var liqNote = document.getElementById("capLiqModeNote");
-    if (liqNote) liqNote.textContent = m.participating ? "1.0x Participating (Double-Dip)" : "1.0x Non-Participating";
-
-    var elFd = document.getElementById("capMetricFd");
-    var elPps = document.getElementById("capMetricPps");
-    var elFPct = document.getElementById("capMetricFoundersPct");
-    var elFDil = document.getElementById("capMetricDilution");
-    var elEMode = document.getElementById("capMetricExitMode");
-    var elPrefS = document.getElementById("capMetricPrefStack");
-    var elFExit = document.getElementById("capMetricFounderExit");
-    var elFExitSub = document.getElementById("capMetricFounderExitSub");
-
-    if (elFd) elFd.textContent = m.totalFdShares.toLocaleString("en-US");
-    if (elPps) elPps.textContent = "$" + m.ppsUsd.toFixed(4) + "/sh · +" + m.topUpShares.toLocaleString("en-US") + " pool";
-    if (elFPct) {
-      elFPct.textContent = m.foundersPct.toFixed(2) + "%";
-      elFPct.className = "vmetric-v tabular " + (m.foundersPct < 50 ? "bad" : (m.foundersPct < 60 ? "warn" : "safe"));
-    }
-    if (elFDil) elFDil.textContent = "85.00% → " + m.foundersPct.toFixed(2) + "% (−" + m.founderDilution.toFixed(2) + " pp)";
-    if (elEMode) {
-      elEMode.textContent = m.exitMode;
-      elEMode.className = "vmetric-v tabular " + (m.exitMode === "CONVERT_TO_COMMON" ? "safe" : (m.exitMode === "TAKE_PREFERENCE" ? "bad" : "warn"));
-    }
-    if (elPrefS) elPrefS.textContent = "Pref Stack $" + Math.round(m.prefStackCents / 100).toLocaleString("en-US");
-    if (elFExit) {
-      elFExit.textContent = fmtCentsUsd(m.founderExitCents);
-      elFExit.className = "vmetric-v tabular " + (m.founderExitPct >= 50 ? "safe" : "warn");
-    }
-    if (elFExitSub) elFExitSub.textContent = m.founderExitPct.toFixed(2) + "% · SAFE-001 " + m.safe1Moic.toFixed(2) + "x";
-
+    var percent = m.foundersPct.toFixed(2) + "%";
+    showScenario("captable", "", "Founders keep " + percent,
+      "If the company sells for $" + (m.exitValUsd / 1000000) + " million, founders receive " + fmtCentsUsd(m.founderExitCents) + ".",
+      scenarioBar("Before funding", "85%", 85, 100) + scenarioBar("After funding", percent, m.foundersPct, 100, "good") +
+      '<small>Ownership falls by ' + m.founderDilution.toFixed(2) + ' percentage points. Payouts also depend on investor terms.</small>',
+      [["Shares after funding", m.totalFdShares.toLocaleString("en-US")], ["Founders receive", fmtCentsUsd(m.founderExitCents)],
+       ["Team receives", fmtCentsUsd(m.teamExitCents)], ["Investors receive", fmtCentsUsd(m.prefExitCents)]]);
     if (capPresetBtnsEl) {
       var pBtns = capPresetBtnsEl.querySelectorAll("[data-cap-preset]");
       for (var i = 0; i < pBtns.length; i++) {
@@ -2937,9 +2631,7 @@
     var parts = [];
 
     // Top band header
-    parts.push('<text x="' + padX + '" y="21" font-family="var(--mono)" font-size="9.4" font-weight="700" fill="var(--ink-secondary)">BANK COVENANT GAUGES (4 GATES · THRESHOLD MARKERS)</text>');
-    parts.push('<rect x="378" y="8" width="246" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
-    parts.push('<text x="501" y="20.2" text-anchor="middle" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="var(--emerald)">amortization_conservation_verified: true (0c)</text>');
+    parts.push('<text x="' + padX + '" y="21" font-family="var(--mono)" font-size="9.4" font-weight="700" fill="var(--ink-secondary)">LOAN TESTS · MARKERS SHOW THE REQUIRED LEVEL</text>');
 
     var gauges = [
       {
@@ -2996,8 +2688,8 @@
     parts.push('<line x1="' + padX + '" y1="152" x2="' + (W - padX) + '" y2="152" stroke="var(--line-strong)" stroke-width="1"/>');
 
     // Bottom band: 4-Scenario SOFR Rate-Shock Interest & DSCR Bar Ladder
-    parts.push('<text x="' + padX + '" y="171" font-family="var(--mono)" font-size="9.4" font-weight="700" fill="var(--ink-secondary)">4-SCENARIO SOFR RATE-SHOCK LADDER (REV-01 ' + fmtDebtCompactUsd(Math.round(m.revolverUsd * 100)) + ' FLOATING)</text>');
-    parts.push('<text x="' + (W - padX) + '" y="171" text-anchor="end" font-family="var(--mono)" font-size="8.6" font-weight="600" fill="var(--brass)">Active Shock: +' + m.sofrShockBps + ' bps (' + m.revRatePct.toFixed(2) + '%)</text>');
+    parts.push('<text x="' + padX + '" y="171" font-family="var(--mono)" font-size="9.4" font-weight="700" fill="var(--ink-secondary)">IF THE CREDIT LINE RATE RISES (' + fmtDebtCompactUsd(Math.round(m.revolverUsd * 100)) + ' BORROWED)</text>');
+    parts.push('<text x="' + (W - padX) + '" y="171" text-anchor="end" font-family="var(--mono)" font-size="8.6" font-weight="600" fill="var(--brass)">Selected rate ' + m.revRatePct.toFixed(2) + '%</text>');
 
     var maxIntCents = 1;
     for (i = 0; i < m.ladder.length; i++) {
@@ -3018,7 +2710,7 @@
       var intBarW = Math.max(12, (sc.totalIntCents / maxIntCents) * intTrackW);
 
       parts.push('<rect x="' + cx.toFixed(1) + '" y="' + cardY + '" width="' + cardW.toFixed(1) + '" height="' + cardH + '" rx="5" fill="var(--bg-sunken)" stroke="' + (isActive ? "var(--brass)" : "var(--line)") + '" stroke-width="' + (isActive ? "1.6" : "1") + '"/>');
-      parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 17) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + (isActive ? "var(--brass)" : "var(--ink)") + '">+' + sc.bps + ' bps</text>');
+      parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 17) + '" font-family="var(--mono)" font-size="9.6" font-weight="700" fill="' + (isActive ? "var(--brass)" : "var(--ink)") + '">' + (8 + sc.bps / 100) + '% rate</text>');
       parts.push('<text x="' + (cx + cardW - 10).toFixed(1) + '" y="' + (cardY + 17) + '" text-anchor="end" font-family="var(--mono)" font-size="8.2" font-weight="600" fill="' + (sc.deltaIntCents > 0 ? "var(--copper)" : "var(--ink-muted)") + '">' + (sc.deltaIntCents > 0 ? ("+" + fmtDebtWholeUsd(sc.deltaIntCents)) : "Base") + "</text>");
 
       parts.push('<text x="' + (cx + 10).toFixed(1) + '" y="' + (cardY + 36) + '" font-family="var(--mono)" font-size="11.2" font-weight="700" fill="var(--ink)">' + fmtDebtWholeUsd(sc.totalIntCents) + "</text>");
@@ -3035,8 +2727,7 @@
 
     // Bottom telemetry footer
     parts.push('<line x1="' + padX + '" y1="289" x2="' + (W - padX) + '" y2="289" stroke="var(--line)" stroke-width="1"/>');
-    parts.push('<text x="' + padX + '" y="303" font-family="var(--mono)" font-size="8.4" fill="var(--ink-muted)">TERM-01 $600k (8.5%) · REV-01 ' + fmtDebtCompactUsd(Math.round(m.revolverUsd * 100)) + ' (' + m.revRatePct.toFixed(2) + '%) · ' + (m.rbfActive ? 'RBF-01 $150k (40.62% APR)' : 'RBF-01 PAID OFF ($0)') + ' · LEASE-01 $120k</text>');
-    parts.push('<text x="' + (W - padX) + '" y="303" text-anchor="end" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="var(--emerald)">DR == CR · 0c drift</text>');
+    parts.push('<text x="' + padX + '" y="303" font-family="var(--mono)" font-size="8.4" fill="var(--ink-muted)">Loan $600k (8.5%) · Credit line ' + fmtDebtCompactUsd(Math.round(m.revolverUsd * 100)) + ' (' + m.revRatePct.toFixed(2) + '%) · ' + (m.rbfActive ? 'Advance $150k (40.62% APR)' : 'No advance') + ' · Lease $120k</text>');
 
     debtSvg.innerHTML = parts.join("");
   }
@@ -3051,76 +2742,29 @@
     var elCashOut = document.getElementById("debtCashOut");
     if (elEbitdaOut) elEbitdaOut.textContent = "$" + Math.round(m.ebitdaUsd / 1000) + "k";
     if (elRevOut) elRevOut.textContent = "$" + Math.round(m.revolverUsd / 1000) + "k";
-    if (elSofrOut) elSofrOut.textContent = "+" + m.sofrShockBps + " bps";
+    if (elSofrOut) elSofrOut.textContent = "+" + (m.sofrShockBps / 100).toFixed(2) + " points";
     if (elCashOut) elCashOut.textContent = "$" + Math.round(m.cashUsd / 1000) + "k";
 
-    var rbfNote = document.getElementById("debtRbfModeNote");
-    if (rbfNote) {
-      rbfNote.textContent = m.rbfActive ? "ON · 40.62% APR (49.10% EAR)" : "OFF · Refinanced ($0 RBF Drag)";
-      rbfNote.style.color = m.rbfActive ? "var(--crimson)" : "var(--emerald)";
-    }
-
-    var badge = document.getElementById("debtConservationBadge");
-    if (badge) {
-      badge.textContent = "amortization_conservation_verified: " + String(m.conserved) + " (0c drift)";
-    }
-
-    var banner = document.getElementById("debtBanner");
-    var pill = document.getElementById("debtStatusPill");
-    var directive = document.getElementById("debtDirectiveText");
-
-    if (banner) {
-      banner.classList.remove("deficit", "healthy");
-      banner.classList.add(m.overallStatus === "COMPLIANT" ? "healthy" : "deficit");
-    }
-    if (pill) {
-      pill.textContent = m.overallStatus;
-      pill.classList.remove("breach", "watch", "compliant");
-      if (m.overallStatus === "COVENANT_BREACH") pill.classList.add("breach");
-      else if (m.overallStatus === "COVENANT_WATCH") pill.classList.add("watch");
-      else pill.classList.add("compliant");
-    }
-    if (directive) {
-      var cushionSigned = (m.ebitdaCushionCents >= 0 ? "+" : "-") + "$" + (Math.abs(m.ebitdaCushionCents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if (m.overallStatus === "COVENANT_BREACH") {
-        directive.textContent = "DSCR " + m.dscr.toFixed(2) + "x (min 1.25x) · FCCR " + m.fccr.toFixed(2) + "x (min 1.15x) · EBITDA Cushion " + cushionSigned + (m.rbfActive ? " · Retire 40.62% APR RBF-01 to restore COMPLIANT" : " · Raise EBITDA or reduce revolver draw");
-      } else if (m.overallStatus === "COVENANT_WATCH") {
-        directive.textContent = "Passing all 4 gates with <10% headroom · SOFR +" + m.sofrShockBps + " bps (Rev " + m.revRatePct.toFixed(2) + "%) · Cash " + fmtDebtWholeUsd(Math.round(m.minLiqUsd * 100)) + " · EBITDA Cushion " + cushionSigned;
-      } else {
-        directive.textContent = "ALL 4 COVENANTS PASS · DSCR " + m.dscr.toFixed(2) + "x · FCCR " + m.fccr.toFixed(2) + "x · Leverage " + m.leverage.toFixed(2) + "x · EBITDA Cushion " + cushionSigned;
-      }
-    }
-
-    var elTotal = document.getElementById("debtMetricTotal");
-    var elWtdApr = document.getElementById("debtMetricWtdApr");
-    var elNtm = document.getElementById("debtMetricNtm");
-    var elRbfApr = document.getElementById("debtMetricRbfApr");
-    var elDscr = document.getElementById("debtMetricDscr");
-    var elFccr = document.getElementById("debtMetricFccr");
-    var elCushion = document.getElementById("debtMetricCushion");
-    var elLev = document.getElementById("debtMetricLev");
-
-    if (elTotal) elTotal.textContent = fmtDebtWholeUsd(m.totalDebtCents);
-    if (elWtdApr) elWtdApr.textContent = "Wtd APR " + m.wtdAprPct.toFixed(2) + "% · Avail " + fmtDebtCompactUsd(m.revAvailCents);
-    if (elNtm) {
-      elNtm.textContent = fmtDebtWholeUsd(m.ntmTotalCents);
-      elNtm.classList.toggle("bad", m.dscrStatus === "BREACH");
-      elNtm.classList.toggle("safe", m.dscrStatus === "PASS");
-    }
-    if (elRbfApr) elRbfApr.textContent = (m.rbfActive ? "RBF 40.62% APR" : "RBF Paid Off") + " · Int " + fmtDebtWholeUsd(m.ntmInterestCents);
-    if (elDscr) {
-      elDscr.textContent = m.dscr.toFixed(2) + "x";
-      elDscr.classList.toggle("bad", m.dscrStatus === "BREACH");
-      elDscr.classList.toggle("safe", m.dscrStatus === "PASS");
-    }
-    if (elFccr) elFccr.textContent = "FCCR " + m.fccr.toFixed(2) + "x · Min 1.25x / 1.15x";
-    if (elCushion) {
-      elCushion.textContent = (m.ebitdaCushionCents >= 0 ? "+" : "") + fmtDebtWholeUsd(m.ebitdaCushionCents);
-      elCushion.classList.toggle("bad", m.ebitdaCushionCents < 0);
-      elCushion.classList.toggle("safe", m.ebitdaCushionCents >= 0);
-    }
-    if (elLev) elLev.textContent = "Leverage " + m.leverage.toFixed(2) + "x (≤ 3.50x)";
-
+    var tests = [
+      ["Loan payments", m.dscrStatus],
+      ["After other costs", m.fccrStatus],
+      ["Debt vs. earnings", m.levStatus],
+      ["Cash on hand", m.liqStatus]
+    ];
+    var failed = tests.filter(function (row) { return row[1] === "BREACH"; }).length;
+    var close = tests.some(function (row) { return row[1] === "WATCH"; });
+    var summary = tests.map(function (row) {
+      var status = row[1];
+      return scenarioPair(row[0], status === "BREACH" ? "Outside limit" : (status === "WATCH" ? "Close" : "Pass"),
+        status === "BREACH" ? "bad" : (status === "WATCH" ? "watch" : "good"));
+    }).join("");
+    showScenario("debt", failed ? "bad" : (close ? "watch" : "good"),
+      failed ? failed + " of 4 limits missed" : "All 4 limits met",
+      "Payments over the next year total " + fmtDebtWholeUsd(m.ntmTotalCents) + ". The credit line rate is " + m.revRatePct.toFixed(2) + "%.",
+      summary + (close ? '<small>Close means the test passes with less than 10% room.</small>' : ""),
+      [["Total debt", fmtDebtWholeUsd(m.totalDebtCents)], ["Earnings ÷ payments", m.dscr.toFixed(2) + "× (min 1.25×)"],
+       ["After costs ÷ payments", m.fccr.toFixed(2) + "× (min 1.15×)"], ["Debt ÷ earnings", m.leverage.toFixed(2) + "× (max 3.5×)"],
+       ["Cash required", "$200,000"]]);
     if (debtPresetBtnsEl) {
       var pBtns = debtPresetBtnsEl.querySelectorAll("[data-debt-preset]");
       for (var i = 0; i < pBtns.length; i++) {
@@ -3419,7 +3063,7 @@
       },
       {
         id: "MMF-GOV",
-        label: "Gov MMF (T+0)",
+        label: "Money market fund",
         sub: "US Gov · T+0 Liquid",
         balC: mmfPost,
         apyPct: mmfBps / 100,
@@ -3507,9 +3151,7 @@
     var parts = [];
 
     // Top band header: Before vs After FDIC Protection Stacked Bar
-    parts.push('<text x="' + padX + '" y="21" font-family="var(--mono)" font-size="9.3" font-weight="700" fill="var(--ink-secondary)">BEFORE vs AFTER FDIC PROTECTION (' + fmtTreasuryCompactUsd(m.totalCashC) + ' CASH)</text>');
-    parts.push('<rect x="386" y="8" width="238" height="18" rx="4" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-opacity="0.38" stroke-width="0.9"/>');
-    parts.push('<text x="505" y="20.2" text-anchor="middle" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="var(--emerald)">sweep_conservation_verified: true (0c)</text>');
+    parts.push('<text x="' + padX + '" y="21" font-family="var(--mono)" font-size="9.3" font-weight="700" fill="var(--ink-secondary)">BANK DEPOSITS AND INVESTMENTS (' + fmtTreasuryCompactUsd(m.totalCashC) + ' CASH)</text>');
 
     var barX = 108;
     var barW = 398;
@@ -3519,7 +3161,7 @@
     // Row 1: Pre-Sweep
     var yPre = 36;
     var barH = 22;
-    parts.push('<text x="' + (barX - 10) + '" y="' + (yPre + 14.5) + '" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--ink)">PRE-SWEEP</text>');
+    parts.push('<text x="' + (barX - 10) + '" y="' + (yPre + 14.5) + '" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--ink)">Bank accounts</text>');
     parts.push('<rect x="' + barX + '" y="' + yPre + '" width="' + barW + '" height="' + barH + '" rx="4" fill="currentColor" fill-opacity="0.06"/>');
     if (preInsW > 0.5) {
       parts.push('<rect x="' + barX + '" y="' + yPre + '" width="' + preInsW.toFixed(1) + '" height="' + barH + '" rx="4" fill="var(--emerald)" fill-opacity="0.78"/>');
@@ -3533,23 +3175,27 @@
         parts.push('<text x="' + (barX + preInsW + preUnW / 2).toFixed(1) + '" y="' + (yPre + 14.2) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="#fdfcf8">UNINSURED ' + fmtTreasuryCompactUsd(m.preUninsuredC) + '</text>');
       }
     }
-    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPre + 10.5) + '" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="' + (m.preUninsuredC > 0 ? "var(--crimson)" : "var(--emerald)") + '">' + m.preUninsuredPct.toFixed(1) + '% Risk</text>');
+    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPre + 10.5) + '" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="' + (m.preUninsuredC > 0 ? "var(--crimson)" : "var(--emerald)") + '">' + m.preUninsuredPct.toFixed(1) + '% uninsured</text>');
     parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPre + 21) + '" font-family="var(--mono)" font-size="8.0" fill="var(--ink-muted)">APY ' + m.preBlendedApy.toFixed(2) + '%</text>');
 
-    // Row 2: Post-Sweep (100% FDIC + US Treasury Protected)
+    // Only checking is a deposit. Show the investments separately.
     var yPost = 68;
-    parts.push('<text x="' + (barX - 10) + '" y="' + (yPost + 14.5) + '" text-anchor="end" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--emerald)">POST-SWEEP</text>');
-    parts.push('<rect x="' + barX + '" y="' + yPost + '" width="' + barW + '" height="' + barH + '" rx="4" fill="var(--emerald)" fill-opacity="0.92"/>');
-    parts.push('<text x="' + (barX + barW / 2).toFixed(1) + '" y="' + (yPost + 14.2) + '" text-anchor="middle" font-family="var(--mono)" font-size="8.7" font-weight="700" fill="#fdfcf8">100% PROTECTED · FDIC ≤$250k + US TREASURIES ($0 UNINSURED)</text>');
-    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPost + 10.5) + '" font-family="var(--mono)" font-size="9.2" font-weight="700" fill="var(--emerald)">0.0% Risk</text>');
-    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPost + 21) + '" font-family="var(--mono)" font-size="8.0" font-weight="700" fill="var(--emerald)">' + m.postBlendedApy.toFixed(2) + '% (' + m.postBlendedTey.toFixed(2) + '% TEY)</text>');
+    var checking = m.buckets[0].balC;
+    var checkingWidth = barW * checking / m.totalCashC;
+    parts.push('<text x="' + (barX - 10) + '" y="82" text-anchor="end" font-size="10" fill="var(--ink)">New mix</text>');
+    parts.push('<rect x="' + barX + '" y="68" width="' + barW + '" height="' + barH + '" rx="4" fill="var(--line-strong)"/>');
+    parts.push('<rect x="' + barX + '" y="68" width="' + checkingWidth + '" height="' + barH + '" rx="4" fill="var(--emerald)"/>');
+    parts.push('<text x="' + barX + '" y="101" font-size="10" fill="var(--ink)">Checking ' + fmtTreasuryWholeUsd(checking) +
+      ' • Investments ' + fmtTreasuryWholeUsd(m.totalCashC - checking) + '</text>');
+    parts.push('<text x="' + (barX + barW + 10) + '" y="78" font-size="10" fill="var(--ink)">Annual yield</text>');
+    parts.push('<text x="' + (barX + barW + 10) + '" y="' + (yPost + 21) + '" font-family="var(--mono)" font-size="8.0" font-weight="700" fill="var(--emerald)">' + m.postBlendedApy.toFixed(2) + '%</text>');
 
     // Section divider
     parts.push('<line x1="' + padX + '" y1="104" x2="' + (W - padX) + '" y2="104" stroke="var(--line-strong)" stroke-width="1"/>');
 
     // Bottom band: Post-Sweep Treasury Ladder Allocation Bars
-    parts.push('<text x="' + padX + '" y="123" font-family="var(--mono)" font-size="9.3" font-weight="700" fill="var(--ink-secondary)">POST-SWEEP TREASURY LADDER ALLOCATION (5 BUCKETS · 0c DRIFT)</text>');
-    parts.push('<text x="' + (W - padX) + '" y="123" text-anchor="end" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="var(--brass)">T+0 Liquid: ' + fmtTreasuryCompactUsd(m.t0LiquidC) + ' (' + m.t0LiquidPct.toFixed(1) + '%)</text>');
+    parts.push('<text x="' + padX + '" y="123" font-family="var(--mono)" font-size="9.3" font-weight="700" fill="var(--ink-secondary)">NEW MIX BY ACCOUNT</text>');
+    parts.push('<text x="' + (W - padX) + '" y="123" text-anchor="end" font-family="var(--mono)" font-size="8.4" font-weight="700" fill="var(--brass)">Same day ' + fmtTreasuryCompactUsd(m.t0LiquidC) + ' (' + m.t0LiquidPct.toFixed(1) + '%)</text>');
 
     var maxBucketC = 1;
     for (var i = 0; i < m.buckets.length; i++) {
@@ -3580,22 +3226,22 @@
         parts.push('<text x="' + (trackX + fillW + 6).toFixed(1) + '" y="' + cy.toFixed(1) + '" font-family="var(--mono)" font-size="8.2" font-weight="700" fill="var(--ink)">' + fmtTreasuryWholeUsd(b.balC) + '</text>');
       }
 
-      var yieldStr = b.exempt && m.stateTaxPct > 0
-        ? (b.apyPct.toFixed(2) + "% → " + b.teyPct.toFixed(2) + "% TEY")
-        : (b.apyPct.toFixed(2) + "% APY");
+      var yieldStr = b.apyPct.toFixed(2) + "% annual yield";
       parts.push('<text x="' + (trackX + trackW + 10) + '" y="' + cy.toFixed(1) + '" font-family="var(--mono)" font-size="8.7" font-weight="700" fill="' + (b.exempt ? "var(--emerald)" : "var(--ink-muted)") + '">' + yieldStr + '</text>');
     }
 
     // Bottom telemetry footer
     parts.push('<line x1="' + padX + '" y1="288" x2="' + (W - padX) + '" y2="288" stroke="var(--line)" stroke-width="1"/>');
-    parts.push('<text x="' + padX + '" y="302" font-family="var(--mono)" font-size="8.3" fill="var(--ink-muted)">Transfers: ' + fmtTreasuryWholeUsd(m.transferTotalC) + ' · Lift +' + m.apyLiftBps + ' bps · State Tax (' + m.stateTaxPct.toFixed(1) + '%) Saved: ' + fmtTreasuryWholeUsd(m.stateTaxSavedC) + '/yr</text>');
-    parts.push('<text x="' + (W - padX) + '" y="302" text-anchor="end" font-family="var(--mono)" font-size="8.3" font-weight="700" fill="var(--emerald)">DR == CR · 0c drift</text>');
+    parts.push('<text x="' + padX + '" y="302" font-family="var(--mono)" font-size="8.3" fill="var(--ink-muted)">Amount moved in this example ' + fmtTreasuryWholeUsd(m.transferTotalC) + ' · Assumed state tax rate ' + m.stateTaxPct.toFixed(1) + '%</text>');
 
     treasurySvg.innerHTML = parts.join("");
   }
 
   function renderTreasuryStudio() {
     if (!treasurySvg) return;
+    treasuryFloorSlider.max = String(Math.min(750000, treasuryState.totalCash));
+    treasuryState.operatingFloor = Math.min(treasuryState.operatingFloor, Number(treasuryFloorSlider.max));
+    treasuryFloorSlider.value = String(treasuryState.operatingFloor);
     var m = computeTreasuryStudio(
       treasuryState.totalCash,
       treasuryState.operatingFloor,
@@ -3613,75 +3259,19 @@
     if (elYieldOut) elYieldOut.textContent = m.tbill13ApyPct.toFixed(2) + "%";
     if (elStateTaxOut) elStateTaxOut.textContent = m.stateTaxPct.toFixed(1) + "%";
 
-    var badge = document.getElementById("treasuryConservationBadge");
-    if (badge) {
-      badge.textContent = "sweep_conservation_verified: " + String(m.conserved) + " (0c drift)";
-    }
-
-    var banner = document.getElementById("treasuryBanner");
-    var pill = document.getElementById("treasuryStatusPill");
-    var directive = document.getElementById("treasuryDirectiveText");
-
-    if (banner) {
-      banner.classList.remove("deficit", "healthy");
-      banner.classList.add(m.preUninsuredC > 0 ? "deficit" : "healthy");
-    }
-    if (pill) {
-      pill.textContent = m.statusLabel;
-      pill.classList.remove("critical", "action", "optimized");
-      if (m.preStatus === "FDIC_RISK_CRITICAL") pill.classList.add("critical");
-      else if (m.preStatus === "FDIC_ACTION_NEEDED") pill.classList.add("action");
-      else pill.classList.add("optimized");
-    }
-    if (directive) {
-      if (m.preUninsuredC > 0) {
-        directive.textContent =
-          "Sweep eliminates " + fmtTreasuryWholeUsd(m.preUninsuredC) + " (" + m.preUninsuredPct.toFixed(2) + "%) above the modeled limit → $0 · " +
-          "APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" + m.postBlendedTey.toFixed(2) + "% TEY) · " +
-          "Gross +" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr · After-Tax +" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr";
-      } else {
-        directive.textContent =
-          "Modeled limit met ($0 uninsured) · Treasury ladder lifts APY " + m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "% (" +
-          m.postBlendedTey.toFixed(2) + "% TEY) · Gross +" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr · After-Tax +" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr";
-      }
-    }
-
-    var elUninsured = document.getElementById("treasuryMetricUninsured");
-    var elUninsuredSub = document.getElementById("treasuryMetricUninsuredSub");
-    var elApy = document.getElementById("treasuryMetricApy");
-    var elApySub = document.getElementById("treasuryMetricApySub");
-    var elLift = document.getElementById("treasuryMetricLift");
-    var elLiftSub = document.getElementById("treasuryMetricLiftSub");
-    var elStateSaved = document.getElementById("treasuryMetricStateSaved");
-    var elStateSavedSub = document.getElementById("treasuryMetricStateSavedSub");
-
-    if (elUninsured) {
-      elUninsured.textContent = fmtTreasuryWholeUsd(m.preUninsuredC) + " → $0";
-      elUninsured.classList.toggle("bad", m.preUninsuredC > 0);
-      elUninsured.classList.toggle("safe", m.preUninsuredC === 0);
-    }
-    if (elUninsuredSub) {
-      elUninsuredSub.textContent = m.preUninsuredPct.toFixed(2) + "% → 0.00% · Modeled limit met";
-    }
-    if (elApy) {
-      elApy.textContent = m.preBlendedApy.toFixed(2) + "% → " + m.postBlendedApy.toFixed(2) + "%";
-    }
-    if (elApySub) {
-      elApySub.textContent = m.postBlendedTey.toFixed(2) + "% TEY · +" + m.apyLiftBps + " bps";
-    }
-    if (elLift) {
-      elLift.textContent = "+" + fmtTreasuryWholeUsd(m.incGrossC) + "/yr";
-    }
-    if (elLiftSub) {
-      elLiftSub.textContent = "+" + fmtTreasuryWholeUsd(m.incAfterTaxC) + "/yr after-tax";
-    }
-    if (elStateSaved) {
-      elStateSaved.textContent = fmtTreasuryWholeUsd(m.stateTaxSavedC) + "/yr";
-    }
-    if (elStateSavedSub) {
-      elStateSavedSub.textContent = "13W TEY " + m.tbill13TeyPct.toFixed(2) + "% · T+0 " + fmtTreasuryCompactUsd(m.t0LiquidC) + " (" + m.t0LiquidPct.toFixed(1) + "%)";
-    }
-
+    var peak = Math.max(m.preGrossC, m.postGrossC);
+    var lift = m.incGrossC;
+    var effect = lift === 0 ? "No change in yearly income" :
+      fmtTreasuryWholeUsd(Math.abs(lift)) + (lift > 0 ? " more" : " less") + " per year";
+    showScenario("treasury", lift < 0 ? "bad" : (lift > 0 ? "good" : ""), effect,
+      "Estimated income before tax. The new mix keeps " + fmtTreasuryWholeUsd(m.t0LiquidC) + " available the same day in this example.",
+      scenarioBar("Bank accounts only", fmtTreasuryWholeUsd(m.preGrossC), m.preGrossC, peak) +
+      scenarioBar("New mix", fmtTreasuryWholeUsd(m.postGrossC), m.postGrossC, peak, "good") +
+      '<small>Treasury bills and money market funds have no FDIC deposit insurance. No money moves here.</small>',
+      [["Deposits over the limit before", fmtTreasuryWholeUsd(m.preUninsuredC)],
+       ["Deposits over the limit after", fmtTreasuryWholeUsd(m.postUninsuredC)],
+       ["New annual yield", m.postBlendedApy.toFixed(2) + "%"],
+       ["Change after sample taxes", fmtSignedUsdCents(m.incAfterTaxC) + "/yr"]]);
     if (treasuryPresetBtnsEl) {
       var pBtns = treasuryPresetBtnsEl.querySelectorAll("[data-treasury-preset]");
       for (var i = 0; i < pBtns.length; i++) {
@@ -4015,19 +3605,7 @@
   var boardSvgEl = document.getElementById("board-svg");
   var boardPresetBtnsEl = document.getElementById("boardPresetBtns");
   var boardToggleBtnsEl = document.getElementById("boardToggleBtns");
-  var boardBannerEl = document.getElementById("boardBanner");
-  var boardStatusPillEl = document.getElementById("boardStatusPill");
-  var boardDirectiveTextEl = document.getElementById("boardDirectiveText");
-  var boardConservationBadgeEl = document.getElementById("boardConservationBadge");
   var boardMerkleRootOutEl = document.getElementById("boardMerkleRootOut");
-  var boardRootDeltaEl = document.getElementById("boardRootDelta");
-  var boardMetricScoreEl = document.getElementById("boardMetricScore");
-  var boardMetricScoreSubEl = document.getElementById("boardMetricScoreSub");
-  var boardMetricGradeEl = document.getElementById("boardMetricGrade");
-  var boardMetricGradeSubEl = document.getElementById("boardMetricGradeSub");
-  var boardMetricResolutionsEl = document.getElementById("boardMetricResolutions");
-  var boardMetricResolutionsSubEl = document.getElementById("boardMetricResolutionsSub");
-  var boardMetricRootShortEl = document.getElementById("boardMetricRootShort");
 
   function drawBoardStudioSvg(m) {
     if (!boardSvgEl) return;
@@ -4057,22 +3635,20 @@
     // Left gauge card background
     svg.push(
       '<rect x="10" y="14" width="182" height="260" rx="8" fill="' + panelBg + '" stroke="' + border + '" stroke-width="1"/>' +
-      '<text x="' + cx + '" y="36" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + muted + '">GOVERNANCE SCORE</text>' +
+      '<text x="' + cx + '" y="36" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + muted + '">SAMPLE SCORE</text>' +
       '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + track + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + trackLen.toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(135 ' + cx + ' ' + cy + ')"/>' +
       '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + gaugeColor + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + fillLen.toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(135 ' + cx + ' ' + cy + ')"/>' +
       '<text x="' + cx + '" y="119" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="28" font-weight="700" fill="' + ink + '">' + m.score + '</text>' +
       '<text x="' + cx + '" y="138" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10.5" fill="' + muted + '">of 100 · Grade ' + m.grade + '</text>' +
       '<rect x="34" y="192" width="134" height="22" rx="4" fill="' + gaugeColor + '" fill-opacity="0.16" stroke="' + gaugeColor + '" stroke-opacity="0.45" stroke-width="1"/>' +
       '<text x="' + cx + '" y="206.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + gaugeColor + '">' + statusLabel + '</text>' +
-      '<text x="' + cx + '" y="234" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" fill="' + ink + '">' + m.openCount + ' Open · ' + m.criticalOpen + ' Critical</text>' +
-      '<text x="' + cx + '" y="251" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.8" fill="' + muted + '">Merkle Depth 3 · 8 Leaves</text>' +
-      '<text x="' + cx + '" y="264" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.8" font-weight="700" fill="' + emerald + '">' + m.masterRoot.slice(0, 14) + '…</text>'
+      '<text x="' + cx + '" y="234" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" fill="' + ink + '">' + m.openCount + ' Open · ' + m.criticalOpen + ' Critical</text>'
     );
 
     // Right 8-Pillar Horizontal Governance Scorecard (x=204..630, y=14..274)
     svg.push(
       '<rect x="204" y="14" width="426" height="260" rx="8" fill="' + panelBg + '" stroke="' + border + '" stroke-width="1"/>' +
-      '<text x="218" y="36" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + muted + '">8 LIVE PILLARS (CONSERVED 100-PT WEIGHTS)</text>' +
+      '<text x="218" y="36" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + muted + '">POINTS BY AREA</text>' +
       '<text x="616" y="36" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="' + emerald + '">Σ ' + m.score + '/100</text>'
     );
 
@@ -4094,10 +3670,8 @@
       );
     }
 
-    // Bottom Merkle-of-Merkles Integrity Footer Strip
-    var footerMsg = m.isBaselineExact
-      ? "RFC-6962 Master Root: " + m.masterRoot.slice(0, 16) + "… (bit-exact Python boardpack-1.0) · 8/8 verified"
-      : "RFC-6962 Rehashed Root: " + m.masterRoot.slice(0, 16) + "… (" + m.hammingFromBaseline + " bits flipped) · 8/8 verified";
+    var footerMsg = m.activeToggleCount + " of 5 actions completed. " +
+      m.clearedCount + " of " + BOARD_RESOLUTIONS.length + " issues resolved.";
     svg.push(
       '<rect x="10" y="284" width="620" height="26" rx="5" fill="' + track + '"/>' +
       '<text x="320" y="300.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="600" fill="' + ink + '">' + escHtml(footerMsg) + '</text>'
@@ -4110,72 +3684,18 @@
     var m = computeBoardStudio(boardToggles);
     drawBoardStudioSvg(m);
 
-    if (boardConservationBadgeEl) {
-      boardConservationBadgeEl.textContent = "governance_score_valid: true · " + m.score + "/100 · 8/8 pillars · depth 3";
-    }
-    if (boardMerkleRootOutEl) {
-      boardMerkleRootOutEl.textContent = m.masterRoot;
-    }
-    if (boardRootDeltaEl) {
-      if (m.isBaselineExact) {
-        boardRootDeltaEl.textContent = "PYTHON DEMO BIT-EXACT";
-        boardRootDeltaEl.style.color = "var(--emerald)";
-      } else {
-        boardRootDeltaEl.textContent = "REHASHED LIVE · " + m.hammingFromBaseline + " BITS FLIPPED";
-        boardRootDeltaEl.style.color = "var(--brass)";
-      }
-    }
-
-    if (boardBannerEl) {
-      boardBannerEl.classList.remove("deficit", "tight", "safe");
-      boardBannerEl.classList.add(m.status === "BOARD_READY" ? "safe" : (m.status === "CRITICAL_GOVERNANCE_ALERT" ? "deficit" : "tight"));
-    }
-    if (boardStatusPillEl) {
-      boardStatusPillEl.textContent = m.status;
-      boardStatusPillEl.className = "board-status-pill " + (m.status === "BOARD_READY" ? "ready" : (m.status === "CRITICAL_GOVERNANCE_ALERT" ? "critical" : "action"));
-    }
-    if (boardDirectiveTextEl) {
-      if (m.status === "BOARD_READY") {
-        boardDirectiveTextEl.textContent =
-          "Score " + m.score + "/100 (Grade " + m.grade + ") · 0 CRITICAL alerts · " + m.clearedCount + "/9 resolutions approved · Ready for Series B / Investor Boardroom distribution.";
-      } else if (m.criticalOpen > 0) {
-        var critNames = m.openResolutions
-          .filter(function (x) { return x.sev === "CRITICAL"; })
-          .map(function (x) { return x.title; })
-          .join("; ");
-        boardDirectiveTextEl.textContent =
-          "Score " + m.score + "/100 (Grade " + m.grade + ") · " + m.criticalOpen + " CRITICAL resolution(s) open: " + critNames + ".";
-      } else {
-        boardDirectiveTextEl.textContent =
-          "Score " + m.score + "/100 (Grade " + m.grade + ") · All critical risks cured; " + m.openCount + " routine governance item(s) remain for full Board Readiness.";
-      }
-    }
-
-    if (boardMetricScoreEl) {
-      boardMetricScoreEl.textContent = m.score + " / 100";
-      boardMetricScoreEl.className = "vmetric-v tabular " + (m.score >= 90 ? "safe" : (m.score >= 70 ? "warn" : "bad"));
-    }
-    if (boardMetricScoreSubEl) {
-      boardMetricScoreSubEl.textContent = m.activeToggleCount + "/5 remediations · conserved";
-    }
-    if (boardMetricGradeEl) {
-      boardMetricGradeEl.textContent = "Grade " + m.grade;
-      boardMetricGradeEl.className = "vmetric-v tabular " + (m.grade === "A" ? "safe" : (m.grade === "B" || m.grade === "C" ? "warn" : "bad"));
-    }
-    if (boardMetricGradeSubEl) {
-      boardMetricGradeSubEl.textContent = m.status;
-    }
-    if (boardMetricResolutionsEl) {
-      boardMetricResolutionsEl.textContent = m.openCount + " Open (" + m.criticalOpen + " Crit)";
-      boardMetricResolutionsEl.className = "vmetric-v tabular " + (m.criticalOpen === 0 ? "safe" : "bad");
-    }
-    if (boardMetricResolutionsSubEl) {
-      boardMetricResolutionsSubEl.textContent = m.clearedCount + "/9 cleared · strict-CSP 28 KB";
-    }
-    if (boardMetricRootShortEl) {
-      boardMetricRootShortEl.textContent = m.masterRoot.slice(0, 12) + "…";
-    }
-
+    boardMerkleRootOutEl.textContent = m.masterRoot;
+    var urgent = m.criticalOpen;
+    var names = {cure_debt: "loan terms", fdic_sweep: "bank deposits", net15_terms: "supplier payments"};
+    var remaining = m.openResolutions.filter(function (issue) { return issue.sev === "CRITICAL"; })
+      .map(function (issue) { return names[issue.clearedBy]; });
+    showScenario("board", urgent ? "watch" : "good",
+      urgent === 1 ? "1 urgent issue left" : (urgent ? urgent + " urgent issues left" : "No urgent issues left"),
+      urgent ? "Still to review — " + joinNames(remaining) + "." : "Other issues can stay open even when the urgent ones are resolved.",
+      scenarioBar("Issues resolved", m.clearedCount + " of " + BOARD_RESOLUTIONS.length, m.clearedCount, BOARD_RESOLUTIONS.length, "good") +
+      scenarioBar("Sample score", m.score + " of " + m.maxScore, m.score, m.maxScore, "good") +
+      scenarioPair("Other issues still open", m.openCount - urgent),
+      [["Actions tried", m.activeToggleCount + " of 5"], ["Issues open", m.openCount], ["Sample grade", m.grade]]);
     if (boardPresetBtnsEl) {
       var pBtns = boardPresetBtnsEl.querySelectorAll("[data-board-preset]");
       for (var i = 0; i < pBtns.length; i++) {
@@ -4243,18 +3763,6 @@
   var valGrowthOut = document.getElementById("valGrowthOut");
   var valExitMultOut = document.getElementById("valExitMultOut");
   var valNetCashOut = document.getElementById("valNetCashOut");
-  var valBanner = document.getElementById("valuationBanner");
-  var valStatusPill = document.getElementById("valuationStatusPill");
-  var valDirectiveText = document.getElementById("valuationDirectiveText");
-  var valConservationBadge = document.getElementById("valuationConservationBadge");
-  var valMetricEv = document.getElementById("valMetricEv");
-  var valMetricEvSub = document.getElementById("valMetricEvSub");
-  var valMetricEquity = document.getElementById("valMetricEquity");
-  var valMetricEquitySub = document.getElementById("valMetricEquitySub");
-  var valMetricPps = document.getElementById("valMetricPps");
-  var valMetricPpsSub = document.getElementById("valMetricPpsSub");
-  var valMetricRule40 = document.getElementById("valMetricRule40");
-  var valMetricRule40Sub = document.getElementById("valMetricRule40Sub");
 
   var VAL_DEMO = {
     ufcfCents: [83400000, 124312500, 172380000, 220603500, 272060100],
@@ -4367,11 +3875,11 @@
     var exitHigh = valComputeDcfPoint(Math.max(gPct + 1.0, waccPct - 1.0), gPct, exitMult + 1.0).evExit;
 
     var footballField = [
-      { label: "DCF Gordon Growth", kind: "dcf", low: gordonLow, mid: base.evGordon, high: gordonHigh },
-      { label: "DCF Exit Multiple", kind: "dcf", low: exitLow, mid: base.evExit, high: exitHigh },
-      { label: "EV / LTM Revenue", kind: "comp", low: Math.round(VAL_DEMO.ltmRevCents * 2.2), mid: Math.round(VAL_DEMO.ltmRevCents * 3.0), high: Math.round(VAL_DEMO.ltmRevCents * 4.0) },
-      { label: "EV / LTM EBITDA", kind: "comp", low: Math.round(VAL_DEMO.ltmEbitdaCents * 8.0), mid: Math.round(VAL_DEMO.ltmEbitdaCents * 10.5), high: Math.round(VAL_DEMO.ltmEbitdaCents * 13.5) },
-      { label: "SDE Multiple", kind: "comp", low: Math.round(VAL_DEMO.ltmSdeCents * 3.8), mid: Math.round(VAL_DEMO.ltmSdeCents * 4.5), high: Math.round(VAL_DEMO.ltmSdeCents * 5.5) }
+      { label: "Continued growth", kind: "dcf", low: gordonLow, mid: base.evGordon, high: gordonHigh },
+      { label: "Sale after 5 years", kind: "dcf", low: exitLow, mid: base.evExit, high: exitHigh },
+      { label: "Annual sales", kind: "comp", low: Math.round(VAL_DEMO.ltmRevCents * 2.2), mid: Math.round(VAL_DEMO.ltmRevCents * 3.0), high: Math.round(VAL_DEMO.ltmRevCents * 4.0) },
+      { label: "Annual earnings", kind: "comp", low: Math.round(VAL_DEMO.ltmEbitdaCents * 8.0), mid: Math.round(VAL_DEMO.ltmEbitdaCents * 10.5), high: Math.round(VAL_DEMO.ltmEbitdaCents * 13.5) },
+      { label: "Owner earnings", kind: "comp", low: Math.round(VAL_DEMO.ltmSdeCents * 3.8), mid: Math.round(VAL_DEMO.ltmSdeCents * 4.5), high: Math.round(VAL_DEMO.ltmSdeCents * 5.5) }
     ];
 
     // 3x3 WACC x Terminal Growth sensitivity grid (WACC -1%, Base, +1% x g -0.5%, Base, +0.5%)
@@ -4474,7 +3982,7 @@
 
     var out = [];
     // Top band header
-    out.push('<text x="12" y="13" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="9.5" font-weight="700" letter-spacing="0.4">5-METHODOLOGY VALUATION FOOTBALL FIELD (EV $M)</text>');
+    out.push('<text x="12" y="13" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="9.5" font-weight="700" letter-spacing="0.4">ESTIMATED BUSINESS VALUE BY METHOD</text>');
     out.push('<text x="' + plotR + '" y="13" text-anchor="end" fill="' + emerald + '" font-family="ui-monospace,Menlo,monospace" font-size="9.5" font-weight="700">Blended EV: ' + valFmtM(m.evBlended) + ' (' + (m.ppsBlended >= 0 ? "$" : "-$") + Math.abs(m.ppsBlended).toFixed(4) + '/sh)</text>');
 
     // Gridlines & x-axis ticks
@@ -4532,26 +4040,17 @@
     out.push('<line x1="12" y1="187" x2="620" y2="187" stroke="' + gridStroke + '" stroke-width="1"/>');
 
     // Bottom Band: 3x3 WACC x Growth Sensitivity Mini-Heatmap
-    out.push('<text x="12" y="201" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="9.2" font-weight="700" letter-spacing="0.3">3×3 WACC × TERMINAL GROWTH SENSITIVITY (GORDON EV)</text>');
-    out.push('<text x="620" y="201" text-anchor="end" fill="' + (m.dcfConserved && m.monotonic ? emerald : crimson) + '" font-family="ui-monospace,Menlo,monospace" font-size="8.8" font-weight="700">dcf_conservation_verified: ' + String(m.dcfConserved) + ' (0c drift)</text>');
+    out.push('<text x="12" y="201" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="9.2" font-weight="700" letter-spacing="0.3">HOW GROWTH AND THE DISCOUNT RATE CHANGE THE FIRST ESTIMATE</text>');
 
     var colGap = 5;
     var colW = (plotW - colGap * 2) / 3;
-    var gLabels = [
-      "g -0.5% (" + m.gAxis[0].toFixed(2) + "%)",
-      "Base g (" + m.gAxis[1].toFixed(2) + "%)",
-      "g +0.5% (" + m.gAxis[2].toFixed(2) + "%)"
-    ];
+    var gLabels = m.gAxis.map(function (g) { return "Growth " + g.toFixed(2) + "%"; });
     for (var gc = 0; gc < 3; gc++) {
       var gx = plotL + gc * (colW + colGap) + colW / 2;
       out.push('<text x="' + gx.toFixed(1) + '" y="216" text-anchor="middle" fill="' + (gc === 1 ? ink : muted) + '" font-family="ui-monospace,Menlo,monospace" font-size="8.5" font-weight="' + (gc === 1 ? "700" : "500") + '">' + gLabels[gc] + '</text>');
     }
 
-    var wLabels = [
-      "WACC -1% (" + m.waccAxis[0].toFixed(2) + "%)",
-      "Base (" + m.waccAxis[1].toFixed(2) + "%)",
-      "WACC +1% (" + m.waccAxis[2].toFixed(2) + "%)"
-    ];
+    var wLabels = m.waccAxis.map(function (w) { return "Rate " + w.toFixed(2) + "%"; });
     var cellH = 21;
     var cellGap = 4;
     var gridY0 = 221;
@@ -4580,8 +4079,7 @@
       }
     }
 
-    // Proof micro-footer
-    out.push('<text x="12" y="305" fill="' + muted + '" font-family="ui-monospace,Menlo,monospace" font-size="8.5">Monotonicity: ' + (m.monotonic ? "STRICT PASS (EV ↓ as WACC ↑, ↑ as g ↑)" : "CHECK") + ' · PV Explicit 5-Yr UFCF: ' + valFmtM(m.pvExplicit) + ' · TV Share: ' + m.tvShareBlendedPct.toFixed(1) + '%</text>');
+    out.push('<text x="12" y="305" fill="' + muted + '" font-size="9">The center uses the current growth and discount rates.</text>');
     valSvg.innerHTML = out.join("");
   }
 
@@ -4595,56 +4093,17 @@
     if (valExitMultOut) valExitMultOut.textContent = m.exitMult.toFixed(1) + "x";
     if (valNetCashOut) valNetCashOut.textContent = valFmtSignedUsd(m.netCashUsd);
 
-    if (valConservationBadge) {
-      valConservationBadge.textContent = "dcf_conservation_verified: " + String(m.dcfConserved) + " (0c drift)";
-    }
-
-    if (valBanner) {
-      valBanner.classList.toggle("deficit", m.statusTone === "bear");
-      valBanner.classList.toggle("surplus", m.statusTone === "bull");
-    }
-    if (valStatusPill) {
-      valStatusPill.textContent = m.status;
-      valStatusPill.className = "val-status-pill " + m.statusTone;
-    }
-    if (valDirectiveText) {
-      valDirectiveText.textContent =
-        "Blended EV " + valFmtM(m.evBlended) +
-        " (Gordon " + valFmtM(m.evGordon) + " · Exit " + valFmtM(m.evExit) +
-        " · TV " + m.tvShareBlendedPct.toFixed(1) + "%) → Equity " + valFmtM(m.eqBlended) +
-        " ($" + m.ppsBlended.toFixed(4) + "/sh) · Rule-of-40 " + m.ruleOf40Pct.toFixed(1) + "% OUTPERFORMER";
-    }
-
-    if (valMetricEv) {
-      valMetricEv.textContent = valFmtM(m.evBlended);
-      valMetricEv.className = "vmetric-v tabular " + (m.statusTone === "bear" ? "warn" : "safe");
-    }
-    if (valMetricEvSub) {
-      valMetricEvSub.textContent = "Gordon " + valFmtM(m.evGordon) + " · Exit " + valFmtM(m.evExit);
-    }
-    if (valMetricEquity) {
-      valMetricEquity.textContent = valFmtM(m.eqBlended);
-      valMetricEquity.className = "vmetric-v tabular " + (m.eqBlended < 1800000000 ? "warn" : "safe");
-    }
-    if (valMetricEquitySub) {
-      var bridgeLbl = m.netCashUsd >= 0 ? "Net Cash " : "Net Debt ";
-      valMetricEquitySub.textContent = bridgeLbl + valFmtCompactSignedUsd(m.netCashUsd) + " · 0c bridge";
-    }
-    if (valMetricPps) {
-      valMetricPps.textContent = "$" + m.ppsBlended.toFixed(4) + "/sh";
-      valMetricPps.className = "vmetric-v tabular " + (m.ppsBlended < 1.1 ? "warn" : "safe");
-    }
-    if (valMetricPpsSub) {
-      valMetricPpsSub.textContent = "17,014,513 FD · G $" + m.ppsGordon.toFixed(2) + " / E $" + m.ppsExit.toFixed(2);
-    }
-    if (valMetricRule40) {
-      valMetricRule40.textContent = m.ruleOf40Pct.toFixed(1) + "%";
-      valMetricRule40.className = "vmetric-v tabular safe";
-    }
-    if (valMetricRule40Sub) {
-      valMetricRule40Sub.textContent = "OUTPERFORMER · TV " + m.tvShareBlendedPct.toFixed(1) + "%";
-    }
-
+    var topValue = Math.max(m.evGordon, m.evExit);
+    var adjustment = "$" + Math.abs(m.netCashUsd).toLocaleString("en-US");
+    var bridge = m.netCashUsd < 0 ? "Subtract " + adjustment + " in net debt." :
+      (m.netCashUsd > 0 ? "Add " + adjustment + " in net cash." : "Cash and debt cancel out.");
+    showScenario("valuation", "", valFmtM(m.eqBlended) + " for the owners",
+      "The two estimates average " + valFmtM(m.evBlended) + " before cash and debt. " + bridge,
+      scenarioBar("If growth continues", valFmtM(m.evGordon), m.evGordon, topValue) +
+      scenarioBar("If sold after 5 years", valFmtM(m.evExit), m.evExit, topValue, "good") +
+      '<small>Both estimates are in today’s dollars. ' + m.tvShareBlendedPct.toFixed(1) + '% of the average depends on value after year 5.</small>',
+      [["Business value", valFmtM(m.evBlended)], ["Owners’ share", valFmtM(m.eqBlended)],
+       ["Shares", VAL_DEMO.fdShares.toLocaleString("en-US")], ["Value per share", "$" + m.ppsBlended.toFixed(4)]]);
     if (valPresetBtnsEl) {
       var pBtns = valPresetBtnsEl.querySelectorAll("[data-val-preset]");
       for (var pi = 0; pi < pBtns.length; pi++) {
@@ -4695,18 +4154,24 @@
   /* ------------------------------------------------------------------------
      7J. Sleek Tabbed Studio Deck (#studio-deck · 9 Interactive Studios)
      ------------------------------------------------------------------------ */
+  function bindTopicKeys(bar) {
+    bar.addEventListener("keydown", function (ev) {
+      var buttons = Array.from(bar.querySelectorAll(".studio-tab"));
+      var index = buttons.indexOf(ev.target);
+      if (index < 0 || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (ev.key === "ArrowRight") index = (index + 1) % buttons.length;
+      else if (ev.key === "ArrowLeft") index = (index + buttons.length - 1) % buttons.length;
+      else if (ev.key === "Home") index = 0;
+      else if (ev.key === "End") index = buttons.length - 1;
+      else return;
+      ev.preventDefault();
+      buttons[index].focus();
+      if (buttons[index].tagName !== "A") buttons[index].click();
+    });
+  }
+
   var studioDeckEl = document.getElementById("studio-deck");
-  var STUDIO_IDS = [
-    "valuation-studio",
-    "board-studio",
-    "treasury-studio",
-    "debt-studio",
-    "captable-studio",
-    "vcp-studio",
-    "nexus-studio",
-    "poas-studio",
-    "runway-studio"
-  ];
+  var scenarioSelect = document.getElementById("scenarioSelect");
   var STUDIO_RENDERERS = {
     "valuation-studio": renderValuationStudio,
     "board-studio": renderBoardStudio,
@@ -4718,7 +4183,8 @@
     "poas-studio": renderPoasStudio,
     "runway-studio": renderRunwayStudio
   };
-  var activeStudioId = "valuation-studio";
+  var STUDIO_IDS = Object.keys(STUDIO_RENDERERS);
+  var activeStudioId = "runway-studio";
   var studioViewAll = false;
 
   function isStudioId(id) {
@@ -4734,16 +4200,15 @@
       var pid = p.getAttribute("data-studio-panel");
       var show = studioViewAll || pid === activeStudioId;
       p.classList.toggle("studio-panel-hidden", !show);
-      if (show) p.classList.add("is-visible");
       p.setAttribute("aria-hidden", show ? "false" : "true");
     }
     var tabs = studioDeckEl.querySelectorAll("[data-studio-tab]");
     for (var j = 0; j < tabs.length; j++) {
       var tid = tabs[j].getAttribute("data-studio-tab");
       var isAct = !studioViewAll && tid === activeStudioId;
-      tabs[j].classList.toggle("active", isAct);
-      tabs[j].setAttribute("aria-selected", isAct ? "true" : "false");
+      tabs[j].setAttribute("aria-pressed", String(isAct));
     }
+    scenarioSelect.value = studioViewAll ? "all" : activeStudioId;
     var allBtn = studioDeckEl.querySelector("[data-studio-view-all]");
     if (allBtn) {
       allBtn.classList.toggle("active", studioViewAll);
@@ -4752,7 +4217,7 @@
   }
 
   function activateStudio(id) {
-    var target = isStudioId(id) ? id : "valuation-studio";
+    var target = isStudioId(id) ? id : "runway-studio";
     activeStudioId = target;
     studioViewAll = false;
     syncStudioDeck();
@@ -4777,44 +4242,53 @@
   }
 
   function jumpToStudio(id, smooth) {
-    var target = isStudioId(id) ? id : "valuation-studio";
+    var target = isStudioId(id) ? id : "runway-studio";
     activateStudio(target);
     var el = document.getElementById(target);
-    var scrollEl = studioViewAll ? el : (studioDeckEl || el);
+    var scrollEl = studioDeckEl || el;
     if (scrollEl && typeof scrollEl.scrollIntoView === "function") {
       scrollEl.scrollIntoView({ behavior: smooth === false ? "auto" : "smooth" });
     }
   }
 
+  // A shared link opens the chosen example without including any edited amounts.
+  function chooseScenario(id) {
+    if (id === "all") setStudioViewAll(true);
+    else activateStudio(id);
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      window.history.replaceState(null, "", "#" + (studioViewAll ? "studio-deck" : activeStudioId));
+    }
+  }
+
   if (studioDeckEl) {
+    scenarioSelect.addEventListener("change", function () {
+      chooseScenario(scenarioSelect.value);
+    });
+    studioDeckEl.querySelectorAll("[data-studio-panel]").forEach(function (panel) {
+      var originalPreset = panel.querySelector('.scenario-picks [aria-pressed="true"]');
+      panel.querySelector(".scenario-reset").addEventListener("click", function () {
+        if (panel.id === "runway-studio") {
+          rwOpeningSlider.value = rwOpeningSlider.defaultValue;
+          rwLagSlider.value = rwLagSlider.defaultValue;
+        }
+        if (panel.id === "nexus-studio") nexusRegistered = { CA: true, TX: true, NY: true };
+        originalPreset.click();
+      });
+    });
     var studioTabsBarEl = studioDeckEl.querySelector(".studio-tabs-bar");
     if (studioTabsBarEl) {
       studioTabsBarEl.addEventListener("click", function (ev) {
         var tabBtn = ev.target.closest("[data-studio-tab]");
         if (tabBtn) {
-          activateStudio(tabBtn.getAttribute("data-studio-tab"));
+          chooseScenario(tabBtn.dataset.studioTab);
           return;
         }
         var allBtn = ev.target.closest("[data-studio-view-all]");
         if (allBtn) {
-          setStudioViewAll(!studioViewAll);
+          chooseScenario(studioViewAll ? activeStudioId : "all");
         }
       });
-      studioTabsBarEl.addEventListener("keydown", function (ev) {
-        var btns = Array.prototype.slice.call(studioTabsBarEl.querySelectorAll(".studio-tab"));
-        var idx = btns.indexOf(document.activeElement);
-        if (idx === -1) return;
-        var nextIdx = -1;
-        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % btns.length;
-        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + btns.length) % btns.length;
-        else if (ev.key === "Home") nextIdx = 0;
-        else if (ev.key === "End") nextIdx = btns.length - 1;
-        if (nextIdx !== -1) {
-          ev.preventDefault();
-          btns[nextIdx].focus();
-          btns[nextIdx].click();
-        }
-      });
+      bindTopicKeys(studioTabsBarEl);
     }
   }
 
@@ -4856,150 +4330,124 @@
   /* ------------------------------------------------------------------------
      7K. Interactive Visual Diagrams & Charting Atlas (#diagrams-atlas)
      ------------------------------------------------------------------------ */
-  var DIAGRAM_CATALOG = [
-    { id: "04", title: "Sample profit breakdown", src: "./assets/diagrams/04-safe-to-spend-waterfall.svg",
-      caption: "After costs, the sample shop earned $169.09. Setting aside money for taxes and stock leaves $86.82." },
-    { id: "01", title: "From orders to a report", src: "./assets/diagrams/01-morning-close-flow.svg",
-      caption: "Follow a day’s sales from the original files to the checks you can review." },
-    { id: "06", title: "Selling fees", src: "./assets/diagrams/06-marketplace-fee-charging-comparison.svg",
-      caption: "Compare example fees on a $100 order. Your actual fees depend on your plan and payment method." },
-    { id: "05", title: "Software costs", src: "./assets/diagrams/05-saas-vs-local-charging-cost.svg",
-      caption: "Compare illustrative annual costs. Running Omni-One may still cost you time, hardware or hosting." },
-    { id: "02", title: "Checking a figure", src: "./assets/diagrams/02-vcp-merkle-selective-disclosure.svg",
-      caption: "See how a proof links one number to the rest of a report." },
-    { id: "03", title: "Connecting an AI client", src: "./assets/diagrams/03-mcp-architecture.svg",
-      caption: "See how a client requests a calculation from the local MCP server." },
-    { id: "07", title: "Benchmark results", src: "./assets/diagrams/07-engine-latency-benchmark-chart.svg",
-      caption: "These timings come from one test setup. Your machine may take more or less time." }
+  // Each full diagram is in the HTML. The optional summaries reflow the
+  // main figures and steps for readers who prefer larger type.
+  var DIAGRAM_SUMMARIES = [
+    { id: "04" },
+    { id: "01",
+      steps: [["Collect sales files", "Use order exports, product costs and inventory counts."],
+              ["Calculate profit", "Subtract fees, shipping and product costs from sales."],
+              ["Review next steps", "Check restock suggestions and edit reply drafts before sending."]] },
+    { id: "06",
+      unit: "Fee per $100 order",
+      bars: [["Square", 2.70], ["Shopify Payments", 3.20], ["Stripe", 3.20], ["PayPal", 3.98],
+             ["TikTok Shop", 6], ["Etsy", 9.95], ["eBay", 13.55], ["Amazon", 15]] },
+    { id: "05",
+      steps: [["Local Omni-One license", "$0 per year", "Run the software on your own computer."],
+              ["Small shop subscriptions", "$3,600 – $9,600", "Example budget of $300 to $800 a month."],
+              ["Larger finance systems", "$24,000 – $72,000", "Example budget of $2,000 to $6,000 a month."]] },
+    { id: "02",
+      steps: [["Choose the figure", "The sample shop reports $169.09 in profit."],
+              ["Share its proof", "Send the figure and its proof. Keep customer names private."],
+              ["Compare the reference", "Use a trusted copy obtained separately. A change to $169.10 fails the check."]] },
+    { id: "03",
+      steps: [["You ask a question", "“How much did the shop earn after costs?”"],
+              ["Omni-One calculates", "The local tool subtracts costs from sales and returns the figures."],
+              ["Your client explains", "Check the answer against the report and its source records."]] },
+    { id: "07",
+      unit: "Median time in milliseconds",
+      bars: [["Compare reports", .41], ["Check fees", .69], ["Review ads", .82], ["Sales tax review", 1.05],
+             ["Financial statements", 1.71], ["Business value", 3.41], ["Lease accounting", 8.24], ["Build 500-figure proof", 9.45]] }
   ];
 
-  var diagramShellEl = document.getElementById("diagramAtlasShell");
-  var diagramImgEl = document.getElementById("diagramStageImg");
-  var diagramCaptionEl = document.getElementById("diagramStageCaption");
-  var diagramOpenBtnEl = document.getElementById("diagramOpenBtn");
-  var diagramDownloadBtnEl = document.getElementById("diagramDownloadBtn");
-  var diagramGridEl = document.getElementById("diagramOverviewGrid");
-  var activeDiagramId = DIAGRAM_CATALOG[0].id;
-  var diagramGridVisible = false;
-
-  function findDiagramItem(id) {
-    for (var i = 0; i < DIAGRAM_CATALOG.length; i++) {
-      if (DIAGRAM_CATALOG[i].id === id) return DIAGRAM_CATALOG[i];
-    }
-    return DIAGRAM_CATALOG[0];
-  }
-
-  function renderDiagramGridCards() {
-    if (!diagramGridEl) return;
-    if (!diagramGridEl.hasChildNodes()) {
-      diagramGridEl.innerHTML = DIAGRAM_CATALOG.map(function (item) {
-        return (
-          '<button type="button" class="diagram-mini-card' + (item.id === activeDiagramId ? " active" : "") + '" data-diagram-card="' + escHtml(item.id) + '">' +
-            '<div class="diagram-mini-thumb">' +
-              '<img src="' + escHtml(item.src) + '" alt="' + escHtml(item.title) + '" width="1120" height="480" loading="lazy" decoding="async">' +
-            "</div>" +
-            '<div class="diagram-mini-foot">' +
-              '<span class="diagram-mini-title">' + escHtml(item.title) + "</span>" +
-            "</div>" +
-          "</button>"
-        );
+  function diagramVisual(item) {
+    if (item.id === "04") {
+      var demo = sampleBreakdown(DATA.PERSONAS.maya);
+      var sales = demo.sales;
+      var rows = demo.rows;
+      var labels = [];
+      var start = 0;
+      var ribbons = rows.map(function (row, i) {
+        var height = row[1] / sales * 180;
+        var end = start - 27 + i * 18;
+        var d = "M 0 " + start + " c 120 0 120 " + (end - start) + " 240 " + (end - start) +
+          " v " + height + " c -120 0 -120 " + (start - end) + " -240 " + (start - end) + " Z";
+        // Match each label to the midpoint of its ribbon in the SVG viewBox.
+        var center = (end + 27 + height / 2) * 100 / 234;
+        labels.push('<div class="flow-' + row[2] + '" style="--center:' + center + '%"><span>' +
+          row[0] + '</span><b>' + fmtCentsUsd(row[1]) + '</b></div>');
+        start += height;
+        return '<path class="flow-' + row[2] + '" d="' + d + '" fill="currentColor" fill-opacity=".42"/>' +
+          '<rect class="flow-' + row[2] + '" x="236" y="' + end + '" width="8" rx="3" height="' + height + '" fill="currentColor"/>';
       }).join("");
+      return '<div class="money-flow"><div class="flow-total">Sales<strong>' + fmtCentsUsd(sales) + '</strong></div>' +
+        '<svg viewBox="-4 -27 248 234" preserveAspectRatio="none" aria-hidden="true">' + ribbons +
+        '<rect x="-4" width="8" rx="3" height="180" fill="currentColor"/></svg>' +
+        '<div class="flow-labels">' + labels.join("") + '</div></div>';
     }
-    var cards = diagramGridEl.querySelectorAll("[data-diagram-card]");
-    for (var i = 0; i < cards.length; i++) {
-      cards[i].classList.toggle("active", cards[i].getAttribute("data-diagram-card") === activeDiagramId);
+    if (item.steps) {
+      return '<ol class="diagram-steps">' + item.steps.map(function (step) {
+        return "<li><div><strong>" + escHtml(step[0]) + "</strong>" +
+          (step.length === 3 ? "<b>" + escHtml(step[1]) + "</b>" : "") +
+          "<p>" + escHtml(step[step.length - 1]) + "</p></div></li>";
+      }).join("") + "</ol>";
     }
+    var max = Math.max.apply(null, item.bars.map(function (r) { return r[1]; }));
+    return '<div class="diagram-chart"><p>' + item.unit + '</p>' + item.bars.map(function (row) {
+      var amount = item.id === "06" ? fmtUsd(row[1]) : row[1].toFixed(2) + " ms";
+      return '<div><span>' + escHtml(row[0]) + '</span><i aria-hidden="true" style="--amount:' +
+        (100 * row[1] / max) + '%"></i><b>' + amount + '</b></div>';
+    }).join("") + "</div>";
   }
 
-  function activateDiagram(id) {
-    var item = findDiagramItem(id);
-    activeDiagramId = item.id;
-    if (diagramImgEl) {
-      diagramImgEl.setAttribute("src", item.src);
-      diagramImgEl.setAttribute("alt", item.title);
-    }
-    if (diagramCaptionEl) diagramCaptionEl.textContent = item.caption;
-    if (diagramOpenBtnEl) diagramOpenBtnEl.setAttribute("href", item.src);
-    if (diagramDownloadBtnEl) {
-      diagramDownloadBtnEl.setAttribute("href", item.src);
-    }
-    if (diagramShellEl) {
-      var tabs = diagramShellEl.querySelectorAll("[data-diagram-tab]");
-      for (var i = 0; i < tabs.length; i++) {
-        var isAct = tabs[i].getAttribute("data-diagram-tab") === item.id;
-        tabs[i].classList.toggle("active", isAct);
-        tabs[i].setAttribute("aria-pressed", isAct ? "true" : "false");
+  DIAGRAM_SUMMARIES.forEach(function (item) {
+    var summary = document.getElementById("summary-" + item.id);
+    if (!summary) return;
+    summary.innerHTML = diagramVisual(item);
+    summary.parentElement.hidden = false;
+  });
+
+  var diagramBar = document.querySelector(".diagram-tabs-bar");
+  var diagramLinks = Array.from(document.querySelectorAll(".diagram-tabs-bar a"));
+  var diagramCards = diagramLinks.map(function (link) { return document.querySelector(link.hash); });
+  if (diagramBar) bindTopicKeys(diagramBar);
+  diagramLinks.forEach(function (link, index) {
+    var card = diagramCards[index];
+    var viewport = card.querySelector(".diagram-viewport");
+    var zoom = card.querySelector("button");
+    zoom.hidden = false;
+    zoom.addEventListener("click", function () {
+      var expanded = viewport.classList.toggle("zoomed");
+      zoom.textContent = expanded ? "Fit to width" : "Zoom in";
+      if (expanded) {
+        viewport.tabIndex = 0;
+        viewport.setAttribute("role", "region");
+        viewport.setAttribute("aria-label", link.textContent + " enlarged. Scroll horizontally to explore.");
+        viewport.focus({ preventScroll: true });
+        viewport.scrollIntoView({ block: "nearest" });
+      } else {
+        viewport.scrollLeft = 0;
+        viewport.removeAttribute("tabindex");
+        viewport.removeAttribute("role");
+        viewport.removeAttribute("aria-label");
       }
-    }
-    if (diagramGridVisible) renderDiagramGridCards();
-  }
+    });
+  });
 
-  function setDiagramGridVisible(flag) {
-    diagramGridVisible = Boolean(flag);
-    if (diagramGridEl) {
-      diagramGridEl.classList.toggle("diagram-grid-hidden", !diagramGridVisible);
-      if (diagramGridVisible) renderDiagramGridCards();
-    }
-    if (diagramShellEl) {
-      var gridBtn = diagramShellEl.querySelector("[data-diagram-grid]");
-      if (gridBtn) {
-        gridBtn.textContent = diagramGridVisible ? "Hide all" : "Show all";
-        gridBtn.classList.toggle("active", diagramGridVisible);
-        gridBtn.setAttribute("aria-pressed", diagramGridVisible ? "true" : "false");
-      }
-    }
+  function updateDiagramLocation() {
+    if (!diagramLinks.length) return;
+    var current = diagramLinks[0];
+    var threshold = Math.max(100, diagramBar.getBoundingClientRect().bottom + 32);
+    diagramCards.forEach(function (card, index) {
+      if (card.getBoundingClientRect().top <= threshold) current = diagramLinks[index];
+    });
+    if (current.hasAttribute("aria-current")) return;
+    diagramLinks.forEach(function (link) { link.removeAttribute("aria-current"); });
+    current.setAttribute("aria-current", "location");
   }
-
-  function jumpToDiagram(id, smooth) {
-    activateDiagram(id);
-    var sec = document.getElementById("diagrams-atlas");
-    if (sec && typeof sec.scrollIntoView === "function") {
-      sec.scrollIntoView({ behavior: smooth === false ? "auto" : "smooth" });
-    }
-  }
-
-  if (diagramShellEl) {
-    var dTabsBar = diagramShellEl.querySelector(".diagram-tabs-bar");
-    if (dTabsBar) {
-      dTabsBar.addEventListener("click", function (ev) {
-        var tabBtn = ev.target.closest("[data-diagram-tab]");
-        if (tabBtn) {
-          activateDiagram(tabBtn.getAttribute("data-diagram-tab"));
-          return;
-        }
-        var gridBtn = ev.target.closest("[data-diagram-grid]");
-        if (gridBtn) {
-          setDiagramGridVisible(!diagramGridVisible);
-        }
-      });
-      dTabsBar.addEventListener("keydown", function (ev) {
-        var btns = Array.prototype.slice.call(dTabsBar.querySelectorAll(".studio-tab"));
-        var idx = btns.indexOf(document.activeElement);
-        if (idx === -1) return;
-        var nextIdx = -1;
-        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % btns.length;
-        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + btns.length) % btns.length;
-        else if (ev.key === "Home") nextIdx = 0;
-        else if (ev.key === "End") nextIdx = btns.length - 1;
-        if (nextIdx !== -1) {
-          ev.preventDefault();
-          btns[nextIdx].focus();
-          btns[nextIdx].click();
-        }
-      });
-    }
-    if (diagramGridEl) {
-      diagramGridEl.addEventListener("click", function (ev) {
-        var card = ev.target.closest("[data-diagram-card]");
-        if (!card) return;
-        activateDiagram(card.getAttribute("data-diagram-card"));
-        if (diagramShellEl && typeof diagramShellEl.scrollIntoView === "function") {
-          diagramShellEl.scrollIntoView({ behavior: "smooth" });
-        }
-      });
-    }
-    activateDiagram(activeDiagramId);
-  }
+  window.addEventListener("scroll", updateDiagramLocation, { passive: true });
+  window.addEventListener("resize", updateDiagramLocation);
+  updateDiagramLocation();
 
   /* ------------------------------------------------------------------------
      8. Universal ⌘K Command Palette
@@ -5017,42 +4465,45 @@
   var PALETTE_ITEMS = [
     searchLink("Start Daily Close", "Upload your sales files or try a sample report.", "./close/index.html"),
     searchLink("Download CSV templates", "Get blank files for orders, product costs and inventory.", "./guide/index.html#files"),
-    searchLink("Profit calculator", "See how much is left after taxes, restocking and other bills.", "./guide/index.html#calculator"),
+    searchLink("Profit calculator", "Compare what’s left after changing costs, restocking or bills.", "./guide/index.html#calculator"),
     searchLink("Compare two reports", "Open a report in Accountant, then choose a second file to see changes.", "./accountant/index.html"),
     searchLink("Try customer replies", "Edit sample drafts and mark them handled. Nothing is sent.", "./close/index.html?demo=1&tab=replies"),
     searchLink("Check a proof", "Verify a report or a single figure in your browser.", "./accountant/index.html#proofCheck"),
-    { title: "Live 5-Year CAPM/WACC DCF & Comps Football Field Studio (#valuation-studio)", sub: "Interactive 5-year DCF simulator: Base $24.58M EV ($1.4604/sh) → Strategic Bull $35M+ ($2.07/sh) → Rate-Hike Bear w/ 3×3 monotonic heatmap", cat: "Action", run: function () {
+    searchLink("Practice with sample files", "Review a sale of two mugs in Daily Close before uploading the examples.", "./close/index.html?practice=mugs"),
+    searchLink("Ask for a price quote", "Try editing and copying a message to a supplier.", "./close/index.html?demo=1&tab=reorder"),
+    { title: "Change the sample profit by one cent", sub: "Check a number against the original report.", cat: "Action", run: function () {
+      document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
+      selectProofMetric("kpi:true_profit");
+      changeCopyBtn.click();
+    }},
+    { title: "Estimate business value", sub: "Compare growth and sale estimates.", cat: "Action", run: function () {
       jumpToStudio("valuation-studio", true);
     }},
-    { title: "Live 8-Pillar Boardroom Governance & Merkle-of-Merkles Studio (#board-studio)", sub: "Interactive 8-engine boardroom simulator: 63/100 (D) → 90/100 (A) → 97/100 (A) with live pure-JS RFC-6962 depth-3 Master Root rehashing", cat: "Action", run: function () {
+    { title: "Set priorities", sub: "Try resolving issues and see what stays open.", cat: "Action", run: function () {
       jumpToStudio("board-studio", true);
     }},
-    { title: "Live Treasury FDIC Sweep & US T-Bill Ladder Studio (#treasury-studio)", sub: "Exact integer-cent FDIC sweep simulator: $800k → $0 uninsured, APY 0.37% → 4.03% (4.45% CA TEY), +$53,115/yr gross & $5,422/yr CA tax saved", cat: "Action", run: function () {
+    { title: "Compare savings options", sub: "See how the mix affects annual income.", cat: "Action", run: function () {
       jumpToStudio("treasury-studio", true);
     }},
-    { title: "Live Debt Covenant & SOFR Rate-Shock Stress Studio (#debt-studio)", sub: "Exact integer-cent debt & covenant simulator: $1.18M debt, 40.62% RBF APR, DSCR 0.99x BREACH → Refinance RBF COMPLIANT (1.51x) & SOFR +300 bps shock", cat: "Action", run: function () {
+    { title: "Check loan terms", sub: "Test borrowing, earnings and interest rates.", cat: "Action", run: function () {
       jumpToStudio("debt-studio", true);
     }},
-    { title: "Live Startup Cap Table, SAFE & Exit Waterfall Studio (#captable-studio)", sub: "Exact BigInt rational + 10,000 bps Hamilton solver: 17,014,513 FD sh, 49.96% Founders, $8M TAKE_PREFERENCE vs $20M CONVERT_TO_COMMON", cat: "Action", run: function () {
+    { title: "Compare founder ownership", sub: "See how funding affects shares and a sale payout.", cat: "Action", run: function () {
       jumpToStudio("captable-studio", true);
     }},
-    { title: "Live Browser RFC-6962 Cryptographic Tamper & Merkle Proof Playground (#vcp-studio)", sub: "Pure-JS FIPS 180-4 SHA-256 over real kpi:true_profit ($169.09) 6-hop proof — flip +$0.01 and watch VERIFIED → TAMPERED", cat: "Action", run: function () {
+    { title: "How a report check works", sub: "Follow the six steps for a changed number.", cat: "Action", run: function () {
       jumpToStudio("vcp-studio", true);
     }},
-    { title: "Interactive 9-State Sales Tax Example (#nexus-studio)", sub: "Toggle FL/GA/WA/PA/CO/CA/TX/NY registrations & watch $14,791.68 → $6,774.84 → $0.00 exposure recompute live", cat: "Action", run: function () {
+    { title: "Review sales tax", sub: "Try different sales and registrations across nine states.", cat: "Action", run: function () {
       jumpToStudio("nexus-studio", true);
     }},
-    { title: "Interactive Ad-Spend POAS & Stop-Loss Studio (#poas-studio)", sub: "Test Golden Demo / Apparel / Skincare presets, Break-Even ROAS, Net Profit waterfall & Stop-Loss verdicts live", cat: "Action", run: function () {
+    { title: "Check what ads cost", sub: "Compare ad costs with sales after product costs.", cat: "Action", run: function () {
       jumpToStudio("poas-studio", true);
     }},
-    { title: "Run Live $1 Tamper Test", sub: "Alter kpi:true_profit and watch 6-level SHA-256 Merkle verification catch it", cat: "Action", run: function () {
-      document.getElementById("proof-lab").scrollIntoView({ behavior: "smooth" });
-      if (presetSmallTamperBtn) presetSmallTamperBtn.click();
-    }},
-    { title: "Interactive 30-Day Working-Capital Runway Simulator", sub: "Slide Opening Cash & Payout Lag, negotiate NET0 → SPLIT_50_50 → NET15/NET30 (+$934.40 lift)", cat: "Action", run: function () {
+    { title: "Check cash flow", sub: "Change when the supplier gets paid and see the lowest balance.", cat: "Action", run: function () {
       jumpToStudio("runway-studio", true);
     }},
-    { title: "Download Real VCP v1 disclosure_proof.json", sub: "Export selective-disclosure certificate verifiable offline in Accountant PWA", cat: "Action", run: downloadCurrentCertificate },
+    { title: "Download the sample copy", sub: "Save the selected figure and its proof to check in Accountant.", cat: "Action", run: downloadCurrentCertificate },
     { title: "Change theme", sub: "Switch between light and dark mode.", cat: "Action", run: toggleTheme },
     { title: "60-Second Getting Started Wizard", sub: "Choose macOS/Linux, Claude MCP, Browser PWA, Docker, or Windows", cat: "Jump", run: function () {
       document.getElementById("get-started").scrollIntoView({ behavior: "smooth" });
@@ -5067,10 +4518,9 @@
     searchLink("Explore sample financial statements", "Open the 3-statement example in Accountant.", "./accountant/index.html#statementsStudio"),
   ];
 
-  DIAGRAM_CATALOG.forEach(function (chart) {
-    PALETTE_ITEMS.push({ title: chart.title, sub: chart.caption, cat: "Diagram", run: function () {
-      jumpToDiagram(chart.id, true);
-    }});
+  diagramLinks.forEach(function (link) {
+    var caption = document.querySelector(link.hash + " p");
+    PALETTE_ITEMS.push(searchLink(link.textContent, caption.textContent, link.hash, "Diagram"));
   });
   DATA.MCP_TOOLS.forEach(function (tool) {
     PALETTE_ITEMS.push(searchLink(tool.name, tool.desc, "./reference.html#tools/" + tool.name, "MCP"));

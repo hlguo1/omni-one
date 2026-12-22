@@ -16,6 +16,33 @@ def test_root_redirects_to_close_pwa():
     assert r.headers["location"] == "/close/"
 
 
+def test_guide_and_accountant_share_navigation():
+    client = _client()
+    for page, other in (("accountant", "guide"), ("guide", "accountant")):
+        html = client.get(f"/{page}/").text
+        header = html.split("<header", 1)[1].split("</header>", 1)[0]
+        assert 'class="app-header' in header
+        assert 'id="themeBtn"' in header
+        for target in ("../index.html", "../close/index.html", f"../{other}/index.html"):
+            assert f'href="{target}"' in header
+        for asset in ("app-header.css", "app-header.js"):
+            assert f"../assets/{asset}" in html
+            assert client.get(f"/assets/{asset}").status_code == 200
+
+
+def test_guide_topics_and_practice_files_are_served():
+    client = _client()
+    guide = client.get("/guide/").text
+    for topic in ("owner", "files", "calculator", "cpa", "dev"):
+        assert f'href="#{topic}"' in guide
+        assert f'id="rp-{topic}"' in guide
+    for asset in ("guide.css", "guide.js", "../close/practice.js"):
+        assert f'"{asset}?' in guide
+        assert client.get(f"/guide/{asset}").status_code == 200
+    assert 'href="../close/index.html?practice=mugs"' in guide
+    assert 'src="practice.js"' in client.get("/close/").text
+
+
 def test_static_ui_is_served():
     client = _client()
     close = client.get("/close/")
@@ -63,14 +90,18 @@ def test_flagship_showcase_and_assets_served():
     ):
         assert client.get(removed).status_code == 404, removed
 
-    # Key pure-product interactive artifacts and specifications are rendered
+    # The Portal exposes the sample comparison, download and offline checker.
     for marker in (
         "Edition 4.1",
         "exampleFigures",
-        "inputs_root",
-        "evidence_root",
-        "close_digest",
-        "chain_hash",
+        "proof-lab",
+        "proofOriginal",
+        "proofClaimInput",
+        "changeCopyBtn",
+        "resetCopyBtn",
+        "proofVerdictSeal",
+        "downloadCertBtn",
+        "./accountant/index.html#proofCheck",
         "Try a sample report",
         "./guide/index.html#dev",
         "./reference.html",
@@ -100,7 +131,6 @@ def test_flagship_showcase_and_assets_served():
         "nexus-svg",
         "data-nexus-scale",
         "data-nexus-reg",
-        "$14,791.68",
         "vcp-studio",
         "vcp-svg",
         "vcp-verdict",
@@ -115,8 +145,6 @@ def test_flagship_showcase_and_assets_served():
         "cap-new-money",
         "cap-pool-pct",
         "cap-exit-val",
-        "17,014,513",
-        "$11,101,633.37",
         "debt-studio",
         "debt-svg",
         "data-debt-preset",
@@ -125,8 +153,6 @@ def test_flagship_showcase_and_assets_served():
         "debt-revolver",
         "debt-sofr-shock",
         "debt-cash",
-        "40.62%",
-        "$1,180,000",
         "treasury-studio",
         "treasury-svg",
         "data-treasury-preset",
@@ -134,8 +160,6 @@ def test_flagship_showcase_and_assets_served():
         "treasury-floor",
         "treasury-tbill-yield",
         "treasury-state-tax",
-        "$800,000",
-        "4.03%",
         "board-studio",
         "board-svg",
         "data-board-preset",
@@ -149,18 +173,28 @@ def test_flagship_showcase_and_assets_served():
         "val-exit-mult",
         "val-net-cash",
         "12.48%",
-        "$24.58M",
-        "$24.85M",
-        "$1.4604/sh",
-        "9 Studios",
+        "9 scenarios",
+        "scenarioSelect",
         "Sample reports",
         "diagrams-atlas",
-        "diagramStageImg",
-        "data-diagram-tab",
-        "data-diagram-grid",
+        "diagramAtlasShell",
+        "diagram-viewport",
         "04-safe-to-spend-waterfall.svg",
     ):
         assert marker in showcase.text, marker
+
+    # Sample values are calculated at runtime and tested in scenarios.test.js.
+    panels = re.findall(r'data-studio-panel="([^"]+)"', showcase.text)
+    assert len(set(panels)) == len(panels) == 9
+    assert panels[0] == "runway-studio"
+    assert re.findall(r'data-studio-tab="([^"]+)"', showcase.text) == panels
+    for panel in panels:
+        assert f'<option value="{panel}">' in showcase.text
+    for marker in ("scenario-answer", "scenario-reset", "scenario-details", "scenario-visual"):
+        assert showcase.text.count(f'class="{marker}"') == len(panels)
+
+    assert 'class="diagram-tabs-bar topic-bar"' in showcase.text
+    assert 'class="studio-tabs-bar topic-bar"' in showcase.text
 
     alias = client.get("/showcase/")
     assert alias.status_code == 200
@@ -450,6 +484,28 @@ def test_portal_keeps_technical_reference_out_of_the_main_page():
         assert marker in examples, marker
 
 
+def test_portal_displays_all_seven_diagrams_inline():
+    import re
+
+    page = _client().get("/index.html").text
+    atlas = page.split('<section id="diagrams-atlas"', 1)[1].split("</section>", 1)[0]
+    targets = re.findall(r'href="#(diagram-[^"]+)"', atlas)
+    cards = re.findall(r'<article id="([^"]+)" class="diagram"([^>]*>.*?)</article>', atlas, re.S)
+    assert [name for name, _ in cards] == targets
+    assert len(set(targets)) == len(cards) == 7
+    sources = set()
+    for name, card in cards:
+        # The diagram itself is visible even before the optional zoom controls load.
+        preview = card.split("<details", 1)[0]
+        image = re.search(r'<img src="(\./assets/diagrams/[^"]+\.svg)"[^>]+alt="[^"]+"', preview)
+        assert image is not None, name
+        assert "hidden" not in preview[: image.end()]
+        assert f'href="{image[1]}" download' in card
+        assert 'target="_blank"' not in card
+        sources.add(image[1])
+    assert len(sources) == 7
+
+
 def test_portal_interactive_calculators_and_diagrams():
     showcase_js = _client().get("/assets/showcase.js").text
     for marker in (
@@ -504,15 +560,7 @@ def test_portal_interactive_calculators_and_diagrams():
         "data-studio-panel",
         "activateStudio",
         "jumpToStudio",
-        "DIAGRAM_CATALOG",
-        "diagramStageImg",
-        "activateDiagram",
-        "setDiagramGridVisible",
-        "jumpToDiagram",
-        "05-saas-vs-local-charging-cost.svg",
-        "06-marketplace-fee-charging-comparison.svg",
-        "07-engine-latency-benchmark-chart.svg",
-        "conservation_verified",
+        "showScenario",
     ):
         assert marker in showcase_js, marker
 

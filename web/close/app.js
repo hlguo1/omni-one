@@ -744,11 +744,22 @@ function setLoading(on, label) {
 /* 6. Review files before sending anything. Keep the current report intact
  * until a replacement has actually been built. */
 var pendingFiles = [];
+var practicePending = false;
 var draftEdits = new Map();
 var handledReplies = new Set();
 var fileChecks = new WeakMap();
 
 function clearSelection() {
+  if (practicePending) {
+    practicePending = false;
+    byId("startClose").classList.remove("practice");
+    byId("cancelFiles").textContent = "Remove all files";
+    try {
+      var url = new URL(location.href);
+      url.searchParams.delete("practice");
+      history.replaceState(null, "", url);
+    } catch (_) { /* Local files may not support history changes. */ }
+  }
   pendingFiles = [];
   byId("selectionList").replaceChildren();
   byId("fileReview").hidden = true;
@@ -809,6 +820,7 @@ function reviewSelection() {
     info.textContent = file.name;
     var detail = document.createElement("small");
     detail.textContent = problem || (problem === undefined ? "Checking on this device…" : Math.ceil(file.size / 1024) + " KB");
+    if (practicePending && problem === "") detail.textContent = window.OMNI_PRACTICE[index].line;
     if (problem) detail.className = "problem";
     info.appendChild(detail);
     var remove = document.createElement("button");
@@ -825,7 +837,8 @@ function reviewSelection() {
       var buttons = list.querySelectorAll("button");
       (buttons[Math.min(index, buttons.length - 1)] || byId("dropzone")).focus();
     };
-    li.append(info, remove);
+    li.appendChild(info);
+    if (!practicePending) li.appendChild(remove);
     list.appendChild(li);
   });
   var error = "";
@@ -839,9 +852,13 @@ function reviewSelection() {
     ". " + (local ? "" : "Use only a trusted server. Keep real data off public demos. ") +
     "The server removes temporary uploads after processing." +
     (state.close ? " A new report replaces this one, including draft edits and check marks." : "");
+  if (practicePending && !error) {
+    notice.textContent = "Only these example files and sample settings will go to " + dest.origin +
+      ". Upload them to see how Daily Close builds a report.";
+  }
   byId("buildReport").disabled = state.loading || checking || !!error;
   byId("buildReport").dataset.destination = dest ? dest.href : "";
-  byId("buildReport").textContent = "Upload files & build report";
+  byId("buildReport").textContent = practicePending ? "Upload sample files & build report" : "Upload files & build report";
   byId("selectionTitle").textContent = "Review " + pendingFiles.length + (pendingFiles.length === 1 ? " file" : " files");
   byId("fileReview").hidden = false;
   byId("startClose").classList.add("has-files");
@@ -851,8 +868,23 @@ function reviewSelection() {
   byId("folderHint").textContent = "Nothing has been uploaded yet.";
 }
 
+function startPractice() {
+  if (pendingFiles.length || state.loading) return;
+  var files = window.OMNI_PRACTICE.map(function (item) {
+    return new File([item.csv], item.name, {type: "text/csv"});
+  });
+  practicePending = true;
+  byId("startClose").classList.add("practice");
+  byId("cancelFiles").textContent = "Use my own files";
+  return loadFolderHint(files);
+}
+
 async function loadFolderHint(files) {
   if (state.loading || !files || !files.length) return;
+  if (practicePending && pendingFiles.length) {
+    toast("Choose “Use my own files” first to leave the example.");
+    return;
+  }
   hideError();
   var added = [];
   Array.from(files).forEach(function (file) {
@@ -902,6 +934,9 @@ function showReport(close, source, restored) {
   if (source === "demo" && location.hash === "#cfoStudio") {
     applyViewMode("cfo");
     byId("cfoStudio").scrollIntoView();
+  } else if (tab && state.tab !== "today") {
+    byId("tab-" + state.tab).focus({preventScroll:true});
+    byId("tabs").scrollIntoView();
   } else if (!restored) {
     byId("headlineTitle").focus({preventScroll:true});
     window.scrollTo(0,0);
@@ -939,8 +974,8 @@ async function uploadCloseFiles(files) {
   }
   var fd = new FormData();
   pendingFiles.forEach(function (f) { fd.append("files", f, f.name); });
-  fd.append("shop", getShop());
-  fd.append("locale", setLocale(getLocale()));
+  fd.append("shop", practicePending ? "Blue Mug sample" : getShop());
+  fd.append("locale", practicePending ? "en" : setLocale(getLocale()));
   fd.append("include_full_proof", "true");
   hideError();
   setLoading(true, "Building your report…");
@@ -958,7 +993,7 @@ async function uploadCloseFiles(files) {
     if (!close.kpis || !close.ingest_report || !close.ingest_report.events) {
       throw new Error("No records found. Try an orders CSV with product, quantity and sales columns.");
     }
-    return showReport(close, "upload");
+    return showReport(close, practicePending ? "demo" : "upload");
   } catch (err) {
     var message = err.name === "Error" ? err.message : "No report received. Check that your Omni-One server is running.";
     showError(message);
@@ -968,7 +1003,9 @@ async function uploadCloseFiles(files) {
     clearTimeout(timer);
     setLoading(false);
     setStatus("");
-    if (pendingFiles.length) byId("buildReport").textContent = "Retry upload & build report";
+    if (pendingFiles.length) {
+      byId("buildReport").textContent = practicePending ? "Retry sample upload" : "Retry upload & build report";
+    }
   }
 }
 
@@ -1162,12 +1199,12 @@ function copyEl(id) {
 function urgencyBadge(u) {
   var s = String(u || "watch");
   if (s === "ORDER TODAY") {
-    return '<span class="badge badge-urgent">ORDER TODAY</span>';
+    return '<span class="pill pill-warn">Today</span>';
   }
   if (s === "this week") {
-    return '<span class="badge badge-week">this week</span>';
+    return '<span class="pill pill-muted">This week</span>';
   }
-  return '<span class="badge badge-watch">watch</span>';
+  return '<span class="pill pill-muted">Watch</span>';
 }
 
 /**
@@ -1230,6 +1267,7 @@ function renderClose(close) {
   // 2) Per-tab renderers (each clears its own container first).
   renderToday(state.close);
   renderReorder(state.close);
+  renderSupplierQuotes(state.close);
   renderReplies(state.close);
   renderLeaks(state.close);
   renderListings(state.close);
@@ -1548,7 +1586,7 @@ function filteredReorder(rows) {
       return false;
     }
     if (q) {
-      var hay = String(r.product || "") + " " + String(r.supplier || "") + " " + String(r.citation || "");
+      var hay = String(r.product || "") + " " + supplierNameFor(r) + " " + String(r.citation || "");
       if (hay.toLowerCase().indexOf(q) < 0) {
         return false;
       }
@@ -1582,16 +1620,114 @@ function filteredReorder(rows) {
   return out;
 }
 
+function supplierNameFor(row) {
+  var name = String(row.supplier || "").trim();
+  // The close engine uses this instruction when inventory has no supplier.
+  return name === "see inventory.csv supplier column" ? "" : name;
+}
+
+// Keep missing suppliers separate. Two items without a supplier might come
+// from different businesses and should not end up in the same message.
+function supplierQuotes(close) {
+  var groups = new Map();
+  (close.reorder_sheet || []).forEach(function (row) {
+    if (!(row.reorder_qty > 0)) return;
+    var name = supplierNameFor(row);
+    var key = name || row;
+    if (!groups.has(key)) {
+      groups.set(key, {name: name, label: name || row.product || "Unknown supplier", lines: []});
+    }
+    groups.get(key).lines.push("• " + row.product + " × " + row.reorder_qty);
+  });
+  return Array.from(groups.values(), function (group) {
+    var signature = close.shop === "our shop" ? "" : close.shop;
+    var parts = [draftText(close, "quote"), group.lines.join("\n"), signature];
+    var text = parts.filter(Boolean).join("\n\n");
+    return {name: group.name, label: group.label, original: text, draft: text};
+  });
+}
+
+function renderSupplierQuotes(close) {
+  var quotes = close ? supplierQuotes(close) : [];
+  var box = byId("quoteBox");
+  var field = byId("poPre");
+  var name = byId("supplierName");
+  var choices = byId("supplierChoices");
+  var select = byId("supplierSelect");
+  var copy = byId("btnCopyPO2");
+  var download = byId("btnDownloadPO");
+  var reset = byId("resetQuote");
+  var warning = byId("quoteWarning");
+  var current;
+  choices.replaceChildren();
+  select.replaceChildren();
+  field.value = "";
+  byId("quotePrint").textContent = "";
+  box.hidden = !quotes.length;
+  if (!quotes.length) {
+    name.textContent = warning.textContent = "";
+    field.oninput = select.onchange = reset.onclick = null;
+    field.removeAttribute("aria-label");
+    return;
+  }
+
+  function update() {
+    current.draft = field.value;
+    reset.hidden = current.draft === current.original;
+    copy.disabled = download.disabled = !current.draft.trim();
+    byId("quotePrint").textContent = current.draft;
+  }
+
+  function choose(index) {
+    current = quotes[index];
+    name.textContent = current.name || "Supplier missing";
+    warning.hidden = !!current.name;
+    warning.textContent = current.name ? "" : "Check who supplies this product before sharing the draft.";
+    Array.from(choices.children).forEach(function (button, i) {
+      button.setAttribute("aria-pressed", String(i === index));
+    });
+    field.value = current.draft;
+    field.scrollTop = 0;
+    field.setAttribute("aria-label", "Edit quote request for " + current.label);
+    update();
+  }
+
+  name.hidden = quotes.length > 1;
+  choices.hidden = quotes.length < 2 || quotes.length > 5;
+  select.hidden = quotes.length <= 5;
+  if (quotes.length > 1) {
+    quotes.forEach(function (group, index) {
+      var label = group.name || "Check supplier · " + group.label;
+      if (!select.hidden) {
+        select.add(new Option(label, String(index)));
+      } else {
+        var button = document.createElement("button");
+        button.className = "btn";
+        button.type = "button";
+        button.textContent = label;
+        button.onclick = function () { choose(index); };
+        choices.appendChild(button);
+      }
+    });
+  }
+  select.onchange = function () { choose(select.selectedIndex); };
+  field.oninput = update;
+  reset.onclick = function () {
+    field.value = current.original;
+    update();
+    field.focus();
+  };
+  choose(0);
+}
+
 /**
- * Render Reorder+PO tab (table + PO pre + dead stock).
- * Idempotent: tbody + PO rebuilt from scratch.
+ * Filtering the table leaves the selected supplier and edited quotes intact.
  * @param {Object|null} close Close bundle.
  * cite:
  */
 function renderReorder(close) {
   var body = byId("reorderBody");
   var meta = byId("reorderMeta");
-  var po = byId("poPre");
   var dead = byId("deadStock");
   if (!close) {
     if (meta) {
@@ -1599,11 +1735,27 @@ function renderReorder(close) {
     }
     return;
   }
-  var rows = filteredReorder(close.reorder_sheet || []);
-  var total = (close.reorder_sheet || []).length;
-  if (meta) {
-    meta.textContent = rows.length + " of " + total + " products";
-  }
+  var items = close.reorder_sheet || [];
+  var rows = filteredReorder(items);
+  var total = items.length;
+  var single = total < 2;
+  byId("searchReorder").hidden = byId("sortReorder").hidden = single;
+  byId("filterUrgency").hidden = items.every(function (r) { return r.urgency === items[0].urgency; });
+  byId("btnCopyReorderCSV").disabled = !rows.length;
+  byId("btnCopyReorderCSV").textContent = single ? "Copy row as CSV" : "Copy visible rows as CSV";
+  byId("restockControls").hidden = !total;
+  byId("restockTable").hidden = !total;
+  byId("restockEmpty").hidden = !!total;
+  byId("restockHint").hidden = !total;
+  $all("#restockTable [data-sort]").forEach(function (button) {
+    button.disabled = single;
+    var key = button.dataset.sort;
+    var desc = key === "reorder_qty" || key === "sold_7d";
+    button.parentElement.setAttribute("aria-sort", !single && state.filters.sortReorder === key
+      ? (desc ? "descending" : "ascending") : "none");
+  });
+  meta.hidden = single;
+  meta.textContent = rows.length + " of " + total + " products";
   if (body) {
     body.innerHTML = "";
     if (!rows.length) {
@@ -1611,7 +1763,7 @@ function renderReorder(close) {
       var td0 = document.createElement("td");
       td0.colSpan = 8;
       td0.className = "muted";
-      td0.textContent = "No matching restock suggestions. Check the filters and inventory file.";
+      td0.textContent = "No products match. Clear your search or change the urgency filter.";
       tr0.appendChild(td0);
       body.appendChild(tr0);
     } else {
@@ -1632,7 +1784,7 @@ function renderReorder(close) {
         td(null, r.sold_7d);
         td(null, r.days_left);
         td("<b>" + esc(r.reorder_qty) + "</b>");
-        td(null, trunc(r.supplier || "—", 26));
+        td(null, supplierNameFor(r) || "Missing");
         var u = document.createElement("td");
         u.innerHTML = urgencyBadge(r.urgency);
         tr.appendChild(u);
@@ -1649,28 +1801,16 @@ function renderReorder(close) {
       });
     }
   }
-  var select = byId("supplierSelect");
-  var saved = select.value;
-  var all = (close.reorder_sheet || []).filter(function (row) { return row.reorder_qty > 0; });
-  var suppliers = Array.from(new Set(all.map(function (row) { return row.supplier || ""; })));
-  select.replaceChildren();
-  suppliers.forEach(function (name) { select.add(new Option(name || "Check supplier", name)); });
-  if (suppliers.includes(saved)) select.value = saved;
-  select.disabled = byId("btnCopyPO2").disabled = byId("btnDownloadPO").disabled = !suppliers.length;
-  select.onchange = function () {
-    var lines = all.filter(function (row) { return (row.supplier || "") === select.value; })
-      .map(function (row) { return "• " + row.product + " × " + row.reorder_qty; }).join("\n");
-    po.textContent = lines ? draftText(close, "quote") + "\n\n" + lines + "\n\n" + close.shop : "No restock request to prepare.";
-  };
-  select.onchange();
+  byId("quoteFilterNote").hidden = rows.length === total;
   if (dead) {
     dead.innerHTML = "";
     var dn = close.dead_stock_note || [];
     if (!dn.length) {
-      dead.textContent = "No slow stock flagged in these files.";
+      dead.hidden = true;
     } else {
       var b = document.createElement("b");
-      b.textContent = "Dead stock (" + dn.length + "): ";
+      dead.hidden = false;
+      b.textContent = "Slow-moving stock (" + dn.length + "): ";
       dead.appendChild(b);
       dn.slice(0, 3).forEach(function (x, i) {
         if (i) {
@@ -1696,7 +1836,7 @@ function renderReorder(close) {
 // unconfirmed refunds, repairs or deadlines into customer-facing messages.
 function draftText(close, kind) {
   var messages = {
-    en: ["Thanks for reaching out. I’m sorry for the trouble. Could you send your order number privately so I can look into it?", "Thanks for sharing your experience. I’m sorry something went wrong. Please message us privately so we can help.", "Could you confirm prices, availability and delivery dates for these items? Please wait for confirmation before shipping."],
+    en: ["Thanks for reaching out. I’m sorry for the trouble. Could you send your order number privately so I can look into it?", "Thanks for sharing your experience. I’m sorry something went wrong. Please message us privately so we can help.", "Hi, could you send me a price and delivery date for the items below? Please wait for my confirmation before shipping."],
     es: ["Gracias por escribirnos. Sentimos las molestias. ¿Nos envías el número de pedido por privado para revisarlo?", "Gracias por tu comentario. Lamentamos lo ocurrido. Escríbenos por privado para que podamos ayudarte.", "¿Podrían confirmar precios, disponibilidad y fechas de entrega? Esperen nuestra confirmación antes del envío."],
     zh: ["抱歉给您添麻烦了。请私信发一下订单号，方便我们核实情况。", "谢谢您的反馈。很抱歉给您带来不便，请私信联系我们处理。", "请确认以下商品的价格、库存和交货日期。请等我们确认后再发货。"],
     fr: ["Merci pour votre message. Veuillez nous excuser pour ce désagrément. Pouvez-vous envoyer le numéro de commande en privé ?", "Merci pour votre avis. Nous sommes désolés. Contactez-nous en privé pour que nous puissions vous aider.", "Pouvez-vous confirmer les prix, les stocks et la date de livraison ? Merci d’attendre notre accord avant tout envoi."],
@@ -2140,24 +2280,12 @@ function bindFilter(id, key, rerender, deb) {
  * cite: [app.js:filters]
  */
 function initSortHeaders() {
-  var ths = $all('th[data-sort]');
-  ths.forEach(function (th) {
-    th.addEventListener("click", function () {
-      var k = th.getAttribute("data-sort") || "days_left";
-      // Toggle: clicking same key flips direction for product only;
-      // others have fixed useful direction (see filteredReorder).
-      state.filters.sortReorder = k;
-      var sel = byId("sortReorder");
-      if (sel) {
-        try {
-          sel.value = k;
-        } catch (e) {
-          /* custom key like on_hand not in select — keep */
-        }
-      }
-      renderReorder(state.close);
-      toast("Sorted by " + k.replace(/_/g," ") + ".");
-    });
+  $all("#restockTable [data-sort]").forEach(function (button) {
+    button.onclick = function () {
+      var select = byId("sortReorder");
+      select.value = button.dataset.sort;
+      select.dispatchEvent(new Event("change"));
+    };
   });
 }
 
@@ -2209,12 +2337,12 @@ function initControls() {
     clearCache();
     location.replace(location.pathname);
   };
-  byId("btnCopyPO2").onclick = function () { copyEl("poPre"); };
+  byId("btnCopyPO2").onclick = function () { copyText(byId("poPre").value); };
   byId("btnCopyAllReplies").onclick = copyAllReplies;
   byId("btnCopyReorderCSV").onclick = copyReorderCSV;
   byId("btnCopyJSON").onclick = function () { copyEl("rawJSON"); };
   byId("btnDownloadJSON").onclick = function () { saveTextFile("close.json", safeStringify(state.close), "application/json"); };
-  byId("btnDownloadPO").onclick = function () { saveTextFile("quote-request.txt", byId("poPre").textContent, "text/plain"); };
+  byId("btnDownloadPO").onclick = function () { saveTextFile("quote-request.txt", byId("poPre").value, "text/plain"); };
   byId("btnTheme").onclick = cycleTheme;
 }
 
@@ -2244,13 +2372,7 @@ function copyReorderCSV() {
   var rows = filteredReorder(state.close.reorder_sheet || []);
   var lines = ["product,on_hand,sold_7d,days_left,reorder_qty_14d,supplier,urgency,citation"];
   rows.forEach(function (r) {
-    lines.push([r.product, r.on_hand, r.sold_7d, r.days_left, r.reorder_qty, r.supplier, r.urgency, r.citation].map(function (v) {
-      var s = String(v == null ? "" : v);
-      if (/[",\n]/.test(s)) {
-        return '"' + s.replace(/"/g, '""') + '"';
-      }
-      return s;
-    }).join(","));
+    lines.push([r.product, r.on_hand, r.sold_7d, r.days_left, r.reorder_qty, supplierNameFor(r), r.urgency, r.citation].map(reportCSVCell).join(","));
   });
   return copyText(lines.join("\n"));
 }
@@ -4368,7 +4490,7 @@ function _buildOfflineCfoBrief(close) {
       title: "Fund urgent 14-day restock (" + (urgentReorders.length || 1) + " SKU(s), " + fmtCfoUSD(restockCents / 100) + ")",
       impact_30d_cents: restockCents,
       impact_30d_usd: restockCents / 100,
-      action: "Send supplier PO draft to prevent stockouts on fastest-moving SKUs.",
+      action: "Review the suggested quantities and ask suppliers about prices and delivery dates.",
       citation: "[offline_preview:reorder_sheet]",
     });
   }
@@ -5041,6 +5163,12 @@ function boot() {
   var params = new URLSearchParams(location.search);
   if (["1","true"].includes(params.get("demo")) || ["#demo", "#cfoStudio"].includes(location.hash)) {
     loadDemo();
+  } else if (params.get("practice") === "mugs" && window.OMNI_PRACTICE) {
+    renderClose(null);
+    startPractice();
+  } else if (location.hash === "#new") {
+    renderClose(null);
+    byId("startClose").open = true;
   } else if (location.hash === "#templates") {
     renderClose(null);
     byId("templates").open = true;

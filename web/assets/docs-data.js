@@ -25,9 +25,9 @@
     unix: install("unix", "python3"),
     windows: install("windows", "python"),
     browser: setup("browser", "Explore a sample without uploading files.", [
-      ["See a shop report", "Compare sales, product costs and estimated profit.", "Open sample report", "./close/index.html?demo=1"],
-      ["Try the numbers", "Adjust costs and see how much profit remains.", "Open calculator", "#cash-studio"],
-      ["Prepare your files", "Learn which exports to use and where your data goes.", "Read the guide", "./guide/index.html#owner"]
+      ["See a shop report", "Check sales and costs for eight sample orders.", "Open sample report", "./close/index.html?demo=1"],
+      ["Plan for bills", "Change the restock budget and compare what’s left.", "Open profit calculator", "./guide/index.html?example=maya#calculator"],
+      ["Prepare your files", "Preview the columns or practice with a two-mug sale.", "See CSV templates", "./guide/index.html#files"]
     ]),
     docker: setup("docker", "Run these commands from the project folder with Docker Compose installed.", [
       ["Start the server", "Build and start the app in the background.", "docker compose up -d"],

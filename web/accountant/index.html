@@ -88,6 +88,32 @@
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     }
+    @media screen {
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #171717;
+        --bg-soft: #2b2b2d;
+        --card: #212121;
+        --border: #434347;
+        --border-strong: #65656b;
+        --ink: #f6f6f6;
+        --ink-soft: #d6d6dc;
+        --muted: #bdbdc6;
+        --faint: #acacb5;
+        --brand: #f6f6f6;
+        --brand-dark: #d6d6dc;
+        --brand-soft: #313134;
+        --green: #34c89a;
+        --green-dark: #64ddba;
+        --green-soft: #143c31;
+        --amber: #ffd68d;
+        --amber-soft: #442f12;
+        --red: #ffa99f;
+        --red-soft: #482323;
+      }
+      [data-theme="dark"] :is(.btn-p, .btn-g, .ap-badge, .stmt-pill) { color:var(--bg); }
+      [data-theme="dark"] :focus-visible { outline:3px solid #64ddba; outline-offset:3px; }
+    }
     /* ===================================================== */
     /* 1. Base                                               */
     /* ===================================================== */
@@ -120,85 +146,8 @@
     /* ===================================================== */
     /* 2. Header / nav                                       */
     /* ===================================================== */
-    header.top {
-      background:
-        var(--card);
-      border-bottom:
-        1px solid var(--border);
-      position:
-        sticky;
-      top:
-        0;
-      z-index:
-        10;
-    }
-    .wrap {
-      max-width:
-        72rem;
-      margin:
-        0 auto;
-      padding:
-        1rem 1.5rem;
-    }
-    .row {
-      display:
-        flex;
-      justify-content:
-        space-between;
-      align-items:
-        center;
-      gap:
-        1rem;
-      flex-wrap:
-        wrap;
-    }
-    .brand {
-      font-size:
-        1.25rem;
-      font-weight:
-        800;
-    }
-    .brand
-    .ind {
-      color:
-        var(--brand);
-    }
-    .sub {
-      font-size:
-        .75rem;
-      color:
-        var(--muted);
-    }
-    nav.links {
-      display:
-        flex;
-      gap:
-        .5rem;
-      flex-wrap:
-        wrap;
-      font-size:
-        .8rem;
-    }
-    nav.links
-    a {
-      color:
-        var(--brand);
-      text-decoration:
-        none;
-      border:
-        1px solid var(--border);
-      border-radius:
-        .5rem;
-      padding:
-        .25rem .6rem;
-      background:
-        #fff;
-    }
-    nav.links
-    a:hover {
-      background:
-        var(--brand-soft);
-    }
+    header.top { position:sticky; top:0; z-index:10; }
+    .wrap { max-width:72rem; margin:0 auto; padding:1rem 1.5rem; }
     /* ===================================================== */
     /* 3. Cards / grids                                      */
     /* ===================================================== */
@@ -298,7 +247,7 @@
       border:
         1px solid var(--border);
       background:
-        #fff;
+        var(--card);
       cursor:
         pointer;
       font-size:
@@ -366,7 +315,7 @@
       padding:
         .75rem;
       background:
-        #fff;
+        var(--card);
       color:
         var(--ink);
     }
@@ -390,7 +339,7 @@
       cursor:
         pointer;
       background:
-        #fff;
+        var(--card);
     }
     #dropZone.drag {
       border-color:
@@ -561,7 +510,7 @@
       font-size:
         .875rem;
       background:
-        #fff;
+        var(--card);
     }
     .warn.err {
       background:
@@ -865,7 +814,7 @@
       border:
         1px solid var(--border);
       background:
-        #fff;
+        var(--card);
     }
     .ap-chk.ok {
       border-color:
@@ -1032,8 +981,8 @@
       letter-spacing: .03em;
       padding: .22rem .65rem;
       border-radius: 999px;
-      background: #0d0d0d;
-      color: #fff;
+      background: var(--ink);
+      color: var(--card);
       max-width: 100%;
       overflow-wrap: anywhere;
     }
@@ -1059,19 +1008,19 @@
       padding: .18rem .5rem;
       border-radius: .4rem;
       border: 1px solid var(--border-strong);
-      background: #fff;
+      background: var(--card);
       color: var(--ink-soft);
       max-width: 100%;
       overflow-wrap: anywhere;
     }
     .stmt-chk.ok {
       border-color: #6ee7b7;
-      background: #fff;
+      background: var(--card);
       color: var(--green-dark);
     }
     .stmt-chk.bad {
       border-color: #fca5a5;
-      background: #fff;
+      background: var(--card);
       color: var(--red);
     }
     .stmt-table-wrap {
@@ -1124,7 +1073,7 @@
     .stmt-sec-cf {
       background: var(--amber-soft);
       border-color: #fde68a;
-      color: #92400e;
+      color: var(--amber);
     }
     .stmt-ratios-grid {
       display: grid;
@@ -1175,7 +1124,7 @@
     }
     .stmt-ratio-tag.warn {
       background: var(--amber-soft);
-      color: #92400e;
+      color: var(--amber);
       border-color: #fde68a;
     }
     .stmt-ratio-tag.bad {
@@ -1249,30 +1198,27 @@
           #000;
       }
     }
-    /* Calm OpenAI-like overrides */
-    body { background: #f7f7f8; color: #0d0d0d; -webkit-font-smoothing: antialiased; }
-    .topbar, header { background: rgba(247,247,248,0.9) !important; backdrop-filter: blur(12px); border-bottom: 1px solid #e5e5e5 !important; }
-    .card, .panel, .box, .kpi, .metric, .section-card { border-radius: 12px !important; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important; border-color: #e5e5e5 !important; }
-    .btn, button { border-radius: 999px !important; font-family: var(--sans) !important; }
+    body { -webkit-font-smoothing: antialiased; }
+    .card, .panel, .box, .kpi, .metric, .section-card { border-radius: 12px !important; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important; border-color: var(--border) !important; }
+    .btn, main button { border-radius: 999px !important; font-family: var(--sans) !important; }
     .btn-primary, button.primary, .primary { background: #0d0d0d !important; color: #fff !important; border-color: #0d0d0d !important; }
     h1,h2,h3 { letter-spacing: -0.02em; }
-    .muted, .subtle, .hint { color: #6e6e80 !important; }
+    .muted, .subtle, .hint { color: var(--muted) !important; }
     code, pre { border-radius: 8px !important; }
     [hidden] { display:none !important; }
     .review-title { font-size:clamp(1.75rem,4vw,2.6rem); line-height:1.16; letter-spacing:-.04em; }
     .review-links { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin:1rem 0 1.4rem; }
     .review-links a { color:inherit; text-decoration:underline; text-underline-offset:4px; font-size:.93rem; }
-    .review-intro { margin:.65rem 0; color:#484854; font-size:1rem; }
+    .review-intro { margin:.65rem 0; color:var(--ink-soft); font-size:1rem; }
     #reviewEntry summary, #comparePane summary { cursor:pointer; padding:.6rem 0; font-weight:600; }
-    #reviewEntry #dropZone { width:100%; padding:1.65rem 1rem; background:#f7f7f8; color:var(--ink); font-size:1rem; border-radius:.8rem !important; }
-    #reviewEntry #dropZone:is(.drag,:hover) { border-color:#0d8a6a; background:#ecfdf7; }
+    #reviewEntry #dropZone { width:100%; padding:1.65rem 1rem; background:var(--bg); color:var(--ink); font-size:1rem; border-radius:.8rem !important; }
+    #reviewEntry #dropZone:is(.drag,:hover) { border-color:var(--green-dark); background:var(--green-soft); }
     #reviewEntry a { color:inherit; font-size:.9rem; text-underline-offset:3px; }
     #reviewEntry #statusLine, .card > .tiny, .card .warn { font-size:.9rem; line-height:1.55; }
     #reviewEntry #statusLine, #reportHeadline { overflow-wrap:anywhere; }
     #reviewEntry .btn:disabled { opacity:.5; cursor:wait; }
     #compareStatus:empty { display:none; }
     #reviewEntry input, .card input[type="file"] { max-width:100%; }
-    .review-brand { display:flex; gap:.7rem; align-items:center; }
     @media(max-width:650px) { .wrap { padding:1rem; } .card { padding:1rem; } }
     #reviewEntry .btn, #comparePane .btn { min-height:2.65rem; }
     #reviewEntry .toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
@@ -1280,16 +1226,16 @@
     #reportPanels { margin:0; }
     #reportPanels, #auditPacketSection, #reviewEntry, #statementsStudio, #signoff { scroll-margin-top:8rem; }
     #reportPanels .card, #comparePane { overflow-wrap:anywhere; }
-    #reviewEntry :focus-visible, #comparePane :focus-visible { outline:3px solid #16765c; outline-offset:3px; }
+    #reviewEntry :focus-visible, #comparePane :focus-visible { outline:3px solid var(--green-dark); outline-offset:3px; }
     #comparePane { border-top:1px solid var(--border); padding-top:.65rem; margin-top:1rem; }
     #comparePane p, #comparePane label { font-size:.92rem; }
     #comparePane input { display:block; max-width:100%; margin:.6rem 0; }
     #comparison { width:100%; font-size:.93rem; font-variant-numeric:tabular-nums; border-collapse:collapse; }
     #comparison th, #comparison td { padding:.65rem .4rem; text-align:right; border-bottom:1px solid var(--border); }
     #comparison th:first-child { text-align:left; }
-    #comparison tbody tr:last-child { background:#f2f4f4; font-weight:650; }
-    #comparison td.up { color:#08684e; }
-    #comparison td.down { color:#b72c24; }
+    #comparison tbody tr:last-child { background:var(--bg-soft); font-weight:650; }
+    #comparison td.up { color:var(--green-dark); }
+    #comparison td.down { color:var(--red); }
     @media(max-width:650px) {
       header.top { position:static; }
       #reviewEntry, #reportPanels .card { padding:1rem; }
@@ -1297,48 +1243,24 @@
       #comparison tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
       #comparison tbody th { grid-column:1/-1; border:0; }
       #comparison td { font-size:.87rem; text-align:left; padding-top:0; }
-      #comparison td::before { content:attr(data-title); display:block; font-size:.76rem; color:#52525d; }
+      #comparison td::before { content:attr(data-title); display:block; font-size:.76rem; color:var(--ink-soft); }
     }
   </style>
+  <link rel="stylesheet" href="../assets/app-header.css?v=dbb223ba86">
+  <script src="../assets/app-header.js?v=3f2ffc3c85"></script>
 </head>
 <body>
-  <header
-    class="top"
-  >
-    <div
-      class="wrap row"
-    >
-      <div class="review-brand">
-        <img src="../close/icon.svg?v=22830da9d2" width="32" height="32" alt="">
-        <div>
-        <div
-          class="brand"
-        >
-          <span
-            class="ind"
-          >Omni-One</span>
-          Accountant
-        </div>
-        <div
-          class="sub"
-        >
-          Daily Close review
-        </div>
-        </div>
-      </div>
-      <nav
-        class="links"
-        aria-label="Related pages"
-      >
-        <a
-          href="../index.html"
-        >Portal</a>
-        <a
-          href="../guide/index.html"
-        >Guide</a>
-        <a
-          href="../close/index.html"
-        >Daily Close</a>
+  <header class="app-header top">
+    <div class="wrap">
+      <a class="brand" href="../index.html">
+        <img src="../close/icon.svg?v=22830da9d2" width="30" height="30" alt="">
+        Omni-One · Accountant
+      </a>
+      <nav aria-label="Applications">
+        <a href="../index.html">Portal</a>
+        <a href="../close/index.html">Daily Close</a>
+        <a href="../guide/index.html">Guide</a>
+        <button type="button" id="themeBtn" aria-label="Switch to dark mode">◐</button>
       </nav>
     </div>
   </header>
@@ -1838,7 +1760,7 @@
             id="vcpProofArea"
             rows="4"
             placeholder="Paste proof.json OR selective-disclosure disclosure_proof.json here (or load close.json above)…"
-            style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;padding:.55rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"
+            style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;padding:.55rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink)"
           ></textarea>
           <div class="toolbar" style="margin-top:.5rem">
             <button id="vcpVerifyBtn" class="btn btn-p" type="button">Check proof on this device</button>

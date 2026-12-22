@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 450" width="1120" height="450" role="img" aria-labelledby="title04 desc04">
-  <title id="title04">Profit after reserves Waterfall — Golden Demo Money Walk</title>
+  <title id="title04">Profit after costs and reserves</title>
   <desc id="desc04">Waterfall chart walking from $274.00 GMV minus $16.71 fees, minus $24.00 shipping, minus $64.20 COGS to $169.09 Est. profit (61.7%), then minus $42.27 Tax Vault (25%) and minus $40.00 Urgent Restock to $86.82 Remaining profit.</desc>
 
   <!-- Outer light card frame -->
   <rect x="2" y="2" width="1116" height="446" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
 
   <!-- Header -->
-  <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#0f172a">The Business Owner Money Walk — Profit after reserves Waterfall (Golden Demo)</text>
-  <text x="28" y="60" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">Why $274.00 in gross sales means $169.09 in Est. profit and $86.82 after example reserves (seed 42 · 8 orders)</text>
+  <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#0f172a">From sales to remaining profit</text>
+  <text x="28" y="60" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">Sample shop · 8 orders · Amounts in US dollars</text>
 
   <!-- Chart Plot Container -->
   <rect x="28" y="76" width="1064" height="278" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
@@ -29,7 +29,7 @@
   <!-- 1) GMV: $274.00 (0..274) => y=110, h=200 -->
   <rect x="94" y="110" width="86" height="200" rx="7" fill="#4f46e5"/>
   <text x="137" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#3730a3">$274.00</text>
-  <text x="137" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">GMV Sales</text>
+  <text x="137" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">Sales</text>
   <text x="137" y="346" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#64748b">100.0%</text>
 
   <!-- Connector 1->2 at y=110 -->
@@ -56,7 +56,7 @@
   <!-- 4) COGS: -$64.20 (233.29 -> 169.09) => y=140, h=46.9 -> ends at 186.6 -->
   <rect x="460" y="140" width="86" height="47" rx="5" fill="#e11d48"/>
   <text x="503" y="131" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#be123c">−$64.20</text>
-  <text x="503" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#334155">− COGS</text>
+  <text x="503" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#334155">− Goods</text>
   <text x="503" y="346" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#64748b">23.4%</text>
 
   <!-- Connector 4->5 at y=187 -->
@@ -75,7 +75,7 @@
   <!-- 6) Tax Vault (25%): -$42.27 (169.09 -> 126.82) => y=186.6, h=30.9 -> ends at 217.4 -->
   <rect x="704" y="187" width="86" height="31" rx="5" fill="#d97706"/>
   <text x="747" y="178" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#b45309">−$42.27</text>
-  <text x="747" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#334155">− Tax Vault</text>
+  <text x="747" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#334155">− Tax reserve</text>
   <text x="747" y="346" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#64748b">25% reserve</text>
 
   <!-- Connector 6->7 at y=218 -->
@@ -96,18 +96,18 @@
   <text x="996" y="225" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14.5" font-weight="900" fill="#065f46">$86.82</text>
   <text x="996" y="284" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#d1fae5">31.7%</text>
   <text x="996" y="330" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="900" fill="#065f46">= Remaining</text>
-  <text x="996" y="346" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#059669">Today ✓</text>
+  <text x="996" y="346" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#059669">Estimate</text>
 
   <!-- Bottom Summary Callout Cards -->
   <rect x="28" y="370" width="340" height="60" rx="10" fill="#eef2ff" stroke="#c7d2fe"/>
   <text x="44" y="394" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#3730a3">Est. profit: $169.09 (61.7% margin)</text>
-  <text x="44" y="416" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#4338ca">GMV − Fees − Shipping − Supplier COGS</text>
+  <text x="44" y="416" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#4338ca">Sales − fees − shipping − product costs</text>
 
   <rect x="386" y="370" width="348" height="60" rx="10" fill="#fffbeb" stroke="#fde68a"/>
-  <text x="402" y="394" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#92400e">Protected Reserves: $82.27</text>
-  <text x="402" y="416" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#78350f">$42.27 Tax Vault (25%) + $40.00 Tote PO (4.17× ROI)</text>
+  <text x="402" y="394" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#92400e">Set aside: $82.27</text>
+  <text x="402" y="416" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#78350f">$42.27 for taxes + $40 to restock 10 totes</text>
 
   <rect x="752" y="370" width="340" height="60" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
   <text x="768" y="394" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="900" fill="#065f46">Remaining profit: $86.82</text>
-  <text x="768" y="416" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#047857">Spend or draw guilt-free — taxes &amp; stock covered</text>
+  <text x="768" y="416" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#047857">Before other bills or tax adjustments</text>
 </svg>
