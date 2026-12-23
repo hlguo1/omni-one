@@ -438,6 +438,8 @@
     #replyCards article { min-width: 0; }
     .reply-card { display: flex; flex-direction: column; }
     .reply-draft { flex: 1 0 8rem; }
+    .reply-action-hint { margin:-.55rem 0 .8rem; color:var(--ink-soft); font-size:.88rem; }
+    #restockSourceNote { margin:.7rem 0 0; }
     .reply-meta .cite { flex-basis: 100%; }
     .reply-card.handled { border-color: var(--green); }
     .reply-card.handled .reply-who { color: var(--green-dark); }
@@ -548,7 +550,7 @@
     .btn:disabled { opacity: .55; cursor: not-allowed; }
     .btn { white-space: normal; }
     #tabs, #headlineTitle, #selectionTitle { scroll-margin-top: 6rem; }
-    .simple-view #panel-reorder tr > :last-child:not([colspan]) { display: none; }
+
     body th, body tbody tr:hover, body .verify-box { background: var(--bg); }
     @media (max-width: 720px) {
       .topbar { position: static; }
@@ -1347,7 +1349,7 @@ Generated from Omni-One Daily Close.
             <input id="taxVaultPct" type="number" min="0" max="50" step=".01" required value="25" aria-label="Tax reserve percentage">
             %
           </label>
-          <label class="no-print" for="vaultBillsInput">Other bills ($)
+          <label class="no-print" for="vaultBillsInput">Other bills to cover ($)
             <input id="vaultBillsInput" type="number" inputmode="decimal" step=".01" min="0" max="999999999" placeholder="0.00">
           </label>
           </div>
@@ -1451,6 +1453,7 @@ Generated from Omni-One Daily Close.
       >
         Slow-moving stock note: —
       </div>
+      <p id="restockSourceNote" class="small muted" hidden>Source details are available in Full view. Keep the original file for your records.</p>
       <section id="quoteBox" aria-labelledby="quoteTitle" hidden>
         <div class="quote-heading">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

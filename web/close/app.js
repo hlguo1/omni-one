@@ -1747,6 +1747,7 @@ function renderReorder(close) {
   byId("restockTable").hidden = !total;
   byId("restockEmpty").hidden = !!total;
   byId("restockHint").hidden = !total;
+  byId("restockSourceNote").hidden = !total || !document.body.classList.contains("simple-view");
   $all("#restockTable [data-sort]").forEach(function (button) {
     button.disabled = single;
     var key = button.dataset.sort;
@@ -1934,6 +1935,10 @@ function renderReplies(close) {
       reset.hidden = false;
     };
     card.appendChild(draft);
+    var hint = document.createElement("p");
+    hint.className = "reply-action-hint";
+    hint.textContent = "Copy this draft, then paste and send it yourself. Nothing is sent here.";
+    card.appendChild(hint);
     var mrow = document.createElement("div");
     mrow.className = "reply-meta";
     var cite = document.createElement("span");
@@ -2282,6 +2287,7 @@ function bindFilter(id, key, rerender, deb) {
 function initSortHeaders() {
   $all("#restockTable [data-sort]").forEach(function (button) {
     button.onclick = function () {
+      if (button.disabled) return;
       var select = byId("sortReorder");
       select.value = button.dataset.sort;
       select.dispatchEvent(new Event("change"));
@@ -5052,6 +5058,7 @@ function initV2Controls() {
     taxInp.addEventListener("blur", onTaxChange);
   }
   byId("vaultBillsInput").oninput = function () { renderSafeToSpend(state.close); };
+  byId("taxVaultPct").oninput = function () { renderSafeToSpend(state.close); };
   bindClick("btnRunCfo", function () { runCfoBrief(); });
   bindClick("btnDownloadCfoHtml", function () { downloadCfoHtml(); });
   bindClick("btnVerifyTop", function () { switchTab("proof"); verifyCurrentClose(); });
