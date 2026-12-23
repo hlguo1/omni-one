@@ -2,8 +2,11 @@
 (function () {
   const root = document.documentElement;
   const key = "omni_showcase_theme";
+  const previousCloseKey = "close_theme";
   try {
-    root.dataset.theme = localStorage.getItem(key) === "dark" ? "dark" : "light";
+    const saved = localStorage.getItem(key) || localStorage.getItem(previousCloseKey);
+    root.dataset.theme = saved === "dark" ? "dark" : "light";
+    localStorage.setItem(key, root.dataset.theme);
   } catch (_) {
     root.dataset.theme = "light";
   }

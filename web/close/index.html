@@ -1997,7 +1997,7 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
       try {
         var root = document.documentElement;
         var saved = null;
-        try { saved = localStorage.getItem("close_theme"); } catch (e) { saved = null; }
+        try { saved = localStorage.getItem("omni_showcase_theme") || localStorage.getItem("close_theme"); } catch (e) { saved = null; }
         if (saved === "light" || saved === "dark") { root.setAttribute("data-theme", saved); }
       } catch (e) { /* private mode — ignore [index.html:theme] */ }
       // Register service worker for offline shell: sw.js (CLOSE_V1, cache-first).

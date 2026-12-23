@@ -196,7 +196,7 @@ var LS = {
   shop: "close_shop",
   seed: "close_seed",
   last: "close_last",
-  theme: "close_theme",
+  theme: "omni_showcase_theme",
   tab: "close_tab",
   viewMode: "close_view_mode",
   taxPct: "close_tax_pct",
@@ -2350,6 +2350,8 @@ function initControls() {
   byId("btnDownloadJSON").onclick = function () { saveTextFile("close.json", safeStringify(state.close), "application/json"); };
   byId("btnDownloadPO").onclick = function () { saveTextFile("quote-request.txt", byId("poPre").value, "text/plain"); };
   byId("btnTheme").onclick = cycleTheme;
+  byId("btnTheme").setAttribute("aria-label",
+    document.documentElement.getAttribute("data-theme") === "dark" ? "Switch to light mode" : "Switch to dark mode");
 }
 
 /**
@@ -2423,10 +2425,9 @@ function applyTheme(t) {
     t = "auto";
   }
   if (t === "auto") {
-    root.setAttribute("data-theme", "auto");
-  } else {
-    root.setAttribute("data-theme", t);
+    t = "light";
   }
+  root.setAttribute("data-theme", t);
   try {
     localStorage.setItem(LS.theme, t);
   } catch (e) {
@@ -2445,7 +2446,7 @@ function cycleTheme() {
   } catch (e) {
     cur = "auto";
   }
-  var nx = cur === "auto" ? "light" : cur === "light" ? "dark" : "auto";
+  var nx = cur === "dark" ? "light" : "dark";
   applyTheme(nx);
   toast("Theme: " + nx + ".");
 }
@@ -2457,9 +2458,9 @@ function cycleTheme() {
 function initTheme() {
   var t = "auto";
   try {
-    t = localStorage.getItem(LS.theme) || "auto";
+    t = localStorage.getItem(LS.theme) || localStorage.getItem("close_theme") || "light";
   } catch (e) {
-    t = "auto";
+    t = "light";
   }
   applyTheme(t);
 }
