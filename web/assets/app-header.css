@@ -1,0 +1,56 @@
+/* Application navigation shared by Guide and Accountant. */
+.app-header {
+  --nav-line: #dddde1;
+  background: var(--card);
+  color: #151516;
+  border-bottom: 1px solid var(--nav-line);
+  font: 1rem/1.55 system-ui,sans-serif;
+}
+[data-theme="dark"] .app-header {
+  --nav-line: #434347;
+  color: #f6f6f6;
+}
+.app-header .wrap, .app-header nav, .app-header .brand {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  flex-wrap: wrap;
+}
+.app-header .wrap {
+  justify-content: space-between;
+  padding-block: 1rem;
+}
+.app-header .brand {
+  flex-wrap: nowrap;
+  gap: .6rem;
+  font-weight: 650;
+  color: inherit;
+  text-decoration: none;
+}
+.app-header nav :is(a,button) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: .55rem .95rem;
+  min-height: 42px;
+  border: 1px solid var(--nav-line);
+  border-radius: 2rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: .92rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+.app-header nav button { padding-inline: 0; width: 42px; }
+.app-header nav button:hover { background: var(--bg); }
+.app-header a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.app-header :focus-visible { outline: 3px solid #478ac4; outline-offset: 3px; }
+@media (max-width:730px) {
+  .app-header nav { gap: .4rem; }
+  .app-header nav :is(a,button) { font-size: .86rem; }
+  .app-header nav a { padding: .52rem .7rem; }
+}
+@media (max-width:350px) {
+  .app-header nav a { padding-inline: .48rem; }
+}

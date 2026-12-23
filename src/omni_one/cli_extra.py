@@ -68,7 +68,7 @@ import zipfile as _zipfile
 from collections.abc import Mapping as _Mapping
 from collections.abc import Sequence as _Sequence
 from pathlib import Path as _Path
-from typing import Optional, Any as _Any
+from typing import Any as _Any
 
 __all__ = [
     "weekly_trend",
@@ -250,7 +250,7 @@ def close_for_folder(
     return build_daily_close(events, briefing, scen, shop=shop)
 
 
-def _read_close_json(close_dir: str | _Path) -> Optional[dict[str, _Any] ]:
+def _read_close_json(close_dir: str | _Path) -> dict[str, _Any] | None:
     """Read ``close.json`` from a close output dir, or None if absent.
 
     Citation: src/omni_one/cli_extra.py:_read_close_json (stdlib json).
@@ -542,9 +542,9 @@ def _profit_sort_key(row: dict[str, _Any]) -> tuple[float, str]:
 
 
 def multi_shop_compare(
-    shops: _Mapping[str, str | Optional[_Path] ] = None,
-    shop_to_folder: _Mapping[str, str | Optional[_Path] ] = None,
-    mapping: _Mapping[str, str | Optional[_Path] ] = None,
+    shops: _Mapping[str, str | _Path] | None = None,
+    shop_to_folder: _Mapping[str, str | _Path] | None = None,
+    mapping: _Mapping[str, str | _Path] | None = None,
     title: str = "MULTI-SHOP COMPARE",
     **kwargs: _Any,
 ) -> str:
@@ -575,7 +575,7 @@ def multi_shop_compare(
         True
     """
     # Resolve aliases deterministically (explicit > alias > kwarg alias).
-    resolved: _Mapping[str, str | Optional[_Path] ] = shops
+    resolved: _Mapping[str, str | _Path] | None = shops
     if resolved is None:
         resolved = shop_to_folder
     if resolved is None:
@@ -770,7 +770,7 @@ def _sha256_file(path: _Path) -> str:
 
 def accountant_pack(
     close_dir: str | _Path,
-    out_zip: str | Optional[_Path ] = None,
+    out_zip: str | _Path | None = None,
     include_manifest: bool = True,
 ) -> str:
     """Zip a daily-close bundle dir into one accountant-friendly zip.
@@ -971,7 +971,7 @@ def register_shop_commands(app: _Any) -> _Any:
 
     @_typer_command(app, "shop-weekly")
     def shop_weekly(
-        folders: Optional[list[str] ] = _folders_arg,
+        folders: list[str] | None = _folders_arg,
     ) -> None:
         """Print WEEKLY TREND markdown across day folders."""
         from rich.console import Console as _Console
@@ -984,7 +984,7 @@ def register_shop_commands(app: _Any) -> _Any:
 
     @_typer_command(app, "shop-compare")
     def shop_compare(
-        pairs: Optional[list[str] ] = _pairs_arg,
+        pairs: list[str] | None = _pairs_arg,
     ) -> None:
         """Print MULTI-SHOP COMPARE ranked table."""
         from rich.console import Console as _Console
@@ -1071,7 +1071,7 @@ def _demo_text() -> str:
     return "\n\n".join([weekly, compare, "CRON LINE:", cron])
 
 
-def main(argv: Optional[list[str] ] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Minimal stdlib CLI for smoke checks (no typer required).
 
     Usage:

@@ -248,7 +248,7 @@ def test_mcp_v21_four_new_tools_via_tools_call(tmp_path: Path):
         assert dig["bytes"] > 1000
         assert len(dig["sha256"]) == 64
         assert "html" not in dig
-        assert dig["out_path"] == str(out_file)
+        assert dig["out_path"] == str(out_file.resolve())
         assert out_file.exists() and "Omni-One Morning Brief" in out_file.read_text(encoding="utf-8")
     finally:
         out_file.unlink(missing_ok=True)

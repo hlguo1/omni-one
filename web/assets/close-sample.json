@@ -5,6 +5,7 @@
   "kpis": {
     "gmv": 274.0,
     "fees": 16.71,
+    "fees_estimated": true,
     "shipping": 24.0,
     "net": 233.29,
     "cogs": 64.2,

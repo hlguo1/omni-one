@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any
 
 import typer
 
@@ -20,7 +20,7 @@ def cap_table_command(
         "--demo/--no-demo",
         help="Simulate built-in Series A cap table (2 YC Post-Money SAFEs, Bridge Note & Option Pool Shuffle)",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -37,32 +37,32 @@ def cap_table_command(
         "--round-name",
         help="Priced financing round name (default 'Series A')",
     ),
-    pre_money: Optional[float ] = typer.Option(
+    pre_money: float | None = typer.Option(
         None,
         "--pre-money",
         help="Override pre-money valuation in USD (> 0)",
     ),
-    new_money: Optional[float ] = typer.Option(
+    new_money: float | None = typer.Option(
         None,
         "--new-money",
         help="Override new money invested in USD (>= 0)",
     ),
-    pool_pct: Optional[float ] = typer.Option(
+    pool_pct: float | None = typer.Option(
         None,
         "--pool-pct",
         help="Override target post-closing unallocated option pool % (0 <= pct < 100)",
     ),
-    liq_multiple: Optional[float ] = typer.Option(
+    liq_multiple: float | None = typer.Option(
         None,
         "--liq-multiple",
         help="Override liquidation preference multiple (>= 0, e.g. 1.0, 2.0)",
     ),
-    participating: Optional[bool ] = typer.Option(
+    participating: bool | None = typer.Option(
         None,
         "--participating/--non-participating",
         help="Override participating preferred (double-dip) liquidation preference",
     ),
-    exits: Optional[str ] = typer.Option(
+    exits: str | None = typer.Option(
         None,
         "--exits",
         help="Optional comma-separated exit valuations in USD (e.g. '8000000,20000000,50000000')",
@@ -70,7 +70,7 @@ def cap_table_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -84,7 +84,7 @@ def cap_table_command(
 
     _ = seed
     try:
-        exits_list: list[float | Optional[Decimal] ] = None
+        exits_list: list[float | Decimal] | None = None
         if exits is not None:
             raw_tokens = [tok.strip() for tok in exits.split(",") if tok.strip()]
             if not raw_tokens:
@@ -147,7 +147,7 @@ def intercompany_command(
         "--demo/--no-demo",
         help="Consolidate built-in 3-entity holding group (US-OPCO USD, UK-SUBCO GBP, IP-HOLDCO USD)",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -172,7 +172,7 @@ def intercompany_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -228,7 +228,7 @@ def debt_covenants_command(
         "--demo/--no-demo",
         help="Audit built-in 4-facility corporate debt portfolio (Term Loan, SOFR Revolver, Shopify Capital RBF, ASC 842 Lease)",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -253,7 +253,7 @@ def debt_covenants_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -309,7 +309,7 @@ def rev_rec_command(
         "--demo/--no-demo",
         help="Run built-in 4-contract ASC 606 multi-element deferred revenue waterfall (report_period 2026-12)",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -330,7 +330,7 @@ def rev_rec_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -381,7 +381,7 @@ def treasury_sweep_command(
         "--demo/--no-demo",
         help="Optimize built-in $1.45M multi-bank corporate cash portfolio & US T-Bill ladder",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -398,12 +398,12 @@ def treasury_sweep_command(
         "--as-of-date",
         help="Valuation and transfer settlement date in YYYY-MM-DD format (default '2026-12-07')",
     ),
-    state_tax_pct: Optional[float ] = typer.Option(
+    state_tax_pct: float | None = typer.Option(
         None,
         "--state-tax-pct",
         help="Optional marginal state income tax rate override % (e.g. 9.3 for CA Treasury state-tax exemption)",
     ),
-    federal_tax_pct: Optional[float ] = typer.Option(
+    federal_tax_pct: float | None = typer.Option(
         None,
         "--federal-tax-pct",
         help="Optional marginal federal income tax rate override % (e.g. 24.0)",
@@ -411,7 +411,7 @@ def treasury_sweep_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -469,7 +469,7 @@ def inventory_costing_command(
         "--demo/--no-demo",
         help="Audit built-in 3-SKU ASC 330 inventory costing fixture (FIFO / LIFO / WAC + LCNRV write-downs)",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -491,7 +491,7 @@ def inventory_costing_command(
         "--method",
         help="Active cost-flow reporting method: FIFO|LIFO|WEIGHTED_AVERAGE",
     ),
-    tax_rate_pct: Optional[float ] = typer.Option(
+    tax_rate_pct: float | None = typer.Option(
         None,
         "--tax-rate-pct",
         help="Optional marginal tax rate override % (0-100) for LIFO Reserve tax-shield math",
@@ -499,7 +499,7 @@ def inventory_costing_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -557,7 +557,7 @@ def tax_provision_command(
         "--demo/--no-demo",
         help="Compute built-in C-Corp ASC 740 tax provision, IRC §41 R&D credit & IRC §6655 safe-harbor fixture",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -574,12 +574,12 @@ def tax_provision_command(
         "--tax-year",
         help="Corporate tax year (1900-2999, default 2026)",
     ),
-    federal_rate_pct: Optional[float ] = typer.Option(
+    federal_rate_pct: float | None = typer.Option(
         None,
         "--federal-rate-pct",
         help="Optional federal statutory corporate tax rate override % (0-100, default 21.0)",
     ),
-    state_rate_pct: Optional[float ] = typer.Option(
+    state_rate_pct: float | None = typer.Option(
         None,
         "--state-rate-pct",
         help="Optional blended state/local corporate tax rate override % (0-100)",
@@ -587,7 +587,7 @@ def tax_provision_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -645,7 +645,7 @@ def board_pack_command(
         "--demo/--no-demo",
         help="Orchestrate all 8 canonical deterministic engines into a Merkle-of-Merkles Board Pack",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -671,7 +671,7 @@ def board_pack_command(
         "--include-html/--no-html",
         help="Include zero-CDN strict-CSP printable HTML executive packet in output (default True)",
     ),
-    html_out: Optional[str ] = typer.Option(
+    html_out: str | None = typer.Option(
         None,
         "--html-out",
         help="Optional output path to write zero-CDN strict-CSP board_pack.html",
@@ -679,7 +679,7 @@ def board_pack_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -720,7 +720,7 @@ def board_pack_command(
                 "Pass --demo or --input PATH to generate 8-engine Merkle-of-Merkles Board Pack."
             )
 
-        written_html_path: Optional[str ] = None
+        written_html_path: str | None = None
         if html_out:
             target = Path(html_out).expanduser()
             if target.exists() and target.is_dir():
@@ -763,7 +763,7 @@ def lease_accounting_command(
         "--demo/--no-demo",
         help="Audit built-in 3-lease ASC 842 / IFRS 16 portfolio (Operating + Finance, free rent & escalations)",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -788,7 +788,7 @@ def lease_accounting_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",
@@ -844,7 +844,7 @@ def valuation_command(
         "--demo/--no-demo",
         help="Run built-in 5-year CAPM/WACC DCF, 5x5 sensitivity matrix & Comps Football Field valuation",
     ),
-    input_file: Optional[str ] = typer.Option(
+    input_file: str | None = typer.Option(
         None,
         "--input",
         "--file",
@@ -860,17 +860,17 @@ def valuation_command(
         "--valuation-date",
         help="ISO YYYY-MM-DD valuation date (default '2026-12-31')",
     ),
-    wacc_pct: Optional[float ] = typer.Option(
+    wacc_pct: float | None = typer.Option(
         None,
         "--wacc-pct",
         help="Optional explicit WACC override in percent (0 < wacc <= 100, must exceed terminal growth)",
     ),
-    terminal_growth_pct: Optional[float ] = typer.Option(
+    terminal_growth_pct: float | None = typer.Option(
         None,
         "--terminal-growth-pct",
         help="Optional Gordon Growth perpetuity rate override in percent (>= 0, strictly < WACC)",
     ),
-    exit_multiple: Optional[float ] = typer.Option(
+    exit_multiple: float | None = typer.Option(
         None,
         "--exit-multiple",
         help="Optional terminal Year-5 Exit EBITDA multiple override (e.g. 9.0)",
@@ -878,7 +878,7 @@ def valuation_command(
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
-    out: Optional[str ] = typer.Option(
+    out: str | None = typer.Option(
         None,
         "--out",
         help="Optional output file path to write JSON, Markdown, or terminal report",

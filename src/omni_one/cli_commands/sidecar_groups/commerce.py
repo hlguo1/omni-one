@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any
 
 import typer
 
@@ -22,15 +22,15 @@ from omni_one.cli_commands.sidecar_groups.common import (
 
 
 def digest(
-    close_dir: Optional[str ] = typer.Option(None, "--close-dir", help="Existing close bundle directory"),
-    folder: Optional[str ] = typer.Option(None, "--folder", help="Shop folder to close and render"),
+    close_dir: str | None = typer.Option(None, "--close-dir", help="Existing close bundle directory"),
+    folder: str | None = typer.Option(None, "--folder", help="Shop folder to close and render"),
     demo: bool = typer.Option(False, "--demo", help="Render Morning Brief from deterministic demo close"),
     seed: int = typer.Option(42, "--seed"),
     shop: str = typer.Option("our shop", "--shop"),
     locale: str = typer.Option("en", "--locale"),
     sales_tax: float = typer.Option(0.0, "--sales-tax", help="Sales tax escrow rate % (0..25)"),
     income_tax: float = typer.Option(25.0, "--income-tax", help="Income tax reserve rate % (0..60)"),
-    cash_on_hand: Optional[float ] = typer.Option(None, "--cash-on-hand", help="Current bank cash balance (USD)"),
+    cash_on_hand: float | None = typer.Option(None, "--cash-on-hand", help="Current bank cash balance (USD)"),
     out: str = typer.Option("./morning_brief.html", "--out", help="Output HTML file path"),
 ):
     """DIGEST: render a zero-CDN, print-ready Morning Brief HTML with inline SVG charts & Tax Vault."""
@@ -39,7 +39,7 @@ def digest(
     from omni_one.packs.digest_html import render_morning_brief_html
     from omni_one.packs.tax_cash_reserve import compute_tax_cash_reserve
 
-    proof_obj: Optional[dict[str, Any] ] = None
+    proof_obj: dict[str, Any] | None = None
     if close_dir:
         cdir = Path(close_dir).expanduser()
         c_file = cdir / "close.json"
@@ -90,7 +90,7 @@ def sentinel_command(
     no_drift: bool = typer.Option(
         False, "--no-drift", help="Disable injected late-period fee/COGS drift in demo series"
     ),
-    series_json: Optional[str ] = typer.Option(
+    series_json: str | None = typer.Option(
         None, "--series-json", help="Path to JSON file containing a list of close/history dicts"
     ),
     markdown: bool = typer.Option(False, "--markdown", help="Render GFM Markdown report"),
@@ -151,7 +151,7 @@ def sentinel_command(
 
 
 def notify_command(
-    folder: Optional[str ] = typer.Option(None, "--folder", help="Seller data folder"),
+    folder: str | None = typer.Option(None, "--folder", help="Seller data folder"),
     demo: bool = typer.Option(False, "--demo", help="Build notification from deterministic golden demo shop"),
     seed: int = typer.Option(42, "--seed", help="Demo seed"),
     shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
@@ -162,7 +162,7 @@ def notify_command(
     include_sentinel: bool = typer.Option(
         False, "--include-sentinel", help="Attach Margin Sentinel early-warning alerts"
     ),
-    out: Optional[str ] = typer.Option(None, "--out", help="Optional output file path"),
+    out: str | None = typer.Option(None, "--out", help="Optional output file path"),
     html_only: bool = typer.Option(
         False, "--html-only", help="For --channel email, emit raw inline-CSS HTML instead of JSON"
     ),
@@ -193,7 +193,7 @@ def notify_command(
 
     tax_res = compute_tax_cash_reserve(c, income_tax_rate_pct=tax_rate)
 
-    sentinel_report: Optional[dict[str, Any] ] = None
+    sentinel_report: dict[str, Any] | None = None
     if include_sentinel:
         if folder and not demo:
             hist_series = list(CloseMemory().get_history(shop=shop, limit=60).get("series") or [])
@@ -230,7 +230,7 @@ def notify_command(
 
 
 def fee_audit_command(
-    folder: Optional[str ] = typer.Option(None, "--folder", help="Seller data folder with order/payout CSVs"),
+    folder: str | None = typer.Option(None, "--folder", help="Seller data folder with order/payout CSVs"),
     demo: bool = typer.Option(False, "--demo", help="Audit deterministic multi-channel demo fee stream"),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
@@ -299,7 +299,7 @@ def fee_audit_command(
 
 
 def cohorts_command(
-    folder: Optional[str ] = typer.Option(
+    folder: str | None = typer.Option(
         None, "--folder", help="Seller data folder with order CSVs"
     ),
     demo: bool = typer.Option(
@@ -356,7 +356,7 @@ def cohorts_command(
 
 
 def pricing_command(
-    folder: Optional[str ] = typer.Option(
+    folder: str | None = typer.Option(
         None, "--folder", help="Seller data folder to optimize SKU pricing for"
     ),
     demo: bool = typer.Option(
@@ -423,13 +423,13 @@ def landed_cost_command(
     basis: str = typer.Option(
         "value", "--basis", help="Allocation basis: value|weight|units|volume"
     ),
-    freight: Optional[float ] = typer.Option(
+    freight: float | None = typer.Option(
         None, "--freight", help="Inbound freight cost in USD (overrides demo $420)"
     ),
-    brokerage: Optional[float ] = typer.Option(
+    brokerage: float | None = typer.Option(
         None, "--brokerage", help="Customs brokerage fee in USD (overrides demo $145)"
     ),
-    insurance: Optional[float ] = typer.Option(
+    insurance: float | None = typer.Option(
         None, "--insurance", help="Marine/transit insurance in USD (overrides demo $65)"
     ),
     target_margin: float = typer.Option(
@@ -478,7 +478,7 @@ def landed_cost_command(
 
 
 def dead_stock_command(
-    folder: Optional[str ] = typer.Option(
+    folder: str | None = typer.Option(
         None, "--folder", help="Seller data folder to audit inventory dead stock for"
     ),
     demo: bool = typer.Option(
@@ -543,7 +543,7 @@ def ad_roas_command(
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
     shop: str = typer.Option("our shop", "--shop", help="Shop display name"),
-    margin_pct: Optional[float ] = typer.Option(
+    margin_pct: float | None = typer.Option(
         None,
         "--margin-pct",
         help="Explicit contribution margin % (0 < m <= 100; defaults to 55.0%)",
@@ -602,7 +602,7 @@ def rebalance_command(
         help="Plan transfers for built-in 4-warehouse x 4-SKU demo network",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: Optional[str ] = typer.Option(
+    file: str | None = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"nodes": [...], "lanes": [...]} or node-SKU list) or CSV',
@@ -692,7 +692,7 @@ def promo_audit_command(
         help="Audit built-in 19-order Q4 DTC promo & discount-stacking demo stream",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: Optional[str ] = typer.Option(
+    file: str | None = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"orders": [...]} or order list) or CSV',
@@ -781,7 +781,7 @@ def suppliers_command(
         help="Audit built-in 14-PO, 4-supplier OTIF scorecard & unit cost-creep demo",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: Optional[str ] = typer.Option(
+    file: str | None = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"pos": [...]} or PO list) or CSV of purchase orders',
@@ -865,7 +865,7 @@ def shipping_audit_command(
         help="Audit built-in 16-shipment, 4-carrier (UPS/FedEx/USPS/DHL) DIM & GSR demo",
     ),
     seed: int = typer.Option(42, "--seed", help="Deterministic demo seed"),
-    file: Optional[str ] = typer.Option(
+    file: str | None = typer.Option(
         None,
         "--file",
         help='Path to JSON file ({"shipments": [...]} or shipment list) or CSV of parcel invoices',

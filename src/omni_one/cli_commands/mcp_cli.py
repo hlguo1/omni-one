@@ -1,8 +1,6 @@
 """MCP CLI sub-application (`omni-one mcp serve|install|uninstall|inspect`)."""
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 
 from omni_one.cli_commands.common import _print_table, console
@@ -23,10 +21,10 @@ def mcp_install(
     client: str = typer.Option("print", "--client", help="Client: claude|claude-code|cursor|windsurf|print"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview diff without modifying disk"),
     project: bool = typer.Option(False, "--project", help="Write project-local config (claude-code/cursor/windsurf)"),
-    config_path: Optional[str ] = typer.Option(None, "--config-path", help="Explicit config JSON file path"),
+    config_path: str | None = typer.Option(None, "--config-path", help="Explicit config JSON file path"),
     name: str = typer.Option("omni-one", "--name", help="Server key name under mcpServers"),
-    data_dir: Optional[str ] = typer.Option(None, "--data-dir", help="Optional OMNI_DATA_DIR env override"),
-    allowed_root: Optional[str ] = typer.Option(None, "--allowed-root", help="Optional ALLOWED_ROOT env override"),
+    data_dir: str | None = typer.Option(None, "--data-dir", help="Optional OMNI_DATA_DIR env override"),
+    allowed_root: str | None = typer.Option(None, "--allowed-root", help="Optional ALLOWED_ROOT env override"),
 ):
     """Safely install Omni-One's MCP server into Claude Desktop, Claude Code, Cursor, or Windsurf."""
     from omni_one.packs.mcp_install import install_mcp_config
@@ -66,7 +64,7 @@ def mcp_uninstall(
     name: str = typer.Option("omni-one", "--name", help="Server key name under mcpServers"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview removal without modifying disk"),
     project: bool = typer.Option(False, "--project", help="Target project-local config"),
-    config_path: Optional[str ] = typer.Option(None, "--config-path", help="Explicit config JSON file path"),
+    config_path: str | None = typer.Option(None, "--config-path", help="Explicit config JSON file path"),
 ):
     """Safely remove Omni-One's MCP server entry from a client's config."""
     from omni_one.packs.mcp_install import uninstall_mcp_config

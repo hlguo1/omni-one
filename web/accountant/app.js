@@ -160,7 +160,7 @@ function accFmtPct(n) {
  * cite: [app.js:num]
  */
 function accNum(v, fb) {
-  var fallback = (typeof fb === "number" && isFinite(fb)) ? fb : 0;
+  var fallback = typeof fb === "number" ? fb : 0;
   if (v == null || v === "") {
     return fallback;
   }
@@ -173,6 +173,7 @@ function accNum(v, fb) {
   if (m) {
     s = "-" + m[1];
   }
+  if (!s) return fallback;
   var n = Number(s);
   return isFinite(n) ? n : fallback;
 }
@@ -578,7 +579,7 @@ function parseCloseCSV(text) {
   try {
     var s = stripBOM(String(text == null ? "" : text));
     if (s.trim() === "") {
-      out.parseNotes.push("empty input — paste close.csv or press Sample data");
+      out.parseNotes.push("empty input — paste close.csv or choose Try a sample report");
       return out;
     }
     var split = splitCSVRows(s);
@@ -610,7 +611,7 @@ function parseCloseCSV(text) {
       });
       var head = cells.join("|").toLowerCase();
       // Section headers (accept both comma and semicolon originals).
-      if (cells[0].toLowerCase() === "metric" && cells[1].toLowerCase() === "value") {
+      if (cells[0].toLowerCase() === "metric" && (cells[1] || "").toLowerCase() === "value") {
         mode = "metrics";
         continue;
       }
@@ -664,8 +665,17 @@ function parseCloseCSV(text) {
       }
     }
     // Normalise metrics into numeric kpis.
+    out.shop = metricMap.shop || "";
+    out.reviewId = _vcpPureSha256Hex(s);
     var bestRaw = metricMap["best_seller"] || "";
+    if (bestRaw.startsWith("{")) {
+      try {
+        var best = JSON.parse(bestRaw);
+        if (best.product) bestRaw = best.product + (best.qty == null ? "" : " × " + best.qty);
+      } catch (_) { /* Older exports can contain a plain-text product description. */ }
+    }
     out.kpis = {
+      fees_estimated: String(metricMap.fees_estimated).toLowerCase() === "true",
       gmv: accNum(metricMap["gmv"], NaN),
       fees: accNum(metricMap["fees"], NaN),
       shipping: accNum(metricMap["shipping"], NaN),
@@ -794,6 +804,7 @@ function normalizeCloseObject(obj) {
       best = (best.product || "") + " x" + (best.qty != null ? best.qty : "?");
     }
     out.kpis = {
+      fees_estimated: k.fees_estimated === true,
       gmv: accNum(k.gmv, NaN),
       fees: accNum(k.fees, NaN),
       shipping: accNum(k.shipping, NaN),
@@ -855,6 +866,7 @@ function normalizeCloseObject(obj) {
     } catch (e) {
       blob = String(obj.headline || "") + String(obj.po_draft || "");
     }
+    out.reviewId = _vcpPureSha256Hex(blob);
     var m = blob.match(/\[[^\[\]]+\.(csv|txt|py|json):[^\]]+\]/g);
     out.citationsFound = m ? m.length : 0;
     // Also count citation fields directly (more precise than regex).
@@ -1010,14 +1022,14 @@ function validateClose(close, pl) {
     warns.push({
       code: "V1_PROFIT_GT_GMV",
       severity: "error",
-      message: "Impossible: true profit (" + accFmtUSD(profit) + ") exceeds GMV (" + accFmtUSD(gmv) + "). Profit is a subset of GMV — check for a sign error or a missing cost row."
+      message: "Recomputed profit exceeds sales. Check for credits or incorrect cost signs."
     });
   }
   if (isFinite(statedProfit) && isFinite(gmv) && statedProfit > gmv + 1e-9) {
     warns.push({
       code: "V1_STATED_PROFIT_GT_GMV",
       severity: "error",
-      message: "Impossible: stated profit (" + accFmtUSD(statedProfit) + ") exceeds GMV (" + accFmtUSD(gmv) + "). Profit cannot be bigger than gross sales — check the true_profit row."
+      message: "Impossible: stated profit (" + accFmtUSD(statedProfit) + ") exceeds GMV (" + accFmtUSD(gmv) + "). Check the true_profit row and any credits."
     });
   }
   // V2 — negatives (error).
@@ -1026,7 +1038,7 @@ function validateClose(close, pl) {
       warns.push({
         code: "V2_NEGATIVE_" + pair[0].toUpperCase(),
         severity: "error",
-        message: "Invalid: " + pair[0] + " is negative (" + accFmtUSD(pair[1]) + "). Refunds belong on separate rows — costs here must be ≥ $0."
+        message: "Check negative " + pair[0] + " (" + accFmtUSD(pair[1]) + ") against refunds, credits and source records."
       });
     }
   });
@@ -1034,11 +1046,11 @@ function validateClose(close, pl) {
     warns.push({ code: "V2_NEGATIVE_ORDERS", severity: "error", message: "Invalid: orders is negative (" + orders + ")." });
   }
   // V3 — margin sanity (error when absurd, warn when thin).
-  if (isFinite(marginPct) && (marginPct > 100.0001 || marginPct < -100.0001)) {
+  if (isFinite(marginPct) && marginPct > 100.0001) {
     warns.push({
       code: "V3_MARGIN_ABSURD",
       severity: "error",
-      message: "Impossible margin " + accFmtPct(marginPct) + " (outside ±100%). Recompute: profit/GMV."
+      message: "Margin exceeds 100% (" + accFmtPct(marginPct) + "). Check for credits or incorrect cost signs."
     });
   } else if (isFinite(marginPct) && marginPct < 0) {
     warns.push({
@@ -1058,7 +1070,7 @@ function validateClose(close, pl) {
     warns.push({
       code: "V4_PROFIT_MISMATCH",
       severity: "warn",
-      message: "Stated profit " + accFmtUSD(statedProfit) + " ≠ recomputed " + accFmtUSD(profit) + " (GMV−fees−ship−COGS). Trust the recomputed walk; fix the source row."
+      message: "Stated profit " + accFmtUSD(statedProfit) + " ≠ recomputed " + accFmtUSD(profit) + " (GMV−fees−ship−COGS). Check both amounts against the source records."
     });
   }
   // V5 — citations (warn). Missing audit trail != wrong numbers, but
@@ -1068,18 +1080,21 @@ function validateClose(close, pl) {
     warns.push({
       code: "V5_NO_CITATIONS",
       severity: "warn",
-      message: "Missing citations: no [file:line] references found. Every number should cite its source (e.g. [shopify_orders.csv:5]). Flagged, not faked."
+      message: "No source references found. Compare these amounts with the original files."
     });
   }
+  if (k.fees_estimated) {
+    warns.push({ code: "ESTIMATED_FEES", severity: "warn", message: "Some fees are estimates. Compare them with your payment statement." });
+  }
   // V6/V7/V8 — suspicious zeros (info).
-  if (gmv > 0 && !(fees > 0)) {
-    warns.push({ code: "V6_ZERO_FEES", severity: "info", message: "Fees are $0 on " + accFmtUSD(gmv) + " GMV — did the fee export get forgotten? Marketplaces always take a cut." });
+  if (gmv > 0 && fees === 0) {
+    warns.push({ code: "V6_ZERO_FEES", severity: "info", message: "Fees are $0 on " + accFmtUSD(gmv) + " in sales. Confirm that these sales had no fees." });
   }
-  if (orders > 0 && !(shipping > 0)) {
-    warns.push({ code: "V7_ZERO_SHIPPING", severity: "info", message: "Shipping is $0 on " + orders + " order(s) — free-shipping leak or missing label costs?" });
+  if (orders > 0 && shipping === 0) {
+    warns.push({ code: "V7_ZERO_SHIPPING", severity: "info", message: "Shipping is $0. Check that any shipping costs you paid are included." });
   }
-  if (gmv > 0 && !(cogs > 0)) {
-    warns.push({ code: "V8_ZERO_COGS", severity: "info", message: "COGS is $0 on " + accFmtUSD(gmv) + " GMV — no supplier costs recorded? Add inventory/supplier rows." });
+  if (gmv > 0 && cogs === 0) {
+    warns.push({ code: "V8_ZERO_COGS", severity: "info", message: "Product costs are $0. Check your supplier invoices." });
   }
   // V9 — parse notes surface here too (info).
   (close.parseNotes || []).forEach(function (n) {
@@ -1126,8 +1141,8 @@ function benchmarkFees(gmv, actualFees, orders) {
  *   R6 export       — Printed / saved CSV+JSON for the file.
  *
  * Persistence: localStorage key `acct_checklist_v1` -> { stepId: true }.
- * Namespaced per close date (`acct_checklist_v1_<date>`) when a date is
- * known, so checking off Oct-10 does not fake Oct-11. Progress renders
+ * Scoped to a fingerprint of the report, so same-day reports from
+ * separate shops or revisions never share check marks. Progress renders
  * as "4/6" + a div-width bar (same bar idiom as the P&L walk).
  */
 
@@ -1272,6 +1287,8 @@ var DEMO_CSV = [
   "DAILY CLOSE,2026-10-11,Profit $169.09 (61.7%) \u00B7 $102.75 at risk in 3 angry messages \u00B7 1 reorder(s) TODAY \u00B7 0 leak(s) to plug",
   "",
   "metric,value",
+  "shop,our shop",
+  "fees_estimated,true",
   "gmv,274.0",
   "fees,16.71",
   "shipping,24.0",
@@ -1306,7 +1323,7 @@ var DEMO_CLOSE_JSON = {
   headline: "Profit $169.09 (61.7%) \u00B7 $102.75 at risk in 3 angry messages \u00B7 1 reorder(s) TODAY \u00B7 0 leak(s) to plug",
   kpis: {
     gmv: 274.0, fees: 16.71, shipping: 24.0, net: 233.29, cogs: 64.2,
-    true_profit: 169.09, margin_pct: 61.7, orders: 8, aov: 34.25,
+    true_profit: 169.09, margin_pct: 61.7, orders: 8, aov: 34.25, fees_estimated: true,
     best_seller: { product: "Tote Bag Handmade", qty: 6, gmv: 140.0 },
     money_at_risk_usd: 102.75
   },
@@ -1371,6 +1388,7 @@ function loadDemoCSV() {
     ta.value = DEMO_CSV;
   }
   var close = parseCloseCSV(DEMO_CSV);
+  close.sample = true;
   var pl = buildPL(close);
   renderReport(close, pl);
   setStatus("Loaded inline demo CSV (seed 42: GMV $274.00 \u00B7 profit $169.09) — offline, no upload.");
@@ -1385,6 +1403,8 @@ function loadDemoCSV() {
  */
 function loadDemoJSON() {
   var close = parseCloseJSON(DEMO_CLOSE_JSON);
+  close.sample = true;
+  if (accById("pasteArea")) accById("pasteArea").value = JSON.stringify(DEMO_CLOSE_JSON);
   var pl = buildPL(close);
   renderReport(close, pl);
   setStatus("Loaded inline demo JSON (seed 42) — offline, no upload.");
@@ -1426,7 +1446,7 @@ function buildSummaryText(close, pl, checkMap) {
   close = close || {};
   pl = pl || buildPL(close);
   var lines = [];
-  lines.push("DAILY CLOSE — ACCOUNTANT SUMMARY");
+  lines.push((close.sample ? "SAMPLE · " : "") + "DAILY CLOSE — ACCOUNTANT SUMMARY");
   lines.push("Date: " + (close.date || "—") + "   Shop: " + (close.shop || "our shop"));
   lines.push("Headline: " + (close.headline || "—"));
   lines.push("");
@@ -1436,7 +1456,7 @@ function buildSummaryText(close, pl, checkMap) {
   lines.push("  − ship:   " + accFmtUSD(pl.shipping));
   lines.push("  − COGS:   " + accFmtUSD(pl.cogs));
   lines.push("  = profit: " + accFmtUSD(pl.profit) + "  (" + accFmtPct(pl.marginPct) + " margin)");
-  lines.push("  net payout (GMV−fees−ship): " + accFmtUSD(pl.net));
+  lines.push("  sales after fees and shipping: " + accFmtUSD(pl.net));
   lines.push("  orders: " + pl.orders + "   AOV: " + accFmtUSD(pl.aov));
   lines.push("");
   var warns = pl.warnings || [];
@@ -1488,10 +1508,10 @@ function copySummary() {
   var st = copySummary._last || null;
   var text;
   if (st && st.close && st.pl) {
-    var map = ChecklistStore.load(st.close.date);
+    var map = ChecklistStore.load(st.close.reviewId);
     text = buildSummaryText(st.close, st.pl, map);
   } else {
-    text = "DAILY CLOSE — ACCOUNTANT SUMMARY\n(no report loaded yet — press Sample data)\n";
+    text = "DAILY CLOSE — ACCOUNTANT SUMMARY\n(no report loaded yet — choose Try a sample report)\n";
   }
   return accCopyText(text).then(function (ok) {
     setStatus(ok ? "Summary copied to clipboard (paste into email/Sheets)." : "Copy blocked — select the summary manually (Ctrl/Cmd+C).");
@@ -1513,7 +1533,7 @@ function printReport() {
     var el = accById("printStamp");
     if (el) {
       var d = new Date();
-      el.textContent = "Printed " + d.toLocaleString() + " — Accountant PWA v1.1.0 (offline)";
+      el.textContent = "Printed " + d.toLocaleString() + " — Omni-One Accountant";
     }
   } catch (e) { /* ignore */ }
   try {
@@ -1555,7 +1575,18 @@ var _lastRender = { close: null, pl: null };
 function renderReport(close, pl) {
   close = close || { kpis: {}, doToday: [], reorder: [], leaks: [] };
   pl = pl || buildPL(close);
+  close.reviewId = close.reviewId || _vcpPureSha256Hex(JSON.stringify(close));
   _lastRender = { close: close, pl: pl };
+  var panels = accById("reportPanels");
+  if (panels) {
+    panels.hidden = false;
+    clearComparison();
+    accById("comparePane").open = false;
+    accById("vcpVerifyOut").textContent = "Check the proof against the open report.";
+    accById("vcpProofArea").value = "";
+    accById("vcpFileInput").value = "";
+    accById("expectedHash").value = "";
+  }
   copySummary._last = { close: close, pl: pl };
   try {
     renderHeadline(close, pl);
@@ -1581,12 +1612,13 @@ function renderReport(close, pl) {
 function renderHeadline(close, pl) {
   var h = accById("reportHeadline");
   if (h) {
-    h.textContent = close.headline || ("Profit " + accFmtUSD(pl.profit) + " (" + accFmtPct(pl.marginPct) + ")");
+    h.textContent = (close.sample || /^Sample ·/.test(close.headline) ? "Sample · " : "") +
+      "Estimated profit " + accFmtUSD(pl.profit) + (isFinite(pl.marginPct) ? " · " + accFmtPct(pl.marginPct) + " margin" : "");
   }
   var meta = accById("reportMeta");
   if (meta) {
-    meta.textContent = "Date " + (close.date || "—") + " · Shop " + (close.shop || "our shop") +
-      " · " + (close.citationsFound || 0) + " citation(s) · delimiter '" + (close.delimiter === "\t" ? "TAB" : (close.delimiter || ",")) + "'";
+    meta.textContent = (close.shop || "Shop name missing") + " · Report date " + (close.date || "unknown") +
+      " · " + (close.citationsFound || 0) + (close.citationsFound === 1 ? " source reference" : " source references");
   }
 }
 
@@ -1680,15 +1712,15 @@ function renderWarnings(close, pl) {
     var errs = warns.filter(function (w) {
       return w.severity === "error";
     }).length;
-    count.textContent = warns.length === 0 ? "0 flags — clean" : warns.length + " flag(s) · " + errs + " error(s)";
+    count.textContent = warns.length + (warns.length === 1 ? " item" : " items") + (errs ? " · " + errs + " to resolve" : "");
   }
   if (warns.length === 0) {
-    box.innerHTML = "<div class=\"warn ok\">Clean — no validation flags. GMV math checks out and citations are present.</div>";
+    box.innerHTML = "<div class=\"warn ok\">No issues flagged by these checks. Confirm the figures against the original records.</div>";
     return;
   }
   box.innerHTML = warns.map(function (w) {
     var cls = w.severity === "error" ? "warn err" : (w.severity === "warn" ? "warn amber" : "warn info");
-    return "<div class=\"" + cls + "\"><b>[" + accEsc(w.severity.toUpperCase()) + " · " + accEsc(w.code) + "]</b> " + accEsc(w.message) + "</div>";
+    return "<div class=\"" + cls + "\"><b>[" + (w.severity === "error" ? "Review" : "Check") + "]</b> " + accEsc(w.message) + "</div>";
   }).join("");
 }
 
@@ -1706,8 +1738,8 @@ function renderFeeTable(close, pl) {
   var actual = accNum(pl.fees, 0);
   var rows = benchmarkFees(pl.gmv, pl.fees, pl.orders).map(function (r) {
     var verdict = r.delta === 0 ? "Same fee" : r.delta > 0
-      ? "<span class=\"save\">Shop paid less by " + accFmtUSD(r.delta) + "</span>"
-      : "<span class=\"extra\">Shop paid more by " + accFmtUSD(-r.delta) + "</span>";
+      ? "<span class=\"save\">Reported fees lower by " + accFmtUSD(r.delta) + "</span>"
+      : "<span class=\"extra\">Reported fees higher by " + accFmtUSD(-r.delta) + "</span>";
     return "<tr><td>" + accEsc(r.name) + "<div class=\"tiny\">" + accEsc(r.note) + "</div></td>" +
       "<td class=\"num\">" + (r.rate * 100).toFixed(2) + "% + " + accFmtUSD(r.fixed) + "</td>" +
       "<td class=\"num\">" + accFmtUSD(r.hypo) + "</td>" +
@@ -1732,8 +1764,8 @@ function renderChecklist(close, pl) {
   if (!box) {
     return;
   }
-  var date = close.date || "";
-  var map = ChecklistStore.load(date);
+  var reportKey = close.reviewId;
+  var map = ChecklistStore.load(reportKey);
   box.innerHTML = CHECKLIST_STEPS.map(function (s) {
     var checked = map[s.id] ? " checked" : "";
     return "<label class=\"check\"><input type=\"checkbox\" data-step=\"" + accEsc(s.id) + "\"" + checked + ">" +
@@ -1743,7 +1775,7 @@ function renderChecklist(close, pl) {
   accQueryAll("input[data-step]", box).forEach(function (cb) {
     cb.addEventListener("change", function () {
       var id = cb.getAttribute("data-step");
-      var updated = ChecklistStore.toggle(id, date);
+      var updated = ChecklistStore.toggle(id, reportKey);
       renderCheckProgress(updated);
     });
   });
@@ -1845,6 +1877,90 @@ function renderExports(close, pl) {
  * 8. Input wiring — paste, file upload, JSON, API, boot
  * --------------------------------------------------------------------- */
 
+// Never treat a missing field as a reported zero. Require the four inputs
+// to the profit calculation before opening or comparing a file.
+var reportFields = [["gmv", "Sales"], ["fees", "Fees"], ["shipping", "Shipping"], ["cogs", "Product costs"]];
+
+function readReview(text) {
+  var raw = stripBOM(text).trim();
+  var close = raw.startsWith("{") ? parseCloseJSON(raw) : parseCloseCSV(raw);
+  if (close._error) throw new Error("This JSON is incomplete. Choose the original report.");
+  var missing = reportFields.filter(function (f) { return !Number.isFinite(close.kpis[f[0]]); });
+  if (missing.length) {
+    throw new Error("Choose a Daily Close CSV or JSON. Missing or invalid amounts — " +
+      missing.map(function (f) { return f[1]; }).join(", ") + ".");
+  }
+  return close;
+}
+
+function compareReports(current, other) {
+  function cents(n) {
+    if (!Number.isFinite(n) || !Number.isSafeInteger(Math.round(n * 100)) ||
+        Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) throw new Error("Use dollar amounts with up to two decimal places.");
+    return Math.round(n * 100);
+  }
+  var rows = reportFields.map(function (field) {
+    return { label:field[1], current:cents(current.kpis[field[0]]), other:cents(other.kpis[field[0]]) };
+  });
+  function profit(key) {
+    return rows[0][key] - rows[1][key] - rows[2][key] - rows[3][key];
+  }
+  rows.push({label:"Estimated profit", current:profit("current"), other:profit("other")});
+  rows.forEach(function (r) {
+    r.change = r.current - r.other;
+    if (![r.current, r.other, r.change].every(Number.isSafeInteger)) throw new Error("These amounts are too large to compare.");
+  });
+  return rows;
+}
+
+function clearComparison() {
+  accById("compareFile").value = "";
+  accById("comparisonBody").replaceChildren();
+  accById("comparison").hidden = accById("removeCompare").hidden = true;
+  accById("compareStatus").textContent = "";
+}
+
+async function compareFile(file) {
+  if (!file) return;
+  var current = _lastRender.close;
+  var input = accById("compareFile");
+  var status = accById("compareStatus");
+  status.textContent = "Reading the comparison on this device…";
+  accById("comparison").hidden = true;
+  try {
+    var text = await file.text();
+    if (_lastRender.close !== current || input.files[0] !== file) return;
+    var other = readReview(text);
+    var rows = compareReports(current, other);
+    var body = accById("comparisonBody");
+    body.replaceChildren();
+    rows.forEach(function (r, i) {
+      var tr = document.createElement("tr");
+      var label = document.createElement("th");
+      label.scope = "row";
+      label.textContent = r.label;
+      tr.append(label);
+      [r.other, r.current, r.change].forEach(function (n, col) {
+        var cell = document.createElement("td");
+        cell.dataset.title = ["Comparison","Open report","Change"][col];
+        cell.textContent = (n < 0 ? "−" : col === 2 && n > 0 ? "+" : "") + accFmtUSD(Math.abs(n) / 100);
+        if (i === rows.length - 1 && col === 2 && n) cell.className = n > 0 ? "up" : "down";
+        tr.append(cell);
+      });
+      body.append(tr);
+    });
+    var label = (/^Sample ·/.test(other.headline) ? "Sample · " : "") + (other.shop || "Shop unknown") + " · " + (other.date || "Date unknown");
+    var warning = current.shop && other.shop && current.shop !== other.shop ? " These reports name different shops." : "";
+    if (current.reviewId === other.reviewId) warning = " You selected the same report.";
+    status.textContent = "Comparing with " + label + "." + warning + " Profit is recalculated from the four amounts below.";
+    accById("comparison").hidden = accById("removeCompare").hidden = false;
+  } catch (e) {
+    if (_lastRender.close !== current || input.files[0] !== file) return;
+    clearComparison();
+    status.textContent = e.message;
+  }
+}
+
 /**
  * Handle pasted/typed text: auto-detect CSV vs JSON.
  *
@@ -1859,28 +1975,18 @@ function handlePasteInput() {
     var ta = accById("pasteArea");
     var raw = ta ? ta.value : "";
     if (!raw || !raw.trim()) {
-      setStatus("Paste close.csv or close.json first — or press Sample data.");
+      setStatus("Paste close.csv or close.json first — or choose Try a sample report.");
       return null;
     }
-    var s = stripBOM(raw).trim();
-    var close;
-    if (s[0] === "{") {
-      close = parseCloseJSON(s);
-    } else {
-      close = parseCloseCSV(raw);
-    }
+    var close = readReview(raw);
     var pl = buildPL(close);
     renderReport(close, pl);
-    // Persist last bundle for the next visit (24h-ish, best-effort).
-    try {
-      localStorage.setItem("acct_last_close", JSON.stringify({ date: close.date, headline: close.headline, kpis: close.kpis }));
-    } catch (e) { /* ignore */ }
     setStatus("Parsed " + (close.kind === "json" ? "JSON" : "CSV") +
       " — GMV " + accFmtUSD(pl.gmv) + ", profit " + accFmtUSD(pl.profit) +
       ", " + (close.citationsFound || 0) + " citation(s), " + pl.warnings.length + " flag(s).");
     return close;
   } catch (e) {
-    setStatus("Could not parse input: " + e);
+    setStatus(e.message + (_lastRender.close ? " The open report is unchanged." : ""));
     return null;
   }
 }
@@ -1905,19 +2011,13 @@ function handleFile(file) {
     rd.onload = function () {
       try {
         var text = String(rd.result || "");
-        var ta = accById("pasteArea");
-        if (ta) {
-          ta.value = text.slice(0, 200000); // cap textarea, parse full text
-        }
-        var name = (file.name || "").toLowerCase();
-        var close = (name.slice(-5) === ".json" || stripBOM(text).trim()[0] === "{")
-          ? parseCloseJSON(text)
-          : parseCloseCSV(text);
+        var close = readReview(text);
+        accById("pasteArea").value = text;
         var pl = buildPL(close);
         renderReport(close, pl);
         setStatus("Loaded " + file.name + " (" + Math.round(file.size / 1024) + "KB) — " + (close.citationsFound || 0) + " citation(s).");
       } catch (e) {
-        setStatus("Could not read file: " + e);
+        setStatus(e.message + (_lastRender.close ? " The open report is unchanged." : ""));
       }
     };
     rd.onerror = function () {
@@ -1952,6 +2052,8 @@ function loadSampleJSON() {
       return r.json();
     }).then(function (obj) {
       var close = parseCloseJSON(obj);
+      close.sample = true;
+      accById("pasteArea").value = JSON.stringify(obj);
       var pl = buildPL(close);
       renderReport(close, pl);
       setStatus("Loaded static sample JSON (" + urls[i] + ") — offline fallback is inline demo.");
@@ -1989,8 +2091,9 @@ function runCloseAPI() {
     base = "";
   }
   if (!base) {
-    setStatus("No API reachable (file://) — loaded inline demo instead.");
-    return Promise.resolve(loadDemoCSV());
+    var sample = loadDemoCSV();
+    setStatus("No server configured. Showing the built-in sample instead.");
+    return Promise.resolve(sample);
   }
   return fetch(base + "/api/v1/seller/close", {
     method: "POST",
@@ -2003,13 +2106,16 @@ function runCloseAPI() {
     return r.json();
   }).then(function (obj) {
     var close = parseCloseJSON(obj);
+    close.sample = true;
+    accById("pasteArea").value = JSON.stringify(obj);
     var pl = buildPL(close);
     renderReport(close, pl);
-    setStatus("Daily Close via API — profit " + accFmtUSD(pl.profit) + " (live bundle, $0).");
+    setStatus("Sample from server · Estimated profit " + accFmtUSD(pl.profit));
     return close;
   }).catch(function (e) {
-    setStatus("API failed (" + e + ") — loaded inline demo instead.");
-    return loadDemoCSV();
+    var sample = loadDemoCSV();
+    setStatus("Server unavailable. Showing the built-in sample instead.");
+    return sample;
   });
 }
 
@@ -2020,22 +2126,25 @@ function runCloseAPI() {
 function downloadCSV() {
   var st = _lastRender;
   if (!st || !st.close) {
-    setStatus("Nothing to download — press Sample data first.");
+    setStatus("Nothing to download — choose Try a sample report first.");
     return false;
   }
   var c = st.close;
   var k = (c.kpis && c.kpis._raw) || c.kpis || {};
-  var lines = ["metric,value"];
+  function quote(value) {
+    var text = String(value == null ? "" : value);
+    if (typeof value === "string" && /^\s*[=+@-]/.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+  var title = c.headline || "";
+  if (c.sample && !title.startsWith("Sample ·")) title = "Sample · " + title;
+  var lines = [["DAILY CLOSE", c.date, title].map(quote).join(","), "", "metric,value", "shop," + quote(c.shop)];
+  if (c.kpis.fees_estimated) lines.push("fees_estimated,true");
   ["gmv", "fees", "shipping", "net", "cogs", "true_profit", "margin_pct", "orders", "aov", "money_at_risk_usd"].forEach(function (key) {
-    var v = k[key] != null ? k[key] : (c.kpis ? c.kpis[key] : "");
-    // Quote when the value contains comma/quote/newline.
-    var s = String(v == null ? "" : v);
-    if (/[",\n]/.test(s)) {
-      s = "\"" + s.replace(/"/g, "\"\"") + "\"";
-    }
-    lines.push(key + "," + s);
+    var v = accNum(k[key] != null ? k[key] : c.kpis[key], NaN);
+    if (Number.isFinite(v)) lines.push(key + "," + quote(v));
   });
-  var ok = accDownload("accountant-close.csv", "DAILY CLOSE," + (c.date || "") + "," + (c.headline || "") + "\n\n" + lines.join("\n") + "\n", "text/csv");
+  var ok = accDownload("accountant-close.csv", lines.join("\n") + "\n", "text/csv");
   setStatus(ok ? "Downloaded accountant-close.csv." : "Download blocked — use Copy summary.");
   return ok;
 }
@@ -2061,18 +2170,21 @@ function wireUI() {
   on("printBtn", "click", printReport);
   on("copyBtn", "click", copySummary);
   on("csvBtn", "click", downloadCSV);
+  on("compareFile", "change", function (event) { compareFile(event.target.files[0]); });
+  on("removeCompare", "click", function () {
+    clearComparison();
+    accById("compareFile").focus();
+  });
   on("clearBtn", "click", function () {
-    var ta = accById("pasteArea");
-    if (ta) {
-      ta.value = "";
-    }
-    setStatus("Cleared input — paste a new close.csv/close.json or press Sample data.");
+    if (!confirm("Clear the open report, comparison and proof inputs? Saved checklist progress stays on this device.")) return;
+    try { localStorage.removeItem("acct_last_close"); } catch (e) { /* Storage unavailable */ }
+    location.replace(location.pathname);
   });
   on("resetCheckBtn", "click", function () {
-    var d = (_lastRender.close && _lastRender.close.date) || "";
-    ChecklistStore.reset(d);
-    renderChecklist(_lastRender.close || { kpis: {} }, _lastRender.pl || buildPL({ kpis: {} }));
-    setStatus("Checklist reset for " + (d || "this close") + ".");
+    if (!_lastRender.close) return;
+    ChecklistStore.reset(_lastRender.close.reviewId);
+    renderChecklist(_lastRender.close, _lastRender.pl);
+    setStatus("Checklist reset for this report.");
   });
   // File input + drag-drop zone.
   try {
@@ -2081,6 +2193,7 @@ function wireUI() {
       fi.addEventListener("change", function (e) {
         if (e.target.files && e.target.files[0]) {
           handleFile(e.target.files[0]);
+          fi.value = "";
         }
       });
       fi._acctWired = true;
@@ -2117,7 +2230,7 @@ function wireUI() {
     if (!document._acctKeys) {
       document.addEventListener("keydown", function (e) {
         var t = (e.target && e.target.tagName) || "";
-        if (t === "INPUT" || t === "TEXTAREA") {
+        if (e.metaKey || e.ctrlKey || e.altKey || t === "INPUT" || t === "TEXTAREA" || t === "SELECT") {
           return;
         }
         if (e.key === "p") {
@@ -2215,16 +2328,7 @@ function wireUI() {
       stmtHtmlBtn._acctWired = true;
     }
   } catch (e) { /* ignore */ }
-  // Restore last close hint (best-effort).
-  try {
-    var raw = localStorage.getItem("acct_last_close");
-    if (raw) {
-      var last = JSON.parse(raw);
-      if (last && last.headline) {
-        setStatus("Welcome back — last close: " + last.headline);
-      }
-    }
-  } catch (e) { /* ignore */ }
+
 }
 
 /* ---------------------------------------------------------------------
@@ -4237,9 +4341,9 @@ function _stmtFetchWithTimeout(url, init, timeoutMs) {
  */
 function _buildOfflineStatements(opts) {
   var o = opts || {};
-  var shop = String(o.shop || (_lastRender && _lastRender.close && _lastRender.close.shop) || "our shop");
+  var shop = String(o.shop || "Sample shop");
   var periodStart = String(o.period_start || "2026-10-01");
-  var periodEnd = String(o.period_end || (_lastRender && _lastRender.close && _lastRender.close.date) || "2026-10-31");
+  var periodEnd = String(o.period_end || "2026-10-31");
 
   // 1) Opening Balance Sheet (exact integer cents)
   var begCash = 1850000;       // $18,500.00
@@ -5303,6 +5407,8 @@ var AccountantApp = {
   API_STATEMENTS: API_STATEMENTS,
   state: state,
   parseCloseCSV: parseCloseCSV,
+  readReview: readReview,
+  compareReports: compareReports,
   parseCloseJSON: parseCloseJSON,
   normalizeCloseObject: normalizeCloseObject,
   buildPL: buildPL,
@@ -5450,7 +5556,7 @@ try {
  *    index.html; grep `from "http` must return nothing here.
  * F2 file:// support: Sample CSV/JSON buttons use inline constants;
  *    fetch() paths are try/catch with inline fallback.
- * F3 localStorage keys: acct_checklist_v1[_<date>], acct_last_close,
+ * F3 localStorage keys: acct_checklist_v1_<fingerprint>,
  *    omni_api (shared with seller/close pages for API override).
  * F4 Print: @media print in index.html hides .no-print; printReport()
  *    stamps #printStamp with locale datetime before window.print().

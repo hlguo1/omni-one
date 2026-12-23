@@ -396,12 +396,81 @@
     #folderHint, #fileReview, .report-tools { padding-top: 1rem; border-top: 1px solid var(--border); margin: 1rem 0 0; }
     #startClose.drag, :focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
     #fileReview, .panel, .headline-card, .fold, .banner { overflow-wrap: anywhere; }
-    #selectionList { padding-left: 1.2rem; max-height: 10rem; overflow: auto; }
+    #selectionList { padding: 0; list-style: none; max-height: 18rem; overflow: auto; }
+    #selectionList li { display: flex; justify-content: space-between; gap: .75rem; align-items: center; padding: .55rem .25rem; border-bottom: 1px solid var(--border); }
+    #selectionList button { flex-shrink: 0; white-space: nowrap; }
+    #selectionList small { display: block; color: var(--muted); }
+    #selectionList .problem, #uploadNotice.problem { color: var(--red); }
+    .text-btn { background: transparent; padding: .6rem .25rem; border: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: .9rem; cursor: pointer; }
+    .starter-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem,100%),1fr)); gap: 1rem; margin-bottom: .8rem; }
+    .starter-files p, .starter-files a { margin: .35rem 0; font-size: .9rem; }
+    .file-steps { display: flex; flex-wrap: wrap; gap: .7rem 1.25rem; list-style: none; padding: 0; margin: 1.35rem 0 0; font-size: .87rem; }
+    .file-steps li { display: flex; align-items: center; gap: .45rem; }
+    .file-steps b { border: 1px solid var(--border-strong); border-radius: 50%; width: 1.65rem; height: 1.65rem; display: grid; place-items: center; color: var(--green-dark); }
+    .file-steps [aria-current] b { background: var(--brand); color: var(--card); border-color: var(--brand); }
+    #dropzone { min-width: 8rem; }
+    #startClose.has-files .start-options > div:last-child,
+    #startClose.has-files .start-options :is(h2,p) { display: none; }
+    #startClose.has-files .start-options { grid-template-columns: minmax(0,1fr); }
+    #startClose.has-files .start-options > div { padding: 0; }
+    #selectionTitle { margin:0; }
+    #startClose.practice :is(.start-options, .controls-grid, .remember-setting, #templates) { display:none; }
+    #startClose.practice #fileReview { border:0; padding:0; margin:0; }
+    .practice-note { background:var(--green-soft); padding:1rem; border-radius:.85rem; margin-bottom:1.15rem; }
+    .practice-note p { margin:.35rem 0 0; }
+    .practice-note a { color:inherit; text-underline-offset:3px; }
+    #startClose:not(.practice) .practice-note { display:none; }
+    #vaultBillsInput { width:8rem; }
+    #vaultBarBills, #vaultBillsStep span:first-child::before { background:#ab6861; }
+    .plan-inputs { display:flex; flex-wrap:wrap; gap:1rem; margin:0 0 1rem; }
+    .plan-inputs label { display:flex; gap:.55rem; align-items:center; flex-wrap:wrap; }
+    @media(max-width: 720px) {
+      .file-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; }
+      .file-steps li { flex-direction:column; text-align:center; font-size:.8rem; }
+      .vault-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .vault-step-safe { grid-column:1/-1; }
+      .plan-inputs label { width:100%; justify-content:space-between; }
+      .vault-step { padding:.8rem; }
+    }
+    #replyProgress { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-block: 1rem; font-size: .9rem; }
+    #replyProgress progress { accent-color: var(--green-dark); height: .65rem; max-width: 100%; }
+    #replyCards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(26rem,100%),1fr)); gap: 1.5rem; }
+    #replyCards article { min-width: 0; }
+    .reply-card { display: flex; flex-direction: column; }
+    .reply-draft { flex: 1 0 8rem; }
+    .reply-action-hint { margin:-.55rem 0 .8rem; color:var(--ink-soft); font-size:.88rem; }
+    #restockSourceNote { margin:.7rem 0 0; }
+    .reply-meta .cite { flex-basis: 100%; }
+    .reply-card.handled { border-color: var(--green); }
+    .reply-card.handled .reply-who { color: var(--green-dark); }
+    .reply-meta { margin-bottom: 0; }
+    #replyCards .reply-draft:focus-visible { outline-offset: 2px; }
+    .reply-meta .text-btn { margin-left: auto; }
+    #reviewChecks { margin-bottom: 1rem; }
+    #reviewChecks summary { color: var(--ink); font-size: .94rem; font-weight: 600; }
+    #reviewChecks summary::marker { color: var(--amber); }
+    #reviewNotes { margin: .4rem 0; padding: 0; list-style: none; }
+    #reviewNotes li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .15rem 1rem; padding: .7rem 0; align-items: start; }
+    #reviewNotes li + li { border-top: 1px solid var(--border); }
+    #reviewNotes span { color: var(--ink-soft); grid-column: 1/-1; }
+    #reviewNotes strong { font-variant-numeric: tabular-nums; }
+    #reviewNotes a { color: var(--ink); }
+    .sales-strip { display: flex; gap: 3px; height: .72rem; border-radius: 4px; overflow: hidden; margin: .9rem 0; }
+    .sales-strip i { background: var(--segment); }
+    .breakdown .part::before { content:""; display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.4rem; background:var(--segment); }
+    .breakdown .part { font-variant-numeric: tabular-nums; }
+    .kpi.profit { border-top: 3px solid var(--green); }
+    .kpi.profit.loss { border-top-color: var(--red); }
+    .kpi.profit .kpi-value { color: var(--green-dark); }
+    .kpi.profit.loss .kpi-value { color: var(--red); }
+    #report :is(.kpi-value,.vault-step-val) { overflow-wrap:anywhere; }
+    .sr-only:focus { position: fixed; width: auto; height: auto; clip: auto; padding: .65rem; background: var(--card); z-index: 60; top: .8rem; left: 1rem; }
+    @media (min-width: 720px) { .file-steps { gap: 2rem; } }
     .status:empty { display: none; }
     .status { margin: .75rem 0; }
     #reportSource { background: var(--brand-soft); color: var(--ink); border-radius: 6px; padding: .25rem .55rem; }
-    #reportSource.sample, #reviewNotes:not(:empty) { background: var(--amber-soft); color: var(--ink); }
-    #reviewNotes:not(:empty) { border-radius: 8px; padding: .8rem 1rem; }
+    #reportSource.sample { background: var(--amber-soft); color: var(--ink); }
+    #reviewChecks { border-left: 3px solid var(--amber); }
     .breakdown, .vault-steps { display: grid; grid-template-columns: repeat(auto-fit,minmax(135px,1fr)); gap: .75rem; }
     .breakdown strong, .vault-step-val { display: block; font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .vault-step-lbl, .breakdown > div, .result-meta, .headline-eyebrow { font-size: .86rem; }
@@ -415,10 +484,62 @@
     .vault-step-lbl::before { content: ''; display: inline-block; margin-right: .45rem; width: .55rem; height: .55rem; border-radius: 50%; background: var(--muted); }
     #vaultTaxLbl::before { background: #ca8726; }
     .vault-step:nth-child(3) span:first-child::before { background: #597cb0; }
-    .vault-step-safe span:first-child::before { background: var(--green); }
+    .vault-step-safe span:first-child::before { background: var(--balance-color, var(--muted)); }
+    #vaultSafe { color: var(--balance-color, inherit); }
     #vaultNote { font-size: .9rem; }
     .toolbar > input { flex: 1 1 13rem; min-width: 0; }
     .panel :is(input:not([type=range]),select,textarea) { max-width: 100%; border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; padding: .6rem; border: 1px solid var(--border-strong); }
+    .restock-top { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem 1.25rem; }
+    .restock-top h2 { margin:0; }
+    #restockControls { flex:1 1 auto; justify-content:flex-end; margin:0; }
+    #restockControls > * { font-size:.9rem; min-height:44px; }
+    #restockHint, #restockEmpty { font-size:.96rem; margin:.65rem 0 1.15rem; color:var(--ink-soft); }
+    #restockTable th { font-size:.83rem; color:var(--ink-soft); }
+    #restockTable td { font-size:.94rem; overflow-wrap:anywhere; vertical-align:middle; }
+    #restockTable button { color:inherit; font:inherit; background:transparent; border:0; padding:0; cursor:pointer; }
+    #restockTable button:disabled { opacity:1; cursor:default; }
+    #restockTable button:enabled::after { content:" ↕"; }
+    #restockTable [aria-sort=ascending] button::after { content:" ↑"; }
+    #restockTable [aria-sort=descending] button::after { content:" ↓"; }
+    #restockTable button:enabled:hover { text-decoration:underline; }
+    @media (max-width:540px) {
+      #restockControls:has(input[hidden]) { flex:0 1 auto; margin-left:auto; }
+      #restockControls > :is(select,input) { width:100%; }
+    }
+    /* Quote drafts belong to the current report, independently of table filters. */
+    #quoteBox { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+    .quote-heading { display:flex; align-items:flex-start; gap:.9rem; }
+    .quote-heading svg { flex:none; padding:.7rem; width:2.8rem; height:2.8rem; color:var(--ink); border-radius:50%; background:var(--green-soft); }
+    .quote-heading h3 { margin:0; font-size:1.2rem; letter-spacing:-.025em; }
+    .quote-heading p { margin:.25rem 0 1rem; color:var(--ink-soft); font-size:.95rem; line-height:1.55; }
+    .quote-editor { border:1px solid var(--border-strong); border-radius:var(--radius); overflow-wrap:anywhere; }
+    .quote-recipient { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem 1rem; background:var(--bg); padding:1rem 1.2rem; border-radius:var(--radius) var(--radius) 0 0; border-bottom:1px solid var(--border); }
+    #supplierLabel { color:var(--ink-soft); font-size:.9rem; }
+    #supplierName { font-size:1.02rem; font-weight:630; }
+    #supplierChoices { display:flex; flex-wrap:wrap; gap:.45rem; min-width:0; }
+    #supplierChoices button { background:var(--card); color:var(--ink); font-size:.92rem; max-width:100%; overflow-wrap:anywhere; min-height:44px; }
+    #supplierChoices [aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--card); }
+    #supplierSelect { background:var(--card); min-width:0; min-height:44px; padding-inline:.9rem; border-radius:1.5rem; }
+    #quoteWarning, #quoteFilterNote { margin:0; padding:.7rem 1.2rem; font-size:.92rem; background:var(--amber-soft); color:var(--ink); }
+    #poPre { display:block; width:100%; resize:vertical; border:0; background:var(--card); font:1rem/1.55 var(--sans); padding:1.1rem 1.2rem; border-radius:0; min-height:8.25rem; max-height:60vh; field-sizing:content; }
+    #poPre:focus-visible { outline-offset:-2px; }
+    .po-actions { padding: .85rem 1.2rem; margin:0; gap:.6rem; border-top:1px solid var(--border); }
+    .po-actions .btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; font-size:.92rem; min-height:44px; }
+    #resetQuote { margin-left:auto; }
+    #quotePrint { display:none; white-space:pre-wrap; padding:1rem; }
+    @media (max-width:540px) {
+      .quote-recipient, .po-actions { padding:.8rem; }
+      .quote-heading { gap:.55rem; }
+      .quote-heading svg { width:2.15rem; height:2.15rem; padding:.48rem; }
+      #poPre { padding:.9rem; }
+      .po-actions .btn { padding-inline:.75rem; flex:1 0 auto; }
+      #resetQuote { margin:0; }
+    }
+    @media print {
+      #quotePrint, #supplierName { display:block !important; }
+      #poPre, .po-actions, #restockTable button::after { display:none !important; }
+      #restockTable :is(th,td) { font-size:10pt; white-space:normal; }
+    }
     #taxVaultPct { width: 5rem; }
     .reply-card, .leak, .fix { border-top: 1px solid var(--border); padding: .6rem 0; }
     .reply-who { font-weight: 600; }
@@ -429,7 +550,7 @@
     .btn:disabled { opacity: .55; cursor: not-allowed; }
     .btn { white-space: normal; }
     #tabs, #headlineTitle, #selectionTitle { scroll-margin-top: 6rem; }
-    .simple-view #panel-reorder tr > :last-child:not([colspan]) { display: none; }
+
     body th, body tbody tr:hover, body .verify-box { background: var(--bg); }
     @media (max-width: 720px) {
       .topbar { position: static; }
@@ -443,12 +564,15 @@
       .kpi-value { font-size: 1.16rem; }
       .tab { padding: .7rem .5rem; }
       .panel .toolbar > *, #nextActions > * { width: 100%; }
-      .simple-view #panel-reorder table { min-width: 0; }
-      .simple-view #panel-reorder thead { display: none; }
-      .simple-view #panel-reorder tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: .6rem; border-bottom: 1px solid var(--border); }
-      .simple-view #panel-reorder td { border: none; padding: .35rem; text-align: left; white-space: normal; }
-      .simple-view #panel-reorder td:first-child { grid-column: 1/-1; font-weight: 600; }
-      .simple-view #panel-reorder td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .8rem; }
+    }
+    @media screen and (max-width: 850px) {
+      #panel-reorder table { min-width: 0; }
+      #panel-reorder thead { display: none; }
+      #panel-reorder tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: .6rem; border-bottom: 1px solid var(--border); }
+      #panel-reorder td { border: none; padding: .35rem; text-align: left; white-space: normal; }
+      #panel-reorder td:last-child { grid-column:1/-1; }
+      #panel-reorder td:first-child { grid-column: 1/-1; font-weight: 600; }
+      #panel-reorder td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .8rem; }
     }
   </style>
 </head>
@@ -573,25 +697,35 @@ Generated from Omni-One Daily Close.
     </div>
     <header id="intro">
       <h1 class="headline">How did your shop do?</h1>
-      <p>See what’s left after costs, what to restock and who needs a reply.</p>
+      <p>See your profit, check stock and prepare customer replies.</p>
+      <ol class="file-steps" aria-label="How to build your report">
+        <li id="stepChoose" aria-current="step"><b>1</b> Choose files</li>
+        <li id="stepReview"><b>2</b> Check files</li>
+        <li><b>3</b> Get your report</li>
+      </ol>
     </header>
     <details id="startClose" class="controls no-print" open>
       <summary>Start a new report</summary>
       <div class="start-options">
         <div>
           <h2>Use your sales files</h2>
-          <p>Start with an orders CSV. Add inventory, supplier costs or messages for more detail.</p>
+          <p>Start with your orders CSV. You can add product costs, stock or messages one file at a time.</p>
           <button id="dropzone" class="btn btn-primary dropzone" type="button">Choose files</button>
           <span class="small muted">or drop them here</span>
           <input id="fileInput" hidden type="file" multiple accept=".csv,.txt,.json,.jpg,.jpeg,.png,.webp,.pdf,.tsv,.eml,.md,.log">
         </div>
         <div>
           <h2>Just exploring?</h2>
-          <p>Try a sample shop with 8 orders. No files needed.</p>
+          <p>Explore 8 sample orders. Works offline and uses no files from your device.</p>
           <button id="btnDemo" type="button" class="btn">Show sample report</button>
         </div>
       </div>
       <div id="fileReview" hidden>
+        <div class="practice-note">
+          <strong>Practice with one order</strong>
+          <p>Two mugs sold for $30. After $3 shipping and $10 in product costs, look for <strong>$17 estimated profit</strong> in the report.</p>
+          <p>These are sample files from the <a href="../guide/index.html#files">Guide</a>. Your own files and saved report stay separate.</p>
+        </div>
         <h3 id="selectionTitle" tabindex="-1"></h3>
         <ul id="selectionList"></ul>
         <div class="controls-grid">
@@ -605,13 +739,22 @@ Generated from Omni-One Daily Close.
           </div>
         </div>
         <p id="uploadNotice"></p>
-        <p><label><input type="checkbox" id="rememberReport"> Restore this report for up to 24 hours on this device, including customer details</label></p>
+        <p class="remember-setting"><label><input type="checkbox" id="rememberReport"> Restore this report for up to 24 hours on this device, including customer details</label></p>
         <div class="btn-row">
           <button id="buildReport" type="button" class="btn btn-primary">Upload files &amp; build report</button>
-          <button id="cancelFiles" type="button" class="btn">Remove files</button>
+          <button id="cancelFiles" type="button" class="btn">Remove all files</button>
         </div>
       </div>
-      <p id="folderHint" class="small muted" role="status">You’ll review the files and server before uploading. <a href="../guide/index.html#owner">Which files do I need?</a></p>
+      <p id="folderHint" class="small muted" role="status">You’ll see where your files will go before you upload.</p>
+      <details class="fold" id="templates">
+        <summary>Need a spreadsheet? Download blank CSV templates</summary>
+        <div class="starter-files">
+          <div><strong>Orders</strong><p>One row per sale. Enter the total for all units, before fees and shipping. Use 0 for no fee or leave it blank for an estimate.</p><a download href="./templates/orders.csv">Download orders.csv</a></div>
+          <div><strong>Product costs</strong><p>Enter the price you paid for one unit. Use the same product name as in your orders.</p><a download href="./templates/supplier_costs.csv">Download supplier_costs.csv</a></div>
+          <div><strong>Inventory</strong><p>Enter how many units you have now. Keep “inventory” in the filename. Use seven days of orders for stock estimates.</p><a download href="./templates/inventory.csv">Download inventory.csv</a></div>
+        </div>
+        <p class="small">Keep the column names and save as CSV. Use amounts in dollars. <a href="../guide/index.html#files">See how to fill in each column</a></p>
+      </details>
       <details class="fold">
         <summary>Server and sample settings</summary>
         <div class="advanced-grid">
@@ -853,11 +996,15 @@ Generated from Omni-One Daily Close.
       </div>
       <details class="fold">
         <summary>How we calculated profit</summary>
+        <div id="salesStrip" class="sales-strip" aria-hidden="true"></div>
         <div class="breakdown" id="costWalk"></div>
         <p id="riskNote" class="small"></p>
         <p class="small">Margin is estimated profit divided by sales. We only count costs in the report. Check for rent, payroll and other expenses separately.</p>
       </details>
-      <p id="reviewNotes" class="small"></p>
+      <details class="fold" id="reviewChecks" hidden>
+        <summary id="reviewHeading"></summary>
+        <ul id="reviewNotes" class="small"></ul>
+      </details>
       <div id="nextActions" class="btn-row no-print"></div>
       <div class="btn-row no-print report-tools">
         <button id="btnCSV" class="btn" type="button">Download report CSV</button>
@@ -874,9 +1021,9 @@ Generated from Omni-One Daily Close.
         <span id="vcpBadge" class="pill-ok">VCP Proof: ready</span>
         <span id="reconBadge" class="tiny muted">Payouts: single-stream</span>
         <span id="topPlayBadge" class="tiny muted">Top lever: run close</span>
-        <button id="btnVerifyTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem;margin-left:auto">Verify proof</button>
+        <button id="btnVerifyTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem;margin-left:auto">Check on server</button>
         <button id="btnDownloadProofTop" class="btn no-print" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem">Download proof</button>
-        <button id="btnAuditPacketTop" class="btn no-print cfo-only" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem" title="Download audit packet (.zip)">Audit packet</button>
+        <button id="btnAuditPacketTop" class="btn no-print cfo-only" type="button" style="min-height:2rem;padding:0.25rem 0.7rem;font-size:0.78rem" title="Download audit packet (.zip)">Get audit ZIP from server</button>
       </div>
     </section>
     <!-- ============ AUTONOMOUS CFO DECISION BRIEF STUDIO (v3.1) ============ -->
@@ -894,8 +1041,8 @@ Generated from Omni-One Daily Close.
             30-day action plan
           </h2>
           <p id="cfoSummaryLine" class="cfo-summary-line">
-            Orchestrate 10 deterministic financial, treasury, pricing, landed-cost, fee-audit, cohort &amp; dead-stock engines into one RFC-6962 Merkle-sealed executive plan with exact 30-day dollar conservation.
-            
+            Review suggested actions, what they could change and the numbers behind them.
+
           </p>
         </div>
         <div class="cfo-studio-actions no-print">
@@ -983,7 +1130,7 @@ Generated from Omni-One Daily Close.
       </div>
       <div class="cfo-actions-head">
         <h3>Ranked 30-Day Priority Action Queue</h3>
-        <span id="cfoConservationMeta" class="tiny muted">Click “Run CFO Brief” to rank 30-day dollar actions with penny-exact conservation.</span>
+        <span id="cfoConservationMeta" class="tiny muted">Build the plan to see suggestions in priority order.</span>
       </div>
       <div class="table-wrap cfo-table-wrap">
         <table class="cfo-actions-table" aria-label="Ranked 30-Day CFO Priority Action Queue">
@@ -1000,7 +1147,7 @@ Generated from Omni-One Daily Close.
           <tbody id="cfoActionsBody">
             <tr>
               <td colspan="6" class="muted">
-                No CFO Brief run yet — click <b>Build action plan</b> above to orchestrate 10 engines via <code>POST /api/v1/seller/cfo</code> (works 100% offline with deterministic preview fallback).
+                Choose <b>Build action plan</b> to see suggestions. Offline results are a limited preview.
               </td>
             </tr>
           </tbody>
@@ -1187,21 +1334,25 @@ Generated from Omni-One Daily Close.
       data-panel="today"
     >
       <h2>
-        Plan for taxes and restocking
+        What’s left after setting money aside?
       </h2>
-      <p class="panel-desc">Change the percentage to see how much profit would remain. Other bills and pending payouts can change what’s in your account. Check your bank balance before spending.</p>
+      <p class="panel-desc">Try a tax reserve and add bills you still need to cover. Leave out costs already in the report. Check your bank balance and pending payouts before spending.</p>
       <div
         id="safeToSpendCard"
         class="vault-strip"
         aria-label="Profit planning"
       >
         <div class="vault-head">
-          <h3>Profit after set-asides</h3>
+          <div class="plan-inputs">
           <label class="vault-tax-ctl no-print" for="taxVaultPct">
             Tax reserve
-            <input id="taxVaultPct" type="number" min="0" max="50" step="1" value="25" aria-label="Tax reserve percentage">
+            <input id="taxVaultPct" type="number" min="0" max="50" step=".01" required value="25" aria-label="Tax reserve percentage">
             %
           </label>
+          <label class="no-print" for="vaultBillsInput">Other bills to cover ($)
+            <input id="vaultBillsInput" type="number" inputmode="decimal" step=".01" min="0" max="999999999" placeholder="0.00">
+          </label>
+          </div>
         </div>
         <div class="vault-steps">
           <div class="vault-step">
@@ -1216,14 +1367,19 @@ Generated from Omni-One Daily Close.
             <span class="vault-step-lbl">Restock estimate</span>
             <span id="vaultRestock" class="vault-step-val">—</span>
           </div>
-          <div class="vault-step vault-step-safe">
-            <span class="vault-step-lbl">Remaining profit</span>
+          <div class="vault-step" id="vaultBillsStep">
+            <span class="vault-step-lbl">Other bills</span>
+            <span id="vaultBills" class="vault-step-val">—</span>
+          </div>
+          <div class="vault-step vault-step-safe" role="status">
+            <span class="vault-step-lbl" id="vaultSafeLabel">Amount left</span>
             <span id="vaultSafe" class="vault-step-val">—</span>
           </div>
         </div>
         <div class="vault-bar" aria-hidden="true">
           <div id="vaultBarTax" class="vault-bar-tax" style="width:0%"></div>
           <div id="vaultBarRestock" class="vault-bar-restock" style="width:0%"></div>
+          <div id="vaultBarBills" style="width:0%"></div>
           <div id="vaultBarSafe" class="vault-bar-safe" style="width:0%"></div>
         </div>
         <div id="vaultNote" class="tiny muted" style="margin-top:0.35rem">
@@ -1239,145 +1395,41 @@ Generated from Omni-One Daily Close.
       aria-labelledby="tab-reorder"
       data-panel="reorder"
     >
-      <h2>
-        Restock list
-      </h2>
-      <p
-        class="panel-desc"
-      >
-        Check stock and suggested quantities. Copy a request for a price quote below. No order is placed.
-      </p>
-      <div
-        class="toolbar no-print"
-      >
-        <input
-          id="searchReorder"
-          type="search"
-          placeholder="Search product / supplier…"
-          aria-label="Search reorder sheet"
-        >
-        <select
-          id="filterUrgency"
-          aria-label="Filter by urgency"
-        >
-          <option
-            value="all"
-          >
-            All urgencies
-          </option>
-          <option
-            value="ORDER TODAY"
-          >
-            ORDER TODAY
-          </option>
-          <option
-            value="this week"
-          >
-            this week
-          </option>
-          <option
-            value="watch"
-          >
-            watch
-          </option>
-        </select>
-        <select
-          id="sortReorder"
-          aria-label="Sort reorder sheet"
-        >
-          <option
-            value="days_left"
-          >
-            Sort: days left ↑
-          </option>
-          <option
-            value="reorder_qty"
-          >
-            Sort: reorder qty ↓
-          </option>
-          <option
-            value="sold_7d"
-          >
-            Sort: sold 7d ↓
-          </option>
-          <option
-            value="product"
-          >
-            Sort: product A–Z
-          </option>
-        </select>
-        <button
-          id="btnCopyReorderCSV"
-          class="btn"
-          type="button"
-        >
-          Copy visible rows
-        </button>
+      <div class="restock-top">
+        <h2>Restock list</h2>
+        <div id="restockControls" class="toolbar no-print">
+          <input id="searchReorder" type="search" placeholder="Search products or suppliers" aria-label="Search products or suppliers">
+          <select id="filterUrgency" aria-label="Filter by urgency">
+            <option value="all">All urgencies</option>
+            <option value="ORDER TODAY">Today</option>
+            <option value="this week">This week</option>
+            <option value="watch">Watch</option>
+          </select>
+          <select id="sortReorder" aria-label="Sort restock list">
+            <option value="days_left">Fewest days left</option>
+            <option value="on_hand">Lowest stock</option>
+            <option value="reorder_qty">Largest restock</option>
+            <option value="sold_7d">Most sold</option>
+            <option value="product">Product A–Z</option>
+          </select>
+          <button id="btnCopyReorderCSV" class="btn" type="button">Copy visible rows as CSV</button>
+        </div>
       </div>
-      <p
-        id="reorderMeta"
-        class="result-meta muted"
-      >
-        No restock items yet.
-      </p>
-      <div
-        class="table-wrap"
-      >
-        <table
-          aria-label="Reorder sheet"
-        >
+      <p id="restockHint">We use 7 days of sales to estimate what you’ll need for 14 days, then subtract what’s in stock.</p>
+      <p id="restockEmpty" hidden>No restock suggestions in this report. Check that you included <a href="../guide/index.html#files">an inventory file</a> with your orders.</p>
+      <p id="reorderMeta" class="result-meta muted" role="status"></p>
+      <div id="restockTable" class="table-wrap">
+        <table aria-label="Restock suggestions">
           <thead>
             <tr>
-              <th
-                data-sort="product"
-                scope="col"
-                title="Click to sort"
-              >
-                Product ↕
-              </th>
-              <th
-                data-sort="on_hand"
-                scope="col"
-                title="Click to sort"
-              >
-                Have ↕
-              </th>
-              <th
-                data-sort="sold_7d"
-                scope="col"
-                title="Click to sort"
-              >
-                Sold 7d ↕
-              </th>
-              <th
-                data-sort="days_left"
-                scope="col"
-                title="Click to sort"
-              >
-                Days left ↕
-              </th>
-              <th
-                data-sort="reorder_qty"
-                scope="col"
-                title="Click to sort"
-              >
-                Reorder (14d) ↕
-              </th>
-              <th
-                scope="col"
-              >
-                Supplier
-              </th>
-              <th
-                scope="col"
-              >
-                Urgency
-              </th>
-              <th
-                scope="col"
-              >
-                Citation
-              </th>
+              <th scope="col"><button type="button" data-sort="product">Product</button></th>
+              <th scope="col"><button type="button" data-sort="on_hand">In stock</button></th>
+              <th scope="col"><button type="button" data-sort="sold_7d">Sold in 7 days</button></th>
+              <th scope="col"><button type="button" data-sort="days_left">Days left</button></th>
+              <th scope="col"><button type="button" data-sort="reorder_qty">Suggested qty</button></th>
+              <th scope="col">Supplier</th>
+              <th scope="col">When</th>
+              <th scope="col">Source</th>
             </tr>
           </thead>
           <tbody
@@ -1401,40 +1453,38 @@ Generated from Omni-One Daily Close.
       >
         Slow-moving stock note: —
       </div>
-      <h3
-        style="margin-top:1rem;font-size:0.95rem"
-      >
-        Supplier message draft
-      </h3>
-      <label for="supplierSelect">Request a quote from</label>
-      <select id="supplierSelect"></select>
-      <div class="small muted">Includes all suggested items for this supplier, even if the list above is filtered. Check the quantities before sending.</div>
-      <div
-        class="po-wrap"
-      >
-        <div
-          class="po-actions no-print"
-        >
-          <button
-            id="btnCopyPO2"
-            class="btn"
-            type="button"
-          >
-            Copy supplier message
-          </button>
-          <button
-            id="btnDownloadPO"
-            class="btn"
-            type="button"
-          >
-            Save message as text
-          </button>
+      <p id="restockSourceNote" class="small muted" hidden>Source details are available in Full view. Keep the original file for your records.</p>
+      <section id="quoteBox" aria-labelledby="quoteTitle" hidden>
+        <div class="quote-heading">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+          </svg>
+          <div>
+            <h3 id="quoteTitle">Ask for a price quote</h3>
+            <p>Edit the message, then copy it into your email or chat. Nothing is sent or ordered here.</p>
+          </div>
         </div>
-        <pre
-          id="poPre"
-          aria-label="Purchase order draft"
-        >No supplier message needed yet. Run a demo to see an example.</pre>
-      </div>
+        <div class="quote-editor">
+          <div class="quote-recipient">
+            <span id="supplierLabel">Supplier</span>
+            <strong id="supplierName"></strong>
+            <div id="supplierChoices" class="no-print" role="group" aria-labelledby="supplierLabel" hidden></div>
+            <select id="supplierSelect" class="no-print" aria-labelledby="supplierLabel" hidden></select>
+          </div>
+          <p id="quoteWarning" hidden></p>
+          <p id="quoteFilterNote" hidden>Filtering the table doesn’t change the items in this draft.</p>
+          <textarea id="poPre" rows="6" class="no-print" aria-label="Edit the supplier message" spellcheck="true"></textarea>
+          <div id="quotePrint"></div>
+          <div class="po-actions no-print">
+            <button id="btnCopyPO2" class="btn btn-primary" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/></svg>
+              Copy message
+            </button>
+            <button id="btnDownloadPO" class="btn" type="button">Save as .txt</button>
+            <button id="resetQuote" class="text-btn" type="button" hidden>Reset draft</button>
+          </div>
+        </div>
+      </section>
     </section>
     <!-- ============ PANEL: REPLIES ============ -->
     <section
@@ -1450,7 +1500,7 @@ Generated from Omni-One Daily Close.
       <p
         class="panel-desc"
       >
-        Edit a draft, then copy and paste it into your messaging app. Nothing is sent here. Edits last until you leave this report.
+        Edit a draft and copy it to your messaging app. After you send it there, mark it handled here. Edits and check marks last until you leave this report.
       </p>
       <div
         class="toolbar no-print"
@@ -1461,6 +1511,12 @@ Generated from Omni-One Daily Close.
           placeholder="Search customer / text…"
           aria-label="Search replies"
         >
+        <select
+          id="filterHandled" aria-label="Filter by reply status">
+          <option value="all">All replies</option>
+          <option value="open">Still to handle</option>
+          <option value="handled">Handled</option>
+        </select>
         <select
           id="filterPriority"
           aria-label="Filter by priority"
@@ -1493,17 +1549,17 @@ Generated from Omni-One Daily Close.
           <option
             value="dm"
           >
-            dm
+            Direct messages
           </option>
           <option
             value="review"
           >
-            review
+            Reviews
           </option>
           <option
             value="scenario"
           >
-            scenario
+            Other issues
           </option>
         </select>
         <button
@@ -1511,8 +1567,12 @@ Generated from Omni-One Daily Close.
           class="btn"
           type="button"
         >
-          Copy visible drafts
+          Copy visible open drafts
         </button>
+      </div>
+      <div id="replyProgress" role="status">
+        <progress id="replyMeter" value="0" max="1" aria-label="Replies handled"></progress>
+        <strong id="replyTally"></strong>
       </div>
       <p
         id="repliesMeta"
@@ -1542,8 +1602,8 @@ Generated from Omni-One Daily Close.
         class="panel-desc"
       >
         Review fees, shipping and low margins. Amounts show what triggered each alert, not guaranteed savings.
-        
-        
+
+
       </p>
       <div
         class="toolbar no-print"
@@ -1566,17 +1626,17 @@ Generated from Omni-One Daily Close.
           <option
             value="fee_creep"
           >
-            fee_creep
+            High fees
           </option>
           <option
             value="shipping_loss"
           >
-            shipping_loss
+            Shipping losses
           </option>
           <option
             value="margin_dip"
           >
-            margin_dip
+            Low margins
           </option>
         </select>
       </div>
@@ -1637,15 +1697,15 @@ Generated from Omni-One Daily Close.
       data-panel="files"
     >
       <h2>
-        Files + ingest report
+        Files used for this report
       </h2>
       <p
         class="panel-desc"
       >
-        What the server saw: files_seen, files_ingested, by_source, errors, events.
+        Compare the files you selected with the records the server could read.
         Check skipped files and errors before using totals.
-        
-        
+
+
       </p>
       <div
         class="ingest-grid"
@@ -1678,7 +1738,7 @@ Generated from Omni-One Daily Close.
               <span
                 class="cite"
               >
-                
+
               </span>
             </li>
           </ul>
@@ -1746,15 +1806,13 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
       data-panel="sku"
     >
       <h2>
-        📊 SKU Unit Economics &amp; Payout Reconciliation
+        Profit by product
       </h2>
       <p class="panel-desc">
-        Per-SKU true contribution margin, GMROI, working capital locked in inventory, and BCG quadrant
-        (<code>STAR</code> · <code>STOCKOUT_EMERGENCY</code> · <code>MARGIN_BLEEDER</code> · <code>DEAD_STOCK</code>).
-        Every cost cites its supplier invoice or fallback basis. <span class="cite">[unit_economics.py:build_sku_pnl]</span>
+        See what each product earned after fees, shipping and product costs. Check the cost source before comparing margins.
       </p>
       <div class="toolbar no-print">
-        <button id="btnDownloadSkuCSV" class="btn" type="button">⬇ sku_pnl.csv</button>
+        <button id="btnDownloadSkuCSV" class="btn" type="button">Download product profit CSV</button>
       </div>
       <div id="skuSummaryMeta" class="result-meta">Run a close to compute SKU P&amp;L. [index.html:sku]</div>
       <div class="table-wrap">
@@ -1792,12 +1850,11 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
       data-panel="simulate"
     >
       <h2>
-        🧪 Deterministic What-If Profit Simulator &amp; Recovery Playbooks
+        Test a price or cost change
       </h2>
       <p class="panel-desc">
-        Simulate pricing (with demand elasticity), supplier COGS cuts, shifting marketplace orders to Shopify direct,
-        shipping subsidy recovery, and cash-constrained reorder budgets — 100% deterministic, $0, zero LLM arithmetic.
-        <span class="cite">[unit_economics.py:simulate_what_if]</span>
+        Try a different price, supplier cost or restock budget. Results depend on assumptions about order volume.
+        The simulation sends your report to the selected server when available. Your shop stays unchanged.
       </p>
       <div class="sim-grid">
         <div class="sim-controls no-print">
@@ -1806,7 +1863,7 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
             <input id="simPrice" type="range" min="-20" max="30" step="1" value="0">
           </div>
           <div class="sim-slider">
-            <label for="simCogs"><span>Supplier COGS reduction</span><strong id="simCogsVal">0%</strong></label>
+            <label for="simCogs"><span>Lower product costs by</span><strong id="simCogsVal">0%</strong></label>
             <input id="simCogs" type="range" min="0" max="35" step="1" value="0">
           </div>
           <div class="sim-slider">
@@ -1818,11 +1875,11 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
             <input id="simShip" type="range" min="0" max="100" step="5" value="0">
           </div>
           <div class="field" style="margin-top:0.5rem">
-            <label for="simBudget">Working-capital reorder budget (USD, optional)</label>
+            <label for="simBudget">Restock budget ($, optional)</label>
             <input id="simBudget" type="number" min="0" step="10" placeholder="Unlimited (blank) or e.g. 80">
           </div>
           <div class="btn-row" style="margin-top:0.6rem">
-            <button id="btnRunSim" class="btn btn-primary" type="button">▶ Simulate</button>
+            <button id="btnRunSim" class="btn btn-primary" type="button">Simulate changes</button>
             <button id="btnResetSim" class="btn" type="button">↺ Reset</button>
           </div>
         </div>
@@ -1834,7 +1891,7 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
             <div class="kpi"><p class="kpi-label">2h Rescue Value</p><p id="simRescued" class="kpi-value">—</p></div>
           </div>
           <div id="simBudgetResult" class="ingest-box" style="margin-top:0.65rem">
-            <h3>💰 Working-Capital Reorder Allocation</h3>
+            <h3>How the budget could be used</h3>
             <div id="simReorderSummary" class="tiny muted">Adjust budget above and click Simulate to optimize reorder capital allocation by ROI/$.</div>
           </div>
         </div>
@@ -1853,21 +1910,21 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
       data-panel="proof"
     >
       <h2>
-        🔐 Verifiable Close Protocol (VCP v1) &amp; Longitudinal Chain
+        Check and share report figures
       </h2>
       <p class="panel-desc">
-        RFC-6962 SHA-256 Merkle proofs over raw source files (<code>inputs_root</code>) and every line-level claim
-        (<code>evidence_root</code>), canonical <code>close_digest</code>, and tamper-evident <code>chain_hash</code>.
-        Verify server-side or 100% offline in the Accountant PWA. <span class="cite">[core/proof.py:VCP_VERSION]</span>
+        Checking on the server sends your report for comparison with its proof.
+        To check locally, open your report JSON in <a href="../accountant/index.html#proofCheck" target="_blank" rel="noopener">Accountant (new tab)</a>.
+        To share one figure, choose it below and download its proof. Review the file before sharing.
       </p>
       <div class="toolbar no-print">
         <button id="btnVerifyProof" class="btn btn-primary" type="button">Check report on server</button>
         <button id="btnDownloadProof" class="btn" type="button">Download proof</button>
         <select id="disclosureClaimSelect" aria-label="Claim to certify" style="min-height:2.2rem">
-          <option value="kpi:true_profit" selected>kpi:true_profit</option>
-          <option value="kpi:gmv">kpi:gmv</option>
-          <option value="kpi:margin_pct">kpi:margin_pct</option>
-          <option value="kpi:orders">kpi:orders</option>
+          <option value="kpi:true_profit" selected>Estimated profit</option>
+          <option value="kpi:gmv">Sales</option>
+          <option value="kpi:margin_pct">Margin</option>
+          <option value="kpi:orders">Order count</option>
         </select>
         <button id="btnExportDisclosure" class="btn" type="button" title="Export privacy-preserving O(log N) selective-disclosure Merkle cert for one KPI">Download proof of one figure</button>
         <button id="btnCopyProofDigest" class="btn" type="button">⧉ Copy Digest</button>
@@ -1925,6 +1982,7 @@ curl "$OMNI_API/api/v1/seller/close.csv?demo=true&amp;seed=42" -o close.csv
   <!-- ============ SCRIPTS (dependency-free, offline) ============ -->
   <!-- Main app: vanilla JS, no framework, no CDN. -->
   <script src="sample.js" defer></script>
+  <script src="practice.js" defer></script>
   <script
     src="app.js"
     defer

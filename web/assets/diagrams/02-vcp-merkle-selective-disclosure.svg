@@ -35,7 +35,7 @@
   <text x="44" y="274" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="800" fill="#92400e">2. Accounting State → close_digest</text>
   <text x="44" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#334155">Canonical JCS over KPIs, reorders, SKU P&amp;L</text>
   <rect x="44" y="318" width="258" height="28" rx="6" fill="#0f172a"/>
-  <text x="56" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#fbbf24">close_digest: 33e026c7… (±$1 fails)</text>
+  <text x="56" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#fbbf24">close_digest: 33e026c7…</text>
 
   <!-- Right Panel: RFC-6962 Evidence Merkle Tree & Selective Disclosure -->
   <rect x="340" y="78" width="752" height="280" rx="14" fill="#ffffff" stroke="#4f46e5" stroke-width="1.8"/>
@@ -68,8 +68,8 @@
   <!-- Leaves Row -->
   <rect x="354" y="262" width="142" height="80" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
   <text x="425" y="284" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="800" fill="#991b1b">REDACTED</text>
-  <text x="425" y="304" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#7f1d1d">Customer PII</text>
-  <text x="425" y="324" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#7f1d1d">&amp; Angry DMs</text>
+  <text x="425" y="304" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#7f1d1d">Customer names</text>
+  <text x="425" y="324" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#7f1d1d">and messages</text>
 
   <rect x="506" y="262" width="146" height="80" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
   <text x="579" y="284" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="800" fill="#991b1b">REDACTED</text>
@@ -124,7 +124,7 @@
 
   <rect x="834" y="416" width="240" height="44" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
   <text x="954" y="435" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="800" fill="#065f46">Day N (Unbroken Chain ✓)</text>
-  <text x="954" y="452" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#047857">$0 Risk Streak · Cost Catalog</text>
+  <text x="954" y="452" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#047857">Prior reference matches</text>
 
   <text x="46" y="480" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#64748b">chain_hash = SHA-256(JCS({ chain_prev, close_digest, evidence_root, inputs_root, shop, date, claim_count, input_files_count }))</text>
 </svg>

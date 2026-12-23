@@ -19,13 +19,22 @@ Static hosting alone cannot process uploaded files. Use only example files on pu
 5. **Download report CSV** saves the displayed report for review in Accountant. **Print or save PDF** prints the active view. Full view adds product profit, simulations, original JSON, proof and accounting exports. Full JSON can include customer messages and internal drafts.
 6. **Clear report** removes the saved report and reloads the page. Downloads and original files remain.
 
+## Templates and review tools
+
+- Download the blank [orders](templates/orders.csv), [unit costs](templates/supplier_costs.csv) and [inventory](templates/inventory.csv) templates. In the orders template, a fee of 0 means no fee. Leave it blank for an estimate. Keep the product name consistent across files.
+- Add files in batches and remove individual files before uploading. The browser checks for empty spreadsheets and previous report exports. The server reads the actual sales records.
+- Open the report’s cost checks to download a worksheet of products with estimated or uncertain costs. Enter actual unit prices and merge the rows into your cost file before rebuilding.
+- Try other bills in the Summary tab. Those entries stay in this view and leave the report and its proof unchanged.
+- Mark replies handled after sending them in your messaging app. Bulk copy skips handled drafts. The check marks and edits reset when you leave the report.
+- Open the downloaded report in [Accountant](../accountant/index.html) to compare with a second CSV or JSON. The change is the open report minus the comparison. Both reports stay in the browser.
+
 ## API, cache and proof
 
 - `POST /api/v1/seller/close/upload` processes multipart files. To change servers, enter a URL manually in settings before uploading. A separate origin must permit browser requests.
 - `POST /api/v1/seller/close` supports demo and server-side folder inputs. `GET /api/v1/seller/close.csv` is a demo endpoint. The browser builds CSV from the displayed data instead.
 - Advanced features can send the report to the API for analysis and verification. Journal downloads have a local fallback. The audit ZIP needs the server.
 - The service worker caches the app shell. Saving an uploaded report to localStorage is opt-in. The app stops restoring it after 24 hours and removes expired data on the next cache check. Use **Clear report** on shared devices.
-- To check a figure offline, download its disclosure and open Accountant section 8b. For a full review use the report JSON with its embedded proof. Compare against a separately obtained reference to detect a replaced bundle.
+- To check a figure offline, download its disclosure and open [Check a proof](../accountant/index.html#proofCheck) in Accountant. For a full review use the report JSON with its embedded proof. Compare against a separately obtained reference to detect a replaced bundle.
 
 ## Tests
 

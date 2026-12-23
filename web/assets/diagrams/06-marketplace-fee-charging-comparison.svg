@@ -83,13 +83,13 @@
   <rect x="196" y="340" width="265" height="22" rx="4" fill="#a82828"/>
   <rect x="460" y="340" width="7" height="22" rx="2" fill="#926d35"/>
   <text x="476" y="355" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a82828">$13.55</text>
-  <text x="530" y="355" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(13.25%+$0.30) · Net $86.45</text>
+  <text x="530" y="355" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(13.25% + 30¢) · Net $86.45</text>
 
   <!-- 8. Amazon Referral: $15.00 (300px) + $0.00 = $15.00 -->
   <text x="184" y="390" text-anchor="end" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#131513">Amazon Referral</text>
   <rect x="196" y="375" width="300" height="22" rx="4" fill="#a82828"/>
   <text x="505" y="390" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#a82828">$15.00</text>
-  <text x="559" y="390" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(15.00%+$0.00) · Net $85.00</text>
+  <text x="559" y="390" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#696d65">(15%) · Net $85.00</text>
 
   <!-- Footnote -->
   <text x="48" y="447" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="11" fill="#696d65">*Etsy Standard = 6.5% transaction + 3.0% payment processing + $0.25/$0.20 fixed (excludes +12–15% Offsite Ads).</text>

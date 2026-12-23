@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Developer tools · Omni-One</title>
+  <link rel="icon" type="image/svg+xml" href="./close/icon.svg?v=22830da9d2">
+  <link rel="stylesheet" href="./assets/showcase.css?v=487245b7a3">
+  <link rel="stylesheet" href="./assets/reference.css?v=bf0318c1ad">
+  <script defer src="./assets/docs-data.js?v=e699c0b8e8"></script>
+  <script defer src="./assets/reference.js?v=04f56620c2"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand-mark" href="./index.html" aria-label="Omni-One home">
+        <img class="brand-seal" src="./close/icon.svg?v=22830da9d2" width="34" height="34" alt="">
+        <span class="brand-wordmark">
+          <span class="brand-name">Omni-One</span>
+          <span class="brand-edition">Edition 4.1 · Apache-2.0</span>
+        </span>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <a href="./index.html">Portal</a>
+        <a href="./guide/index.html">Guide</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap reader">
+    <h1>Developer tools</h1>
+    <nav class="reader-tabs" aria-label="Reference sections">
+      <a href="#commands">CLI examples</a>
+      <a href="#tools">MCP tools</a>
+    </nav>
+    <noscript>Enable JavaScript to browse examples, or <a href="./guide/index.html">read the guide</a>.</noscript>
+    <div class="picker">
+      <label for="topic" id="topicLabel">Topic</label>
+      <select id="topic"></select>
+    </div>
+    <article id="entry">
+      <h2 id="purpose" aria-live="polite"></h2>
+      <div class="snippet">
+        <code id="snippet"></code>
+        <button class="btn" id="copy" type="button">Copy command</button>
+      </div>
+      <p id="copyStatus" role="status"></p>
+      <details id="sample">
+        <summary>View sample output</summary>
+        <pre id="output"></pre>
+      </details>
+      <a href="#commands" id="related" hidden>See the CLI example →</a>
+    </article>
+    <footer>
+      <a href="./guide/index.html#dev">Set up Omni-One</a>
+      <a href="https://github.com/hlguo1/omni-one">Source on GitHub</a>
+    </footer>
+  </main>
+</body>
+</html>

@@ -16,6 +16,33 @@ def test_root_redirects_to_close_pwa():
     assert r.headers["location"] == "/close/"
 
 
+def test_guide_and_accountant_share_navigation():
+    client = _client()
+    for page, other in (("accountant", "guide"), ("guide", "accountant")):
+        html = client.get(f"/{page}/").text
+        header = html.split("<header", 1)[1].split("</header>", 1)[0]
+        assert 'class="app-header' in header
+        assert 'id="themeBtn"' in header
+        for target in ("../index.html", "../close/index.html", f"../{other}/index.html"):
+            assert f'href="{target}"' in header
+        for asset in ("app-header.css", "app-header.js"):
+            assert f"../assets/{asset}" in html
+            assert client.get(f"/assets/{asset}").status_code == 200
+
+
+def test_guide_topics_and_practice_files_are_served():
+    client = _client()
+    guide = client.get("/guide/").text
+    for topic in ("owner", "files", "calculator", "cpa", "dev"):
+        assert f'href="#{topic}"' in guide
+        assert f'id="rp-{topic}"' in guide
+    for asset in ("guide.css", "guide.js", "../close/practice.js"):
+        assert f'"{asset}?' in guide
+        assert client.get(f"/guide/{asset}").status_code == 200
+    assert 'href="../close/index.html?practice=mugs"' in guide
+    assert 'src="practice.js"' in client.get("/close/").text
+
+
 def test_static_ui_is_served():
     client = _client()
     close = client.get("/close/")
@@ -63,95 +90,25 @@ def test_flagship_showcase_and_assets_served():
     ):
         assert client.get(removed).status_code == 404, removed
 
-    # Key pure-product interactive artifacts and specifications are rendered
+    # The Portal exposes the sample comparison, download and offline checker.
     for marker in (
         "Edition 4.1",
         "exampleFigures",
-        "inputs_root",
-        "evidence_root",
-        "close_digest",
-        "chain_hash",
+        "proof-lab",
+        "proofOriginal",
+        "proofClaimInput",
+        "changeCopyBtn",
+        "resetCopyBtn",
+        "proofVerdictSeal",
+        "downloadCertBtn",
+        "./accountant/index.html#proofCheck",
         "Try a sample report",
         "./guide/index.html#dev",
-        "4-Layer Engineering Contract",
-        "Handbook · 28 Chapters",
-        "62 Tools · 41 URIs · 4 Prompts",
-        "All (62)",
-        "Sidecars (39)",
-        "62 Tools",
-        "omni://shop/ledger",
-        "omni://shop/audit-manifest",
-        "omni://shop/sentinel",
-        "omni://shop/fee-audit",
-        "omni://portfolio/consolidated",
-        "omni://shop/runway",
-        "omni://shop/cohorts",
-        "omni://shop/tax-season",
-        "omni://shop/pricing",
-        "omni://shop/landed-cost",
-        "omni://shop/dead-stock",
-        "omni://shop/ad-roas",
-        "omni://shop/cfo-brief",
-        "omni://shop/subscriptions",
-        "omni://shop/nexus",
-        "omni://shop/payouts",
-        "omni://shop/chargebacks",
-        "omni://shop/statements",
-        "omni://shop/rebalance",
-        "omni://shop/ar-aging",
-        "omni://shop/promo-audit",
-        "omni://shop/budget-variance",
-        "omni://shop/suppliers",
-        "omni://shop/payroll",
-        "omni://shop/shipping-audit",
-        "omni://shop/cap-table",
-        "omni://shop/intercompany",
-        "omni://shop/debt-covenants",
-        "omni://shop/rev-rec",
-        "omni://shop/treasury-sweep",
-        "omni://shop/inventory-costing",
-        "omni://shop/tax-provision",
-        "omni://shop/board-pack",
-        "omni://shop/lease-accounting",
-        "omni://shop/valuation",
-        "05 · ledger",
-        "06 · diff",
-        "07 · audit-packet",
-        "08 · fx",
-        "09 · sentinel",
-        "10 · notify",
-        "11 · fee-audit",
-        "12 · portfolio",
-        "13 · runway",
-        "14 · cohorts",
-        "15 · tax-season",
-        "16 · pricing",
-        "17 · landed-cost",
-        "18 · dead-stock",
-        "19 · ad-roas",
-        "20 · cfo",
-        "21 · subscriptions",
-        "22 · nexus",
-        "23 · payouts",
-        "24 · chargebacks",
-        "25 · statements",
-        "26 · rebalance",
-        "27 · ar-aging",
-        "28 · promo-audit",
-        "29 · budget-variance",
-        "30 · suppliers",
-        "31 · payroll",
-        "32 · shipping-audit",
-        "33 · cap-table",
-        "34 · intercompany",
-        "35 · debt-covenants",
-        "36 · rev-rec",
-        "37 · treasury-sweep",
-        "38 · inventory-costing",
-        "39 · tax-provision",
-        "40 · board-pack",
-        "41 · lease-accounting",
-        "42 · valuation",
+        "./reference.html",
+        "04 · Next steps",
+        "Start a report",
+        "Review a report",
+        "Read the guide",
         "studio-deck",
         "studio-tabs-bar",
         "data-studio-tab",
@@ -174,7 +131,6 @@ def test_flagship_showcase_and_assets_served():
         "nexus-svg",
         "data-nexus-scale",
         "data-nexus-reg",
-        "$14,791.68",
         "vcp-studio",
         "vcp-svg",
         "vcp-verdict",
@@ -189,8 +145,6 @@ def test_flagship_showcase_and_assets_served():
         "cap-new-money",
         "cap-pool-pct",
         "cap-exit-val",
-        "17,014,513",
-        "$11,101,633.37",
         "debt-studio",
         "debt-svg",
         "data-debt-preset",
@@ -199,8 +153,6 @@ def test_flagship_showcase_and_assets_served():
         "debt-revolver",
         "debt-sofr-shock",
         "debt-cash",
-        "40.62%",
-        "$1,180,000",
         "treasury-studio",
         "treasury-svg",
         "data-treasury-preset",
@@ -208,8 +160,6 @@ def test_flagship_showcase_and_assets_served():
         "treasury-floor",
         "treasury-tbill-yield",
         "treasury-state-tax",
-        "$800,000",
-        "4.03%",
         "board-studio",
         "board-svg",
         "data-board-preset",
@@ -223,52 +173,28 @@ def test_flagship_showcase_and_assets_served():
         "val-exit-mult",
         "val-net-cash",
         "12.48%",
-        "$24.58M",
-        "$24.85M",
-        "$1.4604/sh",
-        "9 Studios",
-        "8-Channel Fee Auditor",
-        "Browser CFO Studio",
-        "#cfoStudio",
-        "#statementsStudio",
-        "3-Statement Studio",
-        "ADR-0007",
-        "ADR-0008",
-        "ADR-0009",
-        "ADR-0010",
-        "ADR-0011",
-        "ADR-0012",
-        "ADR-0013",
-        "ADR-0014",
-        "ADR-0015",
-        "ADR-0016",
-        "ADR-0017",
-        "ADR-0018",
-        "ADR-0019",
-        "ADR-0020",
-        "ADR-0021",
-        "ADR-0022",
-        "ARCHITECTURE.md",
-        "Quad-Facade",
-        "44-Engine Benchmarks",
-        "45 Pure Sidecars",
-        "Property tests",
-        "Architecture decisions by release",
-        "12-currency FX",
-        "audit packet",
-        "@omni-one/sdk-ts",
-        "432/432",
-        "49 endpoints",
-        "6.0ms",
-        "6.6ms",
+        "9 scenarios",
+        "scenarioSelect",
         "Sample reports",
         "diagrams-atlas",
-        "diagramStageImg",
-        "data-diagram-tab",
-        "data-diagram-grid",
-        "05-saas-vs-local-charging-cost.svg",
+        "diagramAtlasShell",
+        "diagram-viewport",
+        "04-safe-to-spend-waterfall.svg",
     ):
         assert marker in showcase.text, marker
+
+    # Sample values are calculated at runtime and tested in scenarios.test.js.
+    panels = re.findall(r'data-studio-panel="([^"]+)"', showcase.text)
+    assert len(set(panels)) == len(panels) == 9
+    assert panels[0] == "runway-studio"
+    assert re.findall(r'data-studio-tab="([^"]+)"', showcase.text) == panels
+    for panel in panels:
+        assert f'<option value="{panel}">' in showcase.text
+    for marker in ("scenario-answer", "scenario-reset", "scenario-details", "scenario-visual"):
+        assert showcase.text.count(f'class="{marker}"') == len(panels)
+
+    assert 'class="diagram-tabs-bar topic-bar"' in showcase.text
+    assert 'class="studio-tabs-bar topic-bar"' in showcase.text
 
     alias = client.get("/showcase/")
     assert alias.status_code == 200
@@ -276,6 +202,8 @@ def test_flagship_showcase_and_assets_served():
 
     for asset in (
         "/assets/showcase.css",
+        "/assets/reference.css",
+        "/assets/reference.js",
         "/assets/crypto-vcp.js",
         "/assets/docs-data.js",
         "/assets/showcase.js",
@@ -310,233 +238,45 @@ def test_flagship_showcase_and_assets_served():
                 is None
             ), asset
 
-    docs_js = client.get("/assets/docs-data.js").text
-    for marker in (
-        "Doc 09",
-        "Doc 10",
-        "Doc 11",
-        "Doc 12",
-        "Doc 13",
-        "Doc 14",
-        "Doc 15",
-        "Doc 16",
-        "Doc 17",
-        "Doc 18",
-        "Doc 19",
-        "Doc 20",
-        "Doc 21",
-        "Doc 22",
-        "Doc 23",
-        "Doc 24",
-        "Doc 25",
-        "Doc 26",
-        "Doc 27",
-        "Doc 28",
-        "Audit Packets & Multi-Currency FX",
-        "Margin Sentinel & Zero-Network Digests",
-        "Fee Schedule Auditor, Portfolio Consolidation & Shell Completions",
-        "Cash Runway, Privacy-Safe Cohorts & Modular CLI",
-        "IRS 1099-K Tax Season, Pricing Optimizer & Triple-Facade Architecture",
-        "Landed-Cost Tariff Shield, Dead-Stock Liquidation & Exact Apportionment",
-        "Autonomous CFO Orchestrator, Ad-Spend POAS & Quad-Facade SDK",
-        "18 · Recurring Revenue (MRR/NRR), 50-State Economic Nexus & Browser CFO Studio",
-        "19 · Multi-Processor Payout Reconciliation & Visa/Mastercard Chargeback Shield",
-        "20 · GAAP 3-Statement Financial Package & Multi-Warehouse Rebalancing",
-        "21 · B2B Wholesale AR Aging (CECL) & Promo Discount-Stacking Auditor",
-        "22 · FP&A Budget-vs-Actuals, Supplier OTIF Scorecards & 50-Tool MCP Milestone",
-        "23 · Payroll Burden, Shipping Carrier DIM/GSR Audits & Live VCP Tamper Playground",
-        "24 · Cap-Table Dilution, Multi-Entity Consolidation & Live #captable-studio",
-        "25 · Debt Covenants, ASC 606 Deferred Revenue & Live #debt-studio",
-        "26 · Corporate Treasury FDIC Sweep, ASC 330 Costing & Live #treasury-studio",
-        "27 · Omni-One v4.0: ASC 740 Tax Provision, 8-Engine Board Pack & Live #board-studio",
-        "28 · ASC 842 Lease Accounting, 5-Year DCF Valuation & Live #valuation-studio",
-        "audit_packet",
-        "fx_normalize",
-        "margin_sentinel",
-        "notify_payload",
-        "fee_audit",
-        "portfolio_consolidate",
-        "cash_runway",
-        "cohort_ltv",
-        "tax_season",
-        "pricing_optimizer",
-        "landed_cost",
-        "dead_stock",
-        "ad_roas",
-        "cfo_brief",
-        "subscriptions",
-        "nexus",
-        "payouts",
-        "chargebacks",
-        "statements",
-        "rebalance",
-        "ar_aging",
-        "promo_audit",
-        "budget_variance",
-        "suppliers",
-        "payroll",
-        "shipping_audit",
-        "cap_table",
-        "intercompany",
-        "debt_covenants",
-        "rev_rec",
-        "treasury_sweep",
-        "inventory_costing",
-        "tax_provision",
-        "board_pack",
-        "lease_accounting",
-        "valuation",
-        "omni://shop/audit-manifest",
-        "omni://shop/sentinel",
-        "omni://shop/fee-audit",
-        "omni://portfolio/consolidated",
-        "omni://shop/runway",
-        "omni://shop/cohorts",
-        "omni://shop/tax-season",
-        "omni://shop/pricing",
-        "omni://shop/landed-cost",
-        "omni://shop/dead-stock",
-        "omni://shop/ad-roas",
-        "omni://shop/cfo-brief",
-        "omni://shop/subscriptions",
-        "omni://shop/nexus",
-        "omni://shop/payouts",
-        "omni://shop/chargebacks",
-        "omni://shop/statements",
-        "omni://shop/rebalance",
-        "omni://shop/ar-aging",
-        "omni://shop/promo-audit",
-        "omni://shop/budget-variance",
-        "omni://shop/suppliers",
-        "omni://shop/payroll",
-        "omni://shop/shipping-audit",
-        "omni://shop/cap-table",
-        "omni://shop/intercompany",
-        "omni://shop/debt-covenants",
-        "omni://shop/rev-rec",
-        "omni://shop/treasury-sweep",
-        "omni://shop/inventory-costing",
-        "omni://shop/tax-provision",
-        "omni://shop/board-pack",
-        "omni://shop/lease-accounting",
-        "omni://shop/valuation",
-        "accounting_ledger",
-        "diff_closes",
-        "@omni-one/sdk-ts",
-        "432/432",
-        "5,004+",
-        "44 deterministic workloads",
-        "16.19 ms",
-        "9,312 rows/sec",
-        "9.59 ms",
-        "916.7 roundtrips/sec",
-        "0.636 ms",
-        "1.65 ms",
-        "1.92 ms",
-        "1.56 ms",
-        "2.04 ms",
-        "mrr_conservation_verified",
-        "sales_conservation_verified",
-        "reconciliation_conservation_verified",
-        "clearing_journal_balanced",
-        "loss_conservation_verified",
-        "pii_redacted",
-        "cust_8dcb96ac487d",
-        "SKU-CERAMIC-LAMP",
-        "balance_sheet_balanced",
-        "retained_earnings_reconciled",
-        "cash_flow_reconciled",
-        "three_statement_tied_out",
-        "unit_conservation_verified",
-        "financial_conservation_verified",
-        "ar_conservation_verified",
-        "allowance_conservation_verified",
-        "discount_conservation_verified",
-        "profit_conservation_verified",
-        "variance_conservation_verified",
-        "pv_conservation_verified",
-        "reforecast_conservation_verified",
-        "creep_conservation_verified",
-        "score_conservation_verified",
-        "payroll_conservation_verified",
-        "journal_balanced",
-        "shipping_conservation_verified",
-        "share_conservation_verified",
-        "ownership_conservation_verified",
-        "exit_conservation_verified",
-        "all_entities_balanced",
-        "eliminations_balanced",
-        "consolidated_balanced",
-        "consolidation_conservation_verified",
-        "cta_conservation_verified",
-        "amortization_conservation_verified",
-        "debt_service_conservation_verified",
-        "ssp_conservation_verified",
-        "recognition_conservation_verified",
-        "rollforward_conservation_verified",
-        "liability_split_verified",
-        "sweep_conservation_verified",
-        "transfer_conservation_verified",
-        "fdic_compliance_verified",
-        "liquidity_floor_verified",
-        "gafs_conservation_verified",
-        "lifo_reserve_verified",
-        "lcnrv_conservation_verified",
-        "m1_bridge_verified",
-        "provision_conservation_verified",
-        "etr_reconciliation_verified",
-        "quarterly_schedule_verified",
-        "all_subengines_verified",
-        "governance_score_valid",
-        "merkle_chain_verified",
-        "strict_csp_html_verified",
-        "liability_conservation_verified",
-        "rou_conservation_verified",
-        "straight_line_verified",
-        "maturity_tieout_verified",
-        "ufcf_conservation_verified",
-        "dcf_conservation_verified",
-        "ev_bridge_verified",
-        "sensitivity_monotonicity_verified",
-        "2cc5a181ee60dab60ad7f891263abd07094bde4321b961bf3d9ead1f0f59bb31",
-        "a8bdace96e4ef0c3961a35cdf46a4112e3911973dd506d8c72a15bb1c60cd200",
-        "omni-financial-statements.html",
-        "#statementsStudio",
-        "#poas-studio",
-        "#nexus-studio",
-        "#vcp-studio",
-        "#captable-studio",
-        "#debt-studio",
-        "#treasury-studio",
-        "#board-studio",
-        "#valuation-studio",
-        "ARCHITECTURE.md",
-        "make verify",
-        "ADR-0001",
-        "ADR-0004",
-        "ADR-0005",
-        "ADR-0006",
-        "ADR-0007",
-        "ADR-0008",
-        "ADR-0009",
-        "ADR-0010",
-        "ADR-0011",
-        "ADR-0012",
-        "ADR-0013",
-        "ADR-0014",
-        "ADR-0015",
-        "ADR-0016",
-        "ADR-0017",
-        "ADR-0018",
-        "ADR-0019",
-        "ADR-0020",
-        "ADR-0021",
-        "ADR-0022",
-        "Quad-Facade",
-    ):
-        assert marker in docs_js, marker
 
-    showcase_js = client.get("/assets/showcase.js").text
+def test_portal_keeps_technical_reference_out_of_the_main_page():
+    import re
+
+    from omni_one.mcp_server import TOOLS
+
+    client = _client()
+    portal = client.get("/index.html").text
+    data = client.get("/assets/docs-data.js").text
+    controller = client.get("/assets/showcase.js").text
+    reference = client.get("/reference.html")
+    assert reference.status_code == 200
+    assert "./assets/reference.js" in reference.text
+    assert "./assets/reference.js" not in portal
+    for marker in (
+        "4-Layer Engineering Contract",
+        "Architecture decisions by release",
+        "Handbook",
+        "DOCS_CHAPTERS",
+        "CODE_GEMS",
+        "08-quad-facade-architecture-map.svg",
+    ):
+        assert marker not in portal + data + controller + reference.text, marker
+    for section in ("code-craft", "living-docs", "mcp-theater"):
+        assert f'id="{section}"' not in portal
+        assert f'href="#{section}"' not in portal
+    assert portal.count('class="door-col"') == 3
+    assert "omni://shop/" not in portal
+    assert "terminalOutput" not in portal
+    assert 'href="../reference.html#tools"' in client.get("/guide/").text
+
+    # Match the actual MCP registry and ensure all command links can be opened.
+    tool_names = re.findall(r'\{ name: "([^"]+)"', data)
+    assert sorted(tool_names) == sorted(TOOLS)
+    examples = client.get("/assets/reference.js").text
+    commands = set(re.findall(r'cmd: "omni-one ([\w-]+)', examples))
+    assert len(commands) == 42
+    assert set(re.findall(r'command: "([^"]+)"', data)) <= commands
+
     for marker in (
         "audit-packet",
         "omni-audit-packet-1.0",
@@ -715,7 +455,6 @@ def test_flagship_showcase_and_assets_served():
         "governance_score_valid",
         "merkle_chain_verified",
         "strict_csp_html_verified",
-        "88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c",
         "28,093 bytes",
         "omni-one lease-accounting --demo",
         "lease842-1.0",
@@ -741,6 +480,38 @@ def test_flagship_showcase_and_assets_served():
         "$1.4604/sh",
         "a8bdace9",
         "schedule_c_to_csv",
+    ):
+        assert marker in examples, marker
+
+
+def test_portal_displays_all_seven_diagrams_inline():
+    import re
+
+    page = _client().get("/index.html").text
+    atlas = page.split('<section id="diagrams-atlas"', 1)[1].split("</section>", 1)[0]
+    targets = re.findall(r'href="#(diagram-[^"]+)"', atlas)
+    cards = re.findall(r'<article id="([^"]+)" class="diagram"([^>]*>.*?)</article>', atlas, re.S)
+    assert [name for name, _ in cards] == targets
+    assert len(set(targets)) == len(cards) == 7
+    sources = set()
+    for name, card in cards:
+        # The diagram itself is visible even before the optional zoom controls load.
+        preview = card.split("<details", 1)[0]
+        image = re.search(r'<img src="(\./assets/diagrams/[^"]+\.svg)"[^>]+alt="[^"]+"', preview)
+        assert image is not None, name
+        assert "hidden" not in preview[: image.end()]
+        assert f'href="{image[1]}" download' in card
+        assert 'target="_blank"' not in card
+        sources.add(image[1])
+    assert len(sources) == 7
+
+
+def test_portal_interactive_calculators_and_diagrams():
+    showcase_js = _client().get("/assets/showcase.js").text
+    for marker in (
+        "88a5c4d13a600255bf5d1b409c7701dbbd41b0d7623f78cb4e6ed30bf1351d5c",
+        "#cfoStudio",
+        "#statementsStudio",
         "simulateRunwayCents",
         "renderRunwayStudio",
         "computePoasCents",
@@ -789,15 +560,30 @@ def test_flagship_showcase_and_assets_served():
         "data-studio-panel",
         "activateStudio",
         "jumpToStudio",
-        "DIAGRAM_CATALOG",
-        "diagramStageImg",
-        "activateDiagram",
-        "setDiagramGridVisible",
-        "jumpToDiagram",
-        "05-saas-vs-local-charging-cost.svg",
-        "06-marketplace-fee-charging-comparison.svg",
-        "07-engine-latency-benchmark-chart.svg",
-        "08-quad-facade-architecture-map.svg",
-        "conservation_verified",
+        "showScenario",
     ):
         assert marker in showcase_js, marker
+
+
+def test_blank_close_templates_can_build_an_upload_with_zero_and_missing_fees():
+    """Exercise the actual downloads, including the difference between 0 and blank."""
+    client = _client()
+    rows = {
+        "orders.csv": "2026-10-01,X001,Blue Mug,2,30,0,3\n2026-10-01,X002,Tea Pot,1,40,,2\n",
+        "supplier_costs.csv": "Blue Mug,5,Local\nTea Pot,10,Local\n",
+        "inventory.csv": "Blue Mug,0,Local\nTea Pot,2,Local\n",
+    }
+    files = []
+    for name, data in rows.items():
+        template = client.get(f"/close/templates/{name}")
+        assert template.status_code == 200
+        assert len(template.text.strip().splitlines()) == 1
+        files.append(("files", (name, template.text.strip() + "\n" + data, "text/csv")))
+    result = client.post("/api/v1/seller/close/upload", files=files)
+    assert result.status_code == 200
+    close = result.json()
+    assert close["ingest_report"]["files_ingested"] == 3
+    assert close["kpis"]["fees_estimated_count"] == 1
+    assert close["kpis"]["fees"] == 3.20
+    assert close["kpis"]["true_profit"] == 41.80
+    assert close["reorder_sheet"][0]["days_left"] == 0

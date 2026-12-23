@@ -220,7 +220,8 @@ def parse_orders_csv(path: Path, source_file: str | None = None) -> list[dict[st
             has_tax_inclusive_source = bool(raw_total_val or norm.get("gmv") or norm.get("total"))
             if has_tax_inclusive_source and tax_amt >= 0.005 and gmv > tax_amt + 0.005:
                 gmv = round(gmv - tax_amt, 2)
-            fees = _money(norm.get("fees", "")) or 0.0
+            reported_fee = _money(norm.get("fees", ""))
+            fees = reported_fee if reported_fee is not None else 0.0
             ship = _money(norm.get("shipping", "")) or 0.0
             qty = 1
             try:
@@ -235,7 +236,7 @@ def parse_orders_csv(path: Path, source_file: str | None = None) -> list[dict[st
                 product = f"order:{norm.get('order_id') or idx}"
             # If fees missing, estimate: Etsy 6.5% + $0.20, Shopify 2.9%+30c, Amazon 15% — heuristic
             fees_est = False
-            if fees == 0 and gmv > 0:
+            if reported_fee is None and gmv > 0:
                 fees_est = True
                 src = path.name.lower()
                 if "etsy" in src:
