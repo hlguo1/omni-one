@@ -124,6 +124,10 @@ All `44` deterministic engine workloads, conservation assertions, and runtime te
 
 ---
 
+## Author
+
+Created and maintained by [Haolin Guo](https://hlguo1.github.io/) ([Google Scholar](https://scholar.google.com/citations?user=U6IoAjQAAAAJ&hl=en) · [ORCID](https://orcid.org/0000-0001-5704-3616)).
+
 ## License
 
 Licensed under the [Apache-2.0 License](LICENSE). Built for independent operators — offline, `$0`, and mathematically verifiable.
